@@ -4972,8 +4972,8 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		for (int i = 0; i < count; i++) {
 			/* The storm's mastery: a creature of the caster's own that a
 			 * lightning storm would strike gains three and three for the
-			 * turn instead. */
-			if (c->code == x->storm && x->storm > 0 && amount > 0 && who[i] >= 0 && s->u[who[i]].owner == side && !(s->u[who[i]].flags & F_DEAD)
+			 * turn instead; one in the Colourless Plane is passed by. */
+			if (c->code == x->storm && x->storm > 0 && amount > 0 && who[i] >= 0 && s->u[who[i]].owner == side && !(s->u[who[i]].flags & (F_DEAD | F_PLANE))
 				&& spec_roll(s, side, SPEC_RLSS, 1)) {
 				bless_as(x, s, who[i], 3, 3, 0, x->storm_mark, x->storm_price);
 				continue;
