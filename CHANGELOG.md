@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - **Scroll sliders:** every list and text with the original up/down arrows now has the original slider between them, in both games: the mission description of campaign missions and single scenarios, every tab of the Etherlords I deck editor, the chapter briefing and the save information text (Etherlords II), the tutorial windows and the console; dragging and clicking the slider's track work the same everywhere (#331).
+- **Enchantment strip:** enchantments on a creature keep their places when it changes hands. Change of Command and Ring of Subjugation, whoever cast them, stay in the order they were cast, a new one joins after the older ones, and the strip of a creature is sorted for the side it came into play for, so taking it back and forth no longer shuffles its icons, in both games ([#353](https://github.com/TheWWWorm/Demiurges/issues/353)).
 
 ## 0.30.4
 

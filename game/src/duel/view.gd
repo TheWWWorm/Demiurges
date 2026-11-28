@@ -9487,11 +9487,20 @@ func _enchantment_ability(enchantment: Dictionary, subject := -2, listed: Varian
 ## this round at the right end. The other side's characters keep cast order,
 ## so the strip does not tell which of their abilities were used. Within each
 ## group the oldest stays first.
+##
+## Enchantments keep their places while a creature changes hands (player
+## report #353). A creature is sorted for, and an enchantment counts as
+## harmful against, the side it came into play for, not its current master,
+## and every control enchantment, whoever cast it, stands with the harmful
+## ones in the order cast, so a new one joins at the end of them instead of
+## pushing in before the other hero's. Only the current master's screen
+## moves the abilities used this round to the right end.
 func _strip_enchantments(subject: int) -> Array[Dictionary]:
 	var entity := duel.entity(subject) if subject >= 0 else {}
 	var result: Array[Dictionary] = []
 	if entity.is_empty(): return result
-	var holder := subject if subject < 2 else int(entity.get("owner", -1))
+	var holder := subject if subject < 2 else duel.origin(subject)
+	var master := subject if subject < 2 else int(entity.get("owner", -1))
 	var ranked: Array = []
 	var enchantments := _shown_enchantments(subject)
 	var sorted := holder == _displayed_side()
@@ -9501,9 +9510,9 @@ func _strip_enchantments(subject: int) -> Array[Dictionary]:
 		var rank := 0
 		if sorted:
 			var ability := _enchantment_ability(enchantment, subject, listed)
-			var harmful := int(enchantment.get("owner", holder)) != holder
+			var harmful: bool = int(enchantment.get("owner", holder)) != holder or enchantment.card in ELCatalog.CONTROL
 			if ability.is_empty(): rank = 1 if harmful else 2
-			else: rank = 3 if bool(ability.get("used", false)) else 0
+			else: rank = 3 if bool(ability.get("used", false)) and master == holder else 0
 		ranked.append([rank, index, enchantment])
 	ranked.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	for entry: Array in ranked: result.append(entry[2])
