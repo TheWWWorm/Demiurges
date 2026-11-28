@@ -230,19 +230,37 @@ static func combat(duel: ELDuel, hovered: int, pending: Dictionary, selected: in
 
 ## The targeting in progress for `combat`: the hand card at `selection` (-1
 ## for none) or the ability chosen on the rail ({"source", "key", "target"}).
-static func combat_pending(duel: ELDuel, selection: int, ability_selection: Dictionary) -> Dictionary:
+## `first` is the hand spell's target already chosen (-1 before it): a
+## two-target spell then aims at its second target.
+static func combat_pending(duel: ELDuel, selection: int, ability_selection: Dictionary, first := -1) -> Dictionary:
 	if duel == null: return {}
 	var hand: Array = duel.heroes[duel.active_side()].hand
-	if selection >= 0 and selection < hand.size(): return {"card": hand[selection]}
+	if selection >= 0 and selection < hand.size(): return {"card": hand[selection], "first": first} if first >= 2 else {"card": hand[selection]}
 	if ability_selection.is_empty(): return {}
 	var definition: Dictionary = {"target": ability_selection.get("target", "")}
 	for item: Dictionary in duel.abilities(int(ability_selection.get("source", 0))):
 		if item.get("key") == ability_selection.get("key"): definition = item
 	return {"ability": definition, "source": int(ability_selection.get("source", 0)), "first": int(ability_selection.get("first", -1))}
 
+## The second target of a two-target hand spell once `first` is chosen, by
+## the rules the cast checks: Weird Exchange (swap) a creature it may
+## destroy, Ether Trade (trade) another character holding an enchantment it
+## may remove, Pale Revival a hero whose graveyard holds a creature it may
+## return, Body Exchange (exchange) the own hero while its graveyard does.
+static func second_target_valid(duel: ELDuel, card: String, first: int, hovered: int) -> bool:
+	match String(ELCatalog.rule(duel.profile, card).get("effect", "")):
+		"swap": return duel.swap_targets(card, first).has(hovered)
+		"trade":
+			if hovered == first or duel.entity(hovered).is_empty(): return false
+			return (duel.entity(hovered).enchantments as Array).any(func(e: Dictionary) -> bool: return duel.dispellable(hovered, e))
+		"pale_revival": return hovered < 2 and not duel.valid_grave_targets(card, hovered).is_empty()
+		"exchange": return hovered == duel.active_side() and not duel.valid_grave_targets(card).is_empty()
+	return duel._target_error(card, hovered).is_empty()
+
 static func _valid_target(duel: ELDuel, hovered: int, pending: Dictionary) -> bool:
 	if pending.has("card"):
 		var card := str(pending.card)
+		if int(pending.get("first", -1)) >= 2: return second_target_valid(duel, card, int(pending.first), hovered)
 		if not duel._target_error(card, hovered).is_empty(): return false
 		# Disintegration also pays its target's printed cost: a creature the
 		# hero cannot afford is no target (player report #109).
@@ -259,6 +277,13 @@ static func _valid_target(duel: ELDuel, hovered: int, pending: Dictionary) -> bo
 		var side := int(pending.get("source", 0))
 		var cost := int(ability.get("cost", 1))
 		return duel.recycle_error(side, hovered, -1, cost).is_empty() if first < 0 else duel.recycle_error(side, first, hovered, cost).is_empty()
+	# The sacrifice chosen, Combine aims at the creature that takes its
+	# strength and Burnout at the other creature or hero it burns.
+	var sacrifice := int(pending.get("first", -1))
+	if sacrifice >= 2 and ability.get("effect") == "combine":
+		return duel.creatures.has(hovered) and duel.targetable(hovered)
+	if sacrifice >= 2 and ability.get("effect") == "burnout":
+		return hovered != sacrifice and not duel.entity(hovered).is_empty() and duel.targetable(hovered)
 	match str(ability.get("target", "")):
 		"creature": return duel.creatures.has(hovered)
 		"hero": return hovered < 2

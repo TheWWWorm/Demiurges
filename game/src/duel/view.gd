@@ -1394,7 +1394,7 @@ func _update_cursor() -> void:
 	var wanted := "default"
 	if _human_turn() and _target_ready(combat_hover):
 		var selected := selected_creature if duel.phase == ELDuel.Phase.DEFENCE or selection_phase == _phase_mark() else -1
-		wanted = ELCursors.combat(duel, combat_hover, ELCursors.combat_pending(duel, selection, ability_selection), selected)
+		wanted = ELCursors.combat(duel, combat_hover, ELCursors.combat_pending(duel, selection, ability_selection, exchange_target), selected)
 	# The autochess screen (an Etherlords II mode whichever game is chosen)
 	# asks for its own: the hand over movable creatures.
 	var owner := profile
@@ -6182,18 +6182,29 @@ func param_prompt(kind: int, separator: String) -> String:
 
 ## The original target parameter kind of the pending spell or ability, or -1:
 ## 0 hero, 1 creature, 2 own creature, 3 enemy creature, 4 creature or hero,
-## 7 any graveyard, 8 own graveyard, 10 enchantment.
+## 7 any graveyard, 8 own graveyard, 10 enchantment. Once the first target
+## of a two-target spell or ability is chosen, the kind of its second one
+## (player report #352: Weird Exchange then reads «Укажите создание»).
 func target_prompt_kind() -> int:
 	if not _human_turn(): return -1
 	var target := ""
 	var rule := {}
 	if not ability_selection.is_empty():
 		target = String(ability_selection.get("target", "none"))
+		if ability_selection.has("first"):
+			# Combine and Transfer Aspects: a creature; Burnout: a creature or hero.
+			return 4 if ability_selection.get("second") == "any" else 1
 	elif selection >= 0 and selection < duel.heroes[duel.active_side()].hand.size():
 		var card: String = duel.heroes[duel.active_side()].hand[selection]
 		rule = ELCatalog.rule(profile, card)
 		target = String(rule.get("target", "none"))
 		if card == "CHCM": return 3
+		if exchange_target >= 2:
+			match String(rule.get("effect", "")):
+				"swap": return 1
+				"trade": return 10
+				"exchange": return 8
+				"pale_revival": return 7
 	match target:
 		"hero": return 0
 		"any": return 4
