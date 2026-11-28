@@ -2,12 +2,24 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
-## Unreleased
+## 0.30.5
 
 ### Fixed
 
-- **Scroll sliders:** every list and text with the original up/down arrows now has the original slider between them, in both games: the mission description of campaign missions and single scenarios, every tab of the Etherlords I deck editor, the chapter briefing and the save information text (Etherlords II), the tutorial windows and the console; dragging and clicking the slider's track work the same everywhere (#331).
-- **Enchantment strip:** enchantments on a creature keep their places when it changes hands. Change of Command and Ring of Subjugation, whoever cast them, stay in the order they were cast, a new one joins after the older ones, and the strip of a creature is sorted for the side it came into play for, so taking it back and forth no longer shuffles its icons, in both games ([#353](https://github.com/TheWWWorm/Demiurges/issues/353)).
+- **Skills to learn (Etherlords I):** a hero who has new skills to learn shows the original's blinking skills mark on its portrait in the map column until they are learned. While free movement's steps readout takes the portrait's lower right corner, the mark moves to the upper right (#355).
+- **Regeneration effects:** a creature that regenerates from spell damage shows the Regeneration effect, and one healed after a combat blow shows the blow's regeneration effect, as in both originals (#354).
+- **Enchantment strip:** enchantments on a creature keep their places when it changes hands. Change of Command and Ring of Subjugation, whoever cast them, stay in the order they were cast, a new one joins after the older ones, and taking a creature back and forth no longer shuffles its icons, in both games (#353).
+- **Two-target spells:** the second target of a spell such as Weird Exchange is chosen like the first, with the valid targets lit and the original prompt (#352).
+- **Specialisation tooltip (Etherlords I):** holding the right button on the specialisation plate of the hero, exchange, laboratory and spellbook screens shows its name and description, like the skill tooltip (#351).
+- **Stone Skin:** its effect shows at the impact of the blow it softens, not while the figures are still closing in (#350).
+- **Cannibalism:** it can be cast in the defence phase, in both games (#349).
+- **Evasive icon (Etherlords I):** the Aviak Assassin, the Night Wolf and the Ghost Wolf show the Evasive icon (#348).
+- **Aggressive blockers:** a creature that must attack, such as the orc warrior, walks out to attack on the next turn after blocking instead of staying home, in both games (#347).
+- **Flood and Thick Air:** with both in play, neither walking nor flying creatures recover, as in both originals; the duel AI knows the rule too (#346).
+- **After a battle (Etherlords II):** the hero's reward effect plays once the map is uncovered, then the skill choice of a level-up, the cards received, the experience and a new specialisation, and only then the dialogue the battle's script starts. Battles in both games now fade to black and back (#345).
+- **Masteries:** the kobold, aviak, hornet and wall masteries show at the blow they change instead of before the fight's blows (#344).
+- **Storm mastery:** the +3/+3 blessing on the hero's creatures is a Lightning Storm enchantment, as in both originals: it shows Lightning Storm's icon and name, can be copied as that card, and costs what Lightning Storm costs to remove (#343).
+- **Scroll sliders:** every list and text with the original up/down arrows now has the original slider between them, in both games: mission descriptions, every tab of the Etherlords I deck editor, the Etherlords II chapter briefing and save information, the tutorial windows and the console (#331).
 
 ## 0.30.4
 
