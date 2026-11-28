@@ -226,8 +226,9 @@ static func _enchantments(profile: ELProfile, value: Variant, ids: Array[int]) -
 		var mark: bool = (ELCatalog.FIRST_MARKS.has(e.card) or e.card == "TWST") and ELCatalog.shared(profile, e.card)
 		# Second game: devourer growth marks and the outer ripple's army bonus.
 		if profile.id == "el2" and e.card in ["OUD1", "OUD2", "ORPL", "EWLD", "ESWS", "ETRS"]: mark = true
-		# Storm mastery's +3/+3 blessing.
-		if e.card in ["RLSS", "BWIT"]: mark = true
+		# Storm mastery's +3/+3 blessing (a Lightning Storm enchantment; older
+		# saves name it after the specialisation) and the first game's hold.
+		if e.card in ["LGST", "RLSS", "BWIT"]: mark = true
 		var rule := ELCatalog.rule(profile, e.card)
 		if rule.get("effect") != "enchant" and not rule.get("enchantment", false) and not ELCatalog.ARTIFACT_EFFECTS.has(e.card) and not mark: return false
 		if e.has("fixed") and e.fixed is not bool: return false

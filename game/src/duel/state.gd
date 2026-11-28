@@ -983,6 +983,15 @@ func second_surcharge(card: String) -> int:
 			if not has_flag(c.id, "NoAffect") and not in_plane(int(c.id)): count += 1
 	return count
 
+## Storm mastery's blessing is an enchantment of the Lightning Storm card
+## itself in both games: it shows the spell's icon and name, and a copy of it
+## puts a real Lightning Storm in hand. Removing it costs the card's price in
+## the second game and nothing in the first.
+const STORM_MARK := "LGST"
+
+func storm_mark_extra() -> Dictionary:
+	return {"price": 0} if profile.id == "el1" else {}
+
 ## The price of removing an enchantment (Flicker, Reinforced Pteros): its card's printed cost;
 ## wardings raise casting costs only.
 func enchantment_price(e: Dictionary) -> int:
@@ -1367,8 +1376,10 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 					_emit({"kind": "supernova_global_cue", "side": side})
 				for victim: int in damage_targets(card, side, target):
 					# Storm mastery: the caster's creatures may gain +3/+3 instead.
-					if card == "LGST" and creatures.has(victim) and creatures[victim].owner == side and ELSpecs.roll(self, side, "RLSS") > 0:
-						_mark(victim, "RLSS", 3, 3)
+					# One in the Colourless Plane is not rolled for and gets
+					# nothing: the storm passes it by (EL2).
+					if card == "LGST" and creatures.has(victim) and creatures[victim].owner == side and not in_plane(victim) and ELSpecs.roll(self, side, "RLSS") > 0:
+						_mark(victim, STORM_MARK, 3, 3, storm_mark_extra())
 						# Both originals queue three positive Target effects
 						# at the RLSS recipient (EL1, EL2).
 						if profile.id in ["el1", "el2"]:
@@ -3269,7 +3280,7 @@ func _turn_enchantments(at_start: bool) -> void:
 			continue
 		if not victim.enchantments.has(e): continue
 		# Temporary enchantments can still reach their normal expiry here.
-		if e.card not in ["BLSS", "CMBN", "ALST", "RLSS", "FREL"] and not _enchantment_active(target, e.card): continue
+		if e.card not in ["BLSS", "CMBN", "ALST", STORM_MARK, "FREL"] and not _enchantment_active(target, e.card): continue
 		if at_start:
 			var price := 0
 			match e.card:
@@ -3330,16 +3341,16 @@ func _turn_enchantments(at_start: bool) -> void:
 				"RDDF", "FOGG", "FDBK", "FURY", "ASST", "ASLT", "WLDT", "EWLD", "ETCH", "PLSL", "ORPL", "LNRD", "PCDU":
 					# These end with a turn that their caster did not own.
 					if e.owner != attacker: _remove_enchantment(target, e.id)
-				"BLSS", "CMBN", "ALST", "RLSS":
+				"BLSS", "CMBN", "ALST", STORM_MARK:
 					# Creature bonuses end with a turn not owned by the holder's original owner;
 					# blessing mastery may keep a blessing for another turn.
 					if target >= 2 and origin(target) != attacker:
 						if e.card == "BLSS" and ELSpecs.roll(self, origin(target), "GBLP") > 0: continue
 						_remove_enchantment(target, e.id)
-						# Both original RLSS temporary bonuses detach with
+						# Both original storm mastery bonuses detach with
 						# Target/NegAttack/NegDefence/NegRune at the holder
 						# (EL1, EL2).
-						if profile.id in ["el1", "el2"] and e.card == "RLSS":
+						if profile.id in ["el1", "el2"] and e.card == STORM_MARK:
 							_emit({"kind": "lightning_storm_bless_expire", "target": target})
 						# Bless and Combine end the same way (EL1
 						# EL2).
@@ -4712,6 +4723,12 @@ func restore(data: ELProfile, document: Dictionary) -> bool:
 	load_note = ""
 	if (data.id == "el1" and not saved.has("charge_version")) or saved.heroes.any(func(h: Dictionary) -> bool: return not h.has("spell_uses")):
 		load_note = "Older save: spellbook charges reset because charge history was not recorded. Cards in hand were kept."
+	# Older saves named the storm mastery blessing after the specialisation.
+	for c: Dictionary in creatures.values():
+		for e: Dictionary in c.enchantments:
+			if e.card == "RLSS":
+				e.card = STORM_MARK
+				e.merge(storm_mark_extra(), true)
 	# Older saves may have stored active coloured modifiers on creatures in the plane.
 	if data.id == "el2" and creatures.values().any(func(c: Dictionary) -> bool: return in_plane(int(c.id))):
 		_refresh_armies()

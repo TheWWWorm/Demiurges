@@ -47,7 +47,7 @@ const CHARMS_ANY := ["STSK", "LFGR", "ENBR"]
 ## Snakes whose blow on a hero leaves their venom in it.
 const ENVENOMS := ["TRSN", "SWSN"]
 ## Enchantments on a creature that end with a turn of the other hero's.
-const BRIEF := ["BLSS", "ALST", "CMBN", "RLSS"]
+const BRIEF := ["BLSS", "ALST", "CMBN", ELDuel.STORM_MARK]
 ## What each gas takes from every creature: [power, toughness].
 const GASES := {"DRGS": [-1, 0], "DPGS": [-2, 0], "FRGS": [0, -2]}
 const EFFECT_CHARM := 38
@@ -931,7 +931,7 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 		var number := _code(s.profile, card)
 		return number if number < 1024 else 0
 	state[38] = int(named.call("BLSS")) | (int(named.call("LGST")) << 10) | (int(named.call("PRFY")) << 20)
-	state[39] = int(named.call("RLSS")) | (clampi(s.enchantment_price({"card": "RLSS"}), 0, 1000) << 10)
+	state[39] = int(named.call(ELDuel.STORM_MARK)) | (clampi(s.enchantment_price(s.storm_mark_extra().merged({"card": ELDuel.STORM_MARK})), 0, 1000) << 10)
 	# Sampled cards in the other hand are no knowledge of what it can do,
 	# and neither hero's coming cards are known: the engine is told whose
 	# hand is hidden, which places of it the sampled cards take, and the
