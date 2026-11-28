@@ -2602,7 +2602,7 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 			# (one or two successes leave the fingus to die, unannounced).
 			var saved := ELSpecs.roll(self, side, "GFNR", 3, false) == 3
 			if saved: _emit({"kind": "spec", "side": side, "spec": "GFNR", "count": 1})
-			if saved: _emit({"kind": "regenerate", "target": id, "cost": 0})
+			if saved: _emit({"kind": "regenerate", "target": id, "cost": 0, "effect": "RegenEffect"})
 			elif creatures.has(id): _kill(id)
 		"wake":
 			if available_mana(side) < 3: return _fail("Breaking enfeeblement costs 3 ether.")
@@ -4179,7 +4179,10 @@ func _damage(target: int, amount: int, combat := false, no_regeneration := false
 		victim.damage = 0
 		victim.regenerated = true
 		if second_battle(): _unassign(target)
-		_emit({"kind": "regenerate", "target": target, "cost": regeneration})
+		# Both originals present a regeneration by the damage that brought it on:
+		# a combat blow's with RegenEffect, any other damage's (spells, abilities,
+		# destruction, Pale Revival) with the Regeneration effect (#354).
+		_emit({"kind": "regenerate", "target": target, "cost": regeneration, "effect": "RegenEffect" if combat else "Regeneration"})
 	elif dissipates and plane_change(target, true, false, true):
 		# A bright Pale creature dissipates instead of dying: healed and tapped.
 		if creatures.has(target):

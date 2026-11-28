@@ -3359,7 +3359,7 @@ func _event(data: Dictionary) -> void:
 			_float_text(data.target, "Protected", Color("91dcc2"), true)
 		"regenerate":
 			# The regeneration follows the hit that brought it on.
-			_after_hit(_reaction_delay(int(data.target)), _show_regeneration.bind(int(data.target)))
+			_after_hit(_reaction_delay(int(data.target)), _show_regeneration.bind(int(data.target), regeneration_effect(data)))
 			if profile.id == "el1" and front_line.has(int(data.target)) and not _melee_busy() \
 					and (presentation.snapshot.attacks if _display_active() else duel.attacks).has(int(data.target)):
 				regenerated_home[int(data.target)] = true
@@ -3537,10 +3537,18 @@ func _show_spec_cue(side: int, name: String) -> void:
 		battle_audio.effect("Specialisation")
 	_float_text(side, name, Color("e8c66a"), true)
 
-func _show_regeneration(id: int) -> void:
+## The effect a regeneration shows with (#354): a combat blow's is RegenEffect,
+## any other damage's the Regeneration effect, as both originals play them.
+## An edition without that effect keeps RegenEffect.
+func regeneration_effect(data: Dictionary) -> String:
+	var name := String(data.get("effect", "RegenEffect"))
+	if name != "RegenEffect" and is_instance_valid(effects) and effects.definition(name).is_empty(): return "RegenEffect"
+	return name
+
+func _show_regeneration(id: int, effect := "RegenEffect") -> void:
 	if not models.has(id): return
-	battle_audio.effect("RegenEffect")
-	_figure_effect("RegenEffect", id)
+	battle_audio.effect(effect)
+	_figure_effect(effect, id)
 	_float_text(id, "Regeneration", Color("91dcc2"), true)
 
 func _show_complicity(side: int) -> void:
