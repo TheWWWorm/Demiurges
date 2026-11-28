@@ -98,6 +98,7 @@ static func ability_icons(profile: ELProfile, code: String) -> Array[int]:
 	var owned: Array = flags if flags is Array else ([flags] if not str(flags).is_empty() else [])
 	var names: Array[String] = []
 	for flag: Variant in owned: names.append(str(flag).strip_edges().get_slice("(", 0))
+	if ELCatalog.evasive(code, names) and not names.has("Elusive"): names.append("Elusive")
 	var result: Array[int] = []
 	for entry: Array in ABILITY_ICONS:
 		if names.has(str(entry[0])): result.append(int(entry[1]))

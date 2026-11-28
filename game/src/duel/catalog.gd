@@ -418,6 +418,13 @@ const SECOND_AURAS := {"TIWK": {"race": "Tick", "power": 1}, "TIQN": {"race": "T
 const SECOND_DISCARD := {"THIF": 2}
 ## Only Wall-race creatures may block these attackers (after the flying check).
 const WALL_BLOCKED := ["AVAS", "NWLF", "SHWL"]
+
+## Evasive (only walls may block it): the second game marks it in the
+## creature table (`Elusive`); the first game has no such mark and names the
+## WALL_BLOCKED creatures in its rules, and shows their Evasive icon all the same.
+static func evasive(card: String, flags: Array) -> bool:
+	return card in WALL_BLOCKED or flags.has("Elusive")
+
 ## Creatures damaged in combat by these die at the end of combat unless they are walls.
 const MECHOS := ["BRMC", "IRMC", "STMC"]
 ## A successful hit on the enemy hero marks these attackers to die after combat.

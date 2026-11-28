@@ -202,6 +202,8 @@ static func flags(profile: ELProfile, code: String) -> Array[String]:
 		var base := name.get_slice("(", 0)
 		if base in KEPT_FLAGS and base not in result: result.append(base)
 		elif base == "Regen" and "Regen" not in result: result.append("Regen")
+	# The first game's evasive creatures carry no table mark (ELCatalog.evasive).
+	if ELCatalog.evasive(code, result) and "Elusive" not in result: result.append("Elusive")
 	return result
 
 static func regeneration(profile: ELProfile, code: String) -> int:

@@ -22,6 +22,8 @@ const CAPTION := Color("d8c89a")
 ## Skill boxes: an icon box (22×18) left of each skill name, two columns.
 const SKILL_BOXES := [Vector2(14, 267), Vector2(14, 295), Vector2(14, 322), Vector2(158, 267), Vector2(158, 295)]
 const SKILL_BOX := Vector2(22, 18)
+## The specialisation plate around the name label (40, 230, 235 x 17).
+const SPEC_PLATE := Rect2(20, 226, 275, 25)
 ## The bold and italic faces draw their capitals about two pixels below the
 ## middle of a label; labels over the art's boxes move up by this much.
 const RAISE := Vector2(0, -2)
@@ -529,6 +531,13 @@ func right_press(point: Vector2) -> bool:
 	# An artifact (or global spell piece) in the items row: its tooltip, held
 	# like a skill's (#172).
 	if text.is_empty(): text = item_tip_at(point)
+	# The specialisation plate: its name and description, held the same way (#351).
+	if text.is_empty(): text = spec_tip_at(point)
+	return hold_tip(text, point)
+
+## Holds `text` up next to `point` until the right button is let go; false
+## (nothing shown) for an empty text.
+func hold_tip(text: String, point: Vector2) -> bool:
 	if text.is_empty(): return false
 	right_release()
 	skill_tip = PanelContainer.new()
@@ -563,6 +572,22 @@ func skill_tip_at(point: Vector2) -> String:
 			var code := str(codes[index])
 			var rank := int(hero.skills[codes[index]])
 			return _skill_name(code, rank) + "\n" + profile.text(str(ELHeroSkills.definition(profile, code, rank).get("Description", "")))
+	return ""
+
+## The specialisation plate of a hero panel (the bar under "Specialisation
+## and skills" that carries its name), in panel coordinates.
+func spec_rect(side: int) -> Rect2:
+	return Rect2(SPEC_PLATE.position + RIGHT * side, SPEC_PLATE.size)
+
+## The name and description of the specialisation whose plate is under
+## `point`, or "" (none there, or the hero has none).
+func spec_tip_at(point: Vector2) -> String:
+	for side in heroes.size():
+		if not spec_rect(side).has_point(point): continue
+		var code := str(state.object(heroes[side]).get("specialization", "NONE"))
+		var row: Dictionary = profile.table("HeroesSpecs").get(code, {}) if code != "NONE" else {}
+		if row.is_empty(): return ""
+		return (profile.text(str(row.get("Name", code))).strip_edges() + "\n" + profile.text(str(row.get("Desc", ""))).strip_edges()).strip_edges()
 	return ""
 
 ## Cursor moves over the sheet: a dragged entry follows it.
