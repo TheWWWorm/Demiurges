@@ -1097,9 +1097,10 @@ func _cast_gated(hand_index: int, target: int, grave_index: int, extra_ether: in
 ## UseIn Both; the originals keep the rule on the spell object instead (its
 ## defence-castable flag, checked by the first game's phase rule): in the
 ## defence phase only those spells may be cast, as the manual says ("Most
-## spells cannot be cast during defense phase") and each one's description
-## states ("Это заклинание может использоваться в фазу защиты").
-const DEFENCE_SPELLS := {"el1": ["PLMR", "FOGG", "ENAL"], "el2": ["PLMR", "FOGG", "ENAL", "CMBN", "LFGR", "RDDF", "SPRG"]}
+## spells cannot be cast during defense phase") and most of their descriptions
+## state ("Это заклинание может использоваться в фазу защиты"). Cannibalism
+## carries the flag in both games although its own text never says so.
+const DEFENCE_SPELLS := {"el1": ["PLMR", "FOGG", "ENAL", "CNBL"], "el2": ["PLMR", "FOGG", "ENAL", "CNBL", "CMBN", "LFGR", "RDDF", "SPRG"]}
 
 ## Whether `card` may be cast from the hand in the given phase.
 func phase_allows(card: String, during: Phase = phase) -> bool:
@@ -3561,10 +3562,12 @@ func _begin_attack(draw_card: bool) -> void:
 			if not cannot_rise(c.id): c.resting = false
 			continue
 		# Condensed air holds flyers and a flood holds the rest: no recovery,
-		# sickness or ability reset.
+		# sickness or ability reset. Each holds its own kind, so with both in
+		# play neither flyers nor walkers recover (both editions).
 		# Flood mastery lets a held ground creature recover anyway.
-		if (thick_air or flood) and has_flag(c.id, "Fly") == thick_air and not has_flag(c.id, "NoAffect"):
-			if thick_air or ELSpecs.roll(self, attacker, "UFLP") == 0: continue
+		var flies := has_flag(c.id, "Fly")
+		if (thick_air if flies else flood) and not has_flag(c.id, "NoAffect"):
+			if flies or ELSpecs.roll(self, attacker, "UFLP") == 0: continue
 		c.sick = false
 		if c.has("ability_used"): c.ability_used.clear()
 		# Smoke keeps tapped creatures tapped, except unaffected ones.

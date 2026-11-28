@@ -2471,12 +2471,12 @@ static int banish(const Search *x, State *s, int i) {
 }
 
 /* Whether a creature is kept from recovering as its hero's turn begins:
- * thick air holds the flyers, and without it a flood holds the rest. */
+ * thick air holds the flyers and a flood holds the rest, each its own kind,
+ * so with both in play neither recovers. */
 static int held_down(const State *s, const Unit *u) {
 	if (u->flags & F_NO_AFFECT) return 0;
-	if (s->he[0][HE_CNAR] + s->he[1][HE_CNAR] > 0) return (u->flags & F_FLY) != 0;
-	if (s->he[0][HE_FLOD] + s->he[1][HE_FLOD] > 0) return !(u->flags & F_FLY);
-	return 0;
+	if (u->flags & F_FLY) return s->he[0][HE_CNAR] + s->he[1][HE_CNAR] > 0;
+	return s->he[0][HE_FLOD] + s->he[1][HE_FLOD] > 0;
 }
 
 /* Remembers what an enchantment has just changed in a creature, against how
@@ -3542,7 +3542,7 @@ static void end_turn(const Search *x, State *s) {
 		if (!(u->flags & (F_PLANE | F_GONE)) && held_down(s, u)) {
 			/* The flood's mastery lets a creature it holds recover all the
 			 * same as its own hero's turn begins; thick air holds fast. */
-			if (u->owner == s->attacker || s->he[0][HE_CNAR] + s->he[1][HE_CNAR] > 0 || !spec_roll(s, u->owner, SPEC_UFLP, 1)) continue;
+			if (u->owner == s->attacker || (u->flags & F_FLY) || !spec_roll(s, u->owner, SPEC_UFLP, 1)) continue;
 		}
 		if (u->owner != s->attacker) {
 			u->flags &= ~(uint32_t)F_SICK;
