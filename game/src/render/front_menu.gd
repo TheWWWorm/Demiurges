@@ -1393,10 +1393,24 @@ func _text_box(rect: Rect2, value: String, size_px := 17, ink := BODY_INK, bbcod
 static func _bb(value: String) -> String:
 	return value.replace("[", "[lb]")
 
+## One scrolled line of the description and info boxes, in pixels.
+const TEXT_LINE := 20.0
+
 func scroll_text(lines: int) -> void:
 	if text_box == null: return
 	var bar := text_box.get_v_scroll_bar()
-	bar.value = clampf(bar.value + lines * 20.0, bar.min_value, bar.max_value)
+	bar.value = clampf(bar.value + lines * TEXT_LINE, bar.min_value, bar.max_value)
+
+## The current text box's original up/down arrows (three lines a press) and
+## the scroller thumb in the column between them (labels.text_thumb).
+func text_arrows(up_control: String, down_control: String) -> ELListThumb:
+	var up := _square(up_control)
+	var down := _square(down_control)
+	if up != null: up.pressed.connect(scroll_text.bind(-3))
+	if down != null: down.pressed.connect(scroll_text.bind(3))
+	var thumb := ELListThumb.for_text(canvas, text_box, up, down, ELListThumb.art(profile), TEXT_LINE)
+	if thumb != null: labels["text_thumb"] = thumb
+	return thumb
 
 ## Front-end music (Resources/Music/<name>.mp3) at the music volume, repeating
 ## the whole track. It starts at once (a cut, no fade).
@@ -1668,9 +1682,7 @@ func _build_legend() -> void:
 	if edition == "el2":
 		_label("caption", text("CtrlCTHdr"), control_rect("CTHdr"), 17)
 		_story_box(_story_column(control_rect("CTScrollBounds")), body, STORY_INK_SECOND)
-		for control: String in ["CTUp", "CTDown"]:
-			var arrow := _square(control)
-			if arrow != null: arrow.pressed.connect(scroll_text.bind(-3 if control == "CTUp" else 3))
+		text_arrows("CTUp", "CTDown")
 		# The original's text window speaks its text key at once.
 		if briefing != null: briefing.start(profile, _legend_voice, _effects_volume())
 		_legend_voice = ""
@@ -1747,9 +1759,7 @@ func _build_mission() -> void:
 			parts.append("[center][b][color=#%s]%s[/color][/b][/center]\n%s" % [GOLD_INK.to_html(false), _bb(text(pair[0])), _bb(text(header[pair[1]]))])
 	_text_box(control_rect("CIMissDesc"), "\n\n".join(parts), 15, VALUE_INK, true)
 	text_box.add_theme_constant_override("line_separation", 3)
-	for control: String in ["CIScrollRU", "CIScrollRD"]:
-		var arrow := _square(control)
-		if arrow != null: arrow.pressed.connect(scroll_text.bind(-3 if control == "CIScrollRU" else 3))
+	text_arrows("CIScrollRU", "CIScrollRD")
 	for index in 5:
 		var radio := _square("CIDiff%d" % (index + 1))
 		if radio == null: continue

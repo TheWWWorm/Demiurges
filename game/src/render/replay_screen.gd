@@ -79,7 +79,7 @@ func build_screen() -> void:
 	var up := _button("ReplayScrScrollU", func(): list.scroll(-3))
 	var down := _button("ReplayScrScrollD", func(): list.scroll(3))
 	# The original scroller thumb in the arrows' track, as the save list has.
-	ELListThumb.attach(menu.canvas, list, func() -> int: return entries.size(), up, down, ELArtDropList.thumb_art(menu.profile))
+	menu.labels["list_thumb"] = ELListThumb.for_list(menu.canvas, list, func() -> int: return entries.size(), up, down, ELListThumb.art(menu.profile))
 	_button("ReplayScrDelete", ask_delete)
 	_button("ReplayScrBack", close)
 	if mode == "save":

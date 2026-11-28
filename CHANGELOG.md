@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+### Fixed
+
+- **Scroll sliders:** every list and text with the original up/down arrows now has the original slider between them, in both games: the mission description of campaign missions and single scenarios, every tab of the Etherlords I deck editor, the chapter briefing and the save information text (Etherlords II), the tutorial windows and the console; dragging and clicking the slider's track work the same everywhere (#331).
+
 ## 0.30.4
 
 ### Changed

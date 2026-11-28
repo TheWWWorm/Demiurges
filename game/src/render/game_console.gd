@@ -284,7 +284,12 @@ func _refresh_scroll_controls() -> void:
 		child.queue_free()
 	if profile == null: return
 	var up := _scroll_button(profile, "CoScrollU", 5, -1)
-	_scroll_controls.add_spacer(false)
+	# The original scroller thumb fills the column between the arrows.
+	var thumb := ELListThumb.new().text(output)
+	thumb.name = "ListThumb"
+	thumb.texture = ELListThumb.art(profile)
+	thumb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll_controls.add_child(thumb)
 	var down := _scroll_button(profile, "CoScrollD", 240, 1)
 	_scroll_controls.visible = up.has_art() and down.has_art()
 

@@ -128,13 +128,16 @@ func build_screen() -> void:
 	var down := "EncScrollMD" if creatures() else "EncScrollED"
 	_button(up, func(): list.scroll(-1))
 	_button(down, func(): list.scroll(1))
-	var thumb := Scroller.new()
-	thumb.list = list
-	thumb.texture = ELArtDropList.thumb_art(menu.profile)
-	var column := _rect("EncMonstaScrollBounds" if creatures() else "EncEnchantScrollBounds")
-	thumb.position = column.position
-	thumb.size = column.size
-	menu.canvas.add_child(thumb)
+	# The original scroller: its own scroll column (EncMonsta/EncEnchant
+	# ScrollBounds), the 11x12 thumb at the column's left edge, top + (column
+	# - 12) * offset / last, centred when nothing scrolls (thumb at 481,211 on
+	# the first rows); the shared thumb's drag and track paging.
+	var thumb := ELListThumb.new()
+	thumb.offset = func() -> int: return list.offset
+	thumb.last = list.last_offset
+	thumb.scroll_to = func(value: int) -> void: list.scroll(value - list.offset)
+	thumb.align = 0.0
+	thumb.place(menu.canvas, _rect("EncMonstaScrollBounds" if creatures() else "EncEnchantScrollBounds"), ELListThumb.art(menu.profile))
 	menu.labels["scroller"] = thumb
 	list.scroller = thumb
 	if creatures(): _build_detail()
@@ -531,56 +534,3 @@ class SortCaption extends BaseButton:
 		var at := Vector2((size.x - text_size.x) * 0.5, (size.y - text_size.y) * 0.5 + font.get_ascent(font_size))
 		draw_string(font, at + Vector2(1, 1), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.8))
 		draw_string(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ELEncyclopaediaScreen.ROW_INK)
-
-## The list's scroll column with the original scroller thumb (as
-## ELArtDropList: 11x12 from MULTIPLAYER_PANEL_8 at the column's left edge,
-## top + (column - 12) * offset / last, centred when nothing scrolls;
-## thumb at 481,211 on the first rows). Dragging snaps to the
-## nearest offset; a click on the column pages at most five rows towards it.
-class Scroller extends Control:
-	var list: CardList
-	var texture: Texture2D
-	var _drag := -1.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-
-	func thumb_rect(at := -1) -> Rect2:
-		var source := ELArtDropList.THUMB_SOURCE
-		var travel := size.y - source.size.y
-		var last := list.last_offset()
-		var index := list.offset if at < 0 else at
-		var y := travel * 0.5 if last == 0 else travel * index / last
-		return Rect2(0, floorf(y), source.size.x, source.size.y)
-
-	func _nearest(y: float) -> int:
-		var best := 0
-		for index in list.last_offset() + 1:
-			if absf(thumb_rect(index).position.y - y) < absf(thumb_rect(best).position.y - y): best = index
-		return best
-
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseMotion and _drag >= 0.0:
-			var nearest := _nearest(event.position.y - _drag)
-			if nearest != list.offset: list.scroll(nearest - list.offset)
-			accept_event()
-			return
-		if not event is InputEventMouseButton: return
-		if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-			_drag = -1.0
-			return
-		if not event.pressed: return
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP: list.scroll(-1)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN: list.scroll(1)
-		elif event.button_index == MOUSE_BUTTON_LEFT:
-			var thumb := thumb_rect()
-			if thumb.has_point(event.position): _drag = event.position.y - thumb.position.y
-			else:
-				var aim := _nearest(event.position.y - ELArtDropList.THUMB_SOURCE.size.y * 0.5)
-				if event.position.y >= thumb.end.y: list.scroll(mini(list.offset + ELArtDropList.PAGE, maxi(aim, list.offset)) - list.offset)
-				elif event.position.y < thumb.position.y: list.scroll(maxi(list.offset - ELArtDropList.PAGE, mini(aim, list.offset)) - list.offset)
-		else: return
-		accept_event()
-
-	func _draw() -> void:
-		if texture != null: draw_texture_rect_region(texture, thumb_rect(), ELArtDropList.THUMB_SOURCE)
