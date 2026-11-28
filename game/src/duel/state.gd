@@ -112,6 +112,16 @@ var next_card := 0
 var _discard_cause := -1
 ## The public action being resolved, used only to describe its outcomes.
 var _log_source_card := ""
+## Combat specialisations the rules settle before the blow they change (#344):
+## the kobold and aviak masteries' double damage and the hornet mastery's
+## first strike. Their announcement (the hero's specialisation effect, the
+## log line) waits for that creature's next strike, which the combat shows at
+## its impact, so it never tells the outcome while the figures still close
+## in. Creature id -> held "spec" events.
+var _strike_specs := {}
+## The wall masteries' doom on an attacker, announced when the attacker's
+## destroy flag takes it after the fight rather than as the fight opens.
+var _doom_specs := {}
 
 ## Campaign battles share the mission variables and difficulty with their
 ## adventure session (held weakly; the session owns the encounter).
@@ -1896,7 +1906,29 @@ func has_flag(id: int, flag: String) -> bool:
 
 ## The hornet mastery's roll; other creatures and heroes draw nothing.
 func _hornet(id: int) -> bool:
-	return race(id) == "Hornet" and ELSpecs.roll(self, int(creatures[id].owner), "GHRI") > 0
+	return race(id) == "Hornet" and _held_roll(id, int(creatures[id].owner), "GHRI", _strike_specs)
+
+## One specialisation trial whose announcement is held in `held` under `id`
+## (see _strike_specs) instead of shown as it is drawn. The draw itself, and
+## so the random sequence, is the same as ELSpecs.roll's.
+func _held_roll(id: int, side: int, code: String, held: Dictionary) -> bool:
+	var hits := ELSpecs.roll(self, side, code, 1, false)
+	if hits > 0 and not expected_specs:
+		if not held.has(id): held[id] = []
+		held[id].append({"kind": "spec", "side": side, "spec": code, "count": hits})
+	return hits > 0
+
+## Announces what `held` keeps for `id`, in the order it was drawn.
+func _announce_held(id: int, held: Dictionary) -> void:
+	if not held.has(id): return
+	var events: Array = held[id]
+	held.erase(id)
+	for data: Dictionary in events: _emit(data)
+
+## Announces everything `held` still keeps: a success whose blow never came
+## (the creature fell first) is still reported once its fight is over.
+func _announce_all_held(held: Dictionary) -> void:
+	for id: int in held.keys(): _announce_held(id, held)
 
 func race(id: int) -> String:
 	return str(profile.table("CombatCreatures").get(creatures[id].card, {}).get("Race", "")) if creatures.has(id) else ""
@@ -3825,6 +3857,8 @@ func _sync_attacks() -> void:
 func _resolve_attacks() -> void:
 	var poisoned: Array[int] = []
 	var regenerated_before: Array = creatures.keys().filter(func(i: int) -> bool: return creatures[i].regenerated)
+	_strike_specs.clear()
+	_doom_specs.clear()
 	for id in attacks.duplicate():
 		if not creatures.has(id): continue
 		var attack: Dictionary = creatures[id]
@@ -3860,7 +3894,7 @@ func _resolve_attacks() -> void:
 				# set the attacker's destroy flag here (before the blows), so it dies after the
 				# fight like a poisoned creature: lethal damage equal to its remaining health.
 				var wall: String = creatures[blocker].card
-				if (wall in ["WLBR", "SLWL", "RKWL"] and not has_flag(id, "Fly") and ELSpecs.roll(self, int(creatures[blocker].owner), "RWSW") > 0) or (wall in ["WLAR", "WLWD", "WLBZ"] and has_flag(id, "Fly") and ELSpecs.roll(self, int(creatures[blocker].owner), "UWAW") > 0):
+				if (wall in ["WLBR", "SLWL", "RKWL"] and not has_flag(id, "Fly") and _held_roll(id, int(creatures[blocker].owner), "RWSW", _doom_specs)) or (wall in ["WLAR", "WLWD", "WLBZ"] and has_flag(id, "Fly") and _held_roll(id, int(creatures[blocker].owner), "UWAW", _doom_specs)):
 					if not poisoned.has(id): poisoned.append(id)
 				# A first-striking blocker gives no counter-strike.
 				var defender_first := has_flag(blocker, "FS") and not has_flag(id, "FS")
@@ -3891,6 +3925,7 @@ func _resolve_attacks() -> void:
 				_strike(id, 1 - attacker, remaining, poisoned)
 			elif creatures.has(id) and not attack.regenerated and has_flag(id, "Trample") and remaining > 0:
 				_strike(id, 1 - attacker, remaining, poisoned)
+		_announce_all_held(_strike_specs)
 		# Rest is settled after the attacker's own fight: a creature aura's Restless (OREL, MOTI) lost
 		# because the attacker killed its source in that fight, even in the ordinary exchange, leaves the
 		# attacker resting.
@@ -3904,7 +3939,10 @@ func _resolve_attacks() -> void:
 	for id: int in poisoned:
 		# A creature that regenerated during this combat is already saved. The destroy flag's
 		# lethal damage reaches a pain link's hero like any other damage.
-		if creatures.has(id) and not (creatures[id].regenerated and not regenerated_before.has(id)): _ability_lethal(id, true)
+		if creatures.has(id) and not (creatures[id].regenerated and not regenerated_before.has(id)):
+			_announce_held(id, _doom_specs)
+			_ability_lethal(id, true)
+	_announce_all_held(_doom_specs)
 	if scripts != null and not poisoned.is_empty(): scripts.dispatch("CHook_OnVisualFinishMeleeDestroyFlag", [])
 
 ## Presentation of a combat strike's creature power, drawn from source to target.
@@ -3915,8 +3953,8 @@ func _combat_effect(key: String, source: int, target: int) -> void:
 
 func _doubles(id: int) -> bool:
 	var kind := race(id)
-	if kind == "Kobold": return ELSpecs.roll(self, int(creatures[id].owner), "RKBC") > 0
-	if kind == "Aviak": return ELSpecs.roll(self, int(creatures[id].owner), "UAVC") > 0
+	if kind == "Kobold": return _held_roll(id, int(creatures[id].owner), "RKBC", _strike_specs)
+	if kind == "Aviak": return _held_roll(id, int(creatures[id].owner), "UAVC", _strike_specs)
 	return false
 
 func _blocker_damage(blocker: int) -> int:
@@ -3951,7 +3989,9 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 	if amount <= 0:
 		# The original queues the material-hit sound before Stone Skin reduces
 		# damage. An absorbed, positive-power attack still plays its strike.
-		if incoming > 0: _emit({"kind": "strike", "from": source, "to": target})
+		if incoming > 0:
+			_emit({"kind": "strike", "from": source, "to": target})
+			_announce_held(source, _strike_specs)
 		return
 	var destroys := has_flag(source, "Destroy")
 	var disenchants := has_flag(source, "Disenchant")
@@ -3960,6 +4000,9 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 	var owner: int = creatures[source].owner if creatures.has(source) else -1
 	var before := int(heroes[target].health) if target in [0, 1] else 0
 	_emit({"kind": "strike", "from": source, "to": target})
+	# A specialisation that made this blow (double damage, a first strike)
+	# shows with it.
+	_announce_held(source, _strike_specs)
 	# Combat damage marks a creature; Velos survive their turn end with this mark.
 	if creatures.has(target): creatures[target].hit = true
 	var flyer := has_flag(target, "Fly")
