@@ -3994,15 +3994,15 @@ func _strike(source: int, target: int, amount: int, poisoned: Array[int]) -> voi
 func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]) -> void:
 	var incoming := amount
 	# Stone skin lowers physical damage by 2 per copy.
-	if not entity(target).is_empty() and _enchantment_count(target, "STSK") > 0:
-		if incoming > 0: _emit({"kind": "stoneskin", "target": target})
-		amount -= 2 * _enchantment_count(target, "STSK")
+	var skinned := not entity(target).is_empty() and _enchantment_count(target, "STSK") > 0
+	if skinned: amount -= 2 * _enchantment_count(target, "STSK")
 	if amount <= 0:
 		# The original queues the material-hit sound before Stone Skin reduces
 		# damage. An absorbed, positive-power attack still plays its strike.
 		if incoming > 0:
 			_emit({"kind": "strike", "from": source, "to": target})
 			_announce_held(source, _strike_specs)
+			if skinned: _emit({"kind": "stoneskin", "target": target})
 		return
 	var destroys := has_flag(source, "Destroy")
 	var disenchants := has_flag(source, "Disenchant")
@@ -4014,6 +4014,11 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 	# A specialisation that made this blow (double damage, a first strike)
 	# shows with it.
 	_announce_held(source, _strike_specs)
+	# Stone Skin's reaction comes with the blow it softens (#350): the
+	# original's combat step queues the hit and then the reduction, which
+	# plays the effect, so it shows at the blow's impact, never while the
+	# figures still close in.
+	if skinned: _emit({"kind": "stoneskin", "target": target})
 	# Combat damage marks a creature; Velos survive their turn end with this mark.
 	if creatures.has(target): creatures[target].hit = true
 	var flyer := has_flag(target, "Fly")
