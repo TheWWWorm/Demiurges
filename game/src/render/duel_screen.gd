@@ -723,7 +723,7 @@ func build_screen() -> void:
 	menu.canvas.add_child(list)
 	menu.labels["list"] = list
 	# The original scroller thumb in the arrows' track, as both games show it.
-	menu.labels["list_thumb"] = ELListThumb.attach(menu.canvas, list, func() -> int: return rows().size(), up, down, ELArtDropList.thumb_art(profile()))
+	menu.labels["list_thumb"] = ELListThumb.for_list(menu.canvas, list, func() -> int: return rows().size(), up, down, ELListThumb.art(profile()))
 	var filter := _button("DuFilterLevel", toggle_filter)
 	if filter != null:
 		var label_rect := Rect2(filter.position + Vector2(filter.size.x + 6, 0), Vector2(250, filter.size.y))
@@ -2025,8 +2025,10 @@ func _build_el1_editor() -> void:
 	# (CSkillsView, the artifacts) at the grid, U3/D3 (CSpecsView) at the rows.
 	var arrows := "3"
 	if choice_view.grid: arrows = "2" if int(edit.tab) == 0 else "1"
-	_button("EHScrollU" + arrows, func(): choice_view.scroll(-1))
-	_button("EHScrollD" + arrows, func(): choice_view.scroll(1))
+	var up := _button("EHScrollU" + arrows, func(): choice_view.scroll(-1))
+	var down := _button("EHScrollD" + arrows, func(): choice_view.scroll(1))
+	# Each tab's list has the original scroller thumb between its arrows.
+	menu.labels["choice_thumb"] = ELListThumb.for_list(menu.canvas, choice_view, choice_view.total_rows, up, down, ELListThumb.art(profile()))
 	# The specialisation and skills block takes dropped skills and
 	# specialisations; its owned skills drag back to the list.
 	var skills := _zone_control(Rect2(Vector2(13, 206) + panel_shift, Vector2(310, 128)))

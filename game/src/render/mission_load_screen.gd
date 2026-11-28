@@ -140,9 +140,9 @@ func build_screen() -> void:
 	var up := _button("SMScrollU", func(): list.scroll(-3))
 	var down := _button("SMScrollD", func(): list.scroll(3))
 	# Remake: a thumb in the arrows' empty track shows how long the list is.
-	ELListThumb.attach(menu.canvas, list, func() -> int: return entries.size(), up, down, ELArtDropList.thumb_art(menu.profile))
-	_button("SMInfoU", func(): menu.scroll_text(-3))
-	_button("SMInfoD", func(): menu.scroll_text(3))
+	menu.labels["list_thumb"] = ELListThumb.for_list(menu.canvas, list, func() -> int: return entries.size(), up, down, ELListThumb.art(menu.profile))
+	# The second game's info box: arrows and its scroller thumb.
+	menu.text_arrows("SMInfoU", "SMInfoD")
 	if mode == "save":
 		_build_name_field()
 		_button("SaveButton", save_chosen)

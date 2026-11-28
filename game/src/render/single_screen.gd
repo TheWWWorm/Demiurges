@@ -148,7 +148,7 @@ func build_screen() -> void:
 	menu.canvas.add_child(list)
 	menu.labels["list"] = list
 	# Remake: a thumb in the arrows' empty track shows how long the list is.
-	ELListThumb.attach(menu.canvas, list, func() -> int: return rows().size(), up, down, ELArtDropList.thumb_art(menu.profile))
+	menu.labels["list_thumb"] = ELListThumb.for_list(menu.canvas, list, func() -> int: return rows().size(), up, down, ELListThumb.art(menu.profile))
 	menu._label("mission_name", "", _rect("MissName"), 18)
 	var box := menu._text_box(_rect("MissDesc"), "")
 	# Its own dark backing with a margin: some editions' art only darkens the
@@ -167,8 +167,8 @@ func build_screen() -> void:
 		slots.setup(menu)
 		menu.canvas.add_child(slots)
 		menu.labels["slots"] = slots
-	_button("SMScrollRU", func(): menu.scroll_text(-3))
-	_button("SMScrollRD", func(): menu.scroll_text(3))
+	# The description's arrows and its scroller thumb (both games).
+	menu.text_arrows("SMScrollRU", "SMScrollRD")
 	_button("SMBack", func(): menu.go_back())
 	_button("SMStart", start)
 	music_map = ""

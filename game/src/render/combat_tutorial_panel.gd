@@ -56,6 +56,8 @@ var captions: Dictionary = {}
 var _font: Font
 var _setting := false
 var buttons: Dictionary = {}
+## The original scroller thumb between TP_ScrollUp and TP_ScrollDown.
+var thumb: ELListThumb
 var text_shown := true
 ## Replay player (true) or combat tutorial (false); editor mode of the player.
 var player := false
@@ -170,6 +172,7 @@ func build(profile: ELProfile, player_mode := false) -> void:
 	for mode in 3: buttons["TP_Pause%dE" % (mode + 1)].pressed.connect(func(): step_requested.emit(mode + 1))
 	buttons.TP_ScrollUp.pressed.connect(_scroll.bind(-1))
 	buttons.TP_ScrollDown.pressed.connect(_scroll.bind(1))
+	thumb = ELListThumb.for_text(self, text_box, buttons.TP_ScrollUp, buttons.TP_ScrollDown, ELListThumb.art(profile))
 	resized.connect(_layout)
 	text_box.get_v_scroll_bar().value_changed.connect(func(_value: float): queue_redraw())
 	text_box.get_v_scroll_bar().changed.connect(queue_redraw)
@@ -247,6 +250,7 @@ func _layout() -> void:
 		if control == "TP_Inventory": button.visible = player and at_start
 		elif control == "TP_Back" and at_start: button.visible = false
 		else: button.visible = control in shown or (control.begins_with("TP_Scroll") and text_shown and not text_box.text.strip_edges().is_empty())
+	if thumb != null: thumb.art_scale = s
 	queue_redraw()
 
 func _scroll(step: int) -> void:
@@ -259,16 +263,10 @@ func _draw() -> void:
 	var s := design_scale()
 	if not player and text_shown and not text_box.text.strip_edges().is_empty():
 		draw_rect(Rect2(to_screen(TUTORIAL_BACK.position), TUTORIAL_BACK.size * s), Color(0.0, 0.02, 0.0, 0.5))
-		# The scroll track between the arrows and its thumb.
+		# The scroll track between the arrows (its thumb is `thumb`).
 		var track := Rect2(to_screen(TUTORIAL_TRACK.position), TUTORIAL_TRACK.size * s)
 		draw_rect(track, Color(0.02, 0.02, 0.02, 0.6))
 		draw_rect(track, Color(0.55, 0.47, 0.35, 0.8), false, 1.0)
-		var bar := text_box.get_v_scroll_bar()
-		var inner := track.grow_individual(-2.0 * s, -14.0 * s, -2.0 * s, -14.0 * s)
-		var span := maxf(bar.max_value, 1.0)
-		var length := clampf(bar.page / span, 0.05, 1.0) * inner.size.y
-		var top := inner.position.y + (inner.size.y - length) * (bar.value / maxf(span - bar.page, 1.0) if span > bar.page else 0.0)
-		draw_rect(Rect2(inner.position.x, top, inner.size.x, length), Color(0.62, 0.6, 0.55, 0.85))
 	elif text_shown and not text_box.text.strip_edges().is_empty():
 		# Backing behind the text so it stays readable over the arena (remake);
 		# blank notes leave the area clear as in the original.

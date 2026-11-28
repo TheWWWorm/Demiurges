@@ -63,6 +63,8 @@ var category := ELFirstTutorial.ADVENTURE
 var caption: Label
 var body: RichTextLabel
 var buttons: Dictionary = {}
+## The original scroller thumb between TuScrollU and TuScrollD.
+var thumb: ELListThumb
 var sound: AudioStreamPlayer
 var font: Font
 var caption_font: Font
@@ -137,6 +139,7 @@ func build(source: ELProfile, shared: ELFirstTutorial, screen: int) -> void:
 	buttons.TuForward.pressed.connect(func(): if tutorial.forward(): _fill())
 	buttons.TuScrollU.pressed.connect(scroll.bind(-1))
 	buttons.TuScrollD.pressed.connect(scroll.bind(1))
+	thumb = ELListThumb.for_text(self, body, buttons.TuScrollU, buttons.TuScrollD, ELListThumb.art(profile))
 	sound = AudioStreamPlayer.new()
 	add_child(sound)
 	tutorial.shown.connect(func(shown_category: int): if shown_category == category: present())
@@ -280,6 +283,7 @@ func _layout() -> void:
 		arrow.position = rect.position
 		arrow.size = rect.size
 		arrow.visible = scrolling
+	if thumb != null: thumb.art_scale = s
 	queue_redraw()
 
 func _load_art() -> void:
