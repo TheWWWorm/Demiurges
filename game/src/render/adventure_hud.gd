@@ -159,6 +159,13 @@ const STATE_LOCK := Rect2(14, 0, 14, 14)
 const STATE_SHIELD := Rect2(28, 0, 14, 14)
 const STATE_AT := Vector2(0, 37)
 const STATE_ORDER_GROUPS := ["mines", "mana_nodes", "additional_buildings", "forts"]
+## Skills to learn: a 20x20 HERO_STATES mark at (52,30) on the portrait while
+## the hero has unspent skill picks. The dark frame is drawn first and the lit
+## frame over it on a timer, so the mark blinks.
+const SKILL_MARK_DARK := Rect2(236, 0, 20, 20)
+const SKILL_MARK_LIT := Rect2(216, 0, 20, 20)
+const SKILL_MARK_AT := Vector2(52, 30)
+const SKILL_MARK_BLINK := 0.5
 
 ## The HERO_STATES cells shown on `hero`'s portrait, in drawing order.
 static func hero_states(source: ELAdventureSession, hero: Dictionary) -> Array[Rect2]:
@@ -1162,6 +1169,7 @@ func refresh(selected_hero: int, budget: Dictionary, can_act: bool) -> void:
 		var walker := state.object(id) if id >= 0 else {}
 		slots[slot_index].set_steps("%d/%d" % [int(walker.get("ap", 0)), int(walker.get("strategy_capacity", walker.get("base_ap", 0)))] if free_steps and not walker.is_empty() else "")
 		slots[slot_index].set_states(_states_sheet, hero_states(state, walker))
+		slots[slot_index].set_skill_mark(not walker.is_empty() and walker.get("type") == "hero" and walker.get("alive", false) and int(walker.get("skill_points", 0)) > 0)
 	_sync_minimap_fog()
 	if tooltip.visible and tooltip_subject >= 0 and not state.object(tooltip_subject).get("alive", false): tooltip.hide()
 
@@ -1326,12 +1334,28 @@ class PortraitSlot extends BaseButton:
 		states = marks
 		queue_redraw()
 
+	## Unspent skill picks: the blinking SKILL_MARK cells.
+	var skill_mark := false
+
+	func set_skill_mark(shown: bool) -> void:
+		if shown == skill_mark: return
+		skill_mark = shown
+		set_process(shown)
+		queue_redraw()
+
+	func _ready() -> void:
+		set_process(skill_mark)
+
+	func _process(_delta: float) -> void:
+		if skill_mark: queue_redraw()
+
 	func set_hero(id: int, texture: Texture2D, is_selected: bool) -> void:
 		if id != hero:
 			hero = id
 			picture = texture
 			tooltip_text = ""
 			states = []
+			if skill_mark: set_skill_mark(false)
 			queue_redraw()
 		if is_selected != current:
 			current = is_selected
@@ -1351,6 +1375,14 @@ class PortraitSlot extends BaseButton:
 				# Clipped to the slot (49 px high: the top 12 rows of the cell).
 				var shown := Vector2(cell.size.x, minf(cell.size.y, size.y - ELAdventureHud.STATE_AT.y))
 				draw_texture_rect_region(state_sheet, Rect2(ELAdventureHud.STATE_AT, shown), Rect2(cell.position, shown))
+		if skill_mark and state_sheet != null:
+			# The steps readout takes the lower right corner, so the mark moves
+			# to the upper right while it is shown.
+			var at := ELAdventureHud.SKILL_MARK_AT if steps.is_empty() else Vector2(ELAdventureHud.SKILL_MARK_AT.x, 0)
+			var shown := Vector2(ELAdventureHud.SKILL_MARK_DARK.size.x, minf(ELAdventureHud.SKILL_MARK_DARK.size.y, size.y - at.y))
+			draw_texture_rect_region(state_sheet, Rect2(at, shown), Rect2(ELAdventureHud.SKILL_MARK_DARK.position, shown))
+			if fmod(Time.get_ticks_msec() / 1000.0, ELAdventureHud.SKILL_MARK_BLINK * 2.0) < ELAdventureHud.SKILL_MARK_BLINK:
+				draw_texture_rect_region(state_sheet, Rect2(at, shown), Rect2(ELAdventureHud.SKILL_MARK_LIT.position, shown))
 		if not steps.is_empty():
 			var font := get_theme_default_font()
 			var width := font.get_string_size(steps, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
