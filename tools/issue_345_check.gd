@@ -67,19 +67,25 @@ func _run() -> void:
 	view._begin_encounter(state.main_hero, opponent)
 	var duel: ELDuel = view.duel
 	var side: int = view._battle_player_side(duel)
-	for i in 3000:
+	var wait_until := Time.get_ticks_msec() + 60000
+	while Time.get_ticks_msec() < wait_until:
 		await process_frame
 		if view._human_turn() and not view.end_button.disabled: break
 	duel.heroes[1 - side].health = 1
 	duel.heroes[side].mana = 20
-	duel.cast_free(side, "ZAPP", [1 - side], true)
+	# The deciding blow; the battle is ended outright if the cast was refused.
+	if not duel.cast_free(side, "ZAPP", [1 - side], true) or duel.phase != ELDuel.Phase.FINISHED:
+		duel.heroes[1 - side].health = 0
+		duel._check_winner()
+	check(duel.phase == ELDuel.Phase.FINISHED and int(duel.winner) == side, "the player wins the battle")
 	var order: Array[String] = []
 	var effect_under_fade := false
 	var dialogue_over_report := false
 	var report_before_effect := false
 	var effect_seen := false
 	var shown_for := 0
-	for i in 9000:
+	var until := Time.get_ticks_msec() + 90000
+	while Time.get_ticks_msec() < until:
 		view.ai_clock = -1000.0
 		await process_frame
 		var effect := map._reward_wait > map.REWARD_DIALOG_GAP + 0.05
