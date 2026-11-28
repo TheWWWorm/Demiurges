@@ -74,6 +74,9 @@ func _run() -> void:
 	print("ISSUE 331 SLIDERS CHECK: %d failure(s)" % failures.size())
 	host.queue_free()
 	await frames(3)
+	# The remake's translation is a scripted resource in the TranslationServer;
+	# it must go while GDScript still runs, or the engine crashes on exit.
+	ELRemakeText.release()
 	quit(0 if failures.is_empty() else 1)
 
 ## A thumb on the menu canvas in the column between its arrows, with art.
