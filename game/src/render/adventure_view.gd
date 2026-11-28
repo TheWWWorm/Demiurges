@@ -51,8 +51,8 @@ var decline: BaseButton
 var second_dialogue: ELSecondDialogueBox
 var _pending_speech: Dictionary = {}
 const MISSION_FADE_SECONDS := 2.0
-## Second game: after a battle the map fades in from black over 1000 ms
-## (#329), once the battle has faded out (ELDuelView.BATTLE_FADE_OUT_SECONDS).
+## After a battle the map fades in from black over 1000 ms (#329), once the
+## battle has faded out (ELDuelView.BATTLE_FADE_OUT_SECONDS); both games.
 const BATTLE_FADE_IN_SECONDS := 1.0
 ## These shared maps and the interlude choose their opening scene in the
 ## first step hook. Their story commands still run on the mission clock.
@@ -515,7 +515,8 @@ func _process(delta: float) -> void:
 		if second_hud != null and director != null: _refresh_hero_info()
 		return
 	if _reward_transition():
-		if _step_reward_transition(delta): return
+		# The hero's reward effect plays once the map is uncovered (#345).
+		if fading or _step_reward_transition(delta): return
 		_show_waiting_map_dialogs()
 	elif result_waiting: _show_waiting_map_dialogs()
 	# A message waiting for the map's commands (#159) opens once they are done.
@@ -591,7 +592,7 @@ func _process(delta: float) -> void:
 	if scroll_gliding: _glide(delta)
 	if view_moved and following < 0: _clamp_target()
 	_update_camera()
-	if not fading and not _pending_speech.is_empty() and not _level_up_before_speech() and (int(_pending_speech.get("actor", -1)) < 0 or _speaker_in_place()):
+	if not fading and not _pending_speech.is_empty() and not _level_up_before_speech() and not _battle_reports_waiting() and (int(_pending_speech.get("actor", -1)) < 0 or _speaker_in_place()):
 		var speech := _pending_speech
 		_pending_speech = {}
 		_show_second_dialogue(speech)
@@ -1993,7 +1994,7 @@ func _present(data: Dictionary) -> void:
 				_script_lens = false
 			if second_dialogue != null:
 				if not speech.get("direct", false): world.prepare_speech(int(speech.get("actor", -1)))
-				if _mission_fade == null and not _reward_transition() and not _level_up_before_speech() and (int(speech.get("actor", -1)) < 0 or _speaker_in_place()): _show_second_dialogue(speech)
+				if _mission_fade == null and not _reward_transition() and not _level_up_before_speech() and not _battle_reports_waiting() and (int(speech.get("actor", -1)) < 0 or _speaker_in_place()): _show_second_dialogue(speech)
 				else: _pending_speech = speech
 				return
 			if _story_line(speech):
@@ -2306,8 +2307,11 @@ func _state_event(data: Dictionary) -> void:
 			# on the command queue; the battle's end queues its message box
 			# after the commands queued before it (Etherlords2.exe 0x67042f-
 			# 0x670563), so it opens once they have run (#159).
+			# A specialisation the battle's own script gives is one of that
+			# battle's reports: it follows the experience and comes before the
+			# dialogue the script starts (#345).
 			_queue_building_message({"kind": "building_message", "hero": data.id, "building": -1, "title": "", "text": data.text, "resources": [], "skill": "", "key": "",
-				"wait_idle": second_hud != null})
+				"wait_idle": second_hud != null and not _finishing_battle, "specialization": true})
 		"site_captured":
 			_remark("Captured " + ELResourceSites.title(state.map.profile, state.object(data.id)))
 			_first_capture_box(data)
@@ -2630,10 +2634,43 @@ func _on_encounter_finished(winner: int) -> void:
 	_finishing_battle = false
 	building_messages.append_array(_encounter_loot)
 	_encounter_loot.clear()
+	_order_battle_reports()
 	var victor := state.object(winner)
 	for cue: Dictionary in _reward_cues:
 		if int(cue.hero) < 0: cue.hero = winner if int(victor.get("owner", -1)) == state.current_player else state.main_hero
 	if visible: _show_waiting_map_dialogs()
+
+## Second game: after a battle the original opens, once the hero's reward
+## effect has played, the level-up choice, then the cards received, the
+## experience, a new specialisation, and only then the battle's dialogue or
+## cutscene (#345). The battle's reports keep that order ahead of anything
+## queued later.
+func _order_battle_reports() -> void:
+	if second_hud == null: return
+	var reports: Array[Dictionary] = []
+	var rest: Array[Dictionary] = []
+	for message: Dictionary in building_messages:
+		if message.get("battle_reward", false): reports.append(message)
+		else: rest.append(message)
+	var ranked: Array[Dictionary] = []
+	for rank in 4:
+		for message: Dictionary in reports:
+			if _report_rank(message) == rank: ranked.append(message)
+	building_messages.assign(ranked + rest)
+
+func _report_rank(message: Dictionary) -> int:
+	if str(message.get("key", "")) in ["T_MB_RECEIVE_LOOT", "T_MB_RECEIVE_NO_LOOT"]: return 0
+	if str(message.get("key", "")) == "T_MB_LOOT_MONSTER_OR_HERO_1": return 1
+	if message.get("specialization", false): return 2
+	return 3
+
+## A battle's report is open or waiting: the battle's dialogue waits for it.
+func _battle_reports_waiting() -> bool:
+	if second_hud == null: return false
+	if building_message != null and building_message.data.get("battle_reward", false): return true
+	for message: Dictionary in building_messages:
+		if message.get("battle_reward", false): return true
+	return false
 
 func _queue_reward_cue(hero: int, loot: bool) -> void:
 	var cue := {"hero": hero, "loot": loot}
@@ -2774,8 +2811,8 @@ func _show_second_dialogue(speech: Dictionary) -> void:
 	if not speech.get("direct", false): world.speak_actor(int(speech.get("actor", -1)))
 	audio.speak(speech.text_id)
 
-## Second game: the map shows from black, at a mission's start and after a
-## battle.
+## The map shows from black: the second game at a mission's start, both games
+## after a battle.
 func _fade_in_mission(seconds := MISSION_FADE_SECONDS) -> void:
 	if _mission_fade != null: _mission_fade.queue_free()
 	var curtain := ColorRect.new()
@@ -2793,10 +2830,10 @@ func _fade_in_mission(seconds := MISSION_FADE_SECONDS) -> void:
 		curtain.queue_free()
 		if _mission_fade == curtain: _mission_fade = null)
 
-## Second game: the map comes back from a battle under the black the battle
-## faded to, and fades in (#329).
+## The map comes back from a battle under the black the battle faded to, and
+## fades in (#329); both games.
 func fade_in_after_battle() -> void:
-	if state.map.profile.id == "el2": _fade_in_mission(BATTLE_FADE_IN_SECONDS)
+	_fade_in_mission(BATTLE_FADE_IN_SECONDS)
 
 ## Second game: the camera's look-at point flies to a new point. Every 64 ms
 ## it covers SCROLL_RATE x AutoScrollAcceleration (settings.ini, shipped 0.5)
@@ -3028,14 +3065,17 @@ func _close_spellbook() -> void:
 ## level-up action, whose run shows it with victory.wav).
 func _auto_level_up() -> void:
 	if second_hud == null or skills != null or paused or _reward_transition() or state.map.profile.id != "el2": return
-	# A dialogue started by the battle's script waits for the level's choice.
-	var before_speech := not _pending_speech.is_empty() and _level_up_before_speech()
-	if not before_speech and (not director.can_move() or not director.movement.is_empty()): return
-	if not pending_encounter.is_empty() or not building_messages.is_empty(): return
+	# The level gained in a battle is chosen first, before the battle's
+	# reports and the dialogue its script starts (#238, #345).
+	var battle_level := _level_up_before_speech()
+	if not battle_level and (not director.can_move() or not director.movement.is_empty()): return
+	if not pending_encounter.is_empty(): return
+	for message: Dictionary in building_messages:
+		if not (battle_level and message.get("battle_reward", false)): return
 	var hero := state.object(state.main_hero)
 	if hero.is_empty() or not hero.get("alive", false) or int(hero.get("owner", -1)) != state.current_player or int(hero.get("skill_points", 0)) <= 0: return
 	if ELHeroSkills.prepare(state.map.profile, hero).is_empty(): return
-	_open_skills(state.main_hero, before_speech)
+	_open_skills(state.main_hero, battle_level)
 	if skills != null and audio != null: audio.effect_sound("Adventure/victory.wav")
 
 ## First game: a level gained by one of the player's heroes (in a battle, a
@@ -3230,6 +3270,8 @@ func _close_skills() -> void:
 func _show_building_message() -> void:
 	if building_message != null or skills != null or first_shop != null or rune_shop != null or building_messages.is_empty() or ui == null or _message_holds > 0: return
 	if _mission_fade != null or _reward_transition() or (second_hud != null and not visible): return
+	# The level gained in the battle is chosen before its reports (#345).
+	if building_messages[0].get("battle_reward", false) and _level_up_before_speech(): return
 	# A message queued behind the map's commands waits until they have run.
 	if building_messages[0].get("wait_idle", false) and not director._map_idle(): return
 	paused = true

@@ -229,29 +229,31 @@ func _battle_rewards(view: ELAdventureView, profile: ELProfile) -> void:
 	view.set_suspended(false)
 	var effects_seen := {}
 	var until := Time.get_ticks_msec() + 7000
-	while view.building_message == null and Time.get_ticks_msec() < until:
+	while view.building_message == null and view.skills == null and Time.get_ticks_msec() < until:
 		var effect: Dictionary = view.effects.effects.get(ELAdventureView.REWARD_EFFECT, {})
 		if not effect.is_empty(): effects_seen[effect.entry.file] = true
 		await process_frame
 	check(effects_seen.has(ELAdventureView.LEVEL_EFFECT) and effects_seen.has(ELAdventureView.LOOT_EFFECT)
 		and not view.effects.effects.has(ELAdventureView.REWARD_EFFECT), "#207: both original reward effects play before any dialog")
 	check(view.audio.played.has("Magic/GlobalCast.wav") and view.audio.played.has("Adventure/stars1.wav"), "#207: the reward cues play their original sounds")
-	if view.building_message == null:
-		check(false, "#207: the reward dialogs open after the effects")
+	# #345: the level-up choice opens first, then the cards, then the XP.
+	if view.skills == null:
+		check(false, "#345: the level-up choice opens first, after the effects")
 		return
-	check(view.building_message.data.key == "T_MB_LOOT_MONSTER_OR_HERO_1", "#207: the XP report opens first")
-	_space()
+	check(view.building_message == null, "#345: no report opens over the level-up choice")
+	view._close_skills()
+	check(view.building_message == null and not view._can_act(), "#207: the level-up choice and the reports are separated by an input gap")
+	await create_timer(ELAdventureView.REWARD_DIALOG_GAP + 0.15).timeout
 	_space(true, true)
+	check(view.building_message != null and view.building_message.data.key == "T_MB_RECEIVE_LOOT", "#345: the cards report follows; holding Space cannot dismiss it")
+	_space(false)
+	_space()
+	_space(false)
 	check(view.building_message == null and view.skills == null and not view._can_act(), "#207: the reports are separated by an input gap")
 	await create_timer(ELAdventureView.REWARD_DIALOG_GAP + 0.15).timeout
-	_space(true, true)
-	check(view.building_message != null and view.building_message.data.key == "T_MB_RECEIVE_LOOT", "#207: holding Space cannot dismiss the next report")
-	_space(false)
+	check(view.building_message != null and view.building_message.data.key == "T_MB_LOOT_MONSTER_OR_HERO_1", "#345: the XP report comes after the cards")
 	_space()
 	_space(false)
-	check(view.building_message == null and view.skills == null, "#207: the skill dialog also waits after the loot report closes")
-	await create_timer(ELAdventureView.REWARD_DIALOG_GAP + 0.15).timeout
-	check(view.skills is ELSecondLevelUpView, "#207: the level-up choice follows the battle rewards")
 
 func _actor_facing(view: ELAdventureView) -> void:
 	var state := view.state

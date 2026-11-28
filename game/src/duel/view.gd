@@ -1024,11 +1024,14 @@ func _process(delta: float) -> void:
 	# open whenever the player may act.
 	_refresh_buttons()
 	if _campaign_battle() != null and not campaign_view.director.watch_encounter().is_empty():
-		# A chapter outcome reached during the duel ends the battle at once.
-		_return_from_encounter()
+		# A chapter outcome reached during the duel ends the battle, through
+		# the same fade as any other map battle.
+		_close_campaign_battle()
 		return
 	if duel != null:
 		ai_clock += delta
+		# Nobody acts while a map battle fades to black.
+		if _battle_fade != null: ai_clock = -1000.0
 		if not presentation.events.is_empty(): _step_cast_queue()
 		_step_corner_menu()
 		# Figures that have just appeared join the front line they were declared to.
@@ -2103,7 +2106,7 @@ func _end_phase() -> void:
 	if _campaign_battle() != null and duel.phase == ELDuel.Phase.FINISHED:
 		# A fallen hero's death is always shown; only the winner's victory
 		# clip may be cut (_skip_victory).
-		if ending_over(): _return_from_encounter()
+		if ending_over(): _close_campaign_battle()
 		else: _skip_victory()
 		return
 	if duel_match != null and duel.phase == ELDuel.Phase.FINISHED:
@@ -4903,24 +4906,32 @@ func _step_ending(delta: float) -> void:
 		return
 	ending.stage = "over"
 	# GameOver: a campaign battle closes and the map fades back in.
-	if _campaign_battle() != null and duel.phase == ELDuel.Phase.FINISHED:
-		if _battle_fades_out(): _fade_out_battle()
-		else: _return_from_encounter()
+	if _campaign_battle() != null and duel.phase == ELDuel.Phase.FINISHED: _close_campaign_battle()
 
-## Second game: a map battle that is over fades to black, and the map then
-## fades in from the black (#329). The original's after-battle step darkens
-## the whole screen by 17 of 255 each mission tick (15 a second), so in 1 s;
-## at full black it applies the battle's results (experience, trophies, the
-## loser's removal) and fades the map in over 1000 ms. Online map battles
-## keep their shared return.
+## A map battle that is over fades to black, and the map then fades in from
+## the black (#329), in both games. The second game's after-battle step
+## darkens the whole screen by 17 of 255 each mission tick (15 a second), so
+## in 1 s; at full black it applies the battle's results (experience,
+## trophies, the loser's removal) and fades the map in over 1000 ms. The
+## first game's original switched straight back to the map; it takes the
+## second game's fade too, so the two games end their battles alike. Online
+## map battles keep their shared return.
 const BATTLE_FADE_OUT_SECONDS := 1.0
 var _battle_fade: ColorRect
 
+## Every way a campaign battle ends (the last clip, a click past it, a
+## surrender, a chapter outcome) returns to the map through here.
+func _close_campaign_battle() -> void:
+	if _battle_fade != null: return
+	if _battle_fades_out(): _fade_out_battle()
+	else: _return_from_encounter()
+
 func _battle_fades_out() -> bool:
-	return campaign_view != null and campaign_view.state.map.profile.id == "el2" and not _strategic_battle()
+	return campaign_view != null and not _strategic_battle()
 
 func _fade_out_battle() -> void:
 	_clear_battle_fade()
+	set_process_unhandled_input(false)
 	var layer := CanvasLayer.new()
 	layer.name = "BattleFade"
 	layer.layer = 100
@@ -9051,14 +9062,16 @@ func _show_map_affects() -> void:
 
 func _return_from_encounter() -> void:
 	if _campaign_battle() == null or (duel.phase != ELDuel.Phase.FINISHED and campaign_view.state.outcome.is_empty()): return
+	# A battle that faded to black hands the black to the map, which fades in.
+	# The curtain is up before the results are applied, so the reports they
+	# queue (experience, trophies) wait for the map to be uncovered.
+	if _battle_fade != null and not _strategic_battle(): campaign_view.fade_in_after_battle()
 	if _strategic_battle():
 		if not ending_over() or not strategic_session.finish_battle(): return
 	elif not campaign_view.director.finish_encounter():
 		_notice(campaign_view.director.error)
 		return
 	_encounter_start.clear()
-	# A battle that faded to black hands the black to the map, which fades in.
-	if _battle_fade != null: campaign_view.fade_in_after_battle()
 	_clear_battle_fade()
 	# The map's next battles take the balance chosen in Options again.
 	if strategic_session == null: _use_second_balance()
@@ -9089,7 +9102,7 @@ func _surrender_encounter() -> void:
 		if models.has(_battle_player_side(duel)):
 			_refresh()
 			return
-	_return_from_encounter()
+	_close_campaign_battle()
 
 ## `newest` (the front menu's Load) also considers the second game's
 ## between-chapter autosave and opens whichever save is more recent.

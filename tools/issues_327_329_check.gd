@@ -9,7 +9,7 @@ extends SceneTree
 ##   wait after it: the battle fades to black over 1 s, the battle's results
 ##   are applied under the black and the map fades in from it over 1 s. The
 ##   after-battle report waits for the map to be uncovered. The first game's
-##   battles still return at once when the clip ends.
+##   battles fade the same way.
 ##
 ##   godot --headless --path game --script ../tools/issues_327_329_check.gd
 ##
@@ -179,7 +179,7 @@ func _battle_end(edition: String, monster := false) -> void:
 			marks.map = t
 			map_alpha_at_show = map._mission_fade.color.a if map._mission_fade != null else 0.0
 		if marks.has("map") and map._mission_fade == null and not marks.has("map_clear"): marks.map_clear = t
-		if map._mission_fade != null and (map.building_message != null or map.second_dialogue.visible): report_under_fade = true
+		if map._mission_fade != null and (map.building_message != null or (map.second_dialogue != null and map.second_dialogue.visible)): report_under_fade = true
 		if marks.has("map_clear") and (map.building_message != null or t - float(marks.map_clear) > 4.0): break
 		if t > 40.0: break
 	print("  #329 %s: victory clip %.2f s; marks %s" % [label, clip_length, marks])
@@ -189,17 +189,14 @@ func _battle_end(edition: String, monster := false) -> void:
 		return
 	var after_clip := float(marks.over) - float(marks.victory)
 	check(after_clip <= clip_length + 0.1, "#329 %s: the battle is over when the victory clip ends (%.2f s for a %.2f s clip)" % [label, after_clip, clip_length])
-	if edition == "el2":
-		check(marks.has("fade_start") and float(marks.fade_start) - float(marks.over) <= 0.1, "#329 %s: the fade to black starts as the clip ends" % label)
-		var out := float(marks.map) - float(marks.get("fade_start", marks.over))
-		check(darkest >= 0.85 and not map_seen_under_battle, "#329 %s: the battle fades to black before the map shows (alpha %.2f seen)" % [label, darkest])
-		check(out >= 0.9, "#329 %s: the fade to black lasts about 1 s (%.2f s to the map, results applied under the black)" % [label, out])
-		check(map_alpha_at_show >= 0.8, "#329 %s: the map shows from black (alpha %.2f)" % [label, map_alpha_at_show])
-		var fade_in := float(marks.get("map_clear", 0.0)) - float(marks.map)
-		check(marks.has("map_clear") and fade_in >= 0.8 and fade_in <= 1.4, "#329 %s: the map fades in over about 1 s (%.2f s)" % [label, fade_in])
-		check(not report_under_fade, "#329 %s: the after-battle report waits for the map to be uncovered" % label)
-	else:
-		check(not marks.has("fade_start") and float(marks.map) - float(marks.over) <= 0.2, "#329 %s: the first game's battle returns at once when the clip ends" % label)
+	check(marks.has("fade_start") and float(marks.fade_start) - float(marks.over) <= 0.1, "#329 %s: the fade to black starts as the clip ends" % label)
+	var out := float(marks.map) - float(marks.get("fade_start", marks.over))
+	check(darkest >= 0.85 and not map_seen_under_battle, "#329 %s: the battle fades to black before the map shows (alpha %.2f seen)" % [label, darkest])
+	check(out >= 0.9, "#329 %s: the fade to black lasts about 1 s (%.2f s to the map, results applied under the black)" % [label, out])
+	check(map_alpha_at_show >= 0.8, "#329 %s: the map shows from black (alpha %.2f)" % [label, map_alpha_at_show])
+	var fade_in := float(marks.get("map_clear", 0.0)) - float(marks.map)
+	check(marks.has("map_clear") and fade_in >= 0.8 and fade_in <= 1.4, "#329 %s: the map fades in over about 1 s (%.2f s)" % [label, fade_in])
+	check(not report_under_fade, "#329 %s: the after-battle report waits for the map to be uncovered" % label)
 	await _close(view)
 
 func _close(view: Node) -> void:
