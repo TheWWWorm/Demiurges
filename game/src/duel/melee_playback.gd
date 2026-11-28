@@ -106,8 +106,12 @@ var _timer: SceneTreeTimer
 ## them home (a life drain's heal holds it until its effect arrives, which a
 ## skipped exchange leaves still in flight): they stay home rather than step
 ## out to the front line again. Each is forgotten once the shown board no
-## longer declares it.
+## longer declares it, and all of them once the shown board is of another
+## turn: the rules end the turn with the combat, and an aggressive creature
+## that blocked in it is declared at once as the next turn's attacker (#347).
 var _fought := {}
+## The turn (ELDuel.turn_serial) of the combat `_fought` comes from.
+var _fought_turn := -1
 ## Longest wait for figures lying down or getting up before the turn goes on.
 ## Only a guard against a clip that never ends: the originals wait as long
 ## as the clips take.
@@ -148,7 +152,9 @@ func step_out(id: int, facing := -1) -> void:
 
 ## The figures the shown board declares (`declared`) less those that already
 ## fought in the combat just shown; those it no longer lists are forgotten.
-func not_fought(declared: Array[int]) -> Array[int]:
+## `turn` is the shown board's turn: a later turn's declarations are new.
+func not_fought(declared: Array[int], turn: int) -> Array[int]:
+	if turn != _fought_turn: _fought.clear()
 	for known: int in _fought.keys():
 		if not declared.has(known): _fought.erase(known)
 	var rest: Array[int] = []
@@ -286,6 +292,7 @@ func capture(data: Dictionary) -> bool:
 	if data.kind == "combat_start":
 		_fought.clear()
 		var shown: Dictionary = data.get("shown", {})
+		_fought_turn = int(shown.get("turn", view.duel.turn_serial))
 		for id: int in shown.get("attacks", []): _fought[id] = true
 		for id: int in shown.get("blocks", {}): _fought[id] = true
 	if not busy():

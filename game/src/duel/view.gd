@@ -2464,8 +2464,9 @@ func _step_front_line() -> void:
 		declared.assign(declared.filter(func(id: int) -> bool:
 			return models.has(id) and not models[id].get_meta("arriving", false) and models[id].clip != "usummon"))
 		# Figures home from the combat just shown stay there while the shown
-		# board still lists them (a life drain's heal holds it).
-		declared.assign(melee.not_fought(declared))
+		# board still lists them (a life drain's heal holds it), but not into
+		# the next turn (#347).
+		declared.assign(melee.not_fought(declared, int(presentation.snapshot.get("turn", duel.turn_serial)) if _display_active() else duel.turn_serial))
 	if not melee.busy():
 		for id: int in declared:
 			if not front_line.has(id): melee.step_out(id, int(faces.get(id, -1)))
