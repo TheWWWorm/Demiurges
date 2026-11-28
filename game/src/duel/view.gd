@@ -5620,7 +5620,7 @@ func _ability_marks(id: int, c: Dictionary) -> Array:
 	var marks: Array = [owned.has("NoAttack"), owned.has("Fly"), owned.has("FS"),
 		owned.has("Trample"), owned.has("Restless"), owned.has("Lifetap"), duel.regeneration_cost(id) > 0,
 		robber, owned.has("Disenchant"), owned.has("Destroy"),
-		duel.cannot_rise(id), owned.has("UB"), owned.has("NSS"), owned.has("Berserk"), owned.has("TeamAttack"), owned.has("Elusive")]
+		duel.cannot_rise(id), owned.has("UB"), owned.has("NSS"), owned.has("Berserk"), owned.has("TeamAttack"), ELCatalog.evasive(str(c.get("card", "")), owned)]
 	# The second game's spell-silencing icon has a text but no mechanic: no
 	# released creature silences spells (Pale spell-jammers included), so it never shows.
 	if profile.id == "el2": marks.append_array([duel.pale(id), duel.in_plane(id)])
