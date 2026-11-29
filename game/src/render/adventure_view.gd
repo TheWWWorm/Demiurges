@@ -595,6 +595,7 @@ func _process(delta: float) -> void:
 		target += flat * delta * zoom * 0.8 * (float(settings.values.get("keyboard_scroll", 1.0)) if settings != null else 1.0)
 	if scroll_gliding: _glide(delta)
 	if view_moved and following < 0: _clamp_target()
+	_step_battle_zoom(delta)
 	_update_camera()
 	if not fading and not _pending_speech.is_empty() and not _level_up_before_speech() and not _battle_reports_waiting() and (int(_pending_speech.get("actor", -1)) < 0 or _speaker_in_place()):
 		var speech := _pending_speech
@@ -926,11 +927,21 @@ func _next_hero() -> void:
 ## when the count runs out it opens the battle and lets the map's brightness
 ## come back over 0.8 s behind it. The second game's PreCombatBegin starts
 ## its battle straight away.
+## The count runs on the map's 64 ms world tick. When it starts, the camera
+## jumps to the middle of the two sides, its limits are switched off and its
+## distance speed eases (1/3 a camera step) towards 0.65 units a step inwards;
+## when the battle opens the limits come back and the speed eases to nothing.
+## Nothing puts the old distance back: the map returns as close as it was.
 const BATTLE_START_TICKS := 15
+const BATTLE_START_TICK := 0.064
 const BATTLE_START_FADE_SECONDS := 1.0
 const BATTLE_START_RESTORE_SECONDS := 0.8
+const BATTLE_START_ZOOM_SPEED := 0.65
+const BATTLE_START_ZOOM_RATE := 1.0 / 3.0
 var world_dim: ColorRect
 var _battle_start: Array = []
+var _battle_zoom_speed := 0.0
+var _battle_zoom_goal := 0.0
 
 ## Starts the battle shown in the pre-battle panel.
 func begin_encounter() -> void:
@@ -948,13 +959,25 @@ func _start_first_battle(pair: Array) -> void:
 	_battle_start = pair
 	for button: BaseButton in [hud.begin_button, hud.accept_button, hud.cancel_button]:
 		if button != null: button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tick := director.script_tick()
+	var tick := BATTLE_START_TICK
+	var middle := _encounter_middle(pair)
+	if middle != Vector3.INF and not state.camera_locked:
+		following = -1
+		scroll_gliding = false
+		_edge_pan = Vector2.ZERO
+		target = middle
+	view_goal = Vector2(-1, -1)
+	_battle_zoom_goal = -BATTLE_START_ZOOM_SPEED
 	var dim := _world_dim()
+	# The fade (1 s from the first tick) outlasts the count (15 ticks): the
+	# battle opens before the map is quite black.
 	var fade := dim.create_tween()
 	fade.tween_interval(tick)
 	fade.tween_property(dim, "color:a", 1.0, BATTLE_START_FADE_SECONDS)
-	fade.tween_interval(maxf(BATTLE_START_TICKS * tick - tick - BATTLE_START_FADE_SECONDS, 0.0))
-	fade.tween_callback(_open_first_battle)
+	dim.set_meta("fade", fade)
+	var count := dim.create_tween()
+	count.tween_interval(BATTLE_START_TICKS * tick)
+	count.tween_callback(_open_first_battle)
 
 func _open_first_battle() -> void:
 	if _battle_start.is_empty(): return
@@ -963,9 +986,17 @@ func _open_first_battle() -> void:
 	for button: BaseButton in [hud.begin_button, hud.accept_button, hud.cancel_button]:
 		if button != null: button.mouse_filter = Control.MOUSE_FILTER_STOP
 	hud.hide_precombat()
+	# The limits are back and the speed eases out behind the battle: the
+	# rest of its drift (twice the last speed) lands at once, within them.
+	_battle_zoom_goal = 0.0
+	zoom = clampf(zoom + 2.0 * _battle_zoom_speed, zoom_limits.x, zoom_limits.y)
+	_battle_zoom_speed = 0.0
+	_update_camera()
 	encounter_requested.emit(pair[0], pair[1])
 	var dim := world_dim
 	if dim == null: return
+	var fade: Tween = dim.get_meta("fade", null)
+	if fade != null: fade.kill()
 	var restore := dim.create_tween()
 	restore.tween_property(dim, "color:a", 0.0, BATTLE_START_RESTORE_SECONDS)
 	restore.tween_callback(func() -> void:
@@ -984,6 +1015,22 @@ func _world_dim() -> ColorRect:
 	ui.move_child(world_dim, 0)
 	world_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return world_dim
+
+## The camera's distance during the count, without its limits: the speed
+## eases towards its goal and moves the camera every 64 ms camera step.
+func _step_battle_zoom(delta: float) -> void:
+	if _battle_start.is_empty() or _free_looking(): return
+	var steps := delta / EDGE_TICK
+	_battle_zoom_speed += (_battle_zoom_goal - _battle_zoom_speed) * (1.0 - pow(1.0 - BATTLE_START_ZOOM_RATE, steps))
+	zoom += _battle_zoom_speed * steps
+
+## The middle of a battle's two sides on the map (INF when neither stands on it).
+func _encounter_middle(pair: Array) -> Vector3:
+	var ends: Array[Vector3] = []
+	for id: Variant in pair:
+		var side := state.object(int(id))
+		if not side.is_empty() and side.get("placed", true) and int(side.get("x", -1)) >= 0: ends.append(ELAdventureScene.world_position(side.x, side.y))
+	return Vector3.INF if ends.is_empty() else (ends[0] + ends[-1]) * 0.5
 
 ## Whether the first game's battle is counting down to its start.
 func battle_starting() -> bool:
@@ -2139,13 +2186,10 @@ func _present(data: Dictionary) -> void:
 				pending_encounter = [data.hero, data.opponent]
 				# The view centres between the two sides, as for the second
 				# game's panel (not left on the last hero that moved).
-				var ends: Array[Vector3] = []
-				for id: int in [int(data.hero), int(data.opponent)]:
-					var side := state.object(id)
-					if not side.is_empty() and side.get("placed", true) and int(side.get("x", -1)) >= 0: ends.append(ELAdventureScene.world_position(side.x, side.y))
-				if not ends.is_empty() and not state.camera_locked:
+				var middle := _encounter_middle([data.hero, data.opponent])
+				if middle != Vector3.INF and not state.camera_locked:
 					following = -1
-					target = (ends[0] + ends[-1]) * 0.5
+					target = middle
 				# First game: the original orders show the original panel alone,
 				# whose battle cannot be declined; free movement shows the
 				# check mark and the cross (player report #137).
