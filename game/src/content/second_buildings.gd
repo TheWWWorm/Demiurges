@@ -90,7 +90,7 @@ static func clear_tunnel_guards(state: ELAdventureSession, source: Dictionary) -
 	for mouth: Dictionary in state.objects.values():
 		if not is_tunnel(mouth) or params(mouth).get_slice(";", 0) != route: continue
 		var guard := state.object(mouth.get("guard"))
-		if guard.get("alive", false): state._native([float(guard.uid)], "ExKillHero")
+		if guard.get("alive", false): state.kill_hero(guard.uid, false)
 		mouth.guard = -1
 
 ## The shrine's specialization: a valid four-letter code, otherwise none.

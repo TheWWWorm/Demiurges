@@ -418,9 +418,9 @@ func finish() -> bool:
 			if state.map.profile.id == "el1" and victor.get("type") == "hero" and state.players.has(int(victor.get("owner", -1))):
 				report = {"hero": winner_id, "opponent": defeated[0], "experience": maxi(0, granted), "resources": [], "monster": loser.get("type") == "monster", "artifacts": ELFirstAI.take_artifacts(victor, loser)}
 				if loser.get("type") == "monster": report.resources = loot(state, victor, loser)
+		# The kill runs Hook_OnHeroKill before the figure leaves the map.
 		for id: int in defeated:
-			state._native([float(id)], "ExKillHero")
-			if not state.hook("Hook_OnHeroKill", [float(id)]): return _fail(state.error)
+			if not state.kill_hero(id): return _fail(state.error)
 	# Keep encounter life separate from the map's authored starting health.
 	# Scenario hooks decide whether a defeated hero dies or returns for a retry.
 	if state.map.profile.id == "el2" and not auto and battle != null:
