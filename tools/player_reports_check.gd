@@ -948,11 +948,17 @@ func _camera_keys_and_hall() -> void:
 	var kept: Variant = view.settings.values.get("auto_camera")
 	view.settings.values.auto_camera = false
 	check(view.battle_camera_presets_active(), "battle: F1-F4 pick a camera view with the automatic camera off")
+	# A view the settings already hold: F3 then has nothing to write (it would
+	# store the automatic camera switched off above).
+	var kept_view: Variant = view.settings.values.get("auto_camera_view")
+	view.settings.values.auto_camera_view = 2
+	view.auto_camera.view_index = 0
 	var key := InputEventKey.new()
 	key.keycode = KEY_F3
 	key.pressed = true
 	view._input(key)
 	check(view.auto_camera.view_index == 2, "battle: F3 picks the third view with the free camera")
+	view.settings.values.auto_camera_view = kept_view
 	view.settings.values.auto_camera = true
 	var yaw: float = view.camera_yaw
 	var arrow := InputEventKey.new()

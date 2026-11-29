@@ -73,6 +73,8 @@ extends RefCounted
 ## "keyboard_scroll" camera multipliers 0..2; "invert_rotation"; "gamma"
 ## -1..1; "audio_reverse"; "fog_animations"; "show_blazons"; "show_tutorial";
 ## "show_chat"; "use_spells"; "auto_camera"; "auto_camera_dynamics" 0..100;
+## "auto_camera_view" 0..3, the battle camera view chosen with F1-F4 (the
+## originals' AutoCameraView: kept for the next battles and written back);
 ## "hide_motion"; "hide_cast"; "combat_phases"; "heroes_casting";
 ## "creature_numbers"; "ability_icons"; "numbers_on_camera"; "attack_order";
 ## "visual_log". Several have no remake system yet and are only stored.
@@ -104,7 +106,7 @@ const EDITION := {"music": 0.55, "effects": 0.8, "movies": 2, "blood": true, "ma
 	"heroes_voices": true, "ambient_sounds": true, "adventure_fast": false, "animated_objects": true,
 	"mouse_rotation": 1.0, "keyboard_rotation": 1.0, "mouse_scroll": 1.0, "keyboard_scroll": 1.0,
 	"invert_rotation": false, "gamma": 0.0, "audio_reverse": false, "fog_animations": true, "show_blazons": true,
-	"show_tutorial": true, "show_chat": true, "use_spells": true, "auto_camera": true, "auto_camera_dynamics": 50,
+	"show_tutorial": true, "show_chat": true, "use_spells": true, "auto_camera": true, "auto_camera_dynamics": 50, "auto_camera_view": 0,
 	"hide_motion": false, "hide_cast": false, "combat_phases": true, "heroes_casting": true, "creature_numbers": true,
 	"ability_icons": true, "numbers_on_camera": true, "attack_order": true, "visual_log": false, "tutorial_events": "", "hotkeys": {}}
 ## Shipped settings.ini values that differ from the common defaults.
@@ -112,7 +114,7 @@ const EDITION_DEFAULTS := {"el1": {}, "el2": {"auto_camera_dynamics": 96, "visua
 ## Value ranges: [min, max] for numbers; bools are checked by type.
 const RANGES := {"music": [0.0, 1.0], "effects": [0.0, 1.0], "ambience": [0.0, 1.0], "mouse_rotation": [0.0, 2.0],
 	"keyboard_rotation": [0.0, 2.0], "mouse_scroll": [0.0, 2.0], "keyboard_scroll": [0.0, 2.0], "gamma": [-1.0, 1.0],
-	"auto_camera_dynamics": [0, 100], "movies": [0, 2], "antialiasing": [-1, 2], "sharpening": [0, 2], "renderer": [0, 1], "hardware_check": [0, 2],
+	"auto_camera_dynamics": [0, 100], "auto_camera_view": [0, 3], "movies": [0, 2], "antialiasing": [-1, 2], "sharpening": [0, 2], "renderer": [0, 1], "hardware_check": [0, 2],
 	"sky_light": [0.0, 2.0], "light_bounces": [1, 4],
 	"window_mode": [0, 2], "window_width": [0, 16384], "window_height": [0, 16384], "frame_rate": [-1, 1000], "upscale_quality": [0, 3],
 	"battle_interface": [0, 4], "battle_gap": [0, 4], "battle_gap_2": [0, 4], "battle_gap_3": [0, 4], "duel_ai": [0, 2], "world_ai": [0, 2]}
