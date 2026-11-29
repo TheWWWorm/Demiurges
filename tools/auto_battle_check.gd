@@ -36,7 +36,7 @@ extends SceneTree
 ## how each side's commands were found; PASS/FAIL lines carry the checks.
 ## Settings are changed in memory only. Needs the player's game files.
 
-const SMART := ["native", "proof", "plan", "beyond", "search"]
+const SMART := ["native", "proof", "plan", "defence_plan", "summon_defence", "forced_pass", "beyond", "search"]
 const PHASE_CAP := 80
 const BOOKS := {"el1": [["Green", "PRG3", 6], ["Red", "PRR3", 6]], "el2": [["Green", "PRG3", 6], ["Red", "PRR3", 6]]}
 
