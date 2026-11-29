@@ -61,8 +61,10 @@ func _campaign(view: Node) -> void:
 		menu.set_difficulty(4)
 		_check(not box.button_pressed and not pick.disabled, "Higher difficulty also defaults to monster duels off")
 		menu.set_difficulty(0)
-		_check(help.tooltip_text.contains("higher difficulties") or help.tooltip_text.contains("более высокой сложности"), "Help advises against enabling the option on higher difficulties")
-		_check(help.tooltip_text.contains("automatically") or help.tooltip_text.contains("автоматически"), "Help explains the original automatic win")
+		# The question mark opens the help as a message; its tooltip only names it.
+		var help_text := ELRemakeText.t(ELAIChoice.MONSTER_HELP, view.profiles.el1)
+		_check(help_text.contains("higher difficulties") or help_text.contains("более высокой сложности"), "Help advises against enabling the option on higher difficulties")
+		_check(help_text.contains("automatically") or help_text.contains("автоматически"), "Help explains the original automatic win")
 		help.pressed.emit()
 		_check(menu.duel_ui.message_open(), "Clicking the question mark opens the help")
 		menu.duel_ui.close_message()
@@ -115,7 +117,7 @@ func _saved_ai(view: Node) -> void:
 	view.campaign_view = map_view
 	var page := VBoxContainer.new()
 	root.add_child(page)
-	view._interface_page(page)
+	view._gameplay_page(page)
 	var world := page.find_child("WorldAi", true, false) as OptionButton
 	_check(world != null and world.disabled and world.selected == ELAIChoice.LIVING_WORLD, "In-game Options also locks the world AI setting")
 	view.campaign_view = null
