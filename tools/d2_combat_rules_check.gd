@@ -127,6 +127,18 @@ func _aspect_ward_exchange(profile: ELProfile) -> void:
 		var ability: Dictionary = duel.abilities(0).back()
 		duel.heroes[0].mana = mana
 		var health := int(duel.heroes[0].health)
+		# The compiled engine offers only exchanges the rules accept: with 1
+		# ether it once named its own pale creature for an enemy, which the
+		# ward makes cost 2, and the duel refused it again and again.
+		if ELCombatBrain.available and mana > 0:
+			var offered := ELCombatBrain.weigh(Fixtures.context(profile, 0), duel, 2, 20000, 4)
+			var bad := offered.filter(func(item: Dictionary) -> bool:
+				var command: Dictionary = item.command
+				return command.get("kind") == "ability" and str(command.get("key", "")).begins_with("recycle") \
+					and not duel.recycle_error(0, int(command.target), int(command.choice), int(ability.cost)).is_empty())
+			var exchanges := offered.filter(func(item: Dictionary) -> bool: return str(item.command.get("key", "")).begins_with("recycle"))
+			_check(not offered.is_empty() and bad.is_empty() and (mana < 2 or not exchanges.is_empty()),
+				"the engine offers only payable exchanges with %d ether (%d offered, %d refused)" % [mana, exchanges.size(), bad.size()])
 		# #309: the first choice only in the Colourless Plane, the second only in the Ether.
 		if mana == 2:
 			var pending := {"ability": ability, "source": 0, "first": -1}
