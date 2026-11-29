@@ -862,7 +862,7 @@ func resume_summon_playback(playback: Dictionary) -> void:
 			effects.start(name, cue.entry, cue.elapsed, cue.drawn)
 
 func _can_act() -> bool:
-	return _mission_fade == null and not _reward_transition() and not paused and director.can_move() and director.movement.is_empty() and (strategic_session == null or strategic_session.can_plan())
+	return _mission_fade == null and _battle_start.is_empty() and not _reward_transition() and not paused and director.can_move() and director.movement.is_empty() and (strategic_session == null or strategic_session.can_plan())
 
 func _refresh_hero_info() -> void:
 	var hero := state.object(_hero_id())
@@ -917,14 +917,77 @@ func _next_hero() -> void:
 	var at := hud.roster.find(_hero_id())
 	_select_hero(hud.roster[(at + 1) % hud.roster.size()])
 
+## First game: BeginCombat does not open the battle at once (#378). The
+## original disables the button (its Disabled mask, which has no art of its
+## own, so the strip looks the same) and leaves the panel up; its combat
+## resolution then counts 15 map ticks before the battle starts. On the
+## first tick it fades the 3D map towards black over 1 s (a black quad drawn
+## over the scene, under the interface, alpha (1 - brightness) x 255), and
+## when the count runs out it opens the battle and lets the map's brightness
+## come back over 0.8 s behind it. The second game's PreCombatBegin starts
+## its battle straight away.
+const BATTLE_START_TICKS := 15
+const BATTLE_START_FADE_SECONDS := 1.0
+const BATTLE_START_RESTORE_SECONDS := 0.8
+var world_dim: ColorRect
+var _battle_start: Array = []
+
 ## Starts the battle shown in the pre-battle panel.
 func begin_encounter() -> void:
 	if pending_encounter.is_empty(): return
 	var pair := pending_encounter
 	pending_encounter = []
+	if hud != null and hud.precombat.visible:
+		_start_first_battle(pair)
+		return
 	if hud != null: hud.hide_precombat()
 	_close_second_precombat()
 	encounter_requested.emit(pair[0], pair[1])
+
+func _start_first_battle(pair: Array) -> void:
+	_battle_start = pair
+	for button: BaseButton in [hud.begin_button, hud.accept_button, hud.cancel_button]:
+		if button != null: button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tick := director.script_tick()
+	var dim := _world_dim()
+	var fade := dim.create_tween()
+	fade.tween_interval(tick)
+	fade.tween_property(dim, "color:a", 1.0, BATTLE_START_FADE_SECONDS)
+	fade.tween_interval(maxf(BATTLE_START_TICKS * tick - tick - BATTLE_START_FADE_SECONDS, 0.0))
+	fade.tween_callback(_open_first_battle)
+
+func _open_first_battle() -> void:
+	if _battle_start.is_empty(): return
+	var pair := _battle_start
+	_battle_start = []
+	for button: BaseButton in [hud.begin_button, hud.accept_button, hud.cancel_button]:
+		if button != null: button.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud.hide_precombat()
+	encounter_requested.emit(pair[0], pair[1])
+	var dim := world_dim
+	if dim == null: return
+	var restore := dim.create_tween()
+	restore.tween_property(dim, "color:a", 0.0, BATTLE_START_RESTORE_SECONDS)
+	restore.tween_callback(func() -> void:
+		if world_dim == dim: world_dim = null
+		dim.queue_free())
+
+## The black over the 3D map alone: the first child of the interface, so the
+## HUD and the panels stay bright above it.
+func _world_dim() -> ColorRect:
+	if world_dim != null: world_dim.queue_free()
+	world_dim = ColorRect.new()
+	world_dim.name = "WorldDim"
+	world_dim.color = Color(0, 0, 0, 0)
+	world_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(world_dim)
+	ui.move_child(world_dim, 0)
+	world_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return world_dim
+
+## Whether the first game's battle is counting down to its start.
+func battle_starting() -> bool:
+	return not _battle_start.is_empty()
 
 ## PreCombatCancel (second game) or the remake's X for a neutral creature
 ## (first game) declines the battle shown in the panel.
