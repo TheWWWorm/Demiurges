@@ -547,6 +547,9 @@ func _process(delta: float) -> void:
 	ELAIChoice.apply_world(director, settings, strategic_session != null)
 	# Remake switch (settings only, off by default): estimated off-screen battles.
 	director.battle_estimate = bool(settings.values.get("battle_estimate", false)) if settings != null else false
+	# Remake option (off by default, #376): allied heroes made by a mission
+	# script are not drained by colourless land (ELColorless.spared_ally).
+	state.story_allies_tolerant = bool(settings.values.get("story_allies_tolerant", false)) if settings != null else false
 	if hud != null: hud.free_steps = ELStrategy.free_mode(director)
 	if strategic_session == null or strategic_session.link.is_host: director.advance(delta)
 	# Free movement: End Day pressed while a hero was still walking ends the

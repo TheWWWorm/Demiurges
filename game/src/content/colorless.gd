@@ -18,7 +18,20 @@ static func zone_at(state: ELAdventureSession, cell: Vector2i) -> bool:
 
 static func exempt(state: ELAdventureSession, actor: Dictionary) -> bool:
 	var owner: Dictionary = state.players.get(int(actor.get("owner", -1)), {})
-	return actor.get("colorless_tolerant", false) or owner.get("color") == "White"
+	return actor.get("colorless_tolerant", false) or owner.get("color") == "White" or spared_ally(state, actor)
+
+## With the remake option "story_allies_tolerant" (#376): a hero a mission
+## script created for another player (ExCreateHeroForPlayer: no placed source
+## object, owner not neutral) that is not hostile to the human player is
+## tolerant. The original drains them like everyone else, so the heroes the
+## final chapter sends to Diamanda arrive at about level 3 instead of 12.
+## Placed heroes, neutral guards, enemies and the player's own heroes are
+## unaffected.
+static func spared_ally(state: ELAdventureSession, actor: Dictionary) -> bool:
+	if not state.story_allies_tolerant or actor.get("type") != "hero" or int(actor.get("source_index", 0)) >= 0: return false
+	var human := int(state.object(state.main_hero).get("owner", state.current_player)) if state.main_hero >= 0 else state.current_player
+	var owner := int(actor.get("owner", 0))
+	return owner >= 1 and owner != human and not state.hostile({"owner": human}, actor)
 
 ## Called for each paid chunk of travel points.
 static func drain(state: ELAdventureSession, hero: Dictionary, spent: int) -> void:
