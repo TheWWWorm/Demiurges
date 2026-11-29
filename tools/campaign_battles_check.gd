@@ -16,6 +16,12 @@ extends SceneTree
 ## sets: without it they fail on their first turn). What the hook answers is
 ## noted (preuse=refused: on the map the attack would not have gone on) but
 ## the battle is played all the same; --no-preuse leaves the hook out.
+## Second game: an opponent on ground the hero cannot walk to from where it
+## stands is reached through a tunnel or teleport that leads there, and the
+## chapter's Hook_OnPreUse is called for that transport first, as the map does
+## when the hero takes it (chapter 23 makes the Mother Tick's first tick
+## there). The BATTLE line's entry= names it ("-": none needed, "none": none
+## leads there).
 ## Second game: creatures a chapter's script only brings in later (templates
 ## of the map no placed figure uses, the Musician of chapter 13 among them)
 ## are created next to the hero and met the same way (kind "made").
@@ -313,12 +319,81 @@ func _encounters(state: ELAdventureSession, hero: int) -> Array[Dictionary]:
 func _settings(kind: String) -> Dictionary:
 	return {"smart": kind not in ["orig", "easy"], "easy": kind == "easy"}
 
+## Second game: a placed opponent standing where the hero cannot walk from
+## where it is (heroes and monsters on the way not counted) is reached through
+## a tunnel or teleport whose exit is on the opponent's ground. The chapter's
+## Hook_OnPreUse is called for that transport and the hero, as the map does
+## when the hero uses it: some chapters set a boss's count there (chapter 23's
+## Mother Tick counts the ticks made when the hero first takes the west
+## tunnel or teleport). The first such transport by id is used. Returns a note
+## for the BATTLE line: "-" when none was needed, "none" when none leads
+## there, else the transport's id and what the hook answered.
+func _enter(state: ELAdventureSession, hero: int, opponent: int, kind: String) -> String:
+	if game != "el2" or kind != "placed" or state.vm == null or state.grid == null or _arg("no-preuse", "") == "1" or not state.vm.has_function("Hook_OnPreUse"): return "-"
+	var other := state.object(opponent)
+	var own := state.object(hero)
+	var grid := state.grid
+	var ground := {}
+	var queue: Array[Vector2i] = []
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var cell := Vector2i(int(other.x) + dx, int(other.y) + dy)
+			if not ground.has(cell) and grid.passability(cell, false, false) >= 0:
+				ground[cell] = true
+				queue.append(cell)
+	while not queue.is_empty():
+		var at: Vector2i = queue.pop_back()
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				var cell := at + Vector2i(dx, dy)
+				if ground.has(cell) or grid.passability(cell, false, false) < 0: continue
+				ground[cell] = true
+				queue.append(cell)
+	var near := func(x: int, y: int, size: Vector2i) -> bool:
+		for cy in range(y - 1, y + size.y + 1):
+			for cx in range(x - 1, x + size.x + 1):
+				if ground.has(Vector2i(cx, cy)): return true
+		return false
+	if ground.is_empty() or near.call(int(own.x), int(own.y), Vector2i.ONE): return "-"
+	var ids: Array = state.objects.keys()
+	ids.sort()
+	for id: int in ids:
+		var source := state.object(id)
+		var tunnel := ELSecondBuildings.is_tunnel(source)
+		if not tunnel and str(source.get("type", "")) != "teleport": continue
+		var size: Vector2i = grid.footprints.get(id, {}).get("size", Vector2i.ONE)
+		if near.call(int(source.x), int(source.y), size): continue
+		var leads := false
+		if tunnel:
+			var route := ELSecondBuildings.params(source).get_slice(";", 0)
+			for target: Dictionary in state.objects.values():
+				if int(target.uid) != id and not route.is_empty() and ELSecondBuildings.is_tunnel(target) and ELSecondBuildings.params(target).get_slice(";", 0) == route:
+					leads = leads or near.call(int(target.x), int(target.y), grid.footprints.get(int(target.uid), {}).get("size", Vector2i.ONE))
+		else:
+			var coordinates := ELAdventureDirector.teleport_coordinates(source)
+			if grid.contains(coordinates): leads = near.call(coordinates.x, coordinates.y, Vector2i.ONE)
+			else:
+				var name := ELXml.value(source.node, "params")
+				for target: Dictionary in state.objects.values():
+					if int(target.uid) != id and str(target.get("type", "")) in ["teleport", "teleportreceiver"] and ELXml.value(target.node, "params") == name:
+						leads = leads or near.call(int(target.x), int(target.y), grid.footprints.get(int(target.uid), {}).get("size", Vector2i.ONE))
+		if not leads: continue
+		var answer := state.vm.invoke("Hook_OnPreUse", [float(id), float(hero)])
+		state.commands.clear()
+		if not state.vm.error.is_empty():
+			var failed := "#%d:error(%s)" % [id, state.vm.error]
+			state.vm.error = ""
+			return failed
+		return "#%d:%s" % [id, "refused" if not answer.is_empty() and not ELAdventureSession._truthy_flag(answer[0]) else "ok"]
+	return "none"
+
 func _battle(state: ELAdventureSession, hero: int, opponent: int, kind: String, label: String) -> void:
 	totals.battles += 1
 	var own := state.object(hero)
 	var other := state.object(opponent)
 	# The hero meets the opponent where it stands.
 	var kept := [own.get("x"), own.get("y")]
+	var entered := _enter(state, hero, opponent, kind)
 	if kind == "placed" and int(other.get("x", -1)) >= 0:
 		own.x = other.x
 		own.y = other.y
@@ -490,8 +565,8 @@ func _battle(state: ELAdventureSession, hero: int, opponent: int, kind: String, 
 	var d_refused := ELPracticeAI.refused - refused
 	var d_empty := ELPracticeAI.empty - empty
 	var d_cycles := ELPracticeAI.cycles - cycles
-	var text := "BATTLE %s kind=%s preuse=%s L%d/%d vs L%d/%d %s arena=%s first=%s seed=%d winner=%s ended=%s rounds=%d commands=%d thinks=%d max_ms=%d mean_ms=%.1f wall_s=%.1f engines=%s late=%d refused=%d empty=%d recovered=%d phase_cap=%d cycles=%d scripts=%s loaded=%d script_events=%d%s notes=%d errors=%d engine_errors=%d warnings=%d" % [
-		label, kind, preuse, int(duel.heroes[player_side].level), int(own.get("health", 0)), int(duel.heroes[1 - player_side].level), int(other.get("health", 0)), str(other.get("type", "")),
+	var text := "BATTLE %s kind=%s entry=%s preuse=%s L%d/%d vs L%d/%d %s arena=%s first=%s seed=%d winner=%s ended=%s rounds=%d commands=%d thinks=%d max_ms=%d mean_ms=%.1f wall_s=%.1f engines=%s late=%d refused=%d empty=%d recovered=%d phase_cap=%d cycles=%d scripts=%s loaded=%d script_events=%d%s notes=%d errors=%d engine_errors=%d warnings=%d" % [
+		label, kind, entered, preuse, int(duel.heroes[player_side].level), int(own.get("health", 0)), int(duel.heroes[1 - player_side].level), int(other.get("health", 0)), str(other.get("type", "")),
 		str(duel.setup.get("arena", "")), "player" if int(duel.setup.get("first_side", 0)) == player_side else "enemy", int(_arg("seed", "1")),
 		winner, ended, duel.round_number, duel.accepted_serial - serial, thinks, longest, float(total_ms) / maxf(1.0, float(thinks)), float(spent_ms) / 1000.0, str(found),
 		late, d_refused, d_empty, ELPracticeAI.recovered - recovered, capped, d_cycles, str(script_names), loaded, events, "" if script_events.is_empty() else str(script_events), notes.size(), faults.size(), engine_faults.size(), warned.size()]
