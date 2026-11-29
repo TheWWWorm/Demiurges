@@ -238,14 +238,14 @@ func _hidden_combat() -> void:
 	model.set_process(false)
 	emitter.follow = model
 	emitter.following = true
+	emitter.elapsed = 0.0
 	effects._draw(emitter, 0)
 	model.visible = false
-	model.frame = 3.0
 	effects._step_emitter(emitter, 0.1)
-	check(emitter.frame == 0 and emitter.mesh.visible_instance_count == 2 and not emitter.node.visible,
-		"a hidden figure attachment skips uploads while its model's animation clock advances")
+	check(emitter.frame == 0 and emitter.mesh.visible_instance_count == 2 and not emitter.node.visible and is_equal_approx(float(emitter.elapsed), 0.1),
+		"a hidden figure attachment skips uploads while its own particle clock advances")
 	model.visible = true
-	model.frame = 5.0
+	emitter.elapsed = 5.5 / ELParticleFile.FPS
 	model.position = Vector3(2, 3, 4)
 	effects._step_emitter(emitter, 0.0)
 	check(emitter.frame == 5 and emitter.mesh.visible_instance_count == 7 and emitter.node.position == model.position,
