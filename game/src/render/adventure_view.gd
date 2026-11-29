@@ -380,7 +380,9 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 	_loading(0.85)
 	effects = ELAdventureEffects.new()
 	world.add_child(effects)
-	if profile.id == "el2": effects.rain_changed.connect(world.terrain.set_water_rain)
+	if profile.id == "el2":
+		effects.rain_changed.connect(world.terrain.set_water_rain)
+		effects.ground_lights_changed.connect(world.terrain.set_ground_lights)
 	effects.build(profile, preferences, state)
 	if profile.id == "el2":
 		scroll_rate = SCROLL_RATE * scroll_acceleration(profile)

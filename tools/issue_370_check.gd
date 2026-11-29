@@ -9,7 +9,8 @@ extends SceneTree
 ## Renders the ground shadow shader (which shares the terrain's fog sampling,
 ## adventure_fog.gdshaderinc) over a 2 x 2 cell map whose only fogged corner
 ## is the middle one, and reads the fog it leaves at points where the two
-## interpolations differ. Needs a renderer, so not headless:
+## interpolations differ. That part needs a renderer, so not headless; the
+## node lamps' part (see _node_lamps) runs either way:
 ##
 ##   godot --path game --script ../tools/issue_370_check.gd
 
@@ -23,10 +24,62 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	await _node_lamps()
 	if DisplayServer.get_name() == "headless":
-		print("SKIP: needs a renderer (run without --headless)")
-		quit(0)
+		print("ISSUE 370: %d failure(s); the fog part needs a renderer (run without --headless)" % failures.size())
+		quit(0 if failures.is_empty() else 1)
 		return
+	await _fog_edges()
+	print("ISSUE 370: %d failure(s)" % failures.size())
+	quit(0 if failures.is_empty() else 1)
+
+## The sacrifice scene: the four dead heroes lie between the White Lord's
+## power nodes, whose effects carry coloured lamps (red, black and blue; the
+## green node has none) that light the ground and the corpses. The remake drew
+## the nodes' particles without their lamps, so the scene had no coloured
+## light. Needs the second game's files.
+func _node_lamps() -> void:
+	var source := FileAccess.get_file_as_string("res://src/render/adventure_terrain.gdshader")
+	check(source.contains("ground_lights[") and source.contains("ground_light_falloff"), "the terrain adds the object lamps' light")
+	var paths: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://profiles.json")) if FileAccess.file_exists("user://profiles.json") else null
+	var profile := ELProfile.new()
+	if paths is not Dictionary or not paths.has("el2") or not profile.mount("el2", str(paths.el2)):
+		print("SKIP: no second-game files for the node lamps")
+		return
+	var expected := {"Red": Color(0.3, 0.1, 0.0), "Black": Color(0.2, 0.0, 0.5), "Blue": Color(0.0, 0.0, 0.5), "Green": Color(0, 0, 0, 0)}
+	for color: String in expected:
+		var node := {"uid": 1, "group": "additional_buildings", "name": ELSecondBuildings.POWER_NODE + color, "x": 10, "y": 10}
+		var lamp := ELAdventureEffects.spec_light(profile, node)
+		check(lamp.is_equal_approx(expected[color]), "the %s power node's lamp is %s (%s)" % [color, expected[color], lamp])
+	# A node's lamp lights the ground through the terrain and the figures
+	# through a point light, pulsing between 0.6 and 1 of its colour.
+	var effects := ELAdventureEffects.new()
+	effects.profile = profile
+	root.add_child(effects)
+	var item := {"uid": 7, "group": "additional_buildings", "name": "PowerNodeBlack", "x": 10, "y": 10}
+	var row := ELAdventureEffects.spec_row(profile, item)
+	effects._spec_objects[7] = {"item": item, "row": row, "file": ELAdventureEffects.spec_effect(profile, item), "light": ELAdventureEffects.spec_light(profile, item)}
+	var sent := []
+	effects.ground_lights_changed.connect(func(lights: PackedVector4Array, falloff: Texture2D) -> void: sent.append([lights, falloff]))
+	effects._sync_spec_light(7)
+	var lit := false
+	for frame in 3:
+		effects._step_spec_lights(0.4)
+		if sent.is_empty(): continue
+		var lights: PackedVector4Array = sent.back()[0]
+		var level := lights[1].z / 0.5 if lights.size() == 2 else 0.0
+		lit = lights.size() == 2 and sent.back()[1] != null and absf(lights[0].z - 10.0) < 0.01 and level > 0.59 and level < 1.01 \
+			and is_equal_approx(lights[1].x / lights[1].z, 0.4)
+	check(lit, "the black node lights the ground round it in violet, pulsing (%s)" % [sent.back() if not sent.is_empty() else "nothing"])
+	var omni: OmniLight3D = null
+	for child in effects.get_children(): if child is OmniLight3D: omni = child
+	check(omni != null and absf(omni.omni_range - 10.0) < 0.01, "the black node has a point light for the figures")
+	item.alive = false
+	effects._sync_spec_light(7)
+	check(effects._spec_lights.is_empty(), "a node taken away puts its lamp out")
+	effects.queue_free()
+
+func _fog_edges() -> void:
 	for path: String in ["res://src/render/adventure_terrain.gdshader", "res://src/render/adventure_blob_shadow.gdshader"]:
 		var source := FileAccess.get_file_as_string(path)
 		check(source.contains("adventure_fog.gdshaderinc") and not source.contains("texture(fog_to"), path.get_file() + " samples the fog per triangle")
@@ -88,5 +141,4 @@ func _run() -> void:
 	check(at.call(0.97, 0.97) > 0.85, "next to the fogged corner the fog is near full (%.3f)" % at.call(0.97, 0.97))
 	# Cell (1, 1) has the fogged corner at its near corner (0, 0).
 	check(absf(at.call(1.2, 1.6) - 0.2) < 0.06, "the diagonal turns with the corner (%.3f)" % at.call(1.2, 1.6))
-	print("ISSUE 370: %d failure(s)" % failures.size())
-	quit(0 if failures.is_empty() else 1)
+	viewport.queue_free()

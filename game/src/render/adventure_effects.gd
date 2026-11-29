@@ -52,6 +52,25 @@ const SPEC_EFFECTS := {1: "ManaNodeRed", 2: "ManaNodeBlack", 7: "BlueManaNode",
 	115: "RedBridgePier", 116: "RedBridgeAbutment", 117: "BlueBridgePier", 118: "BlueBridgeAbutment",
 	119: "SpringMind", 120: "DungeonLvl1", 121: "DungeonLvl2", 122: "DungeonLvl3", 123: "SpringStrength",
 	124: "AltarOfWar", 125: "TerrainPFX/ConvulsionOfNature"}
+## The lamp an object effect of these kinds carries: the red, black and blue
+## nodes light the ground and the figures round them in their colour (the
+## green node's object has no effect, so no lamp). Two units are a cell.
+const SPEC_LIGHTS := {1: Color(0.3, 0.1, 0.0), 2: Color(0.2, 0.0, 0.5), 7: Color(0.0, 0.0, 0.5)}
+const SPEC_LIGHT_RADIUS := 10.0
+## The lamp's strength on figures (its colour taken as linear light, evenly
+## through its reach): the original's corpses beside the White Lord's nodes
+## take on the lamps' colour strongly; the ground takes the plain colour.
+const SPEC_LIGHT_ENERGY := 4.0
+## The figures' lamp stands this high over the node (units), so that it lights
+## the bodies lying round it and not only their undersides.
+const SPEC_LIGHT_HEIGHT := 2.0
+## The lamp pulses on the map: its colour is scaled by a level running back
+## and forth between these, FLICKER_SPEED a second, from a random start.
+const FLICKER_LOW := 0.6
+const FLICKER_HIGH := 1.0
+const FLICKER_SPEED := 0.6667
+## Most lamps in view the ground is lit by at once.
+const GROUND_LIGHTS := 32
 ## Object effects (SpecEffect) are drawn only while their reach is in the
 ## camera's view, checked this often (seconds); a big map has scores of
 ## volcanoes, springs and ash clouds.
@@ -63,17 +82,26 @@ const CULL_MARGIN := 6.0
 ## Second game: the table row and SpecEffect file ("" for none) of a map
 ## object.
 static func spec_effect(profile: ELProfile, item: Dictionary) -> String:
+	var color := _node_color(item, spec_row(profile, item))
+	var kind := _spec_kind(profile, item)
+	# The green node has a particle sheet, but no matching PFX in the
+	# shipped data. Use the red node's sprite animation with that sheet.
+	if color == "Green" and kind == 0: kind = 1
+	return str(SPEC_EFFECTS[kind]) + ".pfx" if SPEC_EFFECTS.has(kind) else ""
+
+## The colour of the lamp a map object's effect carries (SPEC_LIGHTS), or
+## transparent black for none.
+static func spec_light(profile: ELProfile, item: Dictionary) -> Color:
+	return SPEC_LIGHTS.get(_spec_kind(profile, item), Color(0, 0, 0, 0))
+
+static func _spec_kind(profile: ELProfile, item: Dictionary) -> int:
 	var row := spec_row(profile, item)
 	var color := _node_color(item, row)
 	if item.get("group") == "additional_buildings" and not color.is_empty():
 		# Power nodes share the ManaNodes figures and particles. Their own
 		# building rows still supply the footprint used to place the effect.
 		row = profile.table("ManaNodes").get("ManaNode." + color, row)
-	var kind := int(row.get("SpecEffect", 0))
-	# The green node has a particle sheet, but no matching PFX in the
-	# shipped data. Use the red node's sprite animation with that sheet.
-	if color == "Green" and kind == 0: kind = 1
-	return str(SPEC_EFFECTS[kind]) + ".pfx" if SPEC_EFFECTS.has(kind) else ""
+	return int(row.get("SpecEffect", 0))
 
 static func spec_row(profile: ELProfile, item: Dictionary) -> Dictionary:
 	var name := str(item.get("name", ""))
@@ -96,6 +124,10 @@ static func _node_color(item: Dictionary, row: Dictionary) -> String:
 const RING_PIECES := [-1, 11, 0, 1, -1, 10, -1, -1, -1, 2, 9, -1, -1, -1, 3, 8, -1, -1, -1, 4, -1, 7, 6, 5, -1]
 
 signal rain_changed(areas: PackedVector4Array)
+## The object lamps lighting the ground in view, two entries each: (x, y
+## north, radius, 0) in units and the colour now (r, g, b, 0); `falloff` is
+## the lamps' ground texture, whose alpha falls off from its middle.
+signal ground_lights_changed(lights: PackedVector4Array, falloff: Texture2D)
 
 static var _files: Dictionary = {}
 static var _order: Array[String] = []
@@ -127,6 +159,10 @@ var _shrines: Dictionary = {}
 var _shrine_fog_revision := -1
 ## Terrain objects with a SpecEffect (uid -> {item, row, file}).
 var _spec_objects: Dictionary = {}
+## uid -> the lamp of an object effect: "at" (units, y north), "color",
+## "level" and "step" (the pulse), and the "node" lighting the figures.
+var _spec_lights: Dictionary = {}
+var _ground_lit := false
 var _cull_clock := 0.0
 ## Effect names of the garrisons shown now; rebuilt after fort changes.
 var _garrisons: Dictionary = {}
@@ -152,7 +188,7 @@ func build(data: ELProfile, settings: ELSettings, state: ELAdventureSession) -> 
 				_shrines[int(item.uid)] = item
 			else:
 				var file := spec_effect(data, item)
-				if not file.is_empty(): _spec_objects[int(item.uid)] = {"item": item, "row": spec_row(data, item), "file": file}
+				if not file.is_empty(): _spec_objects[int(item.uid)] = {"item": item, "row": spec_row(data, item), "file": file, "light": spec_light(data, item)}
 		_garrisons_dirty = true
 		_sync_shrines()
 
@@ -179,7 +215,7 @@ func script_event(data: Dictionary) -> void:
 		var made := _shrine_session.object(int(data.get("id", -1)))
 		if not made.is_empty() and not building_effect(profile, made).is_empty(): _shrines[int(made.uid)] = made
 		elif not made.is_empty() and not _spec_objects.has(int(made.uid)) and not spec_effect(profile, made).is_empty():
-			_spec_objects[int(made.uid)] = {"item": made, "row": spec_row(profile, made), "file": spec_effect(profile, made)}
+			_spec_objects[int(made.uid)] = {"item": made, "row": spec_row(profile, made), "file": spec_effect(profile, made), "light": spec_light(profile, made)}
 	if data.kind in ["object_changed", "object_killed", "object_created"] and _shrines.has(int(data.get("id", -1))):
 		_sync_shrine(_shrines[int(data.id)])
 	if data.kind in ["object_changed", "object_killed", "object_created"] and _spec_objects.has(int(data.get("id", -1))):
@@ -228,6 +264,7 @@ func _sync_spec(uid: int) -> void:
 	var entry: Dictionary = _spec_objects[uid]
 	var item: Dictionary = entry.item
 	var name := "spec:%d" % uid
+	_sync_spec_light(uid)
 	if not item.get("alive", true) or not item.get("visible", true) or not item.get("placed", true) or not ELFog.shown(_shrine_session, 1, item):
 		finish(name)
 		return
@@ -244,6 +281,63 @@ func _sync_spec(uid: int) -> void:
 	effect.cull = Vector4(middle.x, middle.y, middle.z, reach.size.length() * 0.5 + CULL_MARGIN)
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	_cull(effect, camera.get_frustum() if camera != null else [])
+
+## An object's lamp stands while the object does, in fog too: the mist is
+## drawn over the ground it lights, and figures in unexplored fog are not
+## drawn.
+func _sync_spec_light(uid: int) -> void:
+	var entry: Dictionary = _spec_objects[uid]
+	var item: Dictionary = entry.item
+	var color: Color = entry.get("light", Color(0, 0, 0, 0))
+	var lamp: Dictionary = _spec_lights.get(uid, {})
+	if color.a == 0.0 or not item.get("alive", true) or not item.get("visible", true) or not item.get("placed", true):
+		if not lamp.is_empty(): lamp.node.queue_free()
+		_spec_lights.erase(uid)
+		return
+	if lamp.is_empty():
+		var node := OmniLight3D.new()
+		node.shadow_enabled = false
+		node.omni_range = SPEC_LIGHT_RADIUS
+		node.light_energy = SPEC_LIGHT_ENERGY
+		# Even through its reach, fading only at the edge.
+		node.omni_attenuation = 0.0
+		add_child(node)
+		lamp = {"node": node, "level": randf_range(FLICKER_LOW, FLICKER_HIGH), "step": FLICKER_SPEED}
+		_spec_lights[uid] = lamp
+	var center := ELAdventureGrid.center(item, entry.row) * ELAdventureTerrain.CELL
+	lamp.at = center
+	lamp.color = color
+	lamp.node.position = Vector3(center.x, SPEC_LIGHT_HEIGHT, -center.y)
+	lamp.node.light_color = (color * lamp.level).linear_to_srgb()
+
+## Pulses the object lamps and hands those in view to the ground.
+func _step_spec_lights(delta: float) -> void:
+	if _spec_lights.is_empty() and not _ground_lit: return
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var frustum: Array[Plane] = []
+	if camera != null: frustum = camera.get_frustum()
+	var lights := PackedVector4Array()
+	for lamp: Dictionary in _spec_lights.values():
+		var level: float = lamp.level + lamp.step * delta
+		while level < FLICKER_LOW or level > FLICKER_HIGH:
+			level = 2.0 * (FLICKER_LOW if level < FLICKER_LOW else FLICKER_HIGH) - level
+			lamp.step = -lamp.step
+		lamp.level = level
+		var color: Color = lamp.color * level
+		lamp.node.light_color = color.linear_to_srgb()
+		if lights.size() >= GROUND_LIGHTS * 2: continue
+		var at: Vector2 = lamp.at
+		var inside := true
+		for plane: Plane in frustum:
+			if plane.distance_to(Vector3(at.x, 0.0, -at.y)) > SPEC_LIGHT_RADIUS:
+				inside = false
+				break
+		if not inside: continue
+		lights.append(Vector4(at.x, at.y, SPEC_LIGHT_RADIUS, 0.0))
+		lights.append(Vector4(color.r, color.g, color.b, 0.0))
+	if lights.is_empty() and not _ground_lit: return
+	_ground_lit = not lights.is_empty()
+	ground_lights_changed.emit(lights, profile.texture("Interface/LightMap") if _ground_lit else null)
 
 ## The box (effect space: x east, y up, z south) the particles of a file
 ## ever reach, including the sprite corners. Centre-only bounds let broad
@@ -441,6 +535,7 @@ func _process(delta: float) -> void:
 		_cull_all()
 	for name: String in effects.keys():
 		_advance(name, delta)
+	_step_spec_lights(delta)
 	_step_glow_lights(delta)
 
 func _advance(name: String, delta: float) -> void:
