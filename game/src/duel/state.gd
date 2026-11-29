@@ -4231,6 +4231,9 @@ func _hurt_hero(target: int, amount: int, redirected := false, combat := false) 
 	# barrier, lifeguard and protective specialisations (p4).
 	var kind := _hero_damage_kind
 	_hero_damage_kind = 0
+	# Both originals' hero damage does nothing at all for no damage: no hit,
+	# no reaction and no number (#368: a hero facing no power still flinched).
+	if amount <= 0: return 0
 	if kind >= 1: redirected = true
 	if amount > 0 and kind < 2:
 		# Second-game protections apply before redirection.

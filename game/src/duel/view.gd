@@ -209,12 +209,11 @@ var _arrivals: Array[Dictionary] = []
 ## A battle script's summon being shown ({card, side}), or empty: its creature
 ## rises in the card's summon effect like a cast one, without a hero gesture.
 var _script_summon: Dictionary = {}
-## An ability's hit can wait for its own MonstersHit cue. RNST affects the
-## opposing army, so the scope may hold several creature ids. The action's
-## events remain synchronous; deferred hit timers retain their own data.
+## The ability being shown: {"all": seconds until its effects start (the
+## hero's release, the creature's action key frame), every result waits for
+## it; "hits": figure id -> seconds until its effect strikes that figure}.
+## Kept for the ability's own (synchronous) events only.
 var _ability_hit: Dictionary = {}
-## Fingi that spat in the current action: seconds until their action's impact.
-var _spat: Dictionary = {}
 ## The EL2 damage reducer starts BlueFeedback on the protected hero before
 ## the reflected hit lands on the opposite hero.
 ## Like ability hit cues, this scopes only synchronous presentation events.
@@ -231,8 +230,14 @@ var _hits_waiting: Dictionary = {}
 ## When each waiting hit lands (Time ticks, usec) per figure id, and the
 ## latest one scheduled with its process frame: what the hit sets off (a
 ## regeneration, the specialisation behind it) shows after the hit, not before.
-var _hit_due: Dictionary = {}
-var _latest_hit := {"frame": -1, "due": 0}
+var _figure_due: Dictionary = {}
+## When the last result handed to the timeline in this frame shows (usec):
+## a result that names no figure (a specialisation, a side's ether) follows it.
+var _frame_due := {"frame": -1, "due": 0}
+## While positive, the effects and sounds an action starts wait this many
+## seconds (_fx, _sfx): its visuals are worked out from the rules as they
+## stand when it is used and shown when its key moment comes.
+var _visual_delay := 0.0
 var _battle_cues: Dictionary[int, Dictionary] = {}
 var _next_battle_cue := 0
 ## Live floating captions per figure, stacked so they never overlap.
@@ -799,7 +804,8 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	_feedback_hit.clear()
 	_redirect_hit.clear()
 	_hits_waiting.clear()
-	_hit_due.clear()
+	_figure_due.clear()
+	_frame_due = {"frame": -1, "due": 0}
 	_battle_cues.clear()
 	presentation.reset()
 	_drain_started = false
@@ -2696,10 +2702,6 @@ func _note_shown(data: Dictionary, landed := false) -> void:
 func _display_delay(data: Dictionary) -> float:
 	if data.get("kind") in ["cast", "artifact", "ability", "summon", "strike", "phase", "combat_start", "attack_resolved", "turn_cleanup", "combat_end", "combat_event", "camera_cue"]: return 0.0
 	var delay := _hit_delay(data)
-	if data.get("kind") == "heal" and data.get("card") == "CHNL":
-		# Ether Trade's heal follows the reflected hit and the spell's release.
-		delay = maxf(delay, float(_effect_cast.get("release", 0.0)))
-	if bool(data.get("drain", false)): delay = maxf(delay, _drain_seconds())
 	return delay
 
 ## Seconds the DrainLife effect takes to reach the healed hero: its hit cue,
@@ -2721,7 +2723,8 @@ func _event(data: Dictionary) -> void:
 	if data.get("kind") == "combat_start": _note_shown(data)
 	if is_instance_valid(melee) and melee.capture(data): return
 	if data.get("kind") == "combat_start": return
-	_note_shown(data)
+	var result := _is_result(data)
+	if not result: _note_shown(data)
 	if data.has("shown") and is_instance_valid(notices):
 		notices.show_turn(int(data.shown.active), int(data.shown.turn))
 	_note_history(data)
@@ -2785,6 +2788,15 @@ func _event(data: Dictionary) -> void:
 			_effect_cast.affected.append(touched)
 		# A later action in the same frame no longer waits for the cast's cue.
 		if data.kind in ["strike", "phase", "ability", "combat_ability"]: _effect_cast.hit = 0.0
+	if result:
+		_hold_result(data)
+		return
+	_show_event(data)
+
+## What the screen does for an event: its effects, clips, numbers, captions
+## and sounds. A result (_is_result) comes here when its anchor is reached,
+## together with the values it changes; anything else at once.
+func _show_event(data: Dictionary) -> void:
 	match data.kind:
 		"discard":
 			if data.get("source_card") == "BATT" and data.get("reason") == "death" and not _hot_seat() and _local_side(int(data.side)):
@@ -3012,7 +3024,7 @@ func _event(data: Dictionary) -> void:
 				var spell_class := str(profile.table("CombatSpells").get(data.card, {}).get("Class", ""))
 				if ELFirstTutorial.CAST_EVENTS.has(spell_class): _first_tutorial_panel().fire(ELFirstTutorial.CAST_EVENTS[spell_class])
 		"damage", "death":
-			if not _hit_later(data): _show_hit(data)
+			_show_hit(data)
 		"exile":
 			# Both original Exile effects (EL1@, EL2@)
 			# bind BlackExile to their selected Target. Their shipped
@@ -3035,19 +3047,13 @@ func _event(data: Dictionary) -> void:
 			else:
 				call_deferred("_remove_model", id)
 		"heal":
-			if data.get("card") == "CHNL":
-				var pending := _effect_cast if _effect_cast.get("card") == "CHNL" else {}
-				var delay := _display_delay(data)
-				var show_heal := _show_trade_heal.bind(int(data.target), int(data.amount), pending)
-				if delay > 0.0 and is_inside_tree() and not _skipping_presentation:
-					_schedule_battle_cue(delay, show_heal)
-				else: show_heal.call()
+			if data.get("card") == "CHNL": _show_trade_heal(int(data.target), int(data.amount), data.get("trade", {}))
 			else: _float_number(data.target, -int(data.amount))
 			# Complicity's regeneration hook (EL1, EL2)
 			# plays GainLife once at each healed holder's hero, with the
-			# regeneration (after the hit behind it).
+			# regeneration.
 			if data.get("card") == "COPL" and profile.id in ["el1", "el2"] and models.has(int(data.target)):
-				_after_hit(_reaction_delay(), _show_complicity.bind(int(data.target)))
+				_show_complicity(int(data.target))
 		"aura_cue", "war_banner_shift":
 			var arrival := int(data.get("arrival", -1))
 			if _effect_cast.has("arrival_buffs") and models.has(arrival) and models[arrival].get_meta("arriving", false):
@@ -3274,10 +3280,7 @@ func _event(data: Dictionary) -> void:
 					var burst := func() -> void:
 						battle_audio.effect("OutplaneSpellDeath")
 						if is_instance_valid(effects) and is_instance_valid(victim): effects.play("OutplaneSpellDeath", {"Finish": [victim], "Target": [victim]})
-					if delay > 0.0 and is_inside_tree():
-						_trigger_hit = {"target": int(data.target), "hit": delay}
-						call_deferred("_clear_trigger_hit")
-						_schedule_battle_cue(delay, burst)
+					if delay > 0.0 and is_inside_tree() and not _skipping_presentation: _schedule_battle_cue(delay, burst)
 					else: burst.call()
 				elif data.has("source") and models.has(int(data.source)):
 					# A drawn-from figure (Mechozaurus drain): Start there, Finish at the target.
@@ -3332,16 +3335,14 @@ func _event(data: Dictionary) -> void:
 		"plane":
 			_log("%s %s the Colourless Plane." % [duel.card_name(duel.entity(data.target).get("card", "")), "enters" if data.enter else "leaves"])
 			# The change shows when the effect making it reaches the figure,
-			# as its fade does (_note_shown waits for the same cue).
-			var delay := _hit_delay(data)
-			if delay > 0.0 and is_inside_tree() and not _skipping_presentation: _schedule_battle_cue(delay, _show_plane_change.bind(data))
-			else: _show_plane_change(data)
+			# with its fade.
+			_show_plane_change(data)
 		"spec":
 			var side := int(data.side)
 			var name := _spec_name(data.spec)
 			# A specialisation set off by a hit still on its way (Rat
 			# Immortality on a bolt's victim) shows when that hit lands.
-			_after_hit(_reaction_delay(), _show_spec_cue.bind(side, name))
+			_show_spec_cue(side, name)
 			if _notice_icons(): _specialisation_notice(side, String(data.spec))
 			# The play history column lists the specialisation with its icon:
 			# no line of text over the battle as well (it still goes to the log).
@@ -3359,7 +3360,7 @@ func _event(data: Dictionary) -> void:
 			_float_text(data.target, "Protected", Color("91dcc2"), true)
 		"regenerate":
 			# The regeneration follows the hit that brought it on.
-			_after_hit(_reaction_delay(int(data.target)), _show_regeneration.bind(int(data.target), regeneration_effect(data)))
+			_show_regeneration(int(data.target), regeneration_effect(data))
 			if profile.id == "el1" and front_line.has(int(data.target)) and not _melee_busy() \
 					and (presentation.snapshot.attacks if _display_active() else duel.attacks).has(int(data.target)):
 				regenerated_home[int(data.target)] = true
@@ -3421,9 +3422,17 @@ func _event(data: Dictionary) -> void:
 			# change, a hit) waits for the effect to reach it (_hit_delay).
 			# Started at once, they ran under the hero's voice and changed the
 			# figures before the effect got there (#310).
-			if source < 2: _time_hero_ability(data, release)
-			if release > 0.0 and is_inside_tree() and not _skipping_presentation: _schedule_battle_cue(release, _ability_effects.bind(data))
-			else: _ability_effects(data)
+			# A creature's ability starts its action clip. In both originals
+			# every effect and result of the ability hangs on that clip's key
+			# frame (a few on its end), and a result its effect carries waits
+			# for that effect's own hit marker after it (#339, #365). The
+			# effects are worked out from the rules now and start then.
+			var start := release
+			if source >= 2 and _start_ability_action(data, source): start = _ability_start(data, source)
+			_time_ability(data, source, start)
+			_visual_delay = start if start > 0.0 and is_inside_tree() and not _skipping_presentation else 0.0
+			_ability_effects(data)
+			_visual_delay = 0.0
 			_auto_ability(data)
 			# The next action waits for the creature's own action clip.
 			var user := int(data.get("source", -1))
@@ -3446,21 +3455,11 @@ func _event(data: Dictionary) -> void:
 				if models.has(id): shields.append(models[id])
 			if is_instance_valid(effects) and models.has(data.target) and not shields.is_empty():
 				effects.play(EffectTable.REDIRECT, {"Start": [models[data.target]], "Finish": shields})
-			if profile.id == "el2" and not shields.is_empty():
-				var delay := ELCombatEffects.effect_hit_delay(profile, EffectTable.REDIRECT)
-				if delay > 0.0:
-					_redirect_hit = {"targets": data.creatures.duplicate(), "hit": delay}
-					call_deferred("_clear_redirect_hit")
+
 		"feedback":
 			battle_audio.effect(EffectTable.FEEDBACK)
 			_figure_effect(EffectTable.FEEDBACK, int(data.target))
-			# Both originals give BlueFeedback a MonstersHit cue at frame 10.
-			# Only the reflected hit presentation waits; health is already settled.
-			if profile.id in ["el1", "el2"] and int(data.target) in [0, 1]:
-				var delay := ELCombatEffects.effect_hit_delay(profile, EffectTable.FEEDBACK)
-				if delay > 0.0:
-					_feedback_hit = {"target": 1 - int(data.target), "hit": delay}
-					call_deferred("_clear_feedback_hit")
+
 		"chain_mirror":
 			# Original EL2 Ethereal Chain creates RedDamage at the *receiving*
 			# hero, before the reflected hit. Game-state damage is unchanged.
@@ -3702,7 +3701,7 @@ func _pend_cast_effects(data: Dictionary, artifact: bool, gesture := 0.0) -> voi
 	var hit := 0.0 if duel.is_summon(card) else release + ELCombatEffects.hit_delay(profile, card)
 	# Incursion has an automatic target for LoseMana and its camera shot.
 	var target := 1 - int(data.side) if card == "INCR" else int(data.get("target", -1))
-	_effect_cast = {"card": card, "side": data.side, "target": target, "affected": [], "hit": hit, "release": release, "artifact": artifact, "gesture": gesture, "power": int(data.get("power", 0)), "tap_life_landed": false}
+	_effect_cast = {"card": card, "side": data.side, "target": target, "affected": [], "hit": hit, "release": release, "artifact": artifact, "gesture": gesture, "power": int(data.get("power", 0)), "tap_life_landed": false, "at": Time.get_ticks_usec()}
 	if card == "FURY": _effect_cast.fury_buffs = []
 	if duel.is_summon(card):
 		_effect_cast.arrival_buffs = []
@@ -3769,49 +3768,119 @@ func _pend_cast_effects(data: Dictionary, artifact: bool, gesture := 0.0) -> voi
 		# Snapshot the second creature's controller before synchronous destruction.
 		_effect_cast.beneficiary = int(duel.creatures[second].owner) if duel.creatures.has(second) else -1
 
-## A damaged or dying figure's reaction during a cast whose effect marks a cue
-## frame waits for that frame. False when it shows at once.
-func _hit_later(data: Dictionary) -> bool:
+## Rule events the screen shows as results of the action being shown:
+## everything an action does to a figure or a side once its visual reaches
+## them. Both originals build each action as a graph of visual events
+## (the hero's gesture, the creature's action clip, the spell's effect, the
+## damage, the hurt clip, the reaction effects, the number and the counter)
+## where each result hangs on the moment that delivers it: the gesture's
+## release, the action clip's key frame or the effect's hit marker. A hit's
+## reactions (Energy Barrier, Stone Skin, Lifeguard, a regeneration) hang on
+## the same moment as the hit. The rules here settle at once, so each
+## result is held as a whole until its anchor (_result_delay): its values,
+## its effects, its clip and its number show together, never one before the
+## other. The actions themselves, and the events that only set up how a cast
+## or an arrival is presented, are not results.
+const NOT_RESULTS := ["cast", "artifact", "ability", "phase", "script_cast", "combat_start", "strike", "summon",
+	"attack_resolved", "turn_cleanup", "combat_end", "army_changed", "unsummon", "exile", "victory", "duel_draw",
+	"camera_cue", "aura_cue", "war_banner_shift"]
+
+func _is_result(data: Dictionary) -> bool:
+	return duel != null and not String(data.get("kind", "")) in NOT_RESULTS
+
+## The figure a result shows on: its target, else none (a side's ether, a
+## specialisation), which then follows the results before it in this frame.
+func _result_figure(data: Dictionary) -> int:
+	return int(data.get("target", -1)) if data.has("target") else -1
+
+## Seconds until a result shows: when the visual delivering it reaches its
+## figure (_hit_delay), and never before a result on the same figure that
+## is still waiting (a death after its blow, a regeneration after the hit
+## that brought it on, the reflected hit after Feedback).
+func _result_delay(data: Dictionary) -> float:
+	if _skipping_presentation or not is_inside_tree(): return 0.0
 	var delay := _hit_delay(data)
-	var id := int(data.get("target", -1))
-	# A fingus that spat falls at its action's impact frame, as the spit
-	# leaves it (the original's death waits on that frame, not the clip's end).
-	if data.kind == "death" and _spat.has(id):
-		delay = maxf(delay, float(_spat[id]))
-	# A creature that falls to its own ability (Final Courtesy) finishes the
-	# action the original queues before its death.
-	elif data.kind == "death" and models.has(id) and models[id].clip == "uinstant" and models[id].playing:
-		var actor: ELModel = models[id]
-		delay = maxf(delay, (actor.clip_frames() - actor.frame) / (actor.fps * actor.speed))
-	if delay <= 0.0 or not models.has(id) or not is_inside_tree(): return false
-	_hits_waiting[id] = int(_hits_waiting.get(id, 0)) + 1
+	if data.get("kind") == "heal" and data.get("card") == "CHNL":
+		# Ether Trade's heal follows the reflected hit and the spell's release.
+		delay = maxf(delay, _cast_remaining("release"))
+	# A combat life drain heals when its DrainLife effect reaches the hero.
+	if bool(data.get("drain", false)): delay = maxf(delay, _drain_seconds())
+	var now := Time.get_ticks_usec()
+	var id := _result_figure(data)
+	var after := 0
+	if id >= 0: after = int(_figure_due.get(id, 0)) if _hits_waiting.has(id) else 0
+	elif int(_frame_due.frame) == Engine.get_process_frames(): after = int(_frame_due.due)
+	return maxf(delay, float(after - now) / 1000000.0)
+
+## Hands a result to the timeline: shown now, or held (its values with it)
+## until its anchor.
+func _hold_result(data: Dictionary) -> void:
+	if data.get("kind") == "heal" and data.get("card") == "CHNL" and _effect_cast.get("card") == "CHNL": data.trade = _effect_cast
+	var delay := _result_delay(data)
+	_anchor_followers(data, delay)
+	if delay <= 0.0:
+		_land_result(data)
+		return
+	var id := _result_figure(data)
 	var due := Time.get_ticks_usec() + roundi(delay * 1000000.0)
-	_hit_due[id] = maxi(int(_hit_due.get(id, 0)), due)
-	_latest_hit = {"frame": Engine.get_process_frames(), "due": due}
+	if id >= 0:
+		_hits_waiting[id] = int(_hits_waiting.get(id, 0)) + 1
+		_figure_due[id] = maxi(int(_figure_due.get(id, 0)), due)
+	_frame_due = {"frame": Engine.get_process_frames(), "due": maxi(due, int(_frame_due.due) if int(_frame_due.frame) == Engine.get_process_frames() else 0)}
 	if data.has("shown"): presentation.wait_for(int(data.shown.serial))
-	_schedule_battle_cue(delay, _late_hit.bind(data))
-	return true
+	_schedule_battle_cue(delay, _late_result.bind(data, id))
 
-## Seconds until the waiting hit on figure `id` lands; for -1, until the
-## latest hit set waiting by the action being shown (this frame's events).
-## 0 when nothing waits.
-func _reaction_delay(id := -1) -> float:
-	var due := 0
-	if id >= 0: due = int(_hit_due.get(id, 0)) if _hits_waiting.has(id) else 0
-	elif int(_latest_hit.frame) == Engine.get_process_frames(): due = int(_latest_hit.due)
-	return maxf(0.0, float(due - Time.get_ticks_usec()) / 1000000.0)
+func _late_result(data: Dictionary, id: int) -> void:
+	if id >= 0 and _hits_waiting.has(id):
+		_hits_waiting[id] = int(_hits_waiting[id]) - 1
+		if int(_hits_waiting[id]) <= 0: _hits_waiting.erase(id)
+	if data.has("shown"): presentation.resolve_wait(int(data.shown.serial))
+	_land_result(data)
+	if id >= 0 and _hits_waiting.has(id): return
+	_show_waiting_ending()
 
-## Runs a hit's consequence once the hit has landed (at once when no hit
-## waits, or while presentation is skipped).
-func _after_hit(delay: float, action: Callable) -> void:
-	if delay > 0.0 and is_inside_tree() and not _skipping_presentation: _schedule_battle_cue(delay, action)
-	else: action.call()
+func _land_result(data: Dictionary) -> void:
+	_note_shown(data, true)
+	_show_event(data)
 
-## Seconds from now until the effect that reaches `data`'s target hits it:
-## the pending cast's cue, or the ability, feedback, redirect or trigger
-## effect aimed at that figure.
+## Results that send an effect of their own on to another figure set when
+## that figure is reached, counted from their own anchor: the hit Feedback
+## reflects at BlueFeedback's hit marker, the creatures Redirection shields
+## at its stream's marker, a Plane Warp's victim when the skull arrives.
+func _anchor_followers(data: Dictionary, delay: float) -> void:
+	match String(data.get("kind", "")):
+		"feedback":
+			if profile.id in ["el1", "el2"] and int(data.target) in [0, 1]:
+				var cue := ELCombatEffects.effect_hit_delay(profile, EffectTable.FEEDBACK)
+				if cue > 0.0 or delay > 0.0:
+					if _feedback_hit.is_empty(): call_deferred("_clear_feedback_hit")
+					_feedback_hit = {"target": 1 - int(data.target), "hit": delay + cue}
+		"redirect":
+			if profile.id == "el2" and not (data.get("creatures", []) as Array).is_empty():
+				var cue := ELCombatEffects.effect_hit_delay(profile, EffectTable.REDIRECT)
+				if cue > 0.0 or delay > 0.0:
+					if _redirect_hit.is_empty(): call_deferred("_clear_redirect_hit")
+					_redirect_hit = {"targets": (data.creatures as Array).duplicate(), "hit": delay + cue}
+		"trigger":
+			if profile.id == "el2" and String(data.get("card", "")) == "PLWP" and models.has(int(data.get("target", -1))):
+				var cue := ELCombatEffects.effect_hit_delay(profile, "PlaneWarp")
+				if cue > 0.0 or delay > 0.0:
+					if _trigger_hit.is_empty(): call_deferred("_clear_trigger_hit")
+					_trigger_hit = {"target": int(data.target), "hit": delay + cue}
+
+## Seconds left until the pending cast's `key` moment ("hit" or "release"),
+## counted from the cast's own event.
+func _cast_remaining(key: String) -> float:
+	if _effect_cast.is_empty(): return 0.0
+	var since := float(Time.get_ticks_usec() - int(_effect_cast.get("at", Time.get_ticks_usec()))) / 1000000.0
+	return maxf(0.0, float(_effect_cast.get(key, 0.0)) - since)
+
+## Seconds from now until the visual that reaches `data`'s target gets
+## there: the pending cast's hit, the ability's key moment (and the hit of
+## its effect on its target), or the feedback, redirect or trigger effect
+## aimed at that figure.
 func _hit_delay(data: Dictionary) -> float:
-	var delay := float(_effect_cast.get("hit", 0.0))
+	var delay := _cast_remaining("hit")
 	var id := int(data.get("target", -1))
 	# EL2 RodofColossus@- applies nine damage to its
 	# selected figure and one to the rest of that figure's side, but queues
@@ -3820,8 +3889,7 @@ func _hit_delay(data: Dictionary) -> float:
 	# cue and must react immediately. Game-state damage is already settled.
 	if bool(_effect_cast.get("artifact", false)) and _effect_cast.get("card", "") == "RDCL" and id != int(_effect_cast.get("target", -1)):
 		delay = 0.0
-	if int(_ability_hit.get("target", -1)) == id or _ability_hit.get("targets", []).has(id):
-		delay = float(_ability_hit.get("hit", 0.0))
+	delay = maxf(delay, float(_ability_hit.get("all", 0.0)))
 	if _ability_hit.get("hits", {}).has(id): delay = float(_ability_hit.hits[id])
 	if int(_feedback_hit.get("target", -1)) == id:
 		delay = float(_feedback_hit.get("hit", 0.0))
@@ -3870,15 +3938,6 @@ func _clear_redirect_hit() -> void:
 func _clear_trigger_hit() -> void:
 	_trigger_hit.clear()
 
-func _late_hit(data: Dictionary) -> void:
-	var id := int(data.target)
-	_hits_waiting[id] = int(_hits_waiting.get(id, 0)) - 1
-	if int(_hits_waiting[id]) <= 0: _hits_waiting.erase(id)
-	if data.has("shown"): presentation.resolve_wait(int(data.shown.serial))
-	_show_hit(data)
-	if _hits_waiting.has(id): return
-	_show_waiting_ending()
-
 ## The duel's result shows once no loser's hit waits any longer: the loser
 ## falls when the blow (or spell) that defeats it lands.
 func _show_waiting_ending() -> void:
@@ -3899,7 +3958,6 @@ func _finish_exile(id: int) -> void:
 ## A figure's hit (clip, sound, number) or death (blood, clip, removal).
 func _show_hit(data: Dictionary) -> void:
 	var id := int(data.target)
-	_note_shown(data, true)
 	if not models.has(id): return
 	var model: ELModel = models[id]
 	if data.kind == "damage":
@@ -3991,27 +4049,43 @@ func _gesture_release(model: ELModel, clip_name: String) -> float:
 	if mark <= 0 or mark >= int(clip.get("frames", 0)): return 0.0
 	return mark / (model.fps * maxf(model.speed, 0.01))
 
-## When a hero ability's effect reaches each figure it acts on, from the
-## gesture's `release`: its target as the effect's hit cue lands, and for
-## Transfer Aspects the first choice as the stream leaves it and the second
-## as it arrives there (the stream has no hit cue: its length). Measured on
-## a recording of the original: the voice, then the exchange's sound and
-## the manifestation 1.5 s later, the entry 4.4 s after that.
-func _time_hero_ability(data: Dictionary, release: float) -> void:
+## When an ability reaches each figure it acts on, from the moment its
+## effects start (`start`: a hero's gesture release, a creature's action
+## key frame): every result waits for that moment, and its target for the
+## effect's hit there. For Transfer Aspects the first choice is reached as
+## the stream leaves it and the second as it arrives there (the stream has
+## no hit cue: its length). Measured on a recording of the original: the
+## voice, then the exchange's sound and the manifestation 1.5 s later, the
+## entry 4.4 s after that.
+func _time_ability(data: Dictionary, source: int, start: float) -> void:
 	var target := int(data.get("target", -1))
 	var hits := {}
 	var card := _shown_ability_card(data)
-	if profile.id == "el2" and card == "OEXC":
-		hits[target] = release
+	if source >= 2:
+		var aim := int(data.get("hit_target", target)) if profile.id == "el2" and card == "BROT" else target
+		if aim >= 0 and aim != source: hits[aim] = start + _ability_landing(card, String(data.get("ability", "")))
+	elif profile.id == "el2" and card == "OEXC":
+		hits[target] = start
 		var entering := int(data.get("hit_target", -1))
-		if entering >= 0: hits[entering] = release + _effect_travel("OuterExchange")
+		if entering >= 0: hits[entering] = start + _effect_travel("OuterExchange")
+	elif profile.id == "el2" and card == "RNST":
+		# RainOfStoneAbility strikes every opposing creature; its
+		# RedRainOfStones has Monsters Hit@35.
+		for victim: Dictionary in duel.army(1 - int(data.side)):
+			hits[int(victim.id)] = start + ELCombatEffects.ability_hit_delay(profile, card)
+	elif profile.id == "el2" and card == "BROT":
+		# Burnout's fireball strikes its second selection at its hit cue.
+		if target >= 0: hits[target] = start
+		var victim := int(data.get("hit_target", -1))
+		if victim >= 0: hits[victim] = start + ELCombatEffects.ability_hit_delay(profile, card)
 	else:
 		var items := EffectTable.ability_effects(profile.id, card)
 		var cue := ELCombatEffects.effect_hit_delay(profile, String(items[0][0])) if not items.is_empty() and not items[0].is_empty() else 0.0
-		if target >= 0: hits[target] = release + cue
-	if hits.values().all(func(seconds: float) -> bool: return seconds <= 0.0): return
+		if card == "FRBL": cue = ELCombatEffects.ability_hit_delay(profile, card)
+		if target >= 0: hits[target] = start + cue
+	if start <= 0.0 and hits.values().all(func(seconds: float) -> bool: return seconds <= 0.0): return
 	if _ability_hit.is_empty(): call_deferred("_clear_ability_hit")
-	_ability_hit = {"hits": hits}
+	_ability_hit = {"all": start, "hits": hits}
 
 ## Seconds an effect takes to reach its Finish figure: its hit cue, else
 ## its length (at most `longest`). The original's Transfer Aspects stream
@@ -5086,41 +5160,26 @@ const PALE_COMMON_ABILITIES := ["dissipate", "sinister", "cruel", "fiendish", "m
 const DEVOUR_GAINS := {"OUD1": "GainLife", "OUD2": "GainLife", "OUD3": "GainMana"}
 
 ## Effects and sounds of a used ability, drawn between the user and its target.
-func _ability_effects(data: Dictionary) -> void:
-	var source := int(data.get("source", data.side))
-	var side := int(data.side)
-	# Each common pale ability first queues its user's action animation
-	# (PlayAnimation 7): Dissipation, Sinister, Cruel
-	# Fiendish, Mystic, Cryptic Manifestation
-	#  and Final Courtesy.
-	if profile.id == "el2" and source >= 2 and data.ability in PALE_COMMON_ABILITIES and models.has(source):
+## Starts the user's action clip for a creature's ability (PlayAnimation 7
+## in both originals) with its sound; true when the figure set off.
+func _start_ability_action(data: Dictionary, source: int) -> bool:
+	if not models.has(source): return false
+	# Each common pale ability first queues its user's action animation:
+	# Dissipation, Sinister, Cruel, Fiendish, Mystic, Cryptic Manifestation
+	# and Final Courtesy.
+	if profile.id == "el2" and data.ability in PALE_COMMON_ABILITIES:
 		var user: ELModel = models[source]
 		if _action_clips_shown() and user.has_clip("uinstant") and user.play("uinstant"):
 			battle_audio.unit(user, "instant")
-	# Common pale abilities have no owner card but three bind effects: Cruel
-	#  streams PaleDrainLife from the Shifter (Start) to the creature
-	# it destroys (Finish); Mystic streams PaleDrainEncantment
-	# the enchantment's holder to the Enchanter; Final Courtesy
-	# plays Draw at its owner's hero. Dissipation, Sinister, Fiendish and
-	# Cryptic Manifestation have none.
-	if profile.id == "el2" and source >= 2 and data.ability in ["cruel", "mystic", "courtesy"]:
-		var target := int(data.get("target", -1))
-		var name := {"cruel": "PaleDrainLife", "mystic": "PaleDrainEncantment", "courtesy": "Draw"}[data.ability] as String
-		var binding := {}
-		match data.ability:
-			"cruel": if models.has(source) and models.has(target): binding = {"Start": [models[source]], "Finish": [models[target]]}
-			"mystic": if models.has(source) and models.has(target): binding = {"Start": [models[target]], "Finish": [models[source]]}
-			"courtesy": if models.has(side): binding = {"Target": [models[side]]}
-		if not binding.is_empty():
-			battle_audio.effect(name)
-			if is_instance_valid(effects): effects.play(name, binding)
-		return
+			return true
+		return false
 	var card := _shown_ability_card(data)
-	if card.is_empty() or not models.has(source): return
+	if card.is_empty(): return false
+	var started := false
 	# The active creature actions listed below have original uinstant clips
 	# and original source figure WAVs. Start only their successful live cues,
 	# never passive powers or save-restored creatures.
-	if source >= 2 and ((profile.id == "el1" and card == "MNTS" and data.ability == "tap_target")
+	if ((profile.id == "el1" and card == "MNTS" and data.ability == "tap_target")
 		or (profile.id == "el2" and card == "MNTS" and data.ability == "tap_target")
 		or (profile.id == "el1" and card == "MTSC" and data.ability == "tap_walls")
 		or (profile.id == "el2" and card == "MTSC" and data.ability == "tap_walls")
@@ -5201,24 +5260,69 @@ func _ability_effects(data: Dictionary) -> void:
 		var actor: ELModel = models[source]
 		if _action_clips_shown() and actor.has_clip("uinstant") and actor.play("uinstant"):
 			battle_audio.unit(actor, "instant")
+			started = true
 	# Wall of Lava, Wall of Hellfire and Wall of Wind (#318): both originals
 	# queue the wall's action animation (PlayAnimation 7) ahead of its
 	# PosAttack or PosDefence. Their figures have no instant clip, and the
 	# originals' clip lookup falls back by code to the attack clip (as the
 	# winner's celebration does, victory_clip), heard with its own sound; a
 	# figure without either plays nothing.
-	elif source >= 2 and card in ["WLLV", "WLIF", "WLWD"] and data.ability in ["lava_power", "hellfire_health"] and _action_clips_shown():
+	elif card in ["WLLV", "WLIF", "WLWD"] and data.ability in ["lava_power", "hellfire_health"] and _action_clips_shown():
 		var wall: ELModel = models[source]
 		for clip: String in ["uinstant", "uattack"]:
 			if wall.has_clip(clip):
-				if wall.play(clip): battle_audio.unit(wall, clip.trim_prefix("u"))
+				if wall.play(clip):
+					battle_audio.unit(wall, clip.trim_prefix("u"))
+					started = true
 				break
 	# Both editions' Kobold Shaman (cr206) has a 58-frame uinstant but no
 	# figure instant.wav: it swings its staff without a sound of its own, and
-	# its RedZap leaves the staff at the swing's impact frame (KEYED_SHOTS).
-	if source >= 2 and card == "KBSH" and data.ability == "sting" and _action_clips_shown():
+	# its RedZap leaves the staff at the swing's impact frame.
+	if card == "KBSH" and data.ability == "sting" and _action_clips_shown():
 		var shaman: ELModel = models[source]
-		if shaman.has_clip("uinstant"): shaman.play("uinstant")
+		if shaman.has_clip("uinstant") and shaman.play("uinstant"): started = true
+	return started
+
+## Abilities whose effects and results the second game hangs on the end of
+## the user's action clip rather than its key frame: the Pale warlocks'
+## ether, plea and healing, and Final Courtesy.
+const ACTION_END_ABILITIES := {"el2": ["channel_ether", "ether_plea", "pale_heal", "courtesy"]}
+
+## Seconds from now until the key moment of the action clip the ability's
+## user has just started: its impact frame (the clip's end when it marks
+## none, or for ACTION_END_ABILITIES).
+func _ability_start(data: Dictionary, source: int) -> float:
+	var actor: ELModel = models.get(source)
+	if actor == null or not actor.playing: return 0.0
+	var at := actor.clip_frames()
+	if not ACTION_END_ABILITIES.get(profile.id, []).has(String(data.get("ability", ""))):
+		var impact := int(actor.timing.get(actor.clip, {}).get("impact", -1))
+		if impact >= 0 and impact < at: at = impact
+	return maxf(0.0, (at - actor.frame) / (actor.fps * maxf(actor.speed, 0.01)))
+
+func _ability_effects(data: Dictionary) -> void:
+	var source := int(data.get("source", data.side))
+	var side := int(data.side)
+	# Common pale abilities have no owner card but three bind effects: Cruel
+	#  streams PaleDrainLife from the Shifter (Start) to the creature
+	# it destroys (Finish); Mystic streams PaleDrainEncantment
+	# the enchantment's holder to the Enchanter; Final Courtesy
+	# plays Draw at its owner's hero. Dissipation, Sinister, Fiendish and
+	# Cryptic Manifestation have none.
+	if profile.id == "el2" and source >= 2 and data.ability in ["cruel", "mystic", "courtesy"]:
+		var target := int(data.get("target", -1))
+		var name := {"cruel": "PaleDrainLife", "mystic": "PaleDrainEncantment", "courtesy": "Draw"}[data.ability] as String
+		var binding := {}
+		match data.ability:
+			"cruel": if models.has(source) and models.has(target): binding = {"Start": [models[source]], "Finish": [models[target]]}
+			"mystic": if models.has(source) and models.has(target): binding = {"Start": [models[target]], "Finish": [models[source]]}
+			"courtesy": if models.has(side): binding = {"Target": [models[side]]}
+		if not binding.is_empty():
+			_sfx(name)
+			if is_instance_valid(effects): _fx(name, binding)
+		return
+	var card := _shown_ability_card(data)
+	if card.is_empty() or not models.has(source): return
 	# Original EL1 SeaHaloAbility - registers DrainMana
 	# only when ether moves: Start on the opposing donor hero,
 	# Finish on the recipient hero. The zero-ether ability still
@@ -5229,9 +5333,9 @@ func _ability_effects(data: Dictionary) -> void:
 	# skipped when no ether moves).
 	if source >= 2 and card in ["SEHL", "RVHL", "SWHL"] and data.ability == "siphon":
 		if int(duel.heroes[1 - side].mana) > 0 and models.has(1 - side) and models.has(side):
-			battle_audio.effect("DrainMana")
+			_sfx("DrainMana")
 			if is_instance_valid(effects):
-				effects.play("DrainMana", {"Start": [models[1 - side]], "Finish": [models[side]]})
+				_fx("DrainMana", {"Start": [models[1 - side]], "Finish": [models[side]]})
 		return
 	# The successful ability event is synchronous, before target rest changes.
 	# Patriarch cues only awake, non-sick enemies of the selected race.
@@ -5282,43 +5386,11 @@ func _ability_effects(data: Dictionary) -> void:
 	# selection (onwards). EL1 presentation stays unchanged.
 	var visual_target := int(data.get("target", -1))
 	if profile.id == "el2" and card == "BROT": visual_target = int(data.get("hit_target", visual_target))
+	# Fingus spores: the spit leaves at the action's key frame and, unless
+	# the fingus mastery saves it, the fingus falls at that same moment.
 	if source >= 2 and card in ["SPFG", "CAFG"] and data.ability == "spores":
-		_spit(items, source, side, visual_target, card)
+		_play_ability(items, source, side, visual_target, true)
 		return
-	# RNST has no selected target: original RainOfStoneAbility strikes every
-	# opposing creature and its RedRainOfStones visual has Monsters Hit@35.
-	# Snapshot these ids before synchronous damage removes any of them.
-	if profile.id == "el2" and source < 2 and card == "RNST":
-		var victims: Array[int] = []
-		for victim: Dictionary in duel.army(1 - side):
-			if models.has(int(victim.id)): victims.append(int(victim.id))
-		var rain_delay := ELCombatEffects.ability_hit_delay(profile, card)
-		if rain_delay > 0.0 and not victims.is_empty():
-			_ability_hit = {"targets": victims, "hit": rain_delay}
-			call_deferred("_clear_ability_hit")
-	# Both editions' FRBL hero ability has Fireball's Popadanie@39 hit
-	# cue (EL1 original). EL1 GiantFingusAbility@
-	# separately starts original FingusSpit, MonstersHit@10 on its target.
-	# EL2 creature abilities and BROT's second target keep prior timing;
-	# sacrifice death and all underlying damage resolve synchronously.
-	elif visual_target >= 0 and ((profile.id == "el2" and (source >= 2 or card in ["FRBL", "BROT"])) or (profile.id == "el1" and card in ["FRBL", "GIFG"])):
-		var hit := ELCombatEffects.ability_hit_delay(profile, card)
-		if hit > 0.0:
-			_ability_hit = {"target": visual_target, "hit": hit}
-			call_deferred("_clear_ability_hit")
-	# A keyed shot strikes once it has left its user and reached the target.
-	var launch := _keyed_launch(card, String(data.ability), source)
-	if launch > 0.0 and visual_target >= 0 and visual_target != source:
-		if _ability_hit.is_empty(): call_deferred("_clear_ability_hit")
-		_ability_hit = {"target": visual_target, "hit": launch + _keyed_landing(card)}
-	# A creature acting on another (the Aviak Archer's Wing Flap) strikes at
-	# its action clip's impact frame: the target's damage and death wait for
-	# it, not only for the effect's own hit cue (they showed at the click).
-	if source >= 2 and visual_target >= 0 and visual_target != source and models.has(source) and card != "BROT":
-		var action := _action_key(models[source])
-		if action > 0.0 and (_ability_hit.is_empty() or int(_ability_hit.get("target", -1)) == visual_target) and action > float(_ability_hit.get("hit", 0.0)):
-			if _ability_hit.is_empty(): call_deferred("_clear_ability_hit")
-			_ability_hit = {"target": visual_target, "hit": action}
 	if profile.id == "el1" and card == "BROT":
 		# The first game's Burnout: RedDamage on the sacrifice (skipped when
 		# mastery spares it), then the Fireball flies from the sacrifice to
@@ -5326,22 +5398,22 @@ func _ability_effects(data: Dictionary) -> void:
 		var sacrifice: ELModel = models.get(int(data.target))
 		var victim: ELModel = models.get(int(data.get("hit_target", -1)))
 		if sacrifice != null and not data.get("spared", false):
-			battle_audio.effect("RedDamage")
-			if is_instance_valid(effects): effects.play("RedDamage", {"Target": [sacrifice]})
+			_sfx("RedDamage")
+			if is_instance_valid(effects): _fx("RedDamage", {"Target": [sacrifice]})
 		if sacrifice != null and victim != null:
-			battle_audio.effect("Fireball")
-			battle_audio.effect("FireballExpl", victim)
+			_sfx("Fireball")
+			_sfx("FireballExpl", victim)
 			if is_instance_valid(effects):
-				effects.play("Fireball", {"Start": [sacrifice], "Finish": [victim]})
-				effects.play("FireballExpl", {"Finish": [victim]})
+				_fx("Fireball", {"Start": [sacrifice], "Finish": [victim]})
+				_fx("FireballExpl", {"Finish": [victim]})
 	elif profile.id == "el2" and card == "OEXC":
 		# OuterExchangeAbility: Start = the creature leaving the
 		# Colourless Plane (first choice), Finish = the one entering it.
 		var leaving: ELModel = models.get(int(data.target))
 		var entering: ELModel = models.get(int(data.get("hit_target", -1)))
-		battle_audio.effect("OuterExchange")
+		_sfx("OuterExchange")
 		if leaving != null and entering != null and is_instance_valid(effects):
-			effects.play("OuterExchange", {"Start": [leaving], "Finish": [entering]})
+			_fx("OuterExchange", {"Start": [leaving], "Finish": [entering]})
 	elif profile.id == "el2" and card == "BROT":
 		# Two different figure bindings in the original ability sequence:
 		# its sacrifice glows, then the fireball flies to the damage victim.
@@ -5365,71 +5437,35 @@ func _ability_effects(data: Dictionary) -> void:
 			profile.id in ["el1", "el2"] and card == "FRBL",
 			profile.id == "el2" and ((card == "ORSH" and data.ability == "ether")
 				or (card == "OUS1" and data.ability == "channel_ether")))
-		# A shot leaves its shooter at the action's impact frame (see KEYED_SHOTS).
-		if launch > 0.0 and is_inside_tree(): _schedule_battle_cue(launch, play)
-		else: play.call()
+		play.call()
 
-## Creature abilities whose effect the originals start at the impact frame
-## of the user's action clip: the ability queues the action, then a sync
-## event released at that clip's key moment, and the effect waits on it.
-## Started with the clip, the Kobold Shaman's lightning and the damage
-## came before its staff swing (#339). The second value is when the target
-## takes the blow: "launch" with the effect itself, "cue" at the effect's
-## own hit marker, "finish" once the effect has played out.
-const KEYED_SHOTS := {
+## When a creature ability's effect strikes its target, counted from the
+## action's key moment, where the effect starts: by default at the
+## effect's own hit marker. These shots instead strike as they leave
+## ("launch": the Kobold Shaman's RedZap, as the originals' Zap hangs its
+## damage on the effect's start) or once the effect has played out
+## ("finish").
+const ABILITY_LANDINGS := {
 	"el1": {"KBSH": ["sting", "launch"]},
-	"el2": {"KBSH": ["sting", "launch"], "CCLP": ["sting", "finish"], "GIFG": ["sting", "cue"],
-		"GRFG": ["sting", "cue"], "BLDG": ["slay", "launch"], "GRDG": ["wall_break", "launch"],
-		"WNHR": ["hunt", "finish"]},
+	"el2": {"KBSH": ["sting", "launch"], "CCLP": ["sting", "finish"], "BLDG": ["slay", "launch"],
+		"GRDG": ["wall_break", "launch"], "WNHR": ["hunt", "finish"]},
 }
 
-## Seconds until a keyed shot leaves its user (the user's action clip
-## reaching its impact frame); 0 for other abilities or without the clip.
-func _keyed_launch(card: String, ability: String, source: int) -> float:
-	var shot: Array = KEYED_SHOTS.get(profile.id, {}).get(card, [])
-	if shot.is_empty() or String(shot[0]) != ability or source < 2 or not models.has(source): return 0.0
-	return _action_key(models[source])
-
-## Seconds from a keyed shot's launch until it strikes its target.
-func _keyed_landing(card: String) -> float:
-	var shot: Array = KEYED_SHOTS.get(profile.id, {}).get(card, [])
-	if shot.is_empty(): return 0.0
-	match String(shot[1]):
-		"cue": return ELCombatEffects.ability_hit_delay(profile, card)
-		"finish":
-			var items := EffectTable.ability_effects(profile.id, card)
-			return ELCombatEffects.fx_frames(profile, String(items[0][0])) / ELParticleFile.FPS if not items.is_empty() else 0.0
-	return 0.0
+func _ability_landing(card: String, ability: String) -> float:
+	var shot: Array = ABILITY_LANDINGS.get(profile.id, {}).get(card, [])
+	if not shot.is_empty() and String(shot[0]) == ability:
+		match String(shot[1]):
+			"launch": return 0.0
+			"finish":
+				var items := EffectTable.ability_effects(profile.id, card)
+				return ELCombatEffects.fx_frames(profile, String(items[0][0])) / ELParticleFile.FPS if not items.is_empty() else 0.0
+	# The first game's creature effects keep their start, except the giant
+	# fingus's FingusSpit and the spores (MonstersHit at frame 10).
+	if profile.id == "el1" and not (card == "GIFG" or ability == "spores"): return 0.0
+	return ELCombatEffects.ability_hit_delay(profile, card)
 
 func _clear_ability_hit() -> void:
 	_ability_hit.clear()
-
-## Fingus spores (both editions). The original turns the fingus to its target
-## and plays its action; at the action's impact frame it launches FingusSpit
-## and, unless the fingus mastery saves it, the fingus dies at that same
-## moment. The target takes the spit at the effect's MonstersHit cue.
-func _spit(items: Array, source: int, side: int, target: int, card: String) -> void:
-	var key := _action_key(models[source])
-	_spat[source] = key
-	call_deferred("_clear_spat")
-	# Naming itself deals nothing, so nothing waits for the spit's hit.
-	if target >= 0 and target != source:
-		_ability_hit = {"target": target, "hit": key + ELCombatEffects.ability_hit_delay(profile, card)}
-		call_deferred("_clear_ability_hit")
-	if key <= 0.0 or not is_inside_tree(): _play_ability(items, source, side, target, true)
-	else: _schedule_battle_cue(key, _play_ability.bind(items, source, side, target, true))
-
-## Seconds until the figure's action clip reaches its impact frame (the end
-## of the clip when it marks none); 0 when it plays no action.
-func _action_key(actor: ELModel) -> float:
-	if actor.clip != "uinstant" or not actor.playing: return 0.0
-	var at := actor.clip_frames()
-	var impact := int(actor.timing.get("uinstant", {}).get("impact", -1))
-	if impact >= 0 and impact < at: at = impact
-	return maxf(0.0, (at - actor.frame) / (actor.fps * actor.speed))
-
-func _clear_spat() -> void:
-	_spat.clear()
 
 ## A combat power's effects and sounds, drawn at (or towards) the figure it struck.
 func _combat_ability(data: Dictionary) -> void:
@@ -5450,22 +5486,45 @@ func _play_ability(items: Array, source: int, side: int, target: int, hero_effec
 			# EL2 ORSH@ and OUS1@ bind their own
 			# Target/GainMana to the receiving hero. This magic effect
 			# has a separate sound source from the creature's instant.wav.
-			battle_audio.effect(effect, models[side])
+			_sfx(effect, models[side])
 		elif frbl_victim_sound and effect == "FireballExpl" and is_instance_valid(aim):
-			battle_audio.effect(effect, aim)
+			_sfx(effect, aim)
 		else:
-			battle_audio.effect(effect)
+			_sfx(effect)
 		if not is_instance_valid(effects): continue
 		var at: ELModel = models.get(side) if hero_effects and EffectTable.HERO_EFFECTS.has(effect) else models.get(target, user)
 		match String(item[1]):
-			"line": if aim != null: effects.play(effect, {"Start": [user], "Finish": [aim]})
-			"to_user": if aim != null: effects.play(effect, {"Start": [aim], "Finish": [user]})
-			"start": effects.play(effect, {"Start": [user]})
+			"line": if aim != null: _fx(effect, {"Start": [user], "Finish": [aim]})
+			"to_user": if aim != null: _fx(effect, {"Start": [aim], "Finish": [user]})
+			"start": _fx(effect, {"Start": [user]})
 			# Original RainOfStoneAbility binds Start to the opposing hero;
 			# falling rocks belong over that side, not the caster.
-			"enemy_start": if models.has(1 - side): effects.play(effect, {"Start": [models[1 - side]]})
-			"finish": if aim != null: effects.play(effect, {"Finish": [aim]})
-			_: if at != null: effects.play(effect, {"Target": [at]})
+			"enemy_start": if models.has(1 - side): _fx(effect, {"Start": [models[1 - side]]})
+			"finish": if aim != null: _fx(effect, {"Finish": [aim]})
+			_: if at != null: _fx(effect, {"Target": [at]})
+
+## Starts a named effect, after the visual delay of the action being shown.
+func _fx(effect: String, bindings: Dictionary) -> void:
+	if _visual_delay > 0.0 and is_inside_tree():
+		_schedule_battle_cue(_visual_delay, _fx_now.bind(effect, bindings))
+	else: _fx_now(effect, bindings)
+
+func _fx_now(effect: String, bindings: Dictionary) -> void:
+	if not is_instance_valid(effects): return
+	var live := {}
+	for point: String in bindings:
+		var figures: Array = (bindings[point] as Array).filter(func(figure: Variant) -> bool: return is_instance_valid(figure))
+		if not figures.is_empty(): live[point] = figures
+	if not live.is_empty() or bindings.is_empty(): effects.play(effect, live)
+
+## An effect's sound, after the visual delay of the action being shown.
+func _sfx(effect: String, source: Node3D = null) -> void:
+	if _visual_delay > 0.0 and is_inside_tree():
+		_schedule_battle_cue(_visual_delay, _sfx_now.bind(effect, source))
+	else: _sfx_now(effect, source)
+
+func _sfx_now(effect: String, source: Node3D) -> void:
+	battle_audio.effect(effect, source if is_instance_valid(source) else null)
 
 func _figure_effect(effect: String, id: int) -> void:
 	if not is_instance_valid(effects) or not models.has(id): return

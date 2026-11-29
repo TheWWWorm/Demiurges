@@ -201,8 +201,10 @@ func _wall_abilities(view: Node, edition: String) -> void:
 		var own: String = view.battle_audio.unit_path(model, action.trim_prefix("u"))
 		check(view.battle_audio.requested.has(own), "%s: with its own sound %s" % [what, own])
 		var magic: String = view.battle_audio.effect_sound(effect)
-		check(view.battle_audio.requested.has(magic) and view.effects.started.has(effect), "%s: %s is shown and heard" % [what, effect])
+		# Both originals hang the effect on the action clip's key frame.
+		check(not view.effects.started.has(effect), "%s: %s waits for the action's key frame" % [what, effect])
 		await _idle(view)
+		check(view.battle_audio.requested.has(magic) and view.effects.started.has(effect), "%s: %s is shown and heard" % [what, effect])
 		# Both originals skip the action clip (and its sound) with Hide
 		# casting animations; the ability's own effect remains.
 		view.settings.values.hide_cast = true

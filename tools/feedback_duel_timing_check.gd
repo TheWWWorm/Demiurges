@@ -117,7 +117,7 @@ func _regeneration(edition: String) -> void:
 		for i in 2000:
 			view.ai_clock = -1000.0
 			var seconds: float = view.elapsed - start
-			if regen_at < 0.0 and view._figure_effects_now.has("RegenEffect|%d" % rat): regen_at = seconds
+			if regen_at < 0.0 and view._figure_effects_now.has("Regeneration|%d" % rat): regen_at = seconds
 			if spec_at < 0.0 and view._figure_effects_now.has("Specialisation|1"): spec_at = seconds
 			if seconds > hit + 0.6: break
 			await process_frame

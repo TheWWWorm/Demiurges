@@ -180,7 +180,7 @@ func _wing_flap(edition: String) -> void:
 	else:
 		var start: float = view.elapsed
 		check(view.duel.use_ability(2, "shoot", 3), "%s: the ability is legal (%s)" % [what, view.duel.error])
-		var impact: float = view._action_key(archer)
+		var impact: float = view._ability_start({"ability": "shoot"}, 2)
 		check(impact > 0.1, "%s: the archer's shot strikes after the click (%.2f s)" % [what, impact])
 		var shown_at := -1.0
 		for i in 2000:
