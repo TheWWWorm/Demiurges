@@ -1125,7 +1125,7 @@ func _process(delta: float) -> void:
 				if helper_overlay():
 					if resting and not c.sick: parts.append("RESTING")
 				label.text = "  •  ".join(parts)
-				label.modulate = ACCENT if not c.get("enchantments", []).is_empty() else INK
+				label.modulate = ACCENT if not _listed(c.get("enchantments", [])).is_empty() else INK
 				# Pale aspect: the figure's opacity pulses 0.2-0.6 (1.8 s triangle wave).
 				# A creature killed in the plane stays pale until its death is shown;
 				# one the rules have sent there fades when that is shown.
@@ -2639,16 +2639,15 @@ func shown_creature(id: int) -> Dictionary:
 
 func _shown_enchantments(id: int) -> Array:
 	var worn: Array = duel.entity(id).get("enchantments", []) if profile.id != "el2" else (shown_hero(id) if id < 2 else shown_creature(id)).get("enchantments", [])
-	return worn.filter(func(e: Dictionary) -> bool: return not _unlisted_mark(e))
+	return _listed(worn)
 
-## A mark a creature leaves by its strike or its ability (a grass snake's
-## growth, a lake snake's -1/-1, a fire elemental's burn, a Colourless
-## Devourer's growth from its prey). Both games keep these as nameless
-## enchantments that nothing can remove, and neither shows an icon for them
-## on the enchantment strip: only the stats change (player report #337).
-## Venom, which a dispel can take off, stays listed.
-func _unlisted_mark(e: Dictionary) -> bool:
-	return bool(e.get("fixed", false)) and String(e.card) in ["GRSN", "LASN", "FREL", "OUD1", "OUD2"]
+## The enchantments of `worn` that the enchantment strip shows: not those
+## that register no strip entry in the original games (ELCatalog.UNLISTED:
+## Fury, the Pouch of Dust, Pale Ripple, the marks creatures leave...).
+## They still count for the rules, a mass dispel included; only the strip,
+## its counter and the tooltips leave them out (player reports #337, #357).
+func _listed(worn: Array) -> Array:
+	return worn.filter(func(e: Dictionary) -> bool: return not ELCatalog.unlisted(profile, String(e.card)))
 
 func _shown_resting(id: int, creature: Dictionary) -> bool:
 	var resting := bool(creature.get("resting", false))
@@ -5913,7 +5912,7 @@ func _refresh() -> void:
 		var tallies: Array = []
 		for side in 2:
 			var h := shown_hero(side)
-			tallies.append([h.grave.size(), h.enchantments.size(), h.hand.size(), h.get("artifacts", []).size()])
+			tallies.append([h.grave.size(), _listed(h.enchantments).size(), h.hand.size(), h.get("artifacts", []).size()])
 		var left := _hud_left_side()
 		rail.set_counts(tallies[left], tallies[1 - left])
 	_fill_gap(concealed)
@@ -6415,7 +6414,7 @@ func _puzzle_enchantment_reference(id: int) -> String:
 ## do not fill the screen (player report).
 func _enchantment_lines(entity: Dictionary) -> PackedStringArray:
 	var counts := {}
-	for enchantment: Dictionary in entity.get("enchantments", []):
+	for enchantment: Dictionary in _listed(entity.get("enchantments", [])):
 		var card := String(enchantment.card)
 		counts[card] = int(counts.get(card, 0)) + 1
 	var lines := PackedStringArray()
@@ -6434,7 +6433,7 @@ func _enchantment_lines(entity: Dictionary) -> PackedStringArray:
 ## and they are shown for it, not the snake's portrait and card text
 ## (player report #271). "" for any other enchantment. (A grass snake's
 ## growth and a lake snake's weakening are not listed at all, see
-## _unlisted_mark; other creature cards' AbilityText is an activated
+## _listed; other creature cards' AbilityText is an activated
 ## ability's, not a mark's.)
 func _mark_text(card: String) -> String:
 	if card not in ["TRSN", "SWSN"]: return ""
@@ -9718,8 +9717,9 @@ func _fill_gap(concealed: bool) -> void:
 			var card: String = h.grave[i]
 			buried.append({"icon": profile.card_icon(card), "tooltip": _grave_tooltip(card), "count": -1, "dim": false})
 		var worn: Array = []
-		for i in range(h.enchantments.size() - 1, -1, -1):
-			var card: String = h.enchantments[i].card
+		var listed := _listed(h.enchantments)
+		for i in range(listed.size() - 1, -1, -1):
+			var card: String = listed[i].card
 			worn.append({"icon": _enchantment_icon(card), "tooltip": _enchantment_tip(card), "count": -1, "dim": false})
 		var face: Texture2D = portraits[side].texture if side < portraits.size() else null
 		graves.append({"face": face, "name": _side_name(side), "cells": buried})

@@ -459,6 +459,26 @@ const ARTIFACT_EFFECTS := {
 const BOOK_ARTIFACTS := ["WNPZ", "RDKN"]
 ## Enchantments that pass control of a creature to their caster.
 const CONTROL := ["CHCM", "RDCM"]
+## Enchantments that put no icon on the enchantment strip. In both games
+## the strip lists the strip entries that an enchantment registers on its
+## hero or creature when it comes into play; these cards' enchantments
+## register none: they stay in play and act under the rules as before
+## (a mass dispel counts those it can remove) without ever being shown
+## (player reports #337, #357):
+## Fury, the Pouch of Dust scroll, Mana Flash, the first game's Ash Storm
+## (the second game's lists it), Pale Ripple and Twister (second game),
+## and the marks creatures leave (a grass snake's growth, a lake snake's
+## weakening, a fire elemental's burn, a Colourless Devourer's growth).
+## The card tables cannot tell: Fury carries an ability icon as Fog does.
+const UNLISTED := {
+	"el1": ["FURY", "PCDU", "MNFL", "ASST", "GRSN", "LASN", "FREL"],
+	"el2": ["FURY", "PCDU", "MNFL", "ORPL", "TWST", "GRSN", "LASN", "FREL", "OUD1", "OUD2"],
+}
+
+## Whether `card`'s enchantments are left off the enchantment strip (see UNLISTED).
+static func unlisted(profile: ELProfile, card: String) -> bool:
+	return card in UNLISTED.get(profile.id, [])
+
 const FLAGS := ["Fly", "FS", "NSS", "Berserk", "NoAttack", "Restless", "Trample", "Destroy", "Disenchant"]
 const SUMMONS := ["WTEL", "GBAT", "MAHO", "WNMG", "WNHR", "AVSC", "BEWR", "ANTN", "MCWU", "MCWY",
 	"WLMG", "TIWR", "WLFC", "STRT", "WLDG", "WLBZ", "WLBR", "WLBL", "WLAR", "TNSA", "TANT",
