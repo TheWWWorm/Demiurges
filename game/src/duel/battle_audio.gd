@@ -18,7 +18,7 @@ const SoundTable := preload("res://src/duel/combat_sound_table.gd")
 
 var profile: ELProfile
 var edition := ""
-## The combat camera supplies the original's approximate ground-plane listener.
+## The combat camera; the listener is its view's ground point (listener_point).
 var listener: Camera3D
 ## Set while a menu covers the battle: Godot's play() would unpause a voice,
 ## so no new sound starts until the battle is shown again.
@@ -290,8 +290,7 @@ func _track_switched_on(effect: String) -> bool:
 ## Start->Finish FX point. Read edition-specific keys and Effects.xml scale.
 ## Original starts the first active key; applies a
 ## ground-plane near/far fade.
-## The camera as listener and the existing remake FX transform are bounded
-## approximations: the executing original's precise pan/focus is unknown.
+## Heard from the camera's ground point; the FX transform is the remake's.
 func _redzap_gain(caster: Node3D, target: Node3D) -> float:
 	if edition not in ["el1", "el2"] or not is_instance_valid(listener) or not is_instance_valid(caster) or not is_instance_valid(target):
 		return 1.0
@@ -319,7 +318,7 @@ func _redzap_gain(caster: Node3D, target: Node3D) -> float:
 	if entry.is_empty(): return 1.0
 	var where := ELCombatEffects.placement(entry, "Start", caster, "Finish", target)
 	var sound_world: Vector3 = where * Vector3(_redzap_sound_source.position)
-	var offset: Vector3 = listener.global_position - sound_world
+	var offset: Vector3 = listener_point() - sound_world
 	_pan_source = sound_world
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_redzap_sound_source.far) - distance) /
@@ -328,7 +327,7 @@ func _redzap_gain(caster: Node3D, target: Node3D) -> float:
 ## EL1 and EL2 Bless each place an authored PosRune model at the affected
 ## creature, not the hero. Both originals' .fx start FxSound1 at
 ## (0,0,2.1532245), near1/far2 with Effects.xml scale100. Each edition reads
-## its own source files; camera-XZ remains an approximate listener.
+## its own source files.
 func _bless_posrune_gain(target: Node3D) -> float:
 	if edition not in ["el1", "el2"] or not is_instance_valid(listener) or not is_instance_valid(target):
 		return 1.0
@@ -356,7 +355,7 @@ func _bless_posrune_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", target, "", null)
 	var sound_world: Vector3 = where * Vector3(_posrune_sound_source.position)
-	var offset: Vector3 = listener.global_position - sound_world
+	var offset: Vector3 = listener_point() - sound_world
 	_pan_source = sound_world
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_posrune_sound_source.far) - distance) /
@@ -395,7 +394,7 @@ func _bless_stat_gain(effect: String, target: Node3D) -> float:
 	var entry: Dictionary = ELCombatEffects.load_catalogue(profile).get(effect.to_lower(), {})
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var point: Vector3 = ELCombatEffects.placement(entry, "Target", target, "", null) * Vector3(data.position)
-	var offset: Vector3 = listener.global_position - point
+	var offset: Vector3 = listener_point() - point
 	_pan_source = point
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(data.far) - distance) / (float(data.far) - float(data.near)), 0.0, 1.0)
@@ -403,7 +402,7 @@ func _bless_stat_gain(effect: String, target: Node3D) -> float:
 ## Original EL1 and EL2 normal Call Lightning's RedLightning Target sound
 ## follows the creature's authored FX point, not the casting hero. Both
 ## editions have 30 active SOUN keys (near1/far6), with XML scale 10.
-## Use the existing FX transform and approximate combat-camera ground listener.
+## Use the existing FX transform and the camera's ground listener.
 func _call_lightning_gain(target: Node3D) -> float:
 	if edition not in ["el1", "el2"] or not is_instance_valid(listener) or not is_instance_valid(target):
 		return 1.0
@@ -431,7 +430,7 @@ func _call_lightning_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", target, "", null)
 	var point: Vector3 = where * Vector3(_redlightning_sound_source.position)
-	var offset: Vector3 = listener.global_position - point
+	var offset: Vector3 = listener_point() - point
 	_pan_source = point
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_redlightning_sound_source.far) - distance) /
@@ -466,7 +465,7 @@ func _tree_snake_summon_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", target, "", null)
 	var point: Vector3 = where * Vector3(_greensummon_sound_source.position)
-	var offset: Vector3 = listener.global_position - point
+	var offset: Vector3 = listener_point() - point
 	_pan_source = point
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_greensummon_sound_source.far) - distance) /
@@ -475,7 +474,7 @@ func _tree_snake_summon_gain(target: Node3D) -> float:
 ## Original EL1 turn-entry Stasis launches BlueStasis at the acting hero.
 ## The source FX has no named point: its first active SOUN is local origin,
 ## near1/far2; original Effects.xml scales these to 10/20. Match the existing
-## original-effect placement, with the combat camera XZ as approximate listener.
+## original-effect placement, heard from the camera's ground point.
 func _turn_stasis_gain(hero: Node3D) -> float:
 	if edition != "el1" or not is_instance_valid(listener) or not is_instance_valid(hero):
 		return 1.0
@@ -503,7 +502,7 @@ func _turn_stasis_gain(hero: Node3D) -> float:
 	if entry.is_empty(): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", hero, "", null)
 	var source: Vector3 = where * Vector3(_stasis_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_stasis_sound_source.far) - distance) /
@@ -515,7 +514,7 @@ func _turn_stasis_gain(hero: Node3D) -> float:
 ## EL2 GreaterHealing@. Each
 ## edition's own GainLife.fx first enabled SOUN is at z2.1532, near1/far6,
 ## with its own Effects.xml scale10 -> world near10/far60. Use the existing
-## FX Target placement and approximate combat-camera XZ listener for only
+## FX Target placement, heard from the camera's ground point, for only
 ## EL1 GRHE/SYMB, EL2 HEAL and EL2 GRHE. Other GainLife sites keep prior gain.
 func _healing_gain(hero: Node3D) -> float:
 	if edition not in ["el1", "el2"] or not is_instance_valid(listener) or not is_instance_valid(hero):
@@ -544,7 +543,7 @@ func _healing_gain(hero: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", hero, "", null)
 	var source: Vector3 = where * Vector3(_healing_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_healing_sound_source.far) - distance) /
@@ -552,7 +551,7 @@ func _healing_gain(hero: Node3D) -> float:
 
 ## Original EL1 Channel@ and EL2 Channel@ each separately bind Target/LoseLife
 ## to the casting hero (not the opponent receiving GainLife). Use this Target
-## and approximate combat-camera XZ listener only for a bound Channel caster;
+## only for a bound Channel caster;
 ## unrelated/unbound LoseLife cues stay unchanged.
 func _channel_loselife_gain(hero: Node3D) -> float:
 	if edition not in ["el1", "el2"] or not is_instance_valid(listener) or not is_instance_valid(hero):
@@ -581,7 +580,7 @@ func _channel_loselife_gain(hero: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", hero, "", null)
 	var source: Vector3 = where * Vector3(_channel_loselife_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_channel_loselife_source.far) - distance) /
@@ -591,7 +590,7 @@ func _channel_loselife_gain(hero: Node3D) -> float:
 ## Target/Hunger on the victim. Each edition's original Hunger.fx has
 ## 90 enabled SOUN keys, first local z0.52358, near1/far2, and its own
 ## Effects.xml scale10 -> ground-plane near10/far20.
-## The existing FX transform and camera XZ listener remain approximations.
+## The existing FX transform remains an approximation.
 ## Both editions' CRHG/RVHG independently register the same victim
 ## Target/Hunger. Only explicit victim-bound effect calls use this source;
 ## unbound effect requests retain their original level.
@@ -622,7 +621,7 @@ func _normal_hunger_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", target, "", null)
 	var source: Vector3 = where * Vector3(_hunger_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_hunger_sound_source.far) - distance) /
@@ -638,7 +637,7 @@ func _normal_hunger_gain(target: Node3D) -> float:
 ## register Target/GainMana at the caster. Both editions'
 ## 60 enabled SOUN keys first start at local z2.1532, near1/far2, with
 ## Effects.xml scale100 -> near100/far200. Read this edition's own sources;
-## the existing FX Target and camera-XZ listener are approximations.
+## the existing FX Target is an approximation.
 ## Only EL1 GEYS/MNDP/VOLC/MNTP/BLNC/SNRG/SNCR/SNHG/MNDW/MNVR/CHNL
 ## and EL2 GEYS/VOLC/MNTP/JUST/BLNC/MNDP/MNDW/CHNL
 ## use this gain. Other GainMana paths retain their prior audio level.
@@ -669,7 +668,7 @@ func _gainmana_gain(hero: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", hero, "", null)
 	var source: Vector3 = where * Vector3(_gainmana_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_gainmana_sound_source.far) - distance) /
@@ -701,7 +700,7 @@ func _el2_losemana_gain(hero: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", hero, "", null) * Vector3(
 		_el2_losemana_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_el2_losemana_sound_source.far) - distance) /
@@ -740,7 +739,7 @@ func _draw_gain(hero: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", hero, "", null)
 	var source: Vector3 = where * Vector3(_draw_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_draw_sound_source.far) - distance) /
@@ -777,7 +776,7 @@ func _amnesia_discard_gain(hero: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", hero, "", null)
 	var source: Vector3 = where * Vector3(_amnesia_discard_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_amnesia_discard_sound_source.far) - distance) /
@@ -811,7 +810,7 @@ func _mind_blast_gain(hero: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", hero, "", null)
 	var source: Vector3 = where * Vector3(_mind_blast_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_mind_blast_sound_source.far) - distance) /
@@ -821,8 +820,8 @@ func _mind_blast_gain(hero: Node3D) -> float:
 ## Start/Finish/RedFireStream. Both independently mounted original editions
 ## contain 15 active SOUN keys first at local z2.0432, raw near1/far6;
 ## their own Effects.xml scales the FireBeam WAV by 10 -> near10/far60.
-## Sound uses the existing Start->Finish FX placement and camera-XZ listener
-## approximation, not an inferred target-ground or EL2-wide adjustment.
+## Sound uses the existing Start->Finish FX placement, not an inferred
+## target-ground or EL2-wide adjustment.
 func _disintegrate_gain(caster: Node3D, target: Node3D) -> float:
 	if edition not in ["el1", "el2"] or not is_instance_valid(listener) or not is_instance_valid(caster) or not is_instance_valid(target):
 		return 1.0
@@ -851,7 +850,7 @@ func _disintegrate_gain(caster: Node3D, target: Node3D) -> float:
 		return 1.0
 	var where := ELCombatEffects.placement(entry, "Start", caster, "Finish", target)
 	var source: Vector3 = where * Vector3(_disintegrate_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_disintegrate_sound_source.far) - distance) /
@@ -885,7 +884,7 @@ func _powertap_drain_gain(caster: Node3D, donor: Node3D) -> float:
 		return 1.0
 	var where := ELCombatEffects.placement(entry, "Start", donor, "Finish", caster)
 	var source: Vector3 = where * Vector3(_powertap_drain_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_powertap_drain_sound_source.far) - distance) /
@@ -919,7 +918,7 @@ func _tap_life_gain(caster: Node3D, donor: Node3D) -> float:
 		return 1.0
 	var where := ELCombatEffects.placement(entry, "Start", donor, "Finish", caster)
 	var source: Vector3 = where * Vector3(_tap_life_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_tap_life_sound_source.far) - distance) /
@@ -956,7 +955,7 @@ func _cracking_ivies_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", target, "", null)
 	var source: Vector3 = where * Vector3(_cracking_ivies_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_cracking_ivies_sound_source.far) - distance) /
@@ -993,7 +992,7 @@ func _twister_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", target, "", null)
 	var source: Vector3 = where * Vector3(_twister_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_twister_sound_source.far) - distance) /
@@ -1030,7 +1029,7 @@ func _firestorm_wave_gain(caster: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Start"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Start", caster, "", null) * Vector3(
 		_firestorm_wave_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_firestorm_wave_sound_source.far) - distance) /
@@ -1070,7 +1069,7 @@ func _frwa_red_damage_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var point: Vector3 = ELCombatEffects.placement(entry, "Target", target, "", null) * Vector3(
 		_frwa_red_damage_sound_source.position)
-	var offset: Vector3 = listener.global_position - point
+	var offset: Vector3 = listener_point() - point
 	_pan_source = point
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_frwa_red_damage_sound_source.far) - distance) /
@@ -1108,7 +1107,7 @@ func _comet_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var where := ELCombatEffects.placement(entry, "Target", target, "", null)
 	var source: Vector3 = where * Vector3(_comet_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_comet_sound_source.far) - distance) /
@@ -1142,7 +1141,7 @@ func _basilisk_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", target, "", null) * Vector3(
 		_basilisk_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_basilisk_sound_source.far) - distance) /
@@ -1180,7 +1179,7 @@ func _annihilation_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", target, "", null) * Vector3(
 		_annihilation_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_annihilation_sound_source.far) - distance) /
@@ -1214,7 +1213,7 @@ func _wnfl_explosion_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Finish"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Finish", target, "", null) * Vector3(
 		_wnfl_explosion_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_wnfl_explosion_sound_source.far) - distance) /
@@ -1249,7 +1248,7 @@ func _depress_gas_gain(caster: Node3D) -> float:
 	if entry.is_empty(): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", caster, "", null) * Vector3(
 		_depress_gas_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_depress_gas_sound_source.far) - distance) /
@@ -1286,7 +1285,7 @@ func _drowsy_gas_gain(caster: Node3D) -> float:
 	if entry.is_empty(): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", caster, "", null) * Vector3(
 		_drowsy_gas_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_drowsy_gas_sound_source.far) - distance) /
@@ -1322,7 +1321,7 @@ func _frenzy_gas_gain(caster: Node3D) -> float:
 	if entry.is_empty(): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", caster, "", null) * Vector3(
 		_frenzy_gas_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_frenzy_gas_sound_source.far) - distance) /
@@ -1360,7 +1359,7 @@ func _suffocation_gas_gain(caster: Node3D) -> float:
 	if entry.is_empty(): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", caster, "", null) * Vector3(
 		_suffocation_gas_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_suffocation_gas_sound_source.far) - distance) /
@@ -1396,7 +1395,7 @@ func _self_repair_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.get("points", {}).has("Target"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", target, "", null) * Vector3(
 		_self_repair_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_self_repair_sound_source.far) - distance) /
@@ -1434,7 +1433,7 @@ func _stone_circle_gain(caster: Node3D) -> float:
 	if entry.is_empty() or not entry.get("points", {}).has("Target"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", caster, "", null) * Vector3(
 		_stone_circle_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_stone_circle_sound_source.far) - distance) /
@@ -1443,8 +1442,8 @@ func _stone_circle_gain(caster: Node3D) -> float:
 ## Original EL1 FuryOfNature@ and EL2@ both queue unconditional
 ## Target/GreenForceNature at the caster. Their separate conditional sites are
 ## EL1 attacker GreenDamage and EL2 opponent Draw. Only real caster-bound casts
-## use this gain, not unbound requests. First-key placement and combat-camera XZ
-## listener approximate live audio.
+## use this gain, not unbound requests. First-key placement approximates
+## live audio.
 func _fury_nature_gain(caster: Node3D) -> float:
 	if edition not in ["el1", "el2"] or not is_instance_valid(listener) or not is_instance_valid(caster):
 		return 1.0
@@ -1471,7 +1470,7 @@ func _fury_nature_gain(caster: Node3D) -> float:
 	if entry.is_empty() or not entry.get("points", {}).has("Target"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", caster, "", null) * Vector3(
 		_fury_nature_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_fury_nature_sound_source.far) - distance) /
@@ -1482,7 +1481,7 @@ func _fury_nature_gain(caster: Node3D) -> float:
 ## Each edition's own CantAttack.fx has 60 active SOUN keys, first local
 ## z2.153224 with raw near1/far10; each original Effects.xml scales the
 ## decoded CannotAttack WAV by 5 (world near5/far50). Use the actual Target
-## and approximate camera XZ listener. Unbound sounds remain unchanged.
+## heard from the camera's ground point. Unbound sounds remain unchanged.
 func _fog_cantattack_gain(target: Node3D) -> float:
 	if edition not in ["el1", "el2"] or not is_instance_valid(listener) or not is_instance_valid(target):
 		return 1.0
@@ -1509,7 +1508,7 @@ func _fog_cantattack_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", target, "", null) * Vector3(
 		_fog_cantattack_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_fog_cantattack_sound_source.far) - distance) /
@@ -1547,7 +1546,7 @@ func _target_blackdamage_gain(target: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", target, "", null) * Vector3(
 		_blackdamage_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_blackdamage_sound_source.far) - distance) /
@@ -1584,7 +1583,7 @@ func _target_possorcery_gain(caster: Node3D) -> float:
 	if entry.is_empty() or not entry.points.has("Target"): return 1.0
 	var source: Vector3 = ELCombatEffects.placement(entry, "Target", caster, "", null) * Vector3(
 		_target_possorcery_sound_source.position)
-	var offset: Vector3 = listener.global_position - source
+	var offset: Vector3 = listener_point() - source
 	_pan_source = source
 	var distance := Vector2(offset.x, offset.z).length()
 	return clampf((float(_target_possorcery_sound_source.far) - distance) /
@@ -1782,10 +1781,18 @@ func play_released(path: String, gain: Callable) -> void:
 ## camera's view meets the ground, facing the camera's level direction.
 func stereo_pan(source: Vector3) -> float:
 	if not is_instance_valid(listener): return 0.0
-	var forward := -listener.global_basis.z
+	return ELAudio.stereo_pan(listener_point(), -listener.global_basis.z, source)
+
+## Where the original hears placed sounds from: its camera sets the listener
+## where the view ray meets the ground, not at the camera itself. Every placed
+## sound's near/far fade is measured from there (#371, #372): a spell's Draw
+## (radii 10/20) and Fury of Nature's storm at the caster were measured from
+## the raised battle camera, over 20 away, and came out silent.
+func listener_point() -> Vector3:
 	var focus := listener.global_position
+	var forward := -listener.global_basis.z
 	if forward.y < -0.01: focus += forward * (-focus.y / forward.y)
-	return ELAudio.stereo_pan(focus, forward, source)
+	return focus
 
 ## Sound paths of a list of effects, each file once.
 func effect_paths(effects: Array) -> Array[String]:
@@ -1986,9 +1993,8 @@ func hit(attacker: Node, target: Node) -> void:
 	var gain := 1.0
 	if edition in ["el1", "el2"] and is_instance_valid(listener) and target is Node3D:
 		# Original EL1 and EL2: HitTable channel 4, near 20 / far 40,
-		# linear attenuation in the ground plane. The original
-		# camera listener's exact focus is unknown; use its world position.
-		var offset: Vector3 = listener.global_position - target.global_position
+		# linear attenuation in the ground plane from the listener.
+		var offset: Vector3 = listener_point() - target.global_position
 		_pan_source = target.global_position
 		var distance := Vector2(offset.x, offset.z).length()
 		gain = clampf((40.0 - distance) / 20.0, 0.0, 1.0)
