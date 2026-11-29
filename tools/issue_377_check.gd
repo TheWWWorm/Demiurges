@@ -18,6 +18,13 @@ extends SceneTree
 ##   stays selected (the attack order is unchanged);
 ## - that attacking creature, then the enemy hero: the hero is selected and
 ##   the creature keeps attacking.
+## The defence phase follows the same rule: a click on an attacker orders a
+## block only when the selected own creature can block it; otherwise the
+## attacker is selected, with no refusal shown (the original shows none):
+## - an own ground creature, then an attacking flier: the flier is selected,
+##   no block, no hint;
+## - an enemy creature, then the flier: the flier is selected;
+## - an own creature, then the ground attacker: the block is ordered.
 ## Set ISSUE_377_OUT to a folder to save captures (run windowed for them).
 ##
 ##   godot --headless --path game --script ../tools/issue_377_check.gd
@@ -63,7 +70,7 @@ func _shot(edition: String, name: String) -> void:
 	root.get_texture().get_image().save_png(out + "/issue377-%s-%s.png" % [edition, name])
 
 ## A ready creature of `side` with fixed strength and no abilities.
-func _creature(view: Node, side: int) -> int:
+func _creature(view: Node, side: int, flags: Array = []) -> int:
 	var duel: ELDuel = view.duel
 	var before: Array = duel.creatures.keys()
 	duel.heroes[side].mana = maxi(int(duel.heroes[side].mana), 40)
@@ -73,7 +80,7 @@ func _creature(view: Node, side: int) -> int:
 		if before.has(id): continue
 		var c: Dictionary = duel.creatures[id]
 		c.base = [3, 9]
-		c.flags = []
+		c.flags = flags.duplicate()
 		c.sick = false
 		c.resting = false
 		duel._refresh_stats(c)
@@ -204,7 +211,47 @@ func _edition(edition: String) -> void:
 	check(await _click(view, enemy) and view.selected_creature == enemy and duel.attacks.has(mine), "%s: a click on the enemy hero selects it and the creature keeps attacking" % label)
 	check(_strip_ids(view) == _ids(duel, enemy), "%s: the strip shows the enemy hero's enchantments again" % label)
 	await _shot(edition, "4-enemy-hero-after-attack")
+	await _defence(view, edition, mine, theirs)
 	await _close(view)
+
+## The enemy's attack: a ground creature and a flier come in. The computer
+## is held (ai_clock), so the check plays the enemy's orders itself.
+func _defence(view: Node, edition: String, mine: int, theirs: int) -> void:
+	var label := "%s defence phase" % edition
+	var duel: ELDuel = view.duel
+	var own := duel.attacker
+	var enemy := 1 - own
+	duel.toggle_attack(mine)
+	await _idle(view)
+	for i in 8:
+		if duel.attacker == enemy and duel.phase == ELDuel.Phase.ATTACK: break
+		duel.end_phase()
+		await _idle(view)
+	if duel.attacker != enemy or duel.phase != ELDuel.Phase.ATTACK:
+		check(false, "%s: the enemy gets its attack phase" % label)
+		return
+	var flier := await _creature(view, enemy, ["Fly"])
+	for id: int in [mine, theirs]:
+		duel.creatures[id].sick = false
+		duel.creatures[id].resting = false
+	var ok := flier >= 2 and duel.toggle_attack(theirs) and duel.toggle_attack(flier) and duel.end_phase()
+	await _idle(view)
+	check(ok and duel.phase == ELDuel.Phase.DEFENCE and view._human_turn(), "%s: the enemy attacks with a ground creature and a flier (%s)" % [label, duel.error])
+	if duel.phase != ELDuel.Phase.DEFENCE or not view._human_turn(): return
+	# An own ground creature cannot block the flier: the click selects it.
+	check(await _click(view, mine) and view.selected_creature == mine, "%s: a click selects the own ground creature" % label)
+	var hint_at: int = view._hint_ms
+	check(await _click(view, flier) and view.selected_creature == flier, "%s: then a click on the flier selects the flier (%d)" % [label, view.selected_creature])
+	check(duel.blocks.is_empty(), "%s: no block is ordered" % label)
+	check(view._hint_ms == hint_at, "%s: no refusal is shown (%s)" % [label, view.notice.text if view._hint_ms != hint_at else ""])
+	await _shot(edition, "5-flier")
+	# An enemy creature selected, then an attacker: that attacker is selected.
+	check(await _click(view, theirs) and await _click(view, flier) and view.selected_creature == flier and duel.blocks.is_empty(), "%s: enemy creature, then the flier: the flier is selected" % label)
+	# A valid block still works.
+	check(await _click(view, mine) and await _click(view, theirs), "%s: own creature, then the ground attacker" % label)
+	check(int(duel.blocks.get(mine, -1)) == theirs and view.selected_creature == mine, "%s: the block is ordered and the creature stays selected" % label)
+	await _idle(view)
+	await _shot(edition, "6-block")
 
 func _close(view: Node) -> void:
 	view.queue_free()

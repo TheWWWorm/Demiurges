@@ -1699,7 +1699,12 @@ func _target(id: int) -> void:
 			_hint("Spell cast.")
 		else:
 			_hint(duel.error)
-	elif duel.phase == ELDuel.Phase.DEFENCE and duel.creatures.has(selected_creature) and duel.creatures[selected_creature].owner == duel.active_side() and duel.attacks.has(id):
+	# Likewise a click on an attacker orders a block only when the selected
+	# creature is an own defender that can block it (the block cursor's rule);
+	# otherwise the attacker is selected, with no refusal shown, as in the
+	# original (#377).
+	elif duel.phase == ELDuel.Phase.DEFENCE and duel.creatures.has(selected_creature) and duel.creatures[selected_creature].owner == 1 - duel.attacker \
+			and duel.attacks.has(id) and duel.block_problem(selected_creature, id).is_empty():
 		if not duel.assign_block(selected_creature, id): _hint(duel.error)
 	# A click on the enemy hero sends the selected creature in only when it is
 	# an own creature, not yet attacking, that may attack now (the attack
