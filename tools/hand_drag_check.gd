@@ -16,7 +16,8 @@ extends SceneTree
 ##   and the choice goes back to what it was;
 ## - autochess (second game): a shop offer dragged onto the reserves is
 ##   bought, a reserve creature dragged onto another reserve slot moves
-##   there, one dropped on the shop moves nowhere.
+##   there, one dropped on the shop is sold (tools/autochess_drag_check.gd
+##   covers every autochess drag).
 ## Runs for each game whose files are configured; pointer events go through
 ## the viewport as the mouse (and the touch layer) send them.
 ##
@@ -212,8 +213,9 @@ func _autochess(profile: ELProfile) -> void:
 		var uid := int(slots[from].uid)
 		await _drag(screen, _centre(screen._reserves[from]), _centre(screen._reserves[to]), true)
 		check(int(own.reserve_slots()[to].get("uid", -1)) == uid and not own.unit(uid).deployed, "autochess: a reserve creature dragged onto another slot moves there")
+		var ether := own.ether
 		await _drag(screen, _centre(screen._reserves[to]), offer_at, true)
-		check(int(own.reserve_slots()[to].get("uid", -1)) == uid and not own.unit(uid).deployed and own.army.size() == army + 1, "autochess: a reserve creature dropped on the shop moves nowhere")
+		check(own.unit(uid).is_empty() and own.army.size() == army and own.ether > ether, "autochess: a reserve creature dropped on the shop is sold")
 	screen.queue_free()
 	await process_frame
 

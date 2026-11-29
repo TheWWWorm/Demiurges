@@ -369,15 +369,20 @@ func spacing_error(uid: int, point: Vector2) -> String:
 			return "Leave more space between creatures."
 	return ""
 
-func deploy(uid: int, point: Vector2) -> String:
+## Why `uid` cannot be deployed at `point`, or "".
+func deploy_error(uid: int, point: Vector2) -> String:
 	if stage != "prepare": return "Arrange your army between battles."
 	var entry := unit(uid)
 	if entry.is_empty(): return "Choose a creature from your army."
 	if not is_finite(point.x) or not is_finite(point.y) or not ELAutochessRules.DEPLOY.has_point(point):
 		return "Deploy inside your half of the battlefield."
 	if not entry.deployed and deployed_count() >= capacity(): return "Army full. Level up or withdraw a creature."
-	var spacing := spacing_error(uid, point)
-	if not spacing.is_empty(): return spacing
+	return spacing_error(uid, point)
+
+func deploy(uid: int, point: Vector2) -> String:
+	var error := deploy_error(uid, point)
+	if not error.is_empty(): return error
+	var entry := unit(uid)
 	_checkpoint()
 	entry.deployed = true
 	entry.point = [point.x, point.y]
@@ -412,10 +417,19 @@ func bench(uid: int, slot := -1) -> String:
 	_touch()
 	return ""
 
+## A reserve takes a fielded creature's place (which goes to its slot), or
+## two fielded creatures change places.
 func swap_from_bench(uid: int, deployed_uid: int) -> String:
 	if stage != "prepare": return "Arrange your army between battles."
 	var incoming := unit(uid)
 	var outgoing := unit(deployed_uid)
+	if not incoming.is_empty() and not outgoing.is_empty() and uid != deployed_uid and incoming.deployed and outgoing.deployed:
+		_checkpoint()
+		var point: Array = incoming.point
+		incoming.point = outgoing.point
+		outgoing.point = point
+		_touch()
+		return ""
 	if incoming.is_empty() or outgoing.is_empty() or incoming.deployed or not outgoing.deployed:
 		return "Select a reserve, then one of your deployed creatures to swap them."
 	reserve_slots()
@@ -427,11 +441,18 @@ func swap_from_bench(uid: int, deployed_uid: int) -> String:
 	_touch()
 	return ""
 
-func sell(uid: int) -> String:
+## Why `uid` cannot be sold now, or "".
+func sell_error(uid: int) -> String:
 	if not can_shop(): return "Wait for the next round."
 	var entry := unit(uid)
 	if entry.is_empty(): return "Choose a creature from your army."
 	if stage != "prepare" and entry.deployed: return "Only reserves can be sold during battle."
+	return ""
+
+func sell(uid: int) -> String:
+	var error := sell_error(uid)
+	if not error.is_empty(): return error
+	var entry := unit(uid)
 	_checkpoint()
 	ether += sale_value(entry)
 	_return_item(uid)

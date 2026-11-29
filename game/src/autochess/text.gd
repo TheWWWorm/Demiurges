@@ -120,7 +120,7 @@ const RU := {
 	"Opponent: %s (copy)": "Противник: %s (копия)", "Opponent: %s": "Противник: %s", "Speed ×%d": "Скорость ×%d",
 	"Army %d/%d": "Армия %d/%d", "Reserves %d/%d": "Резерв %d/%d",
 	"Victory! You won the tournament.": "Победа! Вы выиграли турнир.", "Watch this board": "Смотреть это поле",
-	"Tier %d": "Уровень %d", "Carried by %s": "Носит: %s", "Click, then click a creature to give it.": "Нажмите, затем выберите существо, чтобы отдать ему.",
+	"Tier %d": "Уровень %d", "Carried by %s": "Носит: %s", "Click, then click a creature to give it, or drag it onto one.": "Нажмите, затем выберите существо, чтобы отдать ему, или перетащите на него.",
 	"Health %d · Attack %d · Defense %d": "Здоровье %d · Атака %d · Защита %d",
 	"Attack every %.1f s · Original %d/%d": "Удар каждые %.1f с · В оригинале %d/%d",
 	"Regeneration (%d)": "Регенерация (%d)", "Sell for ◈ %d": "Продать за ◈ %d",
