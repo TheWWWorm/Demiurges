@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.30.7
+
+### Fixed
+
+- **Corpses (Etherlords II):** a fallen figure lies where the original sets it down, centred on its tile by the body's outline in the death pose, so the bodies at the White Lord's sacrifice and every other corpse on the maps no longer sit beside their spot (#370).
+
 ## 0.30.6
 
 ### Changed
