@@ -217,7 +217,7 @@ static func _strategy_document_idle(document: Dictionary) -> bool:
 		var field: Variant = playback.get(key)
 		if not field is Dictionary or not field.is_empty(): return false
 	var boxes: Variant = playback.get("boxes")
-	return boxes is Array and boxes.is_empty() and playback.get("waiting") == false and playback.get("commands_pending") == false and playback.get("action_wait") == 0.0
+	return boxes is Array and boxes.is_empty() and playback.get("waiting") == false and playback.get("commands_pending") == false and playback.get("action_wait") == 0.0 and playback.get("actions", []) is Array and playback.get("actions", []).is_empty()
 
 static func _strategy_planning(director: ELAdventureDirector, players: Array[int], local_authority := false) -> bool:
 	if director == null or director.state == null or director.grid == null or players.size() != 2 or players[0] == players[1]: return false
@@ -230,7 +230,7 @@ static func _strategy_planning(director: ELAdventureDirector, players: Array[int
 	if state.day < 1 or state.day > 0x7fffffff or state.seed_value < 0 or state.seed_value > 0xffffffff or state.difficulty < 0 or state.difficulty > 4:
 		return false
 	if state.main_hero >= 0 and state.object(state.main_hero).get("owner") != state.current_player: return false
-	if not state.error.is_empty() or not director.can_move() or not director.movement.is_empty() or not director.boxes.is_empty() or director.action_wait != 0.0 or director._waiting or director._commands_pending:
+	if not state.error.is_empty() or not director.can_move() or not director.movement.is_empty() or not director.boxes.is_empty() or director.actions_running() or director._waiting or director._commands_pending:
 		return false
 	for player: int in players:
 		if not state.players.has(player) or director.strategy_ready(player): return false

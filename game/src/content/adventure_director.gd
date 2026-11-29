@@ -10,8 +10,22 @@ var grid: ELAdventureGrid
 var dialogue: Dictionary = {}
 ## Direct script message boxes waiting for the current dialogue to close.
 var boxes: Array[Dictionary] = []
-## Script waits on the mission's action list, in seconds.
+## The running wait on the mission's action list, in seconds.
 var action_wait := 0.0
+## Second game: the mission's action list after the running action. A script
+## wait (ExWaitCmd) and a quest reward (ExSendLootMessage: the Loot effect
+## and its sound on the hero, a 30-tick wait, the effect's end, then the
+## received-cards box) queue here. As in the original's mission update, the
+## actions run one at a time, each once the one before has finished (a wait
+## has run out, a box has been closed), and the command queue only runs once
+## the list is empty: a scripted line after a reward waits for its box.
+## Entries: {"kind": "wait", "ticks"}, {"kind": "action_effect", "name",
+## "hero"}, {"kind": "action_effect_finished", "name"}, {"kind": "box", "box"}.
+var actions: Array[Dictionary] = []
+## The original's name for the reward effect and sound (one at a time).
+const LOOT_ACTION := "SendLootMessageBonus"
+## The reward effect plays this many mission ticks before the box opens.
+const LOOT_ACTION_TICKS := 30
 ## Second game: a battle with no local side being shown before it resolves
 ## (the original MoveAndUse command): the ether dome
 ## rises and both figures play their Summon clip ("summon", as long as the
@@ -148,22 +162,29 @@ func _world_changed(data: Dictionary) -> void:
 		boxes.append(data)
 		_show_box()
 		return
-	# Scripted map loot is a modal box in the command queue. Battle loot is
-	# presented with the rest of the encounter rewards after returning to the map.
+	# Scripted map loot goes on the mission's action list: a reward first plays
+	# the Loot effect on the hero for 30 ticks, then its box opens; "no loot"
+	# is the box alone. Battle loot is presented with the rest of the
+	# encounter rewards after returning to the map.
 	if data.kind == "loot" and state.map.profile.id == "el2" and encounter == null:
 		var profile := state.map.profile
 		var empty: bool = data.none
-		boxes.append({"speaker": -1, "text": profile.text("T_MB_RECEIVE_NO_LOOT" if empty else "T_MB_RECEIVE_LOOT"),
+		if not empty:
+			actions.append({"kind": "action_effect", "name": LOOT_ACTION, "hero": state.main_hero})
+			actions.append({"kind": "wait", "ticks": float(LOOT_ACTION_TICKS)})
+			actions.append({"kind": "action_effect_finished", "name": LOOT_ACTION})
+		actions.append({"kind": "box", "box": {"speaker": -1, "text": profile.text("T_MB_RECEIVE_NO_LOOT" if empty else "T_MB_RECEIVE_LOOT"),
 			"question": false, "hook": false, "box": "message" if empty else "loot",
-			"items": ELSecondLoot.message_rows(profile, data.items), "script_loot": true})
-		_show_box()
+			"items": ELSecondLoot.message_rows(profile, data.items), "script_loot": true, "action": true}})
+		_run_actions()
 		return
 	if data.kind == "script_notice":
 		presentation.emit({"kind": "notice", "text": str(data.text)})
 		return
 	if data.kind == "script_wait":
 		# Waits run on the mission's action list at 15 ticks per second.
-		action_wait += float(data.ticks) / 15.0
+		actions.append({"kind": "wait", "ticks": float(data.ticks)})
+		_run_actions()
 		return
 	if data.kind == "orient_to_point":
 		var turned := state.object(data.id)
@@ -315,7 +336,7 @@ func advance(delta: float) -> void:
 	if not auto_fight.is_empty():
 		_advance_auto_fight(delta)
 		return
-	var action_held := action_wait > 0.0
+	var action_held := actions_running()
 	if not action_held and not movement.is_empty(): _advance_movement(delta)
 	if not dialogue.is_empty(): return
 	if not travel.is_empty():
@@ -328,6 +349,8 @@ func advance(delta: float) -> void:
 	if action_held:
 		action_wait = maxf(0.0, action_wait - delta)
 		if is_zero_approx(action_wait): action_wait = 0.0
+		# The wait has run out: the next action starts.
+		if action_wait == 0.0: _run_actions()
 	if _waiting and not action_held:
 		wait_remaining -= delta
 		if wait_remaining > 0: return
@@ -358,12 +381,12 @@ func advance(delta: float) -> void:
 			break
 	# A mission action can start during the step hook or a queued callback.
 	# It suspends the storyboard and commander while step/post-step still tick.
-	if action_held or action_wait > 0.0 or not movement.is_empty(): return
+	if action_held or actions_running() or not movement.is_empty(): return
 	for budget in 32:
 		if not state.commands.is_empty(): _commands_pending = true
 		if state.commands.is_empty() or not dialogue.is_empty() or not movement.is_empty() or not travel.is_empty() or _waiting or not error.is_empty() or encounter != null or not auto_fight.is_empty() or _shopping(): break
 		_execute(state.commands[0])
-		if action_wait > 0.0: return
+		if actions_running(): return
 	if _commands_pending and state.commands.is_empty() and movement.is_empty() and travel.is_empty() and not _waiting and dialogue.is_empty() and error.is_empty() and encounter == null and auto_fight.is_empty():
 		_commands_pending = false
 		if not state.hook("Hook_AllCommandsFinished"): _fail(state.error)
@@ -386,7 +409,32 @@ func acknowledge(answer := "OK") -> bool:
 	# (the direct action box does not).
 	if hook and not state.hook("Hook_OnCloseMessageBox", [answer]): return _fail(state.error)
 	_show_box()
+	# A closed action box lets the mission's next action start.
+	_run_actions()
 	return true
+
+## Whether the mission's action list is busy: a wait running, an action box
+## waiting or open, or actions left. The command queue waits meanwhile.
+func actions_running() -> bool:
+	return action_wait > 0.0 or not actions.is_empty() or _action_box()
+
+func _action_box() -> bool:
+	if dialogue.get("action", false): return true
+	for box: Dictionary in boxes:
+		if box.get("action", false): return true
+	return false
+
+## Starts the mission's next actions while none is running: an effect starts
+## or ends at once, a wait runs until it is over, a box until it is closed.
+func _run_actions() -> void:
+	while action_wait <= 0.0 and not _action_box() and not actions.is_empty() and error.is_empty():
+		var action: Dictionary = actions.pop_front()
+		match str(action.kind):
+			"wait": action_wait = maxf(0.0, float(action.ticks) / 15.0)
+			"box":
+				boxes.append(action.box)
+				_show_box()
+			_: presentation.emit(action.duplicate())
 
 ## Shows the next direct script box once no other dialogue is open.
 func _show_box() -> void:
@@ -400,6 +448,7 @@ func _show_box() -> void:
 	if box.has("items"): dialogue.items = box.items.duplicate(true)
 	if box.get("created", false): dialogue.created = true
 	if box.get("script_loot", false): dialogue.script_loot = true
+	if box.get("action", false): dialogue.action = true
 	presentation.emit({"kind": "dialogue", "dialogue": dialogue})
 
 func can_move() -> bool:
@@ -408,7 +457,7 @@ func can_move() -> bool:
 	return not strategy_ready(state.current_player) and _map_idle()
 
 func _map_idle() -> bool:
-	return error.is_empty() and state.outcome.is_empty() and dialogue.is_empty() and state.commands.is_empty() and action_wait <= 0.0 and not state.exclusive and encounter == null and auto_fight.is_empty() and not _shopping() and strategy.is_empty() and travel.is_empty()
+	return error.is_empty() and state.outcome.is_empty() and dialogue.is_empty() and state.commands.is_empty() and not actions_running() and not state.exclusive and encounter == null and auto_fight.is_empty() and not _shopping() and strategy.is_empty() and travel.is_empty()
 
 ## Hook_OnHeroCommandRun: a missing hook or a script error lets the
 ## order run; otherwise the native boolean of the result (nil and 0 false).
@@ -945,7 +994,7 @@ func _advance_movement(delta: float) -> void:
 			if not actor.get("alive", false) or actor.orders.is_empty():
 				_complete_movement(false)
 				return
-			if int(movement.index) < movement.path.size() - 1 and (not dialogue.is_empty() or encounter != null or not auto_fight.is_empty() or _shopping() or not self.travel.is_empty() or not state.outcome.is_empty() or action_wait > 0.0): return
+			if int(movement.index) < movement.path.size() - 1 and (not dialogue.is_empty() or encounter != null or not auto_fight.is_empty() or _shopping() or not self.travel.is_empty() or not state.outcome.is_empty() or actions_running()): return
 		if actor.get("intercepted", false) or int(movement.index) >= movement.path.size() - 1:
 			_complete_movement()
 			return

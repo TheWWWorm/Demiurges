@@ -195,6 +195,14 @@ func _dialogue_loot(profile: ELProfile) -> void:
 	state._native([float(state.main_hero), "T_CHECK_AFTER_LOOT"], "ExAddCommandText")
 	director.advance(0.1)
 	director.advance(0.1)
+	# #381: the reward's effect plays for 30 mission ticks before its box.
+	check(director.dialogue.is_empty() and director.actions_running() and state.commands.size() == 1 and state.commands[0].kind == "Text",
+		"#381: the reward effect plays before its box, and the next line waits")
+	var waiting: Array = []
+	var mid := _round_trip(director, waiting)
+	check(not mid.is_empty() and mid.director.actions_running() and mid.director.actions.back().get("kind") == "box", "#381: a save during the reward effect keeps the box to come %s" % [waiting])
+	if not mid.is_empty(): mid.state.close()
+	for i in 25: director.advance(0.1)
 	check(director.dialogue.get("box") == "loot" and director.dialogue.get("items", []).size() == 1
 		and state.commands.size() == 1 and state.commands[0].kind == "Text", "#231: scripted loot holds the next dialogue line")
 	var why: Array = []
