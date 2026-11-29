@@ -25,6 +25,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _node_lamps()
+	await _corpse_places()
 	if DisplayServer.get_name() == "headless":
 		print("ISSUE 370: %d failure(s); the fog part needs a renderer (run without --headless)" % failures.size())
 		quit(0 if failures.is_empty() else 1)
@@ -78,6 +79,52 @@ func _node_lamps() -> void:
 	effects._sync_spec_light(7)
 	check(effects._spec_lights.is_empty(), "a node taken away puts its lamp out")
 	effects.queue_free()
+
+## The sacrifice scene's four corpses. The original sets a corpse down so
+## that the middle of its death pose's bounding box, measured before the
+## corpse is turned to the dead hero's facing, lies on the tile's middle;
+## the remake put each figure's origin there, so the green hero's corpse
+## (turned half round) lay about 70 pixels left of the original's at
+## 1024 x 768 and the other three 25 to 50 pixels off. The figure origins
+## below put all four within 3 pixels of a capture of the original.
+## Needs the second game's files.
+func _corpse_places() -> void:
+	var paths: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://profiles.json")) if FileAccess.file_exists("user://profiles.json") else null
+	var profile := ELProfile.new()
+	if paths is not Dictionary or not paths.has("el2") or not profile.mount("el2", str(paths.el2)):
+		print("SKIP: no second-game files for the corpses")
+		return
+	var campaign := ELCampaign.new()
+	if not campaign.load_campaign(profile, "White"):
+		check(false, "the White campaign loads")
+		return
+	var row: Dictionary = campaign.scenarios[0].duplicate()
+	row.campaign = "White"
+	row[ELSecondCampaign.KEY] = ELSecondCampaign.for_chapter(profile, "White", row, 1)
+	var settings := ELSettings.new()
+	settings.use_edition("el2")
+	var view := ELAdventureView.new()
+	root.add_child(view)
+	check(view.build(profile, row, settings, 1), "the interlude builds: " + view.error)
+	for i in 30: await process_frame
+	# Figure origin (world x, z) of each hero's corpse, from its tile's middle.
+	var expected := {"BlackHero": Vector2(-0.66, -0.55), "GreenHero": Vector2(1.15, -0.94), "BlueHero": Vector2(0.28, -0.90), "RedHero": Vector2(-0.14, 1.26)}
+	var seen := 0
+	for item: Dictionary in view.state.objects.values():
+		if item.get("type") != "corpse" or not expected.has(item.get("name")): continue
+		seen += 1
+		var model: ELModel = view.world.object_models.get(int(item.uid))
+		if model == null:
+			check(false, "%s's corpse has a figure" % item.name)
+			continue
+		var tile := ELAdventureScene.world_position(float(item.x), float(item.y))
+		var off := Vector2(model.position.x - tile.x, model.position.z - tile.z)
+		check(off.distance_to(expected[item.name]) < 0.05, "%s's corpse (turned %d) is set off its tile by %s, as the original (%s)" % [item.name, int(item.rotation), off, expected[item.name]])
+		var middle := ELAdventureScene.corpse_offset(model)
+		check(Vector2(model.position.x + middle.x, model.position.z + middle.z).distance_to(Vector2(tile.x, tile.z)) < 0.01, "%s's corpse has its unturned box's middle on the tile's middle" % item.name)
+	check(seen == 4, "the four sacrificed heroes leave corpses (%d)" % seen)
+	view.queue_free()
+	for i in 3: await process_frame
 
 func _fog_edges() -> void:
 	for path: String in ["res://src/render/adventure_terrain.gdshader", "res://src/render/adventure_blob_shadow.gdshader"]:

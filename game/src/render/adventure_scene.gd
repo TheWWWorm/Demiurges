@@ -192,7 +192,7 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 			model.watch_screen()
 			model.set_meta("map_object", index)
 			model.set_meta("art_key", key)
-			if object.get("type") == "corpse" or not object.get("alive", true): _corpse_pose(model)
+			if object.get("type") == "corpse" or not object.get("alive", true): _corpse_pose(model, object)
 			if first_barrier(object): barrier_pose(model, bool(object.get("opened", false)), false)
 			if gate: _second_gate_pose(model, bool(object.get("opened", false)), false)
 			# A garrison hero is inside its fort; its own figure is not drawn.
@@ -934,7 +934,7 @@ func update_object(item: Dictionary, apply_facing := false) -> void:
 		var model: ELModel = object_models[uid]
 		model.visible = visible
 		model.position = _placement(item, definition.row)
-		if item.get("type") == "corpse" or not item.get("alive", true): _corpse_pose(model)
+		if item.get("type") == "corpse" or not item.get("alive", true): _corpse_pose(model, item)
 		if first_barrier(item): barrier_pose(model, bool(item.get("opened", false)), true)
 		if gate: _second_gate_pose(model, bool(item.get("opened", false)), true)
 		if item.get("type") == "fort": fort_flag(model, int(item.get("owner", -1)) >= 1)
@@ -990,7 +990,7 @@ func _hold_frame(model: ELModel, frame: float) -> void:
 	model.playing = false
 	model.set_process(false)
 
-func _corpse_pose(model: ELModel) -> void:
+func _corpse_pose(model: ELModel, item: Dictionary = {}) -> void:
 	model.set_meta("corpse", true)
 	var clip := model.clip_for_code(0x061c0000)
 	if clip.is_empty() and model.has_clip("udeath"): clip = "udeath"
@@ -999,6 +999,39 @@ func _corpse_pose(model: ELModel) -> void:
 	else:
 		# Some dedicated corpse figures already contain a static body pose.
 		_hold_frame(model, 0.0)
+	if map != null and map.profile.id == "el2" and item.get("type") == "corpse":
+		if not model.has_meta(&"corpse_offset"): model.set_meta(&"corpse_offset", corpse_offset(model))
+		model.position -= model.get_meta(&"corpse_offset") as Vector3
+
+## The second game sets a corpse down so that the middle of its figure's
+## bounding box lies on the middle of its tile. The box is measured once the
+## death pose is set and before the corpse is turned to the dead unit's
+## facing: each part's box as the part was built, where the pose put the
+## part (the parts that bend are measured unbent), the effect anchors
+## included, at the figure's scale. The figure is drawn that far back from
+## the tile's middle, across the ground only, and then turns about its own
+## origin, so a turned corpse lies off its tile: in the White Lord's
+## interlude the green hero's corpse, turned half round, lies three quarters
+## of a cell from where the remake drew it, which put the figure's origin on
+## the tile. Returns the offset in map space (x and z).
+static func corpse_offset(model: ELModel) -> Vector3:
+	var low := Vector3.INF
+	var high := -Vector3.INF
+	for name: String in model.parts:
+		var figure: Dictionary = model.figures.get(name, {})
+		if not figure.has("arrays"): continue
+		var vertices: PackedVector3Array = figure.arrays[Mesh.ARRAY_VERTEX]
+		if vertices.is_empty(): continue
+		var box := AABB(vertices[0], Vector3.ZERO)
+		for vertex: Vector3 in vertices: box = box.expand(vertex)
+		var placed: Transform3D = model.parts[name].transform
+		for corner in 8:
+			var at := placed * box.get_endpoint(corner)
+			low = low.min(at)
+			high = high.max(at)
+	if low.x > high.x: return Vector3.ZERO
+	var middle := (low + high) * 0.5 * absf(model.basis.get_scale().x)
+	return Vector3(middle.x, 0.0, middle.z)
 
 ## EL2 corpses can be drawn beyond their one-cell interaction footprint.
 ## Use their held pose so a pointer on the body can still select them.
