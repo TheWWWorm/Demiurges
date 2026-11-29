@@ -885,8 +885,12 @@ func update_object(item: Dictionary, apply_facing := false) -> void:
 	var unit: bool = item.type in ["hero", "monster", "corpse"]
 	var own_model := unit or _movable_portal(item) or gate
 	var replaceable: bool = own_model or item.type in ["rune_shop", "el1_spell_shop", "resource_mine", "mana_node", "fort"] or ELFirstScenario.is_castle(item)
-	var needs_model := own_model and not object_models.has(uid)
-	if replaceable and (_object_keys.get(uid, "") != key or needs_model):
+	# An object the map was built without (hidden then: a bridge segment a
+	# script took away, in a reloaded or rebuilt map) gets its own figure
+	# when it is shown again; it had no batched instances to re-place (#361).
+	var drawn := object_models.has(uid) or _instances.has(uid)
+	var needs_model := not object_models.has(uid) and (own_model or not drawn)
+	if (replaceable and _object_keys.get(uid, "") != key) or needs_model:
 		var model := ELModel.new()
 		add_child(model)
 		if not _build_model(model, definition):
