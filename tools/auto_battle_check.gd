@@ -147,7 +147,12 @@ func _play(game: String, label: String, level: int, use_spells: bool, plan: Stri
 	# of the other game switches to that game's stored values.
 	view.settings.values["duel_ai"] = level
 	view.settings.values["use_spells"] = use_spells
-	for i in 5: await process_frame
+	# The computer acts on the first idle frame (#380): hold it while the
+	# settings above take hold, so that its first command is counted.
+	for i in 5:
+		view.ai_clock = -1000.0
+		await process_frame
+	view.ai_clock = 0.0
 	var duel: ELDuel = view.duel
 	var record := {"label": label, "started": duel != null and duel.accepted_serial == 0 and duel.phase != ELDuel.Phase.FINISHED, "human": 0, "engines": [{}, {}], "smart": [0, 0], "plain": [0, 0],
 		"budgets": [{}, {}], "book_casts": [0, 0], "casts": [0, 0], "artifacts": [0, 0], "commands": [0, 0], "auto_commands": 0, "phase_cap": 0, "toggled": false, "ended": "", "duel": duel, "notes": [], "spent": []}
