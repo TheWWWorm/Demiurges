@@ -407,7 +407,10 @@ func set_fallen(side: int, fallen: bool, delay := 0.0, at_once := false) -> void
 		model.play("cidle")
 		return
 	if at_once:
-		if model.play("udeath"): model.frame = maxf(0, model.clip_frames() - 1)
+		if model.play("udeath"):
+			model.frame = maxf(0, model.clip_frames() - 1)
+			# Its death particles join the posed clip at its end, not its start.
+			if is_instance_valid(effects): effects.attach(model)
 		return
 	var fall := func():
 		if is_instance_valid(model) and _fallen.get(side, false) and heroes.get(side, {}).get("model") == model:

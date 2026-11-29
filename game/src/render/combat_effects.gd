@@ -368,10 +368,14 @@ static func fx_tracks(data: ELProfile, effect: String) -> Dictionary:
 func definition(effect: String) -> Dictionary:
 	return catalogue.get(effect.to_lower(), {})
 
-## Starts a figure's own particles with each of its clips from now on.
+## Starts a figure's own particles with each of its clips from now on. Both
+## originals restart them with each cycle of a looping clip too (the idle
+## cycle callback starts the idle clip again, particles included).
 func attach(model: ELModel) -> void:
 	if not model.animation_started.is_connected(_figure_animation):
 		model.animation_started.connect(_figure_animation.bind(model))
+	if not model.animation_looped.is_connected(_figure_animation):
+		model.animation_looped.connect(_figure_animation.bind(model))
 	if not model.clip.is_empty(): _figure_animation(model.clip, model)
 
 ## Path of a figure's particles for a clip ("cidle" -> CreaturesPFX/<model>/idle.pfx), or "".
@@ -786,10 +790,17 @@ func _spawn(path: String, reverse: bool, effect_frames: int, where: Transform3D,
 	emitter.weather = false
 	emitter.life = file.frames
 	if file.loop_end > 0 and follow == null: emitter.life = maxi(effect_frames, 1)
+	# A figure's own particles keep their own clock, starting in step with
+	# the clip (a figure revealed mid-clip joins it there): a one-shot file
+	# plays to its last frame even past the clip's end, a cyclic one cycles
+	# until the figure's next clip replaces it.
+	if follow != null:
+		emitter.loop = file.loop_end > 0
+		emitter.elapsed = maxf(follow.frame, 0.0) / maxf(follow.fps, 1.0)
 	emitter.active = true
 	emitter.mesh.visible_instance_count = 0
 	if not ambient: spawned += 1
-	_draw(emitter, roundi(follow.frame) if follow != null else 0)
+	_draw(emitter, int(emitter.elapsed * ELParticleFile.FPS))
 	return emitter
 
 func _free_emitter(ambient: bool) -> Dictionary:
@@ -876,14 +887,23 @@ func _step_emitter(emitter: Dictionary, delta: float) -> void:
 			_release(emitter)
 			return
 		var model: ELModel = emitter.follow
+		# Both originals run a figure's particle system on its own clock; the
+		# figure only carries it. Once a clip ends (a death, a victory) its
+		# particles play on instead of holding the clip's last frame (#369).
+		# The clip's playback rate still applies, so a quickened or slowed
+		# clip keeps its particles in step.
+		emitter.elapsed += delta * maxf(model.speed, 0.0)
+		var particle_frame := int(emitter.elapsed * ELParticleFile.FPS)
+		if not emitter.loop and particle_frame >= int(emitter.life):
+			_release(emitter)
+			return
 		emitter.node.visible = model.is_visible_in_tree()
-		# Keep the figure's animation clock authoritative, but do not rebuild
-		# or upload an invisible attachment. The saved draw frame deliberately
-		# stays stale so revealing it samples the current pose immediately.
+		# The clock runs on, but an invisible attachment is not rebuilt or
+		# uploaded. The saved draw frame deliberately stays stale so revealing
+		# it samples the current frame immediately.
 		if not emitter.node.is_visible_in_tree(): return
 		emitter.node.transform = _figure_transform(model)
-		var animation_frame := roundi(model.frame)
-		if animation_frame != int(emitter.frame): _draw(emitter, animation_frame)
+		if particle_frame != int(emitter.frame): _draw(emitter, particle_frame)
 		return
 	emitter.elapsed += delta
 	var frame := int(emitter.elapsed * ELParticleFile.FPS)
@@ -1286,13 +1306,9 @@ func _draw(emitter: Dictionary, frame: int) -> void:
 	var cached: Dictionary = emitter.entry
 	var file: ELParticleFile = cached.file
 	var mesh: MultiMesh = emitter.mesh
-	if emitter.following and frame >= file.frames:
-		mesh.visible_instance_count = 0
-		emitter.glow = []
-		return
 	var buffer: PackedFloat32Array
 	var count := 0
-	if file.loop_end > 0 and not emitter.following:
+	if file.loop_end > 0:
 		# Every running cycle shows at once. Past the first pass the set of
 		# frames depends only on the phase, so combined buffers are cached.
 		var key := frame if frame < file.frames else file.frames + (frame - file.frames) % file.loop_end
