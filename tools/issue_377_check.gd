@@ -25,6 +25,12 @@ extends SceneTree
 ##   no block, no hint;
 ## - an enemy creature, then the flier: the flier is selected;
 ## - an own creature, then the ground attacker: the block is ordered.
+## Through that block the ground rings follow the original, which draws one
+## for the selected character and one for the character at the pointer: with
+## the pointer on the attacker before and after the click, the own creature
+## keeps the selection ring and the attacker has the hover ring; with the
+## pointer moved away only the selection ring is left. (The remake used to
+## draw a single ring, on the hovered figure instead of the selected one.)
 ## Set ISSUE_377_OUT to a folder to save captures (run windowed for them).
 ##
 ##   godot --headless --path game --script ../tools/issue_377_check.gd
@@ -248,10 +254,48 @@ func _defence(view: Node, edition: String, mine: int, theirs: int) -> void:
 	# An enemy creature selected, then an attacker: that attacker is selected.
 	check(await _click(view, theirs) and await _click(view, flier) and view.selected_creature == flier and duel.blocks.is_empty(), "%s: enemy creature, then the flier: the flier is selected" % label)
 	# A valid block still works.
-	check(await _click(view, mine) and await _click(view, theirs), "%s: own creature, then the ground attacker" % label)
+	check(await _click(view, mine), "%s: own creature selected" % label)
+	# The pointer on the attacker before the click: the selected creature
+	# keeps its ring, the attacker gets the hover ring (both, as the original).
+	await _hover(view, theirs)
+	await _shot(edition, "6a-before-block")
+	_rings(view, label + " before the click", mine, theirs)
+	check(await _click(view, theirs), "%s: then a click on the ground attacker" % label)
 	check(int(duel.blocks.get(mine, -1)) == theirs and view.selected_creature == mine, "%s: the block is ordered and the creature stays selected" % label)
+	await _shot(edition, "6b-block")
+	_rings(view, label + " right after the click", mine, theirs)
 	await _idle(view)
-	await _shot(edition, "6-block")
+	# The pointer moved away from every figure: only the selection ring is left.
+	await _hover(view, -1)
+	await _shot(edition, "6c-pointer-away")
+	_rings(view, label + " with the pointer away", mine, -1)
+
+## Moves the pointer onto character `id`, or to open ground for -1.
+func _hover(view: Node, id: int) -> void:
+	var at := _point_of(view, id) if id >= 0 else Vector2(720, 700)
+	if windowed:
+		var motion := InputEventMouseMotion.new()
+		motion.position = at
+		motion.global_position = at
+		root.push_input(motion)
+	else:
+		view.combat_hover = id
+	for i in 10: await process_frame
+
+## The selection ring sits under `selected`, the hover ring under `hovered`
+## (none for -1). A walking figure is up to a frame ahead of its ring.
+func _rings(view: Node, label: String, selected: int, hovered: int) -> void:
+	var ring: ELSelectionRing = view.selection_ring
+	if ring == null or ring.textures.is_empty():
+		check(false, "%s: the battle has ground rings" % label)
+		return
+	var near := func(node: MeshInstance3D, id: int) -> bool:
+		return node.visible and Vector2(node.global_position.x, node.global_position.z).distance_to(Vector2(view.models[id].global_position.x, view.models[id].global_position.z)) < 0.25
+	check(ring.selected_uid == selected and near.call(ring._selected, selected), "%s: the selection ring is under the selected character %d (%d)" % [label, selected, ring.selected_uid])
+	if hovered >= 0:
+		check(ring.hover_uid == hovered and near.call(ring._hover, hovered), "%s: the hover ring is under character %d (%d)" % [label, hovered, ring.hover_uid])
+	else:
+		check(ring.hover_uid == -1 and not ring._hover.visible, "%s: no hover ring (%d)" % [label, ring.hover_uid])
 
 func _close(view: Node) -> void:
 	view.queue_free()

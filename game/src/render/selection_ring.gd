@@ -1,7 +1,8 @@
 class_name ELSelectionRing
 extends Node3D
-## Animated ground ring of the adventure map under the hovered object and the
-## selected hero (both games). The art is Interface\Selection00/01: 8×8 frames
+## Animated ground rings under the hovered object and the selected one: the
+## selected hero on the adventure map, the selected character in battle (both
+## games). Each ring is drawn on its own, so both show at once. The art is Interface\Selection00/01: 8×8 frames
 ## of 64 px, each texture holding two colours of 32 frames. The colour follows
 ## the local player's race colour; one authored frame per 64 ms map tick.
 ## The GPU blends consecutive frames to keep the original animation fluid at
@@ -34,6 +35,9 @@ const PULSE_FADE := 0.6
 var textures: Array[Texture2D] = []
 var surface: ELAdventureMap
 var colour := 0
+## Ring size factor of the scene: 1 on the adventure map, 0.5 in battle
+## (the original halves the ring outside adventure play).
+var spread := 1.0
 var hover_uid := -1
 var selected_uid := -1
 var _clock := 0.0
@@ -148,6 +152,11 @@ func show_rings(delta: float, hover: int, hover_at: Vector3, hover_size: Vector2
 	var t := pulse_phase(_pulse_age) if _pulse_age >= 0.0 else 0.0
 	_place(_selected, selected_uid >= 0, selected_at, selected_size_cells, selected_size(_selected_age) * (1.0 - PULSE_SIZE * t), selected_light(_selected_age), frame, 1.0 - PULSE_FADE * t)
 
+## Render layers of both rings.
+func set_layers(mask: int) -> void:
+	for node: MeshInstance3D in [_hover, _selected]:
+		if node != null: node.layers = mask
+
 func hide_rings() -> void:
 	if _hover != null: _hover.visible = false
 	if _selected != null: _selected.visible = false
@@ -155,7 +164,7 @@ func hide_rings() -> void:
 func _place(node: MeshInstance3D, shown: bool, at: Vector3, size: Vector2i, scale: float, light: float, frame: int, alpha := 1.0) -> void:
 	node.visible = shown
 	if not shown: return
-	var half := half_extent(size, scale)
+	var half := half_extent(size, scale * spread)
 	node.position = at + Vector3(0, 0.03, 0)
 	var basis := Basis.IDENTITY
 	if surface != null and not surface.relief.is_empty():

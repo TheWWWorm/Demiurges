@@ -182,7 +182,7 @@ var ability_selection: Dictionary = {}
 var inspector: PanelContainer
 var inspector_rows: VBoxContainer
 var inspect_graveyard := false
-var selection_ring: MeshInstance3D
+var selection_ring: ELSelectionRing
 var battle_audio: ELBattleAudio
 var settings := ELSettings.new()
 var settings_dialog: AcceptDialog
@@ -910,23 +910,13 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	battle_warmup.blood = blood
 	battle_warmup.arena = arena
 	battle_warmup.begin(profile, duel, models, effects, battle_audio)
-	selection_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.65
-	ring.outer_radius = 0.72
-	ring.rings = 32
-	ring.ring_segments = 8
-	selection_ring.mesh = ring
-	var ring_material := StandardMaterial3D.new()
-	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_material.albedo_color = ACCENT
-	selection_ring.material_override = ring_material
-	selection_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	selection_ring.layers = 1 << (ELCombatWatch.HIDDEN_LAYER - 1)
-	selection_ring.set_meta("raster_only", true)
-	selection_ring.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	# The battle draws the adventure map's ground rings at half size: one
+	# under the selected character, one under the character at the pointer.
+	selection_ring = ELSelectionRing.new()
+	selection_ring.spread = 0.5
 	stage.add_child(selection_ring)
-	selection_ring.hide()
+	if selection_ring.setup(profile): selection_ring.set_layers(1 << (ELCombatWatch.HIDDEN_LAYER - 1))
+	else: selection_ring.textures.clear()
 	front_line = []
 	front_faces = {}
 	regenerated_home = {}
@@ -1160,15 +1150,15 @@ func _process(delta: float) -> void:
 			label.position = top + Vector3(0, 0.35, 0)
 		if is_instance_valid(symbols): symbols.figures = figures
 		if is_instance_valid(selection_ring):
-			# The ring marks the character under the mouse (pulsing, as the
-			# original's hover ring), else the selected one.
-			var hovered := combat_hover if models.has(combat_hover) and not _overlay_open() else -1
-			var ringed := hovered if hovered >= 0 else selected_creature
-			selection_ring.visible = models.has(ringed) and not duel.entity(ringed).is_empty()
-			if selection_ring.visible:
-				selection_ring.position = models[ringed].position + Vector3(0, 0.08, 0)
-				var pulse := 1.0 + (0.08 * sin(elapsed * TAU * 1.5) if hovered >= 0 else 0.0)
-				selection_ring.scale = Vector3(pulse, 1.0, pulse)
+			# As in the original, the selected character keeps its ring while
+			# the pointer rests on another one, which gets the dimmer, smaller
+			# hover ring; a character both selected and hovered shows one ring.
+			var hovered := combat_hover if models.has(combat_hover) and not _overlay_open() and not duel.entity(combat_hover).is_empty() else -1
+			var chosen := selected_creature if models.has(selected_creature) and not duel.entity(selected_creature).is_empty() else -1
+			var lift := Vector3(0, 0.05, 0)
+			selection_ring.colour = ELSelectionRing.colour_index(String(duel.heroes[_ring_side()].get("faction", "")))
+			selection_ring.show_rings(delta, hovered, models[hovered].position + lift if hovered >= 0 else Vector3.ZERO, ELSelectionRing.NO_SIZE,
+				chosen, models[chosen].position + lift if chosen >= 0 else Vector3.ZERO, ELSelectionRing.NO_SIZE)
 	if not capture_path.is_empty() and elapsed >= capture_after:
 		var output := capture_path
 		capture_path = ""
@@ -3661,6 +3651,12 @@ func _phase_notice(side: int, attack: bool, round_number: int) -> void:
 	if band >= 0 and bool(settings.values.get("combat_phases", true)) and is_instance_valid(notices): notices.show_banner(band)
 
 ## Whether `side` is played at this screen (both sides in a local two-player battle).
+## The side whose race colour the ground rings take: the local player's (the
+## one taking the turn when both sides are local).
+func _ring_side() -> int:
+	var active := duel.active_side()
+	return active if _local_side(active) or not _local_side(1 - active) else 1 - active
+
 func _local_side(side: int) -> bool:
 	if _strategic_battle(): return side == strategic_session.relay.local_side
 	if network_duel != null and network_duel.live: return side == network_duel.local_side
