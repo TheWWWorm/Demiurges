@@ -1542,9 +1542,11 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 					if profile.id in ["el1", "el2"] and not in_plane(int(c.id)):
 						_emit({"kind": "annihilation_creature_cue", "target": int(c.id)})
 					_destroy(c.id)
-				# EL1 - and EL2 -
-				# queue the opposite hero's effect only on positive total.
-				if profile.id in ["el1", "el2"] and totals[victim_side] > 0:
+				# Both originals queue the opposite hero's effect and deal that
+				# hero the total only when it is positive: a side without power
+				# leaves the hero untouched, with no hurt clip or number (#368).
+				if totals[victim_side] <= 0: continue
+				if profile.id in ["el1", "el2"]:
 					_emit({"kind": "annihilation_hero_cue", "target": 1 - victim_side})
 				_damage(1 - victim_side, totals[victim_side])
 		"mana": _change_ether(side, effect_amount(rule))
