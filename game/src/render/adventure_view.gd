@@ -1211,6 +1211,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_building_message()
 			get_viewport().set_input_as_handled()
 		return
+	# A shop opened over the GlobalSpells screen (Remote Use, or its preview)
+	# takes the keys first.
+	if first_shop != null or rune_shop != null or shop != null:
+		if key != null and key.pressed: _shop_hotkey(key)
+		return
 	if global_spells != null:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			global_spells.cancel()
@@ -1227,9 +1232,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _enter(event) and diplomacy.confirm == null and not (diplomacy.trade != null and diplomacy.trade.visible) and not (diplomacy.dialog != null and diplomacy.dialog.visible):
 			_press_check(diplomacy.buttons, ["D_OK"])
 			get_viewport().set_input_as_handled()
-		return
-	if first_shop != null or rune_shop != null or shop != null:
-		if key != null and key.pressed: _shop_hotkey(key)
 		return
 	if skills != null:
 		if key != null and key.pressed and not key.echo and action.begins_with("skill_offer_") and skills is ELSecondLevelUpView:
@@ -3171,6 +3173,7 @@ func open_global_spells(prompt := false) -> void:
 	global_spells.build(state, state.current_player)
 	global_spells.closed.connect(_close_global_spells)
 	global_spells.hero_requested.connect(_hero_over_global_spells)
+	global_spells.shop_requested.connect(_shop_over_global_spells)
 	_refresh_hero_info()
 	if prompt: global_spells.open_prompt()
 
@@ -3494,6 +3497,20 @@ func _hero_over_global_spells(id: int) -> void:
 	if global_spells == null or hero.is_empty() or not hero.get("alive", false) or int(hero.get("owner", -1)) != state.current_player: return
 	_open_hero_view([id], false, true)
 
+## #373, with the "remote_shop_preview" option: a right click on a shop in
+## the Remote Use prompt opens that shop's screen for the picked hero, as
+## the cast would (no capture, wherever the hero is), but as a preview that
+## buys nothing; closing it goes back to the prompt. The original's prompt
+## has no right click, so the option is off by default.
+func _shop_over_global_spells(hero_id: int, shop_id: int) -> void:
+	if global_spells == null or first_shop != null or rune_shop != null or hero_screen != null: return
+	if settings == null or not bool(settings.values.get("remote_shop_preview", false)): return
+	var trade: RefCounted = director.strategy_shop_trade(state.current_player, hero_id, shop_id, true)
+	if trade == null: return
+	trade.preview = true
+	if trade is ELRuneShop: _open_rune_shop(trade)
+	else: _open_first_shop(trade)
+
 func open_hero_screen(id: int) -> void:
 	if strategic_session != null and not strategic_session.can_plan(): return
 	var hero := state.object(id)
@@ -3599,7 +3616,7 @@ func _open_strategy_shop(hero: int, building: int, visit := false, remote := fal
 func _open_rune_shop(trade: ELRuneShop = null, strategic_visit := false) -> void:
 	if trade == null: trade = director.rune_shop
 	if rune_shop != null or trade == null or hud == null: return
-	if strategic_session == null: director.rune_shop = trade
+	if strategic_session == null and not trade.preview: director.rune_shop = trade
 	paused = true
 	dragging = false
 	if world != null: world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -3618,8 +3635,12 @@ func _open_rune_shop(trade: ELRuneShop = null, strategic_visit := false) -> void
 
 func _close_rune_shop() -> void:
 	if rune_shop == null: return
+	var preview := rune_shop.trade.preview
 	rune_shop.get_parent().queue_free()
 	rune_shop = null
+	if preview:
+		_back_to_global_spells()
+		return
 	director.rune_shop = null
 	paused = false
 	if world != null: world.process_mode = Node.PROCESS_MODE_INHERIT
@@ -3629,7 +3650,7 @@ func _close_rune_shop() -> void:
 func _open_first_shop(trade: ELFirstSpellShop = null, strategic_visit := false) -> void:
 	if trade == null: trade = director.first_shop
 	if first_shop != null or trade == null or hud == null: return
-	if strategic_session == null: director.first_shop = trade
+	if strategic_session == null and not trade.preview: director.first_shop = trade
 	paused = true
 	dragging = false
 	if world != null: world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -3648,13 +3669,26 @@ func _open_first_shop(trade: ELFirstSpellShop = null, strategic_visit := false) 
 
 func _close_first_shop() -> void:
 	if first_shop == null: return
+	var preview := first_shop.trade.preview
 	first_shop.get_parent().queue_free()
 	first_shop = null
+	if preview:
+		_back_to_global_spells()
+		return
 	director.first_shop = null
 	paused = false
 	if world != null: world.process_mode = Node.PROCESS_MODE_INHERIT
 	_refresh_hero_info()
 	_show_building_message()
+
+## A shop preview over the Remote Use prompt closed: the prompt again, the
+## map still held.
+func _back_to_global_spells() -> void:
+	if global_spells != null: global_spells.reopen_prompt()
+	else:
+		paused = false
+		if world != null: world.process_mode = Node.PROCESS_MODE_INHERIT
+	_refresh_hero_info()
 
 func _close_shop() -> void:
 	if shop == null: return
