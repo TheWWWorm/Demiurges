@@ -612,7 +612,7 @@ func book_uses(side: int) -> Array:
 	return state.object(heroes[side]).get("rune_uses", [])
 
 func _portrait(hero: Dictionary) -> Texture2D:
-	return profile.portrait(int(hud._art.resolve(hero).get("row", {}).get("Face", 0)))
+	return profile.portrait(int(hud._art.portrait_row(hero).get("Face", 0)))
 
 func _digits(rect: Rect2, text: String, font: Font) -> void:
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x

@@ -223,9 +223,7 @@ static func _fort(state: ELAdventureSession, item: Dictionary, row: Dictionary) 
 
 ## A ship hero is drawn as a boat; its portrait still comes from its shape.
 static func _face_row(art: ELAdventureArt, actor: Dictionary) -> Dictionary:
-	var source := actor.duplicate()
-	source.ship = false
-	return art.resolve(source).get("row", {})
+	return art.portrait_row(actor)
 
 ## The definition row describe() expects for an object.
 static func row_for(art: ELAdventureArt, item: Dictionary) -> Dictionary:

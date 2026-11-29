@@ -958,11 +958,8 @@ func _text_label(rect: Rect2, font_size: int, color: Color, font: Font) -> Label
 	return label
 
 func _draw_precombat() -> void:
+	# The right half has two value boxes, Level and Life, hero or creature.
 	for piece: Dictionary in _precombat_pieces: precombat.draw_texture_rect_region(piece.texture, piece.rect, piece.source)
-	# A hero opponent needs the third (Sight) box the creature half omits.
-	if precombat_pair.size() == 2 and state.object(precombat_pair[1]).get("type") == "hero":
-		var texture := profile.texture(_paths.get("PRECOMBAT_PANEL_3", ""))
-		if texture != null: precombat.draw_texture_rect_region(texture, Rect2(446, 62, 40, 73), Rect2(90, 62, 40, 73))
 
 ## The "Combat N of M" panel shown before a queued battle starts.
 ## Where the remake's X sits on the 614x182 pre-battle panel: at the lower
@@ -987,9 +984,7 @@ func show_precombat(hero_id: int, opponent_id: int, number: int, total: int, dec
 	precombat_labels.heading.text = ELRemakeText.t("Accept battle?", profile) if choice else format % [number, total]
 	for side in 2:
 		var actor := state.object(precombat_pair[side])
-		var row: Dictionary = _art.resolve(actor).get("row", {})
-		# A lair creature is off the map, so its picture comes from its template.
-		if row.is_empty() and actor.get("type") == "monster": row = ELFirstMonsters.definition(profile, str(actor.get("name", "")), int(actor.get("monster_difficulty", 0)))
+		var row := _art.portrait_row(actor)
 		precombat_labels.names[side].text = str(actor.get("title", actor.get("name", "")))
 		var photo := profile.portrait(int(row.get("Face" if actor.get("type") == "hero" else "Icon", 0))) as AtlasTexture
 		if photo != null:
@@ -997,9 +992,11 @@ func show_precombat(hero_id: int, opponent_id: int, number: int, total: int, dec
 		precombat_portraits[side].texture = photo
 		var hero: bool = actor.get("type") == "hero"
 		var entries: Array = [["T_LEVEL", state.combat_level(actor)], ["T_LIFE", state.combat_health(actor)]]
-		if hero: entries.append(["T_SIGHT", int(actor.get("base_ap", 0))])
+		# The right-hand side lists Level and Life alone, hero or creature
+		# (the original builds that view with its two-line flag; #374).
+		if hero and side == 0: entries.append(["T_SIGHT", int(actor.get("base_ap", 0))])
 		var box_x := 156.0 if side == 0 else 449.0
-		var top := 67.0 if side == 0 or hero else 77.0
+		var top := 67.0 if side == 0 else 77.0
 		for line in 3:
 			var value: Label = precombat_labels.values[side][line]
 			var caption: Label = precombat_labels.captions[side][line]
@@ -1165,7 +1162,7 @@ func refresh(selected_hero: int, budget: Dictionary, can_act: bool) -> void:
 		slots[slot_index].icon_index = -1
 		var id: int = roster[index] if index < roster.size() else -1
 		slots[slot_index].disabled = not can_act or id < 0
-		slots[slot_index].set_hero(id, profile.portrait(int(_art.resolve(state.object(id)).get("row", {}).get("Face", 0))) if id >= 0 and slots[slot_index].hero != id else null, id == selected)
+		slots[slot_index].set_hero(id, profile.portrait(int(_art.portrait_row(state.object(id)).get("Face", 0))) if id >= 0 and slots[slot_index].hero != id else null, id == selected)
 		var walker := state.object(id) if id >= 0 else {}
 		slots[slot_index].set_steps("%d/%d" % [int(walker.get("ap", 0)), int(walker.get("strategy_capacity", walker.get("base_ap", 0)))] if free_steps and not walker.is_empty() else "")
 		slots[slot_index].set_states(_states_sheet, hero_states(state, walker))
