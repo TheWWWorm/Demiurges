@@ -7,8 +7,8 @@ extends SceneTree
 ##
 ## The check watches the "Watch demo" battle (both sides played by the
 ## original opponent) in each game, frame by frame at the real pace, and
-## times every command from the moment the screen became idle (no fight,
-## cast, summon or effect still shown) to the rules taking it. With a fixed
+## times every command from the moment the screen became idle (every visual
+## the last commands started has finished, held results included) to the rules taking it. With a fixed
 ## clock between commands most of those waits are 0.25 to 1.7 s; without it
 ## they are the think and a frame or two.
 ##
@@ -82,7 +82,10 @@ func _watch(view: Node, game: String) -> void:
 			check(false, "%s: %d commands within four minutes (got %d)" % [game, wanted, waits.size()])
 			break
 		# Measured before the frame, as the view decides in it.
-		var idle: bool = not view._melee_busy() and not view._cast_busy() and not view._presenting() and view._effect_cast.is_empty() and not view._overlay_open()
+		# Idle as both originals count it: every visual the last action
+		# started has finished, the results held for them included.
+		var idle: bool = (not view._presentation_held() and not view._cast_busy() and not view._presenting() and view._effect_cast.is_empty()
+			and view._hits_waiting.is_empty() and view._battle_cues.is_empty() and not view._action_clips_playing() and not view._overlay_open())
 		if not idle: idle_since = -1
 		elif idle_since < 0: idle_since = Time.get_ticks_usec()
 		await process_frame

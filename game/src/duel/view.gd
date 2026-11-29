@@ -2244,7 +2244,7 @@ func _skip_battle_presentation(keep_sounds := false) -> void:
 		if camera != null: _update_camera()
 		for id: int in models.keys():
 			var clip: String = models[id].clip
-			if clip in ["uattack", "uhit", "utap", "uuntap", "usummon", "uenchantment", "uinstant"]:
+			if clip in ACTION_CLIPS or clip in ["utap", "uuntap"]:
 				_animation_done(clip, id)
 		if audio_on and not keep_sounds:
 			battle_audio.silenced = false
@@ -2565,10 +2565,24 @@ func figures_turning() -> bool:
 ## the earlier commands started has finished, and the driver answers as soon
 ## as its think (on a worker thread) is done: there is no fixed pause
 ## between its commands, nor before it ends a phase it has nothing to do in.
-## So the computer waits for the fight, the cast, the summon and the effect
-## of the previous action, and for a think still running, but for no clock.
+## So the computer waits until every visual the previous action started has
+## finished (the fight, the cast, the summon, its effects, the action and hurt
+## clips, and the results still held for them), and for a think still running,
+## but for no clock.
 func _ai_may_act() -> bool:
-	return not _melee_busy() and not _cast_busy() and not _presenting() and _effect_cast.is_empty() and not ELPracticeAI.thinking(duel)
+	return (not _presentation_held() and not _cast_busy() and not _presenting() and _effect_cast.is_empty()
+		and _hits_waiting.is_empty() and _battle_cues.is_empty() and not _action_clips_playing()
+		and not ELPracticeAI.thinking(duel))
+
+const ACTION_CLIPS := ["uattack", "uhit", "usummon", "uenchantment", "uinstant"]
+
+## A figure still plays a clip an action started (its strike, an ability,
+## the hurt flinch).
+func _action_clips_playing() -> bool:
+	for id: int in models:
+		var model = models[id]
+		if is_instance_valid(model) and model.visible and String(model.clip) in ACTION_CLIPS: return true
+	return false
 
 ## A cast is still being shown, or casts wait for their turn.
 func _cast_busy() -> bool:
