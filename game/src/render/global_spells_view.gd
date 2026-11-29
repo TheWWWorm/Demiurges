@@ -22,13 +22,8 @@ extends Control
 ## CancelSpell is what dispels it (#169; it was dispelled with its ether).
 ## A right click on a hero's portrait in the prompt opens that hero's screen
 ## over this one (hero_requested), to see whom the spell would go to.
-## A right click on a shop's picture asks for a look at that shop for the
-## picked hero (shop_requested; the adventure view opens it only with the
-## "remote_shop_preview" option, #373: the original's prompt has no right
-## click).
 signal closed
 signal hero_requested(id: int)
-signal shop_requested(hero: int, shop: int)
 const PANEL := "GlobalSpells"
 ## Controls "GlobalSpells" ShiftX/ShiftY for 1024x768.
 const ORIGIN := Vector2(70, 84)
@@ -596,24 +591,15 @@ func _press_prompt(point: Vector2) -> void:
 				_refresh_prompt()
 				return
 
-## A right click on a hero's portrait: that hero's screen; on a shop's
-## picture: shop_requested with the hero picked in the hero list (-1 without
-## one).
+## A right click on a hero's portrait: that hero's screen.
 func _right_prompt(point: Vector2) -> void:
 	for list in _targets.size():
-		if str(_params[list]) not in ["Hero", "Shop"]: continue
+		if str(_params[list]) != "Hero": continue
 		for slot in VISIBLE:
 			var index: int = prompt_scrolls[list] + slot
 			if index < _targets[list].size() and prompt_cell(list, slot).has_point(point):
-				if str(_params[list]) == "Hero": hero_requested.emit(int(_targets[list][index]))
-				else: shop_requested.emit(prompt_hero(), int(_targets[list][index]))
+				hero_requested.emit(int(_targets[list][index]))
 				return
-
-## The hero picked in the prompt's hero list, or -1.
-func prompt_hero() -> int:
-	for list in _targets.size():
-		if str(_params[list]) == "Hero" and prompt_picks[list] >= 0 and prompt_picks[list] < _targets[list].size(): return int(_targets[list][prompt_picks[list]])
-	return -1
 
 ## After the hero's screen: the lists again (a hero may have left), the
 ## choices kept where their targets still are.

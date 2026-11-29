@@ -17,8 +17,6 @@ extends ELHeroScreenView
 ## to the next slot. BuySpell stages the replacement, RetrieveSpell undoes the
 ## selected slot, AcceptBuy pays and closes, DeclineBuy or Escape closes
 ## without buying. ELFirstSpellShop keeps the pricing and draft rules.
-## A preview trade (#373, from the Remote Use prompt) shows the same screen
-## with its stock and prices, and every purchase control stays disabled.
 const PANEL := "SpellShop"
 const SHOP_CELL := Vector2(516, 107)
 const SHOP_COLUMNS := 2
@@ -174,7 +172,7 @@ func press(point: Vector2) -> void:
 	var book := book_at(point)
 	if book >= 0:
 		slot = book
-		if not _purchase_pending and not trade.preview:
+		if not _purchase_pending:
 			held = {"kind": "book", "index": book, "icon": profile.card_icon(trade.cards[book])}
 		refresh()
 		return
@@ -188,7 +186,7 @@ func press(point: Vector2) -> void:
 		carry = ""
 		buy()
 		return
-	carry = trade.stock[index] if not _purchase_pending and not trade.preview else ""
+	carry = trade.stock[index] if not _purchase_pending else ""
 	# The carried spell may also be dragged onto a book slot (drawn as carried).
 	if not carry.is_empty(): held = {"kind": "shop", "index": index}
 	refresh()
@@ -330,7 +328,7 @@ func refresh() -> void:
 	for name: String in ["BuySpell", "RetrieveSpell", "AcceptBuy", "ComponentPrice"]: buttons[name].visible = stocked
 	buttons.RetrieveSpell.disabled = slot >= trade.pending.size() or trade.pending[slot].is_empty()
 	buttons.AcceptBuy.disabled = not trade.problem().is_empty()
-	buttons.BuySpell.disabled = _purchase_pending or trade.preview
+	buttons.BuySpell.disabled = _purchase_pending
 	buttons.DeclineBuy.disabled = _purchase_pending
 	if _purchase_pending:
 		buttons.RetrieveSpell.disabled = true
