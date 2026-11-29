@@ -227,13 +227,14 @@ var _trigger_hit: Dictionary = {}
 ## Hit reactions waiting for their effect's cue frame, per figure id; the
 ## serial drops reactions of an earlier battle.
 var _hits_waiting: Dictionary = {}
-## When each waiting hit lands (Time ticks, usec) per figure id, and the
-## latest one scheduled with its process frame: what the hit sets off (a
-## regeneration, the specialisation behind it) shows after the hit, not before.
+## When each waiting result lands per figure id, on the view's clock
+## (`elapsed`, which the cue timers also run on): what the hit sets off (a
+## regeneration, the specialisation behind it) shows after it, not before.
 var _figure_due: Dictionary = {}
-## When the last result handed to the timeline in this frame shows (usec):
-## a result that names no figure (a specialisation, a side's ether) follows it.
-var _frame_due := {"frame": -1, "due": 0}
+## When the last result handed to the timeline in this frame shows (on the
+## view's clock): a result that names no figure (a specialisation, a side's
+## ether) follows it.
+var _frame_due := {"frame": -1, "due": 0.0}
 ## While positive, the effects and sounds an action starts wait this many
 ## seconds (_fx, _sfx): its visuals are worked out from the rules as they
 ## stand when it is used and shown when its key moment comes.
@@ -805,7 +806,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	_redirect_hit.clear()
 	_hits_waiting.clear()
 	_figure_due.clear()
-	_frame_due = {"frame": -1, "due": 0}
+	_frame_due = {"frame": -1, "due": 0.0}
 	_battle_cues.clear()
 	presentation.reset()
 	_drain_started = false
@@ -3729,7 +3730,7 @@ func _pend_cast_effects(data: Dictionary, artifact: bool, gesture := 0.0) -> voi
 	var hit := 0.0 if duel.is_summon(card) else release + ELCombatEffects.hit_delay(profile, card)
 	# Incursion has an automatic target for LoseMana and its camera shot.
 	var target := 1 - int(data.side) if card == "INCR" else int(data.get("target", -1))
-	_effect_cast = {"card": card, "side": data.side, "target": target, "affected": [], "hit": hit, "release": release, "artifact": artifact, "gesture": gesture, "power": int(data.get("power", 0)), "tap_life_landed": false, "at": Time.get_ticks_usec()}
+	_effect_cast = {"card": card, "side": data.side, "target": target, "affected": [], "hit": hit, "release": release, "artifact": artifact, "gesture": gesture, "power": int(data.get("power", 0)), "tap_life_landed": false, "at": elapsed}
 	if card == "FURY": _effect_cast.fury_buffs = []
 	if duel.is_summon(card):
 		_effect_cast.arrival_buffs = []
@@ -3838,12 +3839,11 @@ func _result_delay(data: Dictionary) -> float:
 		delay = maxf(delay, _cast_remaining("release"))
 	# A combat life drain heals when its DrainLife effect reaches the hero.
 	if bool(data.get("drain", false)): delay = maxf(delay, _drain_seconds())
-	var now := Time.get_ticks_usec()
 	var id := _result_figure(data)
-	var after := 0
-	if id >= 0: after = int(_figure_due.get(id, 0)) if _hits_waiting.has(id) else 0
-	elif int(_frame_due.frame) == Engine.get_process_frames(): after = int(_frame_due.due)
-	return maxf(delay, float(after - now) / 1000000.0)
+	var after := elapsed
+	if id >= 0: after = float(_figure_due.get(id, elapsed)) if _hits_waiting.has(id) else elapsed
+	elif int(_frame_due.frame) == Engine.get_process_frames(): after = float(_frame_due.due)
+	return maxf(delay, after - elapsed)
 
 ## Hands a result to the timeline: shown now, or held (its values with it)
 ## until its anchor.
@@ -3855,11 +3855,12 @@ func _hold_result(data: Dictionary) -> void:
 		_land_result(data)
 		return
 	var id := _result_figure(data)
-	var due := Time.get_ticks_usec() + roundi(delay * 1000000.0)
+	var due := elapsed + delay
 	if id >= 0:
 		_hits_waiting[id] = int(_hits_waiting.get(id, 0)) + 1
-		_figure_due[id] = maxi(int(_figure_due.get(id, 0)), due)
-	_frame_due = {"frame": Engine.get_process_frames(), "due": maxi(due, int(_frame_due.due) if int(_frame_due.frame) == Engine.get_process_frames() else 0)}
+		_figure_due[id] = maxf(float(_figure_due.get(id, 0.0)), due)
+	var frame := Engine.get_process_frames()
+	_frame_due = {"frame": frame, "due": maxf(due, float(_frame_due.due) if int(_frame_due.frame) == frame else 0.0)}
 	if data.has("shown"): presentation.wait_for(int(data.shown.serial))
 	_schedule_battle_cue(delay, _late_result.bind(data, id))
 
@@ -3905,7 +3906,7 @@ func _anchor_followers(data: Dictionary, delay: float) -> void:
 ## counted from the cast's own event.
 func _cast_remaining(key: String) -> float:
 	if _effect_cast.is_empty(): return 0.0
-	var since := float(Time.get_ticks_usec() - int(_effect_cast.get("at", Time.get_ticks_usec()))) / 1000000.0
+	var since := elapsed - float(_effect_cast.get("at", elapsed))
 	return maxf(0.0, float(_effect_cast.get(key, 0.0)) - since)
 
 ## Seconds from now until the visual that reaches `data`'s target gets
@@ -3951,6 +3952,9 @@ func _finish_battle_cues() -> void:
 		var right: int = _battle_cues[b].due
 		return a < b if left == right else left < right)
 	for id: int in ids: _run_battle_cue(id)
+	# Every held result has shown: nothing later waits behind them.
+	_figure_due.clear()
+	_frame_due = {"frame": -1, "due": 0.0}
 
 func _clear_feedback_hit() -> void:
 	_feedback_hit.clear()
