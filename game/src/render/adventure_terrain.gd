@@ -293,6 +293,16 @@ func set_water_rain(areas: PackedVector4Array) -> void:
 		areas.resize(ELSecondAmbience.MAX_ENTRIES)
 		material.set_shader_parameter("water_rain_areas", areas)
 
+## The object lamps lighting the ground (ELAdventureEffects.ground_lights_changed).
+func set_ground_lights(lights: PackedVector4Array, falloff: Texture2D) -> void:
+	if material == null: return
+	var count := mini(lights.size() / 2, ELAdventureEffects.GROUND_LIGHTS)
+	material.set_shader_parameter("ground_light_count", count if falloff != null else 0)
+	if count > 0 and falloff != null:
+		lights.resize(ELAdventureEffects.GROUND_LIGHTS * 2)
+		material.set_shader_parameter("ground_lights", lights)
+		material.set_shader_parameter("ground_light_falloff", falloff)
+
 func _build_chunk(map: ELAdventureMap, origin: Vector2i, cells: PackedInt32Array, plans: Array[Dictionary], material: Material) -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()

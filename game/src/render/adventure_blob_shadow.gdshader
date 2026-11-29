@@ -9,6 +9,7 @@ uniform sampler2D fog_from : filter_linear, repeat_disable;
 uniform sampler2D fog_to : filter_linear, repeat_disable;
 uniform ivec2 fog_size = ivec2(1, 1);
 uniform float fog_fade = 1.0;
+#include "res://src/render/adventure_fog.gdshaderinc"
 varying flat float opacity;
 varying vec2 cell;
 
@@ -21,10 +22,7 @@ void vertex() {
 void fragment() {
 	float alpha = texture(mask_texture, UV).a * opacity;
 	if (fog_enabled) {
-		vec2 corner = (cell + vec2(0.5)) / vec2(fog_size + ivec2(1));
-		float from = texture(fog_from, corner).r;
-		float fog = from + clamp(texture(fog_to, corner).r - from, -fog_fade, fog_fade);
-		alpha *= 1.0 - fog;
+		alpha *= 1.0 - fog_opacity(cell);
 	}
 	ALBEDO = vec3(0.0);
 	// The original blends black over the ground in display space.
