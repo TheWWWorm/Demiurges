@@ -326,6 +326,30 @@ func step(wake := true) -> bool:
 	if not hook("Hook_Wake", [50.0]): return false
 	return hook("Hook_OnStep")
 
+## ExKillHero. Second game: the engine's kill runs the library's
+## Hook_OnHeroKill first (its default leaves a separate corpse object unless
+## the script asked for none, as RemoveHero does, or the chapter's own hook
+## answers), then takes the unit's figure off the map; the dead unit itself
+## is never the corpse. A kill from inside a running script calls the hook
+## on the same script stack. Returns false when the hook fails.
+func kill_hero(id: Variant, run_hook := true) -> bool:
+	var item := object(id)
+	if item.is_empty() or not item.get("alive", true): return true
+	if run_hook and map.profile.id == "el2" and vm != null and vm.has_function("Hook_OnHeroKill"):
+		var arguments := [float(item.uid)]
+		if vm._depth > 0:
+			vm._invoke(vm.globals["Hook_OnHeroKill"], arguments)
+			if not vm.error.is_empty(): return false
+		elif not hook("Hook_OnHeroKill", arguments): return false
+	# The hook may have killed it already (a nested kill of the same unit).
+	if not item.get("alive", true): return true
+	item.alive = false
+	_mob_ids.erase(int(item.uid))
+	item.orders.clear()
+	if map.profile.id == "el2": item.visible = false
+	event.emit({"kind": "object_killed", "id": item.uid})
+	return true
+
 func object(id: Variant) -> Dictionary:
 	if typeof(id) not in [TYPE_INT, TYPE_FLOAT]: return {}
 	return objects.get(int(id), {})
@@ -673,12 +697,7 @@ func _native(args: Array, name: String) -> Array:
 			return [float(mobs[int(first)])] if int(first) >= 0 and int(first) < mobs.size() else [-1.0]
 		"ExCreateHeroForPlayer": return [float(create_hero(int(first), str(args[1]), int(args[2]), int(args[3])))] if args.size() >= 4 else []
 		"ExCreateHero": return [float(create_hero(0, str(first), int(args[1]), int(args[2])))] if args.size() >= 3 else []
-		"ExKillHero":
-			if not item.is_empty():
-				item.alive = false
-				_mob_ids.erase(int(item.uid))
-				item.orders.clear()
-				event.emit({"kind": "object_killed", "id": item.uid})
+		"ExKillHero": kill_hero(first)
 		"ExHideHero":
 			if not item.is_empty():
 				if map.profile.id == "el2" and item.get("type") in ["hero", "monster"] and item.visible: item.hidden_by_script = true

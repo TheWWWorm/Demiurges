@@ -154,10 +154,16 @@ func _maps() -> void:
 		if index == 0:
 			var lord := state.object(state.main_hero)
 			var count := 0
+			# The script's ExKillHero runs the library's kill hook, which lays a
+			# separate corpse where each hero stood; the heroes themselves leave
+			# the map (#382).
 			for item: Dictionary in state.objects.values():
 				if item.name not in ["BlackHero", "RedHero", "GreenHero", "BlueHero"]: continue
+				if item.get("type") != "corpse":
+					check(not item.alive and not item.visible, "#191: %s itself leaves the map" % item.name)
+					continue
 				var art := ELAdventureArt.new(state.map).resolve(item)
-				check(not item.alive and not art.is_empty() and view.world.object_models.has(item.uid), "#191: %s remains as a corpse in the sacrifice scene" % item.name)
+				check(not art.is_empty() and view.world.object_models.has(item.uid), "#191: %s remains as a corpse in the sacrifice scene" % item.name)
 				count += 1
 			check(count == 4, "#191: all four sacrificed heroes exist")
 			if view._mission_fade != null: await view._mission_fade.tree_exited
@@ -178,7 +184,7 @@ func _maps() -> void:
 			check(str(view.director.dialogue.get("text_id", "")).contains("S02_P04"), "#191: the authored interlude reaches the sacrifice scene")
 			var bodies := 0
 			for item: Dictionary in state.objects.values():
-				if item.name in ["BlackHero", "RedHero", "GreenHero", "BlueHero"] and view.world.object_models.has(item.uid) and view.world.object_models[item.uid].visible: bodies += 1
+				if item.name in ["BlackHero", "RedHero", "GreenHero", "BlueHero"] and item.get("type") == "corpse" and view.world.object_models.has(item.uid) and view.world.object_models[item.uid].visible: bodies += 1
 			check(bodies == 4, "#191: all four bodies are actually visible in the sacrifice scene")
 			await _capture("interlude-sacrifice")
 			state._native([], "ExHideExploration")
