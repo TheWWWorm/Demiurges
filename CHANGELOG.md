@@ -2,6 +2,36 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.30.6
+
+### Changed
+
+- **Autochess drag and drop:** every creature and item action also works by dragging: buy an offer onto a reserve slot, a creature or the ground; move a creature between the board and the reserves, or swap two; sell by dropping onto the sell button or the shop (the price shows by the cursor); give an artifact or spell to a creature, or drop it back on the artifacts list to take it off. Valid drops get a gold frame, refused ones a red frame and the same message as a click; right click or Esc cancels. Clicks swap creatures the same way.
+- **Look into shops from Remote Use (Etherlords I):** while Remote Use asks for its targets, a right click on a laboratory or component portal opens its screen for the picked hero, to see its spells or runes and their prices. Nothing can be bought there; closing it goes back to the targets (#373).
+
+### Fixed
+
+- **What a battle shows, and when:** everything an action does to a figure or a side (damage, healing, ether, enchantments, reactions such as Energy Barrier and Stone Skin, numbers and counters) now waits for the moment that delivers it, as in both originals: the hero's gesture releasing the spell, the creature's action clip reaching its key frame, or the spell's effect reaching its target. Tap Life and vampirism heal with their counter, not before (#364); the Orc Shaman's red Disenchant plays after his dance (#365); Stone Skin and Energy Barrier show with the blow or spell they stop (#367).
+- **Annihilation:** a hero facing no power takes no damage and no longer flinches (#368).
+- **Army enchantments:** mass enchantments and Doom Disease show their cues on the creatures they affect, also on a creature summoned later, in both games (#366).
+- **Enchantment strip:** enchantments the originals keep hidden, such as Fury, Pouch of Dust and Pale Ripple, get no icon, and the counter leaves them out (#357).
+- **Deck editing (Etherlords II):** a card can go onto any blank slot of the active deck (#356).
+- **Battle controls:** the battle camera preset is kept between battles (#358), Enter no longer casts a card (#362), and hotkeyed battle buttons play their click (#363).
+- **Sounds:** Diamanda's campaign plays its victory fanfare (#359), and a level-up plays its sound for every skill choice (#360). Placed battle sounds fade with the distance from where the camera looks, as in the original, so the draw sound of Data Packet, Data Impulse and Data Attraction and the storm of Nature's Fury are heard; the Giant Bat's draw has its sound and sparkles (#371, #372).
+- **Bridges:** a repaired bridge segment is drawn whole (#361).
+- **Death sparks:** particles that outlast a death clip, such as the White Lord's green sparks, play out and fade instead of freezing (#369).
+- **White Lord interlude (Etherlords II):** the fog's edges are cut diagonally across the cells like the original's instead of following the square cells, on every map, and the ether sources light the ground and the figures near them, which gives the sacrifice scene its violet and blue glow (#370).
+- **Tomb keeper (Etherlords I):** the Keeper of the tomb shows her own portrait, and the pre-battle panel lists only Level and Health for the opponent, as in the original (#374).
+- **Moved buildings (Etherlords II):** a building a script moves or turns is drawn where it stands, so the White Lord's portal no longer vanishes when it closes, in the White, Synthet and Kinet chapters (#375).
+- **Selecting in battle:** a click on the enemy hero, or on an attacker in the defence phase, selects it unless the click is a real attack or block order. The selected figure keeps its own ground ring, and the figure under the pointer gets a dimmer one, as in both originals (#377).
+- **Entering a battle (Etherlords I):** after Begin, the map darkens and the camera closes in on the two sides before the battle opens, as in the original (#378).
+- **Mobility (Etherlords I):** the hero screen, tooltips and the pre-battle panel show the sight that Mobility and other bonuses give (#379).
+- **Computer pace:** the computer opponent and auto combat act as soon as the previous action has been shown, without a fixed pause between commands or before ending a phase it has nothing to do in (#380).
+- **Rewards in dialogues (Etherlords II):** a story reward of cards plays in the original's order: the line closes, the sparks play, then the cards window opens, and the dialogue goes on once it is closed (#381).
+- **Removed figures (Etherlords II):** units a chapter's script takes off the map disappear instead of staying or leaving bodies, and a scripted kill leaves the original's corpse (#382).
+- **Battle scripts (Etherlords II):** a monster next to a battleground no longer runs its script twice (Sea Halo's Ether Stir), and script spells such as Pain Link and Insanity reach creatures in the Colourless Plane, as in the original.
+- **Computer opponent:** it no longer offers Transfer Aspects exchanges it can't pay for under Aspect Ward.
+
 ## 0.30.5
 
 ### Fixed

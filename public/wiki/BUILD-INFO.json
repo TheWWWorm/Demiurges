@@ -1,5 +1,5 @@
 {
-  "version": "0.30.5",
+  "version": "0.30.6",
   "languages": {
     "en": {
       "pages": 485,
@@ -19,7 +19,7 @@
   "files": {
     "data/en/index.json": {
       "bytes": 373852,
-      "sha256": "d2872866a287cdd4b80843c4d5fbeab4c578189c15872c5939e4e07e18e157fb"
+      "sha256": "1ea5ce19421dc4097bc8404d846dcfd73bc2d1b80267cc02573233cdfe9678a1"
     },
     "data/en/pages/abilities.json": {
       "bytes": 2238,
@@ -1963,7 +1963,7 @@
     },
     "data/ru/index.json": {
       "bytes": 657904,
-      "sha256": "b3037f244713b7011acbcca3d22d0e3747ff59cdd7b785f47f8386227380d981"
+      "sha256": "0d422fd1024af81d54ecf945a431608ea7b18fa7312820b5b934c32ebd3c4a34"
     },
     "data/ru/pages/abilities.json": {
       "bytes": 3685,
