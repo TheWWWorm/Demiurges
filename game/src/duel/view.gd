@@ -823,6 +823,9 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	combat_watch.attach(get_viewport().find_world_3d(), camera, arena.ground_height)
 	if path_tracing != null: path_tracing.attach(stage, arena, camera, effects)
 	auto_camera = ELAutoCamera.new(profile, battle_seed)
+	# Both originals start every battle's camera on the view last chosen with
+	# F1-F4 (the AutoCameraView option, written back with the settings).
+	auto_camera.view_index = int(settings.values.get("auto_camera_view", 0))
 	_default_view()
 	fight_shot = false
 	ending = {}
@@ -1210,6 +1213,9 @@ func _input(event: InputEvent) -> void:
 			if event.pressed and not event.echo:
 				auto_camera.view_index = event.keycode - KEY_F1
 				_default_view()
+				if int(settings.values.get("auto_camera_view", 0)) != auto_camera.view_index:
+					settings.values.auto_camera_view = auto_camera.view_index
+					settings.save_file()
 			return
 		if event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and _network_chat_button != null and _network_chat_button.visible:
 			_set_network_chat_open(true)
@@ -1221,9 +1227,15 @@ func _input(event: InputEvent) -> void:
 			if not event.pressed or (event.echo and action != "skip"): return
 			match action:
 				"end_phase":
-					if _human_turn() or ((_campaign_battle() != null or duel_match != null or combat_tutorial != null or network_duel != null or _expedition_battle != null or _arena_battle != null or _in_puzzle()) and duel.phase == ELDuel.Phase.FINISHED): _end_phase()
-				"attack_all": _attack_all()
-				"auto_combat": _toggle_auto()
+					if _human_turn() or ((_campaign_battle() != null or duel_match != null or combat_tutorial != null or network_duel != null or _expedition_battle != null or _arena_battle != null or _in_puzzle()) and duel.phase == ELDuel.Phase.FINISHED):
+						_hotkey_click(end_face, false)
+						_end_phase()
+				"attack_all":
+					_hotkey_click(attack_button)
+					_attack_all()
+				"auto_combat":
+					_hotkey_click(auto_off_button if auto_combat else auto_button)
+					_toggle_auto()
 				"skip": _skip_battle_step(event.echo)
 				"battle_save": _save_duel()
 				"battle_load": _load_duel()
@@ -1235,10 +1247,11 @@ func _input(event: InputEvent) -> void:
 				"reset_camera": _default_view()
 				"first_person": _toggle_free_look()
 				"combat_log": log_text.visible = not log_text.visible
-				"artifacts", "hand":
-					if rail != null: rail._select(action == "artifacts")
-				"enchantments", "graveyard":
-					if rail != null: rail.select_strip(action == "graveyard")
+				"artifacts", "hand", "enchantments", "graveyard":
+					# As a click on the panel tab, its sound included.
+					if rail != null and rail.tabs.has(action.capitalize()): rail.tabs[action.capitalize()].pressed.emit()
+					elif rail != null and action in ["artifacts", "hand"]: rail._select(action == "artifacts")
+					elif rail != null: rail.select_strip(action == "graveyard")
 				_:
 					if action.begins_with("battle_slot_"): _press_battle_slot(int(action.get_slice("_", 2)) - 1)
 			return
@@ -1255,6 +1268,15 @@ func _input(event: InputEvent) -> void:
 func _wheel_over(control: Control, at: Vector2) -> bool:
 	if control == null or not control.is_visible_in_tree(): return false
 	return (control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)).has_point(at)
+
+## Both originals play a battle button's click sound when its hotkey works
+## it too (player report #363). A shut button, which the key cannot work,
+## stays silent; `check_shut` false takes the end-of-phase face, which only
+## mirrors the control under it.
+func _hotkey_click(button: BaseButton, check_shut := true) -> void:
+	if button == null or not is_instance_valid(button) or not button.is_visible_in_tree(): return
+	if check_shut and button.disabled: return
+	ELUiSounds.play(profile, str(button.get_meta("ui_sound", "")))
 
 func _press_battle_slot(index: int) -> void:
 	if not _human_turn() or card_scroll == null: return
@@ -6980,6 +7002,10 @@ func _build_ui() -> void:
 	log_text.visible = false
 	hud_root = Control.new()
 	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The battle panel's controls (hand cards, tabs, strip, buttons) answer the
+	# mouse and their hotkeys only, as in both originals: a click must not
+	# leave one focused for Enter or Space to work again (player report #362).
+	hud_root.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	ui.add_child(hud_root)
 	hud = ELHudFrame.new()
 	hud_root.add_child(hud)
