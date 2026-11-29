@@ -19,7 +19,10 @@ extends SceneTree
 ##   is carried by it, dragged back onto the artifacts list it is spare
 ##   again, dropped on the ground it stays where it was;
 ## - the right button, Esc or a drop on another panel puts a held thing back
-##   and clicks nothing; the click flows (select, then a place) still work.
+##   and clicks nothing; the click flows (select, then a place) still work,
+##   and swap a creature on the board with a taken slot or another creature
+##   as the drags do;
+## - the held picture hangs beside the pointer, clear of the sell area.
 ##
 ##   godot --headless --path game --script ../tools/autochess_drag_check.gd
 ##   godot --path game --resolution 1600x900 --script ../tools/autochess_drag_check.gd -- --shots=<folder>
@@ -79,6 +82,7 @@ func _run() -> void:
 	await _items()
 	await _cancels()
 	await _clicks()
+	await _click_swaps()
 	await _battle()
 	print("AUTOCHESS DRAG: %d failure(s)" % failures.size())
 	quit(0 if failures.is_empty() else 1)
@@ -232,6 +236,7 @@ func _offers() -> void:
 	var code := ELAutochessRules.form(int(own.shop[0].family), 0)
 	await _drag(_centre(screen._offers[0]), _centre(screen._reserves[slot]), func():
 		check(String(screen._carry_aim.place) == "slot" and bool(screen._carry_aim.ok), "an offer held over a reserve slot frames it as a place it can go")
+		_check_clear("a reserve slot")
 		await _shot("drag_slot.png"))
 	check(own.army.size() == count + 1 and own.ether == ether - cost and own.army.any(func(e: Dictionary) -> bool: return String(e.code) == code), "an offer dragged onto a reserve slot is bought")
 	check(screen._carry.is_empty() and not is_instance_valid(screen._carry_icon), "the held picture goes once the offer is dropped")
@@ -343,6 +348,9 @@ func _field() -> void:
 		check(screen._sell_target.visible and screen._sell_target.text.contains(str(value)), "a held creature on the board shows the sell area with its price")
 		check(String(screen._carry_aim.place) == "sell" and bool(screen._carry_aim.ok) and int(screen._carry_aim.price) == value, "the sell area is framed as the place it would land")
 		check(screen.cursor_name == "grap2", "the held creature shows the grabbing pointer")
+		_check_clear("the sell area")
+		var icon := _picture_rect()
+		check(not icon.intersects(screen._rect_of(screen._sell_target)), "the held picture hangs clear of the sell area and its label")
 		await _shot("drag_sell.png"))
 	check(own.unit(a).is_empty() and own.ether == ether + value, "a creature on the board dragged onto the sell area is sold")
 
@@ -360,6 +368,7 @@ func _items() -> void:
 	var first := int(own.items[0].uid)
 	await _drag(_centre(circle), await _unit_at(fielded), func():
 		check(String(screen._carry_aim.place) == "unit" and bool(screen._carry_aim.ok), "an artifact held over a creature frames it")
+		_check_clear("a creature")
 		await _shot("drag_item.png"))
 	check(own.item_for(fielded) == String(kinds[0]), "an artifact dragged onto a creature on the board is carried by it")
 	await process_frame
@@ -407,6 +416,35 @@ func _clicks() -> void:
 	var count := own.army.size()
 	await _click(_centre(screen._offers[0]))
 	check(own.army.size() == count + 1, "a click on an offer still buys it")
+
+## Click a creature on the board, then a taken reserve slot or another
+## creature: they change places, as the drags do.
+func _click_swaps() -> void:
+	await _army([Vector2(-6, 0), Vector2(-6, -4)], 1)
+	var uids := _fielded_uids()
+	var a := uids[0]
+	var b := uids[1]
+	var resting := int(own.reserve_slots()[0].uid)
+	var spot_a := _point_of(a)
+	var spot_b := _point_of(b)
+	await _click(await _unit_at(a))
+	await _click(await _unit_at(b))
+	check(_point_of(a) == spot_b and _point_of(b) == spot_a and screen._selected.is_empty(), "click a creature, then another: they change places")
+	await _click(await _unit_at(a))
+	await _click(_centre(screen._reserves[0]))
+	check(not bool(own.unit(a).deployed) and int(own.reserve_slots()[0].get("uid", -1)) == a and bool(own.unit(resting).deployed) and _point_of(resting) == spot_b, "click a creature, then a taken reserve slot: they change places")
+	await _click(_centre(screen._reserves[0]))
+	await _click(_centre(screen._reserves[3]))
+	check(int(own.reserve_slots()[3].get("uid", -1)) == a, "click a reserve creature, then an empty slot: it moves there")
+
+## The held picture's outline in viewport points.
+func _picture_rect() -> Rect2:
+	return screen._rect_of(screen._carry_icon) if is_instance_valid(screen._carry_icon) else Rect2()
+
+func _check_clear(place: String) -> void:
+	var icon := _picture_rect()
+	var at: Vector2 = screen._carry_aim.at
+	check(icon.size != Vector2.ZERO and not icon.grow(4.0).has_point(at), "the held picture hangs beside the pointer over %s, not on it" % place)
 
 func _battle() -> void:
 	await _army([Vector2(-6, 0)], 2)

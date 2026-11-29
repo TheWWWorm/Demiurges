@@ -1272,7 +1272,7 @@ func _refresh_items() -> void:
 		circle.chosen = chosen
 		circle.spare = int(item.unit_uid) == 0
 		var carrier := own.unit(int(item.unit_uid))
-		circle.tooltip_text = _item_text(kind) + "\n" + (_t("Carried by %s") % ELAutochessRules.title(profile, String(carrier.code)) if not carrier.is_empty() else _t("Click, then click a creature to give it."))
+		circle.tooltip_text = _item_text(kind) + "\n" + (_t("Carried by %s") % ELAutochessRules.title(profile, String(carrier.code)) if not carrier.is_empty() else _t("Click, then click a creature to give it, or drag it onto one."))
 		circle.pressed.connect(func():
 			if watched != me: return
 			_selected = {} if chosen else {"kind": "item", "uid": int(item.uid)}
@@ -1749,7 +1749,12 @@ func _reserve_pressed(slot: int) -> void:
 	var slots := company().reserve_slots()
 	var entry: Dictionary = slots[slot] if slot < slots.size() else {}
 	var kind := String(_selected.get("kind", ""))
-	if kind == "field" or (kind == "reserve" and int(entry.get("uid", -1)) != int(_selected.uid)):
+	if kind == "field" and not entry.is_empty():
+		# A taken slot: they change places, as a drag there does.
+		_act("swap", [int(entry.uid), int(_selected.uid)])
+		_selected.clear()
+		_hide_rail()
+	elif kind == "field" or (kind == "reserve" and int(entry.get("uid", -1)) != int(_selected.uid)):
 		_act("bench", [int(_selected.uid), slot])
 		_selected.clear()
 		_hide_rail()
@@ -1876,6 +1881,8 @@ func _unhandled_input(event: InputEvent) -> void:
 # right button or Esc puts the held thing back.
 
 const CARRY_SLOP := 6.0
+## How far from the pointer the held picture hangs.
+const CARRY_HANG := 24.0
 const CARRY_REFUSED := Color("e0525e")
 ## {} or the held thing: kind ("reserve", "field", "item", "offer"), its uid,
 ## slot or index, code or item, from (viewport point), started.
@@ -1989,7 +1996,14 @@ func _carry_picture() -> void:
 ## The picture under the pointer and the frame on the place it would land.
 func _carry_follow(at: Vector2) -> void:
 	if is_instance_valid(_carry_icon):
-		_carry_icon.position = hud.get_global_transform_with_canvas().affine_inverse() * at - _carry_icon.size * 0.5
+		# Below and right of the pointer, as the hand cards hang, so it never
+		# covers the label of the place under the pointer; above it where the
+		# window ends.
+		var point := hud.get_global_transform_with_canvas().affine_inverse() * at
+		var spot := point + Vector2(CARRY_HANG, CARRY_HANG)
+		if spot.x + _carry_icon.size.x > hud.size.x: spot.x = point.x - CARRY_HANG - _carry_icon.size.x
+		if spot.y + _carry_icon.size.y > hud.size.y: spot.y = point.y - CARRY_HANG - _carry_icon.size.y
+		_carry_icon.position = spot
 	_carry_aim = _carry_target(_carry, at)
 	if is_instance_valid(_carry_marks): _carry_marks.queue_redraw()
 
@@ -2170,9 +2184,15 @@ func _draw_carry_marks() -> void:
 		_carry_marks.draw_rect(framed, Color(0, 0, 0, 0.6), false, 5.0)
 		_carry_marks.draw_rect(framed, tint, false, 3.0)
 	if place == "sell":
-		# The price next to the held creature, as on the sell area.
-		var under := to_hud * Vector2(_carry_aim.at) + Vector2(0, 64)
-		H.centered(_carry_marks, get_theme_default_font(), _t("Sell +◈ %d") % int(_carry_aim.price), under, 18, tint, 5)
+		# The price beside the held creature, clear of the sell area's label.
+		var font := get_theme_default_font()
+		var text := _t("Sell +◈ %d") % int(_carry_aim.price)
+		var picture := Rect2(_carry_icon.position, _carry_icon.size) if is_instance_valid(_carry_icon) else Rect2(to_hud * Vector2(_carry_aim.at), Vector2.ZERO)
+		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var left := picture.position.x - 8.0 - width if picture.end.x + 8.0 + width > hud.size.x else picture.end.x + 8.0
+		var baseline := Vector2(left, picture.get_center().y + 6.0)
+		_carry_marks.draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.8))
+		_carry_marks.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, tint)
 
 func _left_click(at: Vector2) -> void:
 	var hit := board.pick(camera, at)
@@ -2185,7 +2205,8 @@ func _left_click(at: Vector2) -> void:
 	if not hit.is_empty() and preparing and kind == "field" and int(hit.uid) == int(_selected.uid): hit = {}
 	if not hit.is_empty() and preparing and str(hit.key).begins_with("p"):
 		var uid := int(hit.uid)
-		if kind == "reserve":
+		if kind in ["reserve", "field"]:
+			# Two of your creatures on the board change places too.
 			_act("swap", [int(_selected.uid), uid])
 			_selected.clear()
 			_hide_rail()
