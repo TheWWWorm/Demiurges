@@ -21,6 +21,8 @@ extends ELHeroScreenView
 ## spell. A double click on a book spell adds one rune to it, a right click
 ## gives one back. The shop hotkeys buy (shop_buy: one rune for the selected
 ## spell) and undo (shop_undo: give one back) as in the laboratory.
+## A preview trade (#373, from the Remote Use prompt) shows the same screen
+## with the portal's prices, and every purchase control stays disabled.
 const PANEL := "ComponentShop"
 ## The panel's buttons and tooltips carry ShiftX/ShiftY 4/-9 in the registry.
 const SHIFT := Vector2(4, -9)
@@ -180,7 +182,7 @@ func press(point: Vector2) -> void:
 	var index := book_at(point)
 	if index >= 0:
 		slot = index
-		if not _purchase_pending:
+		if not _purchase_pending and not trade.preview:
 			held = {"kind": "book", "index": index, "icon": profile.card_icon(hero().cards[index]), "buy": carry or double_click}
 		refresh()
 		return

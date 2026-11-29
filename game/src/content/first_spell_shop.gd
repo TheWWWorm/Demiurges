@@ -20,6 +20,10 @@ var unders: Array[String] = []
 var to_reserve: Array[Dictionary] = []
 var error := ""
 var finished := false
+## A look at the shop from the Remote Use prompt (#373, the
+## "remote_shop_preview" option): its stock and prices are shown, nothing
+## can be bought or changed.
+var preview := false
 var _commander := -1
 var _before: Dictionary
 var _bill: Dictionary
@@ -92,6 +96,7 @@ func _access_problem() -> String:
 
 func _stale_problem() -> String:
 	if finished: return "This purchase has already closed."
+	if preview: return "Cast Remote Use to buy spells here."
 	var access := _access_problem()
 	if not access.is_empty(): return access
 	var hero := state.object(hero_id)
