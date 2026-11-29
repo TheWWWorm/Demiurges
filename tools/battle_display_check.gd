@@ -32,6 +32,9 @@ extends SceneTree
 ## is skipped. Settings are never written.
 
 var failures: Array[String] = []
+## Windowed, `-- --shots=<folder>` saves a frame each time a watched shown
+## value changes, named after the scenario and the time since it started.
+var shots := ""
 
 func check(ok: bool, what: String) -> void:
 	print(("PASS: " if ok else "FAIL: ") + what)
@@ -41,6 +44,9 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="): shots = a.trim_prefix("--shots=")
+	if DisplayServer.get_name() == "headless": shots = ""
 	var paths: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://profiles.json")) if FileAccess.file_exists("user://profiles.json") else null
 	for edition: String in ["el1", "el2"]:
 		if paths is not Dictionary or not paths.has(edition):
@@ -211,9 +217,19 @@ func _live(view: Node, ids: Array) -> Dictionary:
 ## which a long frame puts behind it).
 func _watch(view: Node, ids: Array, start: float) -> Array:
 	var samples: Array = []
+	var last: Variant = _shown(view, ids)
+	var stack := get_stack()
+	var caller: String = str(stack[1].function).trim_prefix("_") if stack.size() > 1 else "watch"
+	var label := "%s_%s_%05d" % [view.profile_name if "profile_name" in view else "", caller, Engine.get_process_frames()]
 	for i in 1500:
 		view.ai_clock = -1000.0
 		await process_frame
+		if not shots.is_empty():
+			var now_shown: Variant = _shown(view, ids)
+			if now_shown != last:
+				last = now_shown
+				DirAccess.make_dir_recursive_absolute(shots)
+				root.get_viewport().get_texture().get_image().save_png(shots.path_join("%s_%05.2fs.png" % [label, view.elapsed - start]))
 		samples.append({"t": view.elapsed - start, "blows": int(view.melee._next_blow) if view._melee_busy() else 999,
 			"shown": _shown(view, ids), "standing": ids.filter(func(id: int) -> bool:
 				return view.models.has(id) and not bool(view.models[id].get_meta("dying", false)) and (not is_instance_valid(view.symbols) or not view.figure_rows(id).is_empty()))})
