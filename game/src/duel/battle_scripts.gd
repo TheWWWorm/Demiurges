@@ -538,6 +538,11 @@ static func battle_affects(state: ELAdventureSession, actor: Dictionary) -> Arra
 ## Script load order for a battle: side 0's then side 1's mob script,
 ## then the hero script lists (the artifact tracker), then each side's battleground affects; a range affect is loaded again for
 ## the other side when that side is a monster.
+## A monster fights as a hero made for the battle, which holds no affects of
+## its own: a range building near it reaches its side only as the copy of the
+## hero's affect. (Loading its own as well ran such a script twice for the
+## monster: two Ether Stirs each sent the same creature back to the hand, and
+## the second cast found no creature.)
 static func select(state: ELAdventureSession, ids: Array) -> Array:
 	var result: Array = []
 	if state.map.profile.id != "el2": return result
@@ -550,8 +555,10 @@ static func select(state: ELAdventureSession, ids: Array) -> Array:
 		var actor := state.object(ids[side])
 		if actor.get("type") == "hero" and int(actor.get("owner", -1)) == 1: result.append({"name": ELSecondArtifacts.TRACKER, "side": side})
 	for side in 2:
+		var actor := state.object(ids[side])
 		var other := state.object(ids[1 - side])
-		for affect: Dictionary in battle_affects(state, state.object(ids[side])):
+		if actor.get("type") == "monster": continue
+		for affect: Dictionary in battle_affects(state, actor):
 			result.append({"name": str(affect.script), "side": side})
 			if affect.kind == "range" and other.get("type") == "monster": result.append({"name": str(affect.script), "side": 1 - side})
 	return result
