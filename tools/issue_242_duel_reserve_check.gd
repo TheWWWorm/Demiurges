@@ -217,6 +217,7 @@ func _clicks(duel: ELDuelScreen, reserve: ELDuelScreen.BookView, book: ELDuelScr
 	check(int(duel.edit.item) == -1 and ELCursorDriver.instance().carry_image == null, "the same available spell clicked again goes back")
 	var spell: String = duel.right_items[2].value
 	await _click(pt(list, list.get_item_rect(2).get_center()))
-	await _click(pt(book, book.size - Vector2(8, 8)))
+	# The deck card taken out left its slot (the first) blank (#356).
+	await _click(pt(book, book.slot_rect(0).get_center()))
 	p = duel.editor_preset()
-	check(p.cards.size() == 16 and p.cards[-1] == spell, "click-click: an available spell placed on the deck's gap fills it")
+	check(p.cards.size() == 16 and p.cards[0] == spell, "click-click: an available spell placed on the blank slot fills it")

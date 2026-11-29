@@ -1417,6 +1417,7 @@ func spec_name(code: String) -> String:
 
 ## Applies a buy/return action to a copy of the preset; null when impossible.
 func apply(preset: Dictionary, action: String, value: Variant) -> Variant:
+	if not el1() and action in EL2_DECK_ACTIONS: return _apply_el2_deck(preset, action, value)
 	var p := preset.duplicate(true)
 	match action:
 		"reorder_book":
@@ -1425,24 +1426,17 @@ func apply(preset: Dictionary, action: String, value: Variant) -> Variant:
 			if not ELSpellInventory.swap_slots(p.cards, from, to): return null
 			ELSpellInventory.swap_slots(p.runes, from, to)
 		"add_spell":
-			if el1():
-				if p.cards.size() >= ELDuelCosts.EL1_BOOK: return null
-				p.cards.append(value)
-				# Runes are bought separately on the Runes tab.
-				p.runes.append(0)
-			else:
-				if p.cards.size() < ELDuelCosts.EL2_DECK: p.cards.append(value)
-				else: p.reserve[value] = int(p.reserve.get(value, 0)) + 1
+			if p.cards.size() >= ELDuelCosts.EL1_BOOK: return null
+			p.cards.append(value)
+			# Runes are bought separately on the Runes tab.
+			p.runes.append(0)
 		"place_spell":
 			# [card, slot]: a picked spell put on a book slot. An occupied slot
 			# takes the new spell (its runes go back), an empty one adds it.
-			# The second game moves the displaced spell to the reserve (EL2
-			# manual, as the adventure inventory does).
 			var card: String = value[0]
 			var slot := int(value[1])
 			if slot >= 0 and slot < p.cards.size():
 				if p.cards[slot] == card: return null
-				if not el1(): p.reserve[p.cards[slot]] = int(p.reserve.get(p.cards[slot], 0)) + 1
 				p.cards[slot] = card
 				if slot < p.runes.size(): p.runes[slot] = 0
 			else:
@@ -1453,39 +1447,6 @@ func apply(preset: Dictionary, action: String, value: Variant) -> Variant:
 			if int(value) < 0 or int(value) >= p.cards.size(): return null
 			p.cards.remove_at(int(value))
 			if int(value) < p.runes.size(): p.runes.remove_at(int(value))
-		"deck_to_reserve":
-			if int(value) < 0 or int(value) >= p.cards.size(): return null
-			var card: String = p.cards[int(value)]
-			p.cards.remove_at(int(value))
-			p.reserve[card] = int(p.reserve.get(card, 0)) + 1
-		"reserve_to_deck":
-			if not p.reserve.has(value) or p.cards.size() >= ELDuelCosts.EL2_DECK: return null
-			p.cards.append(value)
-			p.reserve[value] = int(p.reserve[value]) - 1
-			if int(p.reserve[value]) <= 0: p.reserve.erase(value)
-		"reserve_to_slot":
-			# [card, slot]: a reserve spell put on an active deck slot; the
-			# slot's spell takes its place in the reserve.
-			var card: String = value[0]
-			var slot := int(value[1])
-			if not p.reserve.has(card): return null
-			if slot < 0 or slot >= p.cards.size(): return apply(preset, "reserve_to_deck", card)
-			var displaced: String = p.cards[slot]
-			if displaced == card: return null
-			p.cards[slot] = card
-			if slot < p.runes.size(): p.runes[slot] = 0
-			p.reserve[card] = int(p.reserve[card]) - 1
-			if int(p.reserve[card]) <= 0: p.reserve.erase(card)
-			p.reserve[displaced] = int(p.reserve.get(displaced, 0)) + 1
-		"move_slot_to_end":
-			# A deck card put on the deck's blank space goes after the others.
-			var from := int(value)
-			if from < 0 or from >= p.cards.size() - 1: return null
-			p.cards.append(p.cards[from])
-			p.cards.remove_at(from)
-			if from < p.runes.size():
-				p.runes.append(p.runes[from])
-				p.runes.remove_at(from)
 		"remove_reserve":
 			if not p.reserve.has(value): return null
 			p.reserve[value] = int(p.reserve[value]) - 1
@@ -1525,6 +1486,138 @@ func apply(preset: Dictionary, action: String, value: Variant) -> Variant:
 		"remove_artifact_at":
 			if int(value) < 0 or int(value) >= p.artifacts.size(): return null
 			p.artifacts.remove_at(int(value))
+	return p
+
+## Second game: the active deck actions, on the deck's 16 fixed slots.
+const EL2_DECK_ACTIONS := ["reorder_book", "add_spell", "place_spell", "remove_slot", "deck_to_reserve", "reserve_to_deck", "reserve_to_slot"]
+
+## The second game's active deck as the editor shows it: 16 fixed slots, each
+## a spell or "" for a blank one. As in the original editor, a spell taken out
+## of the deck leaves its slot blank and a spell can go onto any blank slot;
+## the preset itself keeps the spells in slot order without the blanks. The
+## layout rides along in the editor's copy of the preset ("slots" and
+## "slot_runes", which saving drops); a preset without one, or whose spells
+## no longer match it, starts with its spells in the first slots.
+static func deck_slots(p: Dictionary) -> Array[String]:
+	var cards: Array = p.get("cards", [])
+	var slots: Array = p.get("slots", [])
+	var result: Array[String] = []
+	if slots.size() == maxi(ELDuelCosts.EL2_DECK, cards.size()) and slots.all(func(card: Variant): return card is String) and _same_strings(_slot_cards(slots), cards):
+		result.assign(slots)
+		return result
+	result.assign(cards)
+	while result.size() < ELDuelCosts.EL2_DECK: result.append("")
+	return result
+
+## The rune counts beside deck_slots (0 on a blank slot).
+static func deck_slot_runes(p: Dictionary, slots: Array[String]) -> Array[int]:
+	var result: Array[int] = []
+	var stored: Array = p.get("slot_runes", [])
+	if _same_strings(p.get("slots", []), slots) and stored.size() == slots.size():
+		result.assign(stored)
+		return result
+	var runes: Array = p.get("runes", [])
+	var next := 0
+	for card: String in slots:
+		if card.is_empty(): result.append(0)
+		else:
+			result.append(int(runes[next]) if next < runes.size() else 0)
+			next += 1
+	return result
+
+static func _slot_cards(slots: Array) -> Array:
+	return slots.filter(func(card: Variant): return card is String and not card.is_empty())
+
+static func _same_strings(a: Array, b: Array) -> bool:
+	if a.size() != b.size(): return false
+	for index in a.size():
+		if not (a[index] is String and b[index] is String and a[index] == b[index]): return false
+	return true
+
+## Writes a slot layout back: the layout itself and the spells (and runes) in
+## slot order without the blanks.
+static func _store_slots(p: Dictionary, slots: Array[String], runes: Array[int]) -> void:
+	var cards: Array[String] = []
+	var packed: Array[int] = []
+	for index in slots.size():
+		if slots[index].is_empty(): continue
+		cards.append(slots[index])
+		packed.append(runes[index])
+	p.slots = slots
+	p.slot_runes = runes
+	p.cards = cards
+	p.runes = packed
+
+static func _take_reserve(p: Dictionary, card: String) -> void:
+	p.reserve[card] = int(p.reserve[card]) - 1
+	if int(p.reserve[card]) <= 0: p.reserve.erase(card)
+
+static func _give_reserve(p: Dictionary, card: String) -> void:
+	p.reserve[card] = int(p.reserve.get(card, 0)) + 1
+
+## The second game's deck actions; slot indices are deck_slots positions.
+## - reorder_book [from, to]: a deck spell onto another slot; on a spell the
+##   two change places, on a blank slot it moves there;
+## - add_spell: an available spell into the first blank slot (into the
+##   reserve when the deck is full);
+## - place_spell [card, slot]: an available spell onto a slot; a spell there
+##   goes to the reserve (EL2 manual); outside the slots it is add_spell;
+## - remove_slot / deck_to_reserve: the slot's spell is removed / stored in
+##   the reserve, the slot left blank;
+## - reserve_to_deck: a reserve copy into the first blank slot;
+## - reserve_to_slot [card, slot]: a reserve copy onto a slot; a spell there
+##   takes its place in the reserve.
+func _apply_el2_deck(preset: Dictionary, action: String, value: Variant) -> Variant:
+	var p := preset.duplicate(true)
+	var slots := deck_slots(p)
+	var runes := deck_slot_runes(p, slots)
+	var filled := func(slot: int) -> bool: return slot >= 0 and slot < slots.size() and not slots[slot].is_empty()
+	match action:
+		"reorder_book":
+			var from := int(value[0])
+			var to := int(value[1])
+			if not filled.call(from) or to < 0 or to >= slots.size() or to == from: return null
+			ELSpellInventory.swap_slots(slots, from, to)
+			ELSpellInventory.swap_slots(runes, from, to)
+		"add_spell":
+			var blank := slots.find("")
+			if blank < 0:
+				_give_reserve(p, value)
+				return p
+			slots[blank] = value
+			runes[blank] = 0
+		"place_spell":
+			var card: String = value[0]
+			var slot := int(value[1])
+			if slot < 0 or slot >= slots.size(): return _apply_el2_deck(preset, "add_spell", card)
+			if slots[slot] == card: return null
+			if not slots[slot].is_empty(): _give_reserve(p, slots[slot])
+			slots[slot] = card
+			runes[slot] = 0
+		"remove_slot", "deck_to_reserve":
+			var slot := int(value)
+			if not filled.call(slot): return null
+			if action == "deck_to_reserve": _give_reserve(p, slots[slot])
+			slots[slot] = ""
+			runes[slot] = 0
+		"reserve_to_deck":
+			var blank := slots.find("")
+			if not p.reserve.has(value) or blank < 0: return null
+			_take_reserve(p, value)
+			slots[blank] = value
+			runes[blank] = 0
+		"reserve_to_slot":
+			var card: String = value[0]
+			var slot := int(value[1])
+			if not p.reserve.has(card): return null
+			if slot < 0 or slot >= slots.size(): return _apply_el2_deck(preset, "reserve_to_deck", card)
+			var displaced := slots[slot]
+			if displaced == card: return null
+			_take_reserve(p, card)
+			if not displaced.is_empty(): _give_reserve(p, displaced)
+			slots[slot] = card
+			runes[slot] = 0
+	_store_slots(p, slots, runes)
 	return p
 
 func _cantrip(card: String) -> bool:
@@ -1625,8 +1718,9 @@ func selected_price() -> Dictionary:
 # a reserve copy or an available spell) and the next click places it.
 # - On a deck card the two change places (a reserve copy swaps with it, the
 #   deck card going to the reserve; an available spell takes the slot and
-#   the deck card goes to the reserve); on the deck's blank space the card is
-#   added (a deck card moves after the others).
+#   the deck card goes to the reserve); on a blank deck slot the card goes
+#   into that slot, whichever it is (the deck is 16 fixed slots, and a card
+#   taken out leaves its slot blank, #356).
 # - Anywhere on the available spells a carried deck or reserve card is removed.
 # - On the reserve a carried deck card or available spell is stored there and
 #   scrolled into view; a carried reserve copy goes back.
@@ -1706,10 +1800,13 @@ func click_cell(zone: String, index: int, double_click: bool) -> bool:
 			_sound(SELECT_SOUND)
 			update_editor()
 			return true
+		if zone == "book" and from.zone == "book" and index < 0:
+			# Beside the deck's slots a carried deck card stays carried.
+			held = from
+			return true
 		if zone == "book":
 			if from.zone == "reserve": act("reserve_to_slot", [from.card, index])
-			elif index >= 0: act("reorder_book", [int(from.index), index])
-			else: act("move_slot_to_end", int(from.index))
+			else: act("reorder_book", [int(from.index), index])
 		elif from.zone == "book" and act("deck_to_reserve", int(from.index)):
 			_reveal_reserve(String(from.card))
 		_sound(SELECT_SOUND)
@@ -1724,7 +1821,8 @@ func click_cell(zone: String, index: int, double_click: bool) -> bool:
 		update_editor()
 		return true
 	var view: Variant = menu.labels.get(zone)
-	if index < 0 or not view is BookView:
+	# A blank deck slot with nothing carried is an empty place too.
+	if index < 0 or not view is BookView or String((view as BookView).entries()[index].card).is_empty():
 		_sound(ERROR_SOUND)
 		return true
 	held = {"zone": zone, "index": index, "card": (view as BookView).entries()[index].card}
@@ -1819,7 +1917,7 @@ func give_back() -> void:
 	var entry: Dictionary = right_items[item]
 	match entry.action:
 		"add_spell":
-			var at: int = Array(p.cards).rfind(entry.value)
+			var at: int = (Array(p.cards) if el1() else Array(deck_slots(p))).rfind(entry.value)
 			if at >= 0: act("remove_slot", at)
 		"add_skill": act("remove_skill", entry.value)
 		"set_spec": act("set_spec", "NONE")
@@ -2659,6 +2757,11 @@ class BookView extends Control:
 
 	func entries() -> Array:
 		var p := screen.editor_preset()
+		if not reserve and not screen.el1():
+			# The second game's deck: its fixed slots, "" on a blank one (#356).
+			var slots: Array = []
+			for card: String in ELDuelScreen.deck_slots(p): slots.append({"card": card, "count": 0})
+			return slots
 		if not reserve:
 			var result: Array = []
 			for i in p.cards.size(): result.append({"card": p.cards[i], "count": int(p.runes[i]) if i < p.runes.size() else 0})
@@ -2697,7 +2800,7 @@ class BookView extends Control:
 
 	func _get_tooltip(at: Vector2) -> String:
 		var index := slot_at(at)
-		if index < 0: return ""
+		if index < 0 or String(entries()[index].card).is_empty(): return ""
 		var tip := screen.spell_tooltip(entries()[index].card)
 		if reserve and not screen.edit.view_only:
 			tip += "\n" + ELRemakeText.t("Drag to All spells to remove this copy.", screen.profile())
@@ -2707,7 +2810,7 @@ class BookView extends Control:
 	## spell) and picture.
 	func carried(at: Vector2) -> Dictionary:
 		var index := slot_at(at)
-		if index < 0: return {}
+		if index < 0 or String(entries()[index].card).is_empty(): return {}
 		var entry: Dictionary = entries()[index]
 		return {"value": entry.card if reserve else index, "icon": screen.profile().card_icon(entry.card)}
 
@@ -2773,7 +2876,7 @@ class BookView extends Control:
 			var rect := slot_rect(index)
 			if rect.position.y < -1 or rect.end.y > size.y + 1: continue
 			# The carried card is on the pointer, its cell left empty.
-			if screen.is_held("reserve" if reserve else "book", index): continue
+			if screen.is_held("reserve" if reserve else "book", index) or String(list[index].card).is_empty(): continue
 			var icon_rect := Rect2(rect.position + Vector2(2, 2), Vector2(minf(c.x, c.y) - 4, minf(c.x, c.y) - 4))
 			draw_texture_rect(screen.profile().card_icon(list[index].card), icon_rect, false)
 			if not reserve and int(screen.edit.get("slot", -1)) == index: draw_rect(icon_rect, ELFrontMenu.INK_HOVER, false, 2)
