@@ -3977,7 +3977,7 @@ func _resolve_attacks() -> void:
 
 ## Presentation of a combat strike's creature power, drawn from source to target.
 func _combat_effect(key: String, source: int, target: int) -> void:
-	if profile.id != "el1" and not key in ["Lifetap", "Venom", "Disenchant", "BPTD"]: return
+	if profile.id != "el1" and not key in ["Lifetap", "Venom", "Disenchant", "BPTD", "GBAT"]: return
 	var side := source if source < 2 else int(entity(source).get("owner", -1))
 	_emit({"kind": "combat_ability", "key": key, "source": source, "target": target, "side": side})
 
@@ -4093,7 +4093,8 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 		# until its own combat callback is confirmed independently.
 		if second_battle(): _discard_on_hit(source, target, robbed)
 		# Update 1.03: the giant bat's hit on the enemy hero draws its owner a spell.
-		if second_rules(card) and card == "GBAT" and dealt > 0: _draw(owner)
+		# Both games show that draw with Target/Draw at the drawing hero (#371).
+		if second_rules(card) and card == "GBAT" and dealt > 0 and _draw(owner): _combat_effect("GBAT", source, owner)
 	if target in [0, 1]:
 		# Life drain heals by the damage actually taken, without a maximum.
 		if drains and owner >= 0 and before > 0 and dealt > 0:
