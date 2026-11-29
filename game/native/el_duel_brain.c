@@ -6396,6 +6396,16 @@ static int hero_ability_fits(const Search *x, const State *s, int k, int target,
 		const Unit *p = &s->u[target];
 		if ((p->flags & F_DEAD) || !(p->flags & (F_PLANE | F_GONE)) || p->shielded) return 0;
 		if (s->he[0][HE_PLSL] + s->he[1][HE_PLSL] > 0) return 0;
+		/* What may not enter the plane can't take the other's place. */
+		if (worn_kind(s, extra, EN_LOCK)) return 0;
+		/* The whole exchange must be paid up front: the ability's cost, and
+		 * an aspect ward's ether for each of the two, from that creature's
+		 * owner, as the rules ask (recycle_error). */
+		int need[2] = { 0, 0 };
+		need[side] += x->charm[k].cost;
+		need[p->owner] += s->he[p->owner][HE_PRWR];
+		need[v->owner] += s->he[v->owner][HE_PRWR];
+		if (s->ether[0] < need[0] || s->ether[1] < need[1]) return 0;
 		break;
 	}
 	case HE_FRBL:
