@@ -24,6 +24,10 @@ func _same(texture: Texture2D, index: int, profile: ELProfile, cut: Rect2) -> bo
 	var shown := texture as AtlasTexture
 	return shown != null and shown.atlas == expected.atlas and shown.region.position == expected.region.position + cut.position
 
+## The portrait row of an actor (none before the record lookup existed).
+func _row(map: ELAdventureView, actor: Dictionary) -> Dictionary:
+	return map._art.call("portrait_row", actor) if map._art.has_method("portrait_row") else {}
+
 func _run() -> void:
 	var view: Node = load("res://scenes/duel.tscn").instantiate()
 	root.add_child(view)
@@ -52,7 +56,7 @@ func _run() -> void:
 	check(not keeper.get("visible", true), "the keeper stays hidden off the map")
 	var face := int(profile.table("HeroTemplates").GreenWarlordGhost.Face)
 	check(face == 76, "the keeper's template portrait is 76")
-	check(int(map._art.portrait_row(keeper).get("Face", -1)) == face, "the keeper's portrait row is its template's though it is hidden")
+	check(int(_row(map, keeper).get("Face", -1)) == face, "the keeper's portrait row is its template's though it is hidden")
 	var hero := {}
 	for item: Dictionary in state.objects.values():
 		if item.get("type") == "hero" and int(item.get("owner", -1)) == 1 and item.get("alive", false):
@@ -83,10 +87,10 @@ func _run() -> void:
 	lair.visible = false
 	lair.node = {}
 	var icon := int(ELFirstMonsters.definition(profile, str(lair.name), int(lair.get("monster_difficulty", 0))).get("Icon", -1))
-	check(icon >= 0 and int(map._art.portrait_row(lair).get("Icon", -2)) == icon, "a hidden lair creature keeps its template picture")
+	check(icon >= 0 and int(_row(map, lair).get("Icon", -2)) == icon, "a hidden lair creature keeps its template picture")
 	# A hidden speaker keeps its portrait in the dialogue box.
 	var speaker := hero.duplicate()
 	speaker.visible = false
-	check(int(map._art.portrait_row(speaker).get("Face", -1)) == int(map._art.resolve(hero).row.Face), "a hidden speaker keeps its portrait")
+	check(int(_row(map, speaker).get("Face", -1)) == int(map._art.resolve(hero).row.Face), "a hidden speaker keeps its portrait")
 	print("FAILURES: %d" % fails)
 	quit(1 if fails > 0 else 0)
