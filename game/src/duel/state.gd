@@ -3002,6 +3002,20 @@ func _aura_arrival_cues(arrival: Dictionary) -> void:
 			for enchantment: Dictionary in hero.enchantments:
 				if enchantment.card == "FURY" and int(enchantment.owner) != int(arrival.owner):
 					_emit({"kind": "aura_cue", "card": "FURY", "source": -1, "target": arrival.id, "arrival": arrival.id})
+	# The army enchantments (Strength of the Woods, Jyhad, Haste, Dominant
+	# Rod...) run the same per-creature callback for a later arrival as for
+	# each creature at the cast: it only passes creatures under the
+	# enchantment's hero and plays its stat cues at the newcomer, once per copy.
+	for enchantment: Dictionary in heroes[int(arrival.owner)].enchantments:
+		if ELCatalog.ARMY_AURAS.has(enchantment.card):
+			_emit({"kind": "aura_cue", "card": enchantment.card, "source": -1, "target": arrival.id, "arrival": arrival.id})
+	# Fatal Disease's callback plays GreenFatalDesease at each creature it
+	# stops: in the first game the opponent's creatures, in the second every
+	# creature (the same reach as its rule, recovery_blocked).
+	for hero: Dictionary in heroes:
+		for enchantment: Dictionary in hero.enchantments:
+			if enchantment.card == "FTDS" and (second_rules("FTDS") or int(enchantment.owner) != int(arrival.owner)):
+				_emit({"kind": "aura_cue", "card": "FTDS", "source": -1, "target": arrival.id, "arrival": arrival.id})
 
 ## Recompute every creature after an aura source arrives or leaves; retained
 ## damage that becomes lethal kills without regeneration.

@@ -2392,6 +2392,13 @@ func _step_arrivals(instant := false) -> void:
 				var caster: ELModel = models.get(int(arrival.side))
 				battle_audio.spell(String(arrival.card), caster, targets[0])
 				if is_instance_valid(effects): effects.cast(String(arrival.card), {"Start": [caster], "Target": targets})
+				# Both originals place the creature, then queue its summon
+				# effect and every enchantment's per-creature callback behind
+				# that placement: the auras' cues start with the summon
+				# effect, at the creature still to appear, not when it shows.
+				for cue: Dictionary in arrival.buffs:
+					_show_aura_cue(cue)
+				arrival.buffs = []
 				# The next action (a cast, an ability, the end of the phase) waits
 				# for the summon's own effect, not only for its creature to appear.
 				if not instant: presentation.cast_until = maxf(presentation.cast_until, elapsed + _summon_effect_seconds(String(arrival.card)))
@@ -3757,6 +3764,11 @@ func _pend_cast_effects(data: Dictionary, artifact: bool, gesture := 0.0) -> voi
 	# of them before their cues start, and the cues still belong to them.
 	if ARMY_AURA_CUES.get(profile.id, []).has(card):
 		_effect_cast.aura_army = _army_at(data, int(data.side))
+	# Fatal Disease's creatures as it is cast (see _start_cast_effects).
+	if profile.id in ["el1", "el2"] and card == "FTDS" and not artifact:
+		var diseased := _army_at(data, 1 - int(data.side))
+		if duel.second_rules("FTDS"): diseased.append_array(_army_at(data, int(data.side)))
+		_effect_cast.disease_army = diseased
 	if profile.id == "el2" and card == "CANV":
 		_effect_cast.devour_power = int(data.get("devour_power", 0))
 	if profile.id == "el2" and card == "ENLH":
@@ -4387,7 +4399,14 @@ func _start_cast_effects() -> void:
 			for name: String in ["PosAttack", "PosRune"]:
 				effects.play(name, {"Target": [models[id]]})
 		return
-	# The second game's army enchantments (#332) work the same way: the
+	# Fatal Disease (#366): its attach callback plays nothing at the hero;
+	# the per-creature callback plays GreenFatalDesease at each creature it
+	# stops: in the first game the opponent's, in the second every creature.
+	if pending.has("disease_army"):
+		for id: int in pending.disease_army:
+			if models.has(id): effects.play("GreenFatalDesease", {"Target": [models[id]]})
+		return
+	# The army enchantments of both games (#332, #366) work the same way: the
 	# attach callback plays PosEnchantment on the caster's hero (Assault, a
 	# sorcery, its PosSorcery), and the per-creature modifier callback, which
 	# only passes creatures under that hero's control, plays the stat cues on
@@ -4722,7 +4741,9 @@ func _start_cast_effects() -> void:
 ## first) and each creature it controls (the rest): Endurance of the Woods,
 ## Jyhad, Haste, Vitality, Dominancy, Assault, Immolation, Blockade and
 ## Crystal Ball. Strength of the Woods has its own branch in both games.
-const ARMY_AURA_CUES := {"el2": ["ENWO", "JYHD", "HAST", "VTLY", "DOMN", "ASLT", "IMML", "BLKD", "CRBL"]}
+## The first game registers them the same way (#366).
+const ARMY_AURA_CUES := {"el1": ["ENWO", "JYHD", "HAST", "VTLY", "DOMN", "ASLT", "IMML", "BLKD", "CRBL"],
+	"el2": ["ENWO", "JYHD", "HAST", "VTLY", "DOMN", "ASLT", "IMML", "BLKD", "CRBL"]}
 
 func _effect_cast_is_army_aura(pending: Dictionary) -> bool:
 	return not pending.get("artifact", false) and pending.has("aura_army") and ARMY_AURA_CUES.get(profile.id, []).has(String(pending.card))
