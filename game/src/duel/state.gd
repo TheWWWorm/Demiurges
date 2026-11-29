@@ -96,6 +96,10 @@ var scripts_began := false
 var scripted_turns := false
 ## The caster of a script cast while its legality and effect resolve, or -1.
 var _acting := -1
+## A plain script cast (ExCastSpell) is being checked: the second game checks
+## only the shape of its targets, so it may name a creature in the Colourless
+## Plane, which a hand cast and ExCastSpellWithEffects may not.
+var _plain_script_cast := false
 ## Script hero damage kind: 1 skips redirection and feedback, 2 is raw.
 var _hero_damage_kind := 0
 var _session: WeakRef
@@ -1043,7 +1047,7 @@ func _target_error(card: String, target: int) -> String:
 			return ""
 		"none": return ""
 		_: return "Spell is not available yet."
-	if in_plane(target) and not (card in ELCatalog.OUTER_SPELLS and not has_flag(target, "NoTarget")): return "This creature is in the Colourless Plane."
+	if in_plane(target) and not _plain_script_cast and not (card in ELCatalog.OUTER_SPELLS and not has_flag(target, "NoTarget")): return "This creature is in the Colourless Plane."
 	if not targetable(target) and not in_plane(target): return "This creature is protected by a magic screen."
 	if rule.get("own", false) and creatures[target].owner != _me(): return "Select one of your creatures."
 	if rule.get("pale", false) and not pale(target): return "Select a Pale creature."
@@ -1280,7 +1284,9 @@ func cast_free(side: int, card: String, args: Array, presented: bool) -> bool:
 	if rule.get("opponent", false): target = 1 - side
 	_acting = side
 	var invalid := channel_error(card, side)
+	_plain_script_cast = not presented and profile.id == "el2"
 	if invalid.is_empty(): invalid = _cast_error(side, card, rule, target, grave_index)
+	_plain_script_cast = false
 	if invalid.is_empty() and (extra_ether < 0 or (variable_power(card) and power_price(card, extra_ether) > available_mana(side))): invalid = "Not enough ether for the chosen spell power."
 	if not invalid.is_empty():
 		_acting = -1
