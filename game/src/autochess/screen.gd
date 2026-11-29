@@ -925,9 +925,6 @@ func _process(delta: float) -> void:
 func _update_cursor() -> void:
 	var wanted := "default"
 	if game != null and watched == me and game.stage == "prepare" and board.battle == null and not _modal.visible and not _overview.visible:
-		if _drag_from != Vector2.INF and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-			var held := board.pick(camera, _drag_from)
-			if not held.is_empty() and str(held.key).begins_with("p"): wanted = "grap2"
 		if bool(_carry.get("started", false)): wanted = "grap2"
 		if wanted == "default":
 			var control := get_viewport().gui_get_hovered_control()
@@ -945,7 +942,7 @@ func _update_cursor() -> void:
 	cursor_name = wanted
 
 func _hover(delta: float) -> void:
-	if not _selected.is_empty() or _modal.visible or _overview.visible or _orbiting:
+	if not _selected.is_empty() or _modal.visible or _overview.visible or _orbiting or bool(_carry.get("started", false)):
 		_hover_key = ""
 		# Turning the camera or opening a window ends a hover's details.
 		if not (_modal.visible or _overview.visible or _orbiting) or not _rail.get_meta("hover", false): return
@@ -1356,6 +1353,8 @@ func _refresh_bench() -> void:
 	_board_arrivals()
 	_army_label.text = _t("Army %d/%d") % [own.deployed_count(), own.capacity()]
 	var chosen := own.unit(int(_selected.get("uid", 0))) if kind in ["field", "reserve"] and watched == me else {}
+	# A creature being dragged shows the sell area too, as a place to drop it.
+	if bool(_carry.get("started", false)) and String(_carry.kind) in ["field", "reserve"] and watched == me: chosen = own.unit(int(_carry.uid))
 	_sell_target.visible = not chosen.is_empty() and own.can_shop() and (game.stage == "prepare" or not bool(chosen.deployed))
 	if _sell_target.visible:
 		_sell_target.text = _t("Sell +◈ %d") % own.sale_value(chosen) + "  (Del)"
@@ -1693,7 +1692,9 @@ func _buy(index: int) -> void:
 
 func _offer_input(event: InputEvent, index: int) -> void:
 	if _carry_input(event, _offers[index]): return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not _offers[index].disabled and watched == me:
+	# An offer out of reach (shown dimmed) can still be picked up: dropped
+	# where it would be bought, it says why it cannot be.
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and watched == me:
 		var shop := company().shop
 		if index < shop.size() and int(shop[index].family) >= 0:
 			_carry_hold({"kind": "offer", "index": index, "code": ELAutochessRules.form(int(shop[index].family), int(shop[index].get("rank", 0)))}, _offers[index], event)
@@ -1723,15 +1724,16 @@ func _toggle_speed() -> void:
 	_refresh()
 
 func _sell_selected() -> void:
-	if String(_selected.get("kind", "")) in ["field", "reserve"]:
-		# A carried artifact is not sold: it returns to the artifacts list.
-		var uid := int(_selected.uid)
-		var carried := company().item_for(uid)
-		_act("sell", [uid])
-		_selected.clear()
-		_hide_rail()
-		_refresh()
-		if not carried.is_empty() and company().unit(uid).is_empty(): _say(_t("%s returns to your artifacts.") % ELAutochessArtifacts.title(profile, carried))
+	if String(_selected.get("kind", "")) in ["field", "reserve"]: _sell_unit(int(_selected.uid))
+
+func _sell_unit(uid: int) -> void:
+	# A carried artifact is not sold: it returns to the artifacts list.
+	var carried := company().item_for(uid)
+	_act("sell", [uid])
+	_selected.clear()
+	_hide_rail()
+	_refresh()
+	if not carried.is_empty() and company().unit(uid).is_empty(): _say(_t("%s returns to your artifacts.") % ELAutochessArtifacts.title(profile, carried))
 
 func _select(value: Dictionary) -> void:
 	if watched != me: return
@@ -1790,18 +1792,12 @@ func _input(event: InputEvent) -> void:
 	# takes reaches _unhandled_input and marks the battlefield.
 	if event is InputEventMouseMotion: _on_board = false
 	if event is InputEventMouse: _touch_pointer = event.device == InputEvent.DEVICE_ID_EMULATION
+	# The right button's release after it cancelled a drag does nothing more.
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed and _carry_swallow_right:
+		_carry_swallow_right = false
+		get_viewport().set_input_as_handled()
+		return
 	if not _carry.is_empty(): _carry_track(event)
-	# A creature dragged off the board onto a reserve slot goes to that slot.
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and _drag_from != Vector2.INF and _drag_from.distance_to(event.position) > 10.0:
-		var slot := _reserve_at(event.position)
-		if slot >= 0 and watched == me and game != null and game.stage == "prepare":
-			var hit := board.pick(camera, _drag_from)
-			_drag_from = Vector2.INF
-			if not hit.is_empty() and str(hit.key).begins_with("p"):
-				_act("bench", [int(hit.uid), slot])
-				_selected.clear()
-				_hide_rail()
-				_refresh()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -1848,11 +1844,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				_orbiting = false
 				if not _orbit_moved: _right_click(event.position)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed: _drag_from = event.position
+			if event.pressed:
+				_carry_swallow = false
+				_drag_from = event.position
+				_carry_field(event.position)
 			else:
-				var moved := _drag_from != Vector2.INF and _drag_from.distance_to(event.position) > 10.0
-				if moved: _drop(_drag_from, event.position)
-				else: _left_click(event.position)
+				# The release of a drag that was cancelled clicks nothing.
+				var moved := _carry_swallow or (_drag_from != Vector2.INF and _drag_from.distance_to(event.position) > 10.0)
+				_carry_swallow = false
+				if not moved: _left_click(event.position)
 				_drag_from = Vector2.INF
 	elif event is InputEventMouseMotion and _orbiting:
 		if (event.position - _orbit_from).length() > 4.0: _orbit_moved = true
@@ -1860,29 +1860,52 @@ func _unhandled_input(event: InputEvent) -> void:
 			_camera_yaw -= event.relative.x * 0.006
 			_camera_pitch = clampf(_camera_pitch + event.relative.y * 0.004, 0.25, 1.35)
 
-# --- Dragging from the interface (remake addition) --------------------------------
-# A reserve creature, an artifact or spell, or a shop offer can be dragged
-# where a click would take it: a reserve creature onto another reserve slot,
-# onto a creature on the board (they change places) or onto the ground (it is
-# deployed there); an artifact or spell onto a creature (it carries it); an
-# offer onto the reserves or the board (it is bought). It starts after
-# CARRY_SLOP pixels of travel with its picture under the pointer; a drop
-# anywhere else does nothing.
+# --- Dragging (remake addition) ---------------------------------------------------
+# Whatever a click takes somewhere can be dragged there too. A reserve
+# creature, one of your creatures on the board between battles, an artifact
+# or spell, or a shop offer is picked up after CARRY_SLOP pixels of travel and
+# follows the pointer as its picture, the place under it framed in gold where
+# the drop works and in red where it would be refused. A creature goes onto a
+# reserve slot (an occupied one: they change places), onto another of your
+# creatures (they change places), onto the ground (deployed or moved there),
+# or onto the sell area or the shop (sold; the price shows while it is over
+# them). An artifact or spell goes onto a creature (it carries it) or back
+# onto the artifacts list. An offer goes onto the reserves or a creature
+# (bought) or onto the ground (bought and placed there). A refused drop
+# changes nothing and says why, as the click would; a drop anywhere else, the
+# right button or Esc puts the held thing back.
 
 const CARRY_SLOP := 6.0
-## {} or the held thing: kind ("reserve", "item", "offer"), its uid, slot or
-## index, code or item, from (viewport point), started.
+const CARRY_REFUSED := Color("e0525e")
+## {} or the held thing: kind ("reserve", "field", "item", "offer"), its uid,
+## slot or index, code or item, from (viewport point), started.
 var _carry: Dictionary = {}
 ## Set while the release that ended a drag goes on to the control it started
-## on, so that control does not take it as a click.
+## on (or to the battlefield), so it does not click.
 var _carry_swallow := false
+## Set while the right button that cancelled a drag is still down.
+var _carry_swallow_right := false
 var _carry_icon: Control
+var _carry_marks: Control
+## Where the held thing would land now (see _carry_target).
+var _carry_aim: Dictionary = {}
 
 func _carry_hold(what: Dictionary, control: Control, event: InputEvent) -> void:
 	_carry_end()
 	_carry = what
 	_carry.from = control.get_global_transform_with_canvas() * event.position
 	_carry.started = false
+
+## A left press on the battlefield: one of your creatures there between
+## battles is held, to be dragged once the pointer travels.
+func _carry_field(at: Vector2) -> void:
+	_carry_end()
+	if game == null or watched != me or game.stage != "prepare" or board.battle != null: return
+	var hit := board.pick(camera, at)
+	if hit.is_empty() or not str(hit.key).begins_with("p"): return
+	var entry := company().unit(int(hit.uid))
+	if entry.is_empty() or not bool(entry.deployed): return
+	_carry = {"kind": "field", "uid": int(hit.uid), "code": String(entry.code), "from": at, "started": false}
 
 ## The release that ended a drag, as seen by the control it started on: taken
 ## so that it does not click. True when the event is used up.
@@ -1896,22 +1919,52 @@ func _carry_input(event: InputEvent, control: Control) -> bool:
 	return false
 
 func _carry_track(event: InputEvent) -> void:
+	var started := bool(_carry.started)
+	if started and ((event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT) or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE)):
+		_carry_cancel(event is InputEventMouseButton)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion:
-		if not _carry.started:
-			if not event.button_mask & MOUSE_BUTTON_MASK_LEFT or Vector2(_carry.from).distance_to(event.position) <= CARRY_SLOP: return
+		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			# Released where the window could not see it.
+			if started: _carry_cancel(false)
+			else: _carry_end()
+			return
+		if not started:
+			if Vector2(_carry.from).distance_to(event.position) <= CARRY_SLOP: return
 			_carry.started = true
 			_carry_picture()
-		if is_instance_valid(_carry_icon):
-			_carry_icon.position = hud.get_global_transform_with_canvas().affine_inverse() * event.position - _carry_icon.size * 0.5
+			_carry_shown()
+		_carry_follow(event.position)
 		return
 	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or event.pressed: return
 	var held := _carry
+	# Where it lands is taken while the sell area it may be over still shows.
+	var aim := _carry_target(held, event.position) if started else {}
 	_carry_end()
-	if not held.started: return
+	if not started: return
 	_carry_swallow = true
-	_carry_drop(held, event.position)
+	if String(held.kind) == "field":
+		# No control holds a press made on the battlefield: the release is
+		# used up here, so it does not go on to click the board.
+		_carry_swallow = false
+		_drag_from = Vector2.INF
+		get_viewport().set_input_as_handled()
+	_carry_drop(held, aim)
+
+## Puts the held thing back; the button's release then does nothing.
+func _carry_cancel(right_button: bool) -> void:
+	_carry_end()
+	_carry_swallow = true
+	_carry_swallow_right = right_button
+	_drag_from = Vector2.INF
 
 func _carry_picture() -> void:
+	_carry_marks = Control.new()
+	_carry_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_carry_marks.size = hud.size
+	_carry_marks.draw.connect(_draw_carry_marks)
+	hud.add_child(_carry_marks)
 	_carry_icon = Control.new()
 	_carry_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_carry_icon.modulate.a = 0.85
@@ -1933,56 +1986,193 @@ func _carry_picture() -> void:
 		figure.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		figure.show_code(profile, String(_carry.get("code", "")))
 
+## The picture under the pointer and the frame on the place it would land.
+func _carry_follow(at: Vector2) -> void:
+	if is_instance_valid(_carry_icon):
+		_carry_icon.position = hud.get_global_transform_with_canvas().affine_inverse() * at - _carry_icon.size * 0.5
+	_carry_aim = _carry_target(_carry, at)
+	if is_instance_valid(_carry_marks): _carry_marks.queue_redraw()
+
+## A held creature shows the sell area while it is dragged.
+func _carry_shown() -> void:
+	if game == null: return
+	_refresh_bench()
+	_layout_rail()
+
 func _carry_end() -> void:
+	var was_started := bool(_carry.get("started", false))
 	_carry = {}
+	_carry_aim = {}
 	if is_instance_valid(_carry_icon):
 		for child: Node in _carry_icon.get_children():
 			if child is ELAutochessFigure: child.release()
 		_carry_icon.queue_free()
 	_carry_icon = null
+	if is_instance_valid(_carry_marks): _carry_marks.queue_free()
+	_carry_marks = null
+	if was_started: _carry_shown()
 
 ## The reserve slot under viewport point `at`, or -1.
 func _reserve_at(at: Vector2) -> int:
 	for slot in _reserves.size():
 		var reserve: Control = _reserves[slot]
-		if reserve.is_visible_in_tree() and (reserve.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, reserve.size)).has_point(at): return slot
+		if reserve.is_visible_in_tree() and _rect_of(reserve).has_point(at): return slot
 	return -1
+
+## A control's outline in viewport points.
+func _rect_of(control: Control) -> Rect2:
+	return control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)
+
+func _over(control: Control, at: Vector2) -> bool:
+	return is_instance_valid(control) and control.is_visible_in_tree() and _rect_of(control).has_point(at)
 
 ## True when viewport point `at` is over one of the interface's panels.
 func _over_interface(at: Vector2) -> bool:
 	for control: Control in [_bench, _shop_panel, _rail, _items, _sell_target, _modal, _overview]:
-		if is_instance_valid(control) and control.is_visible_in_tree() and (control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)).has_point(at): return true
+		if _over(control, at): return true
+	# Any other panel that takes the pointer (the round, the standings, the
+	# menu buttons) is no place to drop on either.
+	for child: Node in hud.get_children():
+		if child is Control and child != _carry_icon and child != _carry_marks and child.mouse_filter != Control.MOUSE_FILTER_IGNORE and _over(child, at): return true
 	return false
 
-func _carry_drop(held: Dictionary, at: Vector2) -> void:
-	if game == null or watched != me: return
+## Where `held` dropped at viewport point `at` would land: place ("sell",
+## "slot", "unit", "spare" for the artifacts list, "ground", or "" for
+## nowhere), whether the drop would be taken (ok), and the slot, its
+## resting uid, the creature (uid, model), ground point or outline (rect).
+func _carry_target(held: Dictionary, at: Vector2) -> Dictionary:
+	var aim := {"place": "", "at": at, "ok": false}
+	if game == null or watched != me or held.is_empty(): return aim
+	var own := company()
+	var kind := String(held.kind)
+	var uid := int(held.get("uid", -1))
+	var preparing := game.stage == "prepare"
+	var buyable := kind == "offer" and own.purchase_error(int(held.index)).is_empty()
+	if kind in ["field", "reserve"]:
+		for control: Control in [_sell_target, _shop_panel]:
+			if not _over(control, at): continue
+			var entry := own.unit(uid)
+			aim.merge({"place": "sell", "rect": _rect_of(control), "ok": own.sell_error(uid).is_empty(), "price": own.sale_value(entry) if not entry.is_empty() else 0}, true)
+			return aim
 	var slot := _reserve_at(at)
-	var hit := {}
-	var ground := Vector2.INF
-	if slot < 0 and not _over_interface(at):
-		hit = board.pick(camera, at)
-		if not hit.is_empty() and not str(hit.key).begins_with("p"): hit = {}
-		if hit.is_empty(): ground = board.ground_point(camera, at)
-	var slots := company().reserve_slots()
-	var resting: Dictionary = slots[slot] if slot >= 0 and slot < slots.size() else {}
-	match String(held.kind):
-		"reserve":
-			if slot >= 0 and slot != int(held.slot): _act("bench", [int(held.uid), slot])
-			elif not hit.is_empty() and int(hit.uid) != int(held.uid): _act("swap", [int(held.uid), int(hit.uid)])
-			elif ground != Vector2.INF: _act("deploy", [int(held.uid), ground.x, ground.y])
-			else: return
-		"item":
-			var carrier := int(resting.get("uid", -1)) if slot >= 0 else (int(hit.uid) if not hit.is_empty() else -1)
-			if carrier < 0: return
-			_act("equip", [int(held.uid), carrier])
+	if slot >= 0:
+		var slots := own.reserve_slots()
+		var resting := int(slots[slot].get("uid", -1)) if slot < slots.size() else -1
+		aim.merge({"slot": slot, "resting": resting, "rect": _rect_of(_reserves[slot])}, true)
+		match kind:
+			"reserve":
+				if resting != uid: aim.merge({"place": "slot", "ok": own.can_shop()}, true)
+			"field":
+				aim.merge({"place": "slot", "ok": preparing and (resting >= 0 or own.bench_count() < own.bench_limit())}, true)
+			"item":
+				if resting >= 0: aim.merge({"place": "slot", "ok": preparing}, true)
+			"offer":
+				aim.merge({"place": "slot", "ok": buyable}, true)
+		return aim
+	var carried := false
+	if kind == "item":
+		for item: Dictionary in own.items:
+			if int(item.uid) == uid: carried = int(item.unit_uid) > 0
+	if carried and (_over(_items, at) or _over(_items_heading, at)):
+		aim.merge({"place": "spare", "rect": _rect_of(_items), "ok": preparing}, true)
+		return aim
+	if _over_interface(at): return aim
+	var hit := board.pick(camera, at)
+	if not hit.is_empty() and (not str(hit.key).begins_with("p") or (kind == "field" and int(hit.uid) == uid)): hit = {}
+	if not hit.is_empty():
+		aim.merge({"place": "unit", "uid": int(hit.uid), "model": hit.model, "ok": buyable if kind == "offer" else preparing}, true)
+		return aim
+	if kind == "item": return aim
+	var point := board.ground_point(camera, at)
+	if point == Vector2.INF: return aim
+	aim.merge({"place": "ground", "point": point, "ok": buyable if kind == "offer" else own.deploy_error(uid, point).is_empty()}, true)
+	return aim
+
+## Drops `held` on `aim` (from _carry_target).
+func _carry_drop(held: Dictionary, aim: Dictionary) -> void:
+	if game == null or watched != me: return
+	var kind := String(held.kind)
+	var uid := int(held.get("uid", -1))
+	if kind == "offer":
+		# The shop changed under the held offer: nothing to buy.
+		var shop := company().shop
+		var index := int(held.index)
+		if index >= shop.size() or int(shop[index].family) < 0 or ELAutochessRules.form(int(shop[index].family), int(shop[index].get("rank", 0))) != String(held.code): return
+	match String(aim.get("place", "")):
+		"sell":
+			_sell_unit(uid)
+			return
+		"slot":
+			match kind:
+				"reserve": _act("bench", [uid, int(aim.slot)])
+				"field":
+					if int(aim.resting) >= 0: _act("swap", [int(aim.resting), uid])
+					else: _act("bench", [uid, int(aim.slot)])
+				"item":
+					_message.text = ""
+					_act("equip", [uid, int(aim.resting)])
+				"offer": _buy(int(held.index))
+		"unit":
+			match kind:
+				"reserve", "field": _act("swap", [uid, int(aim.uid)])
+				"item":
+					_message.text = ""
+					_act("equip", [uid, int(aim.uid)])
+				"offer": _buy(int(held.index))
+		"spare":
 			_message.text = ""
-		"offer":
-			if slot < 0 and hit.is_empty() and ground == Vector2.INF: return
-			_buy(int(held.index))
+			_act("equip", [uid, 0])
+		"ground":
+			if kind == "offer": _place_offer(int(held.index), aim.point)
+			else: _act("deploy", [uid, float(aim.point.x), float(aim.point.y)])
 		_: return
 	_selected.clear()
 	_hide_rail()
 	_refresh()
+
+## Buys offer `index` and stands the recruit at board point `point` when it
+## joined the army as itself (no evolution took it) and may stand there.
+## Online guests only buy: the host has not answered with the recruit yet.
+func _place_offer(index: int, point: Vector2) -> void:
+	var own := company()
+	var recruit := own.next_uid
+	_buy(index)
+	if online != null and not online.is_host: return
+	if own.unit(recruit).is_empty() or not own.deploy_error(recruit, point).is_empty(): return
+	var entry := own.unit(recruit)
+	if bool(entry.deployed) and Vector2(float(entry.point[0]), float(entry.point[1])).is_equal_approx(point): return
+	_act("deploy", [recruit, point.x, point.y])
+
+func _draw_carry_marks() -> void:
+	var place := String(_carry_aim.get("place", ""))
+	if place.is_empty(): return
+	var tint: Color = H.GOLD if bool(_carry_aim.ok) else CARRY_REFUSED
+	var to_hud := hud.get_global_transform_with_canvas().affine_inverse()
+	var outline := Rect2()
+	match place:
+		"ground":
+			# The room the creature would take on the ground.
+			var points := PackedVector2Array()
+			var centre: Vector2 = _carry_aim.point
+			for i in 33:
+				var spot := board.world(centre + Vector2.from_angle(TAU * i / 32.0) * ELAutochessRules.DEPLOY_SPACING * 0.5)
+				if camera.is_position_behind(spot): return
+				points.append(to_hud * camera.unproject_position(spot))
+			_carry_marks.draw_polyline(points, Color(0, 0, 0, 0.6), 5.0, true)
+			_carry_marks.draw_polyline(points, tint, 3.0, true)
+		"unit":
+			var model: ELModel = _carry_aim.get("model")
+			if is_instance_valid(model): outline = to_hud * board.screen_rect(camera, model)
+		_: outline = to_hud * Rect2(_carry_aim.rect)
+	if outline.size != Vector2.ZERO:
+		var framed := outline.grow(3.0)
+		_carry_marks.draw_rect(framed, Color(tint, 0.14))
+		_carry_marks.draw_rect(framed, Color(0, 0, 0, 0.6), false, 5.0)
+		_carry_marks.draw_rect(framed, tint, false, 3.0)
+	if place == "sell":
+		# The price next to the held creature, as on the sell area.
+		var under := to_hud * Vector2(_carry_aim.at) + Vector2(0, 64)
+		H.centered(_carry_marks, get_theme_default_font(), _t("Sell +◈ %d") % int(_carry_aim.price), under, 18, tint, 5)
 
 func _left_click(at: Vector2) -> void:
 	var hit := board.pick(camera, at)
@@ -2026,14 +2216,6 @@ func _left_click(at: Vector2) -> void:
 		_selected.clear()
 		_hide_rail()
 		_refresh()
-
-func _drop(from: Vector2, to: Vector2) -> void:
-	if watched != me or game.stage != "prepare": return
-	var hit := board.pick(camera, from)
-	if hit.is_empty() or not str(hit.key).begins_with("p"): return
-	var point := board.ground_point(camera, to)
-	if point == Vector2.INF: return
-	_act("deploy", [int(hit.uid), point.x, point.y])
 
 func _right_click(at: Vector2) -> void:
 	var hit := board.pick(camera, at)
