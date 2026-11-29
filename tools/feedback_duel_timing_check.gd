@@ -338,6 +338,10 @@ func _campaign_phase_sound(edition: String) -> void:
 		var now := "%d/%d" % [view.duel.active_side(), view.duel.phase]
 		if now != last:
 			last = now
+			# The computer ends a phase it has nothing to do in at once (#380):
+			# a banner replaced before it settled plays no sound, in both
+			# originals too, so only the banners that settle are counted.
+			if waiting and view.elapsed - since < ELCombatNotices.GROW: changes -= 1
 			changes += 1
 			waiting = true
 			since = view.elapsed

@@ -1049,7 +1049,10 @@ func _process(delta: float) -> void:
 		if presentation.dirty or (presentation.was_held and not _shown_held()): _refresh()
 		_show_hero_stats()
 		# The computer, a replay and the tutorial's recorded side act only once
-		# the previous action has been shown (fight and cast alike).
+		# the previous action has been shown (fight and cast alike). A replay
+		# and the tutorial keep their own pace on this clock; the computer
+		# acts as soon as the screen is idle and its think is done
+		# (_ai_may_act), and only a negative clock holds it.
 		if _melee_busy() or _cast_busy(): ai_clock = minf(ai_clock, 0.85 - 0.25)
 		if duel == _arena_battle and duel.phase == ELDuel.Phase.FINISHED and ending_over() and not _presentation_held() and not _cast_busy() and not _overlay_open():
 			_finish_arena_battle()
@@ -1084,7 +1087,7 @@ func _process(delta: float) -> void:
 			if strategic_session.battle_started and _strategic_presentation_idle() and ai_clock >= 0.85:
 				ai_clock = 0.0
 				strategic_session.relay.step_neutral_ai(ai_frame_budget.limit)
-		elif network_duel == null and duel.phase != ELDuel.Phase.FINISHED and not _overlay_open() and not _melee_busy() and ai_clock >= 0.85 and (demo or (mode_select.selected == 0 and not _human_side()) or (auto_combat and _human_side())):
+		elif network_duel == null and duel.phase != ELDuel.Phase.FINISHED and not _overlay_open() and ai_clock >= 0.0 and _ai_may_act() and (demo or (mode_select.selected == 0 and not _human_side()) or (auto_combat and _human_side())):
 			ai_clock = 0.0
 			# Without "use spells", auto combat uses no artifacts or spell charges (hero abilities stay).
 			var auto := auto_combat and _human_side() and not demo
@@ -2555,6 +2558,17 @@ func figures_turning() -> bool:
 		var model: ELModel = models[id]
 		if model.playing and model.clip in ["utap", "uuntap"] and not model.get_meta("dying", false): return true
 	return false
+
+## Whether the computer side (the opponent, or the player's side in auto
+## combat) may be asked for its next command. Both originals ask their
+## computer driver on the first frame of the battle loop once every visual
+## the earlier commands started has finished, and the driver answers as soon
+## as its think (on a worker thread) is done: there is no fixed pause
+## between its commands, nor before it ends a phase it has nothing to do in.
+## So the computer waits for the fight, the cast, the summon and the effect
+## of the previous action, and for a think still running, but for no clock.
+func _ai_may_act() -> bool:
+	return not _melee_busy() and not _cast_busy() and not _presenting() and _effect_cast.is_empty() and not ELPracticeAI.thinking(duel)
 
 ## A cast is still being shown, or casts wait for their turn.
 func _cast_busy() -> bool:
