@@ -67,7 +67,7 @@ func encode(director: ELAdventureDirector, camera: Dictionary = {}) -> Dictionar
 		if director.encounter.assault_fort >= 0: encounter.fort = director.encounter.assault_fort
 	var document := {"format": FORMAT, "version": 1, "under_version": UNDER_VERSION, "edition": state.map.profile.id, "map": state.map.id, "map_hash": _map_hash(state.map), "script_name": state.script_name, "encounter": encounter,
 		"world": world, "scenario": state.scenario.duplicate(true), "objects": objects, "players": players, "explored": Marshalls.raw_to_base64(state.explored), "notebook": ELSecondNotebook.encode(state), "observations": state.observations.duplicate(true), "ambience": ELSecondAmbience.encode(state), "script": script, "artifact_templates": state.artifact_templates.duplicate(true),
-		"commands": state.commands.duplicate(true), "director": {"movement": movement, "travel": director.travel.duplicate(), "strategy": director.strategy.duplicate(true), "free_queue": director.free_queue.duplicate(true), "guard_zones": director.interception.snapshot(), "dialogue": director.dialogue.duplicate(true), "boxes": director.boxes.duplicate(true), "action_wait": director.action_wait, "player_round": director.player_round, "woken": director._woken, "waiting": director._waiting, "wait_remaining": director.wait_remaining, "clock": director._clock, "commands_pending": director._commands_pending, "running": director.running_command()}, "camera": camera.duplicate(true)}
+		"commands": state.commands.duplicate(true), "director": {"movement": movement, "travel": director.travel.duplicate(), "strategy": director.strategy.duplicate(true), "free_queue": director.free_queue.duplicate(true), "guard_zones": director.interception.snapshot(), "dialogue": director.dialogue.duplicate(true), "boxes": director.boxes.duplicate(true), "action_wait": director.action_wait, "actions": director.actions.duplicate(true), "player_round": director.player_round, "woken": director._woken, "waiting": director._waiting, "wait_remaining": director.wait_remaining, "clock": director._clock, "commands_pending": director._commands_pending, "running": director.running_command()}, "camera": camera.duplicate(true)}
 	# Store only the immutable recipe. Mutable map state is already above;
 	# the terrain and authored objects regenerate before their hash is checked.
 	if generated: document.random_map = generation
@@ -440,22 +440,29 @@ func decode(raw: Variant, profiles: Dictionary) -> Dictionary:
 	if not director.dialogue.is_empty(): director.dialogue.actor = int(director.dialogue.actor)
 	# Older saves have no pending script boxes or action waits.
 	for box: Variant in playback.get("boxes", []):
-		if not box is Dictionary or not box.get("text") is String or not box.get("question") is bool or not box.get("hook") is bool or not _number(box.get("speaker"), -1, 0x7fffffff): return _reject(next, "Invalid saved message box.")
-		var kept := {"speaker": int(box.speaker), "text": box.text, "question": box.question, "hook": box.hook}
-		# Box style (older saves have none: a TextDialog).
-		if box.get("box") in ["text", "message", "loot"]: kept.box = box.box
-		if box.get("created") is bool: kept.created = box.created
-		if box.get("script_loot") is bool: kept.script_loot = box.script_loot
-		if box.get("items") is Array:
-			kept.items = []
-			for row: Variant in box.items:
-				if not row is Dictionary or not row.get("name") is String or not row.get("card") is String or not _number(row.get("icon_index", -1), -1, 0xffff): return _reject(next, "Invalid saved message box.")
-				kept.items.append({"name": row.name, "card": row.card, "icon_index": int(row.get("icon_index", -1))})
-		if box.get("speaker_box") is bool: kept.speaker_box = box.speaker_box
-		if box.get("offset") is Array and box.offset.size() == 2 and box.offset.all(func(v: Variant) -> bool: return v is float or v is int): kept.offset = box.offset
+		var kept: Variant = _saved_box(box)
+		if kept == null: return _reject(next, "Invalid saved message box.")
 		director.boxes.append(kept)
 	if not _number(playback.get("action_wait", 0.0), 0, 86400): return _reject(next, "Invalid saved script wait.")
 	director.action_wait = float(playback.get("action_wait", 0.0))
+	# The mission's action list (older saves have none).
+	if not playback.get("actions", []) is Array: return _reject(next, "Invalid saved action list.")
+	for action: Variant in playback.get("actions", []):
+		if not action is Dictionary: return _reject(next, "Invalid saved action list.")
+		match action.get("kind"):
+			"wait":
+				if not _number(action.get("ticks"), 0, 86400 * 15): return _reject(next, "Invalid saved action list.")
+				director.actions.append({"kind": "wait", "ticks": float(action.ticks)})
+			"action_effect", "action_effect_finished":
+				if action.get("name") != ELAdventureDirector.LOOT_ACTION or action.kind == "action_effect" and not _number(action.get("hero"), -1, 0x7fffffff): return _reject(next, "Invalid saved action list.")
+				var effect := {"kind": action.kind, "name": action.name}
+				if action.kind == "action_effect": effect.hero = int(action.hero)
+				director.actions.append(effect)
+			"box":
+				var kept: Variant = _saved_box(action.get("box"))
+				if kept == null: return _reject(next, "Invalid saved action list.")
+				director.actions.append({"kind": "box", "box": kept})
+			_: return _reject(next, "Invalid saved action list.")
 	if not ELLuaSave._integer(playback.get("player_round", 0), 0, 0x7fffffff) or not ELLuaSave._integer(playback.get("woken", -1), -1, 0x7fffffff): return _reject(next, "Invalid saved player round.")
 	director.player_round = int(playback.get("player_round", 0))
 	director._woken = int(playback.get("woken", -1))
@@ -625,6 +632,25 @@ static func normal_degrees(angle: float) -> float:
 
 func _number(value: Variant, low: float, high: float) -> bool:
 	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(value)) and value >= low and value <= high
+
+## A saved direct script box as the director keeps it; null when invalid.
+func _saved_box(box: Variant) -> Variant:
+	if not box is Dictionary or not box.get("text") is String or not box.get("question") is bool or not box.get("hook") is bool or not _number(box.get("speaker"), -1, 0x7fffffff): return null
+	var kept := {"speaker": int(box.speaker), "text": box.text, "question": box.question, "hook": box.hook}
+	# Box style (older saves have none: a TextDialog).
+	if box.get("box") in ["text", "message", "loot"]: kept.box = box.box
+	if box.get("created") is bool: kept.created = box.created
+	if box.get("script_loot") is bool: kept.script_loot = box.script_loot
+	# A box on the mission's action list.
+	if box.get("action") is bool: kept.action = box.action
+	if box.get("items") is Array:
+		kept.items = []
+		for row: Variant in box.items:
+			if not row is Dictionary or not row.get("name") is String or not row.get("card") is String or not _number(row.get("icon_index", -1), -1, 0xffff): return null
+			kept.items.append({"name": row.name, "card": row.card, "icon_index": int(row.get("icon_index", -1))})
+	if box.get("speaker_box") is bool: kept.speaker_box = box.speaker_box
+	if box.get("offset") is Array and box.offset.size() == 2 and box.offset.all(func(v: Variant) -> bool: return v is float or v is int): kept.offset = box.offset
+	return kept
 
 func _fail(message: String) -> bool:
 	error = message

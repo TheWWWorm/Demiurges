@@ -1989,8 +1989,8 @@ func _present(data: Dictionary) -> void:
 			_refresh_hero_info()
 		"dialogue":
 			var speech: Dictionary = data.dialogue
+			# A quest reward's box opens after its effect (the director's action list).
 			var script_loot: bool = speech.get("script_loot", false)
-			if script_loot and not speech.get("items", []).is_empty() and not paused: _queue_reward_cue(state.main_hero, true)
 			if not script_loot and state.map.profile.id == "el2" and camera != null and camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
 				if text_view.is_empty(): text_view = {"zoom": zoom if view_goal.x < 0 else view_goal.x, "pitch": pitch if view_goal.x < 0 else view_goal.y}
 				view_goal = Vector2(SECOND_TEXT_ZOOM, SECOND_TEXT_PITCH)
@@ -2015,6 +2015,11 @@ func _present(data: Dictionary) -> void:
 			_place_dialogue(speech)
 			audio.speak(speech.text_id)
 			accept.grab_focus()
+		# The mission's action list: a quest reward's effect and sound on the hero.
+		"action_effect": _start_reward_effect(str(data.name), int(data.hero), true)
+		"action_effect_finished":
+			if effects != null: effects.finish(str(data.name))
+			if audio != null: audio.cancel_sound(str(data.name))
 		"dialogue_closed":
 			_pending_speech = {}
 			if not text_view.is_empty():
@@ -2694,18 +2699,22 @@ func _step_reward_transition(delta: float) -> bool:
 	return _reward_wait > 0.0
 
 func _play_reward_cue(cue: Dictionary) -> void:
-	var hero := state.object(cue.hero)
-	if hero.is_empty() or not hero.get("alive", false): return
+	if _start_reward_effect(REWARD_EFFECT, int(cue.hero), bool(cue.loot)): _reward_wait = REWARD_CUE_TICKS * director.script_tick()
+
+## Starts the loot or level-up effect and its sound on a living hero, as
+## `name`; false when the hero is gone.
+func _start_reward_effect(name: String, id: int, loot: bool) -> bool:
+	var hero := state.object(id)
+	if hero.is_empty() or not hero.get("alive", false): return false
 	var at := _hero_effect_position(hero)
 	if not state.camera_locked and not camera.is_position_in_frustum(world.to_global(at)): _scroll_to(at, true)
-	var loot := bool(cue.loot)
 	var entry := {"file": LOOT_EFFECT if loot else LEVEL_EFFECT, "x": at.x, "y": -at.z, "z": at.y, "loops": 0}
-	if effects != null: effects.start(REWARD_EFFECT, entry, 0.0, true)
+	if effects != null: effects.start(name, entry, 0.0, true)
 	if audio != null:
 		audio.listener = target
-		audio.start_sound(REWARD_EFFECT, entry.merged({"file": "Magic/GlobalCast.wav" if loot else "Adventure/stars1.wav",
+		audio.start_sound(name, entry.merged({"file": "Magic/GlobalCast.wav" if loot else "Adventure/stars1.wav",
 			"near": 1.0, "far": 8.0 if loot else 32.0, "effects": true}, true))
-	_reward_wait = REWARD_CUE_TICKS * director.script_tick()
+	return true
 
 ## Remake setting "helper_overlay" (default off).
 func helper_overlay() -> bool:
