@@ -981,11 +981,13 @@ func _camera_keys_and_hall() -> void:
 	for arch: ELModel in view.arena._camera_obstacles:
 		if not arch.visible: continue
 		shown += 1
-	var shell_hidden: bool = view.arena._hall_shell_models().all(func(m: ELModel) -> bool: return not m.visible)
-	check(shown > 0 and shell_hidden and not view.arena._hall_shell_models().is_empty(), "Dungeon arena: beyond the arches the near side of the hall is hidden and the far arches stay (%d shown)" % shown)
+	var shell: Array = view.arena._hall_shell
+	var near_hidden := shell.any(func(m: MeshInstance3D) -> bool: return not m.visible)
+	var far_shown := shell.any(func(m: MeshInstance3D) -> bool: return m.visible)
+	check(shown > 0 and near_hidden and far_shown, "Dungeon arena: beyond the arches the near side of the hall is hidden and the far side and arches stay (%d arches shown)" % shown)
 	view.camera_distance = view.DISTANCE_LIMITS.x
 	view._update_camera()
-	check(view.arena._hall_shell_models().all(func(m: ELModel) -> bool: return m.visible), "Dungeon arena: zoomed in, the hall's walls show again")
+	check(not shell.is_empty() and shell.all(func(m: MeshInstance3D) -> bool: return m.visible), "Dungeon arena: zoomed in, the hall's walls show again")
 	if kept == null: view.settings.values.erase("auto_camera")
 	else: view.settings.values.auto_camera = kept
 	view.queue_free()
