@@ -8062,6 +8062,11 @@ func _gameplay_page(page: VBoxContainer) -> void:
 	shore_toggle.disabled = not profiles.has("el2")
 	shore_toggle.toggled.connect(func(enabled: bool): settings.values.first_shore_objects = enabled)
 	_settings_row(first, "Etherlords II shore objects", "First game, random maps: the second game's quays beside the harbors, moored ships, wrecks and flotsam decorate the shores. Decoration only: the map and its routes are the same either way. Needs Etherlords II installed; applies from the next map loaded.", shore_toggle)
+	var preview_toggle := CheckButton.new()
+	preview_toggle.name = "RemoteShopPreview"
+	preview_toggle.button_pressed = bool(settings.values.get("remote_shop_preview", false))
+	preview_toggle.toggled.connect(func(enabled: bool): settings.values.remote_shop_preview = enabled)
+	_settings_row(first, "Look into shops from Remote Use", "First game: when Remote Use asks for its targets, a right click on a shop opens that shop's screen for the picked hero, to see its spells (or a portal's runes) and their prices before choosing; nothing can be bought there, and closing it goes back to the targets. Off: as in the original, the shops are only pictures.", preview_toggle)
 	var sharing := _settings_box(page, "Sharing")
 	var discord_toggle := CheckButton.new()
 	discord_toggle.name = "DiscordActivity"
