@@ -179,7 +179,7 @@ func _refresh_sides() -> void:
 		var label: Label = entry.label
 		match entry.key:
 			"name": label.text = str(hero.get("title", hero.get("name", "")))
-			"stat": label.text = str(int([hero.get("level", 1), hero.get("health", 0), hero.get("base_ap", 0)][entry.line]))
+			"stat": label.text = str([int(hero.get("level", 1)), int(hero.get("health", 0)), ELStrategy.sight(hero)][entry.line])
 			"spec":
 				var code := str(hero.get("specialization", "NONE"))
 				label.text = profile.text(str(profile.table("HeroesSpecs").get(code, {}).get("Name", ""))) if code != "NONE" and profile.table("HeroesSpecs").has(code) else ""

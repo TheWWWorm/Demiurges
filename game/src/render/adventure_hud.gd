@@ -729,7 +729,7 @@ func describe(item: Dictionary, art_row: Dictionary) -> Dictionary:
 		lines.append("%s: %s" % [profile.text("T_OWNER"), ELFirstScenario.player_name(state, int(item.owner))])
 		lines.append("%s: %d" % [profile.text("T_LEVEL"), int(item.get("level", 1))])
 		lines.append("%s: %d" % [profile.text("T_LIFE"), int(item.get("health", 0))])
-		lines.append("%s: %d" % [profile.text("T_SIGHT"), int(item.get("base_ap", 0))])
+		lines.append("%s: %d" % [profile.text("T_SIGHT"), ELStrategy.sight(item)])
 		return {"title": str(item.get("title", item.name)), "text": "\n".join(lines), "picture": profile.portrait(int(art_row.get("Face", 0))), "picture_size": Vector2(100, 70)}
 	if item.get("group") == "additional_buildings" and profile.id == "el1":
 		var row := ELAdditionalBuildings.definition(profile, item)
@@ -782,7 +782,7 @@ func describe_site(item: Dictionary, art_row: Dictionary) -> Dictionary:
 				lines.append(_format(profile.text("T_FORT_TT"), [title]))
 				lines.append("%s: %d" % [profile.text("T_LEVEL"), int(hero.get("level", 1))])
 				lines.append("%s: %d" % [profile.text("T_LIFE"), int(hero.get("health", 0))])
-				lines.append("%s: %d" % [profile.text("T_SIGHT"), int(hero.get("base_ap", 0))])
+				lines.append("%s: %d" % [profile.text("T_SIGHT"), ELStrategy.sight(hero)])
 			return {"title": title, "text": "\n".join(lines), "picture": picture, "picture_size": picture_size}
 		"laboratories", "factories":
 			var row := ELBuildings.definition(profile, item)
@@ -994,7 +994,7 @@ func show_precombat(hero_id: int, opponent_id: int, number: int, total: int, dec
 		var entries: Array = [["T_LEVEL", state.combat_level(actor)], ["T_LIFE", state.combat_health(actor)]]
 		# The right-hand side lists Level and Life alone, hero or creature
 		# (the original builds that view with its two-line flag; #374).
-		if hero and side == 0: entries.append(["T_SIGHT", int(actor.get("base_ap", 0))])
+		if hero and side == 0: entries.append(["T_SIGHT", ELStrategy.sight(actor)])
 		var box_x := 156.0 if side == 0 else 449.0
 		var top := 67.0 if side == 0 else 77.0
 		for line in 3:
