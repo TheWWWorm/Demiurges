@@ -13,6 +13,13 @@ static func recalculate(hero: Dictionary) -> void:
 	# Wanderers' Citadels held by the owner add a tenth each; spring bonuses follow.
 	hero.strategy_capacity = capacity(int(hero.base_ap), int(hero.get("skills", {}).get("MOBL", -1)), int(hero.get("citadel_bonus", [0, 0])[1]), ELAdditionalBuildings.buffs(hero).y)
 
+## The Sight a hero shows: its recalculated maximum movement, so Mobility,
+## Wanderers' Citadels and Spring of Dexterity raise it. The hero screen, the
+## map and fort tooltips and the pre-battle panel all read this one value, and
+## the sight disc is one tile wider.
+static func sight(hero: Dictionary) -> int:
+	return int(hero.get("strategy_capacity", hero.get("base_ap", 0)))
+
 static func initialize(profile: ELProfile, hero: Dictionary) -> void:
 	hero.strategy_version = 1
 	# HeroTemplates loads both sight and base movement from the Sight column.

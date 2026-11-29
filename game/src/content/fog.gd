@@ -192,7 +192,7 @@ static func source(state: ELAdventureSession, item: Dictionary) -> bool:
 ## EL1: a hero's sight is its recalculated maximum movement plus one, so Mobility,
 ## Wanderers' Citadels and Spring of Dexterity widen it. Remaining points do not.
 static func sight_radius(hero: Dictionary) -> int:
-	return int(hero.get("strategy_capacity", hero.get("base_ap", 0))) + 1
+	return ELStrategy.sight(hero) + 1
 
 ## Heroes in a fort keep their sight; a training-camp guest keeps its tile.
 ## Second game: ExHideHero only sinks the figure out of sight (its model drops
