@@ -956,11 +956,8 @@ func _open_second_precombat(first: int, second: int, remote := false) -> void:
 	var other := second if local == first else first
 	var faces: Array = []
 	for id: int in [local, other]:
-		var actor := state.object(id)
 		# A tunnel guard waits off the map, hidden; its portrait still shows.
-		var shown := actor.duplicate()
-		shown.visible = true
-		faces.append(int(_art.resolve(shown).get("row", {}).get("Face", -1)) if not actor.is_empty() else -1)
+		faces.append(int(_art.portrait_row(state.object(id)).get("Face", -1)))
 	pending_encounter = [first, second]
 	# A tunnel guard waits off the map, inside its tunnel: the hero goes into
 	# the mouth, and the view and the dome centre on the mouth (player report
@@ -2010,8 +2007,7 @@ func _present(data: Dictionary) -> void:
 			(accept as Button).text = "Yes" if speech.question else "Continue  [Space]"
 			decline.visible = speech.question
 			# Script boxes without a speaker (-1) have no portrait.
-			var art := _art.resolve(state.object(speech.actor)) if not state.object(speech.actor).is_empty() else {}
-			var face := int(art.get("row", {}).get("Face", -1))
+			var face := int(_art.portrait_row(state.object(speech.actor)).get("Face", -1))
 			dialogue_portrait.texture = state.map.profile.portrait(face) if face >= 0 else null
 			dialogue_panel.show()
 			_place_dialogue(speech)
@@ -2795,8 +2791,7 @@ func _show_story_line(speech: Dictionary) -> void:
 		ui.add_child(story_box)
 		story_box.answered.connect(func(answer: String): director.acknowledge(answer))
 	var actor := state.object(int(speech.get("actor", -1)))
-	var art := _art.resolve(actor) if not actor.is_empty() else {}
-	var face := int(art.get("row", {}).get("Face", -1))
+	var face := int(_art.portrait_row(actor).get("Face", -1))
 	dialogue_panel.hide()
 	story_box.present(speech, state.map.profile.portrait(face) if face >= 0 else null)
 	audio.speak(str(speech.get("text_id", "")))

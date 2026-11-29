@@ -663,7 +663,7 @@ func _dismiss_prompt() -> void:
 func target_icon(list: int, id: int) -> Texture2D:
 	match str(_params[list]):
 		"Hero":
-			var portrait := profile.portrait(int(hud._art.resolve(state.object(id)).get("row", {}).get("Face", 0)))
+			var portrait := profile.portrait(int(hud._art.portrait_row(state.object(id)).get("Face", 0)))
 			if portrait is AtlasTexture:
 				var atlas := AtlasTexture.new()
 				atlas.atlas = (portrait as AtlasTexture).atlas

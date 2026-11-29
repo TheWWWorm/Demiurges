@@ -432,7 +432,7 @@ func _draw_card(target: Control, card: String, rect: Rect2, hero: Dictionary) ->
 	if ELSecondInventory.banned(hero, card, profile): target.draw_rect(rect, BANNED_TINT)
 
 func _draw_portrait(target: Control, hero: Dictionary) -> void:
-	var face := int(hud._art.resolve(hero).get("row", {}).get("Face", -1)) if not hero.is_empty() else -1
+	var face := int(hud._art.portrait_row(hero).get("Face", -1))
 	if face < 0: return
 	var base := profile.portrait(face) as AtlasTexture
 	if base == null or base.atlas == null: return

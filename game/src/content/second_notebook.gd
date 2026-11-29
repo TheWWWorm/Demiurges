@@ -38,11 +38,7 @@ static func lua_flag(value: Variant) -> bool:
 ## is currently shown; -1 when the art row has none.
 static func face_of(state: ELAdventureSession, hero: Dictionary) -> int:
 	if hero.is_empty() or not hero.has("node"): return -1
-	var probe := hero.duplicate()
-	probe.visible = true
-	probe.erase("ship")
-	var row: Dictionary = ELAdventureArt.new(state.map).resolve(probe).get("row", {})
-	return int(row.get("Face", -1))
+	return int(ELAdventureArt.new(state.map).portrait_row(hero).get("Face", -1))
 
 ## Scripted speakers can be map creatures as well as playable heroes.
 static func speaker(state: ELAdventureSession, id: Variant) -> Dictionary:

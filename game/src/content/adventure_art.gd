@@ -7,6 +7,21 @@ var cache: Dictionary = {}
 func _init(source: ELAdventureMap) -> void:
 	map = source
 
+## The definition row a hero's or creature's portrait (Face, Icon) comes from.
+## The portrait belongs to the hero record, not to its figure: a hidden actor
+## (the AncientTomb's keeper, a tunnel guard, a hero the script keeps off the
+## map) and one aboard a ship show the same portrait as on foot and in view.
+func portrait_row(object: Dictionary) -> Dictionary:
+	if object.is_empty(): return {}
+	var shown := object.duplicate()
+	shown.visible = true
+	shown.ship = false
+	var row: Dictionary = resolve(shown).get("row", {})
+	# A lair creature is off the map, so its picture comes from its template.
+	if row.is_empty() and map.profile.id == "el1" and object.get("type") == "monster":
+		row = ELFirstMonsters.definition(map.profile, str(object.get("name", "")), int(object.get("monster_difficulty", 0)))
+	return row
+
 func resolve(object: Dictionary) -> Dictionary:
 	var node: Dictionary = object.node
 	if not object.get("visible", ELXml.child(node, "hidden").is_empty()): return {"hidden": true}
