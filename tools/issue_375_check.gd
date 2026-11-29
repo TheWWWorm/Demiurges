@@ -6,6 +6,9 @@ extends SceneTree
 ## and set the closed one down on its cell. The batched figures were baked at
 ## the storage row, so a portal set down elsewhere drew only its particle glow.
 ## A batched object a script moves (or turns) now gets a figure of its own.
+## The map serves three chapters: 34 (Kinets, Blue) and 44 (Synthets, Black)
+## swap the collapsing portal for the closed one when the portal closes; 54
+## (White) swaps the active portal for the collapsing one.
 ##
 ##   godot --headless --path game --script ../tools/issue_375_check.gd
 ##
@@ -41,56 +44,60 @@ func _run() -> void:
 		print("SKIP: no second-game files")
 		_finish()
 		return
+	var saves := _backup(ELSaveSlots.folder("el2"))
+	# Campaign, the portal its opening brings in, the one that replaces it.
+	for chapter: Array in [["Blue", COLLAPSE, CLOSED], ["Black", COLLAPSE, CLOSED], ["White", ACTIVE, COLLAPSE]]:
+		await _chapter(profile, chapter[0], chapter[1], chapter[2])
+	_restore(ELSaveSlots.folder("el2"), saves)
+	_finish()
+
+func _chapter(profile: ELProfile, id: String, shown_id: int, next_id: int) -> void:
 	var row := {}
 	var campaign := ELCampaign.new()
-	if campaign.load_campaign(profile, "Blue"):
+	if campaign.load_campaign(profile, id):
 		for scenario: Dictionary in campaign.scenarios:
 			if row.is_empty() and str(scenario.file_name).to_lower() == MAP:
 				row = scenario.duplicate()
-				row.campaign = "Blue"
-				var progress := ELSecondCampaign.for_chapter(profile, "Blue", row, campaign.scenarios.find(scenario) + 1)
+				row.campaign = id
+				var progress := ELSecondCampaign.for_chapter(profile, id, row, campaign.scenarios.find(scenario) + 1)
 				if not progress.is_empty(): row[ELSecondCampaign.KEY] = progress
 	if row.is_empty():
-		print("SKIP: no chapter map " + MAP)
-		_finish()
+		print("SKIP: no chapter map %s in %s" % [MAP, id])
 		return
-	var saves := _backup(ELSaveSlots.folder("el2"))
 	var settings := ELSettings.new()
 	settings.use_edition("el2")
 	var view := ELAdventureView.new()
 	root.add_child(view)
-	check(view.build(profile, row, settings, 1), "the chapter map builds: " + view.error)
+	check(view.build(profile, row, settings, 1), "%s: the chapter map builds: %s" % [id, view.error])
 	await frames(5)
 	ELFog.reveal_for_console(view.state, 1, true)
 	await frames(2)
 	var world := view.world
-	var active := view.state.object(ACTIVE)
-	var collapse := view.state.object(COLLAPSE)
-	var closed := view.state.object(CLOSED)
-	check(int(active.y) == int(closed.y) and int(collapse.y) != int(closed.y), "the opening brought the collapsing portal in from the storage row")
-	check(_stands(world, collapse), "the collapsing portal is drawn on the cell the opening set it down on")
-	check(not world.object_models.has(ACTIVE), "a portal left in the storage row stays in its batch")
-	# The portal closes: the chapter swaps the two buildings' cells.
-	var at := Vector2i(int(collapse.x), int(collapse.y))
-	var away := Vector2i(int(closed.x), int(closed.y))
-	view.state._native([COLLAPSE], "ExTakeObject")
-	view.state._native([CLOSED], "ExTakeObject")
-	view.state._native([COLLAPSE, away.x, away.y], "ExPlaceObject")
-	view.state._native([CLOSED, at.x, at.y], "ExPlaceObject")
+	var shown := view.state.object(shown_id)
+	var next := view.state.object(next_id)
+	var stored := view.state.object(CLOSED if next_id != CLOSED else ACTIVE)
+	check(int(next.y) == int(stored.y) and int(shown.y) != int(next.y), "%s: the opening brought %s in from the storage row" % [id, shown.name])
+	check(_stands(world, shown), "%s: %s is drawn on the cell the opening set it down on" % [id, shown.name])
+	check(not world.object_models.has(int(stored.uid)), "%s: a portal left in the storage row stays in its batch" % id)
+	# The portal changes state: the chapter swaps the two buildings' cells.
+	var at := Vector2i(int(shown.x), int(shown.y))
+	var away := Vector2i(int(next.x), int(next.y))
+	view.state._native([shown_id], "ExTakeObject")
+	view.state._native([next_id], "ExTakeObject")
+	view.state._native([shown_id, away.x, away.y], "ExPlaceObject")
+	view.state._native([next_id, at.x, at.y], "ExPlaceObject")
 	await frames(3)
-	check(_stands(world, closed), "the closed portal is drawn where the collapsing one stood")
-	check(_stands(world, collapse), "the collapsing portal goes back to the storage row")
+	check(_stands(world, next), "%s: %s is drawn where %s stood" % [id, next.name, shown.name])
+	check(_stands(world, shown), "%s: %s goes back to the storage row" % [id, shown.name])
 	# Turning a batched building in place also needs its own figure.
 	var building := view.state.object(BUILDING)
 	view.state._native([BUILDING, (int(building.rotation) + 4) & 15], "ExSetRotateMirror")
 	await frames(2)
 	var model: ELModel = world.object_models.get(BUILDING)
 	var definition := world._art.resolve(building)
-	check(model != null and model.basis.is_equal_approx(ELAdventureScene._placed_basis(int(building.rotation), float(definition.scale))), "a batched building a script turns is drawn turned")
+	check(model != null and model.basis.is_equal_approx(ELAdventureScene._placed_basis(int(building.rotation), float(definition.scale))), "%s: a batched building a script turns is drawn turned" % id)
 	view.queue_free()
 	await frames(2)
-	_restore(ELSaveSlots.folder("el2"), saves)
-	_finish()
 
 ## The object has a visible figure of its own at its current cell.
 func _stands(world: ELAdventureScene, item: Dictionary) -> bool:
