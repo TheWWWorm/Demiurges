@@ -50,10 +50,6 @@ var outcome := ""
 ## First-game castles, campaign mode and chapter flags (ELFirstScenario).
 var scenario: Dictionary = {}
 var colorless_level := 0
-## Remake option "story_allies_tolerant" (#376; off by default, set by the
-## view each frame): heroes a mission script gives an allied computer player
-## are not drained by colourless land (ELColorless.spared_ally).
-var story_allies_tolerant := false
 ## Second game: artifacts ExCreateArtifact made this mission (CustomN name ->
 ## definition). A template outlives its copies, so a script may remove the
 ## new artifact and hand it out again later.

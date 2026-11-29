@@ -8010,8 +8010,6 @@ func _sound_page(page: VBoxContainer) -> void:
 		ELMoviePlayer.mode = index)
 	_settings_row(video, "Movies", "The games' intro and story movies.", movie_mode)
 
-const STORY_ALLIES_HELP := "Etherlords II campaigns: heroes that a chapter's story brings in for an allied computer player (such as the two heroes who come to Diamanda's aid in her last chapter) do not lose experience on pale, colourless land, as if they were immune to it. Off: as in the original, they lose it day by day like every other hero, and those two arrive at about level 3. Enemies and your own heroes are not affected."
-
 const EDGE_ROTATE_HELP := "Etherlords II adventure map: the mouse pointer at the left or right edge of the screen turns the camera, as in the original, and the top and bottom edges do nothing, so the camera keeps following your hero. Off: every screen edge moves the camera."
 
 ## The computer players, the map camera and the rules of the first game;
@@ -8069,12 +8067,6 @@ func _gameplay_page(page: VBoxContainer) -> void:
 	preview_toggle.button_pressed = bool(settings.values.get("remote_shop_preview", false))
 	preview_toggle.toggled.connect(func(enabled: bool): settings.values.remote_shop_preview = enabled)
 	_settings_row(first, "Look into shops from Remote Use", "First game: when Remote Use asks for its targets, a right click on a shop opens that shop's screen for the picked hero, to see its spells (or a portal's runes) and their prices before choosing; nothing can be bought there, and closing it goes back to the targets. Off: as in the original, the shops are only pictures.", preview_toggle)
-	var second := _settings_box(page, "Etherlords II")
-	var allies_toggle := CheckButton.new()
-	allies_toggle.name = "StoryAlliesTolerant"
-	allies_toggle.button_pressed = bool(settings.values.get("story_allies_tolerant", false))
-	allies_toggle.toggled.connect(func(enabled: bool): settings.values.story_allies_tolerant = enabled)
-	_settings_row(second, "Story allies keep their experience in pale lands", STORY_ALLIES_HELP, allies_toggle)
 	var sharing := _settings_box(page, "Sharing")
 	var discord_toggle := CheckButton.new()
 	discord_toggle.name = "DiscordActivity"
