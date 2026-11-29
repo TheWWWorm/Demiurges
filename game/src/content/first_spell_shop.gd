@@ -20,9 +20,8 @@ var unders: Array[String] = []
 var to_reserve: Array[Dictionary] = []
 var error := ""
 var finished := false
-## A look at the shop from the Remote Use prompt (#373, the
-## "remote_shop_preview" option): its stock and prices are shown, nothing
-## can be bought or changed.
+## A look at the shop from the Remote Use prompt (#373): its stock and
+## prices are shown, nothing can be bought or changed.
 var preview := false
 var _commander := -1
 var _before: Dictionary

@@ -2,9 +2,8 @@ extends SceneTree
 ## Player request #373 (first game, Remote Use): a look at a shop's spells
 ## from the Remote Use target prompt. The original's prompt has no right
 ## click (its handler only takes the list selections, OK, Cancel and
-## Escape), so this is the opt-in "remote_shop_preview" option:
-## - off (default): a right click on a shop in the prompt opens nothing;
-## - on: it opens that laboratory's screen (or a portal's) for the hero
+## Escape); the port adds one:
+## - a right click on a shop opens that laboratory's screen (or a portal's) for the hero
 ##   picked in the hero list, built by the same Remote Use trade (no capture,
 ##   wherever the hero is), with the shop's stock and prices, and nothing
 ##   can be bought there; Escape goes back to the prompt with its picks;
@@ -78,7 +77,6 @@ func _run() -> void:
 				row = scenario.duplicate()
 				row.campaign = "Good"
 	view.settings.values.show_tutorial = false
-	view.settings.values.remote_shop_preview = false
 	ELFirstTutorial.for_settings(view.settings).persist = false
 	await view._begin_campaign("el1", row, 1)
 	var map: ELAdventureView = view.campaign_view
@@ -116,12 +114,8 @@ func _run() -> void:
 	var resources_before: Dictionary = state.players[player].resources.duplicate()
 	var cards_before: Array = state.object(hero_id).cards.duplicate()
 	await shot("prompt")
-	# Default: the original prompt; a right click on a shop does nothing.
 	await right_click(spells, 1, shop_id)
-	check(map.first_shop == null and spells.prompt.visible, "option off: a right click on a shop opens nothing")
-	view.settings.values.remote_shop_preview = true
-	await right_click(spells, 1, shop_id)
-	check(map.first_shop != null, "option on: the right click opens the laboratory's screen")
+	check(map.first_shop != null, "a right click on a shop opens the laboratory's screen")
 	if map.first_shop != null:
 		var trade := map.first_shop.trade
 		check(trade.preview and trade.hero_id == hero_id and trade.shop_id == shop_id, "the screen is a preview for the picked hero")

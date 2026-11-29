@@ -3610,14 +3610,12 @@ func _hero_over_global_spells(id: int) -> void:
 	if global_spells == null or hero.is_empty() or not hero.get("alive", false) or int(hero.get("owner", -1)) != state.current_player: return
 	_open_hero_view([id], false, true)
 
-## #373, with the "remote_shop_preview" option: a right click on a shop in
-## the Remote Use prompt opens that shop's screen for the picked hero, as
-## the cast would (no capture, wherever the hero is), but as a preview that
-## buys nothing; closing it goes back to the prompt. The original's prompt
-## has no right click, so the option is off by default.
+## #373: a right click on a shop in the Remote Use prompt opens that shop's
+## screen for the picked hero, as the cast would (no capture, wherever the
+## hero is), but as a preview that buys nothing; closing it goes back to the
+## prompt.
 func _shop_over_global_spells(hero_id: int, shop_id: int) -> void:
 	if global_spells == null or first_shop != null or rune_shop != null or hero_screen != null: return
-	if settings == null or not bool(settings.values.get("remote_shop_preview", false)): return
 	var trade: RefCounted = director.strategy_shop_trade(state.current_player, hero_id, shop_id, true)
 	if trade == null: return
 	trade.preview = true

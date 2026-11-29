@@ -23,9 +23,7 @@ extends Control
 ## A right click on a hero's portrait in the prompt opens that hero's screen
 ## over this one (hero_requested), to see whom the spell would go to.
 ## A right click on a shop's picture asks for a look at that shop for the
-## picked hero (shop_requested; the adventure view opens it only with the
-## "remote_shop_preview" option, #373: the original's prompt has no right
-## click).
+## picked hero (shop_requested, #373).
 signal closed
 signal hero_requested(id: int)
 signal shop_requested(hero: int, shop: int)

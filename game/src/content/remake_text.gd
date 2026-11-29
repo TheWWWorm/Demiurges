@@ -787,7 +787,6 @@ const RU := {
 	"Opponent's spells as icons": "Заклинания противника значками",
 	"Etherlords II battle dome": "Купол боя из «Демиургов II»",
 	"Etherlords II shore objects": "Береговые объекты «Демиургов II»",
-	"Look into shops from Remote Use": "Просмотр лавок при дистанционном использовании",
 	"First game: when Remote Use asks for its targets, a right click on a shop opens that shop's screen for the picked hero, to see its spells (or a portal's runes) and their prices before choosing; nothing can be bought there, and closing it goes back to the targets. Off: as in the original, the shops are only pictures.": "Первая игра: когда «Дистанционное использование» просит указать цели, щелчок правой кнопкой по лавке открывает её экран для выбранного героя, чтобы посмотреть её заклинания (или руны портала) и их цены до выбора; купить там ничего нельзя, а при закрытии вы возвращаетесь к выбору целей. Выключено: как в оригинале, лавки — только картинки.",
 	"First game, random maps: the second game's quays beside the harbors, moored ships, wrecks and flotsam decorate the shores. Decoration only: the map and its routes are the same either way. Needs Etherlords II installed; applies from the next map loaded.": "Первая игра, случайные карты: причалы из второй игры у гаваней, корабли на якоре, обломки кораблей и плавающий мусор украшают берега. Только украшение: карта и её пути одни и те же в обоих случаях. Нужны установленные Демиурги II; действует со следующей загруженной карты.",
 	"Etherlords II card balance": "Баланс карт «Демиургов II»",
