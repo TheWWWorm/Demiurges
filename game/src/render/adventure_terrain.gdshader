@@ -35,7 +35,8 @@ const float WATER_PITCH = 34.0;
 // Fog (ELFog) as the original's mist pass draws it: per map corner a mist
 // opacity (unexplored 255, remembered 133, visible 0 of 255; a corner takes
 // its most fogged tile), moving toward the new value at 150/255 a second
-// (`fog_fade` is the change allowed since the masks last changed). The mist
+// (`fog_fade` is the change allowed since the masks last changed), spread
+// over each cell's two triangles (adventure_fog.gdshaderinc). The mist
 // texture (ELFogMist) repeats every 20 tiles and drifts along the rows.
 uniform bool fog_enabled = false;
 uniform sampler2D fog_from : filter_linear, repeat_disable;
@@ -45,6 +46,7 @@ uniform float fog_fade = 1.0;
 uniform sampler2D fog_mist : filter_linear, repeat_enable;
 uniform float fog_drift = 0.0;
 const float MIST_SCALE = 0.05;
+#include "res://src/render/adventure_fog.gdshaderinc"
 // Second-game colourless zones for the current level (ELAdventureTerrain.colorless_layer):
 // per cell a grey index (0 colour, 1 grey, n >= 2 weight tile n - 2) and quarter turns.
 uniform bool clrless_enabled = false;
@@ -261,9 +263,7 @@ void fragment() {
 		}
 	}
 	if (fog_enabled) {
-		vec2 corner = (cell + vec2(0.5)) / vec2(fog_size + ivec2(1));
-		float from = texture(fog_from, corner).r;
-		float alpha = from + clamp(texture(fog_to, corner).r - from, -fog_fade, fog_fade);
+		float alpha = fog_opacity(cell);
 		vec3 mist = texture(fog_mist, cell * MIST_SCALE + vec2(0.0, fog_drift)).rgb;
 		// Blended in display space, as the original's alpha blend.
 		vec3 shown = mix(OUTPUT_IS_SRGB ? ALBEDO : to_srgb(ALBEDO), mist, alpha);
