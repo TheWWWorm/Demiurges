@@ -25,6 +25,10 @@ var build_usec := 0
 var actors: Dictionary = {}
 var object_models: Dictionary = {}
 var _instances: Dictionary = {}
+## uid -> the placement (cell and facing) an object's batched instances were
+## baked with. A script that sets the object down elsewhere or turns it gets a
+## figure of its own instead (update_object).
+var _batched_at: Dictionary = {}
 var _object_keys: Dictionary = {}
 var _art: ELAdventureArt
 ## Fog of war (ELFog) as the local player sees it.
@@ -176,7 +180,7 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 		var casts := silhouette(map.profile.id, object, definition)
 		# Gates and forts need their own figures for their state-dependent poses.
 		var gate := _second_gate(object)
-		if definition.unit or prototype.clip_frames() > 1 or first_barrier(object) or gate or _movable_portal(object) or object.get("type") == "fort":
+		if definition.unit or prototype.clip_frames() > 1 or first_barrier(object) or gate or object.get("type") == "fort":
 			var model := ELModel.new()
 			add_child(model)
 			if not _build_model(model, definition):
@@ -201,6 +205,7 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 			else: _add_animated(model)
 			for part: MeshInstance3D in model.parts.values(): _shade(part, casts)
 		else:
+			_batched_at[uid] = transform
 			for name: String in prototype.parts:
 				var part: MeshInstance3D = prototype.parts[name]
 				if part.mesh == null or not part.visible: continue
@@ -883,7 +888,11 @@ func update_object(item: Dictionary, apply_facing := false) -> void:
 	if definition.is_empty() or definition.get("hidden", false): return
 	var key := _art_key(definition)
 	var unit: bool = item.type in ["hero", "monster", "corpse"]
-	var own_model := unit or _movable_portal(item) or gate
+	# A batched object a script sets down on another cell or turns (the
+	# second game's portals, brought in from where the map keeps them) has
+	# no instance at its new place: it gets a figure that follows it.
+	var moved: bool = _instances.has(uid) and _batched_at.has(uid) and not (_batched_at[uid] as Transform3D).is_equal_approx(Transform3D(_placed_basis(int(item.rotation), float(definition.scale)), _placement(item, definition.row)))
+	var own_model := unit or moved or gate
 	var replaceable: bool = own_model or item.type in ["rune_shop", "el1_spell_shop", "resource_mine", "mana_node", "fort"] or ELFirstScenario.is_castle(item)
 	# An object the map was built without (hidden then: a bridge segment a
 	# script took away, in a reloaded or rebuilt map) gets its own figure
@@ -935,11 +944,6 @@ func update_object(item: Dictionary, apply_facing := false) -> void:
 	for entry: Dictionary in _instances.get(uid, []):
 		_place_instance(entry, entry.transform if visible else Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	_sync_blob(uid, visible)
-
-## Scripts swap portals in from off the map. Give each a model whose
-## position follows the object instead of baking it into a static batch.
-func _movable_portal(item: Dictionary) -> bool:
-	return map.profile.id == "el2" and item.get("group") == "additional_buildings" and item.get("name") in ["Teleport", "TeleportReceiver"]
 
 ## A first-game runestone barrier (Runestone1/2), drawn as its own figure.
 func first_barrier(item: Dictionary) -> bool:
