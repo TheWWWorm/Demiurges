@@ -340,6 +340,14 @@ const AURA_EFFECTS := {
 	"WZSP": ["PosAttack"], "GRFG": ["PosAttack", "PosDefence"],
 	# Gas arrivals (the gases' per-creature callbacks).
 	"DRGS": ["NegAttack", "NegRune"], "DPGS": ["NegAttack", "NegRune"], "FRGS": ["NegDefence", "NegRune"],
+	# Army enchantments' per-creature callbacks (the stat cues of each
+	# creature under the enchantment's hero), and Fatal Disease's.
+	"STWO": ["PosAttack", "PosRune"], "ENWO": ["PosDefence", "PosRune"], "HAST": ["FirstStrike", "Trample", "PosRune"],
+	"VTLY": ["Regeneration", "PosRune"], "DOMN": ["PosAttack", "PosDefence", "PosRune"], "JYHD": ["PosAttack"],
+	"ASLT": ["PosAttack", "PosDefence", "Trample", "Berserk", "PosRune"], "IMML": ["PosAttack", "NegDefence", "NegRune", "PosRune"],
+	"BLKD": ["CantAttack", "PosDefence", "PosRune", "NegRune"], "CRBL": ["FirstStrike"],
+	"DMRD": ["PosAttack", "PosDefence", "PosRune"], "RDDF": ["PosDefence", "PosRune"], "ORPL": ["PosAttack", "PosDefence", "PosRune"],
+	"FTDS": ["GreenFatalDesease"],
 }
 const HERO_EFFECTS := ["GainLife", "LoseLife", "GainMana", "LoseMana", "Draw", "Discard"]
 ## A hero's damage turned aside: redirection to its creatures (from the hero to
