@@ -4998,7 +4998,7 @@ func _step_ending(delta: float) -> void:
 			# victory clip ends, whatever the fanfare: it plays on, never cut,
 			# past the battle's close.
 			if String(model.template).begins_with("he"):
-				var fanfare := "buttons/%svictory.wav" % String(duel.heroes[winner].get("faction", "Red"))
+				var fanfare := ELBattleAudio.victory_fanfare(profile, duel.heroes[winner])
 				ending.fanfare = battle_audio.play_detached(fanfare)
 				if float(ending.fanfare) > 0.0: ending.fanfare = minf(float(ending.fanfare), ELAudio.audible_length(ELAudio.sound(profile, fanfare)))
 			# The winner camera follows the player's own win only (both originals).

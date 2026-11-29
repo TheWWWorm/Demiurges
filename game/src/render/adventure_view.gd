@@ -170,6 +170,8 @@ var _encounter_loot: Array[Dictionary] = []
 var _reward_cues: Array[Dictionary] = []
 var _reward_wait := 0.0
 var _battle_level_hero := -1
+## The skill choices the hero shown in the level-up dialog had when it opened.
+var _skill_points_at_open := 0
 ## Second game: hero uid -> the msec time its change effect (shrine, beacon)
 ## ends; its building message waits for it (#159).
 var _change_effects: Dictionary = {}
@@ -3124,6 +3126,7 @@ func _open_skills(for_hero := -1, before_speech := false) -> void:
 	var hero := state.object(shown)
 	if hero.is_empty() or not hero.alive: return
 	ELHeroSkills.prepare(state.map.profile, hero)
+	_skill_points_at_open = int(hero.get("skill_points", 0))
 	paused = true
 	dragging = false
 	if world != null: world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -3256,7 +3259,12 @@ func _offer_global_spell() -> void:
 func _close_skills() -> void:
 	if skills == null: return
 	if skills.hero_id == _battle_level_hero:
-		_battle_level_hero = -1
+		# A battle that gave several levels keeps its dialogue waiting until
+		# every choice is made: the dialog closes after each one and opens
+		# again for the next (#360). Closing it without a choice lets the
+		# dialogue go on.
+		var left := int(state.object(_battle_level_hero).get("skill_points", 0))
+		if left <= 0 or left >= _skill_points_at_open: _battle_level_hero = -1
 		_reward_wait = REWARD_DIALOG_GAP
 	skills.get_parent().hide()
 	skills.get_parent().queue_free()

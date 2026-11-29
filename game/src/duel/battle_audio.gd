@@ -1720,6 +1720,28 @@ func _join_same_moment(path: String, spatial_gain: float, source: Variant) -> bo
 		ELAudio.set_pan(voice.bus, pan, edition)
 	return true
 
+## The victory fanfare of a battle hero. Both originals keep one fanfare per
+## race (Red, Green, Blue, Black) and pick it by the hero's colour, clamped
+## to that list. A White hero (Diamanda in her campaign) fights as the race
+## of her book, as the original works out a White hero's colour: the colour
+## of the first spell in the book that is not White. Only a book of White
+## spells alone (the White Lord) leaves the hero White, and the clamp then
+## gives the last fanfare, the Chaots'.
+static func victory_fanfare(data: ELProfile, hero: Dictionary) -> String:
+	const RACES: Array[String] = ["Red", "Green", "Blue", "Black"]
+	var colour := String(hero.get("faction", "Red"))
+	if colour == "White" and data != null:
+		var spells := data.table("CombatSpells")
+		for card: Variant in hero.get("deck", []):
+			var own := String(spells.get(str(card), {}).get("Color", ""))
+			if not own.is_empty() and own != "White":
+				colour = own
+				break
+	# Colours past Black clamp to it, unknown ones to the first (Red).
+	if colour == "White": colour = "Black"
+	if not RACES.has(colour): colour = "Red"
+	return "buttons/%svictory.wav" % colour
+
 ## A sound that outlives the battle screen, as the victory fanfare does: it
 ## plays to its end on its own player under the scene root, even once the
 ## battle has closed. Returns its length in seconds (0 when it cannot play).

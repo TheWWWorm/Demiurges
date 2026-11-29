@@ -14,8 +14,8 @@ extends ELHeroSkillsView
 ## original's frame (ELCombatTooltip) when the pointer rests on them or on a
 ## right click, as the inventory screen does.
 ## A click on an offer plays Buttons/Select4.wav; a miss plays nothing.
-## An offer dragged onto the skill rows is learned as with LUOk. LUOk learns the chosen offer and closes the dialog once no
-## choice is left. LUOk stays disabled while offers wait without a selection.
+## An offer dragged onto the skill rows is learned as with LUOk. LUOk learns the chosen offer and closes the dialog; a further
+## choice opens the dialog again. LUOk stays disabled while offers wait without a selection.
 ## The active specialisation is chosen on the inventory screen, as in
 ## the original, so this dialog carries no selector.
 
@@ -254,11 +254,9 @@ func _choose() -> void:
 		message.text = state.error
 		push_warning(state.error)
 		return
-	var hero := state.object(hero_id)
-	if int(hero.get("skill_points", 0)) > 0:
-		ELHeroSkills.prepare(state.map.profile, hero)
-		refresh()
-		return
+	# LUOk always closes the dialog, as in the original. A hero with another
+	# choice waiting gets it from a fresh level-up dialog, which opens with
+	# its own level-up sound (#360).
 	closed.emit()
 
 ## Enter presses LUOk when it is available.

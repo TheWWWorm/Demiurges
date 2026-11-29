@@ -222,7 +222,7 @@ func _ending(edition: String) -> void:
 		if seconds > 30.0: break
 	var wait := over_at - victory_at
 	var recording := 0.0
-	var stream: AudioStream = ELAudio.sound(view.profile, "buttons/%svictory.wav" % String(duel.heroes[caster].get("faction", "Red")))
+	var stream: AudioStream = ELAudio.sound(view.profile, ELBattleAudio.victory_fanfare(view.profile, duel.heroes[caster]))
 	if stream != null: recording = stream.get_length()
 	var fanfare_on := false
 	for node: Node in root.get_children():
