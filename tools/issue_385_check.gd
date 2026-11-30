@@ -3,7 +3,8 @@ extends SceneTree
 ## combat and regenerated walked back to its line. Both originals choose the
 ## walk home from the damage the figure still has, and a regeneration clears
 ## it, so the figure runs home; the playback counted the blow's damage only.
-## A figure still wounded keeps walking home.
+## A figure still wounded keeps walking home (first game: a third of its
+## toughness lost; second game: an attacker with any wound).
 ##
 ##   godot --headless --path game --script ../tools/issue_385_check.gd
 ##
@@ -32,6 +33,10 @@ func _run() -> void:
 		await _home_move(edition, ["Regen(1)"], 2, true, "a regenerated attacker runs home")
 		# Still wounded (four of five toughness lost): it walks home.
 		await _home_move(edition, [], 5, false, "a wounded attacker walks home")
+		# Lightly wounded (four of thirteen): the first game runs it home after
+		# its last blow (under a third of its toughness lost); the second game
+		# walks an attacker home with any wound.
+		await _home_move(edition, [], 13, edition == "el1", "a lightly wounded attacker %s home" % ("runs" if edition == "el1" else "walks"))
 		if edition == "el1":
 			# First game: a blocker that regenerated runs home as well.
 			await _home_move(edition, ["Regen(1)"], 2, true, "a regenerated blocker runs home", true)
