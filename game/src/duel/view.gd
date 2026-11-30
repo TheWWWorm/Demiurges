@@ -1128,7 +1128,7 @@ func _process(delta: float) -> void:
 				if helper_overlay():
 					if resting and not c.sick: parts.append("RESTING")
 				label.text = "  •  ".join(parts)
-				label.modulate = ACCENT if not _listed(c.get("enchantments", [])).is_empty() else INK
+				label.modulate = ACCENT if not _with_links(id, _listed(c.get("enchantments", []))).is_empty() else INK
 				# Pale aspect: the figure's opacity pulses 0.2-0.6 (1.8 s triangle wave).
 				# A creature killed in the plane stays pale until its death is shown;
 				# one the rules have sent there fades when that is shown.
@@ -1623,6 +1623,11 @@ func _target(id: int) -> void:
 		var effect: String = ELCatalog.rule(profile, card).get("effect", "")
 		if effect == "dispel":
 			var invalid := duel._target_error(card, id)
+			# A creature's water links are picked on it, though its caster's hero holds them.
+			if not invalid.is_empty() and duel.creatures.has(id):
+				for link: Dictionary in duel.water_links(id):
+					var holder := _enchantment_holder(id, int(link.id))
+					if holder != id and duel.valid_enchantment_targets(card, holder).has(int(link.id)): invalid = ""
 			if not invalid.is_empty(): _hint(invalid)
 			else:
 				selected_creature = id
@@ -2704,15 +2709,50 @@ func shown_creature(id: int) -> Dictionary:
 
 func _shown_enchantments(id: int) -> Array:
 	var worn: Array = duel.entity(id).get("enchantments", []) if profile.id != "el2" else (shown_hero(id) if id < 2 else shown_creature(id)).get("enchantments", [])
-	return _listed(worn)
+	return _with_links(id, _listed(worn))
 
 ## The enchantments of `worn` that the enchantment strip shows: not those
 ## that register no strip entry in the original games (ELCatalog.UNLISTED:
 ## Fury, the Pouch of Dust, Pale Ripple, the marks creatures leave...).
 ## They still count for the rules, a mass dispel included; only the strip,
 ## its counter and the tooltips leave them out (player reports #337, #357).
+## A water link is held by its caster's hero but drawn on the creature it
+## names (see _with_links), so a hero's list leaves it out.
 func _listed(worn: Array) -> Array:
-	return worn.filter(func(e: Dictionary) -> bool: return not ELCatalog.unlisted(profile, String(e.card)))
+	return worn.filter(func(e: Dictionary) -> bool: return not e.has("link") and not ELCatalog.unlisted(profile, String(e.card)))
+
+## `worn` (creature `id`'s listed enchantments) with the water links that name
+## it. Both originals keep a link in the caster's hero's list for the rules
+## (a disenchanting strike on that hero breaks it, a mass dispel shows its
+## removal there) but draw its icon on the linked creature, where a targeted
+## dispel picks it (player report #383). Links join in cast order.
+func _with_links(id: int, worn: Array) -> Array:
+	if id < 2: return worn
+	var result := worn
+	var copied := false
+	for side in 2:
+		var hero: Dictionary = duel.heroes[side] if profile.id != "el2" else shown_hero(side)
+		for e: Dictionary in hero.get("enchantments", []):
+			if not e.has("link") or int(e.link) != id: continue
+			if not copied:
+				result = worn.duplicate()
+				copied = true
+			var at := result.size()
+			for index in result.size():
+				if int(result[index].id) > int(e.id):
+					at = index
+					break
+			result.insert(at, e)
+	return result
+
+## The character holding enchantment `enchantment_id` for the rules when the
+## strip of `subject` shows it: a water link shown on its creature belongs to
+## the caster's hero.
+func _enchantment_holder(subject: int, enchantment_id: int) -> int:
+	if subject < 2: return subject
+	var holder := duel.find_enchantment(enchantment_id)
+	if holder in [0, 1] and int(duel._enchantment_by_id(holder, enchantment_id).get("link", -1)) == subject: return holder
+	return subject
 
 func _shown_resting(id: int, creature: Dictionary) -> bool:
 	var resting := bool(creature.get("resting", false))
@@ -9675,7 +9715,8 @@ func _removal_allowed(enchantment: Dictionary) -> bool:
 	var dispelling: bool = spell_effect == "dispel" or (spell_effect == "trade" and exchange_target >= 2) or ability_selection.get("target") == "enchantment"
 	# Weaving copies a caster's enchantment without removing it.
 	var copying: bool = ability_selection.get("key") == "weave" and not enchantment.get("fixed", false)
-	return _human_turn() and dispelling and (ability_selection.get("key") == "disenchant" or copying or duel.dispellable(selected_creature, enchantment)) and not (spell_effect == "trade" and selected_creature == exchange_target)
+	var holder := _enchantment_holder(selected_creature, int(enchantment.id))
+	return _human_turn() and dispelling and (ability_selection.get("key") == "disenchant" or copying or duel.dispellable(holder, enchantment)) and not (spell_effect == "trade" and holder == exchange_target)
 
 ## Enchantments whose own ability a creature uses from the strip.
 const ENCHANTMENT_ABILITIES := {"ENFL": "wake", "WNPZ": "unparalyze", "IMMB": "awaken"}
@@ -10093,6 +10134,8 @@ func _select_grave_creature(index: int) -> void:
 	_refresh()
 
 func _remove_selected_enchantment(target: int, enchantment_id: int) -> void:
+	# A water link picked on its creature is removed from the caster's hero.
+	target = _enchantment_holder(target, enchantment_id)
 	if selection >= 0 and ability_selection.is_empty():
 		var hand_index := selection
 		var effect: String = ELCatalog.rule(profile, duel.heroes[duel.active_side()].hand[hand_index]).get("effect", "")
