@@ -344,8 +344,11 @@ func _draw_sheet() -> void:
 	super._draw_sheet()
 	for piece: Dictionary in _type_pieces["Type2" if rune_price else "Type1"]: sheet.draw_texture_rect_region(piece.texture, piece.rect, piece.source)
 	if slot >= 0 and slot < mini(15, trade.cards.size()): sheet.draw_rect(book_rect(shop_book_order.find(slot)).grow(1), PICK, false, 2.0)
-	for index in range(shop_scroll * SHOP_COLUMNS, mini(trade.stock.size(), (shop_scroll + SHOP_ROWS) * SHOP_COLUMNS)):
+	for index in range(shop_scroll * SHOP_COLUMNS, (shop_scroll + SHOP_ROWS) * SHOP_COLUMNS):
 		var rect := shop_rect(index)
+		if index >= trade.stock.size():
+			ELFirstSpellCells.draw_empty(sheet, profile, rect)
+			continue
 		ELFirstSpellCells.draw_spell(sheet, profile, trade.stock[index], rect)
 		if index == pick: sheet.draw_rect(rect.grow(1), PICK, false, 2.0)
 	var font: Font = hud._bold

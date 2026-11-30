@@ -309,9 +309,12 @@ func _draw_sheet() -> void:
 	for piece: Dictionary in _type_pieces: sheet.draw_texture_rect_region(piece.texture, piece.rect, piece.source)
 	var font: Font = hud._bold
 	if book_pick >= 0: sheet.draw_rect(book_rect(book_pick).grow(1), PICK, false, 2.0)
-	for index in range(reserve_scroll * RESERVE_COLUMNS, mini(entries.size(), (reserve_scroll + RESERVE_ROWS) * RESERVE_COLUMNS)):
-		var entry := entries[index]
+	for index in range(reserve_scroll * RESERVE_COLUMNS, (reserve_scroll + RESERVE_ROWS) * RESERVE_COLUMNS):
 		var rect := reserve_rect(index)
+		if index >= entries.size():
+			ELFirstSpellCells.draw_empty(sheet, profile, rect)
+			continue
+		var entry := entries[index]
 		var allowed := ELSpellInventory.allows(profile, hero(), str(entry.card))
 		ELFirstSpellCells.draw_spell(sheet, profile, str(entry.card), rect, WHITE if allowed else Color(0.45, 0.45, 0.45))
 		if int(entry.uses) >= 0: _digits(rect, str(int(entry.uses)), font)

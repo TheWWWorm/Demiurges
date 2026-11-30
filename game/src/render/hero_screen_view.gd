@@ -476,16 +476,21 @@ func _draw_sheet() -> void:
 		var entries := ELHeroExchange.bar(hero)
 		for slot in SLOTS:
 			var index := scroll[side] + slot
-			if index >= entries.size(): break
 			var rect := slot_rect(side, slot)
+			if index >= entries.size():
+				ELFirstSpellCells.draw_empty(sheet, profile, rect)
+				continue
 			var dragged := not drag.is_empty() and int(drag.hero) == heroes[side] and int(drag.index) == index
 			var icon := icon_for(entries[index])
 			if icon != null: sheet.draw_texture_rect(icon, rect, false, Color(1, 1, 1, 0.35) if dragged else Color.WHITE)
 			if entries[index].kind == "artifact": _digits(rect, str(int(entries[index].item.charges)), font)
 		var cards := book_cards(side)
 		var uses := book_uses(side)
-		for index in mini(15, cards.size()):
+		for index in 15:
 			var rect := Rect2(Vector2(29 + 53 * (index % 5), 389 + 52 * (index / 5)) + at, ICON)
+			if index >= cards.size() or str(cards[index]).is_empty():
+				ELFirstSpellCells.draw_empty(sheet, profile, rect)
+				continue
 			ELFirstSpellCells.draw_spell(sheet, profile, str(cards[index]), rect)
 			if index < uses.size() and int(uses[index]) >= 0: _digits(rect, str(int(uses[index])), font)
 		# Skills: the icon in the box left of each name (the middle of the
@@ -503,8 +508,10 @@ func _draw_sheet() -> void:
 	if not exchange:
 		var spells := attached(heroes[0])
 		for slot in 3:
-			if gs_scroll + slot >= spells.size(): break
 			var rect := Rect2(362 + STEP * slot, 138, 50, 50)
+			if gs_scroll + slot >= spells.size():
+				ELFirstSpellCells.draw_empty(sheet, profile, rect)
+				continue
 			var icon := gs_icon(spells[gs_scroll + slot].code)
 			if icon != null: sheet.draw_texture_rect(icon, rect, false)
 			if gs_scroll + slot == gs_pick: sheet.draw_rect(rect.grow(1), Color("e8e0cc"), false, 2.0)

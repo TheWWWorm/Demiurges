@@ -5,6 +5,9 @@ class_name ELFirstSpellCells
 ## - A spell's rarity is marked in the icon's top-left corner by one to three
 ##   yellow dashes (Common, Rare, Unique; a Cantrip has none): a 15 x 7 cell
 ##   of TOOLTIP from (0, 100), one cell further right per rarity step.
+## - A place without a spell or item (the book, the hero's item bar and
+##   global spells, the stock lists) shows the knotted tile of HERO_PANEL_3
+##   (206, 60, 50 x 50).
 ## - A spell that is not yet on sale is shaded with SYMBOLS (0, 60, 4 x 4), a
 ##   white square of alpha 136, tinted black. The building screen shades a
 ##   laboratory's next tier once and the tier after it twice, so the last
@@ -12,6 +15,7 @@ class_name ELFirstSpellCells
 
 const MARK := Rect2(0, 100, 15, 7)
 const RARITIES := ["Cantrip", "Common", "Rare", "Unique"]
+const EMPTY := Rect2(206, 60, 50, 50)
 const SHADE := Rect2(0, 60, 4, 4)
 ## SYMBOLS' own alpha over the shade square, used when the sheet is missing.
 const SHADE_ALPHA := 136.0 / 255.0
@@ -48,6 +52,11 @@ static func draw_mark(canvas: CanvasItem, profile: ELProfile, card: String, rect
 	var source := mark_source(rarity(profile, card))
 	var marks := sheet(profile, "TOOLTIP")
 	if source.has_area() and marks != null: canvas.draw_texture_rect_region(marks, Rect2(rect.position, source.size), source, tint)
+
+## The knotted tile of a place without a spell or item.
+static func draw_empty(canvas: CanvasItem, profile: ELProfile, rect: Rect2) -> void:
+	var tiles := sheet(profile, "HERO_PANEL_3")
+	if tiles != null: canvas.draw_texture_rect_region(tiles, rect, EMPTY)
 
 ## `layers` passes of the shade over a cell.
 static func draw_shade(canvas: CanvasItem, profile: ELProfile, rect: Rect2, layers: int) -> void:

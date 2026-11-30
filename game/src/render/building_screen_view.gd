@@ -228,7 +228,10 @@ func draw_sheet() -> void:
 		sheet.draw_string(font, position + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0, 0.9))
 		sheet.draw_string(font, position, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, RED if int(entry.amount) > int(money.get(entry.kind, 0)) else Color.WHITE)
 	var list := spell_entries()
-	for index in mini(15, list.size()):
+	for index in (15 if spells else 0):
+		if index >= list.size():
+			ELFirstSpellCells.draw_empty(sheet, profile, spell_rect(index))
+			continue
 		ELFirstSpellCells.draw_spell(sheet, profile, str(list[index].code), spell_rect(index))
 		ELFirstSpellCells.draw_shade(sheet, profile, spell_rect(index), int(list[index].shade))
 

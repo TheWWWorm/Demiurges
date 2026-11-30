@@ -1,6 +1,8 @@
 extends SceneTree
 ## Player reports #387-#389 (first game spell grids): a laboratory's building
-## screen shades its next tier once and the tier after it twice. Set
+## screen shades its next tier once and the tier after it twice (#387), spell
+## icons carry one to three rarity dashes (#388), and empty places show the
+## knotted tile (#389). Set
 ## ISSUES_387_389_OUT to a folder to save captures of the screens (run
 ## windowed, 1024x768).
 ##
@@ -91,5 +93,19 @@ func _run() -> void:
 					if pixel.a > 0.5 and pixel.r > 0.7 and pixel.g > 0.6 and pixel.b < 0.4: yellow += 1
 			if yellow >= 6 * step: lit += 1
 	check(lit == 3, "the TOOLTIP sheet holds one, two and three yellow dashes there")
+	# #389: empty places show the knotted HERO_PANEL_3 tile, not a plain one.
+	var tiles := ELFirstSpellCells.sheet(profile, "HERO_PANEL_3")
+	var spread := 0.0
+	if tiles != null:
+		var image := tiles.get_image()
+		var low := 1.0
+		var high := 0.0
+		for y in range(60, 110):
+			for x in range(206, 256):
+				var value := image.get_pixel(x, y).get_luminance()
+				low = minf(low, value)
+				high = maxf(high, value)
+		spread = high - low
+	check(spread > 0.25, "the empty tile is patterned (brightness spread %.2f)" % spread)
 	print("ISSUES #387-#389: %d failure(s)" % fails)
 	quit(fails)
