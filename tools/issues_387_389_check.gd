@@ -1,0 +1,73 @@
+extends SceneTree
+## Player reports #387-#389 (first game spell grids): a laboratory's building
+## screen shades its next tier once and the tier after it twice. Set
+## ISSUES_387_389_OUT to a folder to save captures of the screens (run
+## windowed, 1024x768).
+##
+##   godot --path game --resolution 1024x768 --script ../tools/issues_387_389_check.gd
+var fails := 0
+func check(ok: bool, what: String) -> void:
+	print(("PASS: " if ok else "FAIL: ") + what)
+	if not ok: fails += 1
+func frames(count: int) -> void:
+	for i in count: await process_frame
+func _initialize() -> void:
+	_run.call_deferred()
+
+func capture(name: String) -> void:
+	var out := OS.get_environment("ISSUES_387_389_OUT")
+	if out.is_empty() or DisplayServer.get_name() == "headless": return
+	await frames(4)
+	root.get_texture().get_image().save_png(out + "/issues387-389-%s.png" % name)
+
+func _run() -> void:
+	var view: Node = load("res://scenes/duel.tscn").instantiate()
+	root.add_child(view)
+	current_scene = view
+	await frames(5)
+	var row := {}
+	var campaign := ELCampaign.new()
+	if campaign.load_campaign(view.profiles.el1, "Good"):
+		for scenario: Dictionary in campaign.scenarios:
+			if str(scenario.get("file_name", "")).to_lower() == "mission21":
+				row = scenario.duplicate()
+				row.campaign = "Good"
+	view.settings.values.show_tutorial = false
+	ELFirstTutorial.for_settings(view.settings).persist = false
+	await view._begin_campaign("el1", row, 1)
+	var map: ELAdventureView = view.campaign_view
+	await frames(30)
+	if map.tutorial_panel != null and map.tutorial_panel.visible: map.tutorial_panel.close()
+	var state := map.state
+	var profile := state.map.profile
+	# #387: a laboratory with spells in all three tiers, at its first level.
+	var lab := {}
+	for item: Dictionary in state.objects.values():
+		if not ELBuildingScreen.has_spells(item): continue
+		item.owner = state.current_player
+		var tiers := ELBuildingScreen.spell_tiers(state, item)
+		if not tiers[1].is_empty() and not tiers[2].is_empty() and tiers[0].size() + tiers[1].size() + tiers[2].size() < 15:
+			lab = item
+			break
+	check(not lab.is_empty(), "a laboratory sells spells in all three tiers")
+	if lab.is_empty():
+		quit(1)
+		return
+	lab.owner = state.current_player
+	check(is_equal_approx(ELFirstSpellCells.shaded(1), 119.0 / 255.0) and ELFirstSpellCells.shaded(2) < 0.25, "one shade pass keeps 47%% of the colour, two keep 22%% (%.3f, %.3f)" % [ELFirstSpellCells.shaded(1), ELFirstSpellCells.shaded(2)])
+	for level in 3:
+		lab.level = level
+		map.open_building_screen(int(lab.uid))
+		await frames(3)
+		var screen := map.building_screen
+		var tiers := ELBuildingScreen.spell_tiers(state, lab)
+		var expected: Array = []
+		for tier in 3:
+			for code: String in tiers[tier]: expected.append(clampi(tier - level, 0, 2))
+		var shades: Array = screen.spell_entries().map(func(entry: Dictionary) -> int: return int(entry.shade))
+		check(shades == expected, "level %d: shade passes per spell follow the tiers above the level %s" % [level + 1, str(shades)])
+		await capture("building-level%d" % (level + 1))
+		map._close_building_screen()
+		await frames(2)
+	print("ISSUES #387-#389: %d failure(s)" % fails)
+	quit(fails)

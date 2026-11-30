@@ -194,13 +194,15 @@ func _upgrade_confirmed(reason: String) -> void:
 	if reason.is_empty(): upgraded.emit(building_id)
 	refresh()
 
-## Spells of the laboratory's three tiers; tiers above the level are dimmed.
+## Spells of the laboratory's three tiers. Tiers above the level are shaded
+## once per level still missing (the next tier once, the one after twice).
 func spell_entries() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not spells: return result
 	var tiers := ELBuildingScreen.spell_tiers(state, building())
+	var level := ELBuildingScreen.level(building())
 	for tier in tiers.size():
-		for code: String in tiers[tier]: result.append({"code": code, "open": tier <= ELBuildingScreen.level(building())})
+		for code: String in tiers[tier]: result.append({"code": code, "open": tier <= level, "shade": clampi(tier - level, 0, 2)})
 	return result
 
 func spell_rect(index: int) -> Rect2:
@@ -228,7 +230,8 @@ func draw_sheet() -> void:
 	var list := spell_entries()
 	for index in mini(15, list.size()):
 		var icon := profile.card_icon(str(list[index].code))
-		if icon != null: sheet.draw_texture_rect(icon, spell_rect(index), false, Color.WHITE if list[index].open else Color(0.45, 0.45, 0.45))
+		if icon != null: sheet.draw_texture_rect(icon, spell_rect(index), false)
+		ELFirstSpellCells.draw_shade(sheet, profile, spell_rect(index), int(list[index].shade))
 
 func tooltip_at(point: Vector2) -> String:
 	var entries := costs()
