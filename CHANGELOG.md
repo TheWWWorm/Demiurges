@@ -2,6 +2,23 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.30.8
+
+### Added
+
+- **Quick battle start (Etherlords I):** a new option, "No battle start zoom and dimming", opens a battle as soon as Begin is pressed, without the camera closing in, the map darkening before the battle or brightening after it. Off at first.
+
+### Fixed
+
+- **Battle dome (Etherlords I):** the borrowed Etherlords II dome no longer stays on the map after a battle (#386).
+- **Regeneration:** a creature that regenerates from a lethal blow runs back to its line instead of walking, as in both originals (#385).
+- **Water Link:** the enchantment shows on the creature it links, as in both originals, and can be picked there for a dispel; it still belongs to its caster, so a disenchanting blow to that hero or a mass dispel removes it (#383).
+- **Pale enchanters (Etherlords II):** the Spelleater, Spellweaver and Spellshifter draw their green trail first; the enchantment leaves, the card is copied and the ether comes only when the trail reaches them, as in the original. Mystic manifestation waits for its trail the same way (#384).
+- **Laboratories (Etherlords I):** spells of later shop levels are shaded once for each missing level, so the next level's spells stay visible and the last level's are darker, as in the original (#387).
+- **Spell rarity marks (Etherlords I):** spell icons show the original's dashes for common, rare and unique spells in shops, the hero's book and its reserve (#388).
+- **Empty slots (Etherlords I):** empty spell, item and global spell places show the original's knotted pattern (#389).
+- **Campaign books (Etherlords I):** every hero has its colour's basic spells under its book, also heroes the campaign gives a book of their own, so a stored spell leaves a basic spell in its slot and a spent one draws it in battle.
+
 ## 0.30.7
 
 ### Fixed
