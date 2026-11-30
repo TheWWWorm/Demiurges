@@ -986,6 +986,8 @@ func _open_first_battle() -> void:
 	for button: BaseButton in [hud.begin_button, hud.accept_button, hud.cancel_button]:
 		if button != null: button.mouse_filter = Control.MOUSE_FILTER_STOP
 	hud.hide_precombat()
+	# The borrowed dome ends with the panel, as the battle opens (#386).
+	_finish_battle_dome()
 	# The limits are back and the speed eases out behind the battle: the
 	# rest of its drift (twice the last speed) lands at once, within them.
 	_battle_zoom_goal = 0.0

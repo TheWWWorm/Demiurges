@@ -70,11 +70,18 @@ func _run() -> void:
 		var shade: ColorRect = map.get("world_dim")
 		zoom_at_open.append(map.zoom)
 		black_at_open.append(shade.color.a if shade != null else -1.0))
+	# #386: with the second game installed and its dome borrowed, the dome
+	# rises with the panel and ends as the battle opens.
+	var dome_profile := ELProfile.new()
+	if paths.has("el2") and dome_profile.mount("el2", str(paths.el2)): map.dome_source = dome_profile
 	map.director.free_movement = false
 	map.director._begin_encounter(hero, monster)
 	await _wait(3)
 	var hud: ELAdventureHud = map.hud
 	check(hud.precombat.visible and hud.begin_button.visible, "the original panel offers the battle")
+	var dome := map.dome_source != null
+	if dome: check(map.effects.effects.has(ELAdventureView.BATTLE_DOME), "the borrowed dome rises with the panel")
+	else: print("SKIP: no second-game files, the borrowed dome is not checked")
 	check(map.get("world_dim") == null, "the map is at full brightness while the panel waits")
 	var middle := (ELAdventureScene.world_position(hero.x, hero.y) + ELAdventureScene.world_position(monster.x, monster.y)) * 0.5
 	if not capture.is_empty():
@@ -121,6 +128,7 @@ func _run() -> void:
 	var closed := zoom_before - (float(zoom_at_open[0]) if not zoom_at_open.is_empty() else zoom_before)
 	check(absf(closed - (_drift(0.96) + 2.0 * _speed(0.96))) < 1.2, "by then the camera is about %.1f closer (%.2f)" % [_drift(0.96) + 2.0 * _speed(0.96), closed])
 	check(not hud.precombat.visible and hud.begin_button.mouse_filter == Control.MOUSE_FILTER_STOP, "the panel closes and its button takes clicks again")
+	if dome: check(not map.effects.effects.has(ELAdventureView.BATTLE_DOME), "the borrowed dome ends as the battle opens (#386)")
 	await _until(started + 2000)
 	check(map.get("world_dim") == null and not is_instance_valid(dim), "the map's brightness comes back behind the battle")
 	check(not zoom_at_open.is_empty() and absf(float(map.zoom) - float(zoom_at_open[0])) < 0.01 and map.zoom >= map.zoom_limits.x and map.zoom <= map.zoom_limits.y,
