@@ -69,5 +69,27 @@ func _run() -> void:
 		await capture("building-level%d" % (level + 1))
 		map._close_building_screen()
 		await frames(2)
+	# #388: the rarity dashes in the icon's top-left corner.
+	var by_rarity := {}
+	for code: String in profile.table("CombatSpells"):
+		var rarity := str(profile.table("CombatSpells")[code].get("Rarity", ""))
+		if not by_rarity.has(rarity): by_rarity[rarity] = code
+	var sources: Array = []
+	for rarity: String in ELFirstSpellCells.RARITIES:
+		sources.append(ELFirstSpellCells.mark_source(ELFirstSpellCells.rarity(profile, str(by_rarity.get(rarity, "")))))
+	check(sources == [Rect2(), Rect2(0, 100, 15, 7), Rect2(15, 100, 15, 7), Rect2(30, 100, 15, 7)], "Cantrip, Common, Rare and Unique show none, one, two and three dashes %s" % str(sources))
+	var marks := ELFirstSpellCells.sheet(profile, "TOOLTIP")
+	var lit := 0
+	if marks != null:
+		var image := marks.get_image()
+		for step in range(1, 4):
+			var source := ELFirstSpellCells.mark_source(step)
+			var yellow := 0
+			for y in range(int(source.position.y), int(source.end.y)):
+				for x in range(int(source.position.x), int(source.end.x)):
+					var pixel := image.get_pixel(x, y)
+					if pixel.a > 0.5 and pixel.r > 0.7 and pixel.g > 0.6 and pixel.b < 0.4: yellow += 1
+			if yellow >= 6 * step: lit += 1
+	check(lit == 3, "the TOOLTIP sheet holds one, two and three yellow dashes there")
 	print("ISSUES #387-#389: %d failure(s)" % fails)
 	quit(fails)

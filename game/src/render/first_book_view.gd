@@ -313,7 +313,7 @@ func _draw_sheet() -> void:
 		var entry := entries[index]
 		var rect := reserve_rect(index)
 		var allowed := ELSpellInventory.allows(profile, hero(), str(entry.card))
-		sheet.draw_texture_rect(profile.card_icon(str(entry.card)), rect, false, WHITE if allowed else Color(0.45, 0.45, 0.45))
+		ELFirstSpellCells.draw_spell(sheet, profile, str(entry.card), rect, WHITE if allowed else Color(0.45, 0.45, 0.45))
 		if int(entry.uses) >= 0: _digits(rect, str(int(entry.uses)), font)
 		if int(entry.count) > 1:
 			var text := "×%d" % int(entry.count)

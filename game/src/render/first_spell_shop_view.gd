@@ -346,7 +346,7 @@ func _draw_sheet() -> void:
 	if slot >= 0 and slot < mini(15, trade.cards.size()): sheet.draw_rect(book_rect(shop_book_order.find(slot)).grow(1), PICK, false, 2.0)
 	for index in range(shop_scroll * SHOP_COLUMNS, mini(trade.stock.size(), (shop_scroll + SHOP_ROWS) * SHOP_COLUMNS)):
 		var rect := shop_rect(index)
-		sheet.draw_texture_rect(profile.card_icon(trade.stock[index]), rect, false)
+		ELFirstSpellCells.draw_spell(sheet, profile, trade.stock[index], rect)
 		if index == pick: sheet.draw_rect(rect.grow(1), PICK, false, 2.0)
 	var font: Font = hud._bold
 	var kinds := ELResources.types("el1")

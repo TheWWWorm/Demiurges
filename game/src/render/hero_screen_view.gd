@@ -486,7 +486,7 @@ func _draw_sheet() -> void:
 		var uses := book_uses(side)
 		for index in mini(15, cards.size()):
 			var rect := Rect2(Vector2(29 + 53 * (index % 5), 389 + 52 * (index / 5)) + at, ICON)
-			sheet.draw_texture_rect(profile.card_icon(str(cards[index])), rect, false)
+			ELFirstSpellCells.draw_spell(sheet, profile, str(cards[index]), rect)
 			if index < uses.size() and int(uses[index]) >= 0: _digits(rect, str(int(uses[index])), font)
 		# Skills: the icon in the box left of each name (the middle of the
 		# 50 px icon, cut to the box's shape), the rank as one to three stars.

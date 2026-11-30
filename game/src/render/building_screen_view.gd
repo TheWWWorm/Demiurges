@@ -229,8 +229,7 @@ func draw_sheet() -> void:
 		sheet.draw_string(font, position, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, RED if int(entry.amount) > int(money.get(entry.kind, 0)) else Color.WHITE)
 	var list := spell_entries()
 	for index in mini(15, list.size()):
-		var icon := profile.card_icon(str(list[index].code))
-		if icon != null: sheet.draw_texture_rect(icon, spell_rect(index), false)
+		ELFirstSpellCells.draw_spell(sheet, profile, str(list[index].code), spell_rect(index))
 		ELFirstSpellCells.draw_shade(sheet, profile, spell_rect(index), int(list[index].shade))
 
 func tooltip_at(point: Vector2) -> String:
