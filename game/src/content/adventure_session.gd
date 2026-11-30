@@ -228,6 +228,8 @@ func start(source: ELAdventureMap, level := 0, seed_number := 212, scenario_scri
 				ELHeroProgression.initialize(map.profile, object, growth)
 				if map.profile.id == "el1": ELRunes.initialize(map.profile, object)
 			if map.profile.id == "el1" and not object.has("rune_uses"): ELRunes.initialize(map.profile, object)
+			# Every hero's book lies over its colour's basic spells.
+			if map.profile.id == "el1": ELRunes.give_basic_under(map.profile, object)
 			if map.profile.id == "el1": ELStrategy.initialize(map.profile, object)
 			if map.profile.id == "el2": ELAdventureClock.initialize(object)
 			if placed.owner == current_player and main_hero < 0: main_hero = id
@@ -397,7 +399,9 @@ func create_hero(owner: int, template: String, x: int, y: int, visible := true) 
 		var card: String = spell.attrs.get("code", "")
 		item.cards.append(card)
 		runes.append(int(spell.attrs.get("components", 0)))
-	if map.profile.id == "el1": ELRunes.initialize(map.profile, item, runes)
+	if map.profile.id == "el1":
+		ELRunes.initialize(map.profile, item, runes)
+		ELRunes.give_basic_under(map.profile, item)
 	for skill: Dictionary in ELXml.children(ELXml.child(mob, "skills"), "skill"):
 		item.skills[str(skill.attrs.get("type", ""))] = int(skill.attrs.get("level", 0))
 	ELHeroProgression.initialize(map.profile, item)

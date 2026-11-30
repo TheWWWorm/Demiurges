@@ -359,7 +359,6 @@ static func activate(state: ELAdventureSession, hero: Dictionary, item: Dictiona
 			values.append(amount)
 		"Prison":
 			var freed := spawn_hero(state, prisoner(item), int(hero.owner), int(item.x), int(item.y))
-			if profile.id == "el1": ELRunes.give_basic_under(profile, state.object(freed))
 			values.append(str(state.object(freed).get("title", prisoner(item))))
 			result.freed = freed
 		"AltarOfWar":
@@ -471,6 +470,9 @@ static func apply_template(profile: ELProfile, actor: Dictionary, name: String) 
 	actor.skills = ELHeroSkills.from_template(profile, template)
 	ELHeroProgression.initialize(profile, actor, growth)
 	ELRunes.initialize(profile, actor)
+	# The new book lies over the colour's basic spells (ELRunes.give_basic_under).
+	actor.erase("basic_under")
+	ELRunes.give_basic_under(profile, actor)
 	ELStrategy.initialize(profile, actor)
 
 ## A freed prisoner joins the visitor's player on the cage's tile.

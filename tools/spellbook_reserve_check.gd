@@ -20,7 +20,10 @@ extends SceneTree
 ##   slot; storing a spell gives the slot to the basic spell, and a spell with
 ##   no runes left keeps its slot and draws the basic spell in battle (#289);
 ##   a save and load keep them, and a save made before they were given
-##   gets them once.
+##   gets them once;
+## - every hero a campaign chapter gives a book of its own (Odring, Ciara
+##   with no cantrip, Helvirg with three) has its colour's basic spells under
+##   it, kept by a save and load and given once to a save made before.
 ##
 ##   godot --headless --path game --script ../tools/spellbook_reserve_check.gd
 ##
@@ -59,6 +62,7 @@ func _run() -> void:
 	await _saves(profile)
 	_starting_rune_spells(profile)
 	await _prisoner(profile)
+	await _campaign_books(profile)
 	print("SPELLBOOK RESERVE CHECK: %d failure(s)" % failures.size())
 	host.queue_free()
 	for state: ELAdventureSession in sessions: state.close()
@@ -350,6 +354,79 @@ func _prisoner(profile: ELProfile) -> void:
 	loaded = _reload(session, true)
 	again = loaded.get("state", ELAdventureSession.new()).object(int(freed.uid)) if not loaded.is_empty() else {}
 	check(not again.is_empty() and again.cards == book and ELRunes.under(again) == basics_given, "prisoner: a save from before gets the basic spells under his book once loaded")
+	session.hud.queue_free()
+	await frames(2)
+
+## Every hero of every campaign chapter starts with its colour's basic
+## spells under the book the campaign gives it (Odring and Ciara with none
+## of their own, Helvirg with three); a save and load keep them, and a save
+## made before they were given gets them once.
+func _campaign_books(profile: ELProfile) -> void:
+	var bare := []
+	var checked := 0
+	var plain := {}
+	var mixed := {}
+	var ids := ELCampaign.available(profile)
+	for campaign_index in ids.size():
+		var campaign := ELCampaign.new()
+		if not campaign.load_campaign(profile, ids[campaign_index]): continue
+		for mission in campaign.scenarios.size():
+			var map := ELAdventureMap.new()
+			if not map.load_map(profile, str(campaign.scenarios[mission].file_name)): continue
+			var state := ELAdventureSession.new()
+			if not state.start(map, 1, 212, "", 1, false): continue
+			for hero: Dictionary in state.objects.values():
+				if hero.get("type") != "hero": continue
+				var basic := ELRunes.basic_book(profile, ELFirstSpellShop.hero_color(profile, hero))
+				if basic.is_empty(): continue
+				checked += 1
+				var under := ELRunes.under(hero)
+				for slot in hero.cards.size():
+					if not ELRunes.unlimited(profile, hero, str(hero.cards[slot])) and not basic.has(under[slot]): bare.append("%s %d %s slot %d" % [ids[campaign_index], mission, hero.name, slot])
+				var own: int = hero.cards.filter(func(code: String) -> bool: return ELRunes.unlimited(profile, hero, code)).size()
+				if int(hero.owner) == state.current_player and hero.cards.size() == basic.size():
+					var found := {"campaign": campaign_index, "mission": mission, "name": hero.name, "cards": hero.cards.duplicate(), "under": under, "basic": basic}
+					if own == 0 and plain.is_empty(): plain = found
+					elif own > 0 and own < basic.size() and mixed.is_empty(): mixed = found
+			state.close()
+	check(checked > 0 and bare.is_empty(), "campaign books: every hero of every chapter (%d) has a basic spell under each spell of its book (%s)" % [checked, ", ".join(PackedStringArray(bare.slice(0, 5)))])
+	check(not plain.is_empty() and plain.under == plain.basic, "campaign books: %s, whose chapter book holds no cantrip, has the %d basic spells under it slot by slot" % [plain.get("name", "a hero"), plain.get("basic", []).size()])
+	if not mixed.is_empty():
+		var all: Array = mixed.cards.filter(func(code: String) -> bool: return mixed.basic.has(code)) + mixed.under.filter(func(code: String) -> bool: return not code.is_empty())
+		all.sort()
+		var basic: Array = mixed.basic.duplicate()
+		basic.sort()
+		check(all == basic, "campaign books: %s's own cantrips and the ones under its spells are its colour's basic book" % mixed.name)
+	else: check(false, "campaign books: a chapter gives the player a book of cantrips and rune spells")
+	if plain.is_empty(): return
+	var session := _session(profile, int(plain.campaign), int(plain.mission))
+	if session.is_empty(): return
+	var state: ELAdventureSession = session.state
+	var hero := {}
+	for item: Dictionary in state.objects.values():
+		if item.get("type") == "hero" and item.get("name") == plain.name: hero = item
+	check(hero.cards == plain.cards and ELRunes.under(hero) == plain.basic, "campaign books: %s's book is the chapter's own, with the basic spells under it" % plain.name)
+	var view := ELFirstBookView.new()
+	host.add_child(view)
+	view.build_book(session.director, session.hud, int(hero.uid))
+	await frames(3)
+	var name := profile.text(str(profile.table("CombatSpells")[plain.basic[0]].Name))
+	check(view.tooltip_at(view.book_rect(0).get_center()).contains(name), "campaign books: the book screen names the basic spell under a slot (%s)" % name)
+	view.queue_free()
+	check(ELSpellInventory.unequip(profile, hero, 1).is_empty() and hero.cards.size() == plain.cards.size() and hero.cards[1] == plain.basic[1] and int(hero.rune_uses[1]) == -1, "campaign books: storing a spell gives its slot to the basic spell")
+	var loaded := _reload(session, true)
+	var again: Dictionary = loaded.get("state", ELAdventureSession.new()).object(int(hero.uid)) if not loaded.is_empty() else {}
+	check(not again.is_empty() and again.cards == hero.cards and ELRunes.under(again) == ELRunes.under(hero), "campaign books: a save and load keep the basic spells under the book")
+	# A save made before every hero was given them.
+	hero.cards = plain.cards.duplicate()
+	hero.rune_uses = hero.cards.map(func(code: String) -> int: return 3)
+	hero.rune_stock = {}
+	hero.spell_stock = {}
+	hero.erase("rune_under")
+	hero.erase("basic_under")
+	loaded = _reload(session, true)
+	again = loaded.get("state", ELAdventureSession.new()).object(int(hero.uid)) if not loaded.is_empty() else {}
+	check(not again.is_empty() and again.cards == plain.cards and ELRunes.under(again) == plain.basic, "campaign books: a save from before gets the basic spells under the book once loaded")
 	session.hud.queue_free()
 	await frames(2)
 

@@ -342,7 +342,12 @@ func tooltip_at(point: Vector2) -> String:
 	var book := book_at(point)
 	if book >= 0:
 		var uses := int(book_uses(0)[book]) if book < book_uses(0).size() else -1
-		return _spell_tip(str(book_cards(0)[book]), uses) + "\n\n" + _t("Right click: move to the reserve.")
+		var tip := _spell_tip(str(book_cards(0)[book]), uses)
+		# The basic spell waiting under the slot (ELRunes.under), as on the hero screen.
+		var under := ELRunes.under(hero())
+		if book < under.size() and not under[book].is_empty():
+			tip += "\n" + _t("Under it: %s (drawn in its place in battle once its runes are spent; returns to the slot when it is stored).") % profile.text(str(profile.table("CombatSpells").get(under[book], {}).get("Name", under[book])))
+		return tip + "\n\n" + _t("Right click: move to the reserve.")
 	var index := reserve_at(point)
 	if index >= 0:
 		var entry := entries[index]

@@ -134,23 +134,45 @@ static func basic_book(profile: ELProfile, colour: String) -> Array[String]:
 		result.append(card)
 	return result
 
-## A hero freed from a prison begins with a book of the chapter's spells and
-## no cantrip of its own (Thaereid, Mauleen). Its colour's basic spells go
-## under that book, slot by slot, so a stored spell leaves the slot to a
+## Every hero's book lies over its colour's basic spells. A hero the campaign
+## gives a book of its own, with few cantrips or none (Odring, Ciara, Luciana,
+## a freed prisoner such as Thaereid), gets the basic spells its book does not
+## already hold under its other spells, so a stored spell leaves the slot to a
 ## basic spell and a spent one draws it in battle, as for any hero (#167).
-## The book itself is unchanged.
+## A slot takes the basic spell of its own place first, then one of the
+## spell's class, then any left; when the book already holds them all, the
+## basic spell of its place. The book itself is unchanged.
 static func give_basic_under(profile: ELProfile, hero: Dictionary) -> void:
 	# Once: a later load does not give them again.
-	if hero.get("basic_under", false): return
+	if hero.get("basic_under", false) or hero.get("type", "hero") != "hero": return
 	hero.basic_under = true
 	var cards: Array = hero.get("cards", [])
-	if cards.any(func(card: String) -> bool: return unlimited(profile, hero, card)): return
-	var colour := str(profile.table("HeroTemplates").get(hero.get("name", ""), {}).get("Color", ""))
-	var basic := basic_book(profile, colour)
+	var basic := basic_book(profile, ELFirstSpellShop.hero_color(profile, hero))
 	if basic.is_empty(): return
 	var codes := under(hero)
-	for slot in mini(codes.size(), basic.size()):
-		if codes[slot].is_empty(): codes[slot] = basic[slot]
+	var missing := {}
+	for card: String in basic: missing[card] = int(missing.get(card, 0)) + 1
+	for card: Variant in cards + codes:
+		if int(missing.get(card, 0)) > 0: missing[card] = int(missing[card]) - 1
+	var open: Array[int] = []
+	for slot in cards.size():
+		if codes[slot].is_empty() and not unlimited(profile, hero, str(cards[slot])): open.append(slot)
+	var spells := profile.table("CombatSpells")
+	for step in 4:
+		for slot: int in open.duplicate():
+			var choice := ""
+			if step == 0:
+				if int(missing.get(basic[slot % basic.size()], 0)) > 0: choice = basic[slot % basic.size()]
+			elif step == 3: choice = basic[slot % basic.size()]
+			else:
+				for card: String in basic:
+					if int(missing.get(card, 0)) > 0 and (step == 2 or spells.get(card, {}).get("Class") == spells.get(str(cards[slot]), {}).get("Class")):
+						choice = card
+						break
+			if choice.is_empty(): continue
+			codes[slot] = choice
+			if missing.has(choice): missing[choice] = maxi(0, int(missing[choice]) - 1)
+			open.erase(slot)
 	set_under(hero, codes)
 
 static func valid_count(profile: ELProfile, hero: Dictionary, card: String, value: Variant) -> bool:
