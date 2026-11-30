@@ -29,7 +29,8 @@ extends Node
 ## clip's recorded speed (2.0 without one), the clip at its native 30 fps; the
 ## second game scales both by the model. Returning wounded figures walk (first
 ## game: a third of their toughness lost; second game: attackers with any
-## wound, blockers never). HideMotion (CombatFastMode) runs every move at 20
+## wound, blockers never); the wounds are the damage it still has, so a
+## figure that regenerated runs. HideMotion (CombatFastMode) runs every move at 20
 ## units/s. The hero's contact radius is unconfirmed and uses a creature's
 ## usual range.
 ##
@@ -75,8 +76,8 @@ var _trails: Dictionary[int, MovementTrail] = {}
 var _blows: Array[Dictionary] = []
 var _after: Array[Dictionary] = []
 var _next_blow := 0
-## Damage each figure has taken in the blows shown so far (the rules clear
-## combat damage before the playback ends).
+## Damage each figure has taken in the blows shown so far, less any it
+## regenerated (the rules clear combat damage before the playback ends).
 var _wounds := {}
 ## An attacker keeps the stance it had when combat began until it gets home.
 var _attacker_rest := {}
@@ -387,6 +388,8 @@ func abort() -> void:
 
 func _dispatch(data: Dictionary) -> void:
 	if data.kind == "damage": _wounds[int(data.target)] = int(_wounds.get(int(data.target), 0)) + int(data.amount)
+	# A regeneration clears the figure's damage: it runs home unhurt (#385).
+	if data.kind == "regenerate": _wounds.erase(int(data.target))
 	if data.kind == "attack_resolved": _resolved_rest[int(data.id)] = {"serial": int(data.shown.serial), "resting": bool(data.resting)}
 	_dispatching = true
 	view._event(data)
