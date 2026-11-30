@@ -942,6 +942,9 @@ var world_dim: ColorRect
 var _battle_start: Array = []
 var _battle_zoom_speed := 0.0
 var _battle_zoom_goal := 0.0
+## The "first_battle_start_still" preference (off at first): Begin opens the
+## battle at once, with no count, camera move-in or dimming.
+var battle_start_still := false
 
 ## Starts the battle shown in the pre-battle panel.
 func begin_encounter() -> void:
@@ -949,7 +952,9 @@ func begin_encounter() -> void:
 	var pair := pending_encounter
 	pending_encounter = []
 	if hud != null and hud.precombat.visible:
-		_start_first_battle(pair)
+		_battle_start = pair
+		if battle_start_still: _open_first_battle()
+		else: _start_first_battle(pair)
 		return
 	if hud != null: hud.hide_precombat()
 	_close_second_precombat()

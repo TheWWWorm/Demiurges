@@ -8052,6 +8052,13 @@ func _gameplay_page(page: VBoxContainer) -> void:
 	dome_toggle.disabled = not profiles.has("el2")
 	dome_toggle.toggled.connect(func(enabled: bool): settings.values.first_battle_dome = enabled)
 	_settings_row(first, "Etherlords II battle dome", "First game: when a battle is about to start on the map, the second game's ether dome rises over both sides, with its sound. Needs Etherlords II installed; applies from the next map loaded.", dome_toggle)
+	var still_toggle := CheckButton.new()
+	still_toggle.name = "FirstBattleStartStill"
+	still_toggle.button_pressed = bool(settings.values.get("first_battle_start_still", false))
+	still_toggle.toggled.connect(func(enabled: bool):
+		settings.values.first_battle_start_still = enabled
+		if campaign_view != null and is_instance_valid(campaign_view): campaign_view.battle_start_still = enabled)
+	_settings_row(first, "No battle start zoom and dimming", BATTLE_START_STILL_HELP, still_toggle)
 	var shore_toggle := CheckButton.new()
 	shore_toggle.name = "FirstShoreObjects"
 	shore_toggle.button_pressed = bool(settings.values.get("first_shore_objects", true))
@@ -8925,6 +8932,7 @@ func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, res
 	if edition == "el1" and profiles.has("el2") and bool(settings.values.get("first_shore_objects", true)): campaign_view.decor_source = profiles["el2"]
 	# First game: the second game's battle dome, borrowed when it is installed.
 	if edition == "el1" and profiles.has("el2") and bool(settings.values.get("first_battle_dome", true)): campaign_view.dome_source = profiles["el2"]
+	campaign_view.battle_start_still = bool(settings.values.get("first_battle_start_still", false))
 	add_child(campaign_view)
 	_use_edition(edition)
 	if not campaign_view.build(profiles[edition], scenario, settings, difficulty, restored):
@@ -9149,7 +9157,8 @@ func director_battle_open() -> bool:
 func _campaign_battle() -> ELDuel:
 	return campaign_view.director.encounter.battle if campaign_view != null and campaign_view.director != null and campaign_view.director.encounter != null else null
 
-const SECOND_BALANCE_HELP := "First game: every spell and creature the second game also has is played as in Etherlords II (update 1.03): its cost, power, toughness, abilities, description and rules, so both games share one balance, and the battle rules outside the cards follow Etherlords II too. Heroes, artifacts, runes and global spells stay as they are; puzzles keep the original balance and rules. Needs Etherlords II installed. Takes effect from the next battle; online, both players need the same choice."
+const BATTLE_START_STILL_HELP := "First game: Begin opens the battle at once, without the original's short count in which the camera moves in on both sides and the map darkens, and without the map brightening again after the battle. Off: as in the original."
+const SECOND_BALANCE_HELP :="First game: every spell and creature the second game also has is played as in Etherlords II (update 1.03): its cost, power, toughness, abilities, description and rules, so both games share one balance, and the battle rules outside the cards follow Etherlords II too. Heroes, artifacts, runes and global spells stay as they are; puzzles keep the original balance and rules. Needs Etherlords II installed. Takes effect from the next battle; online, both players need the same choice."
 
 ## Whether the first game's card balance must stay as it is for now: during
 ## a battle in progress, which keeps the balance it began with, and an online

@@ -133,6 +133,25 @@ func _run() -> void:
 	check(map.get("world_dim") == null and not is_instance_valid(dim), "the map's brightness comes back behind the battle")
 	check(not zoom_at_open.is_empty() and absf(float(map.zoom) - float(zoom_at_open[0])) < 0.01 and map.zoom >= map.zoom_limits.x and map.zoom <= map.zoom_limits.y,
 		"the camera keeps its new distance, within its limits again (%.2f)" % map.zoom)
+	# The "No battle start zoom and dimming" option: Begin opens the battle at
+	# once, the camera and the map's brightness untouched.
+	map.battle_start_still = true
+	requested.clear()
+	map.director._begin_encounter(hero, monster)
+	await _wait(3)
+	check(hud.precombat.visible, "with the option on, the panel still offers the battle")
+	map.target = middle + Vector3(6, 0, -4)
+	map.following = 0
+	var still_target: Vector3 = map.target
+	var still_zoom: float = map.zoom
+	hud.begin_button.pressed.emit()
+	check(requested.size() == 1 and requested[0] == [int(hero.uid), int(monster.uid)], "with the option on, Begin opens the battle at once")
+	check(not hud.precombat.visible and hud.begin_button.mouse_filter == Control.MOUSE_FILTER_STOP, "with the option on, the panel closes and its button takes clicks")
+	if dome: check(not map.effects.effects.has(ELAdventureView.BATTLE_DOME), "with the option on, the borrowed dome ends as the battle opens")
+	await _wait(10)
+	check(map.get("world_dim") == null, "with the option on, the map never darkens")
+	check(map.target.distance_to(still_target) < 0.01 and absf(float(map.zoom) - still_zoom) < 0.01, "with the option on, the camera does not move in")
+	check(not map.call("battle_starting"), "with the option on, no battle start count runs")
 	_finish(map)
 
 ## How far the original's eased speed carries the camera in `seconds`.
