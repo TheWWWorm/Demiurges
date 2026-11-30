@@ -74,7 +74,9 @@ func _edition(edition: String) -> void:
 	await _first_strike(view, edition)
 	await _regeneration(view, edition)
 	await _turn_end(view, edition)
-	if edition == "el2": await _pale(view, edition)
+	if edition == "el2":
+		await _pale(view, edition)
+		await _pale_enchanters(view)
 	await _gazed_blocker(view, edition)
 	await _spell_stats(view, edition)
 	await _skip(view, edition)
@@ -543,6 +545,68 @@ func _pale(view: Node, edition: String) -> void:
 	var faded := _changed_at(samples, false, func(s: Dictionary) -> bool: return bool(s.creatures[attacker][3]))
 	check(not faded.is_empty() and int(faded.blows) >= 1, "%s pale: it shows pale once the blow that dissipates it lands" % edition)
 	check(_plane(view, attacker) and bool(view.models[attacker].get_meta("pale", false)), "%s pale: it stays pale afterwards" % edition)
+
+## Second game (#384): the Spelleater, Spellweaver and Spellshifter first
+## draw the enchantment to themselves with PaleDrainEncantment; only once it
+## has arrived does the enchantment leave its holder, the ether or the card
+## reach the hero and Disenchant, GainMana or Draw play.
+func _pale_enchanters(view: Node) -> void:
+	var duel: ELDuel = view.duel
+	if not view.profile.table("CombatCreatures").has("OUE1") or not view.profile.table("CombatSpells").has("BLSS"): return
+	for pair: Array in [["OUE1", "absorb", ["Disenchant", "GainMana"]], ["OUE2", "weave", ["Draw"]], ["OUE3", "transpose", ["Disenchant", "Draw"]]]:
+		await _clear(view)
+		await _attack_turn(view, 0)
+		var holder := await _creature(view, 1, _card(view, []), 2, 2)
+		var user := await _creature(view, 0, String(pair[0]), 3, 3)
+		if holder < 2 or user < 2 or not duel.cast_free(1, "BLSS", [holder], false):
+			check(false, "el2 #384 %s: a blessed creature faces the enchanter (%s)" % [pair[0], duel.error])
+			continue
+		await _idle(view)
+		var mark := {}
+		for e: Dictionary in duel.creatures[holder].enchantments:
+			if e.card == "BLSS": mark = e
+		duel.creatures[user].resting = false
+		duel.creatures[user].sick = false
+		await _idle(view)
+		var before := {"power": _shown(view, [holder]).creatures[holder][0], "ether": view.shown_ether(0), "hand": view.shown_hero(0).hand.size()}
+		view.effects.requested.clear()
+		var start: float = view.elapsed
+		var ok := duel.use_ability(user, String(pair[1]), holder, int(mark.get("id", -1)))
+		check(ok, "el2 #384 %s: %s is used (%s)" % [pair[0], pair[1], duel.error])
+		if not ok: continue
+		var seen := {}
+		var paid := false
+		var final_ether := int(duel.heroes[0].mana)
+		var label := "el2_pale_enchanters_%s" % pair[0]
+		var last := ""
+		for i in 1500:
+			view.ai_clock = -1000.0
+			await process_frame
+			var t: float = view.elapsed - start
+			for effect: String in view.effects.requested:
+				if not seen.has(effect): seen[effect] = t
+			var now := {"power": _shown(view, [holder]).creatures.get(holder, [0])[0], "ether": view.shown_ether(0), "hand": view.shown_hero(0).hand.size()}
+			# The paid ether shows at once; the absorbed ether is the gain after it.
+			if now.ether < before.ether: paid = true
+			if paid and now.ether == final_ether and not seen.has("ether"): seen.ether = t
+			for key: String in ["power", "hand"]:
+				if now[key] != before[key] and not seen.has(key): seen[key] = t
+			if not shots.is_empty() and str([now, view.effects.requested]) != last:
+				last = str([now, view.effects.requested])
+				DirAccess.make_dir_recursive_absolute(shots)
+				root.get_viewport().get_texture().get_image().save_png(shots.path_join("%s_%05.2fs.png" % [label, t]))
+			if not view._shown_held() and not view._cast_busy() and seen.has("PaleDrainEncantment") and t > 0.5: break
+		await _idle(view)
+		var travel: float = view._effect_travel("PaleDrainEncantment", 4.0)
+		var drain := float(seen.get("PaleDrainEncantment", -1.0))
+		check(drain >= 0.0 and travel > 0.0, "el2 #384 %s: the drain streams to the user (at %.2f s, %.2f s long)" % [pair[0], drain, travel])
+		# Sampled once a frame: a long windowed frame can note the drain late.
+		var arrival := drain + travel - 0.1
+		var changes := ["power", "hand"] if pair[1] == "transpose" else (["power", "ether"] if pair[1] == "absorb" else ["hand"])
+		for name: String in pair[2] + changes:
+			check(seen.has(name) and float(seen[name]) >= arrival,
+				"el2 #384 %s: %s comes once the drain has arrived (%.2f s, drain %.2f s + %.2f s)" % [pair[0], name, float(seen.get(name, -1.0)), drain, travel])
+		print("  el2 #384 %s timeline: %s" % [pair[0], seen])
 
 func _spell_stats(view: Node, edition: String) -> void:
 	await _clear(view)

@@ -3491,6 +3491,7 @@ func _show_event(data: Dictionary) -> void:
 			_visual_delay = start if start > 0.0 and is_inside_tree() and not _skipping_presentation else 0.0
 			_ability_effects(data)
 			_visual_delay = 0.0
+			_hold_drained_enchantment(data, source, start)
 			_auto_ability(data)
 			# The next action waits for the creature's own action clip.
 			var user := int(data.get("source", -1))
@@ -4133,6 +4134,14 @@ func _time_ability(data: Dictionary, source: int, start: float) -> void:
 	var target := int(data.get("target", -1))
 	var hits := {}
 	var card := _shown_ability_card(data)
+	var drained := _drained_enchantment_arrival(data, source, start)
+	if drained > 0.0:
+		# Every result of the ability waits for its PaleDrainEncantment to
+		# reach the user: the enchantment's removal, the ether, the plane.
+		if target >= 0: hits[target] = drained
+		if _ability_hit.is_empty(): call_deferred("_clear_ability_hit")
+		_ability_hit = {"all": drained, "hits": hits}
+		return
 	if source >= 2:
 		var aim := int(data.get("hit_target", target)) if profile.id == "el2" and card == "BROT" else target
 		if aim >= 0 and aim != source: hits[aim] = start + _ability_landing(card, String(data.get("ability", "")))
@@ -4158,6 +4167,37 @@ func _time_ability(data: Dictionary, source: int, start: float) -> void:
 	if start <= 0.0 and hits.values().all(func(seconds: float) -> bool: return seconds <= 0.0): return
 	if _ability_hit.is_empty(): call_deferred("_clear_ability_hit")
 	_ability_hit = {"all": start, "hits": hits}
+
+## Abilities of the second game's Pale enchanters that draw an enchantment
+## to their user with PaleDrainEncantment before anything else happens.
+const PALE_DRAIN_ABILITIES := ["mystic", "absorb", "weave", "transpose"]
+
+## Seconds from now until the second game's PaleDrainEncantment of a Pale
+## enchanter's ability reaches its user, 0 for any other ability. The
+## originals hang the enchantment's removal or copy, the ether, the card
+## and their Disenchant, GainMana and Draw on that moment, not on the
+## action's key frame (#384).
+func _drained_enchantment_arrival(data: Dictionary, source: int, start: float) -> float:
+	if profile.id != "el2" or source < 2 or not String(data.get("ability", "")) in PALE_DRAIN_ABILITIES: return 0.0
+	if not models.has(source) or not models.has(int(data.get("target", -1))): return 0.0
+	return start + _effect_travel("PaleDrainEncantment", 4.0)
+
+## A Pale enchanter's copied or taken card has no event of its own: the
+## screen keeps showing the ability's own values (its ether paid, its user
+## resting) until the drain reaches the user, and the next action waits
+## for what follows it.
+func _hold_drained_enchantment(data: Dictionary, source: int, start: float) -> void:
+	var arrival := _drained_enchantment_arrival(data, source, start)
+	if arrival <= 0.0 or not is_inside_tree() or _skipping_presentation: return
+	var stamp: Dictionary = data.get("shown", {})
+	if not stamp.is_empty():
+		presentation.wait_for(int(stamp.serial))
+		_schedule_battle_cue(arrival, _release_display.bind(stamp))
+	var after := 0.0
+	for item: Array in EffectTable.ability_effects(profile.id, _shown_ability_card(data)):
+		if not item.is_empty() and String(item[0]) != "PaleDrainEncantment":
+			after = maxf(after, float(ELCombatEffects.fx_frames(profile, String(item[0]))) / ELParticleFile.FPS)
+	presentation.cast_until = maxf(presentation.cast_until, elapsed + clampf(arrival + minf(after, 2.0), 0.0, 6.0))
 
 ## Seconds an effect takes to reach its Finish figure: its hit cue, else
 ## its length (at most `longest`). The original's Transfer Aspects stream
@@ -5509,6 +5549,16 @@ func _ability_effects(data: Dictionary) -> void:
 		# three at the caster instead of showing the opposing hero's hit.
 		for item: Array in items:
 			_play_ability([item], source, side, 1 - side if String(item[0]) == "BlackDamage" else side, false)
+	elif _drained_enchantment_arrival(data, source, _visual_delay) > 0.0:
+		# The Spelleater, Spellweaver and Spellshifter: the drain streams
+		# from the enchantment's holder to the user first; its Disenchant,
+		# GainMana and Draw start once it has arrived (#384).
+		var shown_delay := _visual_delay
+		var arrival := _drained_enchantment_arrival(data, source, shown_delay) if is_inside_tree() and not _skipping_presentation else 0.0
+		for item: Array in items:
+			if String(item[0]) != "PaleDrainEncantment": _visual_delay = arrival
+			_play_ability([item], source, side, visual_target, true)
+			_visual_delay = shown_delay
 	else:
 		# Attach the own-edition first-key impact WAV source to that victim; leave the
 		# separate Fireball projectile unpositioned. EL2's two later original-index
