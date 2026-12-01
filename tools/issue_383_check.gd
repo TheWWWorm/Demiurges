@@ -1,13 +1,15 @@
 extends SceneTree
-## Regression check for #383, both games, as the originals play them: a
-## Water Link (WTLK) is kept with its caster's hero for the rules and shown
-## on the creature it names.
+## Regression check for #383, both games: a Water Link (WTLK) is an
+## enchantment on the creature it names, as its card says, and pays its
+## caster. (The originals keep it in the caster's hero's list instead, a
+## shortcut with side effects the port does not copy.)
 ##
-## Rules (the same outcomes as the original games' combat code, 1.01):
-## - the link sits in the caster's hero's enchantment list, naming the creature;
-## - a disenchanting strike on that hero breaks it;
-## - a disenchanting strike on the linked creature leaves it;
-## - a mass dispel removes it at the hero; Purify removes it.
+## Rules:
+## - the link sits in the creature's enchantment list, owned by the caster;
+## - a disenchanting strike on the caster's hero leaves it;
+## - a disenchanting strike on the linked creature breaks it;
+## - a mass dispel removes it at the creature; Purify removes it there;
+## - a save that kept it with the hero loads with it on the creature.
 ## Screen:
 ## - the hero's strip leaves the link out, the creature's strip shows it;
 ## - with Purify held, a click on the creature (whose only enchantment is the
@@ -109,20 +111,25 @@ func _link(duel: ELDuel, id: int) -> Dictionary:
 	return links[0] if links.size() == 1 else {}
 
 func _rules(profile: ELProfile, edition: String) -> void:
-	# Held by the caster's hero, naming the creature.
+	# On the creature, owned by its caster.
 	var duel := _duel(profile)
 	var bat := _summoned(duel, 0, "GBAT")
 	var cast := _cast(duel, "WTLK", bat)
 	var link := _link(duel, bat)
-	check(cast and not link.is_empty() and duel.find_enchantment(int(link.id)) == 0 and duel.creatures[bat].enchantments.is_empty(),
-		"%s #383: Water Link is held by its caster's hero and names the bat (%s)" % [edition, duel.error])
-	# A disenchanting strike on that hero breaks it.
+	check(cast and not link.is_empty() and duel.find_enchantment(int(link.id)) == bat and int(link.owner) == 0 and duel.heroes[0].enchantments.is_empty(),
+		"%s #383: Water Link lies on the bat, owned by its caster (%s)" % [edition, duel.error])
+	# A disenchanting strike on the caster's hero leaves it.
 	var elemental := _summoned(duel, 1, "WTEL")
 	_turn(duel, 1)
 	_fight(duel, elemental)
-	check(duel.creatures.has(bat) and _link(duel, bat).is_empty() and int(duel.heroes[0].health) < 30,
-		"%s #383: a disenchanting strike on the caster's hero breaks the link" % edition)
-	# A disenchanting strike on the linked creature leaves it.
+	check(duel.creatures.has(bat) and not _link(duel, bat).is_empty() and int(duel.heroes[0].health) < 30,
+		"%s #383: a disenchanting strike on the caster's hero leaves the link" % edition)
+	# The link still pays its caster and brings the bat back.
+	var health := int(duel.heroes[0].health)
+	duel._kill(bat)
+	check(int(duel.heroes[0].health) > health and duel.army(0).any(func(c: Dictionary) -> bool: return c.card == "GBAT"),
+		"%s #383: the bat's death heals its caster and returns it" % edition)
+	# A disenchanting strike on the linked creature breaks it.
 	duel = _duel(profile)
 	var tick := _summoned(duel, 0, "TIWR")
 	_cast(duel, "SGHT", tick)
@@ -132,26 +139,38 @@ func _rules(profile: ELProfile, edition: String) -> void:
 	_turn(duel, 0)
 	duel.creatures[tick].resting = false
 	_fight(duel, tick, bat)
-	check(duel.creatures.has(bat) and not _link(duel, bat).is_empty(),
-		"%s #383: a disenchanting strike on the linked bat leaves the link" % edition)
-	# A mass dispel removes it at the hero.
+	check(duel.creatures.has(bat) and _link(duel, bat).is_empty(),
+		"%s #383: a disenchanting strike on the linked bat breaks the link" % edition)
+	# A mass dispel removes it at the creature.
 	duel = _duel(profile)
 	bat = _summoned(duel, 0, "GBAT")
 	_cast(duel, "WTLK", bat)
 	var before := duel.history.size()
 	var cleansed := _cast(duel, "CLSN")
 	var shown: Array = duel.history.slice(before).filter(func(e: Dictionary) -> bool: return e.get("kind") == "disenchant" and e.get("card") == "WTLK").map(func(e: Dictionary) -> int: return int(e.target))
-	check(cleansed and _link(duel, bat).is_empty() and shown == [0],
-		"%s #383: Cleanse removes the link at the caster's hero (%s, %s)" % [edition, shown, duel.error])
-	# Purify takes it, naming the hero that holds it.
+	check(cleansed and _link(duel, bat).is_empty() and shown == [bat],
+		"%s #383: Cleanse removes the link at the bat (%s, %s)" % [edition, shown, duel.error])
+	# Purify takes it on the creature.
 	duel = _duel(profile)
 	bat = _summoned(duel, 1, "GBAT")
 	_turn(duel, 1)
 	_cast(duel, "WTLK", bat)
 	link = _link(duel, bat)
 	_turn(duel, 0)
-	var purified := not link.is_empty() and _cast(duel, "PRFY", 1, int(link.id))
+	var purified := not link.is_empty() and _cast(duel, "PRFY", bat, int(link.id))
 	check(purified and _link(duel, bat).is_empty(), "%s #383: Purify removes the link (%s)" % [edition, duel.error])
+	# A save from before 0.30.9 keeps the link with the caster's hero.
+	duel = _duel(profile)
+	bat = _summoned(duel, 0, "GBAT")
+	_cast(duel, "WTLK", bat)
+	link = _link(duel, bat)
+	duel.creatures[bat].enchantments.erase(link)
+	link.link = bat
+	duel.heroes[0].enchantments.append(link)
+	var loaded := ELDuel.new()
+	var restored := loaded.restore(profile, {"format": "etherlords-duel", "version": 1, "state": JSON.parse_string(JSON.stringify(duel.snapshot()))})
+	check(restored and loaded.find_enchantment(int(link.id)) == bat and not loaded._enchantment_by_id(bat, int(link.id)).has("link"),
+		"%s #383: an older save's link moves onto its creature (%s)" % [edition, loaded.error])
 
 # --- the strip ---------------------------------------------------------------
 

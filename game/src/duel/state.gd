@@ -2881,16 +2881,16 @@ func _enchant(card: String, side: int, target: int, rule: Dictionary) -> void:
 		_emit({"kind": "enchant", "target": target, "card": card, "power": 0, "toughness": 0})
 		return
 	next_enchantment += 1
-	# A water link is held by the caster's hero and names its creature.
-	var holder := target
-	if card == "WTLK" and target >= 2:
-		e.link = target
-		holder = side
-	entity(holder).enchantments.append(e)
+	# A water link lies on its creature, as its card says, and pays its caster
+	# (the enchantment's owner). The originals keep it in the caster's hero's
+	# list instead, so a disenchanting strike on that hero broke it and a
+	# selective purification of it stripped that hero; that shortcut is not
+	# copied. Older positions may still hold one with the hero (see water_links).
+	entity(target).enchantments.append(e)
 	# A new army enchantment also covers creatures that changed sides into this army.
 	if target < 2 and ELCatalog.ARMY_AURAS.has(card):
 		for c: Dictionary in creatures.values():
-			if c.has("auras") and int(c.owner) == holder: c.auras.append(int(e.id))
+			if c.has("auras") and int(c.owner) == target: c.auras.append(int(e.id))
 	if target >= 2:
 		_refresh_stats(creatures[target])
 		if card in ["ENFL", "IMMB", "WNPZ"]:
@@ -4064,9 +4064,12 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 	if stripped_first:
 		_combat_effect("Disenchant", source, target)
 		for e: Dictionary in creatures[target].enchantments.duplicate(): _remove_enchantment(target, e.id)
-	# A hit its hero redirects onto a creature robs no cards.
-	var shielded: bool = target in [0, 1] and army(target).any(func(x: Dictionary) -> bool: return _enchantment_count(int(x.id), "REDR") > 0)
 	var dealt := _damage(target, amount, true)
+	# Both originals run every effect of a hit on a hero only when its damage
+	# lands: a hit that feedback, reflection, redirection, a lifeguard or a
+	# skin mastery stops robs, envenoms, strengthens, strips and stings
+	# nothing (#392).
+	var landed: bool = target >= 2 or dealt > 0
 	if venom_first and creatures.has(target) and creatures[target].damage >= creatures[target].toughness: _ability_lethal(target)
 	if destroys and creatures.has(target) and not poisoned.has(target): poisoned.append(target)
 	if card in ELCatalog.MECHOS and creatures.has(target) and race(target) != "Wall" and not poisoned.has(target): poisoned.append(target)
@@ -4076,7 +4079,7 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 		_mark(target, "LASN", -1, -1, {"fixed": true, "lethal": true})
 		if creatures[target].damage >= creatures[target].toughness: _ability_lethal(target)
 	var robbed := 0
-	if target in [0, 1] and creatures.has(source):
+	if target in [0, 1] and landed and creatures.has(source):
 		if card == "GRSN": _mark(source, "GRSN", 1, 1, {"fixed": true})
 		# Venom is priced like its token row: free in the first game, 1 in the second. The second game's
 		# venom is its own support card.
@@ -4089,7 +4092,6 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 		# Lamia and orc masteries: one more discard on a hit.
 		var kind := race(source)
 		if dealt > 0 and kind in ["Lamia", "Orc"] and ELSpecs.roll(self, owner, "UMTD" if kind == "Lamia" else "RORT") > 0: robbed += 1
-		if shielded: robbed = 0
 		# Snake mastery envenoms the hero.
 		if dealt > 0 and kind == "Snake" and ELSpecs.roll(self, owner, "GSNV") > 0:
 			if profile.id == "el2": _combat_effect("Venom", source, target)
@@ -4116,10 +4118,10 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 			# The mastery drains like printed Vampirism, so it shows the same DrainLife.
 			_combat_effect("Lifetap", target, owner)
 			_emit({"kind": "heal", "target": owner, "amount": dealt, "source": source})
-		if card in ELCatalog.STINGERS and creatures.has(source) and not poisoned.has(source): poisoned.append(source)
+		if card in ELCatalog.STINGERS and landed and creatures.has(source) and not poisoned.has(source): poisoned.append(source)
 	# Pteros mastery: a strike strips the enchantments the target's own hero cast.
 	var stripped := false
-	if card in ["PTRS", "RFPT"] and not entity(target).is_empty() and ELSpecs.roll(self, owner, "BPTD") > 0:
+	if card in ["PTRS", "RFPT"] and landed and not entity(target).is_empty() and ELSpecs.roll(self, owner, "BPTD") > 0:
 		var controller := target if target < 2 else int(creatures[target].owner)
 		# The Pale spell-jammer traps stay: nothing removes them (#316).
 		var owned: Array = entity(target).enchantments.filter(func(e: Dictionary) -> bool: return int(e.owner) == controller and not e.card in TRAPS)
@@ -4127,7 +4129,7 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 		if stripped: _combat_effect("BPTD", source, target)
 		for e: Dictionary in owned:
 			if not entity(target).is_empty(): _remove_enchantment(target, e.id)
-	if disenchants and not entity(target).is_empty() and not stripped_first:
+	if disenchants and landed and not entity(target).is_empty() and not stripped_first:
 		# A disenchanting strike breaks every enchantment but the Pale spell-jammer traps,
 		# which nothing removes (#316).
 		var broken: Array = entity(target).enchantments.filter(func(e: Dictionary) -> bool: return not e.card in TRAPS)
@@ -4809,6 +4811,15 @@ func restore(data: ELProfile, document: Dictionary) -> bool:
 			if e.card == "RLSS":
 				e.card = STORM_MARK
 				e.merge(storm_mark_extra(), true)
+	# Saves before 0.30.9 keep a water link with its caster's hero; it now lies
+	# on its creature (#383).
+	for hero: Dictionary in heroes:
+		for e: Dictionary in hero.enchantments.duplicate():
+			if e.card != "WTLK" or not e.has("link"): continue
+			hero.enchantments.erase(e)
+			var linked := int(e.link)
+			e.erase("link")
+			if creatures.has(linked): creatures[linked].enchantments.append(e)
 	# Older saves may have stored active coloured modifiers on creatures in the plane.
 	if data.id == "el2" and creatures.values().any(func(c: Dictionary) -> bool: return in_plane(int(c.id))):
 		_refresh_armies()

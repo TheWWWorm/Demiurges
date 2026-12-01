@@ -1907,9 +1907,12 @@ static void hurt_hero_by(State *s, int side, int amount, int source, int passed)
 			}
 		}
 	}
-	if (source < 0) return;
+	/* Both originals run a blow's effects on the hero only when its hurt
+	 * lands: one a feedback, a redirection, a lifeguard or a skin turns
+	 * robs, envenoms, grows, strips and stings nothing (#392). */
+	if (source < 0 || !landed) return;
 	Unit *a = &s->u[source];
-	if (landed) {
+	{
 		if (a->flags & F_LIFETAP) s->health[a->owner] += imin(landed, before);
 		/* A fighter's, a treant's or a bat's mastery heals its hero by the
 		 * blow an attacker of that race lands on the other hero. */
@@ -2674,7 +2677,7 @@ static void unwear(State *s, int r) {
 static void strip_unit(State *s, int index) {
 	Unit *u = &s->u[index];
 	for (int r = s->enchs - 1; r >= 0; r--)
-		if (s->ench[r].unit == index && s->ench[r].kind != EN_WATER) forget_ench(s, r);
+		if (s->ench[r].unit == index) forget_ench(s, r);
 	if (!u->worn || (u->flags & F_DEAD)) return;
 	int health = unfloored_health(u) - u->worn_health, fate = u->fate;
 	add_power(u, -u->worn_power);
@@ -2725,8 +2728,6 @@ static void strip_hero_own(State *s, int side, int own) {
 		s->he[side][k] = 0;
 		if (x) lend_army(x, s, side, k, -copies);
 	}
-	for (int r = s->enchs - 1; r >= 0; r--)
-		if (s->ench[r].kind == EN_WATER && s->ench[r].caster == side) forget_ench(s, r);
 	memset(s->used[side], 0, sizeof(s->used[side]));
 	s->tax -= s->taxes[side];
 	s->taxes[side] = 0;
@@ -2955,7 +2956,7 @@ static void hurt_unit(State *s, int source, int target, int amount) {
 	if (a->mastery != SPEC_BPTD || (t->flags & F_DEAD) || !spec_roll(s, a->owner, SPEC_BPTD, 1)) return;
 	int own = 0, other = 0;
 	for (int r = 0; r < s->enchs; r++)
-		if (s->ench[r].unit == target && s->ench[r].kind != EN_WATER) {
+		if (s->ench[r].unit == target) {
 			if (s->ench[r].caster == t->owner) own++;
 			else other++;
 		}
@@ -2966,7 +2967,7 @@ static void hurt_unit(State *s, int source, int target, int amount) {
 	for (int left = own; left > 0 && !(t->flags & F_DEAD); left--) {
 		int found = -1;
 		for (int r = 0; r < s->enchs && found < 0; r++)
-			if (s->ench[r].unit == target && s->ench[r].kind != EN_WATER && s->ench[r].caster == t->owner) found = r;
+			if (s->ench[r].unit == target && s->ench[r].caster == t->owner) found = r;
 		if (found < 0) break;
 		unwear(s, found);
 	}
@@ -4630,7 +4631,7 @@ static int ench_price(const Search *x, const State *s, int holder, int what, int
 	if (aimed == 1 && u->shielded) return -1;
 	for (int r = 0; r < s->enchs; r++) {
 		const Ench *e = &s->ench[r];
-		if (e->unit != holder || e->code != what || e->kind == EN_WATER) continue;
+		if (e->unit != holder || e->code != what) continue;
 		if (aimed == 2) return e->price;
 		if (e->fixed) continue;
 		/* A control enchantment stays where taking it off breaks the army limit. */
@@ -4706,7 +4707,7 @@ static void dispel(const Search *x, State *s, int holder, int what, int any) {
 		return;
 	}
 	for (int r = 0; r < s->enchs; r++)
-		if (s->ench[r].unit == holder && s->ench[r].code == what && s->ench[r].kind != EN_WATER && (any || !s->ench[r].fixed)) {
+		if (s->ench[r].unit == holder && s->ench[r].code == what && (any || !s->ench[r].fixed)) {
 			dispel_ench(x, s, r);
 			return;
 		}
@@ -4723,13 +4724,13 @@ static void purge_hero(const Search *x, State *s, int holder) {
 }
 
 /* And off a creature (every creature, for -1), each once: one its caster's
- * specialisation keeps is not tried again. `water`: the water links too. */
-static void purge_units(const Search *x, State *s, int unit, int aimed, int water) {
+ * specialisation keeps is not tried again. */
+static void purge_units(const Search *x, State *s, int unit, int aimed) {
 	int r = 0;
 	for (int left = s->enchs; left > 0 && r < s->enchs; left--) {
 		const Ench *e = &s->ench[r];
 		int goes = unit < 0 || e->unit == unit;
-		if (goes) goes = e->kind == EN_WATER ? water : !e->fixed && ench_price(x, s, e->unit, e->code, aimed) >= 0;
+		if (goes) goes = !e->fixed && ench_price(x, s, e->unit, e->code, aimed) >= 0;
 		if (!goes) {
 			r++;
 			continue;
@@ -5303,16 +5304,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		if (c->code == x->purify && x->purify > 0 && spec_roll(s, side, SPEC_BPRC, 1)) {
 			if (target < 0) {
 				purge_hero(x, s, -target - 1);
-				for (int left = s->enchs, r = 0; left > 0 && r < s->enchs; left--) {
-					if (s->ench[r].kind != EN_WATER || s->ench[r].caster != -target - 1) {
-						r++;
-						continue;
-					}
-					int before = s->enchs;
-					dispel_ench(x, s, r);
-					if (s->enchs >= before) r++;
-				}
-			} else if (!(s->u[target].flags & F_DEAD)) purge_units(x, s, target, 1, 0);
+			} else if (!(s->u[target].flags & F_DEAD)) purge_units(x, s, target, 1);
 		}
 		break;
 	case EFF_TRADE:
@@ -5322,7 +5314,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		break;
 	case EFF_CLEANSE:
 		for (int holder = 0; holder < 2; holder++) purge_hero(x, s, holder);
-		purge_units(x, s, -1, 0, 1);
+		purge_units(x, s, -1, 0);
 		break;
 	case EFF_BANISH:
 		/* A pale creature sent into the plane is a card for the caster. */
@@ -5348,7 +5340,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		if (!(t->flags & (F_PLANE | F_GONE)))
 			for (int r = s->enchs - 1; r >= 0; r--) {
 				const Ench *e = &s->ench[r];
-				if (e->unit != target || e->kind == EN_WATER || e->fixed) continue;
+				if (e->unit != target || e->fixed) continue;
 				if (!control_dispels(s, r)) continue;
 				unwear(s, r);
 				break;
@@ -6551,7 +6543,7 @@ static int own_ench(const State *s, int holder, int what, int caster) {
 	if ((u->flags & (F_DEAD | F_GONE | F_PLANE)) || u->shielded) return -1;
 	for (int r = 0; r < s->enchs; r++) {
 		const Ench *e = &s->ench[r];
-		if (e->unit != holder || e->code != what || e->kind == EN_WATER || e->fixed || e->caster != caster) continue;
+		if (e->unit != holder || e->code != what || e->fixed || e->caster != caster) continue;
 		if (!control_dispels(s, r)) continue;
 		return r;
 	}
@@ -10655,9 +10647,8 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 		out[9 + said++] = -2000000;
 		for (int i = 0; i < s.n; i++) {
 			int worn = 0;
-			/* A water link is its caster's, as the game keeps it (but for
-			 * one an older position left on the creature). */
-			for (int r = 0; r < s.enchs; r++) worn += s.ench[r].unit == i && (s.ench[r].kind != EN_WATER || s.ench[r].kept);
+			/* Water links included: they lie on their creatures (#383). */
+			for (int r = 0; r < s.enchs; r++) worn += s.ench[r].unit == i;
 			out[9 + said++] = s.u[i].power;
 			out[9 + said++] = s.u[i].toughness;
 			out[9 + said++] = s.u[i].spent;

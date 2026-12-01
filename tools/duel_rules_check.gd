@@ -1229,6 +1229,25 @@ func _parity() -> void:
 	# A grass snake grows a point of each for good with each blow on a hero.
 	_fixture("grass snake grows", {"heroes": [{"health": 20, "mana": 0}, {"health": 20, "mana": 0}], "creatures": [{"card": "GRSN", "owner": 0}]},
 		[["attack", 0], ["end"], ["end"]], func(d: ELDuel) -> bool: return int(d.creatures[2].power) == int(Fixtures.build(profile, {"creatures": [{"card": "GRSN", "owner": 0}]}).creatures[2].power) + 1)
+	# Both originals run a hero hit's effects only when its damage lands
+	# (#392): a Feedback hero stops the grass snake's growth, the robber's
+	# discard, the bee's sting death and the disenchanting strike.
+	var grown := int(Fixtures.build(profile, {"creatures": [{"card": "GRSN", "owner": 0}]}).creatures[2].power)
+	_fixture("feedback: grass snake does not grow", {"heroes": [{"health": 20, "mana": 0}, {"health": 20, "mana": 0, "enchantments": ["FDBK"]}],
+		"creatures": [{"card": "GRSN", "owner": 0}]},
+		[["attack", 0], ["end"], ["end"]], func(d: ELDuel) -> bool: return int(d.creatures[2].power) == grown and int(d.heroes[1].health) == 20)
+	_fixture("feedback: robber takes no card", {"heroes": [{"health": 20, "mana": 0}, {"health": 20, "mana": 0, "hand": many, "enchantments": ["FDBK"]}],
+		"creatures": [{"card": "GBGN", "owner": 0}]},
+		[["attack", 0], ["end"], ["end"]], func(d: ELDuel) -> bool: return d.heroes[1].hand.size() == many.size())
+	_fixture("feedback: bee survives its blocked sting", {"heroes": [{"health": 20, "mana": 0}, {"health": 20, "mana": 0, "enchantments": ["FDBK"]}],
+		"creatures": [{"card": "BEWK", "owner": 0, "power": 1}]},
+		[["attack", 0], ["end"], ["end"]], func(d: ELDuel) -> bool: return d.creatures.has(2))
+	_fixture("feedback: disenchanting strike leaves the hero's enchantments", {"heroes": [{"health": 20, "mana": 0}, {"health": 20, "mana": 0, "enchantments": ["FDBK", "ENVM"]}],
+		"creatures": [{"card": "BEHD", "owner": 0}]},
+		[["attack", 0], ["end"], ["end"]], func(d: ELDuel) -> bool: return d._enchantment_count(1, "ENVM") == 1)
+	_fixture("bee still dies after a landed sting", {"heroes": [{"health": 20, "mana": 0}, {"health": 20, "mana": 0}],
+		"creatures": [{"card": "BEWK", "owner": 0, "power": 1}]},
+		[["attack", 0], ["end"], ["end"]], func(d: ELDuel) -> bool: return not d.creatures.has(2))
 	# A destroying blow does not destroy a creature nothing may affect: it lives
 	# through the fight (the model once killed it).
 	_fixture("destroy against no-affect", {"heroes": [{"health": 20, "mana": 0}, {"health": 20, "mana": 0}],
