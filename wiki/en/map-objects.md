@@ -88,7 +88,7 @@ These are captured by a visit and help their owner while he holds them. Any othe
 | Healer's Citadel | Health of all your heroes +10% for each citadel |
 | Wanderer's Citadel | Movement and sight of all your heroes +10% for each citadel |
 
-A **Fort** holds one hero. The hero who enters captures it and guards the area within three tiles: an enemy who walks into it is stopped for a battle. The owner can upgrade a fort twice: 25 Ruby, 25 Diamond and 10 Frozen Flames, then 25 Emerald, 40 Sapphire and 15 Frozen Flames. In an upgraded fort the hero in it fights with a fully charged [Rod of Defense](card-rddf); in a fully upgraded fort the hero's level in battle is also one higher. Many maps place their forts already upgraded.
+A **Fort** holds one hero. The hero who enters captures it and guards the area within three tiles: an enemy who walks into it is stopped for a battle. The owner can upgrade a fort twice: 25 Ruby, 25 Diamond and 10 Frozen Flames, then 25 Emerald, 40 Sapphire and 15 Frozen Flames. In an upgraded fort the hero in it fights with a fully charged [Rod of Defense](card-rddf); in a fully upgraded fort the hero's level in battle is also one higher. Many maps place their forts already upgraded. More: [Forts](forts).
 
 !objects el1/AdditionalBuildings/ShrineMagic = Altar | el1/AdditionalBuildings/HealersCitadel = Healer's Citadel | el1/AdditionalBuildings/WanderersCitadel = Wanderer's Citadel | el1/Buildings/Fortress.0.Red = Fort
 
@@ -121,7 +121,7 @@ A hero who enters a lair fights the creature inside. Each week an empty lair get
 ## Finds, keys and story objects (Etherlords)
 
 - **Artifacts** lying on the map are taken by a visit and belong to that hero. See [Runes and artifacts](runes-artifacts).
-- A **Global spell** scroll lets its finder's player cast a global spell from the castle: the first spell on the scroll that is colourless or of the player's colour. A **Global spell part** offers Clock of the Apocalypse, Terminal Discharge, Ether Calm and Ether Leak, one for each colour; three parts held by the same hero complete the spell of the player's colour; parts held by different heroes never do. Scrolls stay with the hero and are lost with him.
+- A **Global spell** scroll lets its finder's player cast a global spell from the castle: the first spell on the scroll that is colourless or of the player's colour. A **Global spell part** offers Clock of the Apocalypse, Terminal Discharge, Ether Calm and Ether Leak, one for each colour; three parts held by the same hero complete the spell of the player's colour; parts held by different heroes never do. Scrolls stay with the hero and are lost with him. What the spells do: [Castle spells](castle-spells).
 - A **Prison** frees the hero inside, who joins the visitor's player on the cage's tile. Once.
 - A **Warding Stone** gives the visiting hero its key and leaves the map; if the hero falls, the stone returns. A **Rune Stone** or **Greater Rune Stone** opens for a hero carrying its key; some keys open and close it again.
 - An **Observation Point** shows its visitor's player the land around every **Observation Device** that belongs to it. It can be used again and again.

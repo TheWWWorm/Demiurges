@@ -27,3 +27,5 @@ Some spells are artifacts: battle items with a limited number of uses. See [Rune
 The games' own spellbook and Encyclopedia (Etherlords II) screens describe every spell.
 
 All spells of both games: [the list of sorceries](all-sorceries) and [the list of enchantments](all-enchantments).
+
+In Etherlords a player also casts spells from the castle on the adventure map; they are not battle cards. See [Castle spells](castle-spells).
