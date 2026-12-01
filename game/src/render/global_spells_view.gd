@@ -8,8 +8,10 @@ extends Control
 ## the collected part, and stay unavailable until all four are found), the
 ## spells the player controls, and those acting on the player's castle. The
 ## selected available spell shows its resource costs (red when above the
-## stock), its ether cost plus the extra ether, and its upkeep plus a tenth of
-## the extra. MoreMana/LessMana change the extra, CastSpell orders the spell,
+## stock), its ether cost plus the extra ether, and its daily upkeep. (The
+## original adds a tenth of the extra there, though each day charges only the
+## base upkeep; that tenth is the spell's protection, shown once it is
+## controlled.) MoreMana/LessMana change the extra, CastSpell orders the spell,
 ## CancelSpell stops the production, GSDispell dispels the selected controlled
 ## spell and GSOK (or Escape) closes. The right-hand column lists the living
 ## players' castles with their energy bar and ethereal defender/attacker marks;
@@ -369,7 +371,8 @@ func _draw_sheet() -> void:
 		_value(UPKEEP, "-", VALUE)
 	else:
 		_value(ETHER, str(ELGlobalSpells.ether_cost(state, player, code, extra)), WHITE)
-		_value(UPKEEP, str(ELGlobalSpells.upkeep(profile, code) + extra / 10), VALUE)
+		# What settle() charges each day: the extra ether buys protection, not upkeep.
+		_value(UPKEEP, str(ELGlobalSpells.upkeep(profile, code)), VALUE)
 	var current := production()
 	if not current.is_empty():
 		var picture := icon(profile, int(ELGlobalSpells.row(profile, str(current.code)).get("Icon", -1)))
