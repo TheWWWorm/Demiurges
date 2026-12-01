@@ -939,6 +939,8 @@ const RU := {
 	"Reading your move…": "Оцениваю ход…",
 	"Your moves are judged here": "Здесь оцениваются ваши ходы",
 	"Battle camera": "Камера боя",
+	"Gibberling run": "Бег гибберлина",
+	"Gibberling run: the arrow keys take control": "Бег гибберлина: стрелки берут управление",
 	"Your move: best": "Ваш ход: лучший",
 	"Your move: excellent": "Ваш ход: отличный",
 	"Your move: good": "Ваш ход: хороший",

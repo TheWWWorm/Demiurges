@@ -136,6 +136,8 @@ const GAP_PANEL_WIDTH := 256.0
 var gap_panels: Array[ELCombatGapPanel] = []
 ## The second camera the panels' "watch" readout shows (ELCombatWatch).
 var combat_watch: ELCombatWatch
+## The panels' "runner" readout (ELLaneRunner), built on first showing.
+var lane_runner: ELLaneRunner
 var gap_panel: ELCombatGapPanel
 var advisor := ELCombatAdvisor.new()
 var hud_root: Control
@@ -997,6 +999,7 @@ func _process(delta: float) -> void:
 	_show_log()
 	if gap_panel != null and advisor.tick(): _show_advice()
 	if combat_watch != null and combat_watch.step(delta): _show_watch()
+	if lane_runner != null: _step_runner(delta)
 	_update_strategic_clock()
 	if _strategic_battle():
 		var playable := strategic_session.battle_started and strategic_session.relay.can_play()
@@ -1180,6 +1183,12 @@ func _input(event: InputEvent) -> void:
 			free_look.leave()
 			return
 		free_look.handle(event)
+		return
+	# While the runner readout is shown it owns the arrow keys (they turn
+	# the camera otherwise).
+	if event is InputEventKey and event.keycode in ELLaneRunner.ARROWS and _runner_takes_keys():
+		get_viewport().set_input_as_handled()
+		if event.pressed and not event.echo: lane_runner.press(event.keycode)
 		return
 	# ScrollContainer passes a wheel notch on at either end of its range.
 	# The hand owns these notches even there, so none can reach arena zoom.
@@ -1462,6 +1471,9 @@ func _step_keyboard_camera(delta: float) -> void:
 	var zoom := float(Input.is_physical_key_pressed(KEY_PAGEDOWN)) - float(Input.is_physical_key_pressed(KEY_PAGEUP))
 	var turn := float(Input.is_physical_key_pressed(KEY_LEFT)) - float(Input.is_physical_key_pressed(KEY_RIGHT))
 	var tilt := float(Input.is_physical_key_pressed(KEY_UP)) - float(Input.is_physical_key_pressed(KEY_DOWN))
+	if _runner_takes_keys():
+		turn = 0.0
+		tilt = 0.0
 	if profile.id == "el2": tilt = -tilt
 	if zoom == 0.0 and turn == 0.0 and tilt == 0.0: return
 	var rotation_speed := float(settings.values.get("keyboard_rotation", 1.0)) * delta
@@ -7173,6 +7185,8 @@ func _build_ui() -> void:
 	gap_panel = gap_panels[0]
 	combat_watch = ELCombatWatch.new()
 	add_child(combat_watch)
+	lane_runner = ELLaneRunner.new()
+	add_child(lane_runner)
 	for side in 2:
 		var portrait := TextureRect.new()
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -10001,6 +10015,43 @@ func _fill_watch(own: int) -> void:
 			if models.has(c.id) and is_instance_valid(models[c.id]): list.append({"id": int(c.id), "node": models[c.id], "facing": facing})
 	combat_watch.set_subjects(list)
 	_show_watch()
+
+## The runner readout (ELLaneRunner): plays while a panel shows it, built
+## from this battle's game the first time, and stopped otherwise.
+func _step_runner(delta: float) -> void:
+	var showing: ELCombatGapPanel = null
+	if duel != null and stage != null and stage.is_visible_in_tree():
+		for panel in gap_panels:
+			if panel.is_visible_in_tree() and panel.roomy() and ELCombatGapPanel.SLIDES[panel.slide] == "runner": showing = panel
+	if showing == null:
+		lane_runner.set_active(false)
+		return
+	if lane_runner.built and lane_runner.get_meta("profile", null) != profile:
+		# Another game's battle: its own art.
+		lane_runner.queue_free()
+		lane_runner = ELLaneRunner.new()
+		add_child(lane_runner)
+	if not lane_runner.built:
+		lane_runner.set_meta("profile", profile)
+		lane_runner.build(profile)
+	var held := false
+	if not lane_runner.active and _runner_takes_keys(true):
+		for key: int in ELLaneRunner.ARROWS: held = held or Input.is_physical_key_pressed(key)
+	lane_runner.set_active(true, held)
+	var pixels: Vector2 = showing.get_global_transform_with_canvas().get_scale() * get_viewport().get_final_transform().get_scale()
+	lane_runner.set_pixels(showing.watch_rect().size * pixels)
+	lane_runner.step(delta)
+	var shown := {"texture": lane_runner.texture(), "score": lane_runner.score(), "over": lane_runner.over_shown()}
+	for panel in gap_panels: panel.set_content("runner", shown)
+
+## Whether the arrow keys go to the runner: its readout is shown and the
+## battle takes keys (no menu, dialog, console or chat over it).
+## `opening`: asked before the runner is active.
+func _runner_takes_keys(opening := false) -> bool:
+	if lane_runner == null or (not lane_runner.active and not opening): return false
+	if duel == null or not is_processing_unhandled_input() or _overlay_open(): return false
+	if free_look != null and free_look.active: return false
+	return true
 
 func _show_watch() -> void:
 	if combat_watch == null: return

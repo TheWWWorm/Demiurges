@@ -38,16 +38,19 @@ extends Control
 ## - "watch": the battle camera (ELCombatWatch), a live picture of one
 ##   figure after another filling the readout, with nothing written on it
 ##   and no tooltip.
+## - "runner": a small endless lane runner (ELLaneRunner) that plays itself
+##   until the arrow keys take it over, with its score in the corner and an
+##   arcade GAME OVER blinking in the panel's own pixels when a run ends.
 ## The view supplies each slide's contents with `set_content`.
 ##
 ## Coordinates are original pixels, like the rest of the panel; the view
 ## places the control over ELHudFrame.gap_rect.
 signal slide_changed(index: int)
 
-const SLIDES := ["book", "advice", "graves", "auras", "watch"]
+const SLIDES := ["book", "advice", "graves", "auras", "watch", "runner"]
 ## The adviser's estimate is shown rounded to this many points.
 const ESTIMATE_STEP := 5
-const TITLES := ["Spellbook", "Battle adviser", "Graveyards", "Hero enchantments", "Battle camera"]
+const TITLES := ["Spellbook", "Battle adviser", "Graveyards", "Hero enchantments", "Battle camera", "Gibberling run"]
 const MIN_WIDTH := 150.0
 const INK := ELCombatRail.COUNT_COLOR
 const DIM := Color(0.84, 0.73, 0.53, 0.6)
@@ -191,9 +194,9 @@ func layout() -> void:
 	queue_redraw()
 
 ## The arrows' stops: the spellbook, the adviser, the heroes' lists (one
-## stop for the pair) and the battle camera.
+## stop for the pair), the battle camera and the runner.
 func _stops() -> Array[int]:
-	return [0, 1, _heroes, 4]
+	return [0, 1, _heroes, 4, 5]
 
 ## Shows the next stop (`direction` 1) or the one before, round and round.
 func step(direction: int) -> void:
@@ -223,7 +226,8 @@ func _name_arrows() -> void:
 ## "book": [cell]; "graves", "auras": one {"face": Texture2D, "name", "cells":
 ## [cell]} per hero, the local side first; "advice": {"available", "reason",
 ## "chance" (0..1), "faces" and "names" (the local side first), "grade" (-1
-## none), "loss", "pending", "tooltip"}; "watch": {"texture"}.
+## none), "loss", "pending", "tooltip"}; "watch": {"texture"}; "runner":
+## {"texture", "score", "over" (GAME OVER lit: it blinks)}.
 ## A cell is {"icon": Texture2D, "tooltip", "count" (-1 for none), "dim"}.
 func set_content(key: String, value: Variant) -> void:
 	if content.has(key) and content[key] == value: return
@@ -268,6 +272,7 @@ func _get_tooltip(at: Vector2) -> String:
 	var spot := _spot_at(at)
 	if spot >= 0: return String(_spots[spot].tooltip)
 	# The battle camera shows its picture and nothing else.
+	if SLIDES[slide] == "runner": return _t("Gibberling run: the arrow keys take control")
 	return "" if SLIDES[slide] == "watch" else _t(TITLES[slide])
 
 ## The contents' place between the end pieces.
@@ -297,6 +302,7 @@ func _draw_slide(canvas: Control, pass_index: int) -> void:
 		"book": _draw_cells(content.get("book", []), room, 2)
 		"advice": _draw_advice(content.get("advice", {}), room)
 		"watch": _draw_watch(content.get("watch", {}), room)
+		"runner": _draw_runner(content.get("runner", {}))
 		_: _draw_rows(content.get(SLIDES[slide], []), room)
 
 ## The battle camera's picture in the readout (panel coordinates): all of it.
@@ -309,6 +315,61 @@ func _draw_watch(watch: Dictionary, _room: Rect2) -> void:
 	var texture: Texture2D = watch.get("texture")
 	if _pass == 0 and texture != null: _canvas.draw_texture_rect(texture, picture, false)
 	if _pass == 1: _canvas.draw_rect(picture.grow(-0.5), RIM, false, 1.0)
+
+## The runner's picture, its score and, when a run is lost, GAME OVER in
+## red block letters (GAME_OVER_GLYPHS) with a dark drop shadow, as old
+## arcade machines show it.
+func _draw_runner(runner: Dictionary) -> void:
+	var picture := watch_rect()
+	var texture: Texture2D = runner.get("texture")
+	if _pass == 0 and texture != null: _canvas.draw_texture_rect(texture, picture, false)
+	if _pass != 1: return
+	_canvas.draw_rect(picture.grow(-0.5), RIM, false, 1.0)
+	if runner.has("score"):
+		# The score in the counts' gold, ringed in black so that it reads on
+		# snow and sand alike.
+		var at := Vector2(picture.end.x - 4, picture.position.y + 10)
+		var text := str(int(runner.score))
+		for ring: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1)]:
+			_text(text, at + ring, 14, Color.BLACK, 1, false, false)
+		_text(text, at, 14, GRADE_COLOURS[0], 1, false, false)
+	if runner.get("over", false): draw_game_over(_canvas, picture)
+
+## Five by seven block letters for GAME OVER.
+const GAME_OVER_GLYPHS := {
+	"G": ["01110", "10001", "10000", "10111", "10001", "10001", "01111"],
+	"A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+	"M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+	"E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+	"O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+	"V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
+	"R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+}
+const GAME_OVER_RED := Color("ff2a1a")
+const GAME_OVER_SHADOW := Color("3a0000")
+
+static func draw_game_over(canvas: CanvasItem, room: Rect2) -> void:
+	var text := "GAME OVER"
+	# Columns: five per letter and one between letters (a space is three).
+	var columns := 0
+	for letter in text: columns += 3 if letter == " " else 6
+	columns -= 1
+	var block := floorf(minf(room.size.x * 0.8 / columns, room.size.y * 0.5 / 7.0))
+	block = maxf(block, 1.0)
+	var origin := (room.get_center() - Vector2(columns, 7) * block * 0.5).floor()
+	for shadow in [true, false]:
+		var x := 0
+		for letter in text:
+			if letter == " ":
+				x += 3
+				continue
+			var rows: Array = GAME_OVER_GLYPHS[letter]
+			for row in 7:
+				for column in 5:
+					if String(rows[row])[column] != "1": continue
+					var at := origin + Vector2(x + column, row) * block + (Vector2.ONE * maxf(1.0, block * 0.5) if shadow else Vector2.ZERO)
+					canvas.draw_rect(Rect2(at, Vector2.ONE * block), GAME_OVER_SHADOW if shadow else GAME_OVER_RED)
+			x += 6
 
 ## How `count` icons are laid in `room`, in one row or up to `rows`: the
 ## largest size that fits, never more than a rail item's, with the columns

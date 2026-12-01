@@ -117,7 +117,7 @@ const RANGES := {"music": [0.0, 1.0], "effects": [0.0, 1.0], "ambience": [0.0, 1
 	"auto_camera_dynamics": [0, 100], "auto_camera_view": [0, 3], "movies": [0, 2], "antialiasing": [-1, 2], "sharpening": [0, 2], "renderer": [0, 1], "hardware_check": [0, 2],
 	"sky_light": [0.0, 2.0], "light_bounces": [1, 4],
 	"window_mode": [0, 2], "window_width": [0, 16384], "window_height": [0, 16384], "frame_rate": [-1, 1000], "upscale_quality": [0, 3],
-	"battle_interface": [0, 4], "battle_gap": [0, 4], "battle_gap_2": [0, 4], "battle_gap_3": [0, 4], "duel_ai": [0, 2], "world_ai": [0, 2]}
+	"battle_interface": [0, 4], "battle_gap": [0, 5], "battle_gap_2": [0, 5], "battle_gap_3": [0, 5], "duel_ai": [0, 2], "world_ai": [0, 2]}
 
 ## Context, caption, then the default keys for each edition ([KEY_NONE]: the
 ## action has no key until the player gives it one). Empty means the
