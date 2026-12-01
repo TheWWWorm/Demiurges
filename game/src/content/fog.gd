@@ -149,6 +149,11 @@ static func refresh(state: ELAdventureSession, reuse_sources := false) -> void:
 		for entry: Array in state.observations.values(): _disc(state, seen, everyone, Vector2i(int(entry[0]), int(entry[1])), int(entry[2]))
 	var previous: Variant = state.fog.get("visible")
 	var changed: bool = previous != seen or before != state.explored
+	# What each player saw of a fort or castle up to now, and sees from now.
+	if not el2:
+		_remember_looks(state, masks.keys())
+		state.fog.visible = seen
+		_remember_looks(state, masks.keys())
 	state.fog.visible = seen
 	state.fog.revision = int(state.fog.get("revision", 0)) + (1 if changed else 0)
 
@@ -276,13 +281,57 @@ static func object_state(state: ELAdventureSession, player: int, item: Dictionar
 	return result
 
 ## Heroes, monsters, castles and forts fade out of remembered fog; other
-## objects stay drawn there, dimmed.
-static func dynamic(item: Dictionary) -> bool:
+## objects stay drawn there, dimmed. The first game's executable hides its
+## forts and castles there with its heroes (a flag set in their constructors
+## alone), to keep a garrison and its owner unknown. The remake draws them
+## dimmed like the other buildings in the first game (`edition` "el1") and
+## hides only what they hold: their blazon, the owner and garrison of their
+## tooltip (see `garrisoned`) (#390).
+static func dynamic(item: Dictionary, edition := "") -> bool:
+	if edition == "el1" and garrisoned(item): return false
 	return item.get("type") in ["hero", "monster", "corpse", "fort"] or item.get("group") == "forts" or ELFirstScenario.is_castle(item)
+
+## Forts and castles: buildings that hold heroes, whose owner and occupants
+## stay unknown while they are only remembered.
+static func garrisoned(item: Dictionary) -> bool:
+	return item.get("type") == "fort" or item.get("group") == "forts" or ELFirstScenario.is_castle(item)
+
+## First game: the look of each fort and castle as each player last saw it,
+## kept in the player's "looks" ({uid: [fort level, castle stage]}, saved
+## with the players). While one is only remembered the map draws that look,
+## so an upgrade or a siege out of sight shows nothing (#390).
+const LOOK_FIELDS := ["fort_level", "castle_stage"]
+
+static func _remember_looks(state: ELAdventureSession, players: Array) -> void:
+	if not state.fog.get("visible") is PackedByteArray: return
+	for item: Dictionary in state.objects.values():
+		if not garrisoned(item) or not item.get("alive", true): continue
+		var look := LOOK_FIELDS.map(func(field: String) -> int: return int(item.get(field, -1)))
+		for player: int in players:
+			if not active(state, player) or object_state(state, player, item) != VISIBLE: continue
+			var looks: Dictionary = state.players[player].get("looks", {})
+			looks[str(int(item.uid))] = look
+			state.players[player].looks = looks
+
+## `item` as `player` knows it: a first-game fort or castle out of sight in the
+## look it was last seen in (a copy), anything else as it is.
+static func look(state: ELAdventureSession, player: int, item: Dictionary) -> Dictionary:
+	if state == null or item.is_empty() or second(state) or not garrisoned(item) or not state.players.has(player): return item
+	if object_state(state, player, item) == VISIBLE: return item
+	var known: Variant = state.players[player].get("looks", {}).get(str(int(item.get("uid", -1))))
+	if known is not Array or known.size() != LOOK_FIELDS.size(): return item
+	var shown := item.duplicate()
+	for index in LOOK_FIELDS.size():
+		if item.has(LOOK_FIELDS[index]) and int(known[index]) >= 0: shown[LOOK_FIELDS[index]] = int(known[index])
+	return shown
+
+## Whether a player sees `item` now (any cell of it in sight; always without fog).
+static func seen(state: ELAdventureSession, player: int, item: Dictionary) -> bool:
+	return object_state(state, player, item) == VISIBLE
 
 static func shown(state: ELAdventureSession, player: int, item: Dictionary, at := Vector2i(-1, -1)) -> bool:
 	var mode := object_state(state, player, item, at)
-	return mode == VISIBLE or (mode == REMEMBERED and not dynamic(item))
+	return mode == VISIBLE or (mode == REMEMBERED and not dynamic(item, state.map.profile.id if state != null and state.map != null else ""))
 
 static func _index(state: ELAdventureSession, point: Vector2i) -> int:
 	if state.map == null or point.x < 0 or point.y < 0 or point.x >= state.map.width or point.y >= state.map.height: return -1

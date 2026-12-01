@@ -82,6 +82,8 @@ func _run() -> void:
 	if not fort.is_empty():
 		var held: Variant = fort.get("garrison", -1)
 		fort.garrison = int(hero.uid)
+		# A fort only remembered keeps its garrison unknown (#390): look at it in sight.
+		ELFog.reveal_for_console(state, state.current_player, true)
 		check(str(hud.describe_site(fort, {}).get("text", "")).contains(line), "a garrisoned fort's tooltip shows the same Sight")
 		fort.garrison = held
 	var foe := {}

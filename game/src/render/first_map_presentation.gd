@@ -404,8 +404,11 @@ func _place_blazon(uid: int, item: Dictionary) -> void:
 	if world.actors.has(uid): shown = world.actors[uid].visible
 	else:
 		# Remembered scenery can stay drawn, but its current owner is hidden.
+		# A remembered fort or castle shows no owner, even the viewer's own:
+		# it may have changed hands out of sight (#390).
 		var viewer := state.current_player
-		shown = int(item.get("owner", -1)) == viewer or ELFog.object_state(state, viewer, item) == ELFog.VISIBLE
+		shown = ELFog.seen(state, viewer, item) \
+			or (int(item.get("owner", -1)) == viewer and not ELFog.garrisoned(item))
 	for key: String in ["back", "fore"]:
 		entry[key].position = at
 		entry[key].visible = shown

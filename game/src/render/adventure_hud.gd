@@ -711,6 +711,10 @@ func describe(item: Dictionary, art_row: Dictionary) -> Dictionary:
 		var body := profile.text("T_CASTLE_TT_2")
 		if body == "T_CASTLE_TT_2": body = "Owner: %s\nEnergy: %d\nMaximum energy: %d\nEther income: %d"
 		var icon := int(art_row.get("Icon", -1))
+		# A castle only remembered tells nothing of its owner or its state (#390).
+		if not ELFog.seen(state, state.current_player, item):
+			return {"title": profile.text("T_CASTLE_TT_1").replace("%s", race), "text": "",
+				"picture": building_icon(icon) if icon >= 0 else null, "picture_size": Vector2(70, 50)}
 		var text := body % [ELFirstScenario.player_name(state, int(item.owner)), int(castle.get("health", 0)), int(castle.get("max", 0)), income]
 		# The global spells acting on the castle, which the remake makes work
 		# (Decay stops its regeneration, the shields absorb attacks...).
@@ -776,6 +780,8 @@ func describe_site(item: Dictionary, art_row: Dictionary) -> Dictionary:
 		"forts":
 			var title := ELForts.title(profile, item)
 			var lines: Array[String] = []
+			# A fort only remembered tells nothing of its owner or garrison (#390).
+			if not ELFog.seen(state, state.current_player, item): return {"title": title, "text": "", "picture": picture, "picture_size": picture_size}
 			if int(item.get("owner", -1)) > 0: lines.append("%s: %s" % [profile.text("T_OWNER"), ELFirstScenario.player_name(state, int(item.owner))])
 			var hero := state.object(int(item.get("garrison", -1)))
 			if not hero.is_empty() and hero.get("alive", false):

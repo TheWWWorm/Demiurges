@@ -35,6 +35,8 @@ var _art: ELAdventureArt
 const FOG_DIM := 0.3
 var fog_session: ELAdventureSession
 var fog_player := 0
+## The fort and castle looks drawn now (ELFog.look), by object id.
+var _shown_looks := {}
 var _fog_revision := -1
 var _fog_textures: Array[ImageTexture] = []
 ## Tile levels last applied, and the largest object footprint side (tiles).
@@ -302,7 +304,7 @@ func _prepare_art(objects: Array) -> Array:
 	for index in objects.size():
 		var object: Dictionary = objects[index]
 		if object.get("type") in ["hero", "monster"] and not object.get("alive", true): continue
-		var definition := _art.resolve(object)
+		var definition := _art.resolve(_known_look(object))
 		definitions[index] = definition
 		if definition.is_empty() or definition.get("hidden", false) or not object.get("visible", true): continue
 		# EL1 ships use an explicit second-game profile or local geometry.
@@ -412,6 +414,7 @@ func enable_fog(session: ELAdventureSession) -> void:
 	_fog_level.clear()
 	_fog_alpha.clear()
 	_fog_presence.clear()
+	_shown_looks.clear()
 	_fading.clear()
 	_fog_cells.clear()
 	_fog_object_cells.clear()
@@ -675,7 +678,16 @@ func fog_object(item: Dictionary, passing := Vector2i(-1, -1), instant := false)
 	if passing.x < 0: passing = _actor_render_cell(uid)
 	var mode := ELFog.object_state(fog_session, fog_player, item)
 	if passing.x >= 0 and mode != ELFog.VISIBLE: mode = maxi(mode, ELFog.object_state(fog_session, fog_player, item, passing))
-	var present := _game_visible(item) and (mode == ELFog.VISIBLE or (mode == ELFog.REMEMBERED and not ELFog.dynamic(item)))
+	var present := _game_visible(item) and (mode == ELFog.VISIBLE or (mode == ELFog.REMEMBERED and not ELFog.dynamic(item, map.profile.id)))
+	# A fort or castle coming into sight or leaving it may change its look.
+	if map.profile.id == "el1" and ELFog.garrisoned(item):
+		var known := _known_look(item)
+		var look := [known.get("fort_level"), known.get("castle_stage")]
+		if _shown_looks.get(uid) != look:
+			# The first time, the figure was built from the object as it is.
+			var built: Array = _shown_looks.get(uid, [item.get("fort_level"), item.get("castle_stage")])
+			_shown_looks[uid] = look
+			if built != look: update_object(item)
 	var target := 0.0 if not present else (1.0 if mode == ELFog.VISIBLE else FOG_DIM)
 	var level: float = _fog_level.get(uid, 0.0)
 	if map.profile.id == "el2":
@@ -861,6 +873,11 @@ static func _placed_basis(rotation: int, art_scale: float) -> Basis:
 	var mirror := Vector3(-1 if rotation & 1 else 1, 1, -1 if rotation & 2 else 1)
 	return Basis(Vector3.UP, -float((rotation >> 2) & 3) * PI / 2.0).scaled_local(mirror * art_scale)
 
+## A first-game fort or castle out of the local player's sight keeps the
+## look it was last seen in (ELFog.look, #390).
+func _known_look(item: Dictionary) -> Dictionary:
+	return ELFog.look(fog_session, fog_player, item) if fog_session != null else item
+
 func update_object(item: Dictionary, apply_facing := false) -> void:
 	if item.is_empty(): return
 	var uid: int = item.uid
@@ -884,7 +901,7 @@ func update_object(item: Dictionary, apply_facing := false) -> void:
 		for entry: Dictionary in _instances.get(uid, []): _place_instance(entry, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 		_sync_blob(uid, false)
 		return
-	var definition := _art.resolve(item)
+	var definition := _art.resolve(_known_look(item))
 	if definition.is_empty() or definition.get("hidden", false): return
 	var key := _art_key(definition)
 	var unit: bool = item.type in ["hero", "monster", "corpse"]
