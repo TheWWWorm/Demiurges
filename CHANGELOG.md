@@ -2,6 +2,24 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.31.0
+
+### Added
+
+- **Gibberling run:** a new readout on the battle panel, a small endless lane runner made of the game's own art. A Gibberling runs down a three-lane road with an Orc Guard at its heels; it plays itself until an arrow key takes control, starts over in self-play after ten idle seconds, and shows a red GAME OVER when a run ends.
+- **Wiki:** new pages on the first game's castle spells (getting, making and casting them, every spell's costs and effect) and forts (garrisons, the battle bonus of each level, upgrades).
+
+### Changed
+
+- **Water Link:** the enchantment now lies on the creature it links, as its card says, and still pays its caster. A disenchanting blow to the caster's hero no longer breaks it, one to the creature does, and a dispel or Selective Purification acts on the creature, not the hero (#383). Saved battles move their links onto the creatures.
+- **Forts and castles in fog (Etherlords I):** a fort or castle you remember but do not see stays drawn, dimmed like other buildings, but shows no blazon, owner or garrison, and keeps the look you last saw it in: an upgrade or a siege out of sight shows only when you see it again (#390).
+- **Computer players (Etherlords I):** computer heroes now go out of their way for battle artifacts lying on the map.
+
+### Fixed
+
+- **Mirror and other protections:** a creature's blow on a hero that Feedback, Reflection, Redirection, Lifeguard or a skin specialisation stops no longer robs cards, poisons, strips enchantments, grows the Grass Snake or kills the stinging bee, as in both originals (#392).
+- **Global spells (Etherlords I):** the Global Spells screen shows the daily upkeep a spell is charged; it used to add a tenth of the extra ether, as the original did, though only the upkeep is paid.
+
 ## 0.30.8
 
 ### Added
