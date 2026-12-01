@@ -334,7 +334,36 @@ func _play(profile: ELProfile, entry: Dictionary, days: int, need_shop: bool) ->
 	if stuck: failed = true
 	if _arg("dump", "false") == "true": _dump(profile)
 	if _arg("explain", "false") == "true": _explain()
+	if _arg("pickups", "false") == "true": _pickups()
 	return "fail" if failed else "ok"
+
+## `--pickups=true`: per computer player, the artifacts and scrolls it has
+## seen that still lie on the map, whether a creature stands near, and how
+## each of its heroes rates fetching it (planner utility, -inf = refused).
+func _pickups() -> void:
+	var planner: Script = load("res://src/content/first_ai_planner.gd")
+	for player: int in ELFirstAI.computer_players(state):
+		var ai := ELFirstAI.data(state, player)
+		var danger: Dictionary = planner.call("threats", director, player)
+		var taken := 0
+		var lying := 0
+		for item: Dictionary in state.objects.values():
+			if not ELMapPickups.is_pickup(item) or not ELFog.explored(state, player, Vector2i(item.x, item.y)): continue
+			if not ELFirstAI.usable(item):
+				taken += 1
+				continue
+			lying += 1
+			var near := 99
+			for other: Dictionary in state.objects.values():
+				if other.get("type") == "monster" and other.get("alive", false): near = mini(near, maxi(absi(int(other.x) - int(item.x)), absi(int(other.y) - int(item.y))))
+			var rates: Array = []
+			for hero: Dictionary in ELFirstAI.heroes_of(state, player):
+				var role := 0 if int(ai.champion) == int(hero.uid) else 1
+				var points: float = planner.call("utility", director, hero, role, {"kind": "pickup", "target": int(item.uid)}, danger, true)
+				var path := director.grid.path(Vector2i(hero.x, hero.y), Vector2i(item.x, item.y))
+				rates.append("%s r%d %s gain %.0f walk %s" % [hero.name, role, "-inf" if points == -INF else "%.0f" % points, planner.call("pickup_gain", state, hero, item), "none" if path.is_empty() else str(director.grid.path_cost(path))])
+			print("PICKUP P%d %s %s at (%d,%d) creature %d tiles | %s" % [player, item.group, item.name, item.x, item.y, near, "; ".join(rates)])
+		print("PICKUPS P%d: %d seen and still lying, %d gone" % [player, lying, taken])
 
 ## The smarter planner's best options for every computer hero at the end.
 func _explain() -> void:

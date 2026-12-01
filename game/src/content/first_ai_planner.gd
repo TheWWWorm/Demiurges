@@ -65,8 +65,11 @@ const HUMAN_SIEGE := 1.5
 ## Buildings whose visit has no effect.
 const NO_EFFECT := ["GnomeTinkerer"]
 ## Points of map pickups: a battle artifact, a full global-spell scroll, and
-## a part of one (more for each part of the same spell the hero holds).
-const ARTIFACT_GAIN := 25.0
+## a part of one (more for each part of the same spell the hero holds). A
+## battle artifact is a lasting gain in every later battle, worth a mana
+## node's capture: at 25 a supporter left even unguarded artifacts two or
+## three days off for any mine or creature (player reports).
+const ARTIFACT_GAIN := 60.0
 const SCROLL_GAIN := 35.0
 const PART_GAIN := 12.0
 
