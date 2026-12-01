@@ -311,6 +311,19 @@ var _music_owned := false
 ## menu. `_over_game` keeps the map visible around the panel.
 var hosted := false
 var _over_game := false
+## The hidden Gibberling run (ELLaneRunnerScreen): five clicks or taps on
+## empty background of the main menu in a row (each within SECRET_GAP
+## seconds of the one before, anywhere, with no click elsewhere between)
+## open it over the whole window. Clicks are counted by serial: every press
+## anywhere counts one in `_presses`, and the background's own only follow on
+## when no other press came between.
+const SECRET_CLICKS := 5
+const SECRET_GAP := 1.0
+var runner_screen: ELLaneRunnerScreen
+var _presses := 0
+var _secret_press := -10
+var _secret_count := 0
+var _secret_time := 0.0
 
 ## Composes the menu for one mounted edition; returns false when its original
 ## front-end art is not present.
@@ -1191,6 +1204,9 @@ func go_back() -> bool:
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree(): return
+	# The full-screen run takes everything while it is open.
+	if runner_screen != null and is_instance_valid(runner_screen): return
+	if event is InputEventMouseButton and event.pressed: _presses += 1
 	# Keys belong to the menu while it covers the game (Esc steps back).
 	if event is InputEventKey:
 		# Confirming a load can synchronously remove this menu and its mission.
@@ -1234,6 +1250,30 @@ func _input(event: InputEvent) -> void:
 				leave_screen()
 				return
 			go_back()
+
+## A click on the menu itself is one on empty background: buttons and
+## other controls stop theirs.
+func _gui_input(event: InputEvent) -> void:
+	if event is not InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT: return
+	if screen != "main" or hosted or (runner_screen != null and is_instance_valid(runner_screen)): return
+	var now := Time.get_ticks_msec() / 1000.0
+	var running := _presses == _secret_press + 1 and now - _secret_time <= SECRET_GAP
+	_secret_count = _secret_count + 1 if running else 1
+	_secret_press = _presses
+	_secret_time = now
+	if _secret_count >= SECRET_CLICKS:
+		_secret_count = 0
+		open_runner()
+
+## Opens the full-screen Gibberling run over the menu (this game's art;
+## both games have the creatures and map pieces it uses).
+func open_runner() -> ELLaneRunnerScreen:
+	if runner_screen != null and is_instance_valid(runner_screen): return runner_screen
+	runner_screen = ELLaneRunnerScreen.new()
+	add_child(runner_screen)
+	runner_screen.open(profile)
+	runner_screen.closed.connect(func(): runner_screen = null)
+	return runner_screen
 
 ## The check (OK) button of each screen, which Enter presses as the original
 ## dialogs' default button does (Esc stays the X / back button).

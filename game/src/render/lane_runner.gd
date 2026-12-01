@@ -76,6 +76,8 @@ const FOG_BEGIN := 14.0
 const FOG_END := 60.0
 ## The share of obstacles the autopilot reacts to too late.
 const FUMBLE := 0.03
+## Pictures a second in the battle panel (`render_fps`; the full-screen
+## run, ELLaneRunnerScreen, renders every frame).
 const RENDER_FPS := 30.0
 ## The orc's distance behind the runner at a run's start and, once the
 ## camera is behind the runner, out of the picture (it comes back on a hit).
@@ -215,6 +217,7 @@ var _creature_built := {}
 ## Zone lists expanded and checked against the game: "zone|key" -> names.
 var _names := {}
 var _since_render := 0.0
+var render_fps := RENDER_FPS
 var built := false
 ## How long building took (microseconds), for the check.
 var build_usec := 0
@@ -241,7 +244,7 @@ func texture() -> Texture2D:
 	return viewport.get_texture()
 
 func set_pixels(pixels: Vector2) -> void:
-	var wanted := Vector2i(clampi(roundi(pixels.x), 16, 1024), clampi(roundi(pixels.y), 16, 512))
+	var wanted := Vector2i(clampi(roundi(pixels.x), 16, 3840), clampi(roundi(pixels.y), 16, 2160))
 	if viewport.size != wanted:
 		viewport.size = wanted
 		_since_render = INF
@@ -993,7 +996,7 @@ func _show(delta: float) -> void:
 		slot.node.position = Vector3(slot.x, 0, -float(slot.ahead))
 	_show_land()
 	_since_render += delta
-	if _since_render >= 1.0 / RENDER_FPS:
+	if _since_render >= 1.0 / render_fps - 0.0005:
 		_since_render = 0.0
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -1021,6 +1024,6 @@ func _place_camera() -> void:
 		aim = Vector3(0, 0.55, CHASE_GAP * 0.45).lerp(rest_aim, t)
 	elif phase == Phase.OVER:
 		var t := smoothstep(0.0, 1.0, clampf(phase_age / 0.6, 0.0, 1.0))
-		from = rest.lerp(Vector3(lane_x + 1.6, 1.3, 2.6), t)
+		from = rest.lerp(Vector3(lane_x + 2.2, 1.6, 3.4), t)
 		aim = rest_aim.lerp(Vector3(lane_x, 0.5, 0.4), t)
 	camera.transform = Transform3D(Basis.looking_at(aim - from, Vector3.UP), from)

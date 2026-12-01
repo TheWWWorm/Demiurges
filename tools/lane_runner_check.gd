@@ -4,7 +4,11 @@ extends SceneTree
 ## taking control, the restart into auto mode after IDLE_RESTART seconds
 ## without a key, game over and the restart after it, the autopilot's
 ## dodging, the pause while hidden, and in a demo battle of each game the
-## arrow keys going to the runner only while its readout is shown.
+## arrow keys going to the runner only while its readout is shown, and on
+## each game's main menu the hidden full-screen run (ELLaneRunnerScreen):
+## five clicks on empty background in a row open it (fewer, slower ones or
+## a click on a button between do not), the keys and touches go to it and
+## not to the menu, swipes and taps steer, and Esc or the X close it.
 ##
 ##   godot --headless --path game --script ../tools/lane_runner_check.gd
 ##
@@ -35,6 +39,7 @@ func _run() -> void:
 			print("SKIP: no %s files configured (user://profiles.json)" % edition)
 			continue
 		await _battle(edition)
+	if paths is Dictionary and (paths.has("el1") or paths.has("el2")): await _main_menu(paths)
 	print("LANE RUNNER: %d failure(s)" % failures.size())
 	quit(0 if failures.is_empty() else 1)
 
@@ -313,3 +318,193 @@ func _shot(view: Node, name: String) -> void:
 	var scale: Vector2 = root.get_final_transform().get_scale()
 	var region := Rect2i((rect.position * scale).floor(), (rect.size * scale).ceil()).grow(6).intersection(Rect2i(Vector2i.ZERO, image.get_size()))
 	if region.size.x > 0 and region.size.y > 0: image.get_region(region).save_png(shots.path_join(name + "_panel.png"))
+
+## Main menu --------------------------------------------------------------
+
+func _mouse(at: Vector2, down: bool, button := MOUSE_BUTTON_LEFT) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = down
+	event.position = at
+	event.global_position = at
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func _move(at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	event.global_position = at
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func _touch(at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = 0
+	event.pressed = down
+	event.position = at
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func _click(at: Vector2) -> void:
+	_mouse(at, true)
+	_mouse(at, false)
+
+## Window points where the pointer is over the menu itself (empty
+## background), and one over a button.
+func _spots(menu: ELFrontMenu) -> Dictionary:
+	var empty: Array = []
+	var button := Vector2(-1, -1)
+	var control: BaseButton = null
+	var size := Vector2(root.size)
+	for row in range(1, 12):
+		for column in range(1, 16):
+			var at := Vector2(size.x * column / 16.0, size.y * row / 12.0)
+			_move(at)
+			var hovered := root.gui_get_hovered_control()
+			if hovered == menu: empty.append(at)
+			elif hovered is BaseButton and button.x < 0:
+				button = at
+				control = hovered
+	return {"empty": empty, "button": button, "control": control}
+
+func _main_menu(paths: Dictionary) -> void:
+	root.size = Vector2i(1920, 1080)
+	var view: Node = load("res://scenes/duel.tscn").instantiate()
+	root.add_child(view)
+	for i in 150:
+		await create_timer(0.1).timeout
+		if view.front_menu != null and view.front_menu.is_visible_in_tree(): break
+	if view.front_menu == null: view._show_front_menu()
+	await create_timer(0.5).timeout
+	for edition: String in ["el1", "el2"]:
+		if not paths.has(edition): continue
+		var menu: ELFrontMenu = view.front_menu
+		if menu == null:
+			check(false, "%s: the main menu is shown" % edition)
+			continue
+		if menu.edition != edition:
+			menu._choice.selected.emit(edition)
+			await create_timer(1.5).timeout
+			menu = view.front_menu
+		if menu == null or menu.edition != edition or menu.screen != "main":
+			print("SKIP: %s main menu not shown" % edition)
+			continue
+		await _menu_runner(view, menu, edition)
+	view.queue_free()
+	await _frames(3)
+
+func _menu_runner(view: Node, menu: ELFrontMenu, edition: String) -> void:
+	var spots := _spots(menu)
+	var empty: Array = spots.empty
+	check(empty.size() >= 5, "%s: the main menu has empty background to click (%d spots)" % [edition, empty.size()])
+	if empty.size() < 5: return
+	# Four clicks are not enough.
+	for i in 4:
+		_click(empty[(i * 7) % empty.size()])
+		await process_frame
+	check(menu.runner_screen == null, "%s: four clicks on the background open nothing" % edition)
+	# A pause longer than SECRET_GAP starts the count again.
+	await create_timer(ELFrontMenu.SECRET_GAP + 0.2).timeout
+	_click(empty[0])
+	await process_frame
+	check(menu.runner_screen == null, "%s: a fifth click after a pause opens nothing" % edition)
+	await create_timer(ELFrontMenu.SECRET_GAP + 0.2).timeout
+	# A click on a button between breaks the row. The menu's buttons act on
+	# the press, so this one is disabled for it: it still takes the click.
+	if spots.button.x >= 0:
+		var pressed: BaseButton = spots.control
+		var was := pressed.disabled
+		pressed.disabled = true
+		for i in 4:
+			_click(empty[i])
+			await process_frame
+		_click(spots.button)
+		await process_frame
+		pressed.disabled = was
+		_click(empty[5 % empty.size()])
+		await process_frame
+		check(menu.runner_screen == null and menu.screen == "main", "%s: a press on a button between the clicks breaks the row" % edition)
+		await create_timer(ELFrontMenu.SECRET_GAP + 0.2).timeout
+	else:
+		print("SKIP: %s: no menu button found to press" % edition)
+	# Five in a row, anywhere on the background.
+	for i in 5:
+		_click(empty[(i * 5 + 3) % empty.size()])
+		await process_frame
+	var screen: ELLaneRunnerScreen = menu.runner_screen
+	check(screen != null and screen.runner.active and screen.runner.auto, "%s: five clicks in a row open the full-screen run in auto mode" % edition)
+	if screen == null: return
+	check(screen.runner.built and screen.runner._hero != null and screen.runner._orc != null, "%s: the full-screen run has the gibberling and the orc guard" % edition)
+	for _wait in 900:
+		if not screen.runner.building(): break
+		await process_frame
+	await _frames(4)
+	await _full_shot(edition + "_menu_1_intro")
+	await create_timer(1.6).timeout
+	await _full_shot(edition + "_menu_2_auto")
+	# Keys go to the run, not to the menu.
+	_key(KEY_LEFT, true)
+	_key(KEY_LEFT, false)
+	await process_frame
+	check(not screen.runner.auto, "%s: an arrow key takes control of the full-screen run" % edition)
+	check(menu.screen == "main", "%s: the menu does not see keys while the run is open" % edition)
+	# Clicks on the menu's background no longer count while it is open.
+	for i in 5:
+		_click(empty[i])
+	await process_frame
+	check(menu.runner_screen == screen and menu._secret_count == 0, "%s: clicks under the open run do not reach the menu" % edition)
+	_key(KEY_ESCAPE, true)
+	_key(KEY_ESCAPE, false)
+	await _frames(2)
+	check(menu.runner_screen == null and not is_instance_valid(screen), "%s: Esc closes the full-screen run" % edition)
+	check(menu.screen == "main" and menu.is_visible_in_tree(), "%s: the main menu is as it was after Esc (Esc did not step back)" % edition)
+	# Touch: swipes and taps steer, the X closes.
+	screen = menu.open_runner()
+	screen.show_close = true
+	await _frames(3)
+	var size := Vector2(root.size)
+	var middle := size * 0.5
+	var runner := screen.runner
+	_touch(middle, true)
+	_touch(middle + Vector2(size.y * 0.2, 0), false)
+	await process_frame
+	check(runner.lane == 1 and not runner.auto, "%s: a swipe right moves a lane right and takes control" % edition)
+	_touch(middle, true)
+	_touch(middle - Vector2(0, size.y * 0.2), false)
+	await process_frame
+	check(runner.jump_age >= 0.0, "%s: a swipe up jumps" % edition)
+	_touch(middle, true)
+	_touch(middle + Vector2(0, size.y * 0.2), false)
+	await process_frame
+	check(runner.ducking(), "%s: a swipe down ducks" % edition)
+	_touch(Vector2(size.x * 0.1, size.y * 0.6), true)
+	_touch(Vector2(size.x * 0.1, size.y * 0.6), false)
+	await process_frame
+	check(runner.lane == 0, "%s: a tap in the left third moves a lane left" % edition)
+	await _frames(20)
+	await _full_shot(edition + "_menu_3_touch_close")
+	# Game over, full screen (once the opening pan is over: hits count from then).
+	while runner.phase != ELLaneRunner.Phase.RUN: await process_frame
+	runner.obstacles.append({"ahead": 0.1, "lane": runner.lane, "kind": "block", "passed": false, "fumble": false, "art": runner._road_art("block", 0.1), "node": null})
+	runner.jump_age = -1.0
+	runner.duck_age = -1.0
+	runner.lane_x = runner.lane * ELLaneRunner.LANE_WIDTH
+	await _frames(3)
+	check(runner.phase == ELLaneRunner.Phase.OVER, "%s: a hit ends the full-screen run" % edition)
+	while not runner.over_shown(): await process_frame
+	await _frames(2)
+	await _full_shot(edition + "_menu_4_game_over")
+	# The X, tapped (its emulated click must not reach the menu under it).
+	var x := screen.close_rect().get_center()
+	_touch(x, true)
+	_mouse(x, true)
+	_touch(x, false)
+	_mouse(x, false)
+	await _frames(2)
+	check(menu.runner_screen == null and not is_instance_valid(screen), "%s: the X closes the full-screen run" % edition)
+	check(menu.screen == "main" and menu.is_visible_in_tree(), "%s: the main menu is as it was after the X" % edition)
+
+func _full_shot(name: String) -> void:
+	if shots.is_empty(): return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(shots.path_join(name + ".png"))
