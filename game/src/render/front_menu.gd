@@ -311,7 +311,8 @@ var _music_owned := false
 ## menu. `_over_game` keeps the map visible around the panel.
 var hosted := false
 var _over_game := false
-## The hidden Gibberling run (ELLaneRunnerScreen): five clicks or taps on
+## The Gibberling run (ELLaneRunnerScreen) has a main-menu portrait shortcut.
+## The original hidden gesture still works: five clicks or taps on
 ## empty background of the main menu in a row (each within SECRET_GAP
 ## seconds of the one before, anywhere, with no click elsewhere between)
 ## open it over the whole window. Clicks are counted by serial: every press
@@ -320,6 +321,7 @@ var _over_game := false
 const SECRET_CLICKS := 5
 const SECRET_GAP := 1.0
 var runner_screen: ELLaneRunnerScreen
+var _runner_button: ELLaneRunnerButton
 var _presses := 0
 var _secret_press := -10
 var _secret_count := 0
@@ -357,6 +359,9 @@ func build(available: Dictionary, initial: String) -> bool:
 		use_edition(chosen))
 	_choice.missing.connect(func(chosen: String): content_requested.emit(chosen))
 	add_child(_choice)
+	_runner_button = ELLaneRunnerButton.new()
+	_runner_button.pressed.connect(open_runner)
+	add_child(_runner_button)
 	resized.connect(_layout)
 	duel_ui = ELDuelScreen.new(self)
 	single_ui = ELSingleScreen.new(self)
@@ -408,7 +413,6 @@ func use_edition(id: String) -> bool:
 	var main_buttons: Array = SCREENS.get(edition, {}).get("main", {}).get("buttons", [])
 	_choice.wiki_hint = _caption(main_buttons[0]) if not main_buttons.is_empty() else ""
 	_choice.show_state(id, playable)
-	ELGameChoice.use_looks(small_plates())
 	_layout.call_deferred()
 	selected_campaign = ""
 	ELSingleScenario.SAVE = ELSingleScenario.save_file(id)
@@ -603,6 +607,8 @@ func show_screen(target: String) -> void:
 	if target == "main" and not _return_screen.is_empty() and SCREENS.get(edition, {}).has(_return_screen): target = _return_screen
 	_return_screen = ""
 	_choice.visible = target == "main" and not hosted
+	_runner_button.visible = target == "main" and not hosted
+	_runner_button.tooltip_text = ELRemakeText.t("Gibberling run", profile)
 	if briefing != null: briefing.stop_voice()
 	if target != "mission": chapter = {}
 	if not target in AI_SCREENS: ai_levels.clear()
@@ -618,6 +624,10 @@ func show_screen(target: String) -> void:
 	for child in canvas.get_children():
 		canvas.remove_child(child)
 		child.queue_free()
+	# In-game menus share these button looks and release theirs on exit.
+	# Reclaim this menu's cached art on every return, even when the edition
+	# did not change; a later exit of the old host then cannot clear it.
+	ELGameChoice.use_looks(small_plates())
 	# These screens show their tooltips in the original's frame (ELCombatTooltip),
 	# on a rest of the pointer or a right click.
 	canvas.theme = ELCombatTooltip.hidden_theme() if target == "duel_editor" or (target == "map" and edition == "el2") else null
@@ -966,6 +976,10 @@ func _layout() -> void:
 	if is_instance_valid(_wide_frame): _wide_frame.queue_redraw()
 	if _frame_in_art and is_instance_valid(art): art.queue_redraw()
 	_place_version()
+	if _runner_button != null:
+		_runner_button.size = Vector2.ONE * ELLaneRunnerButton.SIDE * scale_factor
+		var margin := ELLaneRunnerButton.MARGIN * scale_factor
+		_runner_button.position = Vector2(size.x - margin - _runner_button.size.x, margin).floor()
 	if _choice != null:
 		_choice.size = _choice.get_combined_minimum_size()
 		# Extra standalone modes still fit on a narrow window and in translation,
@@ -1218,6 +1232,7 @@ func _input(event: InputEvent) -> void:
 			return
 		# Text entry (the preset name) keeps its keys.
 		var focus := viewport.gui_get_focus_owner()
+		if focus == _runner_button and _runner_button.is_visible_in_tree() and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_TAB]: return
 		if focus is LineEdit and focus.is_visible_in_tree() and event.keycode != KEY_ESCAPE: return
 		# A shortcut field of the Options screen's remake pages waits for a key.
 		if focus != null and focus.is_visible_in_tree() and focus.has_method("captures_keys") and focus.captures_keys(): return

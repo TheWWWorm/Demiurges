@@ -230,6 +230,7 @@ var _creature_pool := {}
 var _creature_built := {}
 ## Zone lists expanded and checked against the game: "zone|key" -> names.
 var _names := {}
+var tree_wind := ELTreeWind.new()
 var _since_render := 0.0
 var render_fps := RENDER_FPS
 var built := false
@@ -389,6 +390,7 @@ func step(delta: float) -> void:
 	if not active: return
 	# A long frame (a hitch, a slow machine) plays as a shorter one.
 	delta = minf(delta, 0.1)
+	tree_wind.step(delta)
 	phase_age += delta
 	if not auto: idle += delta
 	if not auto and idle >= IDLE_RESTART and phase != Phase.OVER:
@@ -927,6 +929,7 @@ func _prop(name: String, tall: float, wide: float) -> Node3D:
 		return null
 	model.set_process(false)
 	model.playing = false
+	if ELTreeWind.accepts(row): tree_wind.dress(model)
 	# Copies below contain plain meshes. Use their full mesh extents, including
 	# morph bounds (some first-game ice pieces exceed their current posed bounds).
 	var box := ELCombatWatch.bounds(holder)
@@ -956,6 +959,7 @@ func _copy(template: Node3D) -> Node3D:
 		for surface in part.get_surface_override_material_count():
 			mesh.set_surface_override_material(surface, part.get_surface_override_material(surface))
 		mesh.cast_shadow = part.cast_shadow
+		mesh.extra_cull_margin = part.extra_cull_margin
 		mesh.transform = inverse * part.global_transform
 		copy.add_child(mesh)
 	copy.visible = false

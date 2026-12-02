@@ -1,0 +1,1214 @@
+{
+  "edition": "el1",
+  "nodes": [
+    {
+      "id": 0,
+      "name": "Careless powers",
+      "color": "Red",
+      "cost": 20,
+      "x": 3,
+      "y": 0,
+      "requires": [],
+      "spells": [
+        "ERQA",
+        "WNFL"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "Infestation",
+      "color": "Red",
+      "cost": 30,
+      "x": 7,
+      "y": 0,
+      "requires": [],
+      "spells": [
+        "DRAT",
+        "PRAT",
+        "DMRT"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Rebellion",
+      "color": "Red",
+      "cost": 50,
+      "x": 5,
+      "y": 1,
+      "requires": [
+        "Careless Powers",
+        "Infestation"
+      ],
+      "spells": [
+        "RIOT",
+        "BASO",
+        "BRGR",
+        "BROT"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Tribes magic",
+      "color": "Red",
+      "cost": 30,
+      "x": 2,
+      "y": 1,
+      "requires": [
+        "Careless Powers"
+      ],
+      "spells": [
+        "KBSH",
+        "ORSH",
+        "PLMR"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Mountains wings",
+      "color": "Red",
+      "cost": 50,
+      "x": 1,
+      "y": 2,
+      "requires": [
+        "Infestation",
+        "Tribes magic"
+      ],
+      "spells": [
+        "EAGL",
+        "GEAG",
+        "AEAG",
+        "EAGP"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Art of Resistance",
+      "color": "Red",
+      "cost": 40,
+      "x": 8,
+      "y": 1,
+      "requires": [
+        "Infestation"
+      ],
+      "spells": [
+        "RKWL",
+        "ASST"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Tribes protection",
+      "color": "Red",
+      "cost": 75,
+      "x": 9,
+      "y": 3,
+      "requires": [
+        "Tribes magic",
+        "Art of Resistance"
+      ],
+      "spells": [
+        "KBGD",
+        "ORGD",
+        "BLKD"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Wing of Caves",
+      "color": "Red",
+      "cost": 70,
+      "x": 0,
+      "y": 3,
+      "requires": [
+        "Mountains wings"
+      ],
+      "spells": [
+        "BATT",
+        "GBAT",
+        "VBAT"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Rites of Sacrifice",
+      "color": "Red",
+      "cost": 75,
+      "x": 7,
+      "y": 3,
+      "requires": [
+        "Rebellion",
+        "Art of Resistance"
+      ],
+      "spells": [
+        "CNBL",
+        "WHAS"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Energy Boost",
+      "color": "Red",
+      "cost": 100,
+      "x": 3,
+      "y": 3,
+      "requires": [
+        "Careless Powers"
+      ],
+      "spells": [
+        "GEYS",
+        "MNBR"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "Art of Defence",
+      "color": "Red",
+      "cost": 100,
+      "x": 7,
+      "y": 4,
+      "requires": [
+        "Tribes protection",
+        "Energy Boost"
+      ],
+      "spells": [
+        "WLMG",
+        "WLLV"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "Destruction of one",
+      "color": "Red",
+      "cost": 125,
+      "x": 5,
+      "y": 4,
+      "requires": [
+        "Rites of Sacrifice",
+        "Energy Boost"
+      ],
+      "spells": [
+        "RIFT",
+        "FLIC",
+        "DSIG"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "Cave Dwellers",
+      "color": "Red",
+      "cost": 100,
+      "x": 0,
+      "y": 4,
+      "requires": [
+        "Rebellion",
+        "Wings of Caves"
+      ],
+      "spells": [
+        "CVTG",
+        "STTG"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "Energy Absorbtion",
+      "color": "Red",
+      "cost": 125,
+      "x": 2,
+      "y": 4,
+      "requires": [
+        "Tribes magic",
+        "Energy Boost"
+      ],
+      "spells": [
+        "VOLC",
+        "MNST"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "Mass Destruction",
+      "color": "Red",
+      "cost": 150,
+      "x": 3,
+      "y": 5,
+      "requires": [
+        "Destruction of one",
+        "Energy Absorbtion",
+        "Art of Defence"
+      ],
+      "spells": [
+        "ANHL",
+        "LGST",
+        "SNOV",
+        "CTST"
+      ]
+    },
+    {
+      "id": 15,
+      "name": "Tribes leadership",
+      "color": "Red",
+      "cost": 100,
+      "x": 10,
+      "y": 4,
+      "requires": [
+        "Tribes protection",
+        "Rites of Sacrifice"
+      ],
+      "spells": [
+        "KBEL",
+        "OREL",
+        "WEAK"
+      ]
+    },
+    {
+      "id": 16,
+      "name": "Energy Mastery",
+      "color": "Red",
+      "cost": 150,
+      "x": 7,
+      "y": 5,
+      "requires": [
+        "Energy Absorbtion",
+        "Tribes leadership"
+      ],
+      "spells": [
+        "MNVR",
+        "MNBN"
+      ]
+    },
+    {
+      "id": 17,
+      "name": "Dark Lurkers",
+      "color": "Red",
+      "cost": 200,
+      "x": 1,
+      "y": 5,
+      "requires": [
+        "Cave Dwellers",
+        "Destruction of one"
+      ],
+      "spells": [
+        "NWLF",
+        "SHWL"
+      ]
+    },
+    {
+      "id": 18,
+      "name": "Tribes war",
+      "color": "Red",
+      "cost": 200,
+      "x": 9,
+      "y": 5,
+      "requires": [
+        "Art of Defence",
+        "Tribes leadership"
+      ],
+      "spells": [
+        "KBWR",
+        "ORWR",
+        "STRG"
+      ]
+    },
+    {
+      "id": 19,
+      "name": "Endless Flames",
+      "color": "Red",
+      "cost": 250,
+      "x": 4,
+      "y": 6,
+      "requires": [
+        "Mass Destruction",
+        "Energy Mastery"
+      ],
+      "spells": [
+        "COMT",
+        "RNST"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "Incineration",
+      "color": "Red",
+      "cost": 250,
+      "x": 7,
+      "y": 6,
+      "requires": [
+        "Destruction of one",
+        "Energy Mastery"
+      ],
+      "spells": [
+        "CLIG",
+        "FRBL"
+      ]
+    },
+    {
+      "id": 21,
+      "name": "Living Mountains",
+      "color": "Red",
+      "cost": 300,
+      "x": 0,
+      "y": 7,
+      "requires": [
+        "Dark Lurkers",
+        "Mass Destruction"
+      ],
+      "spells": [
+        "GROG",
+        "OGKN",
+        "CCLP"
+      ]
+    },
+    {
+      "id": 22,
+      "name": "Art of Fortification",
+      "color": "Red",
+      "cost": 300,
+      "x": 8,
+      "y": 8,
+      "requires": [
+        "Endless Flames",
+        "Art of Defence"
+      ],
+      "spells": [
+        "SLWL",
+        "WLIF",
+        "SMOK",
+        "ETCH"
+      ]
+    },
+    {
+      "id": 23,
+      "name": "War Mastery",
+      "color": "Red",
+      "cost": 300,
+      "x": 2,
+      "y": 8,
+      "requires": [
+        "Living Mountains",
+        "Tribes war"
+      ],
+      "spells": [
+        "JYHD",
+        "IMML",
+        "CRBL"
+      ]
+    },
+    {
+      "id": 24,
+      "name": "Focussed Powers",
+      "color": "Red",
+      "cost": 400,
+      "x": 6,
+      "y": 8,
+      "requires": [
+        "Incineration",
+        "Endless Flames"
+      ],
+      "spells": [
+        "TREM",
+        "FRST"
+      ]
+    },
+    {
+      "id": 25,
+      "name": "Basic Mechanics",
+      "color": "Black",
+      "cost": 20,
+      "x": 2,
+      "y": 0,
+      "requires": [],
+      "spells": [
+        "MCWU",
+        "MCWY"
+      ]
+    },
+    {
+      "id": 26,
+      "name": "Basic Chemistry",
+      "color": "Black",
+      "cost": 25,
+      "x": 8,
+      "y": 0,
+      "requires": [],
+      "spells": [
+        "DRGS",
+        "FRGS"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "Energetics",
+      "color": "Black",
+      "cost": 30,
+      "x": 5,
+      "y": 0,
+      "requires": [],
+      "spells": [
+        "PWTP",
+        "BRRL",
+        "ENRG"
+      ]
+    },
+    {
+      "id": 28,
+      "name": "Unstable Systems",
+      "color": "Black",
+      "cost": 45,
+      "x": 2,
+      "y": 1,
+      "requires": [
+        "Basic Mechanics",
+        "Energetics"
+      ],
+      "spells": [
+        "SMVL",
+        "BGVL",
+        "BDEX",
+        "REPR"
+      ]
+    },
+    {
+      "id": 29,
+      "name": "Disruption",
+      "color": "Black",
+      "cost": 55,
+      "x": 8,
+      "y": 1,
+      "requires": [
+        "Basic Chemistry",
+        "Energetics"
+      ],
+      "spells": [
+        "IMMB",
+        "PALN"
+      ]
+    },
+    {
+      "id": 30,
+      "name": "Aerodynamics",
+      "color": "Black",
+      "cost": 40,
+      "x": 5,
+      "y": 1,
+      "requires": [
+        "Basic Mechanics",
+        "Basic Chemistry"
+      ],
+      "spells": [
+        "PTRS",
+        "RFPT"
+      ]
+    },
+    {
+      "id": 31,
+      "name": "Impair Mechanics",
+      "color": "Black",
+      "cost": 60,
+      "x": 6,
+      "y": 2,
+      "requires": [
+        "Disruption",
+        "Basic Mechanics"
+      ],
+      "spells": [
+        "BRMC",
+        "IRMC",
+        "STMC",
+        "DISM",
+        "DWND"
+      ]
+    },
+    {
+      "id": 32,
+      "name": "Unstable Energy",
+      "color": "Black",
+      "cost": 50,
+      "x": 1,
+      "y": 2,
+      "requires": [
+        "Unstable Systems"
+      ],
+      "spells": [
+        "NOIS",
+        "THIF"
+      ]
+    },
+    {
+      "id": 33,
+      "name": "Deceiving Defence",
+      "color": "Black",
+      "cost": 75,
+      "x": 5,
+      "y": 3,
+      "requires": [
+        "Disruption",
+        "Unstable Energy"
+      ],
+      "spells": [
+        "WLIL",
+        "PHWL",
+        "WLDT"
+      ]
+    },
+    {
+      "id": 34,
+      "name": "Gas Chemistry",
+      "color": "Black",
+      "cost": 75,
+      "x": 9,
+      "y": 3,
+      "requires": [
+        "Basic Chemistry",
+        "Unstable Systems"
+      ],
+      "spells": [
+        "DPGS",
+        "SMGS",
+        "SFGS"
+      ]
+    },
+    {
+      "id": 35,
+      "name": "Recycling",
+      "color": "Black",
+      "cost": 100,
+      "x": 1,
+      "y": 4,
+      "requires": [
+        "Unstable Energy",
+        "Gas Chemistry"
+      ],
+      "spells": [
+        "SCBR",
+        "RPST",
+        "EXIL"
+      ]
+    },
+    {
+      "id": 36,
+      "name": "Improvements",
+      "color": "Black",
+      "cost": 100,
+      "x": 7,
+      "y": 4,
+      "requires": [
+        "Gas Chemistry",
+        "Impair Mechanics"
+      ],
+      "spells": [
+        "SLRP",
+        "UPGD",
+        "ENAL"
+      ]
+    },
+    {
+      "id": 37,
+      "name": "Nerve Disruption",
+      "color": "Black",
+      "cost": 90,
+      "x": 2,
+      "y": 3,
+      "requires": [
+        "Unstable Energy",
+        "Impair Mechanics"
+      ],
+      "spells": [
+        "IRRT",
+        "MDNS"
+      ]
+    },
+    {
+      "id": 38,
+      "name": "Bio-Mechanics",
+      "color": "Black",
+      "cost": 125,
+      "x": 3,
+      "y": 5,
+      "requires": [
+        "Aerodynamics",
+        "Nerve Disruption"
+      ],
+      "spells": [
+        "BRMZ",
+        "IRMZ",
+        "STMZ"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "Deceiving Offence",
+      "color": "Black",
+      "cost": 150,
+      "x": 6,
+      "y": 5,
+      "requires": [
+        "Deceiving Defence",
+        "Improvements"
+      ],
+      "spells": [
+        "CLFR",
+        "DELS",
+        "CLON"
+      ]
+    },
+    {
+      "id": 40,
+      "name": "Mind Disruption",
+      "color": "Black",
+      "cost": 200,
+      "x": 1,
+      "y": 6,
+      "requires": [
+        "Nerve Disruption",
+        "Bio-Mechanics"
+      ],
+      "spells": [
+        "MNHP",
+        "HOPR",
+        "MXHP",
+        "MNDW"
+      ]
+    },
+    {
+      "id": 41,
+      "name": "Energy Disruption",
+      "color": "Black",
+      "cost": 175,
+      "x": 6,
+      "y": 6,
+      "requires": [
+        "Nerve Disruption",
+        "Deceiving Offence"
+      ],
+      "spells": [
+        "INCR",
+        "LQRL"
+      ]
+    },
+    {
+      "id": 42,
+      "name": "Solid Mechanics",
+      "color": "Black",
+      "cost": 200,
+      "x": 3,
+      "y": 6,
+      "requires": [
+        "Deceiving Defence",
+        "Bio-Mechanics"
+      ],
+      "spells": [
+        "WLDG",
+        "WLBL"
+      ]
+    },
+    {
+      "id": 43,
+      "name": "Genetics",
+      "color": "Black",
+      "cost": 225,
+      "x": 8,
+      "y": 6,
+      "requires": [
+        "Improvements",
+        "Bio-Mechanics"
+      ],
+      "spells": [
+        "BRAB",
+        "IRAB",
+        "STAB"
+      ]
+    },
+    {
+      "id": 44,
+      "name": "Poison Chemistry",
+      "color": "Black",
+      "cost": 300,
+      "x": 8,
+      "y": 7,
+      "requires": [
+        "Mind Disruption",
+        "Gas Chemistry"
+      ],
+      "spells": [
+        "WETX",
+        "STTX"
+      ]
+    },
+    {
+      "id": 45,
+      "name": "Energy of Life",
+      "color": "Black",
+      "cost": 250,
+      "x": 1,
+      "y": 7,
+      "requires": [
+        "Genetics",
+        "Solid Mechanics",
+        "Recycling"
+      ],
+      "spells": [
+        "MLFI",
+        "FMFI",
+        "RBRT",
+        "QKFX"
+      ]
+    },
+    {
+      "id": 46,
+      "name": "Over Improvement",
+      "color": "Black",
+      "cost": 300,
+      "x": 6,
+      "y": 7,
+      "requires": [
+        "Improvements",
+        "Energy Disruption"
+      ],
+      "spells": [
+        "OVRL",
+        "ALST"
+      ]
+    },
+    {
+      "id": 47,
+      "name": "Battle Mechanics",
+      "color": "Black",
+      "cost": 300,
+      "x": 3,
+      "y": 7,
+      "requires": [
+        "Solid Mechanics",
+        "Energy Disruption"
+      ],
+      "spells": [
+        "CTMN",
+        "SWMN",
+        "RZMN"
+      ]
+    },
+    {
+      "id": 48,
+      "name": "Unified Energy",
+      "color": "Black",
+      "cost": 350,
+      "x": 7,
+      "y": 8,
+      "requires": [
+        "Poison Chemistry",
+        "Energy Disruption",
+        "Energy of Life"
+      ],
+      "spells": [
+        "TPLF",
+        "REDR"
+      ]
+    },
+    {
+      "id": 49,
+      "name": "Life Synthesis",
+      "color": "Black",
+      "cost": 400,
+      "x": 2,
+      "y": 8,
+      "requires": [
+        "Battle Mechanics",
+        "Over Improvement",
+        "Energy of Life"
+      ],
+      "spells": [
+        "WLHR"
+      ]
+    },
+    {
+      "id": 50,
+      "name": "Natures Reserves",
+      "color": "Green",
+      "cost": 20,
+      "x": 4,
+      "y": 0,
+      "requires": [],
+      "spells": [
+        "MNTP",
+        "MNTX",
+        "SACR"
+      ]
+    },
+    {
+      "id": 51,
+      "name": "Lesser Hive",
+      "color": "Green",
+      "cost": 20,
+      "x": 8,
+      "y": 0,
+      "requires": [],
+      "spells": [
+        "MAHO",
+        "MYHO"
+      ]
+    },
+    {
+      "id": 52,
+      "name": "Natures Riches",
+      "color": "Green",
+      "cost": 30,
+      "x": 3,
+      "y": 1,
+      "requires": [
+        "Natures Reserves"
+      ],
+      "spells": [
+        "SNRG",
+        "SPLK"
+      ]
+    },
+    {
+      "id": 53,
+      "name": "Circle of Life",
+      "color": "Green",
+      "cost": 40,
+      "x": 6,
+      "y": 1,
+      "requires": [
+        "Lesser Hive",
+        "Natures Reserves"
+      ],
+      "spells": [
+        "TRAD",
+        "CMBN"
+      ]
+    },
+    {
+      "id": 54,
+      "name": "Natures Blessings",
+      "color": "Green",
+      "cost": 30,
+      "x": 9,
+      "y": 1,
+      "requires": [
+        "Lesser Hive"
+      ],
+      "spells": [
+        "BLSS",
+        "SPBA"
+      ]
+    },
+    {
+      "id": 55,
+      "name": "Tree Folks",
+      "color": "Green",
+      "cost": 50,
+      "x": 7,
+      "y": 2,
+      "requires": [
+        "Natures Blessings",
+        "Circle of Life"
+      ],
+      "spells": [
+        "TNSA",
+        "TANT",
+        "GRTN",
+        "ANTN",
+        "DRFR"
+      ]
+    },
+    {
+      "id": 56,
+      "name": "Natures Healing",
+      "color": "Green",
+      "cost": 50,
+      "x": 5,
+      "y": 2,
+      "requires": [
+        "Natures Riches",
+        "Circle of Life"
+      ],
+      "spells": [
+        "LSHE",
+        "SYMB",
+        "CANV"
+      ]
+    },
+    {
+      "id": 57,
+      "name": "Natures Defences",
+      "color": "Green",
+      "cost": 80,
+      "x": 10,
+      "y": 2,
+      "requires": [
+        "Natures Blessings"
+      ],
+      "spells": [
+        "CAFG",
+        "GIFG",
+        "GRFG"
+      ]
+    },
+    {
+      "id": 58,
+      "name": "Hidden Reserves",
+      "color": "Green",
+      "cost": 80,
+      "x": 2,
+      "y": 2,
+      "requires": [
+        "Natures Riches"
+      ],
+      "spells": [
+        "MNDW",
+        "CHNL",
+        "RECL"
+      ]
+    },
+    {
+      "id": 59,
+      "name": "Prayermasters",
+      "color": "Green",
+      "cost": 100,
+      "x": 6,
+      "y": 3,
+      "requires": [
+        "Tree Folks",
+        "Natures Healing"
+      ],
+      "spells": [
+        "MNTS",
+        "MTSC",
+        "MTPT"
+      ]
+    },
+    {
+      "id": 60,
+      "name": "Small Snakes",
+      "color": "Green",
+      "cost": 90,
+      "x": 9,
+      "y": 3,
+      "requires": [
+        "Tree Folks",
+        "Natures Defences"
+      ],
+      "spells": [
+        "GRSN",
+        "LASN"
+      ]
+    },
+    {
+      "id": 61,
+      "name": "Natures Treasures",
+      "color": "Green",
+      "cost": 90,
+      "x": 3,
+      "y": 3,
+      "requires": [
+        "Natures Healing",
+        "Hidden Reserves"
+      ],
+      "spells": [
+        "SNCR",
+        "SNHG",
+        "MNFL"
+      ]
+    },
+    {
+      "id": 62,
+      "name": "Great Hive",
+      "color": "Green",
+      "cost": 120,
+      "x": 8,
+      "y": 4,
+      "requires": [
+        "Small Snakes",
+        "Prayermasters"
+      ],
+      "spells": [
+        "BEWR",
+        "BEWK",
+        "MOBE",
+        "BEQN"
+      ]
+    },
+    {
+      "id": 63,
+      "name": "Life Force",
+      "color": "Green",
+      "cost": 120,
+      "x": 4,
+      "y": 4,
+      "requires": [
+        "Prayermasters",
+        "Natures Treasures"
+      ],
+      "spells": [
+        "HEAL",
+        "SPWB"
+      ]
+    },
+    {
+      "id": 64,
+      "name": "Natures Forces",
+      "color": "Green",
+      "cost": 150,
+      "x": 6,
+      "y": 5,
+      "requires": [
+        "Great Hive",
+        "Life Force"
+      ],
+      "spells": [
+        "STWO",
+        "ENWO",
+        "DOMN",
+        "CRIV"
+      ]
+    },
+    {
+      "id": 65,
+      "name": "Clarity",
+      "color": "Green",
+      "cost": 200,
+      "x": 3,
+      "y": 5,
+      "requires": [
+        "Life Force"
+      ],
+      "spells": [
+        "LSPC",
+        "RSET"
+      ]
+    },
+    {
+      "id": 66,
+      "name": "Big Snakes",
+      "color": "Green",
+      "cost": 200,
+      "x": 9,
+      "y": 5,
+      "requires": [
+        "Great Hive"
+      ],
+      "spells": [
+        "TRSN",
+        "SWSN"
+      ]
+    },
+    {
+      "id": 67,
+      "name": "Natures Barrier",
+      "color": "Green",
+      "cost": 250,
+      "x": 6,
+      "y": 6,
+      "requires": [
+        "Natures Forces"
+      ],
+      "spells": [
+        "GLDT",
+        "ANFR"
+      ]
+    },
+    {
+      "id": 68,
+      "name": "Eyes of Nature",
+      "color": "Green",
+      "cost": 300,
+      "x": 9,
+      "y": 6,
+      "requires": [
+        "Big Snakes",
+        "Natures Forces"
+      ],
+      "spells": [
+        "BEHD",
+        "BHWR",
+        "BHMO"
+      ]
+    },
+    {
+      "id": 69,
+      "name": "Inner Sight",
+      "color": "Green",
+      "cost": 300,
+      "x": 3,
+      "y": 6,
+      "requires": [
+        "Natures Forces",
+        "Clarity"
+      ],
+      "spells": [
+        "ENLH",
+        "TRLB"
+      ]
+    },
+    {
+      "id": 70,
+      "name": "Swarm",
+      "color": "Green",
+      "cost": 325,
+      "x": 9,
+      "y": 7,
+      "requires": [
+        "Natures Barrier",
+        "Eyes of Nature"
+      ],
+      "spells": [
+        "TIWK",
+        "TIQN",
+        "MOTI"
+      ]
+    },
+    {
+      "id": 71,
+      "name": "Natures Venom",
+      "color": "Green",
+      "cost": 325,
+      "x": 3,
+      "y": 7,
+      "requires": [
+        "Natures Barrier",
+        "Inner Sight"
+      ],
+      "spells": [
+        "FTDS",
+        "ENVM",
+        "MNTH"
+      ]
+    },
+    {
+      "id": 72,
+      "name": "Natures Wrath",
+      "color": "Green",
+      "cost": 350,
+      "x": 6,
+      "y": 7,
+      "requires": [
+        "Natures Barrier",
+        "Inner Sight",
+        "Eyes of Nature"
+      ],
+      "spells": [
+        "TWST",
+        "HRCN",
+        "FRNT"
+      ]
+    },
+    {
+      "id": 73,
+      "name": "Natures Vitality",
+      "color": "Green",
+      "cost": 400,
+      "x": 6,
+      "y": 8,
+      "requires": [
+        "Swarm",
+        "Natures Venm",
+        "Natures Wrath"
+      ],
+      "spells": [
+        "HAST",
+        "GRHE",
+        "VTLY"
+      ]
+    }
+  ]
+}

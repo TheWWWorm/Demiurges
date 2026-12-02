@@ -19,11 +19,11 @@ Captured in the engine at 3840×2160 with path tracing, sharper icons, interface
 
 ![A round of Autochess: two full armies clash in the desert](docs/screenshots/autochess.jpg)
 
-## What's new in 0.19.0
+## What's new in 0.33.0
 
-- **Random missions and naval travel in Etherlords I.** Choose **Single Mission → Random map…** for seeded worlds with eight layouts and eleven presets. Route heroes through harbors, sail to other islands, and save at sea. Fresh maps put a pickup, site, or encounter within a day's travel of each reachable land tile for the slowest starting hero. [Random maps](docs/first_random_maps.md) · [Naval travel](docs/first_naval_maps.md)
-- **Draft Arena in Etherlords II.** Choose **Draft Arena** on the main menu and pick a hero from animated 3D previews. Draft a 16-card book from one faction or the mixed pool and face a freshly drafted opponent each match. Both sides play at the same chosen level in new runs. Your run saves between matches and resumes from the Arena menu. [Draft Arena rules](docs/draft_arena.md)
-- **Graphics and campaign fixes.** Terrain, water, fog, lighting, and model playback received updates. Etherlords II prepares animated dialogue meshes as the camera approaches on desktop, reducing the hitch at the start of conversations. This release also fixes campaign and combat reports across both games. [Full changelog](CHANGELOG.md#0190)
+- **Global spell history in Etherlords I.** A persistent sidebar explains casts and their results, including damage, repairs, shields, dispels, recurring effects and hero outcomes. It respects hidden information and survives battles and saves.
+- **Animated trees and a Gibberling shortcut.** Trees sway and their leaves flutter, including with path tracing. The rocking Gibberling icon at the main menu's top right opens Gibberling Run. Returning to the menu preserves the remake buttons' native styling.
+- **More cut-content research in the wiki.** Explore the unused research tree with 74 nodes and 192 original spell icons, and read about the 20 disabled astronomical events. Both articles are available in English and Russian. [Full changelog](CHANGELOG.md#0330)
 
 ## Play in your browser
 

@@ -130,6 +130,7 @@ var spellbook: Control
 var plain_spellbook: ELSpellbookView
 var skills: ELHeroSkillsView
 var global_spells: ELGlobalSpellsView
+var global_history: ELGlobalSpellHistoryView
 var diplomacy: ELDiplomacyView
 var global_spell_waiting := false
 var skill_button: Button
@@ -2402,7 +2403,10 @@ func _state_event(data: Dictionary) -> void:
 		effects.script_event(data)
 		if data.kind == "script_effect_orient": effects.orient(str(data.name), world.object_yaw(state.object(int(data.id))))
 	match data.kind:
+		"global_spell_history":
+			if global_history != null and int(data.player) == state.current_player: global_history.sync_history()
 		"resources_changed", "day_changed":
+			if global_history != null: global_history.sync_history()
 			if hero_info != null: _refresh_hero_info()
 		"global_spells_changed":
 			mana_readout = {}
@@ -3849,6 +3853,11 @@ func _build_ui() -> void:
 	if hud != null: _build_first_controls()
 	elif second_hud != null: _build_second_controls()
 	else: _build_remake_controls()
+	if state.map.profile.id == "el1":
+		global_history = ELGlobalSpellHistoryView.new()
+		ui.add_child(global_history)
+		global_history.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		global_history.build(state, hud)
 	_build_remake_menu()
 	notice = Label.new()
 	ui.add_child(notice)
@@ -4100,6 +4109,7 @@ func _compact_button(text: String, style: StyleBoxFlat) -> Button:
 ## Notice and dialogue sit above the resource bar and left of the side panel.
 func _fit_first_layout() -> void:
 	var factor := hud.scale_factor
+	if global_history != null: global_history.ui_scale = factor
 	notice.offset_left = 12 * factor
 	notice.offset_right = -(149 + 12) * factor
 	notice.offset_bottom = -34 * factor

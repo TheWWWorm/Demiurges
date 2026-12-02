@@ -21,6 +21,9 @@ In the in-game reader, choose an action below the creature model and press **Pla
 | `wiki/en/<page>.md`, `wiki/ru/<page>.md` | One article per language; the file name is the page name |
 | `web/wiki/` | The website: `index.html`, `wiki.js`, `wiki.css` and the interface texts `i18n.json` |
 | `tools/build_wiki.py` | Validates the sources and writes both outputs |
+| `wiki/research-tree.json` | The 74 surviving research nodes, original names, costs, coordinates, prerequisites and spell codes |
+| `tools/wiki_research_tree.py` | Resolves the tree, marks inferred links and builds its localized reader data |
+| `web/wiki/research-tree.js`, `research-tree.css` | The interactive web tree and spell icons; the in-game reader receives linked tables |
 | `game/src/wiki/wiki_data.gd` | Generated articles for the game (`ELWikiData`); never edit it by hand |
 | `game/src/wiki/wiki_html.gd` | `ELWikiHtml`: the article HTML subset to RichTextLabel BBCode |
 | `game/src/wiki/wiki_screen.gd` | `ELWikiScreen`: the in-game reader |
@@ -44,6 +47,17 @@ summary: The order of a turn
 `category` is an id from `categories.json`; `order` sorts pages within it; `summary` is shown under search results. A story page may add `heroes: el1/<HeroTemplates row> = <caption> | el2/...` (the same rows in every language, captions translated): the game shows each hero's battle model from the installed copy beside the article (turn, zoom and a choice between them, as on creature pages), and the website shows the pictures `tools/export_wiki.gd` rendered of them as a captioned gallery under the title. A guide may show **map objects** with a body line of its own, `!objects el1/<Table>/<row> = <caption> | el2/...` (the same objects in the same order in every language, captions translated): each is a row of one of the tables the adventure map builds objects from (`ResourceMine`, `ResourceCut`, `ManaNodes`, `Buildings`, `AdditionalBuildings`, `NewBuildings`, `GlobalSpellCut`, `Artefacts`, `TerrObj`), named by its row key or, in tables keyed by number, as `<Name>@<Level>` or `<Name>` (`el1/NewBuildings/CommonLab@0`, `el2/ResourceCut/Res.Root.3`). The website shows the line as a captioned gallery of the pictures `tools/export_wiki.gd` rendered; the game shows it as a line of links and, beside the article, the live model of the page's objects from the installed copy (turn, zoom, a choice between them; a link picks its object). `wiki/en/map-objects.md` uses them. For things no map table names (the cut-content pages `cut-content-el1` and `cut-content-el2`), an entry may also be `el1/CombatCreatures/<code>` (a creature row, even a switched-off one), `el1/HeroTemplates/<row>` (a hero template), `el1/Model/<model>@<texture>[@<second texture>]` (any figure of `figures.res`/`crfigures.res` with the textures named by path, such as `el1/Model/tebuad5@TerrainObjects/shrineprosperity00`; a texture that does not exist, by convention `none`, leaves the model plain white) `el1/Icon/<code>` (the spell icon of a card that has no page) or `el1/Portrait/<index>` (a 100 × 70 cell of the hero portrait sheets `Interface/heroes/photo_NN`, six to a sheet, numbered as the tables' `Face` columns); the game shows icons and portraits flat, the website as 150 px and 200 × 140 px pictures. The cut missions have pages of their own (`cut-mission-*`, `cut-campaign-intrusion`). Creatures, heroes and models whose name does not start with `te` open at the creature pages' level view, the rest from above. Guides may link to encyclopedia pages (`card-<code>`); `wiki_check.gd` confirms those pages exist when both games are installed. The body is a small Markdown subset: `## ` and `### ` headings, paragraphs, `- ` and `1. ` lists (continue an item on lines indented by two spaces), `|` tables with a `|---|` separator row, `> ` notes, `**bold**`, `*italic*`, `` `code` ``, links to other pages as `[label](page-name)` and to websites as `[label](https://…)`. The title becomes the page heading, so do not start the body with `# `.
 
 ## Exporting the encyclopedia
+
+The `research-tree` article uses `!research-tree` on a line of its own. The builder expands it into the three faction tables for the in-game reader and adds structured data for the web diagram. Both languages use the same nodes; research names keep their original English spelling, while spell names follow the encyclopedia. The two likely prerequisite typos remain explicitly marked. Missing spells receive no invented icons or encyclopedia links.
+
+Export its original Etherlords icons, including creature cards, with a headless run:
+
+```sh
+godot --headless --path game --script /abs/tools/export_research_icons.gd -- \
+  --wiki-el1="/path/to/Etherlords" --wiki-images=/abs/wiki/catalog/images
+```
+
+This writes the 192 known cards as `el1/icon-<CODE>.png`. The wiki build validates and packages all of them. The seven missing spell definitions are shown by code.
 
 The website's encyclopedia is exported, not written. Export it once per language with the engine (Godot 4.7, the project imported); without `--wiki-el1`/`--wiki-el2` the Steam copies are used:
 

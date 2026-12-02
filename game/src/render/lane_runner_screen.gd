@@ -1,8 +1,8 @@
 class_name ELLaneRunnerScreen
 extends CanvasLayer
 ## A remake addition: the Gibberling run (ELLaneRunner) over the whole
-## window, the main menu's hidden extra (ELFrontMenu opens it after five
-## clicks or taps on empty menu background in a row). It plays as in the
+## window, opened by the main menu's Gibberling portrait (or five clicks or
+## taps on empty menu background in a row). It plays as in the
 ## battle panel: by itself until an arrow key takes control, starting over
 ## in auto mode after ten idle seconds, with the opening camera pan and the
 ## blinking GAME OVER.

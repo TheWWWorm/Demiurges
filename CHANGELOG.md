@@ -2,6 +2,27 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.33.0
+
+### Global spell history in Etherlords I
+
+- Add a persistent sidebar using the duel history's card presentation. It appears after the first eligible spell, records the player's casts and effects that affect that player, and keeps unrelated enemy activity private.
+- Show damage and repairs, Erosion's extra damage, shield absorption, successful and resisted dispels, and interrupted spell production. A failed Spell Blast does not reveal the opponent's unfinished spell.
+- Record later results as well as casts: Countdown ticks, ethereal attacks and repelled attacks, Ether Calm, regeneration changes, ritual income, resource theft, Ether Leak surcharges, and hero summoning, recall, resurrection, rune loss and death.
+- Keep observations through battles, turn changes and save/load. Consecutive empty turns share a range marker. Older saves start with an empty history, and damage or repairs awaiting night settlement are labelled accordingly.
+
+### Menu, trees and battle presentation
+
+- Add a gently rocking Gibberling icon near the main menu's top-right corner. It enlarges on hover, opens Gibberling Run when clicked, and keeps clear of the decorative border.
+- Restore the native appearance of the bottom remake buttons when returning to the main menu after another screen releases its interface art.
+- Add tree sway and leaf flutter adapted from the Evil Islands remake, including adventure-map batches, battle scenery and Gibberling Run. Fog and path-traced geometry follow the moving foliage.
+- Fix Water Link resurrection presentation so the returning creature waits for the previous model's death animation before appearing ([#393](https://github.com/TheWWWorm/Demiurges/issues/393)).
+
+### Wiki
+
+- Document the unused Etherlords I research tree in English and Russian: 74 nodes, their costs and prerequisites, and 192 original spell icons linking to the encyclopedia. The website adds faction tabs and prerequisite highlighting; missing spells and inferred connections are marked explicitly, and the in-game reader includes linked tables.
+- Add an English and Russian article on the 20 unused astronomical-event definitions, the executable's disabled automatic selector, surviving effect code, and the separate working seven-day cycle.
+
 ## 0.32.0
 
 A comprehensive duel-rules correction across both Etherlords editions, with matching native AI simulation, saved-battle support and puzzle updates. Edition-specific differences are noted below; otherwise changes apply wherever the effect exists. Rules deliberately retained after review are listed separately from new fixes.

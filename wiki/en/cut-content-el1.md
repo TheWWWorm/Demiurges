@@ -8,7 +8,7 @@ Etherlords shipped with more than it uses. Its archives keep the models, texture
 
 The evidence for each item is that no table, map, campaign or text of the game refers to it, or that the program never reads it. Where only the names suggest what something was, the text says "probably". The names in quotes are the Russian edition's, translated; Etherlords II's English texts give some of them.
 
-See also [Cut content of Etherlords II](cut-content-el2).
+See also [Cut content of Etherlords II](cut-content-el2) and [Unused astronomical events](astronomical-events): 20 surviving event definitions whose automatic selector always returns no event.
 
 ## The gold economy
 
@@ -19,7 +19,7 @@ The four buildings survive as complete models, each in three levels with idle an
 !objects el1/Model/tebumaba3@TerrainObjects/Alpha/bank00@TerrainObjects/Alpha/bank01 = Bank, level 3 | el1/Model/tebumafa1@TerrainObjects/factory00@TerrainObjects/factory01 = Factory, level 1 | el1/Model/tebumala1@TerrainObjects/laboratory00@TerrainObjects/laboratory01 = Laboratory, level 1 | el1/Model/tebumama3@TerrainObjects/manacollector00@TerrainObjects/manacollector01 = Mana Collector, level 3 | el1/Buildings/a10 = Fort scaffold | el1/Buildings/a9 = Fort building site
 
 - Forts kept their construction stages: rows of the building table for a scaffold and a building site still point to those models, but a fort is upgraded at once in the shipped game.
-- Two more tables belong to the same design and are never read. **Rituals** lists ten strategic spells paid for with production points, research points and gold (Health, Workers, Swamp, Haste, Eagle Sight, Summon Money, Dispel, Mana Stream, Mana Drain, Scientists). **ResearchTree** is a laboratory tree of 74 nodes that unlocks spells. It has nodes for the Chaots, Synthets and Vitals only, none for the Kinets, so it was abandoned before it was finished.
+- Two more tables belong to the same design and are never read. **Rituals** lists ten strategic spells paid for with production points, research points and gold (Health, Workers, Swamp, Haste, Eagle Sight, Summon Money, Dispel, Mana Stream, Mana Drain, Scientists). **ResearchTree** is a laboratory tree of 74 nodes that unlocks spells. It has nodes for the Chaots, Synthets and Vitals only, none for the Kinets, so it was abandoned before it was finished. Explore the [research tree with spell icons](research-tree), including its surviving costs and prerequisites.
 
 ## Shrines and other map sites
 

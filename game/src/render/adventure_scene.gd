@@ -18,6 +18,7 @@ var units: Dictionary = {}
 var animated: Array[ELModel] = []
 ## Options "animated objects": false holds map objects still.
 var animate_objects := true
+var tree_wind := ELTreeWind.new()
 var errors: Array[String] = []
 var objects_loaded := 0
 var batches := 0
@@ -229,11 +230,13 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 		for i in group.transforms.size():
 			instances.set_instance_transform(i, group.transforms[i])
 			if fogged: instances.set_instance_color(i, Color.WHITE)
-		if fogged and group.material is StandardMaterial3D: group.material.vertex_color_use_as_albedo = true
+		var base_material := ELTreeWind.base(group.material)
+		if fogged and base_material is StandardMaterial3D: base_material.vertex_color_use_as_albedo = true
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = instances
 		node.set_meta(PLACEMENT_REVISION, 0)
 		node.material_override = group.material
+		if ELTreeWind.moving(group.material): node.extra_cull_margin = 1.0
 		_shade(node, bool(group.casts))
 		add_child(node)
 		if int(group.bits) != 0: _grey_groups.append({"node": node, "bits": group.bits, "material": group.material})
@@ -288,7 +291,9 @@ func _build_model(model: ELModel, definition: Dictionary) -> bool:
 	if definition.get("first_ship", false):
 		if _ship_profile != null: return model.build(_ship_profile, definition.model, definition.texture, definition.secondary)
 		return ELFirstNavalVisuals.build_boat(model, map.profile, int(definition.get("ship_owner", 1)), str(definition.get("ship_color", "")))
-	return model.build(map.profile, definition.model, definition.texture, definition.secondary, definition.get("wave", ""))
+	var built := model.build(map.profile, definition.model, definition.texture, definition.secondary, definition.get("wave", ""))
+	if built and not definition.get("unit", false) and ELTreeWind.accepts(definition.get("row", {})): tree_wind.dress(model, true)
+	return built
 
 ## Resolves each object's art (the build loop's `definitions`, by index) and
 ## reads what it needs on worker threads first: the figures, their idle
@@ -516,6 +521,7 @@ func _fog_data() -> Array[PackedByteArray]:
 	return [known, seen]
 
 func _process(delta: float) -> void:
+	if is_visible_in_tree(): tree_wind.step(delta)
 	# Noise time continues in the child, but a cached/hidden map does not
 	# render its mist texture or send drift uniforms to invisible materials.
 	if mist != null: mist.render_active = fog_session != null and is_visible_in_tree()
@@ -826,14 +832,18 @@ func _model_look(model: ELModel) -> void:
 	var plain := dim >= 1.0 and not grey and alpha >= 1.0
 	for node: MeshInstance3D in model.parts.values():
 		if not node.has_meta("look_base"):
-			if plain or not node.material_override is StandardMaterial3D: continue
+			if plain or not ELTreeWind.base(node.material_override) is StandardMaterial3D: continue
 			node.set_meta("look_base", node.material_override)
-		var base: StandardMaterial3D = node.get_meta("look_base")
+		var base: Material = node.get_meta("look_base")
 		node.material_override = _look_material(base, dim, grey, alpha)
 		if plain: node.remove_meta("look_base")
 
 ## A figure material at a fog brightness (1 undimmed) and opacity, grey or not.
 func _look_material(base: Material, dim: float, grey: bool, alpha := 1.0) -> Material:
+	if ELTreeWind.moving(base):
+		var original := ELTreeWind.base(base)
+		var looked := _look_material(original, dim, grey, alpha)
+		return base if looked == original else tree_wind.material_for(looked, base.get_meta(ELTreeWind.ROOT))
 	var lit := base as StandardMaterial3D
 	if lit == null or (dim >= 1.0 and not grey and alpha >= 1.0): return base
 	var key := [lit, dim, grey, alpha]
@@ -1090,17 +1100,19 @@ func _corpse_blocked(origin: Vector3, hit: Vector3) -> bool:
 	for entries: Array in _instances.values():
 		for entry: Dictionary in entries:
 			var node: MultiMeshInstance3D = entry.node
-			var material := node.material_override as BaseMaterial3D
+			var material := ELTreeWind.base(node.material_override) as BaseMaterial3D
 			if material == null or material.transparency not in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR] or not node.is_visible_in_tree(): continue
 			var mesh := node.multimesh.mesh
 			var transform: Transform3D = node.global_transform * entry.transform
-			if (transform * mesh.get_aabb()).intersects_segment(origin, hit) == null: continue
+			if (transform * mesh.get_aabb().grow(node.extra_cull_margin)).intersects_segment(origin, hit) == null: continue
 			if is_zero_approx(node.multimesh.get_instance_transform(entry.index).basis.determinant()): continue
 			var inverse := transform.affine_inverse()
 			var start := inverse * origin
 			var end := inverse * hit
 			var arrays := mesh.surface_get_arrays(0)
 			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			if ELTreeWind.moving(node.material_override):
+				vertices = ELTreeWind.vertices(vertices, transform, node.material_override)
 			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 			var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 			for i in range(0, indices.size(), 3):
@@ -1324,6 +1336,7 @@ func _add_animated(model: ELModel) -> void:
 
 func set_animate_objects(on: bool) -> void:
 	animate_objects = on
+	tree_wind.set_enabled(on)
 	for model: ELModel in animated:
 		if not is_instance_valid(model): continue
 		model.speed = 1.0 if on else 0.0
@@ -1447,7 +1460,7 @@ static func silhouette(edition: String, object: Dictionary, definition: Dictiona
 	return edition in ["el1", "el2"] and (not blob_shadow(edition, object, definition) or _foliage_shadow(edition, object, definition))
 
 func _shade(node: GeometryInstance3D, casts: bool) -> void:
-	var material := node.material_override as BaseMaterial3D
+	var material := ELTreeWind.base(node.material_override) as BaseMaterial3D
 	var wave := material != null and material.has_meta("water_surface")
 	if not wave: node.layers |= ELAdventureTerrain.REFLECTION_LAYER
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts and not wave else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

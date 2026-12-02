@@ -214,6 +214,10 @@ static func produce(state: ELAdventureSession, player: int, code: String, extra 
 	var leaked := leak(state, player)
 	if leaked > 0: record.production.leak = leaked
 	_invest(state, player)
+	if leaked > 0:
+		for entry: Dictionary in acting_on(state, player):
+			if entry.spell.code != ETHER_LEAK or int(entry.spell.get("leak", 0)) <= 0: continue
+			ELGlobalSpellHistory.effect(state, int(entry.owner), entry.spell, [{"kind": "spell_status", "player": player, "spell": ETHER_LEAK, "detail": "leak", "amount": int(entry.spell.leak)}])
 	state.event.emit({"kind": "global_spells_changed", "player": player})
 	return true
 
@@ -281,6 +285,7 @@ static func cast(state: ELAdventureSession, player: int, chosen: Array = []) -> 
 		var kind: String = params[index] if params is Array else str(params)
 		spell["hero" if kind == "Hero" else ("shop" if kind == "Shop" else "castle")] = int(chosen[index])
 	if OWN_CASTLE.has(code): spell.castle = player
+	var history := ELGlobalSpellHistory.capture(state, player, spell)
 	var castles: Dictionary = state.scenario.get("castles", {})
 	if CASTLE_DAMAGE.has(code):
 		var hit: Array[int] = []
@@ -289,8 +294,7 @@ static func cast(state: ELAdventureSession, player: int, chosen: Array = []) -> 
 				if id >= 1 and id != player and castles[id].alive and not _allied(state, player, id): hit.append(id)
 		else: hit.append(int(spell.castle))
 		for id: int in hit:
-			var dealt := ELFirstScenario.damage(state, id, CASTLE_DAMAGE[code])
-			state.event.emit({"kind": "castle_spell", "player": id, "spell": code, "damage": dealt})
+			damage_spell(state, id, code, int(CASTLE_DAMAGE[code]))
 	elif REPAIRS.has(code) and castles.has(player):
 		for id: int in repaired(state, player, code):
 			castles[id].pending -= REPAIRS[code]
@@ -300,13 +304,18 @@ static func cast(state: ELAdventureSession, player: int, chosen: Array = []) -> 
 	elif code == DISJUNCTION: disjoin(state, player, int(spell.protection))
 	elif code == SPELL_BLAST: blast(state, player, int(spell.castle), paid)
 	elif code == ETHER_LEAK: spell.leak = maxi(0, paid - int(row(state.map.profile, code).get("CostMana", 0))) / 2
-	elif RITUALS.has(code): state.change_resources(player, RITUALS[code])
+	elif RITUALS.has(code): ELGlobalSpellHistory.resources(state, player, code, RITUALS[code])
 	elif code == COUNTDOWN: spell.counter = 1
 	elif SUMMONS.has(code):
 		var recruit := summon(state, player, SUMMON_LEVELS[code.substr(2)])
 		if recruit >= 0: state.event.emit({"kind": "summon_cast", "id": recruit, "spell": code})
-	elif code == "RCLL": recall(state, state.object(spell.hero))
-	elif code == "RSSR": resurrect(state, player)
+		ELGlobalSpellHistory.hero_result(state, player, code, state.object(recruit), "summoned" if recruit >= 0 else "failed")
+	elif code == "RCLL":
+		var hero := state.object(spell.hero)
+		ELGlobalSpellHistory.hero_result(state, player, code, hero, "recalled" if recall(state, hero) else "failed")
+	elif code == "RSSR":
+		var revived := resurrect(state, player)
+		ELGlobalSpellHistory.hero_result(state, player, code, state.object(revived), "resurrected" if revived >= 0 else "failed")
 	elif code == REMOTE_USE:
 		# The director opens the shop screen for the local caster; the shop is
 		# not captured and the hero does not move.
@@ -326,6 +335,7 @@ static func cast(state: ELAdventureSession, player: int, chosen: Array = []) -> 
 	record.production = {}
 	if persistent(code): record.active.append(spell)
 	sync(state)
+	ELGlobalSpellHistory.finish(state, history)
 	state.event.emit({"kind": "global_spell_cast", "player": player, "spell": code, "serial": spell.serial, "castle": int(spell.get("castle", -1))})
 	state.event.emit({"kind": "global_spells_changed", "player": player})
 	return true
@@ -335,6 +345,7 @@ static func dispel(state: ELAdventureSession, player: int, serial: int) -> bool:
 	var record := data(state, player)
 	for index in record.get("active", []).size():
 		if int(record.active[index].serial) == serial:
+			ELGlobalSpellHistory.ended(state, player, record.active[index], "dismissed")
 			record.active.remove_at(index)
 			sync(state)
 			state.event.emit({"kind": "global_spells_changed", "player": player})
@@ -364,8 +375,14 @@ static func discharge(state: ELAdventureSession, player: int, target: int) -> in
 	state.event.emit({"kind": "castle_spell", "player": player, "spell": DISCHARGE, "damage": paid, "paid": true})
 	if ELFirstScenario.stage(own) != before: state.event.emit({"kind": "castle_changed", "player": player, "stage": ELFirstScenario.stage(own)})
 	ELFirstScenario.show_stage(state, player)
-	var dealt := ELFirstScenario.damage(state, target, paid)
-	state.event.emit({"kind": "castle_spell", "player": target, "spell": DISCHARGE, "damage": dealt})
+	return damage_spell(state, target, DISCHARGE, paid)
+
+## The same event drives map effects and the persistent history. Damage is
+## pending until night settlement; shields and Erosion are resolved now.
+static func damage_spell(state: ELAdventureSession, target: int, code: String, amount: int) -> int:
+	var amplified := amount / 2 if on_castle(state, target, EROSION) and amount > 0 else 0
+	var dealt := ELFirstScenario.damage(state, target, amount)
+	state.event.emit({"kind": "castle_spell", "player": target, "spell": code, "damage": dealt, "incoming": amount, "amplified": amplified, "absorbed": maxi(0, amount + amplified - dealt)})
 	return dealt
 
 ## Whether a dispel of protection `power` overcomes `spell`.
@@ -377,13 +394,16 @@ static func _remove(state: ELAdventureSession, owner: int, serial: int, by: int)
 	var record := data(state, owner)
 	var kept: Array = []
 	var code := ""
+	var removed := {}
 	for spell: Dictionary in record.get("active", []):
-		if int(spell.serial) == serial: code = spell.code
+		if int(spell.serial) == serial:
+			code = spell.code
+			removed = spell
 		else: kept.append(spell)
 	if code.is_empty(): return
 	record.active = kept
 	sync(state)
-	state.event.emit({"kind": "global_spell_dispelled", "player": owner, "by": by, "spell": code})
+	state.event.emit({"kind": "global_spell_dispelled", "player": owner, "by": by, "spell": code, "affected": ELGlobalSpellHistory._affected(state, owner, removed), "serial": serial})
 	state.event.emit({"kind": "global_spells_changed", "player": owner})
 
 ## Disenchant: every other player's spell acting on the caster's castle that
@@ -391,7 +411,10 @@ static func _remove(state: ELAdventureSession, owner: int, serial: int, by: int)
 static func disenchant(state: ELAdventureSession, player: int, power: int) -> int:
 	var removed := 0
 	for entry: Dictionary in acting_on(state, player):
-		if int(entry.owner) == player or entry.spell.code == WARRIOR or not _breaks(power, entry.spell): continue
+		if int(entry.owner) == player or entry.spell.code == WARRIOR: continue
+		if not _breaks(power, entry.spell):
+			ELGlobalSpellHistory.outcome(state, "dispel_resisted", int(entry.owner), str(entry.spell.code), {"affected": ELGlobalSpellHistory._affected(state, int(entry.owner), entry.spell)})
+			continue
 		_remove(state, int(entry.owner), int(entry.spell.serial), player)
 		removed += 1
 	return removed
@@ -487,21 +510,30 @@ static func battle_report(battle: ELDuel) -> Dictionary:
 
 ## Castle damage the attacker-reward spells add for a won ethereal battle.
 static func battle_bonus(hero: Dictionary, report: Dictionary) -> int:
-	if report.is_empty(): report = {"round": QUICK_GUESS, "health": int(hero.get("health", 0)), "grave": 0, "army": 0}
 	var bonus := 0
-	if hero_has(hero, "GRIF"): bonus += int(report.grave)
-	if hero_has(hero, "BFDK"): bonus += int(report.army)
-	if hero_has(hero, "QSTR"): bonus += maxi(0, QUICK_ROUNDS - int(report.round))
-	if hero_has(hero, "VIGR"): bonus += maxi(0, int(report.health)) / HEALTH_STEP
+	for amount: int in battle_bonuses(hero, report).values(): bonus += amount
 	return bonus
+
+static func battle_bonuses(hero: Dictionary, report: Dictionary) -> Dictionary:
+	if report.is_empty(): report = {"round": QUICK_GUESS, "health": int(hero.get("health", 0)), "grave": 0, "army": 0}
+	var bonuses := {}
+	if hero_has(hero, "GRIF"): bonuses.GRIF = int(report.grave)
+	if hero_has(hero, "BFDK"): bonuses.BFDK = int(report.army)
+	if hero_has(hero, "QSTR"): bonuses.QSTR = maxi(0, QUICK_ROUNDS - int(report.round))
+	if hero_has(hero, "VIGR"): bonuses.VIGR = maxi(0, int(report.health)) / HEALTH_STEP
+	return bonuses
 
 ## Retaliation: every spell of the hero's book that is not a cantrip loses
 ## `amount` runes; a spent spell stays in the book with none.
-static func drain_runes(state: ELAdventureSession, hero: Dictionary, amount: int) -> void:
-	if hero.get("type") != "hero" or not hero.has("cards") or not ELRunes.restore(state.map.profile, hero): return
+static func drain_runes(state: ELAdventureSession, hero: Dictionary, amount: int) -> int:
+	if hero.get("type") != "hero" or not hero.has("cards") or not ELRunes.restore(state.map.profile, hero): return 0
+	var removed := 0
 	for index in hero.cards.size():
-		if int(hero.rune_uses[index]) > 0: hero.rune_uses[index] = maxi(0, int(hero.rune_uses[index]) - amount)
+		if int(hero.rune_uses[index]) > 0:
+			removed += mini(amount, int(hero.rune_uses[index]))
+			hero.rune_uses[index] = maxi(0, int(hero.rune_uses[index]) - amount)
 	state.event.emit({"kind": "inventory_changed", "id": int(hero.uid)})
+	return removed
 
 ## Daily settlement after hero upkeep: spell upkeep in cast order, daily effects,
 ## removal of spells whose hero died, then investment in the production.
@@ -523,19 +555,23 @@ static func settle(state: ELAdventureSession, player: int) -> bool:
 		if int(spell.castle) >= 1 and castles.has(int(spell.castle)) and not bool(castles[int(spell.castle)].get("alive", false)): continue
 		var cost := upkeep(state.map.profile, spell.code)
 		if income < used + cost:
+			ELGlobalSpellHistory.ended(state, player, spell, "upkeep")
 			state.event.emit({"kind": "global_spell_dropped", "player": player, "spell": spell.code})
 			continue
 		used += cost
 		kept.append(spell)
 	record.active = kept
 	for spell: Dictionary in record.active:
-		if RITUALS.has(spell.code): state.change_resources(player, RITUALS[spell.code])
+		if spell.code != COUNTDOWN and not RITUALS.has(spell.code): continue
+		var history := ELGlobalSpellHistory.capture(state, player, spell, "effect")
+		if RITUALS.has(spell.code): ELGlobalSpellHistory.resources(state, player, str(spell.code), RITUALS[spell.code])
 		elif spell.code == COUNTDOWN:
 			var ids: Array = castles.keys()
 			ids.sort()
 			for id: int in ids:
-				if id >= 1 and castles[id].alive: ELFirstScenario.damage(state, id, int(spell.counter))
+				if id >= 1 and castles[id].alive: damage_spell(state, id, COUNTDOWN, int(spell.counter))
 			spell.counter = int(spell.counter) + 1
+		ELGlobalSpellHistory.finish(state, history)
 	record.spent_today = used - int(budget.spent)
 	_invest(state, player, false)
 	sync(state)
@@ -628,6 +664,8 @@ static func restore(state: ELAdventureSession) -> String:
 		var raw: Variant = state.players[player].get("global_spells")
 		if raw == null: continue
 		if not raw is Dictionary or raw.get("version") != VERSION or not raw.get("active") is Array or not raw.get("production") is Dictionary: return "Invalid saved global spells."
+		var history_error := ELGlobalSpellHistory.restore(state.map.profile, raw)
+		if not history_error.is_empty(): return history_error
 		for field: String in ["serial", "summons", "spent_today"]:
 			if not ELLuaSave._integer(raw.get(field), 0, 1000000): return "Invalid saved global spells."
 			raw[field] = int(raw[field])
@@ -838,6 +876,7 @@ static func hero_died(state: ELAdventureSession, hero: Dictionary) -> void:
 	var kept: Array = []
 	for spell: Dictionary in record.active:
 		if int(spell.hero) != int(hero.uid): kept.append(spell)
+		else: ELGlobalSpellHistory.ended(state, player, spell, "ended")
 	if kept.size() == record.active.size(): return
 	record.active = kept
 	sync(state)
@@ -895,7 +934,10 @@ static func plan_ethereal(director: ELAdventureDirector) -> void:
 		for spell: Dictionary in data(state, player).get("active", []):
 			if spell.code != WARRIOR or spell.get("attacked", false): continue
 			spell.attacked = true
-			if calm: continue
+			if calm:
+				var affected := int(spell.castle) if int(spell.castle) >= 1 else player
+				ELGlobalSpellHistory.effect(state, player, spell, [{"kind": "spell_status", "player": affected, "spell": ETHER_CALM, "detail": "calm", "amount": 0}])
+				continue
 			var attacker := state.object(spell.hero)
 			if not attacker.get("alive", false): continue
 			var target := int(spell.castle)
@@ -909,8 +951,9 @@ static func plan_ethereal(director: ELAdventureDirector) -> void:
 			var guard := defender(state, target)
 			if not guard.is_empty(): ELStrategy.queue_combat(director, attacker.uid, guard.uid, true)
 			else:
-				var damage := ELFirstScenario.damage(state, target, ELFirstScenario.hero_value(attacker))
-				state.event.emit({"kind": "castle_spell", "player": target, "spell": WARRIOR, "damage": damage})
+				var history := ELGlobalSpellHistory.capture(state, player, spell, "effect")
+				var damage := damage_spell(state, target, WARRIOR, ELFirstScenario.hero_value(attacker))
+				ELGlobalSpellHistory.finish(state, history)
 				if target == state.current_player: local_damage += damage
 	# The local player hears once, with the night's summed ethereal damage.
 	if local_damage > 0: ELFirstScenario._box(director, ELFirstScenario.text(state, "T_MB_CASTLE_DAMAGED", "Your castle was attacked and lost %d energy.") % local_damage)
@@ -923,25 +966,39 @@ static func plan_ethereal(director: ELAdventureDirector) -> void:
 ## (DEFENDER_REWARDS). The original applied neither skill nor spell.
 static func ethereal_result(state: ELAdventureSession, defender_id: int, winner_id: int, attacker_id := -1, report := {}) -> void:
 	if winner_id < 0: return
+	var winner := state.object(winner_id)
+	var caster := int(winner.get("owner", -1))
+	var target := int(state.object(attacker_id if winner_id == defender_id else defender_id).get("owner", -1))
+	var history := ELGlobalSpellHistory.capture(state, caster, {"code": DEFENDER if winner_id == defender_id else WARRIOR, "hero": winner_id, "castle": target}, "effect")
+	_resolve_ethereal(state, defender_id, winner_id, attacker_id, report)
+	ELGlobalSpellHistory.finish(state, history)
+
+static func _resolve_ethereal(state: ELAdventureSession, defender_id: int, winner_id: int, attacker_id: int, report: Dictionary) -> void:
 	if winner_id == defender_id:
 		if attacker_id < 0: return
 		var guard := state.object(defender_id)
 		var attacker := state.object(attacker_id)
 		var back := ELFirstScenario.ether_defense(guard)
 		var target := int(attacker.get("owner", 0))
+		ELGlobalSpellHistory.outcome(state, "spell_status", target, DEFENDER, {"detail": "defended", "amount": 0})
 		if back > 0 and target >= 1 and state.scenario.get("castles", {}).has(target) and ELFirstScenario.alive(state, target):
-			var dealt := ELFirstScenario.damage(state, target, back)
-			state.event.emit({"kind": "castle_spell", "player": target, "spell": WARRIOR, "damage": dealt})
-		if hero_has(guard, "RNBR"): drain_runes(state, attacker, RUNE_LOSS)
+			damage_spell(state, target, WARRIOR, back)
+		if hero_has(guard, "RNBR"):
+			var drained := drain_runes(state, attacker, RUNE_LOSS)
+			ELGlobalSpellHistory.hero_result(state, target, "RNBR", attacker, "runes", drained)
 		if hero_has(guard, "RTRB") and attacker.get("alive", false):
 			state._native([float(attacker_id)], "ExKillHero")
 			state.event.emit({"kind": "global_spell_effect", "spell": "RTRB", "hero": attacker_id})
+			ELGlobalSpellHistory.hero_result(state, target, "RTRB", attacker, "killed")
 		return
 	var owner := int(state.object(defender_id).get("owner", 0))
 	if owner < 1 or not state.scenario.get("castles", {}).has(owner): return
 	var winner := state.object(winner_id)
-	var damage := ELFirstScenario.damage(state, owner, ELFirstScenario.hero_value(winner) + battle_bonus(winner, report))
-	state.event.emit({"kind": "castle_spell", "player": owner, "spell": WARRIOR, "damage": damage})
+	var damage := damage_spell(state, owner, WARRIOR, ELFirstScenario.hero_value(winner) + battle_bonus(winner, report))
+	var bonuses := battle_bonuses(winner, report)
+	for code: String in bonuses:
+		var bonus := int(bonuses[code])
+		if bonus > 0: ELGlobalSpellHistory.outcome(state, "castle_modifier", owner, code, {"detail": "bonus", "amount": bonus})
 	# Enchanted Herbs: ten of each herb for every point the castle lost, as
 	# far as the beaten player holds them.
 	var taker := int(winner.get("owner", 0))
@@ -954,8 +1011,8 @@ static func ethereal_result(state: ELAdventureSession, defender_id: int, winner_
 		if not herbs.is_empty():
 			var loss := {}
 			for kind: String in herbs: loss[kind] = -int(herbs[kind])
-			state.change_resources(owner, loss)
-			state.change_resources(taker, herbs)
+			ELGlobalSpellHistory.resources(state, owner, "NTLK", loss)
+			ELGlobalSpellHistory.resources(state, taker, "NTLK", herbs)
 
 ## A scripted ethereal attack without a spell (mission13's Kinet leader): it
 ## acts on the coming night like Warrior of the Realm and ends at settlement.

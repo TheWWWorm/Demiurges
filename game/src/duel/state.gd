@@ -3925,7 +3925,7 @@ func random_index(count: int) -> int:
 	rng_state = (rng_state * 0x343fd + 0x269ec3) & 0xffffffff
 	return ((rng_state >> 16) & 0x7fff) % maxi(1, count)
 
-func _summon(side: int, card: String) -> void:
+func _summon(side: int, card: String, after_death := -1) -> void:
 	var banner_before := _war_banner_bonuses()
 	var data: Dictionary = profile.table("CombatCreatures")[card]
 	var flags := ELCatalog.flags(data)
@@ -3951,7 +3951,11 @@ func _summon(side: int, card: String) -> void:
 		if not creatures.has(creature.id): return
 	if not ELCatalog.creature_aura(profile, card).is_empty() or global_enchantment_count("WRBN") > 0: _refresh_armies()
 	else: _refresh_stats(creature)
-	_emit({"kind": "summon", "creature": creature.duplicate(true)})
+	var arrival := {"kind": "summon", "creature": creature.duplicate(true)}
+	# Water Link resolves immediately in the rules. Its new figure appears
+	# only after the previous one's death, even when both share a card (#393).
+	if after_death >= 2: arrival.after_death = after_death
+	_emit(arrival)
 	_aura_arrival_cues(creature)
 	# Summon first: the new model must exist before any targeted aura effect.
 	_war_banner_reactions(banner_before, int(creature.id))
@@ -3968,12 +3972,12 @@ func _summon(side: int, card: String) -> void:
 ## A creature card brought back from a graveyard into play. A second-game Pale
 ## spell-jammer enters play as an enchantment: its trap goes to `side`'s hero
 ## instead of the creature coming back (#314).
-func _revive(side: int, card: String) -> void:
+func _revive(side: int, card: String, after_death := -1) -> void:
 	var trap := hand_card(card)
 	if trap != card:
 		_enchant(trap, side, side, ELCatalog.rule(profile, trap))
 		return
-	_summon(side, card)
+	_summon(side, card, after_death)
 
 func _return_buried_creatures(side: int) -> void:
 	var grave: Array = heroes[side].grave
@@ -4537,7 +4541,7 @@ func _death_listener(dead: Dictionary, entry: Dictionary, linked_stats: Vector2i
 			if not returned.done and index >= 0 and army(caster).size() < 10:
 				returned.done = true
 				heroes[owner].grave.remove_at(index if second_rules("WTLK") else 0)
-				_revive(caster, dead.card)
+				_revive(caster, dead.card, int(dead.id))
 
 func _mother_frenzy(dead: Dictionary) -> void:
 	var owner := int(dead.owner)

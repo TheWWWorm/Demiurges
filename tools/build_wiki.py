@@ -30,6 +30,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+import wiki_research_tree
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'wiki'
@@ -172,7 +173,7 @@ def parse(path):
     def para_lines(start):
         rows = []
         j = start
-        while j < len(body) and body[j].strip() and not re.match(r'(#{2,3} |- |\d+\. |\||> |!objects |!text )', body[j]):
+        while j < len(body) and body[j].strip() and not re.match(r'(#{2,3} |- |\d+\. |\||> |!objects |!text |!research-tree)', body[j]):
             rows.append(body[j].strip())
             j += 1
         return rows, j
@@ -218,6 +219,11 @@ def parse(path):
                 cells.append('<tr>' + ''.join(f'<td>{inline(c, name, links)}</td>' for c in row) + '</tr>')
                 plain.extend(row)
             out.append(f'<table data-columns="{columns}">{"".join(cells)}</table>')
+        elif line.startswith('!research-tree'):
+            if line != '!research-tree':
+                raise WikiError(f'{name}: use !research-tree on a line of its own')
+            out.append(wiki_research_tree.MARKER)
+            i += 1
         elif line.startswith('!objects '):
             shown = objects(line[len('!objects '):], name)
             meta['objects'].extend(shown)
@@ -269,6 +275,22 @@ def load():
                          'html': body, 'search': words.lower(), 'sections': sections, 'links': sorted(links)})
         pages[lang] = rows
     catalog_pages = load_catalog(known)
+    for lang in LANGUAGES:
+        for row in pages[lang]:
+            marker = wiki_research_tree.MARKER
+            if marker not in row['html']:
+                continue
+            if row['html'].count(marker) != 1:
+                raise WikiError(f'{row["key"]}: use !research-tree only once per page')
+            try:
+                tree = wiki_research_tree.build(SOURCE / 'research-tree.json', catalog_pages[lang], lang)
+            except ValueError as error:
+                raise WikiError(str(error)) from error
+            row['research_tree'] = tree
+            row['html'] = row['html'].replace(marker, marker + wiki_research_tree.fallback(tree, lang))
+            row['sections'] += len(tree['factions'])
+            row['links'] = sorted(set(row['links']) | {s['page'] for n in tree['nodes'] for s in n['spells'] if s['page']})
+            row['search'] += ' ' + ' '.join(n['name'] + ' ' + ' '.join(s['name'] for s in n['spells']) for n in tree['nodes']).lower()
     catalog_keys = {r['key'] for r in catalog_pages.get('en', [])}
     for lang in LANGUAGES:
         pages[lang].sort(key=lambda r: (rank[r['category']], r['order'], r['key']))
@@ -292,6 +314,8 @@ def load():
             raise WikiError(f'{key}: the translations show different game texts (!text lines)')
         if len({r['sections'] for r in rows}) != 1:
             raise WikiError(f'{key}: the translations have different numbers of "## " sections')
+        if len({'research_tree' in r for r in rows}) != 1:
+            raise WikiError(f'{key}: !research-tree must appear in both languages')
         if len({tuple(r['links']) for r in rows}) != 1:
             raise WikiError(f'{key}: the translations link to different pages')
         for target in rows[0]['links']:
@@ -429,15 +453,23 @@ def interface_labels():
 
 def write_public(output, cats, pages):
     interface_labels()
-    if output.exists():
-        shutil.rmtree(output)
-    output.mkdir(parents=True)
-    for source in sorted(FRONTEND.iterdir()):
-        if source.is_file():
-            shutil.copyfile(source, output / source.name)
     source = CATALOG / 'images'
     images = {p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file()} if source.is_dir() else set()
     used = set()
+    research = {}
+    for lang in LANGUAGES:
+        for row in pages[lang]:
+            if row.get('research_tree'):
+                try:
+                    research[(lang, row['key'])] = wiki_research_tree.web_data(row['research_tree'], images, used)
+                except ValueError as error:
+                    raise WikiError(str(error)) from error
+    if output.exists():
+        shutil.rmtree(output)
+    output.mkdir(parents=True)
+    for frontend_file in sorted(FRONTEND.iterdir()):
+        if frontend_file.is_file():
+            shutil.copyfile(frontend_file, output / frontend_file.name)
     version = game_version()
     report = {'version': version, 'languages': {}, 'requires_game_files': False, 'requires_account': False}
     for lang in LANGUAGES:
@@ -447,6 +479,8 @@ def write_public(output, cats, pages):
         for row in pages[lang]:
             page = {'key': row['key'], 'title': row['title'], 'category': row['category'],
                     'html': web_heroes(web_objects(web_figures(web_texts(row['html']), images, used), images, used), row.get('heroes', []), images, used)}
+            if (lang, row['key']) in research:
+                page['research_tree'] = research[(lang, row['key'])]
             (folder / f'{row["key"]}.json').write_text(json.dumps(page, ensure_ascii=False, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
             entry = {'key': row['key'], 'title': row['title'], 'category': row['category'],
                      'summary': row['summary'], 'search': row['search']}

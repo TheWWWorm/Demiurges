@@ -116,6 +116,9 @@ const TIP_INK := Color("d6bb88")
 ## "attack", "round"), source (character id or -1), icon, title, text, targets:
 ## [{id, icon, name, delta, died, summoned, enchanted}], age}.
 var entries: Array = []
+## The campaign history retains the entire mission; duels keep their usual cap.
+var keep_limit := KEEP
+var target_columns := TARGET_COLUMNS
 var viewer_side := 0:
 	set(side):
 		if viewer_side == side: return
@@ -298,7 +301,7 @@ func clear() -> void:
 func begin(side: int, kind: String, source: int, icon: Texture2D, title: String, text: String) -> void:
 	if entries.is_empty(): _entered = 0.0
 	entries.append({"side": side, "kind": kind, "source": source, "icon": icon, "title": title, "text": text, "targets": [], "source_delta": 0, "source_died": false, "age": 0.0})
-	while entries.size() > KEEP:
+	while keep_limit > 0 and entries.size() > keep_limit:
 		entries.pop_front()
 		if _open >= 0: _open -= 1
 	_current = entries.size() - 1
@@ -362,6 +365,7 @@ func touch(id: int, icon: Texture2D, title: String, change: Dictionary, side := 
 		found = {"id": id, "side": side, "icon": icon, "name": title, "delta": 0, "died": false, "summoned": false, "enchanted": false}
 		entry.targets.append(found)
 	found.delta += int(change.get("delta", 0))
+	if change.has("detail"): found.detail = str(change.detail)
 	for flag: String in ["died", "summoned", "enchanted"]:
 		if change.get(flag, false): found[flag] = true
 	queue_redraw()
@@ -375,10 +379,13 @@ func _process(delta: float) -> void:
 	if _entered < ENTER_TIME:
 		_entered += delta
 		moving = true
-	for entry: Dictionary in entries:
-		if entry.age < maxf(FADE_IN, PUSH_TIME):
-			entry.age += delta
-			moving = true
+	# Entries arrive in order. Only the newest can still be animating;
+	# a persistent campaign history need not be scanned every frame.
+	for i in range(entries.size() - 1, -1, -1):
+		var entry: Dictionary = entries[i]
+		if entry.age >= maxf(FADE_IN, PUSH_TIME): break
+		entry.age += delta
+		moving = true
 	if moving: queue_redraw()
 
 func _k() -> float:
@@ -563,7 +570,13 @@ func _draw() -> void:
 		if index == _open: _outline_round(rect.grow(1.5 * k), radius + 1.5 * k, Color(ACCENT, alpha), 1.5 * k)
 		if part < 1.0: continue
 		if attack: _draw_sword(Vector2(rect.end.x - 1.0 * k, rect.end.y + 1.0 * k), 11.0 * k, alpha)
-		elif round_marker and inside.size.y >= 10.0 * k: _draw_round_icon(rect.get_center(), alpha)
+		elif round_marker and inside.size.y >= 10.0 * k:
+			if entry.has("round_label"):
+				var font_size := int(8.0 * k)
+				var label: String = entry.round_label
+				while font_size > int(4.0 * k) and _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > inside.size.x: font_size -= 1
+				draw_string(_font, Vector2(inside.position.x, rect.get_center().y + font_size * 0.35), label, HORIZONTAL_ALIGNMENT_CENTER, inside.size.x, font_size, Color(TIP_INK, alpha))
+			else: _draw_round_icon(rect.get_center(), alpha)
 		elif entry.kind in ["ability", "artifact", "spec"]: _draw_star(rect.end - Vector2(4.0, 4.0) * k, 3.5 * k, alpha)
 	for slot: Array in slots:
 		if int(slot[0]) == _open: _draw_card(entries[_open], slot[1])
@@ -870,8 +883,8 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 		# them, so the text has as much room on its right as on its left.
 		card_width = maxf(maxf(picture_size.x, title_width), minf(card_width, wrapped.x + 2.0 * k))
 	var targets: Array = entry.targets
-	var columns := mini(targets.size(), TARGET_COLUMNS)
-	var rows := ceili(targets.size() / float(TARGET_COLUMNS))
+	var columns := mini(targets.size(), target_columns)
+	var rows := ceili(targets.size() / float(target_columns))
 	# Every touched character's cell is as wide as the widest picture.
 	# A play that touched one character shows it as large as the played
 	# card, and its name in the text's size; several are drawn smaller.
@@ -883,7 +896,14 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 	# past the text column's width is shortened).
 	for target: Dictionary in targets:
 		cell_width = maxf(cell_width, minf(TEXT_WIDTH * k, _font.get_string_size(String(target.name), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x + 4.0 * k))
+		for line: String in str(target.get("detail", "")).split("\n"):
+			cell_width = maxf(cell_width, minf(TEXT_WIDTH * k, _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x + 4.0 * k))
 	var row_height := face_height * k + name_size * 1.9
+	var detail_height := 0.0
+	for target: Dictionary in targets:
+		if not str(target.get("detail", "")).is_empty():
+			detail_height = maxf(detail_height, _font.get_multiline_string_size(str(target.detail), HORIZONTAL_ALIGNMENT_CENTER, cell_width, name_size, 3).y + 3.0 * k)
+	row_height += detail_height
 	var target_block := Vector2.ZERO
 	if not targets.is_empty():
 		target_block = Vector2(columns * cell_width + (columns - 1) * TARGET_GAP * k, rows * row_height + (rows - 1) * (TARGET_ROW_GAP * k - name_size * 1.9))
@@ -918,7 +938,7 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 	_draw_arrow(Vector2((picture.end.x + block_at.x) * 0.5, arrow_y))
 	for i in targets.size():
 		var target: Dictionary = targets[i]
-		var cell := block_at + Vector2((i % TARGET_COLUMNS) * (cell_width + TARGET_GAP * k), (i / TARGET_COLUMNS) * (face_height + TARGET_ROW_GAP) * k)
+		var cell := block_at + Vector2((i % target_columns) * (cell_width + TARGET_GAP * k), (i / target_columns) * ((face_height + TARGET_ROW_GAP) * k + detail_height))
 		var face_size := _shaped(target.icon, face_height) * k
 		var face := Rect2(cell + Vector2((cell_width - face_size.x) * 0.5, 0), face_size)
 		_framed_picture(face, target.icon, _side_frame(int(target.get("side", -1))))
@@ -928,3 +948,5 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 		# A name keeps to its cell, which is sized to hold it.
 		var name := _fitted(_font, String(target.name), cell_width, name_size)
 		draw_string(_font, Vector2(cell.x, face.end.y + name_size * 1.8), name, HORIZONTAL_ALIGNMENT_CENTER, cell_width, name_size, TIP_INK)
+		if not str(target.get("detail", "")).is_empty():
+			draw_multiline_string(_font, Vector2(cell.x, face.end.y + name_size * 3.1), str(target.detail), HORIZONTAL_ALIGNMENT_CENTER, cell_width, name_size, 3, TIP_INK)

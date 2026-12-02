@@ -356,6 +356,10 @@ func _forced_failures() -> void:
 		var view: Node = load("res://scenes/duel.tscn").instantiate()
 		view.demo = true
 		root.add_child(view)
+		# Inject failure before the first GPU activation, even when the
+		# player's saved preferences normally start the game with tracing on.
+		view.settings.values.path_tracing = false
+		view.path_tracing.set_enabled(false)
 		await process_frame
 		if not view.profiles.has("el2"):
 			view.queue_free()

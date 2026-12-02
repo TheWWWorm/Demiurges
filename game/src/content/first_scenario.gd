@@ -146,13 +146,22 @@ static func damage(state: ELAdventureSession, player: int, amount: int) -> int:
 	if castle.is_empty() or not castle.get("alive", false): return 0
 	var hit := taken(state, player, amount)
 	castle.pending = int(castle.get("pending", 0)) + hit
+	ELGlobalSpellHistory.castle_modifiers(state, player, amount)
 	if hit > 0 and ELGlobalSpells.on_castle(state, player, ELGlobalSpells.RESONANCE):
+		var echoes := []
 		var ids: Array = castles.keys()
 		ids.sort()
 		for id: int in ids:
 			if id < 1 or id == player or not castles[id].get("alive", false): continue
 			castles[id].pending = int(castles[id].get("pending", 0)) + hit
-			state.event.emit({"kind": "castle_spell", "player": id, "spell": ELGlobalSpells.RESONANCE, "damage": hit})
+			var echo := {"kind": "castle_spell", "player": id, "spell": ELGlobalSpells.RESONANCE, "damage": hit}
+			echoes.append(echo)
+			state.event.emit(echo)
+		if not ELGlobalSpellHistory.capturing(state):
+			for entry: Dictionary in ELGlobalSpells.acting_on(state, player):
+				if entry.spell.code == ELGlobalSpells.RESONANCE:
+					ELGlobalSpellHistory.effect(state, int(entry.owner), entry.spell, echoes)
+					break
 	return hit
 
 ## Energy castle `player` regains from `free` unused ether under the spells on it.
@@ -221,7 +230,9 @@ static func regenerate(state: ELAdventureSession) -> void:
 		var castle: Dictionary = state.scenario.castles[player]
 		if not castle.alive or player < 1 or not state.players.has(player) or castle_object(state, player).is_empty(): continue
 		var before := stage(castle)
-		var amount := regained(state, player, ELGlobalSpells.free_ether(state, player))
+		var free := ELGlobalSpells.free_ether(state, player)
+		var amount := regained(state, player, free)
+		ELGlobalSpellHistory.regeneration(state, player, regeneration(free), maxi(0, int(castle.max) - int(castle.health)))
 		castle.health = mini(int(castle.max), int(castle.health) + amount)
 		#  spends the rest: the night shows no free ether.
 		state.players[player].free_ether = 0

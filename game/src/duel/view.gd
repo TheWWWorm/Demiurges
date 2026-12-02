@@ -792,6 +792,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	arena.light.shadow_blur = 2.0 if settings.values.soft_shadows else 1.0
 	arena.set_detail(bool(settings.values.terrain_detail))
 	arena.set_water(bool(settings.values.enhanced_water))
+	arena.tree_wind.set_enabled(bool(settings.values.get("animated_objects", true)))
 	ELEffectLook.use(settings.values)
 	ELEffectLook.sync(arena.environment_settings)
 	blood = ELCombatBlood.new()
@@ -2373,13 +2374,18 @@ func _opening_script_summons() -> void:
 ## then shown in its card's summon effect after `wait` seconds, with its own
 ## entrance, as a cast summon is but without the hero's gesture.
 func _script_arrival(id: int, wait: float) -> void:
-	var c: Dictionary = duel.creatures.get(id, {})
-	if c.is_empty() or not models.has(id): return
+	_creature_arrival(duel.creatures.get(id, {}), wait)
+
+## Water Link also waits for the previous figure's death. Use its event's
+## creature: the rules may already have moved past this queued arrival.
+func _creature_arrival(c: Dictionary, wait: float, after_death := -1) -> void:
+	if c.is_empty() or not models.has(int(c.id)): return
+	var id := int(c.id)
 	models[id].visible = false
 	models[id].set_meta("arriving", true)
 	if labels.has(id): labels[id].hide()
 	_arrivals.append({"card": String(c.card), "side": int(c.owner), "ids": [id], "since": elapsed, "camera": false,
-		"gesture": wait, "buffs": [], "stats": {}, "shown_at": -1.0})
+		"gesture": wait, "after_death": after_death, "buffs": [], "stats": {}, "shown_at": -1.0})
 
 ## A second-game spell-jammer a sorcery springs from its trap (only traps
 ## put them into play).
@@ -2433,6 +2439,15 @@ func _step_arrivals(instant := false) -> void:
 	for arrival: Dictionary in _arrivals.duplicate():
 		var waited := elapsed - float(arrival.since)
 		if float(arrival.shown_at) < 0.0:
+			# The old figure can still be awaiting a spell's impact or a melee
+			# blow, so wait for its removal, not a guessed death-clip duration.
+			var previous := int(arrival.get("after_death", -1))
+			if models.has(previous):
+				if not instant: continue
+				# Skipping this arrival also finishes its preceding death. If
+				# the impact was still held, play the death sound before removal.
+				if not models[previous].get_meta("dying", false): _show_hit({"kind": "death", "target": previous})
+				_remove_model(previous)
 			var caster_shown := bool(arrival.camera) and auto_camera != null and auto_camera.showing_caster()
 			if not instant and (caster_shown or waited < float(arrival.gesture)) and waited < 8.0: continue
 			var targets: Array = []
@@ -2925,7 +2940,9 @@ func _show_event(data: Dictionary) -> void:
 			# The second game's summoning hero finishes its gesture first, the
 			# first game's reaches its gesture's mark; the creature then appears
 			# in the card's effect at its own spot.
-			if profile.id in ["el1", "el2"] and models.has(c.id) and not _effect_cast.is_empty() and String(_effect_cast.card) == String(c.card) and duel.is_summon(String(c.card)):
+			if int(data.get("after_death", -1)) >= 2:
+				_creature_arrival(c, 0.0, int(data.after_death))
+			elif profile.id in ["el1", "el2"] and models.has(c.id) and not _effect_cast.is_empty() and String(_effect_cast.card) == String(c.card) and duel.is_summon(String(c.card)):
 				models[c.id].visible = false
 				models[c.id].set_meta("arriving", true)
 				labels[c.id].hide()
@@ -3166,7 +3183,10 @@ func _show_event(data: Dictionary) -> void:
 				_show_complicity(int(data.target))
 		"aura_cue", "war_banner_shift":
 			var arrival := int(data.get("arrival", -1))
-			if _effect_cast.has("arrival_buffs") and models.has(arrival) and models[arrival].get_meta("arriving", false):
+			var waiting := _arrivals.filter(func(pending: Dictionary) -> bool: return arrival in pending.ids and float(pending.shown_at) < 0.0)
+			if not waiting.is_empty():
+				waiting[0].buffs.append(data)
+			elif _effect_cast.has("arrival_buffs") and models.has(arrival) and models[arrival].get_meta("arriving", false):
 				_effect_cast.arrival_buffs.append(data)
 			elif _effect_cast.has("fury_buffs") and data.get("card", "") == "FURY" and arrival < 0:
 				_effect_cast.fury_buffs.append(data)
@@ -8786,6 +8806,7 @@ func _apply_settings() -> void:
 		arena.light.shadow_blur = 2.0 if settings.values.soft_shadows else 1.0
 		arena.set_detail(bool(settings.values.terrain_detail))
 		arena.set_water(bool(settings.values.enhanced_water))
+		arena.tree_wind.set_enabled(bool(settings.values.get("animated_objects", true)))
 	ELEffectLook.use(settings.values)
 	ELIconUpscale.use(settings.values)
 	if is_instance_valid(arena): ELEffectLook.sync(arena.environment_settings, effects)

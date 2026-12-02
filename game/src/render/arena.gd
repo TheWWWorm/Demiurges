@@ -6,6 +6,7 @@ var errors: Array[String] = []
 var scene_id := ""
 var definition: Dictionary
 var moving_layers: Array[StandardMaterial3D] = []
+var tree_wind := ELTreeWind.new()
 var layer_speeds: Array[float] = []
 var light: DirectionalLight3D
 ## The scene's ambient light (combat effects dim it with the sun).
@@ -163,6 +164,7 @@ func build(profile: ELProfile, arena_id := "Green.001") -> bool:
 		if i < types.size():
 			if types[i] == "H": _camera_obstacles.append(model)
 			if types[i] == "S": _secondary_scenery.append(model)
+	_dress_trees()
 	_build_hall_shell()
 	_build_background(profile)
 	var environment := WorldEnvironment.new()
@@ -281,7 +283,7 @@ func shades_from_sun(model: ELModel) -> bool:
 	return not _near_side.has(model)
 
 func is_normal_secondary_receiver(model: ELModel, part: MeshInstance3D) -> bool:
-	var material := part.material_override as ShaderMaterial
+	var material := ELTreeWind.base(part.material_override) as ShaderMaterial
 	return model in _secondary_scenery and material != null and material.shader == LIT_SHADER
 
 func set_secondary_lights(sources: PackedFloat32Array) -> void:
@@ -329,6 +331,7 @@ func _update_secondary_model(model: ELModel, sources: PackedVector4Array) -> voi
 			overlay.shader = SECONDARY_SHADER
 			overlay.render_priority = Material.RENDER_PRIORITY_MIN
 			overlay.set_shader_parameter("base_texture", part.get_meta("albedo"))
+			if ELTreeWind.moving(base): overlay = tree_wind.material_for(overlay, base.get_meta(ELTreeWind.ROOT))
 			_secondary_overlays[part] = overlay
 		var tint: Color = Color.WHITE if detail else base.get_shader_parameter("albedo_tint")
 		overlay.set_shader_parameter("base_alpha", tint.a)
@@ -627,6 +630,7 @@ func _background_layer(arrays: Array, texture: Texture2D, order: int) -> Standar
 	return material
 
 func _process(delta: float) -> void:
+	if is_visible_in_tree(): tree_wind.step(delta)
 	_sync_light()
 	for i in moving_layers.size():
 		var material := moving_layers[i]
@@ -873,6 +877,30 @@ func _shell_sectors(part: MeshInstance3D, to_arena: Transform3D) -> Array[MeshIn
 		piece.set_meta(SECTOR_MIDDLE, sums[k] / counts[k])
 		built.append(piece)
 	return built
+
+## The shared Vital forest assets split each tree into a trunk (33..43)
+## and crown (49..59). They must bend about the same root. The ruined
+## forest uses three whole tree/crown figures; its ivy-covered walls stay rigid.
+func _dress_trees() -> void:
+	for id in range(33, 44):
+		var trunk: ELModel = _scenery.get(id)
+		if trunk == null: continue
+		var box := ELTreeWind.local_bounds(trunk)
+		var root := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+		_dress_tree(trunk, root)
+		var crown: ELModel = _scenery.get(id + 16)
+		if crown != null: _dress_tree(crown, crown.to_local(trunk.to_global(root)))
+	for id: int in [214, 215, 216]:
+		var tree: ELModel = _scenery.get(id)
+		if tree == null: continue
+		var box := ELTreeWind.local_bounds(tree)
+		_dress_tree(tree, Vector3(box.get_center().x, box.position.y, box.get_center().z))
+
+func _dress_tree(model: ELModel, root: Vector3) -> void:
+	tree_wind.dress(model, false, root)
+	for part: MeshInstance3D in model.parts.values():
+		if ELTreeWind.moving(part.material_override) and ELTreeWind.base(part.material_override) is ShaderMaterial:
+			_lit_materials.append(part.material_override)
 
 func _add_model(profile: ELProfile, model_name: String, texture_name: String, backdrop := false) -> ELModel:
 	var model := ELModel.new()

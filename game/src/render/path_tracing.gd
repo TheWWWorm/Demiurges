@@ -123,6 +123,9 @@ var _effects: ELCombatEffects
 var _adventure_effects: ELAdventureEffects
 var _models: Array[ELModel] = []
 var _static_nodes: Array[GeometryInstance3D] = []
+var _wind_nodes: Array[MultiMeshInstance3D] = []
+var _wind_ids := {}
+var _next_wind_id := -1
 var _static_entries := []
 ## The scan's placements before the trace region is applied: the map's
 ## ground (always traced) and the instanced map objects (cut to the region).
@@ -254,6 +257,7 @@ func _switch(context: Dictionary) -> void:
 				break
 	_models.clear()
 	_static_nodes.clear()
+	_wind_nodes.clear()
 	_static_entries.clear()
 	_static_cache.clear()
 	_held_models.clear()
@@ -430,6 +434,7 @@ func _snapshot(delta: float) -> void:
 		_scan = SCAN_INTERVAL
 		_models.clear()
 		_static_nodes.clear()
+		_wind_nodes.clear()
 		_collect(_root)
 		_scan_statics(ops)
 	elif region_moved: _cut_statics()
@@ -440,6 +445,7 @@ func _snapshot(delta: float) -> void:
 	var live := {}
 	for node: GeometryInstance3D in _static_nodes:
 		if is_instance_valid(node) and _slots.has(node.get_instance_id()): live[node.get_instance_id()] = true
+	_trace_wind_batches(ops, instances, live)
 	var verify := _verify_next % maxi(_models.size(), 1)
 	_verify_next += 1
 	var model_index := -1
@@ -478,6 +484,7 @@ func _snapshot(delta: float) -> void:
 			var look := _surface(node, effect)
 			if look.is_empty(): continue
 			looks[part_name] = look
+			if ELTreeWind.moving(node.material_override): holdable = false
 			if (int(look.flags) & SURFACE_FULLBRIGHT) == 0: unlit_scenery = false
 			if (int(look.flags) & SURFACE_SOFT_EMITTER) != 0: holdable = false
 		var entries := []
@@ -503,7 +510,8 @@ func _snapshot(delta: float) -> void:
 					next_frame = pair[1]
 					weight = node.get_blend_shape_value(next_frame)
 			var id := node.get_instance_id()
-			if not _update_slot(ops, id, mesh, frame, look, next_frame, weight): continue
+			var wind := node.material_override as ShaderMaterial if ELTreeWind.moving(node.material_override) else null
+			if not _update_slot(ops, id, mesh, frame, look, next_frame, weight, wind, node.global_transform): continue
 			entry_live[id] = true
 			entries.append([id, node.global_transform])
 		live.merge(entry_live)
@@ -605,7 +613,7 @@ func _ray_reconstruction() -> bool:
 
 ## Defines a slot for a node's mesh (and the morph pose it shows) when new or
 ## changed. False when the mesh has nothing to trace.
-func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary, next_frame := -1, weight := 0.0) -> bool:
+func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary, next_frame := -1, weight := 0.0, wind: ShaderMaterial = null, transform := Transform3D.IDENTITY) -> bool:
 	var data := _arrays(mesh)
 	if data.is_empty(): return false
 	var vertices: PackedVector3Array = data.vertex
@@ -631,16 +639,49 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 		slot.mesh = mesh
 		_slots[id] = slot
 	var pose := Vector3(frame, next_frame, weight)
-	if slot.get("pose") != pose:
+	var wind_pose := [wind.get_shader_parameter("tree_phase"), wind.get_shader_parameter("tree_amount"), wind.get_meta(ELTreeWind.ROOT), transform] if wind != null else []
+	if slot.get("pose") != pose or slot.get("wind_pose", []) != wind_pose:
 		var positions: PackedVector3Array = vertices if frame < 0 else mesh.get_meta("morph_positions")[frame]
 		if next_frame >= 0 and weight > 0.0:
 			# Match the raster mesh's normalized blend between the two frames.
 			var next: PackedVector3Array = mesh.get_meta("morph_positions")[next_frame]
 			positions = positions.duplicate()
 			for i in positions.size(): positions[i] = positions[i].lerp(next[i], weight)
+		if wind != null: positions = ELTreeWind.vertices(positions, transform, wind)
 		ops.append(["pose", id, positions.to_byte_array()])
 		slot.pose = pose
+		slot.wind_pose = wind_pose
 	return true
+
+## Wind-deformed instances need independent poses. Only the current trace
+## region is expanded, at the same 30 Hz as raster wind; rest meshes and
+## material records stay cached, and leaving the region releases the slots.
+func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary) -> void:
+	for node: MultiMeshInstance3D in _wind_nodes:
+		if not is_instance_valid(node) or not node.is_visible_in_tree(): continue
+		var material := node.material_override as ShaderMaterial
+		var look := _surface(node)
+		if look.is_empty(): continue
+		if (int(look.flags) & SURFACE_FULLBRIGHT) != 0: look.flags |= SURFACE_UNLIT_SHADOWED
+		var multimesh := node.multimesh
+		var count := multimesh.instance_count if multimesh.visible_instance_count < 0 else multimesh.visible_instance_count
+		var node_id := node.get_instance_id()
+		if not _wind_ids.has(node_id): _wind_ids[node_id] = []
+		var ids: Array = _wind_ids[node_id]
+		while ids.size() < count:
+			ids.append(_next_wind_id)
+			_next_wind_id -= 1
+		for i in count:
+			var transform := node.global_transform * multimesh.get_instance_transform(i)
+			if absf(transform.basis.determinant()) <= 0.000001: continue
+			var root: Vector3 = transform * (material.get_meta(ELTreeWind.ROOT) as Vector3)
+			if _region.has_area() and not _region.has_point(Vector2(root.x, root.z)): continue
+			var id: int = ids[i]
+			if not _update_slot(ops, id, multimesh.mesh, -1, look, -1, 0.0, material, transform): continue
+			live[id] = true
+			var placed := [id, transform]
+			if multimesh.use_colors: placed.append(roundi(multimesh.get_instance_color(i).r * 255.0))
+			instances.append(placed)
 
 static func _secondary_corner_normals(mesh: Mesh, indices: PackedInt32Array) -> PackedByteArray:
 	var normals: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
@@ -1008,14 +1049,15 @@ func _collect(node: Node) -> void:
 			continue
 		if child is Node3D and not (child as Node3D).visible: continue
 		if child is MultiMeshInstance3D and (child as MultiMeshInstance3D).multimesh != null and (child as MultiMeshInstance3D).multimesh.mesh != null:
-			_static_nodes.append(child)
+			if ELTreeWind.moving(child.material_override): _wind_nodes.append(child)
+			else: _static_nodes.append(child)
 		elif child is MeshInstance3D and node is ELAdventureTerrain:
 			_static_nodes.append(child)
 		_collect(child)
 
 ## Authored full-bright blends and effects participate in diffuse bounces only.
 func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
-	var material := node.material_override
+	var material := ELTreeWind.base(node.material_override)
 	if material == null:
 		if node is MeshInstance3D and node.mesh != null and node.mesh.get_surface_count() > 0:
 			material = node.get_active_material(0)
@@ -1256,6 +1298,8 @@ func _reset() -> void:
 	_static_ground = []
 	_static_objects = []
 	_static_cache.clear()
+	_wind_ids.clear()
+	_next_wind_id = -1
 	_held_models.clear()
 	_static_version += 1
 	_effect.queue_reset()

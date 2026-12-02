@@ -8,6 +8,8 @@ The objects on the [adventure map](adventure-map) that a hero can use, with the 
 
 In Etherlords a hero uses an object from a tile next to it: order the hero to it during the day and the visit happens at night. Visiting costs nothing but the walk. Only the owner of the visiting hero sees the building's message. A "week" is seven days, counted from the start of the mission.
 
+Weekly resets work independently of the [unused astronomical events](astronomical-events) described in the manual.
+
 ## Resources and ether (Etherlords)
 
 **Mines** are captured by a hero who visits them and then pay their owner every turn. Another player takes a mine the same way. The owner can upgrade a mine twice; the upgrade costs are the same for every player.

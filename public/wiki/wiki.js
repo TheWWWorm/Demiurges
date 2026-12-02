@@ -2,6 +2,7 @@
 // data/<lang>/index.json and data/<lang>/pages/<page>.json; this page only
 // reads them. Addresses are /wiki/?lang=<lang>&page=<page>, so links, Back,
 // Forward and reload all work without a server.
+import { mountResearchTree } from './research-tree.js';
 const $ = selector => document.querySelector(selector);
 const LANGUAGES = ['en', 'ru'];
 const STORAGE = 'demiurges.wiki.language';
@@ -10,6 +11,7 @@ const pages = new Map();
 let strings = {};
 let labels = {};
 let index = null;
+let disposeResearchTree = null;
 
 function stored() {
   try { return localStorage.getItem(STORAGE); } catch { return null; }
@@ -132,6 +134,8 @@ function contents(node) {
 }
 
 function render(page, lang) {
+  disposeResearchTree?.();
+  disposeResearchTree = null;
   const node = $('#article');
   // The HTML is the generator's escaped subset; links are rewritten here.
   const doc = new DOMParser().parseFromString(page.html, 'text/html');
@@ -148,6 +152,8 @@ function render(page, lang) {
     wrap.append(table);
   }
   node.replaceChildren(...doc.body.childNodes);
+  node.classList.toggle('has-research-tree', Boolean(page.research_tree));
+  if (page.research_tree) disposeResearchTree = mountResearchTree(node, page.research_tree, lang, key => href(key, lang));
   contents(node);
   document.title = page.title + ' · ' + text('title');
 }

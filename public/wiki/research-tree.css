@@ -1,0 +1,72 @@
+/* The research diagram uses the wiki's palette and original spell artwork. */
+article.has-research-tree { max-width: none; }
+.research-tree { --research-accent: #d59275; --research-wash: #32211a; margin: 30px 0 42px; }
+.research-tree[data-faction="Black"] { --research-accent: #b6a4d5; --research-wash: #292331; }
+.research-tree[data-faction="Green"] { --research-accent: #a0bc7a; --research-wash: #232d1e; }
+.research-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.research-tab { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; padding: 9px 16px; background: var(--panel); }
+.research-tab[aria-selected="true"] { color: var(--research-accent); border-color: var(--research-accent); background: var(--research-wash); }
+.research-count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.research-caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 15px 0 4px; font-size: 14px; }
+.research-caption strong { color: var(--research-accent); font-weight: 500; }
+.research-caption > span { color: var(--muted); }
+article .research-help { max-width: none; margin: 4px 0 14px; font-size: 14px; color: var(--muted); }
+.research-legend { display: flex; flex-wrap: wrap; gap: 5px 20px; margin: 0 0 20px; font-size: 13px; color: var(--muted); }
+.research-legend > span { display: inline-flex; align-items: center; gap: 7px; }
+.research-line { width: 25px; height: 0; border-top: 1.5px solid var(--muted); }
+.research-line-inferred { border-top-style: dashed; }
+.research-line-active { border-color: var(--research-accent); }
+.research-graph { position: relative; width: 100%; }
+.research-edges { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.research-edge { stroke: var(--muted); stroke-opacity: .55; stroke-width: 1.2; }
+.research-edge.is-inferred { stroke-dasharray: 5 5; }
+.research-edge.is-active { stroke: var(--research-accent); stroke-opacity: 1; stroke-width: 2; }
+.research-node { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 3px 12px #0003; }
+.research-node.is-prerequisite { border-color: color-mix(in srgb, var(--research-accent) 70%, var(--line)); }
+.research-node.is-selected { border-color: var(--research-accent); background: var(--research-wash); box-shadow: 0 0 0 1px var(--research-accent), 0 4px 18px #0005; }
+.research-node-select { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; padding: 10px 11px 8px; background: transparent; border: 0; border-radius: 8px 8px 0 0; cursor: pointer; }
+.research-node-select:hover { background: #ffffff06; }
+.research-node-name { min-width: 0; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; color: var(--ink); }
+.research-node-cost { display: grid; flex-shrink: 0; justify-items: end; line-height: 1.2; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--research-accent); }
+.research-node-cost small { color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+.research-node-spells { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; padding: 0 8px 10px; }
+.research-spell { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 4px; text-decoration: none; }
+.research-spell img { display: block; width: 32px; height: 32px; border-radius: 3px; box-shadow: 0 0 0 1px #0008; }
+a.research-spell:hover img { outline: 2px solid var(--gold); outline-offset: 1px; }
+.research-spell-disabled img { outline: 1px dashed var(--gold); outline-offset: 1px; }
+.research-missing-code { display: grid; place-items: center; width: 32px; height: 32px; border: 1px dashed var(--muted); border-radius: 3px; font: 10px/1 ui-monospace, Consolas, monospace; color: var(--muted); }
+.research-detail { position: absolute; padding: 16px; border: 1px solid var(--research-accent); border-radius: 9px; background: var(--research-wash); box-shadow: 0 5px 24px #0004; }
+.research-detail[hidden] { display: none; }
+.research-detail-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-right: 28px; margin-bottom: 10px; }
+article .research-detail h3 { margin: 0; color: var(--research-accent); font: 600 21px/1.3 var(--serif); }
+.research-detail-cost { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.research-detail-close { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; font-size: 22px; cursor: pointer; }
+.research-detail-close:hover { background: #ffffff08; }
+.research-detail-label { color: var(--muted); font-size: 13px; }
+.research-requirements { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 12px; font-size: 14px; }
+.research-parent { padding: 2px 6px; border-color: color-mix(in srgb, var(--research-accent) 45%, var(--line)); background: #0002; color: var(--ink); font-size: 13px; cursor: pointer; }
+.research-parent:hover { border-color: var(--research-accent); }
+.research-detail-spells { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 7px; }
+.research-spell-full { justify-content: flex-start; gap: 9px; max-width: 100%; min-width: 0; color: var(--ink); font-size: 15px; }
+.research-spell-full img, .research-spell-full .research-missing-code { flex-shrink: 0; width: 44px; height: 44px; }
+.research-spell-name { min-width: 0; overflow-wrap: anywhere; }
+.research-spell-name small { display: block; font-size: 12px; color: var(--muted); }
+article .research-original-reference { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+@media (max-width: 600px) {
+  .research-tab { padding: 7px 10px; gap: 8px; }
+  .research-tabs { gap: 6px; }
+  .research-node-select { display: block; padding: 8px 7px 7px; text-align: center; }
+  .research-node-name { display: block; font-size: 14px; line-height: 1.3; }
+  .research-node-cost { display: flex; justify-content: center; gap: 5px; margin-top: 5px; font-size: 13px; }
+  .research-node-cost small { margin: 0; font-size: 12px; }
+  .research-node-spells { padding: 0 6px 9px; gap: 5px; }
+  .research-detail { padding: 13px; }
+  .research-detail-spells { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .research-legend { gap: 5px 12px; }
+}
+@media (pointer: coarse) {
+  .research-node-spells { gap: 1px; }
+  .research-node-spells .research-spell { min-width: 44px; min-height: 44px; }
+  .research-detail-close { width: 44px; height: 44px; }
+  .research-parent { min-height: 44px; }
+}
