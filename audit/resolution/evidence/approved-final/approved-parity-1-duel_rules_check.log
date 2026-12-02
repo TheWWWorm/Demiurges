@@ -1,0 +1,138 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SAME parity random discard pick
+SAME parity won in the fight { "status": 1, "value": 0.0, "turns": 1, "ids": [] }
+SAME parity wounded blockers
+SAME parity revised block
+SAME parity block taken back and moved
+SAME parity control stack, the latest dispelled
+SAME parity control stack, the older dispelled
+SAME parity control asleep after dissipating
+SAME parity control asleep after banishment
+SAME parity control wakes as it manifests
+SAME parity lamia discount
+SAME parity aggressive guards ORGD+ORWR
+SAME parity aggressive guards ORWR+ORGD
+SAME parity aggressive guards ORGD+ORGD+ORWR
+SAME parity kobold mastery at 90%
+SAME parity regeneration after disturbance
+SAME parity disturbance kills before regeneration
+SAME parity disturbance past the told turns
+SAME parity fixed hands draw nothing
+SAME parity grass snake grows
+SAME parity feedback: grass snake does not grow
+SAME parity feedback: robber takes no card
+SAME parity feedback: bee survives its blocked sting
+SAME parity feedback: disenchanting strike leaves the hero's enchantments
+SAME parity bee still dies after a landed sting
+SAME parity destroy against no-affect
+SAME parity pending destruction settles in army order
+SAME parity mother bee's frenzy
+SAME parity beacon out of the plane
+SAME parity gift ready on the new hero's turn
+SAME parity ogre thrown out of a hand
+SAME parity army enchantments kept across sides
+SAME parity disturbance against a barrier
+SAME parity bloodlessness comes back and is cast again
+SAME parity water link kept on the creature
+SAME parity destroying strike and lifeguard by battle rules
+SAME parity lifeguard on the attacker turns the bite away
+SAME parity lake snake on a lifeguarded blocker
+SAME parity purify removes ash storm
+SAME parity cleanse and ash storm
+SAME parity ice storm spares the plane
+SAME parity ice storm reaches a manifested pale creature
+SAME parity glade spares the plane
+SAME parity glade reaches a manifested pale creature
+SAME parity rally passes over the plane
+SAME parity weaving gives a card to cast
+SAME parity colourless revival against own regeneration
+SAME parity colourless revival against self-restoration
+SAME parity colourless revival against vitality
+SAME parity dispel takes off the only prickly ether
+SAME parity dispel takes off one of two prickly ethers
+SAME parity disenchant takes off the only prickly ether
+SAME parity disenchant takes off one of two prickly ethers
+SAME parity flicker on the only prickly ether
+SAME parity flicker on one of two prickly ethers
+SAME parity RKBC doubles an attacker's blow
+SAME parity RKBC doubles a blocker's blow
+SAME parity RKBC doubles one blow in three at level 9
+SAME parity UAVC doubles an attacker's blow
+SAME parity UAVC doubles a blocker's blow
+SAME parity UAVC doubles one blow in three at level 9
+SAME parity GBHD destroys the blocker and reaches the hero
+SAME parity GBHD destroys the attacker
+SAME parity RWSW dooms a ground attacker
+SAME parity UWAW dooms a flying attacker
+SAME parity GHRI takes the blocker's first strike
+SAME parity GHRI strikes first as a blocker
+SAME parity BWIT holds the attacker down
+SAME parity BCTR leaves the attacker ready
+SAME parity UOCR leaves the attacker ready
+SAME parity UMTD robs a card
+SAME parity RORT robs a card
+SAME parity GSNV envenoms the hero
+SAME parity BFGL heals its hero
+SAME parity GTRL heals its hero
+SAME parity RBTD heals its hero
+SAME parity BPTD strips a creature
+SAME parity BPTD strips a hero
+SAME parity RRTR regenerates for nothing
+SAME parity GFNR regenerates for nothing
+SAME parity IRSK turns a blow aside
+SAME parity DRSK turns a blow aside
+SAME parity DRSL turns a blow aside
+SAME parity ATMF turns a spell aside
+SAME parity DRSK turns a spell aside
+SAME parity DRSL turns a spell aside
+SAME parity FRBD answers a blow
+SAME parity WRBD answers a spell
+SAME parity RVVE comes back from a deadly blow
+SAME parity GMTM spares the thorns
+SAME parity RSFN spares the use
+SAME parity STHN keeps the second card in the hand
+SAME parity STHN keeps no card past its uses
+SAME parity MNCH casts for nothing
+SAME parity BVLD summons a second
+SAME parity GHLD summons a second
+SAME parity CEXC draws a card
+SAME parity RLSS blesses its own in the storm
+SAME parity RLSS and the blessing ends
+SAME parity BMWM hurts for each card wiped
+SAME parity RMBD does not protect against Broken Reality
+SAME parity RMBD spares the ether burn
+SAME parity UHGW starves past regeneration
+SAME parity BPRC purifies the creature whole
+SAME parity RPLO spares the sacrifice
+SAME parity GFNS spares its own from the fury
+SAME parity UGUS keeps its own in play
+SAME parity UMBD shields the mind
+SAME parity RBNO spares what burns out
+SAME parity GSLO spares what is locked
+SAME parity BENG leaves the energy unused
+SAME parity BRST leaves the repair unused
+SAME parity GFNR lives through its spores
+SAME parity BMZP spares the drain
+SAME parity BSGP spares its side from the gas
+SAME parity GBLP keeps a blessing a turn more
+SAME parity ETTI brings a card back
+SAME parity UFLP recovers through the flood
+SAME parity RSMP recovers through the smoke
+SAME parity QIHN draws one more
+SAME parity GSWS heals two by the web
+SAME parity UWLS heals by the power too
+SAME parity delusion: a leader's gift lost
+SAME parity delusion: an army's gift of power
+SAME parity delusion: a blessing
+SAME parity a pale creature dissipates from under its army's gift
+SAME parity ARTF spares the charge
+SAME parity a curse takes the first creature cards of the row
+SAME parity a battle script shapes its hero's summons
+SAME parity a battle script leaves the other hero's summons alone
+SAME parity the aviaks' place: stronger, and it must attack
+SAME parity the gravity anomaly grounds a flyer
+SAME parity a counting battle script is told as left out
+SAME parity fury laid before ends with the turn
+SAME parity phantasm twice
+TOTAL cases=135 fights=135 differed=0

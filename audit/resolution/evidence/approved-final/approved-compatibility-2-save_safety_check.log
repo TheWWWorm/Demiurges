@@ -1,0 +1,42 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS: ELSafeFile: a normal write succeeds
+PASS: ELSafeFile: the written file is valid JSON
+PASS: ELSafeFile: a write cut short is reported as failed
+PASS: ELSafeFile: the previous file is unchanged after a failed write
+PASS: ELSafeFile: no temporary file is left behind
+PASS: ELSafeFile: a write into a missing folder fails
+PASS: settings: a normal write succeeds
+PASS: settings: the written file is valid JSON
+PASS: settings: a write cut short is reported as failed
+PASS: settings: the previous file is unchanged after a failed write
+PASS: settings: no temporary file is left behind
+PASS: campaign save: a normal write succeeds
+PASS: campaign save: the written file is valid JSON
+PASS: campaign save: a write cut short is reported as failed
+PASS: campaign save: the previous file is unchanged after a failed write
+PASS: campaign save: no temporary file is left behind
+PASS: duel: a battle starts
+PASS: duel save: a normal write succeeds
+PASS: duel save: the written file is valid JSON
+PASS: duel save: a write cut short is reported as failed
+PASS: duel save: the previous file is unchanged after a failed write
+PASS: duel save: no temporary file is left behind
+PASS: duel save: the failure has a message
+PASS: autochess save: a normal write succeeds
+PASS: autochess save: the written file is valid JSON
+PASS: autochess save: a write cut short is reported as failed
+PASS: autochess save: the previous file is unchanged after a failed write
+PASS: autochess save: no temporary file is left behind
+PASS: quick save: each edition has its own file
+PASS: quick save: neither edition writes the old shared file
+PASS: quick save: the shared file moves to the edition it holds
+PASS: quick save: only the second game's file exists after the move
+PASS: quick save: the move happens once
+PASS: quick save: an edition's own save is never replaced by the shared file
+PASS: quick save: an unreadable shared file is kept
+PASS: quick save: a el1 duel is saved
+PASS: quick save: a el2 duel is saved
+PASS: quick save: the el1 file still holds the el1 duel
+PASS: quick save: the el2 file still holds the el2 duel
+SAVE SAFETY: 0 failure(s)

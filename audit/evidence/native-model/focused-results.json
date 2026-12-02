@@ -1,0 +1,2698 @@
+{
+  "cases": [
+    {
+      "all_choices": [
+        [
+          5,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "case": "TRAD self-target excluded from all choices",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "accepted": true,
+        "health": 7
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            1,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          48,
+          50
+        ],
+        "health": [
+          7,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 6,
+            "spent": false,
+            "toughness": 5,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": -1
+        }
+      },
+      "self_choice_present": false
+    },
+    {
+      "case": "dispel one of two DNFR",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "attack_accepted": false,
+        "forests_left": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          46,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "dispel one of two DRFR",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "attack_accepted": false,
+        "forests_left": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          46,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "dispel one of two ANFR",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "attack_accepted": false,
+        "forests_left": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          46,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "48 enchantments then add49 and cleanse",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "power": 6,
+        "toughness": 5,
+        "worn": 0
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          491,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 10,
+            "spent": false,
+            "toughness": 5,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "ATMF before REDR",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "damage": 0,
+        "health": [
+          20,
+          20
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          49,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 1
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "ATMF before ETCH",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "damage": 0,
+        "health": [
+          20,
+          20
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          49,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "ATMF before FDBK",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "damage": 0,
+        "health": [
+          20,
+          20
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          49,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "lethal gas then web heal",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "finished": false,
+        "health": [
+          1,
+          18
+        ]
+      },
+      "model": {
+        "attacker": 1,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            1
+          ],
+          "graves": [
+            1,
+            1
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          0,
+          0
+        ],
+        "health": [
+          1,
+          18
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false,
+          "3": false,
+          "4": false
+        },
+        "stats": {
+          "2": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 0
+          },
+          "3": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 0
+          },
+          "4": {
+            "power": 5,
+            "spent": false,
+            "toughness": 4,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": -1,
+          "3": -1,
+          "4": 2
+        }
+      }
+    },
+    {
+      "case": "DELS then WEAK reaches zero swapped toughness",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "alive": false
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            1
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          48,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 0,
+            "spent": false,
+            "toughness": 1,
+            "worn": 2
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "base and X payments under thorns and redirection",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "alive": false,
+        "ether": 44,
+        "health": [
+          15,
+          20
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            1,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          44,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": -1
+        }
+      }
+    },
+    {
+      "case": "earlier ETCH expires before later WETX tick",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "health": [
+          20,
+          19
+        ]
+      },
+      "model": {
+        "attacker": 1,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          49,
+          0
+        ],
+        "health": [
+          19,
+          19
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {},
+        "stats": {},
+        "units": {}
+      }
+    },
+    {
+      "case": "ETEN self-cast ENVM caster identity",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "hand": [
+          "ENVM"
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          42,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {},
+        "stats": {},
+        "units": {}
+      }
+    },
+    {
+      "case": "PSBR unequal X1/X5 remove_both",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "power": 6,
+        "toughness": 5,
+        "worn": 0
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          80,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 10,
+            "spent": false,
+            "toughness": 5,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "PSBR unequal X1/X5 remove_second",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "power": 7,
+        "toughness": 5,
+        "worn": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            1,
+            0
+          ]
+        },
+        "ether": [
+          84,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [
+            166
+          ],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 11,
+            "spent": false,
+            "toughness": 5,
+            "worn": 1
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "SHFR unequal X1/X5 remove_both",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "power": 6,
+        "toughness": 5,
+        "worn": 0
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          84,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 6,
+            "spent": false,
+            "toughness": 9,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "SHFR unequal X1/X5 remove_second",
+      "crowding": [],
+      "edition": "el1",
+      "live": {
+        "power": 6,
+        "toughness": 6,
+        "worn": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            1,
+            0
+          ]
+        },
+        "ether": [
+          88,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [
+            166
+          ],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 6,
+            "spent": false,
+            "toughness": 10,
+            "worn": 1
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "all_choices": [
+        [
+          5,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "case": "TRAD self-target excluded from all choices",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "accepted": true,
+        "health": 7
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            1,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          48,
+          50
+        ],
+        "health": [
+          7,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 6,
+            "spent": false,
+            "toughness": 5,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": -1
+        }
+      },
+      "self_choice_present": false
+    },
+    {
+      "case": "dispel one of two DNFR",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "attack_accepted": false,
+        "forests_left": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          46,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "dispel one of two DRFR",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "attack_accepted": false,
+        "forests_left": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          46,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "dispel one of two ANFR",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "attack_accepted": false,
+        "forests_left": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          46,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "48 enchantments then add49 and cleanse",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "power": 6,
+        "toughness": 5,
+        "worn": 0
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          445,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 10,
+            "spent": false,
+            "toughness": 5,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "ATMF before REDR",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "damage": 0,
+        "health": [
+          20,
+          20
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          49,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 1
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "ATMF before ETCH",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "damage": 0,
+        "health": [
+          20,
+          20
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          49,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "ATMF before FDBK",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "damage": 0,
+        "health": [
+          20,
+          20
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          49,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "lethal gas then web heal",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "finished": false,
+        "health": [
+          1,
+          18
+        ]
+      },
+      "model": {
+        "attacker": 1,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            1
+          ],
+          "graves": [
+            1,
+            1
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          0,
+          0
+        ],
+        "health": [
+          1,
+          18
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false,
+          "3": false,
+          "4": false
+        },
+        "stats": {
+          "2": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 0
+          },
+          "3": {
+            "power": 2,
+            "spent": false,
+            "toughness": 2,
+            "worn": 0
+          },
+          "4": {
+            "power": 5,
+            "spent": false,
+            "toughness": 4,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": -1,
+          "3": -1,
+          "4": 2
+        }
+      }
+    },
+    {
+      "case": "TPLF into energy barrier",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "accepted": true,
+        "health": [
+          25,
+          18
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          43,
+          50
+        ],
+        "health": [
+          25,
+          18
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {},
+        "stats": {},
+        "units": {}
+      },
+      "rule": {
+        "effect": "drain_life",
+        "target": "none",
+        "variable": true
+      }
+    },
+    {
+      "case": "DELS then WEAK reaches zero swapped toughness",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "alive": false
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            1
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          48,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 0,
+            "spent": false,
+            "toughness": 1,
+            "worn": 2
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "base and X payments under thorns and redirection",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "alive": false,
+        "ether": 44,
+        "health": [
+          15,
+          20
+        ]
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            1,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          44,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": -1
+        }
+      }
+    },
+    {
+      "case": "earlier ETCH expires before later WETX tick",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "health": [
+          20,
+          19
+        ]
+      },
+      "model": {
+        "attacker": 1,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          49,
+          0
+        ],
+        "health": [
+          18,
+          19
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {},
+        "stats": {},
+        "units": {}
+      }
+    },
+    {
+      "case": "ANHL into Lifeguard",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "alive": true,
+        "guards": 0
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            1,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          48,
+          50
+        ],
+        "health": [
+          20,
+          14
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 6,
+            "spent": false,
+            "toughness": 5,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": -1
+        }
+      }
+    },
+    {
+      "case": "FRNT into Lifeguard",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "alive": true,
+        "guards": 0
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            1,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          44,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 6,
+            "spent": false,
+            "toughness": 5,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": -1
+        }
+      }
+    },
+    {
+      "all_choices": [
+        [
+          5,
+          2,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "case": "resting bright OUS1 cruel choice",
+      "crowding": [],
+      "edition": "el2",
+      "listed": false,
+      "live": {
+        "accepted": true,
+        "sacrifice_alive": false
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            1,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          50,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": true,
+          "3": false
+        },
+        "stats": {
+          "2": {
+            "power": 0,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          },
+          "3": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0,
+          "3": -1
+        }
+      }
+    },
+    {
+      "all_choices": [
+        [
+          5,
+          2,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "case": "resting bright OUS2 cruel choice",
+      "crowding": [],
+      "edition": "el2",
+      "listed": false,
+      "live": {
+        "accepted": true,
+        "sacrifice_alive": false
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            1,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          50,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": true,
+          "3": false
+        },
+        "stats": {
+          "2": {
+            "power": 1,
+            "spent": false,
+            "toughness": 2,
+            "worn": 0
+          },
+          "3": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0,
+          "3": -1
+        }
+      }
+    },
+    {
+      "all_choices": [
+        [
+          5,
+          2,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "case": "resting bright OUS3 cruel choice",
+      "crowding": [],
+      "edition": "el2",
+      "listed": false,
+      "live": {
+        "accepted": true,
+        "sacrifice_alive": false
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            1,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          50,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": true,
+          "3": false
+        },
+        "stats": {
+          "2": {
+            "power": 3,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          },
+          "3": {
+            "power": 1,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0,
+          "3": -1
+        }
+      }
+    },
+    {
+      "case": "PSBR unequal X1/X5 remove_both",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "power": 6,
+        "toughness": 5,
+        "worn": 0
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          80,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 10,
+            "spent": false,
+            "toughness": 5,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "PSBR unequal X1/X5 remove_second",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "power": 7,
+        "toughness": 5,
+        "worn": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            1,
+            0
+          ]
+        },
+        "ether": [
+          84,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [
+            188
+          ],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 11,
+            "spent": false,
+            "toughness": 5,
+            "worn": 1
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "SHFR unequal X1/X5 remove_both",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "power": 6,
+        "toughness": 5,
+        "worn": 0
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            0
+          ]
+        },
+        "ether": [
+          84,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          []
+        ],
+        "phase": 0,
+        "played": 2,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 6,
+            "spent": false,
+            "toughness": 9,
+            "worn": 0
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "SHFR unequal X1/X5 remove_second",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "power": 6,
+        "toughness": 6,
+        "worn": 1
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            1,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            1,
+            0
+          ]
+        },
+        "ether": [
+          88,
+          50
+        ],
+        "health": [
+          20,
+          20
+        ],
+        "limit": 0,
+        "named": [
+          [
+            188
+          ],
+          []
+        ],
+        "phase": 0,
+        "played": 1,
+        "resting": {
+          "2": false
+        },
+        "stats": {
+          "2": {
+            "power": 6,
+            "spent": false,
+            "toughness": 10,
+            "worn": 1
+          }
+        },
+        "units": {
+          "2": 0
+        }
+      }
+    },
+    {
+      "case": "RDCL adventure hand card silently omitted",
+      "choices": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "accepted": true,
+        "finished": true,
+        "health": 0
+      },
+      "model": {
+        "attacker": 0,
+        "blind": 0,
+        "blocks": {},
+        "channels": [
+          0,
+          0
+        ],
+        "counts": {
+          "armies": [
+            0,
+            0
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            1,
+            0
+          ]
+        },
+        "ether": [
+          50,
+          0
+        ],
+        "health": [
+          20,
+          9
+        ],
+        "limit": 0,
+        "named": [
+          [
+            0
+          ],
+          []
+        ],
+        "phase": 0,
+        "played": 0,
+        "resting": {},
+        "stats": {},
+        "units": {}
+      }
+    },
+    {
+      "case": "discarded uncharged card creates phantom draw from exhausted book",
+      "crowding": [],
+      "edition": "el2",
+      "live": {
+        "hand": [
+          "GROG"
+        ],
+        "health": 16,
+        "remaining_uses": [
+          0
+        ]
+      },
+      "model": {
+        "attacker": 1,
+        "blind": 1,
+        "blocks": {},
+        "channels": [
+          0,
+          1
+        ],
+        "counts": {
+          "armies": [
+            1,
+            1
+          ],
+          "graves": [
+            0,
+            0
+          ],
+          "hands": [
+            0,
+            2
+          ]
+        },
+        "ether": [
+          30,
+          1
+        ],
+        "health": [
+          20,
+          16
+        ],
+        "limit": 0,
+        "named": [
+          [],
+          [
+            281
+          ]
+        ],
+        "phase": 0,
+        "played": 3,
+        "resting": {
+          "-2": false,
+          "2": true
+        },
+        "stats": {
+          "-2": {
+            "power": 6,
+            "spent": false,
+            "toughness": 5,
+            "worn": 0
+          },
+          "2": {
+            "power": 4,
+            "spent": false,
+            "toughness": 1,
+            "worn": 0
+          }
+        },
+        "units": {
+          "-2": 0,
+          "2": 0
+        }
+      }
+    }
+  ]
+}

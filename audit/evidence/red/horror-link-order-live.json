@@ -1,0 +1,450 @@
+[
+  {
+    "accepted": true,
+    "creatures": {
+      "6": {
+        "card": "WKHR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Trample"
+        ],
+        "flying": false,
+        "id": 6,
+        "owner": 0,
+        "power": 9,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 9
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [
+        "WKHR"
+      ],
+      [
+        "TIWR",
+        "GBAT"
+      ]
+    ],
+    "health": 29,
+    "history": [
+      {
+        "card": "WKHR",
+        "cost": 9,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "WKHR",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Trample"
+          ],
+          "flying": false,
+          "id": 5,
+          "owner": 0,
+          "power": 9,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 9
+        },
+        "kind": "summon",
+        "source_card": "WKHR"
+      },
+      {
+        "kind": "walking_horror_hit",
+        "target": 2
+      },
+      {
+        "amount": 3,
+        "card": "WKHR",
+        "kind": "trigger",
+        "target": 2
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "WKHR",
+        "target": 2,
+        "target_card": "TIWR"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "WKHR",
+        "target": 2,
+        "target_card": "TIWR"
+      },
+      {
+        "kind": "walking_horror_hit",
+        "target": 3
+      },
+      {
+        "amount": 3,
+        "card": "WKHR",
+        "kind": "trigger",
+        "target": 3
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "WKHR",
+        "target": 3,
+        "target_card": "TIWR"
+      },
+      {
+        "kind": "death",
+        "original_owner": 1,
+        "owner": 1,
+        "source_card": "WKHR",
+        "target": 3,
+        "target_card": "TIWR"
+      },
+      {
+        "kind": "walking_horror_hit",
+        "target": 4
+      },
+      {
+        "amount": 3,
+        "card": "WKHR",
+        "kind": "trigger",
+        "target": 4
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "WKHR",
+        "target": 4,
+        "target_card": "GBAT"
+      },
+      {
+        "card": "WTLK",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "card": "WTLK",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "WTLK",
+        "target": 5,
+        "target_card": "WKHR",
+        "toughness": 0
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "amount": 9,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "WKHR"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "WKHR"
+      },
+      {
+        "amount": 3,
+        "card": "WKHR",
+        "kind": "trigger",
+        "target": 4
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "WKHR",
+        "target": 4,
+        "target_card": "GBAT"
+      },
+      {
+        "kind": "death",
+        "original_owner": 1,
+        "owner": 1,
+        "source_card": "WKHR",
+        "target": 4,
+        "target_card": "GBAT"
+      },
+      {
+        "amount": 9,
+        "card": "WTLK",
+        "kind": "heal",
+        "source_card": "RIFT",
+        "target": 0
+      },
+      {
+        "kind": "wtlk_el1_gain_life_cue",
+        "side": 0
+      },
+      {
+        "creature": {
+          "card": "WKHR",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Trample"
+          ],
+          "flying": false,
+          "id": 6,
+          "owner": 0,
+          "power": 9,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 9
+        },
+        "kind": "summon",
+        "source_card": "RIFT"
+      }
+    ],
+    "linked": true,
+    "mana": 25,
+    "summon": true
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "6": {
+        "card": "WKHR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Trample"
+        ],
+        "flying": false,
+        "id": 6,
+        "owner": 0,
+        "power": 9,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 9
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [
+        "TIWR"
+      ],
+      [
+        "TIWR",
+        "GBAT"
+      ]
+    ],
+    "health": 29,
+    "history": [
+      {
+        "card": "WKHR",
+        "cost": 9,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "WKHR",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Trample"
+          ],
+          "flying": false,
+          "id": 5,
+          "owner": 0,
+          "power": 9,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 9
+        },
+        "kind": "summon",
+        "source_card": "WKHR"
+      },
+      {
+        "kind": "walking_horror_hit",
+        "target": 2
+      },
+      {
+        "amount": 3,
+        "card": "WKHR",
+        "kind": "trigger",
+        "target": 2
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "WKHR",
+        "target": 2,
+        "target_card": "TIWR"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "WKHR",
+        "target": 2,
+        "target_card": "TIWR"
+      },
+      {
+        "kind": "walking_horror_hit",
+        "target": 3
+      },
+      {
+        "amount": 3,
+        "card": "WKHR",
+        "kind": "trigger",
+        "target": 3
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "WKHR",
+        "target": 3,
+        "target_card": "TIWR"
+      },
+      {
+        "kind": "death",
+        "original_owner": 1,
+        "owner": 1,
+        "source_card": "WKHR",
+        "target": 3,
+        "target_card": "TIWR"
+      },
+      {
+        "kind": "walking_horror_hit",
+        "target": 4
+      },
+      {
+        "amount": 3,
+        "card": "WKHR",
+        "kind": "trigger",
+        "target": 4
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "WKHR",
+        "target": 4,
+        "target_card": "GBAT"
+      },
+      {
+        "card": "WTLK",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "card": "WTLK",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "WTLK",
+        "target": 5,
+        "target_card": "WKHR",
+        "toughness": 0
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "amount": 9,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "WKHR"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "WKHR"
+      },
+      {
+        "amount": 3,
+        "card": "WKHR",
+        "kind": "trigger",
+        "target": 4
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "WKHR",
+        "target": 4,
+        "target_card": "GBAT"
+      },
+      {
+        "kind": "death",
+        "original_owner": 1,
+        "owner": 1,
+        "source_card": "WKHR",
+        "target": 4,
+        "target_card": "GBAT"
+      },
+      {
+        "amount": 9,
+        "card": "WTLK",
+        "kind": "heal",
+        "source_card": "RIFT",
+        "target": 0
+      },
+      {
+        "kind": "wtlk_el2_gain_life_cue",
+        "side": 0
+      },
+      {
+        "creature": {
+          "card": "WKHR",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Trample"
+          ],
+          "flying": false,
+          "id": 6,
+          "owner": 0,
+          "power": 9,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 9
+        },
+        "kind": "summon",
+        "source_card": "RIFT"
+      }
+    ],
+    "linked": true,
+    "mana": 25,
+    "summon": true
+  }
+]

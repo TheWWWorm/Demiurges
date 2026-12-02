@@ -1,0 +1,1273 @@
+{
+  "schema": 2,
+  "owner": "native_model",
+  "baseline_commit": "a90d8d29d5f335fe6bb24d414e0ef6959689bf49",
+  "implementation_files": [
+    "game/native/el_duel_brain.c",
+    "game/src/duel/combat_brain.gd",
+    "tools/duel_rules_check.gd",
+    "tools/audit_native_check.gd",
+    "tools/audit_native_casting_check.gd",
+    "tools/audit_native_lifecycle_check.gd"
+  ],
+  "abi": {
+    "version": 13,
+    "header_fields": 1193,
+    "hero_instance_records": 96,
+    "hero_instance_fields": 12,
+    "unit_fields": 81,
+    "worn_fields": 14,
+    "instance_token_base": 32768,
+    "global_holder_stride": 65536,
+    "old_binary_behavior": "A mismatched protocol returns the five-zero unsupported result; adapter callers decline it and fall back. The focused test exercises rejection.",
+    "save_contract": "No native-specific persistent save format. The adapter consumes optional hero.fallen, creature.listener_order, creature insertion order, base pairs and temporary members/IDs from the live state. Legacy listener order falls back consistently to the live negative creature-ID ordering."
+  },
+  "issues": [
+    {
+      "id": "NM-001",
+      "status": "fixed",
+      "change": "Independent flag, shield and regeneration grants are retained per creature-enchantment instance; removing one copy recomputes remaining grants.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "_worn",
+        "note_ench",
+        "surviving_grants",
+        "restore_grants",
+        "unwear"
+      ],
+      "tests": [
+        "_copies"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-002",
+      "status": "fixed",
+      "change": "Hero aura instances remove only their own grant, preserving overlapping auras and creature effects. Kept-aura ordinals follow the removed copy.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "drop_charm_record",
+        "surviving_grants"
+      ],
+      "tests": [
+        "_copies",
+        "independent C overlapping grants checks"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-003",
+      "status": "fixed",
+      "change": "Every forest has a caster, ID, threshold, cost and value; removing a chosen instance recomputes the strongest remaining restriction. Cleanse charges for every copy.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "HeroEnch",
+        "dispel",
+        "EFF_CLEANSE"
+      ],
+      "tests": [
+        "_forests",
+        "independent C two-forest payment"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-004",
+      "status": "fixed",
+      "change": "EL1 Attraction reads surviving copies after the effect and excludes a newly cast Attraction itself; EL2 retains its earlier snapshot.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "cast_card TRLB postcast"
+      ],
+      "tests": [
+        "_attraction",
+        "targeted TRLB all-card replay"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-005",
+      "status": "fixed",
+      "change": "The complete native action list includes a legal Trade sacrificing and targeting the same creature.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "choice_moves"
+      ],
+      "tests": [
+        "_self_trade"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-006",
+      "status": "fixed",
+      "change": "Every dynamic/imported enchantment, hero-effect and token-capacity overflow marks the model incomplete; diagnostics name the missing capacity and proofs refuse exact success.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "note_ench",
+        "hero_record",
+        "read_state",
+        "combat_brain.ask"
+      ],
+      "tests": [
+        "_capacity",
+        "_abi_limits",
+        "independent C capacity checks"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-007",
+      "status": "fixed",
+      "change": "Base cost and X are paid as separate reactive events; effect-specific delayed payments are retained.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "cast_card",
+        "pay"
+      ],
+      "tests": [
+        "_payment",
+        "audit_native_casting_check payment matrix"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-008",
+      "status": "fixed",
+      "change": "Delusion updates preserve the swapped stat floor and permit a nonpositive toughness to kill the creature.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "shift_stats",
+        "unwear"
+      ],
+      "tests": [
+        "_swapped"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-009",
+      "status": "fixed",
+      "change": "Hero enchantments, creature enchantments, personal/hero temporary effects and parasite callbacks share registration serials; mutable end dispatch visits newly registered listeners once.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "end_callbacks",
+        "left_play",
+        "drop_temporary"
+      ],
+      "tests": [
+        "_tick",
+        "audit_native_lifecycle_check 89 strict native replays"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-010",
+      "status": "fixed",
+      "change": "Annihilation and Fury of Nature use the normal guarded destruction path; Lifeguard may save their target.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "EFF_ANNIHILATE",
+        "EFF_FURY",
+        "destroy_unit"
+      ],
+      "tests": [
+        "_guarded"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-011",
+      "status": "fixed",
+      "change": "Hero effects retain caster and actual originating card, so Sentinel, Eternal Enchantment, own-only removal and Pale abilities use the correct owner.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "HeroEnch",
+        "sentinel",
+        "eternal",
+        "strip_hero_own",
+        "pale_fits"
+      ],
+      "tests": [
+        "_caster",
+        "lifecycle ETEN/Sentinel",
+        "C own-caster removal"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-012",
+      "status": "fixed",
+      "change": "Each worn enchantment is measured separately and commands encode its stable instance ID. Full and heuristic action paths, Trade, Pale abilities and returned command decoding preserve exact identity.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "_worn",
+        "enchantment_name",
+        "enchantment_named",
+        "ENCH_TOKEN",
+        "every_ench",
+        "pale_moves",
+        "dispel_choices"
+      ],
+      "tests": [
+        "_unequal",
+        "independent C exact duplicate choice/hash/copy/ability reuse"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-013",
+      "status": "fixed",
+      "change": "Book room counts the uncharged cards currently held and decrements charged book uses only for book-backed casts. Discarding an uncharged card creates no phantom reservation.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "book_room",
+        "cast_card"
+      ],
+      "tests": [
+        "_book"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "NM-014",
+      "status": "fixed",
+      "change": "Adventure/custom-hand RDCL packs its splash amount and is offered and resolved as a normal legal hand action.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/native-model-findings.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "_card",
+        "_card_extras",
+        "spell_targets",
+        "cast_card"
+      ],
+      "tests": [
+        "_splash"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    },
+    {
+      "id": "DUEL-007",
+      "status": "fixed",
+      "change": "Stacked Self Repair is represented as independent regeneration grants rather than first-copy deltas.",
+      "rationale": "The accepted audit finding is a native representation/resolution error, with no deferred original/description conflict in this scope.",
+      "original_refs": [
+        "audit/README.md",
+        "audit/resolution/semantics.json"
+      ],
+      "implementation_refs": [
+        "_worn",
+        "note_ench",
+        "surviving_grants",
+        "unwear"
+      ],
+      "tests": [
+        "_copies",
+        "audit_native_lifecycle_check Hunger/Self Repair expiry controls"
+      ],
+      "evidence": [
+        "audit/resolution/evidence/native/checks.json",
+        "audit/resolution/evidence/native-review/results.json"
+      ]
+    }
+  ],
+  "coordinated_live_fixes": [
+    {
+      "group": "retained targets and reactive payments",
+      "ids": [
+        "DUEL-002",
+        "RED-WLIF-PAYMENT",
+        "RED-ANHL-SNAPSHOT",
+        "RED-DSIG-PAYMENT",
+        "GREEN-HEAL-ORDER",
+        "GREEN-SPLK-ORDER",
+        "GREEN-CAFG-SELF"
+      ],
+      "status": "fixed",
+      "change": "Accepted targets remain addressable as retained Unit records after removal; personal modifiers detach in listener order. Base/X, exile surcharge, health boost, heal and sacrifice/channel payments follow the accepted live ordering.",
+      "implementation_refs": [
+        "cast_card",
+        "use_ability",
+        "use_hero_ability",
+        "left_play"
+      ],
+      "tests": [
+        "tools/audit_native_casting_check.gd",
+        "tools/audit_native_lifecycle_check.gd"
+      ]
+    },
+    {
+      "group": "hero damage and fatal decisions",
+      "ids": [
+        "DUEL-003",
+        "DUEL-004",
+        "DUEL-010",
+        "DUEL-011",
+        "DUEL-012",
+        "DUEL-013",
+        "BLACK-TPLF-ENBR",
+        "BLACK-FATALISM-ENBR",
+        "GREEN-FTDS-ROLL"
+      ],
+      "status": "fixed",
+      "change": "Hero fatality is latched and packed independently from displayed HP. Damage returns actual life taken; raw backlash/disturbance bypass ordinary reactions. EL2 Lifeguard ends positive-hit callbacks. Barrier/Lifeguard act before Redirect and Feedback/Reflection; redirected hits return before local defensive masteries or Resonance. Resonance mirrors only actual HP loss before Revival, and positive-health fallen recipients take only inert displayed-HP subtraction. Forbidden regeneration is checked before mastery trials.",
+      "implementation_refs": [
+        "hurt_hero_by",
+        "hero_fallen",
+        "strike_unit",
+        "hurt_unit",
+        "finish_unit",
+        "end_turn",
+        "EFF_DRAIN_LIFE",
+        "EFF_PALE_REVIVAL"
+      ],
+      "tests": [
+        "tools/audit_native_check.gd::_hero_boundaries",
+        "tools/audit_native_casting_check.gd",
+        "audit/resolution/evidence/native-review/native_state_probe.c"
+      ],
+      "approval_extension_evidence": "audit/resolution/evidence/approved-native.json"
+    },
+    {
+      "group": "death and leave listeners",
+      "ids": [
+        "RED-DEATH-ORDER",
+        "LIFECYCLE-WKHR-ORDER",
+        "LIFECYCLE-WKHR-UNSUMMON",
+        "LIFECYCLE-AURA-REVIVAL",
+        "BLUE-003",
+        "BLUE-006",
+        "BLUE-008",
+        "GREEN-MOBE-AURA",
+        "BLACK-PARASITE-ORDER"
+      ],
+      "status": "fixed",
+      "change": "Registration-order callbacks include creature listeners, enchantments and temporary effects. Walking Horror reacts after detach/revival for every leave. Aura-specific checks precede the final settle. Hunger persists until expiry. Mother records future arrivals and existing membership. Eternal Enchantment runs before death detach. EL2 Water Link reads both base stats.",
+      "implementation_refs": [
+        "left_play",
+        "end_callbacks",
+        "personal_temporary",
+        "drop_temporary",
+        "summon",
+        "eternal"
+      ],
+      "tests": [
+        "tools/audit_native_lifecycle_check.gd"
+      ]
+    },
+    {
+      "group": "removal and control",
+      "ids": [
+        "DUEL-008",
+        "BLUE-004",
+        "BLUE-007",
+        "WHITE-CUTTER-RETURN",
+        "WHITE-WNBL-DISPEL"
+      ],
+      "status": "fixed",
+      "change": "EL2 Quick Fix detach kills directly; EL1 keeps guarded damage semantics. Movement appends recipient army order independently from command indexes. Cleanse snapshots instance IDs and batches generic lethal checks. Cutter ready return requires NSS. WNBL is a normal removable enchantment with unchanged controller-based expiry timing and caster-owned GBLP preservation under approved DUEL-005.",
+      "implementation_refs": [
+        "unwear",
+        "change_sides",
+        "ordered_units",
+        "EFF_CLEANSE",
+        "EFF_BLESS",
+        "_bare",
+        "_worn"
+      ],
+      "tests": [
+        "tools/audit_native_lifecycle_check.gd",
+        "tools/duel_rules_check.gd --parity"
+      ]
+    },
+    {
+      "group": "remaining effect and combat order mirrors",
+      "ids": [
+        "RED-BRGR-ORDER",
+        "RED-KBEL-PLANE",
+        "BLUE-002",
+        "BLUE-005",
+        "GREEN-TWST-SURVIVOR",
+        "BLACK-BRRL-RMBD",
+        "BLACK-DOOM-ORDER",
+        "BLACK-MDWP-BMWM-ORDER",
+        "WHITE-ASPECT-WARD-THORNS",
+        "WHITE-PALE-WARP-ORDER",
+        "DUEL-017"
+      ],
+      "status": "fixed",
+      "change": "Graves clear side by side; rally/rouse skip the Plane; Lesser Unsummon uses printed cost; Twister reads survivor power; Broken Reality has no Mana Burn mastery; destruction cleanup follows army order; Mindwipe trials follow each discard; every Aspect Ward pays separately; Pale Warp selects full toughness; automatic Plane exit precedes hero regeneration.",
+      "implementation_refs": [
+        "cast_card",
+        "use_ability",
+        "resolve",
+        "empty_hand_roll",
+        "shift_toll",
+        "end_turn",
+        "may_aim"
+      ],
+      "tests": [
+        "tools/audit_native_casting_check.gd",
+        "tools/audit_native_lifecycle_check.gd",
+        "tools/duel_rules_check.gd --parity"
+      ]
+    },
+    {
+      "group": "phase, artifact and Pale action contracts",
+      "ids": [
+        "DUEL-009",
+        "WHITE-ARTIFACT-RETURNS",
+        "WHITE-CRUEL-ETHER"
+      ],
+      "status": "fixed",
+      "change": "Card phase rules use the optional second-balance contract plus explicit defence-only rules. Returned artifacts reuse supported effect packing and retain originating card identity. Cruel Manifestation requires the Plane in both action generation and direct resolution.",
+      "implementation_refs": [
+        "_card",
+        "_card_extras",
+        "cast_card",
+        "pale_fits",
+        "pale_moves",
+        "lay_charm_from"
+      ],
+      "tests": [
+        "tools/audit_native_casting_check.gd",
+        "tools/duel_model_coverage.gd"
+      ]
+    },
+    {
+      "group": "already-correct native boundaries",
+      "ids": [
+        "DUEL-006",
+        "DUEL-014",
+        "BLACK-GUARD-RETREAT-ORDER"
+      ],
+      "status": "already_matched",
+      "change": "Trade already used dispel (Sentinel/Eternal apply), accepted cards are marked played before payment, and rejected guard-dependent recall restores the attacking flag without altering its rank/order.",
+      "implementation_refs": [
+        "EFF_TRADE",
+        "cast_card",
+        "apply_command case 1"
+      ],
+      "tests": [
+        "tools/audit_native_lifecycle_check.gd",
+        "tools/audit_native_casting_check.gd",
+        "source review"
+      ]
+    },
+    {
+      "group": "random creature discards",
+      "ids": [
+        "BLUE-001"
+      ],
+      "status": "explicit_uncertainty",
+      "change": "Native random-discard simulation remains approximate. CURS now invalidates deterministic future-draw forecasts and marks uncertain partial selection blind; the proof cannot silently treat its chosen card/forecast as exact. This preserves the existing model uncertainty boundary rather than inventing deterministic original RNG parity.",
+      "implementation_refs": [
+        "EFF_DISCARD_CREATURES",
+        "chance_blinds",
+        "draw_cards"
+      ],
+      "tests": [
+        "tools/duel_model_coverage.gd --names=CURS"
+      ]
+    },
+    {
+      "group": "scenario-script-only APIs",
+      "ids": [
+        "DUEL-016",
+        "DUEL-018",
+        "DUEL-019"
+      ],
+      "status": "not_simulated",
+      "change": "Native commands do not execute presented/plain scenario-script casts. Initial effects are packed from the live state. Turn/event script hooks and unsupported summon-shape side effects set named crowding/limit flags, leaving those continuations to the full live search.",
+      "implementation_refs": [
+        "combat_brain.ask crowding scripts/turns/event",
+        "_shapes"
+      ],
+      "tests": [
+        "source review of native command vocabulary and script fallback"
+      ]
+    }
+  ],
+  "limitations": [
+    "Finite source/interaction checks do not prove every possible card combination.",
+    "Native capacity limits remain bounded and explicit; overflow or IDs beyond the 15-bit instance range cannot produce exact proofs.",
+    "Draw/discard randomness and unseen cards retain the existing blind/unknown model boundary.",
+    "Unsupported aspect-sensitive aggregate stat restoration falls back through _plane_sensitive rather than claiming exact search.",
+    "Scenario script command callbacks remain outside the native command model, with the established crowding fallback."
+  ],
+  "approval_id": "2026-12-02-approved-duel-rules",
+  "pre_approval_metadata": {
+    "archive": "audit/resolution/history/2026-12-02-before-user-approval/native.json",
+    "validation": {
+      "focused": "307 checks, 0 failures",
+      "independent_casting": "421 checks, 0 failures",
+      "independent_lifecycle": "777 checks, 89 native replays, 0 failures",
+      "independent_representation": "PASS on final source 5c117aa6: 24 field copy/hash perturbations, import/identity/capacity checks, 12 FTDS no-roll controls, healed-positive fallen hero invariants, explicit until_turn_of and keeper temporary expiry. See audit/resolution/evidence/native-review/results.json.",
+      "broad_followup": "EL2 8 card/carried entries, 38 comparisons, 0 differences and 0 unlisted legal actions for CURS/TRLB/SPRG/RDDF/OCRP/MNVR",
+      "release_verification": "Root rebuilds and tests the final shipping Windows/Linux/macOS/Android artifacts separately. See root integration verification; this file does not claim runtime testing on non-Windows platforms.",
+      "final_temporary_guard": "Restrict turn-start used reset to hero ability kinds so explicit personal temporary expiry modes survive. Independently exercised through both start/end transitions in the retained C probe."
+    },
+    "build": {
+      "compiler": "Zig 0.15.2 complete ziglang pip package",
+      "compiler_path": "build/audit-fixes/worktrees/native/build/tools/zig/ziglang/zig.exe",
+      "working_directory": "build/audit-fixes/worktrees/native",
+      "development_command": "build/tools/zig/ziglang/zig.exe cc -target x86_64-windows-gnu -std=c11 -O0 -shared -o game/native/bin/el_duel_brain.windows.x86_64.dll game/native/el_duel_brain.c",
+      "warning_check": "O2 -Wall -Wextra compiles; remaining warnings are existing GDExtension procedure pointer casts.",
+      "final_source_sha256": "5c117aa62eb414bffd6e2e0f0d3b85af3369e24c8265c1f283f550485b0022bf",
+      "shipping_binary_owner": "Root integrates and crossbuilds all tracked duel-brain libraries, replacing the development DLL. No unrelated native library is modified."
+    },
+    "files_sha256": {
+      "game/native/el_duel_brain.c": "5c117aa62eb414bffd6e2e0f0d3b85af3369e24c8265c1f283f550485b0022bf",
+      "game/src/duel/combat_brain.gd": "5e2fcd51ea7076b60a71fdb3ec970aa249fa3b4716fec45cb3654cc19f95d0ca",
+      "tools/duel_rules_check.gd": "c7ce3f8e32a91313ee9f7653b249db23c54055563448d92d8e14f7feba652709",
+      "tools/audit_native_check.gd": "961d78a4cdcbd8f892455f9d4f585da98db58db4cc74cbcc1746e5de2cf484a7",
+      "tools/audit_native_casting_check.gd": "499f6f0af6d8096cf30c58835d51b09bf0afdf8c80c6d536672086e655e4d857",
+      "tools/audit_native_lifecycle_check.gd": "b7f0c64deb1eaabe14e0d67ad0af4e73c462b6f81c7ee4f9006eb35b278f3c74"
+    }
+  },
+  "scope_boundaries": [
+    {
+      "id": "DUEL-010",
+      "boundary": "Only second_battle positive strikes gain the Lifeguard callback stop; EL1 artifact behavior remains unchanged."
+    }
+  ],
+  "approved_rules": [
+    {
+      "id": "DUEL-001",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "Unsummon returns the creature card only; Quick Fix returns only under its destruction trigger.",
+      "native_policy": "Unsummon returns the creature card only; Quick Fix returns only under its destruction trigger.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_lifecycle_check.gd:quick_fix",
+        "tools/audit_native_lifecycle_check.gd:_quick",
+        "tools/audit_approved_retained_check.gd:_quick_death_return"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "QKFX UNSM"
+        },
+        {
+          "edition": "el1",
+          "case": "QKFX CLNP"
+        },
+        {
+          "edition": "el1",
+          "case": "approved QKFX destruction return"
+        },
+        {
+          "edition": "el2",
+          "case": "QKFX UNSM"
+        },
+        {
+          "edition": "el2",
+          "case": "QKFX CLNP"
+        },
+        {
+          "edition": "el2",
+          "case": "approved QKFX destruction return"
+        }
+      ]
+    },
+    {
+      "id": "DUEL-005",
+      "status": "fixed",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "Scroll of Blessing uses the enchantment caster's Prolonged Blessing mastery for preservation.",
+      "native_policy": "At WNBL's existing expiry opportunity, roll the stored enchantment caster's GBLP. A success keeps that same instance. Ordinary BLSS origin-based preservation remains the accepted existing rule.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-white.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "implementation_refs": [
+        "game/native/el_duel_brain.c:3655"
+      ],
+      "tests": [
+        "Twenty-four native/live lines cover both editions, friendly/enemy holder, no/caster/opponent mastery, and a blessing created inside the native line versus a prepacked instance.",
+        "Live specialist-level20 controls deterministically preserve only when the caster owns GBLP."
+      ]
+    },
+    {
+      "id": "DUEL-015",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "Spell Translocation may trigger after any successful legal spell cast, including defence.",
+      "native_policy": "Spell Translocation may trigger after any successful legal spell cast, including defence.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_casting_check.gd:common",
+        "tools/audit_approved_retained_check.gd:_defence_translocation"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved CEXC defence draws"
+        },
+        {
+          "edition": "el2",
+          "case": "approved CEXC defence draws"
+        }
+      ]
+    },
+    {
+      "id": "RED-ORSH-STASIS",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "Orc Ritual pays its stated ether-channel cost even under Stasis.",
+      "native_policy": "Orc Ritual pays its stated ether-channel cost even under Stasis.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_casting_check.gd:second",
+        "tools/audit_approved_retained_check.gd:_ritual_stasis_channel"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el2",
+          "case": "approved ORSH channel under STSI"
+        }
+      ]
+    },
+    {
+      "id": "GREEN-FTDS-CONTROL",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "EL1 Fatal Disease follows the current enemy controller relationship after control changes.",
+      "native_policy": "EL1 Fatal Disease follows the current enemy controller relationship after control changes.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_lifecycle_check.gd:fatal_disease_control",
+        "tools/audit_native_lifecycle_check.gd:_deferred_controls",
+        "tools/audit_approved_retained_check.gd:_disease_control_roundtrip"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "FTDS deferred control membership"
+        },
+        {
+          "edition": "el1",
+          "case": "approved FTDS control restoration"
+        }
+      ]
+    },
+    {
+      "id": "GREEN-PLANE-GUARD",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "An ordinary bright-magic hit ignored by Plane immunity leaves dormant Lifeguard intact.",
+      "native_policy": "An ordinary bright-magic hit ignored by Plane immunity leaves dormant Lifeguard intact.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_combat_check.gd:_retained_rules",
+        "tools/audit_approved_retained_check.gd:_plane_guard_wave"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el2",
+          "case": "approved Plane Lifeguard plane=false"
+        },
+        {
+          "edition": "el2",
+          "case": "approved Plane Lifeguard plane=true"
+        }
+      ]
+    },
+    {
+      "id": "BLACK-JRRG-GRAVE-ORDER",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "EL1 Juryrig returns the newest, last creature in the graveyard.",
+      "native_policy": "EL1 Juryrig returns the newest, last creature in the graveyard.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_casting_check.gd:common",
+        "tools/audit_approved_retained_check.gd:_newest_grave"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved JRRG newest grave"
+        },
+        {
+          "edition": "el2",
+          "case": "approved JRRG newest grave"
+        }
+      ]
+    },
+    {
+      "id": "BLACK-ENFL-RETREAT",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "An Enfeebled resting attacker cannot obtain a free recall-and-wake.",
+      "native_policy": "An Enfeebled resting attacker cannot obtain a free recall-and-wake.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_combat_check.gd:_retained_rules",
+        "tools/audit_approved_retained_check.gd:_paid_enfeeblement_wake"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved ENFL free recall rejection"
+        },
+        {
+          "edition": "el1",
+          "case": "approved ENFL paid wake then recall"
+        }
+      ],
+      "consistency_corrections": [
+        {
+          "id": "APPROVED-ENFL-NATIVE-RECALL",
+          "related_rule": "BLACK-ENFL-RETREAT",
+          "current_ref": "game/native/el_duel_brain.c:8013",
+          "before": "The complete move list omitted free recall of a resting Enfeebled attacker, but direct native replay accepted it.",
+          "after": "Command validation now uses the same can_declare legality before attack or recall. The free recall is rejected (played0); paying three ether to wake then recalling is accepted.",
+          "evidence": "audit/resolution/evidence/approved-retained.json"
+        }
+      ]
+    },
+    {
+      "id": "BLACK-FOREST-WITHDRAW",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "A declared attacker is withdrawn when its power falls to or below an active forest threshold.",
+      "native_policy": "A declared attacker is withdrawn when its power falls to or below an active forest threshold.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_combat_check.gd:_retained_rules",
+        "tools/audit_approved_retained_check.gd:_forest_lifecycle"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved continuous forest DNFR"
+        },
+        {
+          "edition": "el1",
+          "case": "approved continuous forest DRFR"
+        },
+        {
+          "edition": "el1",
+          "case": "approved continuous forest ANFR"
+        },
+        {
+          "edition": "el2",
+          "case": "approved continuous forest DNFR"
+        },
+        {
+          "edition": "el2",
+          "case": "approved continuous forest DRFR"
+        },
+        {
+          "edition": "el2",
+          "case": "approved continuous forest ANFR"
+        }
+      ]
+    },
+    {
+      "id": "WHITE-OST3-WARD-COST",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "Pale Redeemer size includes ordinary wards in the actual ether cost paid for the triggering sorcery.",
+      "native_policy": "Pale Redeemer size includes ordinary wards in the actual ether cost paid for the triggering sorcery.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_white_check.gd:_deferred_trap",
+        "tools/audit_native_casting_check.gd:_second"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el2",
+          "case": "OST3 total paid (no ward)",
+          "expected": "1/1 from Zap"
+        },
+        {
+          "edition": "el2",
+          "case": "OST3 total paid LSWR",
+          "expected": "3/3 from Zap plus Lesser Sorcery Ward"
+        },
+        {
+          "edition": "el2",
+          "case": "OST3 total paid GSWR",
+          "expected": "2/2 from Zap plus Greater Sorcery Ward"
+        },
+        {
+          "edition": "el2",
+          "case": "OST3 total paid includes X",
+          "expected": "printed Comet cost plus X=3"
+        },
+        {
+          "edition": "el2",
+          "case": "OST3 includes deferred DSIG surcharge",
+          "expected": "Disintegrate cost plus target card cost"
+        }
+      ]
+    },
+    {
+      "id": "WHITE-BEACON-CONTROL",
+      "status": "fixed",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "Beacon manifests matching creatures of its holder's race across both armies.",
+      "native_policy": "Snapshot ordered army0 then army1 once, then manifest matching-race Plane companions through their individual aspect checks. Control changes do not re-enumerate the list. Dead/bright receivers are skipped; a source killed by its ward toll or still in the Plane after settlement cannot start propagation.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-white.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "implementation_refs": [
+        "game/native/el_duel_brain.c:2554"
+      ],
+      "tests": [
+        "Both armies follow; a nested Beacon does not charge already-bright companions twice.",
+        "Each controller pays its own Aspect Wards; insufficient enemy ether blocks that companion only.",
+        "Bright and other-race creatures are unchanged.",
+        "A public OUD1 + WEAK + PRGD / Dissipate / OBLS / Fiendish sequence re-dissipates the source, leaves OUD2 in the Plane, and explicitly selects the existing full-live-search fallback for colored-stat awakening. Diagnostic mode4 parity is not claimed for this unsupported transition."
+      ]
+    },
+    {
+      "id": "BLUE-009",
+      "status": "retained",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "Purify and Lesser Disenchant use normal Pale dissipation after lethal buff removal.",
+      "native_policy": "Purify and Lesser Disenchant use normal Pale dissipation after lethal buff removal.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_lifecycle_check.gd:pale_dispel_control",
+        "tools/audit_native_lifecycle_check.gd:_deferred_controls"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el2",
+          "case": "Pale deferred CLNP"
+        },
+        {
+          "edition": "el2",
+          "case": "Pale deferred PRFY"
+        }
+      ]
+    },
+    {
+      "id": "DUEL-011",
+      "status": "fixed",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "Ethereal Resonance reacts only to damage actually suffered by its hero; Feedback or Reflection redirecting the hit leaves no local damage for Resonance to mirror.",
+      "native_policy": "Barriers/Lifeguard act first, then Redirect or any Feedback/Lunar Rod moves the hit away and returns before local defensive mastery or Resonance. After protection/backlash, cap and subtract actual HP loss, mirror only that loss, then evaluate Revival. Secondary/raw hits retain recursion suppression; healed-but-fallen recipients still lose displayed HP silently.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-combat.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "implementation_refs": [
+        "game/native/el_duel_brain.c:1907"
+      ],
+      "tests": [
+        "Overkill mirrors only remaining HP; EL1 duplicate Resonance mirrors per copy, while EL2 uses one doubled reflection.",
+        "FDBK, LNRD, both together, and recipient ETCH do not cause an extra local reflection.",
+        "Full/partial Energy Barrier and Lifeguard combinations precede Redirect and Feedback; a full barrier does not consume Lifeguard.",
+        "Physical attack controls bypass Energy Barrier but retain Lifeguard, Feedback and actual-damage reflection.",
+        "Six direct-C callback cases cover both editions and ETCH/FDBK/LNRD reaching positive-health fallen recipients without protection, reflection or revival."
+      ],
+      "consistency_corrections": [
+        {
+          "related_rule": "DUEL-011",
+          "before": "Native hero Barrier/Lifeguard previously followed Redirect/Feedback, unlike the live damage resolver.",
+          "after": "Protection now precedes those reactions, with explicit magic and physical-combat combination controls. This is native/live parity within the adopted rule, not a new independent rule choice."
+        }
+      ]
+    },
+    {
+      "id": "BLUE-006",
+      "status": "fixed",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "EL1 Water Link keeps the visible pre-death stat pair, independent of listener order; the accepted EL2 base-stat correction remains fixed.",
+      "native_policy": "EL1 Water Link keeps the visible pre-death stat pair, independent of listener order; the accepted EL2 base-stat correction remains fixed.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_lifecycle_check.gd:water_link",
+        "tools/audit_native_lifecycle_check.gd:_water"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "WTLK STAT mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK STAT mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK SHSK mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK SHSK mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK ENWO mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK ENWO mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK DRGS mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK DRGS mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK deferred EL1 reversed registration"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK STAT mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK STAT mastery=true"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK SHSK mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK SHSK mastery=true"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK ENWO mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK ENWO mastery=true"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK DRGS mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK DRGS mastery=true"
+        }
+      ]
+    },
+    {
+      "id": "GREEN-MOBE-AURA",
+      "status": "fixed",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "Mother Bee uses her current controller at death; existing recipients retain the grant through control changes, and a frenzy created during end-phase dispatch survives that dispatch. The accepted future-arrival support remains fixed.",
+      "native_policy": "Mother Bee uses her current controller at death; existing recipients retain the grant through control changes, and a frenzy created during end-phase dispatch survives that dispatch. The accepted future-arrival support remains fixed.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "tests": [
+        "tools/audit_lifecycle_check.gd:mother_bee",
+        "tools/audit_native_lifecycle_check.gd:_mother",
+        "tools/audit_approved_retained_check.gd:_mother_control_lifecycle"
+      ],
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "Mother future Bee packed=false"
+        },
+        {
+          "edition": "el1",
+          "case": "Mother future Bee packed=true"
+        },
+        {
+          "edition": "el1",
+          "case": "Mother same-end deferred expiry"
+        },
+        {
+          "edition": "el1",
+          "case": "approved Mother control and next-phase lifecycle"
+        },
+        {
+          "edition": "el2",
+          "case": "Mother future Bee packed=false"
+        },
+        {
+          "edition": "el2",
+          "case": "Mother future Bee packed=true"
+        },
+        {
+          "edition": "el2",
+          "case": "Mother same-end deferred expiry"
+        },
+        {
+          "edition": "el2",
+          "case": "approved Mother control and next-phase lifecycle"
+        }
+      ]
+    },
+    {
+      "id": "CAST-FLIC-TARGET-LOSS",
+      "status": "fixed",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "If payment removed Flicker's selected enchantment, keep the card and base payment spent, skip removal and its surcharge, and finish normal post-cast reactions.",
+      "native_policy": "Recheck the exact selected enchantment after base payment. If its holder or that instance disappeared, skip removal and its unpaid surcharge. Subtract the skipped surcharge from the amount used by actual-paid reactions such as OST3. Preserve the accepted card/base payment and run common post-cast hooks.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-casting.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "implementation_refs": [
+        "game/native/el_duel_brain.c:5321"
+      ],
+      "tests": [
+        "Payment-killed creature and surviving SHSK control in both editions.",
+        "EL2 hero LFGR consumed during base payment; a surviving second identical copy is not removed instead.",
+        "Ordinary Ward tax remains paid; Redeemer sizes from the actual payment without a skipped removal surcharge.",
+        "Two-cast fair CEXC continuation verifies the no-effect cast still reaches its post-cast trial."
+      ]
+    },
+    {
+      "id": "CAST-GIFT-TARGET-LOSS",
+      "status": "fixed",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "If payment removed Gift's creature, keep the card and base payment spent, skip transfer, and finish normal post-cast reactions.",
+      "native_policy": "A retained dead target cannot change controller or acquire Gift's permanent mark. The accepted card/base cost remains spent and common post-cast hooks run.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-casting.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "implementation_refs": [
+        "game/native/el_duel_brain.c:5257"
+      ],
+      "tests": [
+        "Payment-killed TIWR, SHSK survivor transfer, normal post-cast CEXC and eligible OST3 reactions."
+      ]
+    },
+    {
+      "id": "CAST-OCLV-TARGET-LOSS",
+      "status": "fixed",
+      "approval_id": "2026-12-02-approved-duel-rules",
+      "selected_rule": "If payment killed Outer Cleave's creature, keep the card and base payment spent, skip the return and any hand/grave duplication, and finish normal post-cast reactions.",
+      "native_policy": "Skip the effect for an already dead target, preventing a second hand/grave copy. Surviving non-Pale return and Pale destruction retain their established behavior; post-cast hooks still run.",
+      "authority": "audit/resolution/approval.json",
+      "evidence": [
+        "audit/resolution/evidence/approved-casting.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "historical_judgment": "The original semantic judgment is retained in semantics.json and the dated pre-approval archive.",
+      "implementation_refs": [
+        "game/native/el_duel_brain.c:5399"
+      ],
+      "tests": [
+        "Payment death without a hand copy, surviving ordinary return, surviving Pale control, CEXC and eligible OST3 completion."
+      ]
+    }
+  ],
+  "approval_validation": {
+    "approval_id": "2026-12-02-approved-duel-rules",
+    "status": "implemented_and_focused_verified",
+    "evidence": "audit/resolution/evidence/approved-native.json",
+    "candidate_source_sha256": "b01620c57c7ac8a74cab4d42e2cb4564e83f25e1db7e01010f47cd857adc572b",
+    "focused": {
+      "command": "Godot_v4.7.2-stable_win64_console.exe --headless --path game --script ../tools/audit_native_check.gd",
+      "checks": 576,
+      "failures": 0,
+      "script_errors": 0,
+      "log": "audit/resolution/evidence/approved-native.log",
+      "binary_sha256": "f0e854070e4f8eb004da1bfc4e267ead2a9f110f2e2f8de9cea8aa34648af546",
+      "source_sha256": "2454f1d54003122bfeca6695812d7c650836733b0f910b24464db77d85465265",
+      "release_relationship": "The final source differs only by correcting the Beacon comment from its army to both armies. Final shipping libraries are rebuilt separately; parent integration validation records their exact runtime checks."
+    },
+    "independent_casting": {
+      "checks": 562,
+      "failures": 0,
+      "evidence": "audit/resolution/evidence/approved-casting.json"
+    },
+    "independent_retained": {
+      "checks": 484,
+      "native_cases": 50,
+      "failures": 0,
+      "evidence": "audit/resolution/evidence/approved-retained.json"
+    },
+    "direct_callbacks": {
+      "cases": 6,
+      "failures": 0,
+      "source": "audit/resolution/evidence/approved-native-probe.c",
+      "log": "audit/resolution/evidence/approved-native-probe.log",
+      "source_sha256": "b01620c57c7ac8a74cab4d42e2cb4564e83f25e1db7e01010f47cd857adc572b"
+    },
+    "shipping_builds": "audit/resolution/evidence/approved-native-builds.json",
+    "integration": "Fresh release integration passed for this approval ID; see audit/resolution/validation.json for the final installed hashes and combined runtime checks. Owner candidate results remain separately labeled in the retained evidence."
+  },
+  "limits_for_approved_rules": [
+    "The existing colored-enchantment/aspect aggregation boundary is unchanged: normal native choice/proof paths decline these positions via _plane_sensitive so full live-state search handles them. Diagnostic mode4 deliberately bypasses this gate and must not be cited as exact transition parity there.",
+    "Native mastery evaluation uses its existing expected-value/proof-branch abstraction, not literal live LCG-state replay. This change preserves the approved call placement.",
+    "Only Windows runtime execution is claimed here. The other shipping targets are cross-built and their binary architecture/alignment verified; no Linux/macOS/Android device runtime was used.",
+    "Historical audit evidence and the previous build manifest were preserved. No commits, pull requests, save migration or unrelated rendering edits were made by this worker."
+  ]
+}

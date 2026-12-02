@@ -1,0 +1,7 @@
+{
+  "cases": 16,
+  "before_mismatches": 11,
+  "after_mismatches": 0,
+  "all_commands_accepted": true,
+  "original_runtime": "Supplied inspection EL1 and EL2 1.01 executables; final 1.03 source context is in the existing DUEL002/lifecycle audit."
+}

@@ -1,0 +1,48 @@
+{
+  "incident": "Authored puzzle comparison harness persisted completion and mastery during intended read-only checks.",
+  "runs": [
+    {
+      "edition": "el1",
+      "started_local": "2026-12-02T14:18:14+01:00",
+      "finished_local": "2026-12-02T14:18:33+01:00"
+    },
+    {
+      "edition": "el2",
+      "started_local": "2026-12-02T14:19:07+01:00",
+      "finished_local": "2026-12-02T14:19:27+01:00"
+    }
+  ],
+  "affected_files": [
+    {
+      "path": "C:\\Users\\570SLI\\AppData\\Roaming\\Godot\\app_userdata\\Etherlords Duel\\puzzles.json",
+      "length": 8336,
+      "created": "2026-11-16T09:06:11.0453857+01:00",
+      "modified": "2026-12-02T14:19:27.2263912+01:00",
+      "sha256": "EF78DD489E3996B88699145D803FE039909786FBAA7D6505ABD931F5BB3DFC91"
+    },
+    {
+      "path": "C:\\Users\\570SLI\\AppData\\Roaming\\Godot\\app_userdata\\Etherlords Duel\\puzzle_mastery.json",
+      "length": 8002,
+      "created": "2026-11-16T09:06:11.0453857+01:00",
+      "modified": "2026-12-02T14:19:27.2333854+01:00",
+      "sha256": "87A95871C729F6FD69523ED2F590F2F05259A9FAE4E45CFC29A237E8A5576688"
+    }
+  ],
+  "preserved_copy": "build/audit-fixes/results/puzzle-progress-after/ (ignored local directory; no progress contents committed)",
+  "effect": "Run.begin enabled progress recording and _puzzles did not disable ELPuzzles.remember. Successful watches added or improved completion and hint/mastery values. Existing unrelated keys are preserved by mark; exact changed keys/old values are unknown without a pre-run snapshot.",
+  "recovery": "No pre-run snapshot or adjacent backups found. SafeFile atomically replaces files without backups. Older isolated QA profiles are not proven copies of the user state, so no recovery or rollback was attempted. Preserve current files; restore only from a separately verified pre-run backup or user-provided correction.",
+  "fix": "ELPuzzles.remember=false at _puzzles entry in integration and native tools/duel_rules_check.gd. Subsequent runs verify unchanged source hashes.",
+  "subsequent_validation": {
+    "after": "All nonpersistent baseline reruns and proposed reference/refutation/parity checks completed; hashes remain unchanged.",
+    "hash_checks": [
+      {
+        "path": "C:\\Users\\570SLI\\AppData\\Roaming\\Godot\\app_userdata\\Etherlords Duel\\puzzles.json",
+        "unchanged": true
+      },
+      {
+        "path": "C:\\Users\\570SLI\\AppData\\Roaming\\Godot\\app_userdata\\Etherlords Duel\\puzzle_mastery.json",
+        "unchanged": true
+      }
+    ]
+  }
+}

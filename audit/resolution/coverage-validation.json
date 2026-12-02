@@ -1,0 +1,14 @@
+{
+  "expected": 78,
+  "recorded": 78,
+  "statuses": {
+    "fixed": 68,
+    "retained": 10
+  },
+  "additional_followups": {
+    "fixed": 3
+  },
+  "approval_id": "2026-12-02-approved-duel-rules",
+  "integration": "passed",
+  "errors": []
+}

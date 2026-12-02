@@ -1,0 +1,192 @@
+[
+  {
+    "accepted": true,
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "grave": [],
+    "health": 20,
+    "history": [
+      {
+        "amount": 7,
+        "card": "MNTH",
+        "kind": "trigger",
+        "target": 0
+      },
+      {
+        "amount": 7,
+        "creatures": [
+          2
+        ],
+        "kind": "redirect",
+        "source_card": "MNTH",
+        "target": 0
+      },
+      {
+        "amount": 7,
+        "kind": "damage",
+        "source_card": "MNTH",
+        "target": 2,
+        "target_card": "WLIF"
+      },
+      {
+        "card": "REDR",
+        "figures": [
+          2
+        ],
+        "kind": "camera_cue",
+        "shot": "sorcery",
+        "side": 0
+      },
+      {
+        "card": "MNTH",
+        "figures": [],
+        "kind": "camera_cue",
+        "shot": "sorcery",
+        "side": 0
+      },
+      {
+        "card": "DSIG",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 2
+      },
+      {
+        "kind": "exile",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "DSIG",
+        "target": 2,
+        "target_card": "WLIF"
+      }
+    ],
+    "mana": 23
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el2",
+    "grave": [],
+    "health": 20,
+    "history": [
+      {
+        "amount": 7,
+        "card": "MNTH",
+        "kind": "trigger",
+        "target": 0
+      },
+      {
+        "amount": 7,
+        "creatures": [
+          2
+        ],
+        "kind": "redirect",
+        "source_card": "MNTH",
+        "target": 0
+      },
+      {
+        "amount": 7,
+        "kind": "damage",
+        "source_card": "MNTH",
+        "target": 2,
+        "target_card": "WLIF"
+      },
+      {
+        "card": "REDR",
+        "figures": [
+          2
+        ],
+        "kind": "camera_cue",
+        "shot": "sorcery",
+        "side": 0
+      },
+      {
+        "card": "MNTH",
+        "figures": [],
+        "kind": "camera_cue",
+        "shot": "sorcery",
+        "side": 0
+      },
+      {
+        "card": "DSIG",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 2
+      },
+      {
+        "kind": "exile",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "DSIG",
+        "target": 2,
+        "target_card": "WLIF"
+      }
+    ],
+    "mana": 23
+  }
+]

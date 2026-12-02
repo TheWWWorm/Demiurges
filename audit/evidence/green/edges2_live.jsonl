@@ -1,0 +1,4 @@
+{"accepted":true,"case":"SPLK_ORDER","channels":4,"ed":"el1","error":"","health":3,"key":"spirit_lock:1","mana":29}
+{"accepted":true,"alive":false,"case":"FTDS_CONTROL","ed":"el1","mana":[29,25],"origin":0,"owner":1}
+{"accepted":true,"alive":true,"case":"FTDS_CONTROL","ed":"el1","mana":[23,30],"origin":1,"owner":0}
+{"accepted":true,"case":"SPLK_ORDER","channels":5,"ed":"el2","error":"","health":3,"key":"spirit_lock:1","mana":28}

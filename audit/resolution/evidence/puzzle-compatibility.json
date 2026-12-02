@@ -1,0 +1,105 @@
+{
+  "scope": "Authored reference/refutation regression safety only. No new puzzles. Proposal data remains in isolated white worktree pending parent review.",
+  "harness_fixes": [
+    "Disable ELPuzzles.remember at _puzzles entry before starting any Run.",
+    "Keep artifact:N identity exact in _same_command; distinct artifacts are not interchangeable copies of a hero ability."
+  ],
+  "baseline": {
+    "el1": {
+      "references": 87,
+      "solved": 86,
+      "parity_flags_after_harness_fix": 4
+    },
+    "el2": {
+      "references": 86,
+      "solved": 85,
+      "parity_flags_after_harness_fix": 1
+    }
+  },
+  "repairs": [
+    {
+      "id": "el1_tactical_v2_unwritten_outlet",
+      "required_by": "BLUE-002",
+      "cause": "Old reference cast LSUS on printed-cost9/8 Lamias discounted to3/2. Accepted source rule uses printed cost, so both commands are illegal.",
+      "source": "EL1 LesserUnsummon::Cast00613050; finalEL2 006d6ca0 reads printed cost+0x28 and compares against3.",
+      "proposal": "Same clear/protect objective, units and2mana; two unrestricted UNSM copies plus one LSUS decoy teach printed cost versus casting discounts. English/Russian text and hints corrected; legal refutation returns a protected ally.",
+      "verified": "Reference solves; refutation fails protected objective."
+    },
+    {
+      "id": "el2_tactical_v2_delayed_verdicts",
+      "required_by": "WHITE-PALE-WARP-ORDER",
+      "cause": "Old reference made wounded enemies lowest by remaining health. Correct full-toughness comparison instead selects a protected helper, so the reference fails even though live/native agree.",
+      "source": "Final00721380, comparison00721d88 uses full current toughness.",
+      "proposal": "Same units,13-health payoff, two-Warp clock and protected helpers. Preattached Weakness creates actual low toughness; remove wound/FTDS/Zap dependence. Shell Skin raises friendly toughness, Locks prevent enemy dissipation, Malison removes counterplay. Opposing dispel now explicitly removes Weakness. English/Russian text/hints updated.",
+      "verified": "Reference solves with protection intact; all4 refutation prefixes legal and unsolved."
+    },
+    {
+      "id": "el1_tactical_v2_battlecraft_lethal_raise_the_floor",
+      "cause": "Saved AVSC1/2 omitted opposing AVEL cross-army aura.",
+      "proposal": "Correct saved AVSC to2/3. No reference or text change.",
+      "verified": "Reference and refutations remain compatible."
+    },
+    {
+      "id": "el1_tactical_v2_battlecraft_lethal_crossed_sights",
+      "cause": "Saved twoGRFG3/9 omitted their mutual+1/+1 auras; savedAVSC1/2 omitted AVEL aura.",
+      "proposal": "Correct GRFG to5/11 and AVSC to2/3; explain that killing AVEL makes the wounded Scout lose its aura and die. Reference commands unchanged.",
+      "verified": "Reference solves through aura-loss death; refutation remains compatible."
+    }
+  ],
+  "proposal_validation": {
+    "el1": {
+      "references": 87,
+      "references_solved": 87,
+      "refutation_prefixes": 185,
+      "refused_commands": 0,
+      "refutations_already_solved": 0,
+      "saved_stat_mismatches": 0,
+      "result": "build/audit-fixes/results/puzzle-proposal-live-el1.json"
+    },
+    "el2": {
+      "references": 86,
+      "references_solved": 86,
+      "refutation_prefixes": 165,
+      "refused_commands": 0,
+      "refutations_already_solved": 0,
+      "saved_stat_mismatches": 0,
+      "result": "build/audit-fixes/results/puzzle-proposal-live-el2.json"
+    },
+    "native": {
+      "el1_compared_commands": 1132,
+      "el1_state_diffs": 0,
+      "el2_compared_commands": 1024,
+      "el2_state_diffs": 0,
+      "el2_plain_list_omissions": 1
+    },
+    "unchanged_puzzle_entries": 169,
+    "progress_hashes_unchanged": true
+  },
+  "remaining_harness_flag": {
+    "id": "el2_tactical_v2_battlecraft_after_the_storm",
+    "command": "solution step13 ICST",
+    "classification": "Redundant reference command omitted by ordinary native heuristic, not state disagreement or broken objective.",
+    "evidence": "Only opposing HOPR is already resting. Proof move list contains ICST; live command is accepted and reference solves. Puzzle data and expected engine lists were not changed."
+  },
+  "patch": "build/audit-fixes/puzzle-repairs.patch",
+  "proposal_paths": [
+    "build/audit-fixes/worktrees/white/game/puzzles/el1.json",
+    "build/audit-fixes/worktrees/white/game/puzzles/el2.json"
+  ],
+  "logs": [
+    "build/audit-fixes/results/puzzle-el1-nonpersistent.log",
+    "build/audit-fixes/results/puzzle-el2-nonpersistent.log",
+    "build/audit-fixes/results/puzzle-proposal-parity-el1.log",
+    "build/audit-fixes/results/puzzle-proposal-parity-el2.log"
+  ],
+  "progress_incident": "audit/resolution/evidence/puzzle-progress-side-effect.json",
+  "integration": {
+    "status": "installed_and_verified",
+    "main_references_solved": 173,
+    "main_refutation_prefixes": 350,
+    "main_saved_stat_mismatches": 0,
+    "test": "tools/audit_puzzle_check.gd",
+    "validation": "audit/resolution/validation.json",
+    "note": "Parent tightened the Crossed Sights explanation to follow its actual sting-both-then-Zap command order."
+  }
+}

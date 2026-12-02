@@ -1,0 +1,110 @@
+{
+  "finding": "BLACK-MDWP-BMWM-ORDER",
+  "edition": "el2",
+  "evidence_type": "Final 1.03 source-derived LCG trace plus current live execution; not final-binary execution",
+  "original_refs": [
+    "EL2 1.03 006b5d30:35-45",
+    "EL2 1.03 00755f30:78-99",
+    "EL2 1.03 00756330"
+  ],
+  "current_refs": [
+    "game/src/duel/state.gd:1468"
+  ],
+  "seed": 212,
+  "chance": 0.209999993443489,
+  "expected": {
+    "health": 14,
+    "caster_hand": [
+      "STRG",
+      "PSBR"
+    ],
+    "rng": 5837627,
+    "trace": [
+      {
+        "event": "BMWM",
+        "state": 47901767,
+        "random15": 730,
+        "success": true
+      },
+      {
+        "event": "WEAK retort",
+        "state": 3811423726,
+        "random15": 25389,
+        "discarded": "MGHT"
+      },
+      {
+        "event": "WEAK retort",
+        "state": 2629481721,
+        "random15": 7354,
+        "discarded": "SHSK"
+      },
+      {
+        "event": "WEAK retort",
+        "state": 3774063576,
+        "random15": 24819,
+        "discarded": "ZAPP"
+      },
+      {
+        "event": "BMWM",
+        "state": 5837627,
+        "random15": 89,
+        "success": true
+      }
+    ]
+  },
+  "implemented": {
+    "health": 17,
+    "caster_hand": [
+      "STRG",
+      "MGHT"
+    ],
+    "rng": 5837627,
+    "trace": [
+      {
+        "event": "WEAK retort",
+        "state": 47901767,
+        "random15": 730,
+        "discarded": "ZAPP"
+      },
+      {
+        "event": "WEAK retort",
+        "state": 3811423726,
+        "random15": 25389,
+        "discarded": "SHSK"
+      },
+      {
+        "event": "WEAK retort",
+        "state": 2629481721,
+        "random15": 7354,
+        "discarded": "PSBR"
+      },
+      {
+        "event": "BMWM",
+        "state": 3774063576,
+        "random15": 24819,
+        "success": false
+      },
+      {
+        "event": "BMWM",
+        "state": 5837627,
+        "random15": 89,
+        "success": true
+      }
+    ]
+  },
+  "live": {
+    "accepted": true,
+    "case": "BMWM trial interleaved with WEAK discard retort",
+    "edition": "el2",
+    "level": 1,
+    "live_caster_hand": [
+      "STRG",
+      "MGHT"
+    ],
+    "live_health": 17,
+    "live_rng": 5837627,
+    "seed": 212,
+    "threshold": 0.209999993443489
+  },
+  "native_scope": "Native intentionally abstracts random discards and specialization RNG; do not claim this exact seeded live ordering from its expected-value result."
+}

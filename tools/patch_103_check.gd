@@ -336,7 +336,7 @@ func _fix_checks() -> void:
 	var arrival: Dictionary = d.creatures[d.next_id - 1]
 	d._summon(0, "KBGD")
 	check(arrival.get("plane", false) and not arrival.resting and d.creatures[d.next_id - 1].resting, "hostile ambience skips pale aspect arrivals")
-	# Sacrificing men come back from a change of command ready.
+	# The 1.03 fix is visual: returned Cutters still have summoning sickness.
 	d = _duel()
 	var razor := _summon(d, 1, "RZMN")
 	d.cast_free(0, "CHCM", [razor], false)
@@ -344,7 +344,7 @@ func _fix_checks() -> void:
 	for e: Dictionary in d.creatures[razor].enchantments:
 		if e.card == "CHCM": chcm = int(e.id)
 	d._remove_enchantment(razor, chcm)
-	check(d.creatures[razor].owner == 1 and not d.creatures[razor].sick, "a razor man returns without summoning sickness")
+	check(d.creatures.has(razor) and d.creatures[razor].owner == 1 and d.creatures[razor].sick and not d.creatures[razor].resting, "a razor man returns awake with summoning sickness")
 
 ## 1.03 swapped the copy prices: the Spellweaver pays 1+X, the Spellshifter 2+X.
 func _pale_copy_checks() -> void:

@@ -1,0 +1,795 @@
+{
+	"differences": 28,
+	"el2_reference": "final 1.03",
+	"observations": [
+		{
+			"actual": {
+				"accepted": true,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 0
+			},
+			"case": "ATMF + REDR",
+			"edition": "el1",
+			"expected": {
+				"accepted": true,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 1
+			},
+			"finding": "DUEL-011",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 0
+			},
+			"case": "ATMF + ETCH",
+			"edition": "el1",
+			"expected": {
+				"accepted": true,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"finding": "DUEL-011",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 0
+			},
+			"case": "ATMF + FDBK",
+			"edition": "el1",
+			"expected": {
+				"accepted": true,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"finding": "DUEL-011",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					19
+				],
+				"tick_damage": 1
+			},
+			"case": "WRBD against none",
+			"edition": "el1",
+			"expected": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					19
+				],
+				"tick_damage": 1
+			},
+			"finding": "DUEL-012",
+			"matches": true
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					18
+				],
+				"tick_damage": 1
+			},
+			"case": "WRBD against PALN",
+			"edition": "el1",
+			"expected": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					19
+				],
+				"tick_damage": 1
+			},
+			"finding": "DUEL-012",
+			"matches": false
+		},
+		{
+			"actual": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"case": "ether disturbance against none",
+			"edition": "el1",
+			"expected": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"finding": "DUEL-012",
+			"matches": true
+		},
+		{
+			"actual": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 1
+			},
+			"case": "ether disturbance against REDR",
+			"edition": "el1",
+			"expected": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"finding": "DUEL-012",
+			"matches": false
+		},
+		{
+			"actual": {
+				"attacker_health": 25,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"case": "RBTD against 1 health",
+			"edition": "el1",
+			"expected": {
+				"attacker_health": 21,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"finding": "DUEL-013",
+			"matches": false
+		},
+		{
+			"actual": {
+				"attacker_health": 26,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"case": "BFGL against 1 health",
+			"edition": "el1",
+			"expected": {
+				"attacker_health": 21,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"finding": "DUEL-013",
+			"matches": false
+		},
+		{
+			"actual": {
+				"attacker_health": 23,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"case": "GTRL against 1 health",
+			"edition": "el1",
+			"expected": {
+				"attacker_health": 21,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"finding": "DUEL-013",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"hand": [
+					"STRT"
+				]
+			},
+			"case": "CEXC Fog in attack",
+			"edition": "el1",
+			"expected": {
+				"accepted": true,
+				"hand": [
+					"STRT"
+				]
+			},
+			"finding": "DUEL-015",
+			"matches": true
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"hand": [
+					"STRT"
+				]
+			},
+			"case": "CEXC Fog in defence",
+			"edition": "el1",
+			"expected": {
+				"accepted": true,
+				"hand": []
+			},
+			"finding": "DUEL-015",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 0
+			},
+			"case": "ATMF + REDR",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 1
+			},
+			"finding": "DUEL-011",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 0
+			},
+			"case": "ATMF + ETCH",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"health": [
+					20,
+					18
+				],
+				"tick_damage": 0
+			},
+			"finding": "DUEL-011",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					19
+				],
+				"tick_damage": 1
+			},
+			"case": "WRBD against none",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					19
+				],
+				"tick_damage": 1
+			},
+			"finding": "DUEL-012",
+			"matches": true
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					18
+				],
+				"tick_damage": 1
+			},
+			"case": "WRBD against PALN",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					19
+				],
+				"tick_damage": 1
+			},
+			"finding": "DUEL-012",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					20
+				],
+				"tick_damage": 1
+			},
+			"case": "WRBD against ENBR",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					19
+				],
+				"tick_damage": 1
+			},
+			"finding": "DUEL-012",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"guard_retained": false,
+				"health": [
+					19,
+					20
+				],
+				"tick_damage": 1
+			},
+			"case": "WRBD against LFGR",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"guard_retained": true,
+				"health": [
+					19,
+					19
+				],
+				"tick_damage": 1
+			},
+			"finding": "DUEL-012",
+			"matches": false
+		},
+		{
+			"actual": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"case": "ether disturbance against none",
+			"edition": "el2",
+			"expected": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"finding": "DUEL-012",
+			"matches": true
+		},
+		{
+			"actual": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 1
+			},
+			"case": "ether disturbance against REDR",
+			"edition": "el2",
+			"expected": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"finding": "DUEL-012",
+			"matches": false
+		},
+		{
+			"actual": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 0
+			},
+			"case": "ether disturbance against ENBR",
+			"edition": "el2",
+			"expected": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"finding": "DUEL-012",
+			"matches": false
+		},
+		{
+			"actual": {
+				"ended": true,
+				"guard_retained": false,
+				"health": [
+					20,
+					20
+				],
+				"tick_damage": 0
+			},
+			"case": "ether disturbance against LFGR",
+			"edition": "el2",
+			"expected": {
+				"ended": true,
+				"guard_retained": true,
+				"health": [
+					20,
+					19
+				],
+				"tick_damage": 0
+			},
+			"finding": "DUEL-012",
+			"matches": false
+		},
+		{
+			"actual": {
+				"attacker_health": 25,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"case": "RBTD against 1 health",
+			"edition": "el2",
+			"expected": {
+				"attacker_health": 21,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"finding": "DUEL-013",
+			"matches": false
+		},
+		{
+			"actual": {
+				"attacker_health": 26,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"case": "BFGL against 1 health",
+			"edition": "el2",
+			"expected": {
+				"attacker_health": 21,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"finding": "DUEL-013",
+			"matches": false
+		},
+		{
+			"actual": {
+				"attacker_health": 23,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"case": "GTRL against 1 health",
+			"edition": "el2",
+			"expected": {
+				"attacker_health": 21,
+				"commands": [
+					true,
+					true,
+					true
+				]
+			},
+			"finding": "DUEL-013",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"foe_health": 19,
+				"hand": [
+					"ZAPP"
+				]
+			},
+			"case": "Zap at hand index 1",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"foe_health": 19,
+				"hand": []
+			},
+			"finding": "DUEL-014",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"foe_health": 19,
+				"hand": []
+			},
+			"case": "Zap at hand index 0",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"foe_health": 19,
+				"hand": []
+			},
+			"finding": "DUEL-014",
+			"matches": true
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"hand": [
+					"STRT"
+				]
+			},
+			"case": "CEXC Fog in attack",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"hand": [
+					"STRT"
+				]
+			},
+			"finding": "DUEL-015",
+			"matches": true
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"hand": [
+					"STRT"
+				]
+			},
+			"case": "CEXC Fog in defence",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"hand": []
+			},
+			"finding": "DUEL-015",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"ether": 5
+			},
+			"case": "scripted presented Zap with none",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"ether": 5
+			},
+			"finding": "DUEL-016",
+			"matches": true
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"ether": 5
+			},
+			"case": "scripted presented Zap with LSWR",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"ether": 3
+			},
+			"finding": "DUEL-016",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"ether": 5
+			},
+			"case": "scripted presented Zap with STSI",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"ether": 4
+			},
+			"finding": "DUEL-016",
+			"matches": false
+		},
+		{
+			"actual": {
+				"commands": [
+					true,
+					true,
+					true,
+					true
+				],
+				"health": 19,
+				"plane": false
+			},
+			"case": "Aspect Ward return before Regeneration",
+			"edition": "el2",
+			"expected": {
+				"commands": [
+					true,
+					true,
+					true,
+					true
+				],
+				"health": 20,
+				"plane": false
+			},
+			"finding": "DUEL-017",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"hand": []
+			},
+			"case": "plain ExCastSpell with CEXC",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"hand": [
+					"STRT"
+				]
+			},
+			"finding": "DUEL-018",
+			"matches": false
+		},
+		{
+			"actual": {
+				"accepted": true,
+				"enchantments": 1
+			},
+			"case": "plain Pain Link on BRMC",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"enchantments": 1
+			},
+			"finding": "DUEL-019",
+			"matches": true
+		},
+		{
+			"actual": {
+				"accepted": false,
+				"enchantments": 0
+			},
+			"case": "plain Pain Link on BRMZ",
+			"edition": "el2",
+			"expected": {
+				"accepted": true,
+				"enchantments": 1
+			},
+			"finding": "DUEL-019",
+			"matches": false
+		},
+		{
+			"actual": {
+				"ended": true,
+				"health": [
+					0,
+					1
+				],
+				"winner": 1
+			},
+			"case": "1 Mana Burns with final 1.03 resonance",
+			"edition": "el2",
+			"expected": {
+				"ended": true,
+				"health": [
+					0,
+					1
+				],
+				"winner": 1
+			},
+			"finding": "DUEL-003",
+			"matches": true
+		},
+		{
+			"actual": {
+				"ended": true,
+				"health": [
+					0,
+					0
+				],
+				"winner": -1
+			},
+			"case": "2 Mana Burns with final 1.03 resonance",
+			"edition": "el2",
+			"expected": {
+				"ended": true,
+				"health": [
+					0,
+					1
+				],
+				"winner": 1
+			},
+			"finding": "DUEL-003",
+			"matches": false
+		}
+	],
+	"setup_errors": 0
+}

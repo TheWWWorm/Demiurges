@@ -1,0 +1,143 @@
+{
+  "accepted": true,
+  "creatures": {},
+  "health": [
+    13,
+    18
+  ],
+  "history": [
+    {
+      "amount": 5,
+      "card": "MNTH",
+      "kind": "trigger",
+      "target": 0
+    },
+    {
+      "amount": 5,
+      "creatures": [
+        5
+      ],
+      "kind": "redirect",
+      "source_card": "MNTH",
+      "target": 0
+    },
+    {
+      "amount": 5,
+      "kind": "damage",
+      "source_card": "MNTH",
+      "target": 5,
+      "target_card": "WLIF"
+    },
+    {
+      "kind": "death",
+      "original_owner": 0,
+      "owner": 0,
+      "source_card": "MNTH",
+      "target": 5,
+      "target_card": "WLIF"
+    },
+    {
+      "card": "REDR",
+      "figures": [],
+      "kind": "camera_cue",
+      "shot": "sorcery",
+      "side": 0
+    },
+    {
+      "card": "MNTH",
+      "figures": [],
+      "kind": "camera_cue",
+      "shot": "sorcery",
+      "side": 0
+    },
+    {
+      "card": "ANHL",
+      "cost": 1,
+      "kind": "cast",
+      "power": 0,
+      "side": 0,
+      "target": -1
+    },
+    {
+      "kind": "annihilation_creature_cue",
+      "target": 2
+    },
+    {
+      "amount": 2,
+      "kind": "damage",
+      "source_card": "ANHL",
+      "target": 2,
+      "target_card": "TIWR"
+    },
+    {
+      "kind": "death",
+      "original_owner": 0,
+      "owner": 0,
+      "source_card": "ANHL",
+      "target": 2,
+      "target_card": "TIWR"
+    },
+    {
+      "kind": "annihilation_hero_cue",
+      "target": 1
+    },
+    {
+      "amount": 2,
+      "kind": "damage",
+      "source_card": "ANHL",
+      "target": 1
+    },
+    {
+      "kind": "annihilation_creature_cue",
+      "target": 3
+    },
+    {
+      "amount": 2,
+      "kind": "damage",
+      "source_card": "ANHL",
+      "target": 3,
+      "target_card": "TIWR"
+    },
+    {
+      "kind": "death",
+      "original_owner": 1,
+      "owner": 1,
+      "source_card": "ANHL",
+      "target": 3,
+      "target_card": "TIWR"
+    },
+    {
+      "kind": "annihilation_creature_cue",
+      "target": 4
+    },
+    {
+      "amount": 4,
+      "kind": "damage",
+      "source_card": "ANHL",
+      "target": 4,
+      "target_card": "GBAT"
+    },
+    {
+      "kind": "death",
+      "original_owner": 1,
+      "owner": 1,
+      "source_card": "ANHL",
+      "target": 4,
+      "target_card": "GBAT"
+    },
+    {
+      "kind": "annihilation_hero_cue",
+      "target": 0
+    },
+    {
+      "amount": 7,
+      "kind": "damage",
+      "source_card": "ANHL",
+      "target": 0
+    }
+  ],
+  "mana": [
+    25,
+    30
+  ]
+}

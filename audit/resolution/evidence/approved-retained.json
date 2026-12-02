@@ -1,0 +1,1297 @@
+{
+  "schema": "approved-retained-rules-v1",
+  "approval_id": "2026-12-02-approved-duel-rules",
+  "status": "passed",
+  "checked_at_utc": "2026-12-02 15:06:34 UTC",
+  "workspace": "C:/projects/Demiurges",
+  "decision_source": "audit/resolution/DECISIONS.md (historical alternatives; user approved retaining the 12 choices below)",
+  "review_scope": "Evidence and control adequacy for 10 retained findings plus the approved retained components of BLUE-006 and GREEN-MOBE-AURA.",
+  "modified_by_this_review": [
+    "tools/audit_approved_retained_check.gd",
+    "audit/resolution/evidence/approved-retained.json"
+  ],
+  "production_edits_by_this_review": false,
+  "puzzle_data_written": false,
+  "totals": {
+    "approved_choices": 12,
+    "focused_assertions": 484,
+    "focused_native_cases": 50,
+    "reused_casting_assertions": 562,
+    "failures": 0
+  },
+  "runtime": {
+    "godot": "4.7.2.stable.official.ed1daf0bf",
+    "native_abi": 13,
+    "files": [
+      {
+        "path": "game/native/bin/el_duel_brain.windows.x86_64.dll",
+        "sha256": "f0e854070e4f8eb004da1bfc4e267ead2a9f110f2e2f8de9cea8aa34648af546"
+      },
+      {
+        "path": "game/native/el_duel_brain.c",
+        "sha256": "2454f1d54003122bfeca6695812d7c650836733b0f910b24464db77d85465265"
+      },
+      {
+        "path": "game/src/duel/state.gd",
+        "sha256": "d809c5a3275422a9dc9a329f554f80da49cffd5ac66fbf5181c4ee609c5b44ba"
+      },
+      {
+        "path": "game/src/duel/combat_brain.gd",
+        "sha256": "5e2fcd51ea7076b60a71fdb3ec970aa249fa3b4716fec45cb3654cc19f95d0ca"
+      },
+      {
+        "path": "tools/audit_approved_retained_check.gd",
+        "sha256": "3a434b384ac13383e66d1b2c934b9a72c3b3171325cd5080d0bb90ab2b3e9f37"
+      },
+      {
+        "path": "tools/audit_native_lifecycle_check.gd",
+        "sha256": "b7f0c64deb1eaabe14e0d67ad0af4e73c462b6f81c7ee4f9006eb35b278f3c74"
+      },
+      {
+        "path": "tools/audit_native_casting_check.gd",
+        "sha256": "1daeea329683c3f09a98c3af03f153c4daff7bba2e66d4a3cb983d3709be9fb2"
+      }
+    ]
+  },
+  "native_execution_proof": [
+    "The focused suite requires ELCombatBrain.VERSION==13, ELCombatBrain.available and ClassDB.class_exists('ELNativeDuelBrain').",
+    "Every successful native replay requires a nonempty compiled result, limit=0 and played equal to the full command count.",
+    "The ENFL refusal case deliberately requires played=0 for one attempted recall and separately verifies that the complete native move list omits the move.",
+    "The replay API calls the compiled engine; it has no ELDuel fallback. Live and native boards are compared after each scenario.",
+    "The reused casting suite also compares newly summoned creature power/toughness, including all five Redeemer cost scenarios."
+  ],
+  "runs": [
+    {
+      "suite": "audit_approved_retained",
+      "command": "godot --headless --path game --script res://../tools/audit_approved_retained_check.gd",
+      "exit_code": 0,
+      "seconds": 8.2558194,
+      "checks": 484,
+      "native_cases": 50,
+      "failures": [],
+      "results": [
+        {
+          "case": "QKFX UNSM",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "QKFX CLNP",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved QKFX destruction return",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved CEXC defence draws",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 2
+        },
+        {
+          "case": "approved JRRG newest grave",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved continuous forest DNFR",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 5
+        },
+        {
+          "case": "approved continuous forest DRFR",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 5
+        },
+        {
+          "case": "approved continuous forest ANFR",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 4
+        },
+        {
+          "case": "WTLK STAT mastery=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK STAT mastery=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            25,
+            20
+          ],
+          "native_health": [
+            25,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK SHSK mastery=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            26,
+            20
+          ],
+          "native_health": [
+            26,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK SHSK mastery=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            28,
+            20
+          ],
+          "native_health": [
+            28,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK ENWO mastery=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK ENWO mastery=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            26,
+            20
+          ],
+          "native_health": [
+            26,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK DRGS mastery=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK DRGS mastery=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            23,
+            20
+          ],
+          "native_health": [
+            23,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK deferred EL1 reversed registration",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            26,
+            20
+          ],
+          "native_health": [
+            26,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Mother future Bee packed=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 5
+        },
+        {
+          "case": "Mother future Bee packed=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 4
+        },
+        {
+          "case": "Mother same-end deferred expiry",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            16,
+            15
+          ],
+          "native_health": [
+            16,
+            15
+          ],
+          "played": 4
+        },
+        {
+          "case": "approved Mother control and next-phase lifecycle",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            19,
+            19
+          ],
+          "native_health": [
+            19,
+            19
+          ],
+          "played": 9
+        },
+        {
+          "case": "FTDS deferred control membership",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved ENFL free recall rejection",
+          "differences": [],
+          "edition": "el1",
+          "expected_played": 0,
+          "limit": 0,
+          "played": 0
+        },
+        {
+          "case": "approved ENFL paid wake then recall",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 3
+        },
+        {
+          "case": "approved FTDS control restoration",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 3
+        },
+        {
+          "case": "QKFX UNSM",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "QKFX CLNP",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved QKFX destruction return",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved CEXC defence draws",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 2
+        },
+        {
+          "case": "approved JRRG newest grave",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved continuous forest DNFR",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 5
+        },
+        {
+          "case": "approved continuous forest DRFR",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 4
+        },
+        {
+          "case": "approved continuous forest ANFR",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 3
+        },
+        {
+          "case": "WTLK STAT mastery=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK STAT mastery=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK SHSK mastery=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK SHSK mastery=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK ENWO mastery=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK ENWO mastery=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK DRGS mastery=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK DRGS mastery=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Mother future Bee packed=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 5
+        },
+        {
+          "case": "Mother future Bee packed=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 4
+        },
+        {
+          "case": "Mother same-end deferred expiry",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            16,
+            15
+          ],
+          "native_health": [
+            16,
+            15
+          ],
+          "played": 4
+        },
+        {
+          "case": "approved Mother control and next-phase lifecycle",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            19,
+            19
+          ],
+          "native_health": [
+            19,
+            19
+          ],
+          "played": 9
+        },
+        {
+          "case": "Pale deferred CLNP",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Pale deferred PRFY",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved ORSH channel under STSI",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved Plane Lifeguard plane=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "approved Plane Lifeguard plane=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        }
+      ]
+    },
+    {
+      "suite": "audit_native_casting",
+      "command": "godot --headless --path game --script res://../tools/audit_native_casting_check.gd",
+      "exit_code": 0,
+      "seconds": 5.9214086,
+      "checks": 562,
+      "failures": [],
+      "reports": [],
+      "used_controls": "_second: five existing OST3 actual-paid-cost controls, including ordinary wards, X and deferred Disintegrate surcharge"
+    }
+  ],
+  "choices": [
+    {
+      "id": "DUEL-001",
+      "edition": "both",
+      "decision": "Quick Fix returns when its bearer is destroyed; unsummon returns only the creature.",
+      "existing": [
+        "tools/audit_lifecycle_check.gd:quick_fix",
+        "tools/audit_native_lifecycle_check.gd:_quick"
+      ],
+      "added": [
+        "tools/audit_approved_retained_check.gd:_quick_death_return"
+      ],
+      "implementation": [
+        "game/src/duel/state.gd:_leave_enchantment"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "QKFX UNSM"
+        },
+        {
+          "edition": "el1",
+          "case": "QKFX CLNP"
+        },
+        {
+          "edition": "el1",
+          "case": "approved QKFX destruction return"
+        },
+        {
+          "edition": "el2",
+          "case": "QKFX UNSM"
+        },
+        {
+          "edition": "el2",
+          "case": "QKFX CLNP"
+        },
+        {
+          "edition": "el2",
+          "case": "approved QKFX destruction return"
+        }
+      ]
+    },
+    {
+      "id": "DUEL-015",
+      "edition": "both",
+      "decision": "CEXC applies to legal defence-phase spell casts.",
+      "existing": [
+        "tools/audit_casting_check.gd:common"
+      ],
+      "added": [
+        "tools/audit_approved_retained_check.gd:_defence_translocation"
+      ],
+      "implementation": [
+        "game/src/duel/state.gd:_apply_spell_effect"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved CEXC defence draws"
+        },
+        {
+          "edition": "el2",
+          "case": "approved CEXC defence draws"
+        }
+      ]
+    },
+    {
+      "id": "RED-ORSH-STASIS",
+      "edition": "el2",
+      "decision": "Orc Ritual pays its channel sacrifice even while Stasis is active.",
+      "existing": [
+        "tools/audit_casting_check.gd:second"
+      ],
+      "added": [
+        "tools/audit_approved_retained_check.gd:_ritual_stasis_channel"
+      ],
+      "implementation": [
+        "game/src/duel/state.gd:_first_ability"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el2",
+          "case": "approved ORSH channel under STSI"
+        }
+      ]
+    },
+    {
+      "id": "GREEN-FTDS-CONTROL",
+      "edition": "el1",
+      "decision": "Fatal Disease's regeneration prohibition follows the current controller.",
+      "existing": [
+        "tools/audit_lifecycle_check.gd:fatal_disease_control",
+        "tools/audit_native_lifecycle_check.gd:_deferred_controls"
+      ],
+      "added": [
+        "tools/audit_approved_retained_check.gd:_disease_control_roundtrip"
+      ],
+      "implementation": [
+        "game/src/duel/state.gd:recovery_blocked",
+        "game/src/duel/state.gd:regeneration_blocked"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "FTDS deferred control membership"
+        },
+        {
+          "edition": "el1",
+          "case": "approved FTDS control restoration"
+        }
+      ]
+    },
+    {
+      "id": "GREEN-PLANE-GUARD",
+      "edition": "el2",
+      "decision": "Ordinary damage ignored by Plane immunity does not consume dormant Lifeguard.",
+      "existing": [
+        "tools/audit_combat_check.gd:_retained_rules"
+      ],
+      "added": [
+        "tools/audit_approved_retained_check.gd:_plane_guard_wave"
+      ],
+      "implementation": [
+        "game/src/duel/state.gd:_damage"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el2",
+          "case": "approved Plane Lifeguard plane=false"
+        },
+        {
+          "edition": "el2",
+          "case": "approved Plane Lifeguard plane=true"
+        }
+      ]
+    },
+    {
+      "id": "BLACK-JRRG-GRAVE-ORDER",
+      "edition": "el1; el2 control",
+      "decision": "Juryrig returns the newest creature card and leaves the older card in the graveyard.",
+      "existing": [
+        "tools/audit_casting_check.gd:common"
+      ],
+      "added": [
+        "tools/audit_approved_retained_check.gd:_newest_grave"
+      ],
+      "implementation": [
+        "game/src/duel/state.gd:_apply_spell_effect (revive)"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved JRRG newest grave"
+        },
+        {
+          "edition": "el2",
+          "case": "approved JRRG newest grave"
+        }
+      ]
+    },
+    {
+      "id": "BLACK-ENFL-RETREAT",
+      "edition": "el1",
+      "decision": "Enfeeblement cannot be bypassed through free recall-and-wake; its three-ether wake permits ordinary recall.",
+      "existing": [
+        "tools/audit_combat_check.gd:_retained_rules"
+      ],
+      "added": [
+        "tools/audit_approved_retained_check.gd:_paid_enfeeblement_wake"
+      ],
+      "implementation": [
+        "game/src/duel/state.gd:_toggle_attack_now",
+        "game/src/duel/state.gd:_use_ability (wake)"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved ENFL free recall rejection"
+        },
+        {
+          "edition": "el1",
+          "case": "approved ENFL paid wake then recall"
+        }
+      ]
+    },
+    {
+      "id": "BLACK-FOREST-WITHDRAW",
+      "edition": "both",
+      "decision": "An attacker withdraws when later power loss reaches the active forest threshold.",
+      "existing": [
+        "tools/audit_combat_check.gd:_retained_rules"
+      ],
+      "added": [
+        "tools/audit_approved_retained_check.gd:_forest_lifecycle"
+      ],
+      "implementation": [
+        "game/src/duel/state.gd:_sync_attacks",
+        "game/src/duel/state.gd:_forest_holds",
+        "game/src/duel/state.gd:forest_limit"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved continuous forest DNFR"
+        },
+        {
+          "edition": "el1",
+          "case": "approved continuous forest DRFR"
+        },
+        {
+          "edition": "el1",
+          "case": "approved continuous forest ANFR"
+        },
+        {
+          "edition": "el2",
+          "case": "approved continuous forest DNFR"
+        },
+        {
+          "edition": "el2",
+          "case": "approved continuous forest DRFR"
+        },
+        {
+          "edition": "el2",
+          "case": "approved continuous forest ANFR"
+        }
+      ]
+    },
+    {
+      "id": "WHITE-OST3-WARD-COST",
+      "edition": "el2",
+      "decision": "Redeemer includes the actual paid sorcery cost, including ward charges and extra payments.",
+      "existing": [
+        "tools/audit_white_check.gd:_deferred_trap",
+        "tools/audit_native_casting_check.gd:_second"
+      ],
+      "added": [],
+      "implementation": [
+        "game/src/duel/state.gd:_spell_traps"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el2",
+          "case": "OST3 total paid (no ward)",
+          "expected": "1/1 from Zap"
+        },
+        {
+          "edition": "el2",
+          "case": "OST3 total paid LSWR",
+          "expected": "3/3 from Zap plus Lesser Sorcery Ward"
+        },
+        {
+          "edition": "el2",
+          "case": "OST3 total paid GSWR",
+          "expected": "2/2 from Zap plus Greater Sorcery Ward"
+        },
+        {
+          "edition": "el2",
+          "case": "OST3 total paid includes X",
+          "expected": "printed Comet cost plus X=3"
+        },
+        {
+          "edition": "el2",
+          "case": "OST3 includes deferred DSIG surcharge",
+          "expected": "Disintegrate cost plus target card cost"
+        }
+      ]
+    },
+    {
+      "id": "BLUE-009",
+      "edition": "el2",
+      "decision": "PRFY and CLNP use normal Pale dissipation after removing a lethal toughness buff.",
+      "existing": [
+        "tools/audit_lifecycle_check.gd:pale_dispel_control",
+        "tools/audit_native_lifecycle_check.gd:_deferred_controls"
+      ],
+      "added": [],
+      "implementation": [
+        "game/src/duel/state.gd:_remove_enchantment",
+        "game/src/duel/state.gd:_lethal"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el2",
+          "case": "Pale deferred CLNP"
+        },
+        {
+          "edition": "el2",
+          "case": "Pale deferred PRFY"
+        }
+      ]
+    },
+    {
+      "id": "BLUE-006",
+      "component": "EL1 healing",
+      "edition": "el1; el2 base-stat control",
+      "decision": "EL1 Water Link uses the visible pre-death stat pair, independent of enchantment registration order.",
+      "existing": [
+        "tools/audit_lifecycle_check.gd:water_link",
+        "tools/audit_native_lifecycle_check.gd:_water"
+      ],
+      "added": [],
+      "implementation": [
+        "game/src/duel/state.gd:_death_listener (WTLK)"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "WTLK STAT mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK STAT mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK SHSK mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK SHSK mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK ENWO mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK ENWO mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK DRGS mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK DRGS mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK deferred EL1 reversed registration"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK STAT mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK STAT mastery=true"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK SHSK mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK SHSK mastery=true"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK ENWO mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK ENWO mastery=true"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK DRGS mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK DRGS mastery=true"
+        }
+      ]
+    },
+    {
+      "id": "GREEN-MOBE-AURA",
+      "component": "ownership and expiry; future arrivals already fixed",
+      "edition": "both",
+      "decision": "Frenzy uses Mother's current controller, covers later friendly Bees, survives same-end creation, persists for moved recipients, then expires after the next eligible attack phase.",
+      "existing": [
+        "tools/audit_lifecycle_check.gd:mother_bee",
+        "tools/audit_native_lifecycle_check.gd:_mother"
+      ],
+      "added": [
+        "tools/audit_approved_retained_check.gd:_mother_control_lifecycle"
+      ],
+      "implementation": [
+        "game/src/duel/state.gd:_mother_frenzy",
+        "game/src/duel/state.gd:_summon",
+        "game/src/duel/state.gd:_turn_enchantments"
+      ],
+      "status": "verified_retained",
+      "verification_cases": [
+        {
+          "edition": "el1",
+          "case": "Mother future Bee packed=false"
+        },
+        {
+          "edition": "el1",
+          "case": "Mother future Bee packed=true"
+        },
+        {
+          "edition": "el1",
+          "case": "Mother same-end deferred expiry"
+        },
+        {
+          "edition": "el1",
+          "case": "approved Mother control and next-phase lifecycle"
+        },
+        {
+          "edition": "el2",
+          "case": "Mother future Bee packed=false"
+        },
+        {
+          "edition": "el2",
+          "case": "Mother future Bee packed=true"
+        },
+        {
+          "edition": "el2",
+          "case": "Mother same-end deferred expiry"
+        },
+        {
+          "edition": "el2",
+          "case": "approved Mother control and next-phase lifecycle"
+        }
+      ]
+    }
+  ],
+  "integration_followups": [
+    {
+      "id": "APPROVED-ENFL-NATIVE-RECALL",
+      "status": "fixed_and_reverified",
+      "scope": "EL1 compiled command validation",
+      "trigger": "A Tick declares an attack, receives Enfeeblement and becomes resting; then its controller attempts recall.",
+      "before": {
+        "live": "rejects recall, preserves resting declared attacker",
+        "native": "complete move list omitted recall, but direct replay accepted it (played=1)"
+      },
+      "fix_owner": "native_model",
+      "change": "apply_inner now requires can_declare before direct attack/recall handling, matching live legality and the native move list.",
+      "implementation": "game/native/el_duel_brain.c:apply_inner, command kind 1",
+      "after": {
+        "native_recall_played": 0,
+        "complete_move_list_omits_recall": true,
+        "paid_three_ether_wake_then_recall": "accepted; matches live"
+      },
+      "regression": "tools/audit_approved_retained_check.gd:_paid_enfeeblement_wake"
+    }
+  ],
+  "notes": [
+    "Existing tests with 'deferred' in historical scenario names are reused unchanged; these choices are now approved, not unresolved.",
+    "Mother Bee's added scenario uses public commands through theft of the Mother, death under its current controller, movement of an already granted Bee, a later Brood summon in defence, the next attack phase and expiry. It verifies both editions.",
+    "Fatal Disease's added EL1 scenario verifies regeneration after theft and its prohibition after control is removed on the former owner's turn.",
+    "All three forest cards are checked at their edition-specific thresholds, through the end of the withdrawn attack phase.",
+    "The evidence reflects the exact recorded file hashes. Later integrated validation may use a subsequently rebuilt binary."
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "date": "2026-12-02",
+  "owner": "combat_rules",
+  "id": "DUEL-011",
+  "status": "fixed",
+  "decision": "User-approved rule: Ethereal Resonance reacts only to health actually lost. Fully prevented or redirected-away damage cannot trigger it, including Feedback and Lunar Rod combinations.",
+  "supersedes": "The earlier partial resolution held Feedback plus Resonance ordering. That held component is now explicitly approved and implemented; prior source-conflict history remains in the central ledger.",
+  "scope": {
+    "editions": ["el1", "el2"],
+    "edited_gameplay": ["game/src/duel/state.gd::_hurt_hero"],
+    "tests": "tools/audit_combat_check.gd",
+    "native_implementation": "Owned by native_model; reviewed here without C edits."
+  },
+  "damage_contract": [
+    "Zero or negative damage returns zero without reactions. An already fallen hero silently loses displayed health, clamped to zero, and returns zero.",
+    "Ordinary non-combat Energy Barrier and Lifeguard protection remain before redirection. Physical Stone Skin remains in the strike path.",
+    "Redirect moves the hit to its creature recipients and returns zero before the holder's protective mastery, backlash or Resonance.",
+    "Feedback and Lunar Rod send one secondary hit per copy and return zero before the holder's protective mastery, backlash or Resonance. This applies when Resonance is also present.",
+    "For a hit still reaching the holder, local protection and backlash resolve first. A holder made fallen during those reactions cannot react to the pending hit.",
+    "The engine subtracts min(remaining incoming damage, current positive health), records that actual loss, and uses it as the reflected base and returned damage.",
+    "EL1 Resonance reflects that loss once per copy. EL2 reflects twice that loss once regardless of copy count.",
+    "Reflection resolves before Revival. This retains the existing relative mastery-trial order while preventing overkill damage from enlarging the reflected base.",
+    "Secondary hits cannot redirect, Feedback or resonate again. Their recipient can still use ordinary barrier, guard or protective mastery. Raw kind-2 backlash and disturbance continue to skip those reactions.",
+    "Feedback and Resonance stop their copy loop at zero opponent health. A positive-health fallen recipient still takes a silent normalized decrement, without protection or Revival."
+  ],
+  "references": {
+    "implementation": [
+      "game/src/duel/state.gd:4377 (_hurt_hero)",
+      "game/src/duel/state.gd:4456 (_hero_protection)",
+      "tools/audit_combat_check.gd:267 (_reaction_order)",
+      "tools/audit_combat_check.gd:306 (_resonance_layers)",
+      "tools/audit_combat_check.gd:443 (_retained_rules)"
+    ],
+    "description_evidence": "build/audit-fixes/descriptions.json: both editions' ETCH, FDBK and LNRD rows. ETCH describes damage received, and the EL2 row doubles that damage without stacking.",
+    "original_source_context": "build/audit-full/shared/dec103/00751b00.c: original hero damage ordering, fatal entry guard, reflection, protective mastery and health cap. The approved suffered-damage interpretation intentionally replaces the conflicting original reflection ordering; it is not claimed to be original-runtime parity."
+  },
+  "validation": {
+    "result": "passed",
+    "checks": 618,
+    "failures": [],
+    "editions": ["el1 installed Steam data", "el2 installed Steam 1.03 data"],
+    "command": "& 'C:/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe' --headless --path game --script res://../tools/audit_combat_check.gd -- '--el1=C:/Program Files (x86)/Steam/steamapps/common/Etherlords' '--el2=C:/Program Files (x86)/Steam/steamapps/common/Etherlords II' '--output=C:/projects/Demiurges/build/audit-fixes/approved-combat-results.json'",
+    "output": "AUDIT COMBAT: 618 checks, 0 failures",
+    "whitespace_check": "git diff --check -- game/src/duel/state.gd tools/audit_combat_check.gd: passed",
+    "coverage": [
+      "Public Zap with Redirect, Feedback, Resonance or combined Feedback/Resonance, with both successful and failed holder protection; exact seeded RNG state checked.",
+      "Both Feedback forms separately and mixed together in both editions, with successful and failed recipient protection; only recipient trials consume RNG.",
+      "Successful ATMF, IRSK, DRSK and DRSL prevention suppresses Resonance and adds no reflection trial.",
+      "EL2 one/two Energy Barriers, with and without Lifeguard: only the remaining actual health loss reflects; a wholly absorbed hero hit leaves Lifeguard unused.",
+      "Redirect takes precedence over Feedback, Resonance and holder backlash without consuming local mastery trials.",
+      "Opposing and stacked Feedback/Resonance cannot recurse. A reflected hit can be prevented by the recipient's Lifeguard.",
+      "Overkill at holder health 3 with incoming damage 8 reflects only 3 per EL1 copy or 6 once in EL2. Recipient health 1 settles a draw, and high recipient health settles the correct winner.",
+      "Lethal holder health 1 with Revival and a recipient's successful ATMF or WRBD: reflected amount is based on one health lost; event history and RNG match recipient mastery before Revival.",
+      "Positive-health fallen recipients of ETCH, FDBK and LNRD silently lose health with no mastery, mirror or Revival roll.",
+      "Existing dead-hit, fatal-latch, overkill-drain, raw backlash/disturbance and full combat regressions remain passing."
+    ]
+  },
+  "retained_rules": [
+    {
+      "id": "GREEN-PLANE-GUARD",
+      "decision": "Approved retained: dormant coloured Lifeguard is not consumed by an ignored hit in the Colourless Plane.",
+      "check": "_retained_rules Plane Lifeguard control passes."
+    },
+    {
+      "id": "BLACK-ENFL-RETREAT",
+      "decision": "Approved retained: recalling an Enfeebled attacker cannot grant a free wake.",
+      "check": "_retained_rules EL1 Enfeeblement retreat control passes."
+    },
+    {
+      "id": "BLACK-FOREST-WITHDRAW",
+      "decision": "Approved retained: Forest attack restrictions continue to apply after power changes.",
+      "check": "_retained_rules both-edition power-loss withdrawal controls pass."
+    }
+  ],
+  "cross_review": {
+    "reviewer": "combat_rules",
+    "scope": "Independent read-only review of the current native hurt_hero_by delta and its damage-call sites against approved live semantics.",
+    "references": [
+      "game/native/el_duel_brain.c::hurt_hero_by",
+      "game/native/el_duel_brain.c::hurt_hero",
+      "game/native/el_duel_brain.c::pain_hero",
+      "game/native/el_duel_brain.c::resolve",
+      "game/native/el_duel_brain.c::spec_roll",
+      "game/src/duel/state.gd::_resolve_strike"
+    ],
+    "checks": [
+      "Native barrier/guard checks precede Redirect and Feedback, matching the live path; Stone Skin is applied only to physical source hits.",
+      "All actual melee calls pass a creature source, while spell, Feedback, Resonance and Pain Link calls pass source -1. Thus recipient masteries and barriers use the correct physical/non-combat category.",
+      "Feedback plus Resonance returns before local mastery in native and live; the actual recipient retains its protection opportunity.",
+      "Native and live cap/subtract the health loss after protection/backlash, reflect that capped loss, then evaluate Revival. Both preserve the fallen latch and do not revive on already-fallen hits.",
+      "Native passed bit 0 suppresses recursive reactions and bit 1 preserves raw backlash/disturbance behavior, matching live redirected/kind handling.",
+      "Native mastery uses its documented expected-value/proof-branch abstraction rather than the live LCG; the reviewed change preserves equivalent trial placement, not literal RNG-state parity."
+    ],
+    "finding": {
+      "problem": "The native Feedback/Resonance loops initially stopped on hero_fallen even when the recipient had positive displayed health, whereas live forwards that hit to its silent fallen-health decrement.",
+      "resolution": "Reported to native_model and root. Root approved the live boundary; native_model changed both copy-loop gates to positive health. Reviewer re-read both corrected gates.",
+      "regression": "Live ETCH/FDBK/LNRD fallen-recipient controls are included in the 618 passing checks."
+    },
+    "result": "No remaining blocker identified in the reviewed native ordering after the loop-gate correction. Compiled native and integrated validation belong to native_model/root."
+  }
+}

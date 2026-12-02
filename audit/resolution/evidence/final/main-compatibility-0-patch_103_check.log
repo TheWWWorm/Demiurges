@@ -1,0 +1,63 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS: a sorcery Ether Breeze marks release 1.01 tables
+PASS: 1.01 spell table upgraded
+PASS: 1.01 creature table upgraded
+PASS: 1.03 (or modded) tables are left as they are
+PASS: 1.01 Russian texts describe the 1.03 cards
+PASS: 1.01 English texts describe the 1.03 cards
+Installed card tables: release 1.03
+PASS: 1.03 costs (resonance 4, gibberlings 1 and 2, gift 2)
+PASS: breeze and storm are enchantments, vortex a sorcery
+PASS: ogre king is 7/8
+PASS: kobold and orc guards disenchant
+PASS: rebirth has the medium chance
+PASS: volcano costs 5 and gives 3 channels
+PASS: the first side gets no extra ether
+PASS: the second side gets 1 extra ether on its first turn
+PASS: only on its first turn
+PASS: no first-turn bonus in the combat tutorial
+PASS: vortex cast
+PASS: vortex stays on its caster until it pays
+PASS: the opponent gets nothing from the vortex
+PASS: vortex doubles the next turn's ether
+PASS: vortex ends with the caster's next turn
+PASS: vortex pays once
+PASS: breeze and storm cast on an enemy creature
+PASS: the holder's controller gains nothing
+PASS: the caster gains 1 channel, then 3 ether
+PASS: nothing once the carrier is gone
+PASS: no breeze ether under stasis
+PASS: an orc shaman adds to the first-turn bonus
+PASS: an orc shaman gives its owner 1 ether a turn
+PASS: a shaman sent to the plane still gives its ether
+PASS: volcano gives 3 channels
+PASS: resonance mirrors double damage
+PASS: attraction hurts by 2 through a lifeguard
+PASS: burning graves deal 3 per creature and empty the graveyards
+PASS: barbed souls ignore the enemy's creatures
+PASS: barbed souls draw for the caster's own creature
+PASS: dissolution works with 0 ether
+PASS: blast removes the enchantment under a growth mark
+PASS: a linked creature returns once and stays
+PASS: water link leaves no copy in the graveyard
+PASS: a kobold guard disenchants in battle
+PASS: the orc ritual trades a channel for an enchantment
+PASS: the orc ritual needs a channel
+PASS: a dying bat makes the enemy discard a spell
+PASS: a giant bat's hit on the hero draws a spell
+PASS: the Pale Scourge cannot devour a wall (WLIL)
+PASS: rebirth saves the hero only once
+PASS: noise cast at the enemy
+PASS: a discarded gray ogre enters play
+PASS: a hero's own discard summons nothing
+PASS: a discarded weakness makes the opponent discard 3
+PASS: discard answers chain in order
+PASS: removed quick fix kills a Pale creature
+PASS: hostile ambience skips pale aspect arrivals
+PASS: a razor man returns awake with summoning sickness
+PASS: OUE2 copies an enchantment for 1+X ether, not less
+PASS: OUE2 copies an enchantment for 1+X ether
+PASS: OUE3 copies an enchantment for 2+X ether, not less
+PASS: OUE3 copies an enchantment for 2+X ether
+0 failed

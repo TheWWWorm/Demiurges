@@ -1271,8 +1271,12 @@ func open_runner() -> ELLaneRunnerScreen:
 	if runner_screen != null and is_instance_valid(runner_screen): return runner_screen
 	runner_screen = ELLaneRunnerScreen.new()
 	add_child(runner_screen)
-	runner_screen.open(profile)
-	runner_screen.closed.connect(func(): runner_screen = null)
+	if _audio != null: _audio.stream_paused = true
+	runner_screen.open(profile, option_settings().values)
+	runner_screen.closed.connect(func():
+		runner_screen = null
+		if _audio != null: _audio.stream_paused = false
+		sync_music())
 	return runner_screen
 
 ## The check (OK) button of each screen, which Enter presses as the original
@@ -1501,6 +1505,7 @@ func _channel_db(values: Dictionary) -> float:
 ## Volume sliders changed while the menu plays.
 func apply_volumes(values: Dictionary) -> void:
 	ELUiSounds.use_volumes(values)
+	if is_instance_valid(runner_screen) and runner_screen.audio != null: runner_screen.audio.apply_volumes(values)
 	if briefing != null and values.has("effects"): briefing.set_volume(float(values.effects))
 	if _audio != null and not _channel.is_empty(): _audio.volume_db = _channel_db(values)
 
@@ -1551,6 +1556,9 @@ func sync_music() -> void:
 		_music_owned = owned
 		music_owner_changed.emit(owned)
 	if not interface_music or hosted: return
+	if is_instance_valid(runner_screen):
+		if _audio != null: _audio.stream_paused = true
+		return
 	if not is_visible_in_tree():
 		if not held: stop_audio()
 		return

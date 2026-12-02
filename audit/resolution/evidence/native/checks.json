@@ -1,0 +1,1372 @@
+{
+  "abi": 13,
+  "source_sha256": "5c117aa62eb414bffd6e2e0f0d3b85af3369e24c8265c1f283f550485b0022bf",
+  "recorded_results": {
+    "native-check": {
+      "result_lines": [
+        "AUDIT_NATIVE 307 checks, 0 failures"
+      ]
+    },
+    "native-casting-check": {
+      "failures": [],
+      "reports": []
+    },
+    "native-lifecycle-check": {
+      "abi": 13,
+      "checks": 777,
+      "failures": [],
+      "native_cases": 89,
+      "results": [
+        {
+          "case": "retained WRBN CANV",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            23,
+            17
+          ],
+          "native_health": [
+            23,
+            17
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WRBN PLMR",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            3,
+            20
+          ],
+          "native_health": [
+            3,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained ENWO CANV",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            24,
+            18
+          ],
+          "native_health": [
+            24,
+            18
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained ENWO PLMR",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            4,
+            20
+          ],
+          "native_health": [
+            4,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WLLV CANV",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            28,
+            19
+          ],
+          "native_health": [
+            28,
+            19
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WLLV PLMR",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            8,
+            20
+          ],
+          "native_health": [
+            8,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WLIF CANV",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            30,
+            19
+          ],
+          "native_health": [
+            30,
+            19
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WLIF PLMR",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            10,
+            20
+          ],
+          "native_health": [
+            10,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival TIQN linked=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival TIQN linked=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            23,
+            20
+          ],
+          "native_health": [
+            23,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival BEQN linked=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival BEQN linked=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival GRFG linked=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival GRFG linked=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            30,
+            20
+          ],
+          "native_health": [
+            30,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival TIWK linked=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival TIWK linked=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            23,
+            20
+          ],
+          "native_health": [
+            23,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Horror wave after revival",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            29,
+            20
+          ],
+          "native_health": [
+            29,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Horror leave UNSM",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Horror leave GRUN",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "mass CLSN reverse=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "mass CLSN reverse=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "mass DECN reverse=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "mass DECN reverse=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK STAT mastery=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK STAT mastery=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            25,
+            20
+          ],
+          "native_health": [
+            25,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK SHSK mastery=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            26,
+            20
+          ],
+          "native_health": [
+            26,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK SHSK mastery=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            28,
+            20
+          ],
+          "native_health": [
+            28,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK ENWO mastery=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK ENWO mastery=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            26,
+            20
+          ],
+          "native_health": [
+            26,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK DRGS mastery=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK DRGS mastery=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            23,
+            20
+          ],
+          "native_health": [
+            23,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK deferred EL1 reversed registration",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            26,
+            20
+          ],
+          "native_health": [
+            26,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "ETEN RIFT",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "ETEN UNSM",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "ETEN PRFY",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "ETEN ETTD",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "ETTD Sentinel",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Mother future Bee packed=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 5
+        },
+        {
+          "case": "Mother future Bee packed=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 4
+        },
+        {
+          "case": "Mother same-end deferred expiry",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            16,
+            15
+          ],
+          "native_health": [
+            16,
+            15
+          ],
+          "played": 4
+        },
+        {
+          "case": "QKFX UNSM",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "QKFX CLNP",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "FTDS deferred control membership",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Hunger persistent packed=false",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 2
+        },
+        {
+          "case": "Hunger persistent packed=true",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Hunger expiry",
+          "differences": [],
+          "edition": "el1",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 2
+        },
+        {
+          "case": "retained WRBN CANV",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            23,
+            17
+          ],
+          "native_health": [
+            23,
+            17
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WRBN PLMR",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            6,
+            20
+          ],
+          "native_health": [
+            6,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained ENWO CANV",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            24,
+            18
+          ],
+          "native_health": [
+            24,
+            18
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained ENWO PLMR",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            6,
+            20
+          ],
+          "native_health": [
+            6,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WLLV CANV",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            28,
+            19
+          ],
+          "native_health": [
+            28,
+            19
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WLLV PLMR",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            9,
+            20
+          ],
+          "native_health": [
+            9,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WLIF CANV",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            30,
+            19
+          ],
+          "native_health": [
+            30,
+            19
+          ],
+          "played": 1
+        },
+        {
+          "case": "retained WLIF PLMR",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            11,
+            20
+          ],
+          "native_health": [
+            11,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival TIQN linked=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival TIQN linked=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            21,
+            20
+          ],
+          "native_health": [
+            21,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival BEQN linked=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival BEQN linked=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            21,
+            20
+          ],
+          "native_health": [
+            21,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival GRFG linked=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "aura revival GRFG linked=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            29,
+            20
+          ],
+          "native_health": [
+            29,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Horror wave after revival",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            29,
+            20
+          ],
+          "native_health": [
+            29,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Horror leave UNSM",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Horror leave GRUN",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "mass CLSN reverse=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "mass CLSN reverse=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "mass DECN reverse=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "mass DECN reverse=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK STAT mastery=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK STAT mastery=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK SHSK mastery=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK SHSK mastery=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK ENWO mastery=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK ENWO mastery=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK DRGS mastery=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            22,
+            20
+          ],
+          "native_health": [
+            22,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "WTLK DRGS mastery=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            24,
+            20
+          ],
+          "native_health": [
+            24,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "BATT/BASO first=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "BATT/BASO first=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "parasite first=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            16,
+            20
+          ],
+          "native_health": [
+            16,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "parasite first=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            18,
+            20
+          ],
+          "native_health": [
+            18,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Mother future Bee packed=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 5
+        },
+        {
+          "case": "Mother future Bee packed=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            19
+          ],
+          "native_health": [
+            20,
+            19
+          ],
+          "played": 4
+        },
+        {
+          "case": "Mother same-end deferred expiry",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            16,
+            15
+          ],
+          "native_health": [
+            16,
+            15
+          ],
+          "played": 4
+        },
+        {
+          "case": "QKFX UNSM",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "QKFX CLNP",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Pale deferred CLNP",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Pale deferred PRFY",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Hunger persistent packed=false",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 2
+        },
+        {
+          "case": "Hunger persistent packed=true",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 1
+        },
+        {
+          "case": "Hunger expiry",
+          "differences": [],
+          "edition": "el2",
+          "limit": 0,
+          "live_health": [
+            20,
+            20
+          ],
+          "native_health": [
+            20,
+            20
+          ],
+          "played": 2
+        }
+      ],
+      "suite": "audit_native_lifecycle"
+    },
+    "native-followups-el2": {
+      "result_lines": [
+        "COVER card CURS agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }",
+        "COVER card TRLB agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }",
+        "COVER card SPRG agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }",
+        "COVER card RDDF agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }",
+        "COVER card OCRP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }",
+        "COVER card MNVR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }",
+        "COVER carried SPRG agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }",
+        "COVER carried RDDF agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }",
+        "TOTAL cases=8 fights=38 differed=0"
+      ]
+    }
+  }
+}

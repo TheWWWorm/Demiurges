@@ -1,0 +1,118 @@
+[
+  {
+    "after_rally": {
+      "card": "KBSH",
+      "damage": 0,
+      "enchantments": [],
+      "flags": [],
+      "flying": false,
+      "id": 3,
+      "owner": 0,
+      "power": 0,
+      "regenerated": false,
+      "resting": false,
+      "sick": false,
+      "toughness": 1
+    },
+    "enemy_health": 19,
+    "exchange_accepted": true,
+    "history": [
+      {
+        "ability": "rally",
+        "kind": "ability",
+        "name": "Зов кобольдов",
+        "side": 0,
+        "source": 2,
+        "target": -1
+      },
+      {
+        "ability": "sting",
+        "kind": "ability",
+        "name": "Искра",
+        "side": 0,
+        "source": 3,
+        "target": 1
+      },
+      {
+        "amount": 1,
+        "kind": "damage",
+        "source_card": "KBSH",
+        "target": 1
+      }
+    ],
+    "plane": false,
+    "rally_accepted": true,
+    "sting_accepted": true
+  },
+  {
+    "after_rally": {
+      "card": "KBSH",
+      "damage": 0,
+      "enchantments": [],
+      "flags": [],
+      "flying": false,
+      "id": 3,
+      "owner": 0,
+      "plane": true,
+      "power": 0,
+      "regenerated": false,
+      "resting": false,
+      "sick": false,
+      "toughness": 1
+    },
+    "enemy_health": 19,
+    "exchange_accepted": true,
+    "history": [
+      {
+        "enter": true,
+        "kind": "plane",
+        "target": 3
+      },
+      {
+        "ability": "rally",
+        "kind": "ability",
+        "name": "Зов кобольдов",
+        "side": 0,
+        "source": 2,
+        "target": -1
+      },
+      {
+        "ability": "recycle:1",
+        "enchantment_card": "OEXC",
+        "hit_target": 4,
+        "kind": "ability",
+        "name": "Обмен Планами",
+        "side": 0,
+        "source": 0,
+        "target": 3
+      },
+      {
+        "enter": false,
+        "kind": "plane",
+        "target": 3
+      },
+      {
+        "enter": true,
+        "kind": "plane",
+        "target": 4
+      },
+      {
+        "ability": "sting",
+        "kind": "ability",
+        "name": "Искра",
+        "side": 0,
+        "source": 3,
+        "target": 1
+      },
+      {
+        "amount": 1,
+        "kind": "damage",
+        "source_card": "KBSH",
+        "target": 1
+      }
+    ],
+    "plane": true,
+    "rally_accepted": true,
+    "sting_accepted": true
+  }
+]

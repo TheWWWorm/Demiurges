@@ -21383,12 +21383,12 @@
     },
     {
       "authored": true,
-      "briefing": "Win within two turns while preserving your Pale Spellweaver and Spellshifter. Two Pale Warps will trigger at the start of your next turn. Fatal Disease keeps all wounds. The opponent has one Lesser Disenchant and two ether.",
-      "briefing_ru": "Победите за два хода, сохранив своих Бесцветных Ткача и Ловкача. В начале вашего следующего хода сработают две Деформации Бесцветности. Роковая Болезнь сохраняет все раны. У противника одно Снятие Чар и два эфира.",
-      "category": "A delayed clock and remaining toughness",
-      "category_ru": "Отложенная угроза и оставшаяся стойкость",
-      "explanation": "Shell Skin raises the wounded Spellweaver's remaining toughness from one to five. Each wounded enemy starts with three remaining toughness; one Zap apiece lowers both to two, below the three-toughness Spellshifter. Fatal Disease preserves that ordering across turn cleanup. Lock Aspect makes the delayed lethal effects destroy their victims rather than dissipate them, dealing their printed powers of eight and five to the enemy hero. Malison removes Lesser Disenchant: otherwise the opponent can remove Fatal Disease, letting its army recover while the plane-bound Spellshifter becomes the next victim. Blast removes the newest enchantment before damaging. Stacking two Locks buys an immediate kill, but spends too much to prepare and protect the remaining verdict.",
-      "explanation_ru": "Панцирь поднимает оставшуюся стойкость раненого Ткача с одного до пяти. У каждого врага сначала остаётся по три; Электрошок снижает оба значения до двух — ниже трёх единиц Ловкача. Болезнь сохраняет этот порядок после окончания ходов. Эфирные Узы заменяют спасительный переход уничтожением, и герой получает базовую силу погибших: восемь и пять. Проклятие убирает Снятие Чар: иначе враг снимет Болезнь, его армия восстановится, а следующим погибнет находящийся в Бесцветном Плане Ловкач. Бесцветный Удар сначала снимает самые новые чары. Две копии Уз позволяют немедленно убить одну цель, но стоят слишком дорого, чтобы подготовить и защитить оставшийся приговор.",
+      "briefing": "Win within two turns while preserving your Pale Spellweaver and Spellshifter. Two Pale Warps will trigger at the start of your next turn. Weakness leaves the Spellweaver, enemy Knight and enemy Zealot at one toughness; the Knight carries two copies. Your Spellshifter has three toughness in the Plane. The opponent has one Lesser Disenchant and two ether.",
+      "briefing_ru": "Победите за два хода, сохранив своих Бесцветных Ткача и Ловкача. В начале вашего следующего хода сработают две Деформации. Слабость оставляет Ткачу, вражеским Рыцарю и Воину по одной стойкости; на Рыцаре две копии чар. У вашего Ловкача в Бесцветном Плане три стойкости. У противника одно Снятие Чар и два эфира.",
+      "category": "A delayed clock and full toughness",
+      "category_ru": "Отложенный удар и полная стойкость",
+      "explanation": "Pale Warp compares full current toughness, without subtracting wounds. Shell Skin raises the weakened Spellweaver from one to two toughness, leaving the two enemies as the lowest-toughness Pale creatures. Lock Aspect prevents their dissipation and deals their printed powers of eight and five to the enemy hero when the Warps destroy them. Malison removes Lesser Disenchant: otherwise the opponent can remove one Weakness from the Knight, raising it to four toughness and making your protected Spellweaver the second victim. Blast removes the newest enchantment before damaging. Stacking two Locks buys one immediate kill, but spends too much to prepare and protect the remaining verdict.",
+      "explanation_ru": "Деформация сравнивает полную текущую стойкость, не вычитая раны. Ледяной Панцирь повышает стойкость ослабленного Ткача с одного до двух: оба врага остаются самыми слабыми бесцветными созданиями. Эфирные Узы запрещают им спасительный переход, а при гибели от Деформаций герой получает их базовую силу: восемь и пять. Проклятие убирает Снятие Чар: иначе враг снимет одну Слабость с Рыцаря, подняв его стойкость до четырёх, и второй жертвой станет ваш Ткач. Бесцветный Удар сначала снимает самые новые чары. Две копии Уз позволяют сразу убить одну цель, но тогда не хватит эфира подготовить и защитить второй приговор.",
       "hero_names": [
         "White Lord",
         "White Lord"
@@ -21398,14 +21398,14 @@
         "Белый Лорд"
       ],
       "hints": [
-        "The Warps choose the Pale creature with the least remaining toughness, from either army. A tie is not a safe plan for your own helper.",
-        "Prepare two victims below your protected creatures, stop dissipation from saving them, and account for the opponent's dispel.",
-        "Give the wounded Spellweaver Shell Skin. Lock both enemy aspects, Zap each enemy once, and discard the enemy's Lesser Disenchant with Malison. Leave Fatal Disease and both Pale Warps intact; their next triggers kill the locked Knight and Zealot."
+        "The Warps compare full toughness, including enchantment modifiers. Wounds do not lower that value.",
+        "Raise your Spellweaver above both enemies, prevent their dissipation, and account for the opponent's dispel.",
+        "Give your Spellweaver Shell Skin. Lock both enemy aspects and discard Lesser Disenchant with Malison. Keep both Pale Warps; their next triggers destroy the locked Knight and Zealot."
       ],
       "hints_ru": [
-        "Деформация выбирает бесцветное создание с наименьшей оставшейся стойкостью из обеих армий. Равенство опасно для вашего помощника.",
-        "Сделайте оставшуюся стойкость двух жертв ниже, чем у защищаемых созданий, запретите спасительный переход и учтите вражеское снятие чар.",
-        "Наложите Ледяной Панцирь на раненого Ткача. Свяжите обоих врагов Эфирными Узами, ударьте каждого Электрошоком и сбросьте Снятие Чар с помощью Проклятия. Сохраните Болезнь и обе Деформации: в начале хода они уничтожат связанных Рыцаря и Воина."
+        "Деформации сравнивают полную стойкость с учётом чар. Раны не уменьшают это значение.",
+        "Поднимите стойкость своего Ткача выше стойкости обоих врагов, запретите их спасительный переход и учтите вражеское снятие чар.",
+        "Наложите Ледяной Панцирь на своего Ткача, свяжите обоих врагов Эфирными Узами и сбросьте Снятие Чар с помощью Проклятия. Сохраните обе Деформации: в начале хода они уничтожат связанных Рыцаря и Воина."
       ],
       "id": "el2_tactical_v2_delayed_verdicts",
       "level": 4.0,
@@ -21425,7 +21425,8 @@
               "target": 4.0
             }
           ],
-          "label": "Put Shell Skin on the wounded Knight"
+          "label": "Put Shell Skin on the weakened Knight",
+          "label_ru": "Наложить Ледяной Панцирь на ослабленного Рыцаря"
         },
         {
           "commands": [
@@ -21482,20 +21483,22 @@
               "target": 5.0
             },
             {
-              "card": "ZAPP",
-              "kind": "cast",
-              "target": 4.0
-            },
-            {
-              "card": "ZAPP",
-              "kind": "cast",
-              "target": 5.0
-            },
-            {
               "kind": "end_phase"
+            },
+            {
+              "card": "CLNP",
+              "kind": "cast",
+              "side": 1,
+              "target": 4,
+              "grave": 6
+            },
+            {
+              "kind": "end_phase",
+              "side": 1
             }
           ],
-          "label": "Pass with both victims prepared but leave the dispel in hand"
+          "label": "Leave the dispel, then let the enemy remove a Weakness",
+          "label_ru": "Оставить снятие чар и позволить врагу убрать одну Слабость"
         }
       ],
       "solution": [
@@ -21511,16 +21514,6 @@
         },
         {
           "card": "PRBN",
-          "kind": "cast",
-          "target": 5.0
-        },
-        {
-          "card": "ZAPP",
-          "kind": "cast",
-          "target": 4.0
-        },
-        {
-          "card": "ZAPP",
           "kind": "cast",
           "target": 5.0
         },
@@ -21545,8 +21538,18 @@
         "creatures": {
           "2": {
             "card": "OUE2",
-            "damage": 1,
-            "enchantments": [],
+            "damage": 0,
+            "enchantments": [
+              {
+                "born": 7,
+                "card": "WEAK",
+                "id": 3,
+                "owner": 0,
+                "power": -4,
+                "toughness": -4,
+                "used": false
+              }
+            ],
             "flags": [
               "Outerplanar",
               "Disenchant"
@@ -21558,7 +21561,7 @@
             "regenerated": false,
             "resting": true,
             "sick": false,
-            "toughness": 2
+            "toughness": 1
           },
           "3": {
             "card": "OUE3",
@@ -21580,7 +21583,7 @@
           },
           "4": {
             "card": "SMWB",
-            "damage": 5,
+            "damage": 0,
             "enchantments": [
               {
                 "born": 7,
@@ -21589,6 +21592,24 @@
                 "owner": 0,
                 "power": 0,
                 "toughness": 0,
+                "used": false
+              },
+              {
+                "born": 7,
+                "card": "WEAK",
+                "id": 6,
+                "owner": 0,
+                "power": -4,
+                "toughness": -4,
+                "used": false
+              },
+              {
+                "born": 7,
+                "card": "WEAK",
+                "id": 7,
+                "owner": 0,
+                "power": -4,
+                "toughness": -4,
                 "used": false
               }
             ],
@@ -21599,15 +21620,15 @@
             "flying": false,
             "id": 4,
             "owner": 1,
-            "power": 8,
+            "power": 0,
             "regenerated": false,
             "resting": true,
             "sick": false,
-            "toughness": 8
+            "toughness": 1
           },
           "5": {
             "card": "SMTG",
-            "damage": 2,
+            "damage": 0,
             "enchantments": [
               {
                 "born": 7,
@@ -21616,6 +21637,15 @@
                 "owner": 0,
                 "power": 0,
                 "toughness": 0,
+                "used": false
+              },
+              {
+                "born": 7,
+                "card": "WEAK",
+                "id": 8,
+                "owner": 0,
+                "power": -4,
+                "toughness": -4,
                 "used": false
               }
             ],
@@ -21627,11 +21657,11 @@
             "flying": false,
             "id": 5,
             "owner": 1,
-            "power": 5,
+            "power": 1,
             "regenerated": false,
             "resting": true,
             "sick": false,
-            "toughness": 5
+            "toughness": 1
           }
         },
         "heroes": [
@@ -21661,15 +21691,6 @@
                 "power": 0,
                 "toughness": 0,
                 "used": false
-              },
-              {
-                "born": 7,
-                "card": "FTDS",
-                "id": 3,
-                "owner": 0,
-                "power": 0,
-                "toughness": 0,
-                "used": false
               }
             ],
             "faction": "White",
@@ -21678,14 +21699,10 @@
               "SHSK",
               "PRBN",
               "PRBN",
-              "ZAPP",
-              "ZAPP",
               "MALS",
               "OBLS"
             ],
             "hand_slots": [
-              -1,
-              -1,
               -1,
               -1,
               -1,
@@ -21697,16 +21714,14 @@
               1,
               2,
               3,
-              4,
-              5,
-              6
+              4
             ],
             "health": 8,
             "id": 0,
             "kind": "hero",
             "level": 4,
             "luck": 0,
-            "mana": 11,
+            "mana": 9,
             "maximum": 20,
             "skills": {},
             "spec": "NONE",
@@ -21756,7 +21771,7 @@
             "turns": 3
           }
         ],
-        "next_enchantment": 6,
+        "next_enchantment": 9,
         "next_id": 6,
         "payment_version": 1,
         "phase": 0,

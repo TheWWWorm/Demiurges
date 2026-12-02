@@ -1,0 +1,71 @@
+{
+	"accepted": true,
+	"case": "BMWM trial interleaved with WEAK discard retort",
+	"edition": "el2",
+	"events": [
+		{
+			"card": "MDWP",
+			"cost": 8,
+			"kind": "cast",
+			"power": 0,
+			"side": 0,
+			"target": 1
+		},
+		{
+			"card": "ZAPP",
+			"kind": "discard",
+			"side": 1,
+			"source_card": "MDWP"
+		},
+		{
+			"card": "WEAK",
+			"kind": "discard",
+			"side": 1,
+			"source_card": "MDWP"
+		},
+		{
+			"card": "WEAK",
+			"kind": "discard_answer",
+			"side": 1
+		},
+		{
+			"card": "ZAPP",
+			"kind": "discard",
+			"side": 0,
+			"source_card": "WEAK"
+		},
+		{
+			"card": "SHSK",
+			"kind": "discard",
+			"side": 0,
+			"source_card": "WEAK"
+		},
+		{
+			"card": "PSBR",
+			"kind": "discard",
+			"side": 0,
+			"source_card": "WEAK"
+		},
+		{
+			"count": 1,
+			"kind": "spec",
+			"side": 0,
+			"spec": "BMWM"
+		},
+		{
+			"amount": 3,
+			"kind": "damage",
+			"source_card": "MDWP",
+			"target": 1
+		}
+	],
+	"level": 1,
+	"live_caster_hand": [
+		"STRG",
+		"MGHT"
+	],
+	"live_health": 17,
+	"live_rng": 5837627,
+	"seed": 212,
+	"threshold": 0.209999993443489
+}

@@ -1,0 +1,543 @@
+{
+  "observations": [
+    {
+      "finding": "DUEL-001",
+      "edition": "el1",
+      "case": "Quick Fix then Unsummon",
+      "expected": {
+        "hand": [
+          "GBAT",
+          "QKFX"
+        ]
+      },
+      "actual": {
+        "hand": [
+          "GBAT",
+          "QKFX"
+        ]
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-002",
+      "edition": "el1",
+      "case": "CANV target dies during payment",
+      "expected": {
+        "health": [
+          22,
+          18
+        ],
+        "own_creatures": 0
+      },
+      "actual": {
+        "health": [
+          22,
+          18
+        ],
+        "own_creatures": 0
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-002",
+      "edition": "el1",
+      "case": "CNBL target dies during payment",
+      "expected": {
+        "health": [
+          22,
+          20
+        ],
+        "own_creatures": 0
+      },
+      "actual": {
+        "health": [
+          22,
+          20
+        ],
+        "own_creatures": 0
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-002",
+      "edition": "el1",
+      "case": "CLON target dies during payment",
+      "expected": {
+        "health": [
+          20,
+          20
+        ],
+        "own_creatures": 1
+      },
+      "actual": {
+        "health": [
+          20,
+          20
+        ],
+        "own_creatures": 1
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-003",
+      "edition": "el1",
+      "case": "1 Mana Burns",
+      "expected": {
+        "enemy_health": 2,
+        "finished": true
+      },
+      "actual": {
+        "enemy_health": 2,
+        "finished": true
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-003",
+      "edition": "el1",
+      "case": "2 Mana Burns",
+      "expected": {
+        "enemy_health": 2,
+        "finished": true
+      },
+      "actual": {
+        "enemy_health": 2,
+        "finished": true
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-004",
+      "edition": "el1",
+      "case": "gas and web at 1 health",
+      "expected": {
+        "health": [
+          1,
+          18
+        ],
+        "finished": true
+      },
+      "actual": {
+        "health": [
+          1,
+          18
+        ],
+        "finished": true
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-004",
+      "edition": "el1",
+      "case": "gas and web at 2 health",
+      "expected": {
+        "health": [
+          2,
+          18
+        ],
+        "finished": false
+      },
+      "actual": {
+        "health": [
+          2,
+          18
+        ],
+        "finished": false
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-004",
+      "edition": "el1",
+      "case": "gas and web at 3 health",
+      "expected": {
+        "health": [
+          3,
+          18
+        ],
+        "finished": false
+      },
+      "actual": {
+        "health": [
+          3,
+          18
+        ],
+        "finished": false
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-005",
+      "edition": "el1",
+      "case": "Scroll of Blessing with successful GBLP roll",
+      "expected": {
+        "stats": [
+          6,
+          6
+        ]
+      },
+      "actual": {
+        "stats": [
+          6,
+          6
+        ]
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-007",
+      "edition": "el1",
+      "case": "remove 1 Self Repair copies",
+      "expected": {
+        "survives": true
+      },
+      "actual": {
+        "survives": true
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-007",
+      "edition": "el1",
+      "case": "remove 2 Self Repair copies",
+      "expected": {
+        "survives": false
+      },
+      "actual": {
+        "survives": false
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-001",
+      "edition": "el2",
+      "case": "Quick Fix then Unsummon",
+      "expected": {
+        "hand": [
+          "GBAT",
+          "QKFX"
+        ]
+      },
+      "actual": {
+        "hand": [
+          "GBAT",
+          "QKFX"
+        ]
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-002",
+      "edition": "el2",
+      "case": "CANV target dies during payment",
+      "expected": {
+        "health": [
+          22,
+          18
+        ],
+        "own_creatures": 0
+      },
+      "actual": {
+        "health": [
+          22,
+          18
+        ],
+        "own_creatures": 0
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-002",
+      "edition": "el2",
+      "case": "CNBL target dies during payment",
+      "expected": {
+        "health": [
+          22,
+          20
+        ],
+        "own_creatures": 0
+      },
+      "actual": {
+        "health": [
+          22,
+          20
+        ],
+        "own_creatures": 0
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-002",
+      "edition": "el2",
+      "case": "CLON target dies during payment",
+      "expected": {
+        "health": [
+          20,
+          20
+        ],
+        "own_creatures": 1
+      },
+      "actual": {
+        "health": [
+          20,
+          20
+        ],
+        "own_creatures": 1
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-004",
+      "edition": "el2",
+      "case": "gas and web at 1 health",
+      "expected": {
+        "health": [
+          1,
+          18
+        ],
+        "finished": true
+      },
+      "actual": {
+        "health": [
+          1,
+          18
+        ],
+        "finished": true
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-004",
+      "edition": "el2",
+      "case": "gas and web at 2 health",
+      "expected": {
+        "health": [
+          2,
+          18
+        ],
+        "finished": false
+      },
+      "actual": {
+        "health": [
+          2,
+          18
+        ],
+        "finished": false
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-004",
+      "edition": "el2",
+      "case": "gas and web at 3 health",
+      "expected": {
+        "health": [
+          3,
+          18
+        ],
+        "finished": false
+      },
+      "actual": {
+        "health": [
+          3,
+          18
+        ],
+        "finished": false
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-005",
+      "edition": "el2",
+      "case": "Scroll of Blessing with successful GBLP roll",
+      "expected": {
+        "stats": [
+          6,
+          6
+        ]
+      },
+      "actual": {
+        "stats": [
+          6,
+          6
+        ]
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-007",
+      "edition": "el2",
+      "case": "remove 1 Self Repair copies",
+      "expected": {
+        "survives": true
+      },
+      "actual": {
+        "survives": true
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-007",
+      "edition": "el2",
+      "case": "remove 2 Self Repair copies",
+      "expected": {
+        "survives": false
+      },
+      "actual": {
+        "survives": false
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-006",
+      "edition": "el1",
+      "case": "Ether Trade against MSEN",
+      "expected": {
+        "strength_remains": true,
+        "hand": []
+      },
+      "actual": {
+        "strength_remains": true,
+        "hand": []
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-006",
+      "edition": "el1",
+      "case": "Ether Trade against ETEN",
+      "expected": {
+        "strength_remains": false,
+        "hand": [
+          "STRG"
+        ]
+      },
+      "actual": {
+        "strength_remains": false,
+        "hand": [
+          "STRG"
+        ]
+      },
+      "matches": true,
+      "reference_version": "EL1 inspection"
+    },
+    {
+      "finding": "DUEL-008",
+      "edition": "el2",
+      "case": "dispel Quick Fix protected by Lifeguard",
+      "expected": {
+        "survives": true,
+        "enchantments": []
+      },
+      "actual": {
+        "survives": true,
+        "enchantments": []
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01",
+      "historical_only": true,
+      "final_103_expected": "Quick Fix removal directly kills; Lifeguard cannot save the creature."
+    },
+    {
+      "finding": "DUEL-010",
+      "edition": "el2",
+      "case": "Lifeguard absorbs BRMC hit",
+      "expected": {
+        "bat_survives": true,
+        "attacker_survives": false
+      },
+      "actual": {
+        "bat_survives": true,
+        "attacker_survives": false
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-010",
+      "edition": "el2",
+      "case": "Lifeguard absorbs MAHO hit",
+      "expected": {
+        "bat_survives": true,
+        "attacker_survives": false
+      },
+      "actual": {
+        "bat_survives": true,
+        "attacker_survives": false
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-010",
+      "edition": "el2",
+      "case": "Lifeguard absorbs MYHO hit",
+      "expected": {
+        "bat_survives": true,
+        "attacker_survives": false
+      },
+      "actual": {
+        "bat_survives": true,
+        "attacker_survives": false
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    },
+    {
+      "finding": "DUEL-010",
+      "edition": "el2",
+      "case": "Lifeguard absorbs SGHT hit",
+      "expected": {
+        "bat_survives": true,
+        "attacker_survives": false,
+        "stats": [
+          6,
+          5
+        ]
+      },
+      "actual": {
+        "bat_survives": true,
+        "attacker_survives": false,
+        "stats": [
+          6,
+          5
+        ]
+      },
+      "matches": true,
+      "reference_version": "EL2 1.01"
+    }
+  ],
+  "failures": 0,
+  "executable_sha256": {
+    "el1": "409d3e08499ed61cb49a98be39ad0b67f22675bf80ec36ffc98b28cde1c89d14",
+    "el2": "6ad45a0ef8801df8a53c10d2765a78731db51bb20a8782f4fa19861ae32f26e2"
+  },
+  "reference_versions": {
+    "el1": "EL1 inspection",
+    "el2": "EL2 1.01"
+  },
+  "final_103_note": "Historical EL2 replay results require final-source verification; DUEL-008 differs in 1.03."
+}

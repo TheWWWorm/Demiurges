@@ -1,0 +1,568 @@
+[
+  {
+    "system": "casting-legality-and-target-selection",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:1016",
+      "game/src/duel/state.gd:1129",
+      "game/src/duel/state.gd:1330"
+    ],
+    "original_refs": [
+      "EL2 1.03 00720700, 00720740, 00720990",
+      "EL1 original per-card validators in audit/coverage/*.json",
+      "EL2 final1.03 00720700, 00720740, 00720990, 0071dbe0"
+    ],
+    "checks": [
+      "Read the generic final-1.03 target vector validator: hero/creature bounds, grave indices, NoTarget, mana/channel/health X bounds and dispellable enchantment guards.",
+      "Compared defence permissions and second-balance selection; DUEL-009 remains confirmed.",
+      "Blue owner verifies printed versus effective unsummon cost and per-card target restrictions.",
+      "Completed hand-command validation, target-vector shape and typed argument checks, phase permissions, alive/NoTarget/Plane gates, variable price and channels, grave/enchantment selection, and full-army constraints.",
+      "Every concrete spell and ability predicate is mapped in the faction ledgers. Plain script legality is separately recorded below."
+    ],
+    "issues": [
+      "DUEL-009",
+      "BLUE-002"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "spell-cost-payment-charges-and-card-lifetime",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:622",
+      "game/src/duel/state.gd:679",
+      "game/src/duel/state.gd:1193"
+    ],
+    "original_refs": [
+      "inspection/verify_native_turn_effects.py",
+      "EL2 1.03 0074f540, 007542b0",
+      "EL2 final1.03 007550b0 effective cost, 0071dbe0 accepted hand cast, 0074f270/007334d0 hand unlink",
+      "EL1 and EL2 original payment/snapshot callbacks cited in Red, Green and White findings"
+    ],
+    "checks": [
+      "Verified final Stasis setter rejects unchanged/increased ether and therefore rejects channel-only changes; a contrary sentence in patch103/NOTES was not treated as behavior.",
+      "Read ether-thorns payment loop and one specialization trial per paid ether before repeating damage for each copy.",
+      "Reproduced synchronous payment killing selected creatures, causing CANV/CNBL/CLON errors in both editions.",
+      "Red and Green owners compare effect-specific payment timing and snapshots.",
+      "Compared printed cost, additive wards, Lamia discounts, separate base/X/target-price payments, Stasis ether setter and payment callbacks.",
+      "Followed synchronous payment into nested creature deaths and hand discards. Final original unlinks the accepted card before payment; live retains a stale positional index (DUEL-014). Native removes it before payment.",
+      "Reviewed final cost-event branches against the implemented event-picker contract; unsupported original events are excluded explicitly rather than assumed reachable."
+    ],
+    "issues": [
+      "DUEL-002",
+      "RED-WLIF-PAYMENT",
+      "RED-ORSH-STASIS",
+      "GREEN-HEAL-ORDER",
+      "DUEL-014",
+      "RED-ANHL-SNAPSHOT",
+      "RED-DSIG-PAYMENT",
+      "GREEN-SPLK-ORDER",
+      "WHITE-OST3-WARD-COST"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "scripted-free-and-presented-casts",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:1266",
+      "game/src/duel/battle_scripts.gd"
+    ],
+    "original_refs": [
+      "EL2 final1.03 007f91d0/007f92f0 bindings, 007dc4b0/007dc5c0 queues, 0072e030/0072e450 command executors",
+      "EL2 final1.03 0071e0a0 plain cast, 00720d60 presented cast, 00720e00 script validator, 0071e170 effect dispatcher",
+      "EL2 final1.03 PALN 006bb430/006bb5b0",
+      "audit/integration-original-results.json (old1.01 runtime; final source independently checked)"
+    ],
+    "checks": [
+      "Read argument unpacking, target checks, presented ether grant/payment, hooks and specialized bypasses.",
+      "Traced script binding through queued command construction, typed vector validation, effect execution and shared specialization callbacks. Script command flag does not suppress CEXC in either original runtime control.",
+      "Presented original grants printed base ether through Stasis-aware setter then pays modified cost; current directly grants modified ether (DUEL-016).",
+      "Plain scripts remain free and may target NoTarget/Plane creatures, subject to executor-specific constraints. PALN/BRMZ original succeeds; current rejects (DUEL-019). CANV on an enemy remains rejected originally.",
+      "Recorded actual CEXC skipped draw (DUEL-018), defence gate (DUEL-015), plain target control, and presented funding/ward/Stasis controls."
+    ],
+    "issues": [
+      "DUEL-015",
+      "DUEL-016",
+      "DUEL-018",
+      "DUEL-019"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "creature-arrival-stats-auras-and-enchantment-attachment",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:2855",
+      "game/src/duel/state.gd:2941",
+      "game/src/duel/state.gd:3814"
+    ],
+    "original_refs": [
+      "inspection/verify_native_aura_combat.py",
+      "inspection/verify_native_army_limit.py",
+      "EL2 final1.03 00718aa0 effective modifier composition; per-card arrival/recipient/detach refs in audit/coverage/*.json",
+      "audit/red-lifecycle-notes.md Source-backed shared checks and Completed stat and turn-end checks"
+    ],
+    "checks": [
+      "Faction owners review every concrete creature registration, arrival callback, aura and active ability.",
+      "Native-model owner separately runs duplicate-enchantment and removal sequences.",
+      "Compared existing recipients versus future arrivals, self-affecting toughness auras, NoAffect suppression, Delusion parity and Alpha Strike priority; 18 focused native/live controls agree.",
+      "Read modifier attachment/removal and original cleanup boundary. TIQN/BEQN with Water Link exposes premature refresh death (LIFECYCLE-AURA-REVIVAL); TIWK/GRFG controls exclude an unsupported broader claim.",
+      "Native duplicate modifier/flag identity is reviewed separately with dynamic and packed-state removal probes."
+    ],
+    "issues": [
+      "GREEN-MOBE-AURA",
+      "LIFECYCLE-AURA-REVIVAL",
+      "NM-001",
+      "NM-002",
+      "NM-008",
+      "NM-012"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "dispel-removal-and-temporary-modifiers",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:933",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:3179"
+    ],
+    "original_refs": [
+      "EL1 00666480",
+      "EL2 1.03 0074fd20, 006b2a20, 007513e0",
+      "EL1 00666480 explicit dispel, 00666260 generic detach, 00610800 control removal eligibility",
+      "EL2 final1.03 0074fd20/0074fc70, 006d3cf0, 006e89c0, 006cd0c0, 006cd530, 006b61c0, 006c6f10, 006c8910, 00707b90",
+      "audit/blue-shared-removal.md"
+    ],
+    "checks": [
+      "Compared EL1 mastery-preserving dispel versus unconditional enchantment removal.",
+      "Rechecked final Quick Fix direct death against the old 1.01 damage path, correcting DUEL-008 to a live defect.",
+      "Artifact owner tests mastery returns and normally dispellable scroll effects.",
+      "Reviewed all generic helper branches and per-caller removal/expiry distinctions, removal eligibility, caster MSEN/ETEN returns, control capacity and printed surcharge calculation.",
+      "Mass dispel defers normal lethal cleanup until removed modifiers settle; current refreshes too early (BLUE-007). Real death lacks generic ETEN returns (BLUE-008).",
+      "Six Pale removal routes establish that CLNP/PRFY explicitly kill while FLIC/WHAS/CLSN/DECN defer to dissipation; only the first two differ (BLUE-009)."
+    ],
+    "issues": [
+      "DUEL-005",
+      "DUEL-006",
+      "DUEL-008",
+      "BLUE-007",
+      "BLUE-008",
+      "BLUE-009",
+      "WHITE-ARTIFACT-RETURNS",
+      "WHITE-WNBL-DISPEL"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "control-origin-and-colourless-plane",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:786",
+      "game/src/duel/state.gd:875",
+      "game/src/duel/state.gd:944"
+    ],
+    "original_refs": [
+      "inspection/verify_native_interception.py",
+      "inspection/verify_native_el2_interception.py",
+      "EL2 1.03 00755b20",
+      "EL2 final1.03 00755a00, 00755b20, 00755680, 00750540, 00750b80; detailed callbacks in audit/white-artifacts-findings.md",
+      "audit/evidence/white-artifacts/README.md",
+      "audit/blue-shared-removal.md"
+    ],
+    "checks": [
+      "Blue and White owners compare control stack, return-to-origin, plane suppression and faction-specific transitions.",
+      "Compared control-stack attachment/detachment, actual controller and original owner, full destination armies, append-on-return order, resting/sickness, Cutter exception and flag persistence.",
+      "Compared manual and automatic aspect transitions, Pale/bright suppression, non-Pale return, locks, ward health and ether tolls, beacon companions, and source follow-up order.",
+      "Focused OEXC prevalidation rejects combined ward/lock failures before changing either creature; partial-failure candidate rejected.",
+      "Confirmed missing Mana Thorns payment, wrong Beacon controller, Cutter return sickness, WNBL Plane dormancy, and PLWP full-toughness ordering; each has final source and focused controls."
+    ],
+    "issues": [
+      "BLUE-004",
+      "WHITE-ASPECT-WARD-THORNS",
+      "WHITE-BEACON-CONTROL",
+      "WHITE-CUTTER-RETURN",
+      "WHITE-WNBL-DISPEL",
+      "WHITE-PALE-WARP-ORDER",
+      "DUEL-017"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "creature-death-graveyard-and-leave-play-order",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:4353",
+      "game/src/duel/state.gd:4439"
+    ],
+    "original_refs": [
+      "EL2 1.03 007513e0",
+      "inspection/verify_native_spell_pairs.py",
+      "EL1 006673a0 leave dispatcher, 0066a690 repeated army-order cleanup",
+      "EL2 final1.03 007513e0 leave dispatcher",
+      "audit/red-lifecycle-notes.md"
+    ],
+    "checks": [
+      "Verified Quick Fix ordinary leave-play return is lost specifically on unsummon.",
+      "Compared grave append, effect removal, triggered draws/healing/resurrection and saved original/controller ownership.",
+      "Red owner investigates creation-order BATT/BASO/WEAK callbacks; Blue checks Water Link.",
+      "Completed registered global creation-order leave listeners, true death versus unsummon/exile contexts, grave insertion, saved controller/origin, recursive waves, modifier removal, and WTLK resurrection.",
+      "Fourteen aura/resurrection comparisons yield four TIQN/BEQN differences and ten passing controls; all seven controls without WTLK agree.",
+      "WKHR UNSM and GRUN public-command sequences confirm both editions omit the final wave. WKHR/WTLK ordering separately damages the returned creature incorrectly."
+    ],
+    "issues": [
+      "DUEL-001",
+      "RED-DEATH-ORDER",
+      "LIFECYCLE-WKHR-ORDER",
+      "LIFECYCLE-WKHR-UNSUMMON",
+      "LIFECYCLE-AURA-REVIVAL",
+      "BLUE-006",
+      "BLUE-008",
+      "BLACK-JRRG-GRAVE-ORDER"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "turn-start-income-recovery-and-draw-order",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:3534"
+    ],
+    "original_refs": [
+      "EL2 1.03 local/patch103/ghidra/dec103/Etherlords2.exe/00722390.c",
+      "EL2 1.03 0074f540",
+      "inspection/verify_native_hero_effects.py",
+      "EL2 final1.03 0071d840 controller, 00721380 transition, 00722080 regeneration, 00722120 untap, 00722390 income, 00755320 disturbance"
+    ],
+    "checks": [
+      "Compared final Stasis, per-caster MNST/MNBR, own MNVR, Orc Shaman count and second-player first-turn bonus.",
+      "Identified and corrected Blue replay setup mismatch: native ply 0 already has hero 0 on own turn 1; initializing both heroes' turn counts to zero delayed the income schedule.",
+      "Read complete controller sequence: turn transition/Plane returns, regeneration, untap, draw, income, Berserk synchronization, and registered start listeners.",
+      "Compared exact income arithmetic, second-player bonus, channel changes through Stasis, current-controller Shaman counts, draw cycle and recovery gates.",
+      "Used legal OEXC and Spirit Web preparation to isolate full-health REGN before Aspect Ward return; DUEL-017 reproduces in live and model."
+    ],
+    "issues": [
+      "DUEL-012",
+      "DUEL-017",
+      "WHITE-PALE-WARP-ORDER"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "turn-end-expiry-and-defence-return",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:3222",
+      "game/src/duel/state.gd:3278",
+      "game/src/duel/state.gd:3300"
+    ],
+    "original_refs": [
+      "inspection/verify_native_spell_durations.py",
+      "inspection/verify_native_reply_durations.py",
+      "EL1 006498a0 listener loop; EL2 final1.03 00724700, 00724d40, 00724fc0",
+      "audit/red-lifecycle-notes.md Completed stat and turn-end checks"
+    ],
+    "checks": [
+      "All factions replay multi-turn spell durations and review original expiry callbacks.",
+      "Confirmed Scroll of Blessing's lost preservation roll and dead-hero reaction problem.",
+      "Read current global-list traversal with visited set: removed listeners skipped, newly attached listeners can execute in the same turn end. Current fixed snapshot misses new MOBE expiry.",
+      "Checked temporary effect keeper/controller/original-owner conditions and per-card final expiry gates; disjoint controls distinguish ordinary BLSS, WNBL and HUNG.",
+      "Compared parasite listener placement, rightmost-to-left hand trim before recovery, damage clearing, NoRegen and RIOT gates, and declaration cleanup."
+    ],
+    "issues": [
+      "DUEL-003",
+      "DUEL-005",
+      "GREEN-MOBE-AURA",
+      "BLACK-PARASITE-ORDER",
+      "NM-009"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "attack-block-eligibility-and-shared-creature-flags",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:1921",
+      "game/src/duel/state.gd:1952",
+      "game/src/duel/state.gd:1967",
+      "game/src/duel/state.gd:2003",
+      "game/src/duel/state.gd:2036",
+      "game/src/duel/state.gd:3878"
+    ],
+    "original_refs": [
+      "inspection/verify_native_combat_outcomes.py",
+      "inspection/verify_native_melee.py",
+      "EL1 exported build/audit-full/black/decomp1-shared/006449c0.c:0x006449c0 attack declaration",
+      "EL1 exported build/audit-full/black/decomp1-shared/00644dc0.c:0x00644dc0 block declaration",
+      "EL1 exported build/audit-full/black/decomp1-shared/00645260.c:0x00645260 retreat",
+      "EL2 final build/audit-full/shared/dec103/0071f360.c:0x0071f360 attack declaration",
+      "EL2 final build/audit-full/shared/dec103/0071f790.c:0x0071f790 block declaration",
+      "EL2 final build/audit-full/shared/dec103/0071fcc0.c:0x0071fcc0 retreat",
+      "EL2 final build/audit-full/shared/dec103/00724fc0.c and00724f60.c: compulsory attack assignment",
+      "EL2 final build/audit-full/green/dec103/006eb190.c,006eb330.c,006eb510.c: Dense Forest cast/attach/predicate; Dark/Ancient equivalents006eacd0/006eb050 and006ea800/006eab80"
+    ],
+    "checks": [
+      "Read ready/sick/resting checks, forced attack, guard partners, forest restrictions, attack-tax payment, fly/elusive/NoAttack/NoTarget handling and block ordering.",
+      "Compared attack phase/acting owner, army membership, readiness/summoning sickness, NoAttack, declared status, Plane and fog rejection; ordinary declaration guards match.",
+      "Compared TeamAttack same-race partner and retreat dependency checks, Berserk compulsory assignment and its attack-tax exception. Original repeatedly adds compulsory attackers while tax is zero; current repeats until no eligible partner-dependent guard remains.",
+      "Compared per-LSDS attack ether charge, mana availability and original spend-ether call; repeated charges occur on each accepted new declaration, not a retreat.",
+      "Compared block phase/defending owner, ready/non-newborn blocker, target's existing attack, Fly, UB and natural Elusive/walls-only restriction. No general NoTarget restriction belongs to physical attack/block commands.",
+      "Both original block predicates test BHMO in either army before allowing a Wall to block a Beholder; current matches and does not invent an owner-only or NoAffect exception.",
+      "Read original block-list and target-map traversal; multiple blockers are permitted and inspected in their assignment order. Current preserves dictionary insertion order when reassigning.",
+      "Focused original public-command and live controls verified that EL1 ENFL leaves an attacker assigned but original Retreat can wake/withdraw it; current incorrectly tests readiness before existing assignment.",
+      "Focused before/after declaration power reduction under DNFR verified that original forest permission is checked on declaration; current refresh incorrectly withdraws existing attacks. Final forest source has one-time cast scan and declaration predicate, no continuous stat-change withdrawal callback.",
+      "Focused rejected recall of KBWR with KBGD dependency: original public commands preserve attack order[5,6]; current public non-searching API returnsfalse but changes order[6,5]. Original retreat checks before mutating; current erase/append rollback is not order preserving."
+    ],
+    "issues": [
+      "BLACK-ENFL-RETREAT",
+      "BLACK-FOREST-WITHDRAW",
+      "BLACK-GUARD-RETREAT-ORDER"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "melee-order-and-on-hit-followups",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:3895",
+      "game/src/duel/state.gd:3927",
+      "game/src/duel/state.gd:3972",
+      "game/src/duel/state.gd:4020",
+      "game/src/duel/state.gd:4050",
+      "game/src/duel/state.gd:4070",
+      "game/src/duel/state.gd:4116",
+      "game/src/duel/state.gd:3279"
+    ],
+    "original_refs": [
+      "EL2 1.03 007224e0",
+      "inspection/verify_native_spec_combat.py",
+      "inspection/ghidra/duel/Etherlords.exe/006466d0.c:0x006466d0 complete EL1 melee controller",
+      "EL2 final build/audit-full/shared/dec103/007224e0.c:0x007224e0 complete melee controller",
+      "EL2 final build/audit-full/black/decomp103/007278a0.c:0x007278a0 attack allotment/prevention",
+      "EL2 final build/audit-full/shared/dec103/0071d190.c:0x0071d190 Stone Skin/Lifeguard reduction",
+      "EL2 final build/audit-full/shared/dec103/00727a10.c:0x00727a10 positive-hit callback",
+      "EL2 final build/audit-full/shared/dec103/00727d20.c:0x00727d20 lethality/poison callback",
+      "EL2 final build/audit-full/black/decomp103/00724700.c:0x00724700 turn cleanup and Fatalism",
+      "etherlords/local/patch103/ghidra/dec103b/Etherlords2.exe/00752b30.c:0x00752b30 creature damage sentinel and protection"
+    ],
+    "checks": [
+      "Read first strike, Hornet mastery, double damage, Stone Skin allocation, trample, post-combat destruction and lifedrain ordering.",
+      "Black owner rechecks final Lifeguard secondary-hit suppression.",
+      "Red original/live tests confirm specialization healing overcounts hero overkill; ordinary Lifetap has a separate clamp.",
+      "Read original declaration snapshot and per-attacker blocker-map traversal, normal attacker-first exchange, first-strike branch, and hornet mastery ordering. Current matches the principal ordering paths in the bounded ordinary-combat corpus.",
+      "Read attacker whole-pool doubling and blocker strike doubling, allotment across multiple blockers, Stone Skin spending absorbed damage from the pool, remaining-health cap and trample carry-over; ordinary final-state replay matched.",
+      "Read the separate NoAffect condition on Beholder gaze in final1.03; physical damage itself is not blocked by NoAffect. Edition-specific gaze/witch-wall behavior is represented in current source and the card-owner review.",
+      "Read pre-lethal fire-elemental burn and snake venom, regeneration/dissipation branches, surviving-target Mechos/Hellfire/Destroy flag assignment and the pending-flag sweep. Lifeguard's zero result bypasses these original positive-hit callbacks, unlike current creature-hit handling (DUEL010).",
+      "Read after-fight Restless settlement and Cutter/Gibberling mastery wake paths, and hero positive-damage guard before discard/venom/draw/lifetap callbacks. Fighter overkill focused controls confirm the shared returned-damage cap mismatch DUEL013.",
+      "Read and directly reproduced pending destroy-flag death order: original army0 thenarmy1, each in army order; current hit-order list changes grave order when attack declarations are reversed.",
+      "Read final Fatalism sentinel and directly compared both Velos under Self Repair, Lifeguard and Energy Barrier. Regeneration and Lifeguard controls match; ordinary current damage incorrectly permits Energy Barrier to spare the creature.",
+      "Read final Fatalism sentinel and directly compared both Velos under Self Repair, Lifeguard and Energy Barrier. Regeneration and Lifeguard controls match; ordinary current damage incorrectly permits Energy Barrier to spare the creature. Legal OEXC exchange with Plane SMFX also demonstrates missing Plane bypass: original kills both Velos, current retains both."
+    ],
+    "issues": [
+      "DUEL-010",
+      "DUEL-013",
+      "BLACK-DOOM-ORDER",
+      "BLACK-FATALISM-ENBR"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "creature-damage-regeneration-and-dissipation",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:4160",
+      "game/src/duel/state.gd:4224",
+      "game/src/duel/state.gd:4238"
+    ],
+    "original_refs": [
+      "EL2 1.03 local/patch103/ghidra/dec103b/Etherlords2.exe/00752b30.c",
+      "EL1 006685f0, 0063f6d0, 00669a10; EL2 final1.03 00718290, 00754540, 00750540, 007559b0, 00718aa0",
+      "audit/evidence/green/shared-damage-review.md"
+    ],
+    "checks": [
+      "Read final protection order: NoAffect/special guard modifies damage, Energy Barrier, then Lifeguard, then destruction sentinel and damage callbacks.",
+      "Compared regeneration source minimum, NoRegen, Pain Link, and pale dissipation restrictions.",
+      "Completed dead-target guard, NoAffect/Plane immunity, barriers, Lifeguard, lethal sentinel, linked callbacks, regeneration minimum price and NoRegen-before-mastery ordering.",
+      "Nested MNTH/ETCH/WRBD regeneration-payment controls confirm Complicity heals before payment, no post-removal resurrection, and the final doubled resonance difference is accounted for.",
+      "Verified paid/free mastery recovery, edition-specific withdrawal, aspect-lock/ward failure, and subsequent death. Plane early return and forbidden mastery roll are recorded as Green findings."
+    ],
+    "issues": [
+      "DUEL-007",
+      "BLUE-003",
+      "DUEL-012",
+      "GREEN-PLANE-GUARD",
+      "GREEN-FTDS-CONTROL",
+      "GREEN-FTDS-ROLL"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "hero-damage-reactions-death-and-revival",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/state.gd:4254",
+      "game/src/duel/state.gd:4340",
+      "game/src/duel/state.gd:4520"
+    ],
+    "original_refs": [
+      "inspection/ghidra/duel/Etherlords.exe/00667880.c",
+      "local/patch103/ghidra/dec103/Etherlords2.exe/00751b00.c",
+      "EL2 final1.03 00751b00 complete dispatcher and capped returned damage, 007546c0 fatal winner check",
+      "audit/shared-results.json",
+      "audit/shared-original-results.json"
+    ],
+    "checks": [
+      "Read both original damage dispatchers, final doubled resonance, protection versus reaction order, kind-2 backlash, fatal latch and one-shot final Revival.",
+      "Ran audit/reproduce_shared.gd: 13 cases, 10 mismatches, 3 passing controls, no setup errors.",
+      "Fresh native commands confirm reaction order and raw backlash behavior on both inspection executables; final 1.03 code independently verifies the changed multiplier and preserved ordering.",
+      "Completed nested reaction suppression, effective damage/return value, raw kind2 bypass, max-health healing, protection roll timing, fatal latch and true Revival reset.",
+      "Verified one-shot final1.03 RVVE guard; old1.01 repeated Revival in the corpus is a version difference, not a current regression.",
+      "Focused cases cover final doubled ETCH, dead-target callbacks, reaction-before-protection, raw backlash/disturbance, and all three specialization overkill families in both editions."
+    ],
+    "issues": [
+      "DUEL-003",
+      "DUEL-004",
+      "DUEL-011",
+      "DUEL-012",
+      "DUEL-013"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "specialization-random-roll-and-ai-estimation",
+    "status": "checked",
+    "implementation_refs": [
+      "game/src/duel/specs.gd:15",
+      "game/src/duel/specs.gd:33",
+      "game/src/duel/specs.gd:84",
+      "game/src/duel/specs.gd:95"
+    ],
+    "original_refs": [
+      "inspection/verify_native_spec_roll.py",
+      "inspection/results/native-spec-roll-oracle.json",
+      "EL1 0066a8e0",
+      "EL2 1.03 00756330"
+    ],
+    "checks": [
+      "Compared LCG multiplier/addend/mask, inclusive 32767 divisor, per-trial draws, luck/suppression best/worst selection, strict threshold, and chance-class level lookup.",
+      "Verified final original expectation branch uses (percent * trials + 10) / 100 and excludes RVVE/ATMF/IRSK/DRSK/DRSL.",
+      "The repository explicitly documents the separate advisor fair-expectation mode; it is not misclassified as original parity."
+    ],
+    "issues": [],
+    "notes": "Card-specific choice of when, whose and how many rolls remains in faction and shared callback reviews. This entry covers the roll primitive only."
+  },
+  {
+    "system": "hero-skills-and-disturbance",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/hero_effects.gd",
+      "game/src/duel/state.gd:3534"
+    ],
+    "original_refs": [
+      "inspection/verify_native_hero_effects.py",
+      "inspection/results/native-hero-effects-oracle.json",
+      "EL1 00645be0; EL2 final1.03 0071d840, 00721380, 00722080, 00755320"
+    ],
+    "checks": [
+      "Read bounded original regeneration, concentration and disturbance branches and compared timing formulas, delay ranks and own-turn indexing.",
+      "Completed final controller integration, own-turn indexing, disturbance rank delay, Concentration cadence, Regeneration rank/max-health and ordering relative to automatic aspect return.",
+      "Source distinguishes raw kind2 disturbance from protected damage; focused Redirect/Barrier/Lifeguard controls establish DUEL-012."
+    ],
+    "issues": [
+      "DUEL-012",
+      "DUEL-017"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "spellbook-charges-draw-reservations-hand-order-and-discard",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/duel/spell_charges.gd",
+      "game/src/duel/state.gd:3703",
+      "game/src/duel/state.gd:3736",
+      "game/src/duel/state.gd:3788",
+      "game/src/duel/state.gd:4655"
+    ],
+    "original_refs": [
+      "inspection/verify_native_spell_charges.py",
+      "inspection/verify_native_el1_draw.py",
+      "EL2 1.03 00755f30",
+      "EL1 00669190 draw; EL2 final1.03 00753e40 draw, 00755f30 discard, 0074f270/007334d0 hand unlink"
+    ],
+    "checks": [
+      "Read Providence 1/2/4/7 initialization, per-slot reservation, monster weighting, normal draw cycle and first-game cantrip replacement.",
+      "Read displayed hand ordering, discard recursion and generated-card charge behavior.",
+      "Read both full original draw functions: per-slot available charges minus held reservations, normal cycle/reset, monster weighted choices, front insertion, and EL1 cantrip fallback/filter behavior.",
+      "Compared charge spend/return versus drawn-cycle membership, per-card discard callbacks and positional hand effects. Native phantom-book availability is separately recorded NM-013.",
+      "Final ordinary hand removal occurs before payment (DUEL-014). Post-cast draw has an attack-phase gate (DUEL-015). BMWM random-trial placement between discards differs (BLACK-MDWP-BMWM-ORDER)."
+    ],
+    "issues": [
+      "DUEL-014",
+      "DUEL-015",
+      "NM-013",
+      "BLACK-MDWP-BMWM-ORDER"
+    ],
+    "notes": "Source comparison and the listed bounded checks are complete; this does not prove every possible interaction."
+  },
+  {
+    "system": "second-game-card-balance-on-first-edition",
+    "status": "issue",
+    "implementation_refs": [
+      "game/src/content/second_balance.gd:3",
+      "game/src/content/second_balance.gd:47",
+      "game/src/duel/catalog.gd:468",
+      "game/src/duel/state.gd:643",
+      "game/src/duel/state.gd:1133",
+      "game/src/duel/combat_brain.gd:1842",
+      "game/src/duel/view.gd:739"
+    ],
+    "original_refs": [
+      "Second-balance mode contract; corresponding edition source behavior is referenced by each affected card",
+      "Remake optional-mode contract in game/src/content/second_balance.gd:3; imported card source semantics are final-1.03 rows in all five faction ledgers."
+    ],
+    "checks": [
+      "Confirmed CMBN defence is rejected by profile identity despite the mode's imported second-game rule.",
+      "Read second_balance.gd contract and apply/restore implementation, catalog second_rules/second_battle selection, all 178 edition/balance branches in state.gd, corresponding packer and native edition/second distinctions, saved setup selection and puzzle bypass.",
+      "Independent mode-contract check covers all 284 imported cards: costs/classes, power/toughness/flags, normalized EL2 rules, preserved EL1 hero/spec/artifact tables, object identity, second-battle switch and exact restoration after disabling; zero differences.",
+      "Separate EL1+SecondBalance baseline: 511 item rows, 6,429 live/native comparisons, zero mismatches. This parity run is not used as the independent contract oracle.",
+      "Reviewed remaining profile.id uses as native-edition hero/spec, rune/spellbook/artifact/global-event, presentation, or Pale-only branches. CMBN defence still incorrectly keys on profile.id and is DUEL-009."
+    ],
+    "issues": [
+      "DUEL-009"
+    ],
+    "notes": "Existing source-parity defects in imported card effects also affect this mode; these are linked to their card findings rather than presented as mode-selector bugs. Puzzles intentionally retain EL1 rules.",
+    "case_refs": [
+      "audit/evidence/native-model/mode_contract.gd",
+      "audit/evidence/native-model/mode-contract.json",
+      "audit/evidence/native-model/run-summary.json"
+    ]
+  },
+  {
+    "system": "effect-state-copy-save-and-restore",
+    "status": "checked",
+    "implementation_refs": [
+      "game/src/duel/state.gd:4691",
+      "game/src/duel/state.gd:4752",
+      "game/src/duel/state.gd:4770",
+      "game/src/duel/match_save.gd:28",
+      "game/src/duel/match_save.gd:224"
+    ],
+    "original_refs": [
+      "Remake save/copy contract: original effect semantics remain in faction/shared source ledgers; original binary save-file compatibility is outside this subsystem."
+    ],
+    "checks": [
+      "Read complete search_copy/snapshot/restore and decoder paths, including deep effect records, IDs, owner/controller, temporary effects, graves/hands/charges, RNG and per-turn counters.",
+      "14,569 valid live effect states across 1,144 item rows survived search copying, JSON decoding/restoration and next-phase continuation with zero discrepancies.",
+      "Reviewed legacy RLSS mark migration, caster-held WTLK relocation, Plane modifier refresh, version counters and validation-before-commit. Shared setup/profile references in search copies are read-only by contract; mutating consumers clone setup first.",
+      "Presentation next_card identity/history are not persisted duel effects. Search-only expected-spec credit is preserved by search_copy and is not part of ordinary saved-game semantics."
+    ],
+    "issues": [],
+    "notes": "No newly confirmed persistence defect. Preserving an existing wrong live effect correctly does not establish original rules parity.",
+    "case_refs": [
+      "audit/evidence/native-model/save_state.gd",
+      "audit/evidence/native-model/save-state-summary.json"
+    ]
+  }
+]

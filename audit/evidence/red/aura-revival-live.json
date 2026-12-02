@@ -1,0 +1,2393 @@
+[
+  {
+    "accepted": true,
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "enchanted": true,
+    "grave": [
+      [
+        "TIQN",
+        "TIWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "TIQN",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "TIQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [],
+          "flying": false,
+          "id": 5,
+          "owner": 0,
+          "power": 0,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 3
+        },
+        "kind": "summon",
+        "source_card": "TIQN"
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 2
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 3
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 5
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 2,
+        "target_card": "TIWR"
+      }
+    ],
+    "linked": false,
+    "recipient": "TIWR",
+    "source": "TIQN",
+    "summoned": true,
+    "victim": 2
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "6": {
+        "card": "TIQN",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 6,
+        "owner": 0,
+        "power": 0,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 3
+      }
+    },
+    "edition": "el1",
+    "enchanted": true,
+    "grave": [
+      [
+        "TIWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "TIQN",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "TIQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [],
+          "flying": false,
+          "id": 5,
+          "owner": 0,
+          "power": 0,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 3
+        },
+        "kind": "summon",
+        "source_card": "TIQN"
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 2
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 3
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 5
+      },
+      {
+        "card": "WTLK",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "card": "WTLK",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "WTLK",
+        "target": 5,
+        "target_card": "TIQN",
+        "toughness": 0
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 2,
+        "target_card": "TIWR"
+      },
+      {
+        "amount": 3,
+        "card": "WTLK",
+        "kind": "heal",
+        "source_card": "RIFT",
+        "target": 0
+      },
+      {
+        "kind": "wtlk_el1_gain_life_cue",
+        "side": 0
+      },
+      {
+        "creature": {
+          "card": "TIQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [],
+          "flying": false,
+          "id": 6,
+          "owner": 0,
+          "power": 0,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 3
+        },
+        "kind": "summon",
+        "source_card": "RIFT"
+      },
+      {
+        "arrival": 6,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 3
+      },
+      {
+        "arrival": 6,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      }
+    ],
+    "linked": true,
+    "recipient": "TIWR",
+    "source": "TIQN",
+    "summoned": true,
+    "victim": 2
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el2",
+    "enchanted": true,
+    "grave": [
+      [
+        "TIQN",
+        "TIWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "TIQN",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "TIQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [],
+          "flying": false,
+          "id": 5,
+          "owner": 0,
+          "power": 0,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "TIQN"
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 2
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 3
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 5
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "amount": 2,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 2,
+        "target_card": "TIWR"
+      }
+    ],
+    "linked": false,
+    "recipient": "TIWR",
+    "source": "TIQN",
+    "summoned": true,
+    "victim": 2
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 3
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "6": {
+        "card": "TIQN",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 6,
+        "owner": 0,
+        "power": 0,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 2
+      }
+    },
+    "edition": "el2",
+    "enchanted": true,
+    "grave": [
+      [
+        "TIWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "TIQN",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "TIQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [],
+          "flying": false,
+          "id": 5,
+          "owner": 0,
+          "power": 0,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "TIQN"
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 2
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 3
+      },
+      {
+        "arrival": 5,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 5
+      },
+      {
+        "card": "WTLK",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "card": "WTLK",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "WTLK",
+        "target": 5,
+        "target_card": "TIQN",
+        "toughness": 0
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "amount": 2,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 2,
+        "target_card": "TIWR"
+      },
+      {
+        "amount": 1,
+        "card": "WTLK",
+        "kind": "heal",
+        "source_card": "RIFT",
+        "target": 0
+      },
+      {
+        "kind": "wtlk_el2_gain_life_cue",
+        "side": 0
+      },
+      {
+        "creature": {
+          "card": "TIQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [],
+          "flying": false,
+          "id": 6,
+          "owner": 0,
+          "power": 0,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "RIFT"
+      },
+      {
+        "arrival": 6,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 3
+      },
+      {
+        "arrival": 6,
+        "card": "TIQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      }
+    ],
+    "linked": true,
+    "recipient": "TIWR",
+    "source": "TIQN",
+    "summoned": true,
+    "victim": 2
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "enchanted": true,
+    "grave": [
+      [
+        "TIWK",
+        "TIWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "TIWK",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "TIWK",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [],
+          "flying": false,
+          "id": 5,
+          "owner": 0,
+          "power": 1,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 3
+        },
+        "kind": "summon",
+        "source_card": "TIWK"
+      },
+      {
+        "arrival": 5,
+        "card": "TIWK",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 2
+      },
+      {
+        "arrival": 5,
+        "card": "TIWK",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 3
+      },
+      {
+        "arrival": 5,
+        "card": "TIWK",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 5
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIWK"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIWK"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 2,
+        "target_card": "TIWR"
+      }
+    ],
+    "linked": false,
+    "recipient": "TIWR",
+    "source": "TIWK",
+    "summoned": true,
+    "victim": 2
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 3,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 3
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "6": {
+        "card": "TIWK",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 6,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 3
+      }
+    },
+    "edition": "el1",
+    "enchanted": true,
+    "grave": [
+      [
+        "TIWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "TIWK",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "TIWK",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [],
+          "flying": false,
+          "id": 5,
+          "owner": 0,
+          "power": 1,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 3
+        },
+        "kind": "summon",
+        "source_card": "TIWK"
+      },
+      {
+        "arrival": 5,
+        "card": "TIWK",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 2
+      },
+      {
+        "arrival": 5,
+        "card": "TIWK",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 3
+      },
+      {
+        "arrival": 5,
+        "card": "TIWK",
+        "kind": "aura_cue",
+        "source": 5,
+        "target": 5
+      },
+      {
+        "card": "WTLK",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "card": "WTLK",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "WTLK",
+        "target": 5,
+        "target_card": "TIWK",
+        "toughness": 0
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 5
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIWK"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "TIWK"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 2,
+        "target_card": "TIWR"
+      },
+      {
+        "amount": 3,
+        "card": "WTLK",
+        "kind": "heal",
+        "source_card": "RIFT",
+        "target": 0
+      },
+      {
+        "kind": "wtlk_el1_gain_life_cue",
+        "side": 0
+      },
+      {
+        "creature": {
+          "card": "TIWK",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [],
+          "flying": false,
+          "id": 6,
+          "owner": 0,
+          "power": 1,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 3
+        },
+        "kind": "summon",
+        "source_card": "RIFT"
+      },
+      {
+        "arrival": 6,
+        "card": "TIWK",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 3
+      },
+      {
+        "arrival": 6,
+        "card": "TIWK",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      }
+    ],
+    "linked": true,
+    "recipient": "TIWR",
+    "source": "TIWK",
+    "summoned": true,
+    "victim": 2
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "enchanted": true,
+    "grave": [
+      [
+        "BEQN",
+        "BEWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "BEQN",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "BEQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Fly"
+          ],
+          "flying": true,
+          "id": 6,
+          "owner": 0,
+          "power": 1,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "BEQN"
+      },
+      {
+        "arrival": 6,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 5
+      },
+      {
+        "arrival": 6,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "amount": 2,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "BEQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "BEQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "BEWR"
+      }
+    ],
+    "linked": false,
+    "recipient": "BEWR",
+    "source": "BEQN",
+    "summoned": true,
+    "victim": 5
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "7": {
+        "card": "BEQN",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 7,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 2
+      }
+    },
+    "edition": "el1",
+    "enchanted": true,
+    "grave": [
+      [
+        "BEWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "BEQN",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "BEQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Fly"
+          ],
+          "flying": true,
+          "id": 6,
+          "owner": 0,
+          "power": 1,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "BEQN"
+      },
+      {
+        "arrival": 6,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 5
+      },
+      {
+        "arrival": 6,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      },
+      {
+        "card": "WTLK",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "card": "WTLK",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "WTLK",
+        "target": 6,
+        "target_card": "BEQN",
+        "toughness": 0
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "amount": 2,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "BEQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "BEQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "BEWR"
+      },
+      {
+        "amount": 2,
+        "card": "WTLK",
+        "kind": "heal",
+        "source_card": "RIFT",
+        "target": 0
+      },
+      {
+        "kind": "wtlk_el1_gain_life_cue",
+        "side": 0
+      },
+      {
+        "creature": {
+          "card": "BEQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Fly"
+          ],
+          "flying": true,
+          "id": 7,
+          "owner": 0,
+          "power": 1,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "RIFT"
+      },
+      {
+        "arrival": 7,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 7,
+        "target": 7
+      }
+    ],
+    "linked": true,
+    "recipient": "BEWR",
+    "source": "BEQN",
+    "summoned": true,
+    "victim": 5
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el2",
+    "enchanted": true,
+    "grave": [
+      [
+        "BEQN",
+        "BEWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "BEQN",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "BEQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Fly"
+          ],
+          "flying": true,
+          "id": 6,
+          "owner": 0,
+          "power": 1,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "BEQN"
+      },
+      {
+        "arrival": 6,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 5
+      },
+      {
+        "arrival": 6,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "amount": 2,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "BEQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "BEQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "BEWR"
+      }
+    ],
+    "linked": false,
+    "recipient": "BEWR",
+    "source": "BEQN",
+    "summoned": true,
+    "victim": 5
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "7": {
+        "card": "BEQN",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 7,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 2
+      }
+    },
+    "edition": "el2",
+    "enchanted": true,
+    "grave": [
+      [
+        "BEWR"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "BEQN",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "BEQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Fly"
+          ],
+          "flying": true,
+          "id": 6,
+          "owner": 0,
+          "power": 1,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "BEQN"
+      },
+      {
+        "arrival": 6,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 5
+      },
+      {
+        "arrival": 6,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      },
+      {
+        "card": "WTLK",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "card": "WTLK",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "WTLK",
+        "target": 6,
+        "target_card": "BEQN",
+        "toughness": 0
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "amount": 2,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "BEQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "BEQN"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "BEWR"
+      },
+      {
+        "amount": 1,
+        "card": "WTLK",
+        "kind": "heal",
+        "source_card": "RIFT",
+        "target": 0
+      },
+      {
+        "kind": "wtlk_el2_gain_life_cue",
+        "side": 0
+      },
+      {
+        "creature": {
+          "card": "BEQN",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Fly"
+          ],
+          "flying": true,
+          "id": 7,
+          "owner": 0,
+          "power": 1,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "RIFT"
+      },
+      {
+        "arrival": 7,
+        "card": "BEQN",
+        "kind": "aura_cue",
+        "source": 7,
+        "target": 7
+      }
+    ],
+    "linked": true,
+    "recipient": "BEWR",
+    "source": "BEQN",
+    "summoned": true,
+    "victim": 5
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "enchanted": true,
+    "grave": [
+      [
+        "GRFG",
+        "GIFG"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "GRFG",
+        "cost": 7,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "GRFG",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "NoAttack"
+          ],
+          "flying": false,
+          "id": 6,
+          "owner": 0,
+          "power": 4,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 10
+        },
+        "kind": "summon",
+        "source_card": "GRFG"
+      },
+      {
+        "arrival": 6,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 5
+      },
+      {
+        "arrival": 6,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "amount": 10,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "GRFG"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "GRFG"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "GIFG"
+      }
+    ],
+    "linked": false,
+    "recipient": "GIFG",
+    "source": "GRFG",
+    "summoned": true,
+    "victim": 5
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "7": {
+        "card": "GRFG",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "NoAttack"
+        ],
+        "flying": false,
+        "id": 7,
+        "owner": 0,
+        "power": 4,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 10
+      }
+    },
+    "edition": "el1",
+    "enchanted": true,
+    "grave": [
+      [
+        "GIFG"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "GRFG",
+        "cost": 7,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "GRFG",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "NoAttack"
+          ],
+          "flying": false,
+          "id": 6,
+          "owner": 0,
+          "power": 4,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 10
+        },
+        "kind": "summon",
+        "source_card": "GRFG"
+      },
+      {
+        "arrival": 6,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 5
+      },
+      {
+        "arrival": 6,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      },
+      {
+        "card": "WTLK",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "card": "WTLK",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "WTLK",
+        "target": 6,
+        "target_card": "GRFG",
+        "toughness": 0
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "amount": 10,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "GRFG"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "GRFG"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "GIFG"
+      },
+      {
+        "amount": 10,
+        "card": "WTLK",
+        "kind": "heal",
+        "source_card": "RIFT",
+        "target": 0
+      },
+      {
+        "kind": "wtlk_el1_gain_life_cue",
+        "side": 0
+      },
+      {
+        "creature": {
+          "card": "GRFG",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "NoAttack"
+          ],
+          "flying": false,
+          "id": 7,
+          "owner": 0,
+          "power": 4,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 10
+        },
+        "kind": "summon",
+        "source_card": "RIFT"
+      },
+      {
+        "arrival": 7,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 7,
+        "target": 7
+      }
+    ],
+    "linked": true,
+    "recipient": "GIFG",
+    "source": "GRFG",
+    "summoned": true,
+    "victim": 5
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el2",
+    "enchanted": true,
+    "grave": [
+      [
+        "GRFG",
+        "GIFG"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "GRFG",
+        "cost": 7,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "GRFG",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "NoAttack"
+          ],
+          "flying": false,
+          "id": 6,
+          "owner": 0,
+          "power": 4,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 10
+        },
+        "kind": "summon",
+        "source_card": "GRFG"
+      },
+      {
+        "arrival": 6,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 5
+      },
+      {
+        "arrival": 6,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "amount": 10,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "GRFG"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "GRFG"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "GIFG"
+      }
+    ],
+    "linked": false,
+    "recipient": "GIFG",
+    "source": "GRFG",
+    "summoned": true,
+    "victim": 5
+  },
+  {
+    "accepted": true,
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "7": {
+        "card": "GRFG",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "NoAttack"
+        ],
+        "flying": false,
+        "id": 7,
+        "owner": 0,
+        "power": 4,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 10
+      }
+    },
+    "edition": "el2",
+    "enchanted": true,
+    "grave": [
+      [
+        "GIFG"
+      ],
+      []
+    ],
+    "hand": [],
+    "history": [
+      {
+        "card": "GRFG",
+        "cost": 7,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "GRFG",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "NoAttack"
+          ],
+          "flying": false,
+          "id": 6,
+          "owner": 0,
+          "power": 4,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 10
+        },
+        "kind": "summon",
+        "source_card": "GRFG"
+      },
+      {
+        "arrival": 6,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 5
+      },
+      {
+        "arrival": 6,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 6,
+        "target": 6
+      },
+      {
+        "card": "WTLK",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "card": "WTLK",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "WTLK",
+        "target": 6,
+        "target_card": "GRFG",
+        "toughness": 0
+      },
+      {
+        "card": "RIFT",
+        "cost": 5,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 6
+      },
+      {
+        "amount": 10,
+        "kind": "damage",
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "GRFG"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 6,
+        "target_card": "GRFG"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "RIFT",
+        "target": 5,
+        "target_card": "GIFG"
+      },
+      {
+        "amount": 9,
+        "card": "WTLK",
+        "kind": "heal",
+        "source_card": "RIFT",
+        "target": 0
+      },
+      {
+        "kind": "wtlk_el2_gain_life_cue",
+        "side": 0
+      },
+      {
+        "creature": {
+          "card": "GRFG",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "NoAttack"
+          ],
+          "flying": false,
+          "id": 7,
+          "owner": 0,
+          "power": 4,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 10
+        },
+        "kind": "summon",
+        "source_card": "RIFT"
+      },
+      {
+        "arrival": 7,
+        "card": "GRFG",
+        "kind": "aura_cue",
+        "source": 7,
+        "target": 7
+      }
+    ],
+    "linked": true,
+    "recipient": "GIFG",
+    "source": "GRFG",
+    "summoned": true,
+    "victim": 5
+  }
+]

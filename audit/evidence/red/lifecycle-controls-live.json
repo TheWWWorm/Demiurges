@@ -1,0 +1,1477 @@
+[
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 1,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 2,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "ALST",
+      "DELS"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 1,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 2,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "DELS",
+      "ALST"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "LSST",
+            "id": 1,
+            "owner": 0,
+            "power": 1,
+            "toughness": 1
+          },
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 2,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 3,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 5
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "LSST",
+      "ALST",
+      "DELS"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 1,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 2,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "LSST",
+            "id": 3,
+            "owner": 0,
+            "power": 1,
+            "toughness": 1
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 5
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "DELS",
+      "ALST",
+      "LSST"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 1,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 2,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 3,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 4,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 1
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "DELS",
+      "DELS",
+      "ALST"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 3,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "5": {
+        "card": "BRMZ",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Trample",
+          "Lifetap",
+          "NoTarget",
+          "NoAffect"
+        ],
+        "flying": false,
+        "id": 5,
+        "owner": 0,
+        "power": 4,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 3
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "JYHD",
+      "BRMZ"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 3,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "5": {
+        "card": "BRMZ",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Trample",
+          "Lifetap",
+          "NoTarget",
+          "NoAffect"
+        ],
+        "flying": false,
+        "id": 5,
+        "owner": 0,
+        "power": 4,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 3
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "BRMZ",
+      "JYHD"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "5": {
+        "card": "ORWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "FS"
+        ],
+        "flying": false,
+        "granted": [
+          "Berserk"
+        ],
+        "id": 5,
+        "owner": 0,
+        "power": 9,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 1
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [
+        "TIWR"
+      ],
+      []
+    ],
+    "order": [
+      "IMML",
+      "ORWR"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "5": {
+        "card": "SLWL",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "NoAttack"
+        ],
+        "flying": false,
+        "id": 5,
+        "owner": 0,
+        "power": 12,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 1
+      }
+    },
+    "edition": "el1",
+    "grave": [
+      [
+        "TIWR"
+      ],
+      []
+    ],
+    "order": [
+      "IMML",
+      "IMML",
+      "IMML",
+      "SLWL"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 1,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 2,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "ALST",
+      "DELS"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 1,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 2,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "DELS",
+      "ALST"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "LSST",
+            "id": 1,
+            "owner": 0,
+            "power": 1,
+            "toughness": 1
+          },
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 2,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 3,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 5
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "LSST",
+      "ALST",
+      "DELS"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 1,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 2,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "LSST",
+            "id": 3,
+            "owner": 0,
+            "power": 1,
+            "toughness": 1
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 1,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 5
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "DELS",
+      "ALST",
+      "LSST"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 1,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "DELS",
+            "id": 2,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          },
+          {
+            "born": 7,
+            "card": "ALST",
+            "id": 3,
+            "owner": 0,
+            "power": 2,
+            "toughness": 0
+          }
+        ],
+        "flags": [],
+        "flying": false,
+        "granted": [
+          "FS",
+          "Trample"
+        ],
+        "id": 2,
+        "owner": 0,
+        "power": 4,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 1
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "DELS",
+      "DELS",
+      "ALST"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 3,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "5": {
+        "card": "BRMZ",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Trample",
+          "Lifetap",
+          "NoTarget",
+          "NoAffect"
+        ],
+        "flying": false,
+        "id": 5,
+        "owner": 0,
+        "power": 4,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 3
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "JYHD",
+      "BRMZ"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "2": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 2,
+        "owner": 0,
+        "power": 3,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "5": {
+        "card": "BRMZ",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Trample",
+          "Lifetap",
+          "NoTarget",
+          "NoAffect"
+        ],
+        "flying": false,
+        "id": 5,
+        "owner": 0,
+        "power": 4,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 3
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [],
+      []
+    ],
+    "order": [
+      "BRMZ",
+      "JYHD"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true
+    ],
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "5": {
+        "card": "ORWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "FS",
+          "Berserk"
+        ],
+        "flying": false,
+        "granted": [
+          "Berserk"
+        ],
+        "id": 5,
+        "owner": 0,
+        "power": 9,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 1
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [
+        "TIWR"
+      ],
+      []
+    ],
+    "order": [
+      "IMML",
+      "ORWR"
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "creatures": {
+      "3": {
+        "card": "TIWR",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [],
+        "flying": false,
+        "id": 3,
+        "owner": 1,
+        "power": 2,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 2
+      },
+      "4": {
+        "card": "GBAT",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "Fly"
+        ],
+        "flying": true,
+        "id": 4,
+        "owner": 1,
+        "power": 5,
+        "regenerated": false,
+        "resting": false,
+        "sick": false,
+        "toughness": 4
+      },
+      "5": {
+        "card": "SLWL",
+        "damage": 0,
+        "enchantments": [],
+        "flags": [
+          "NoAttack"
+        ],
+        "flying": false,
+        "id": 5,
+        "owner": 0,
+        "power": 12,
+        "regenerated": false,
+        "resting": false,
+        "sick": true,
+        "toughness": 1
+      }
+    },
+    "edition": "el2",
+    "grave": [
+      [
+        "TIWR"
+      ],
+      []
+    ],
+    "order": [
+      "IMML",
+      "IMML",
+      "IMML",
+      "SLWL"
+    ]
+  }
+]

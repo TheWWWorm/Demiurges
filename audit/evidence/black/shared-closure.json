@@ -1,0 +1,76 @@
+[
+  {
+    "group": "attack-block-eligibility-and-shared-creature-flags",
+    "editions": ["el1", "el2-1.03"],
+    "status": "issue",
+    "original_refs": [
+      "EL1 exported build/audit-full/black/decomp1-shared/006449c0.c:0x006449c0 attack declaration",
+      "EL1 exported build/audit-full/black/decomp1-shared/00644dc0.c:0x00644dc0 block declaration",
+      "EL1 exported build/audit-full/black/decomp1-shared/00645260.c:0x00645260 retreat",
+      "EL2 final build/audit-full/shared/dec103/0071f360.c:0x0071f360 attack declaration",
+      "EL2 final build/audit-full/shared/dec103/0071f790.c:0x0071f790 block declaration",
+      "EL2 final build/audit-full/shared/dec103/0071fcc0.c:0x0071fcc0 retreat",
+      "EL2 final build/audit-full/shared/dec103/00724fc0.c and00724f60.c: compulsory attack assignment",
+      "EL2 final build/audit-full/green/dec103/006eb190.c,006eb330.c,006eb510.c: Dense Forest cast/attach/predicate; Dark/Ancient equivalents006eacd0/006eb050 and006ea800/006eab80"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd:1921",
+      "game/src/duel/state.gd:1952",
+      "game/src/duel/state.gd:1967",
+      "game/src/duel/state.gd:2003",
+      "game/src/duel/state.gd:2036",
+      "game/src/duel/state.gd:3878"
+    ],
+    "checks": [
+      "Compared attack phase/acting owner, army membership, readiness/summoning sickness, NoAttack, declared status, Plane and fog rejection; ordinary declaration guards match.",
+      "Compared TeamAttack same-race partner and retreat dependency checks, Berserk compulsory assignment and its attack-tax exception. Original repeatedly adds compulsory attackers while tax is zero; current repeats until no eligible partner-dependent guard remains.",
+      "Compared per-LSDS attack ether charge, mana availability and original spend-ether call; repeated charges occur on each accepted new declaration, not a retreat.",
+      "Compared block phase/defending owner, ready/non-newborn blocker, target's existing attack, Fly, UB and natural Elusive/walls-only restriction. No general NoTarget restriction belongs to physical attack/block commands.",
+      "Both original block predicates test BHMO in either army before allowing a Wall to block a Beholder; current matches and does not invent an owner-only or NoAffect exception.",
+      "Read original block-list and target-map traversal; multiple blockers are permitted and inspected in their assignment order. Current preserves dictionary insertion order when reassigning.",
+      "Focused original public-command and live controls verified that EL1 ENFL leaves an attacker assigned but original Retreat can wake/withdraw it; current incorrectly tests readiness before existing assignment.",
+      "Focused before/after declaration power reduction under DNFR verified that original forest permission is checked on declaration; current refresh incorrectly withdraws existing attacks. Final forest source has one-time cast scan and declaration predicate, no continuous stat-change withdrawal callback.",
+      "Focused rejected recall of KBWR with KBGD dependency: original public commands preserve attack order[5,6]; current public non-searching API returnsfalse but changes order[6,5]. Original retreat checks before mutating; current erase/append rollback is not order preserving."
+    ],
+    "issues": ["BLACK-ENFL-RETREAT", "BLACK-FOREST-WITHDRAW", "BLACK-GUARD-RETREAT-ORDER"],
+    "evidence": ["timing-native.json", "timing-live.json", "forest-native.json", "forest-live.json", "guard-retreat-native.json", "guard-retreat-live.json"],
+    "notes": ["Read the final1.03 controller implementations separately from the original1.01 runtime probes. This is bounded semantic coverage, not a claim that every possible interaction combination was exhaustively enumerated."]
+  },
+  {
+    "group": "melee-order-and-on-hit-followups",
+    "editions": ["el1", "el2-1.03"],
+    "status": "issue",
+    "original_refs": [
+      "inspection/ghidra/duel/Etherlords.exe/006466d0.c:0x006466d0 complete EL1 melee controller",
+      "EL2 final build/audit-full/shared/dec103/007224e0.c:0x007224e0 complete melee controller",
+      "EL2 final build/audit-full/black/decomp103/007278a0.c:0x007278a0 attack allotment/prevention",
+      "EL2 final build/audit-full/shared/dec103/0071d190.c:0x0071d190 Stone Skin/Lifeguard reduction",
+      "EL2 final build/audit-full/shared/dec103/00727a10.c:0x00727a10 positive-hit callback",
+      "EL2 final build/audit-full/shared/dec103/00727d20.c:0x00727d20 lethality/poison callback",
+      "EL2 final build/audit-full/black/decomp103/00724700.c:0x00724700 turn cleanup and Fatalism",
+      "etherlords/local/patch103/ghidra/dec103b/Etherlords2.exe/00752b30.c:0x00752b30 creature damage sentinel and protection"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd:3895",
+      "game/src/duel/state.gd:3927",
+      "game/src/duel/state.gd:3972",
+      "game/src/duel/state.gd:4020",
+      "game/src/duel/state.gd:4050",
+      "game/src/duel/state.gd:4070",
+      "game/src/duel/state.gd:4116",
+      "game/src/duel/state.gd:3279"
+    ],
+    "checks": [
+      "Read original declaration snapshot and per-attacker blocker-map traversal, normal attacker-first exchange, first-strike branch, and hornet mastery ordering. Current matches the principal ordering paths in the bounded ordinary-combat corpus.",
+      "Read attacker whole-pool doubling and blocker strike doubling, allotment across multiple blockers, Stone Skin spending absorbed damage from the pool, remaining-health cap and trample carry-over; ordinary final-state replay matched.",
+      "Read the separate NoAffect condition on Beholder gaze in final1.03; physical damage itself is not blocked by NoAffect. Edition-specific gaze/witch-wall behavior is represented in current source and the card-owner review.",
+      "Read pre-lethal fire-elemental burn and snake venom, regeneration/dissipation branches, surviving-target Mechos/Hellfire/Destroy flag assignment and the pending-flag sweep. Lifeguard's zero result bypasses these original positive-hit callbacks, unlike current creature-hit handling (DUEL010).",
+      "Read after-fight Restless settlement and Cutter/Gibberling mastery wake paths, and hero positive-damage guard before discard/venom/draw/lifetap callbacks. Fighter overkill focused controls confirm the shared returned-damage cap mismatch DUEL013.",
+      "Read and directly reproduced pending destroy-flag death order: original army0 thenarmy1, each in army order; current hit-order list changes grave order when attack declarations are reversed.",
+      "Read final Fatalism sentinel and directly compared both Velos under Self Repair, Lifeguard and Energy Barrier. Regeneration and Lifeguard controls match; ordinary current damage incorrectly permits Energy Barrier to spare the creature. Legal OEXC exchange with Plane SMFX also demonstrates missing Plane bypass: original kills both Velos, current retains both."
+    ],
+    "issues": ["DUEL-010", "DUEL-013", "BLACK-DOOM-ORDER", "BLACK-FATALISM-ENBR"],
+    "evidence": ["focused-native.json", "focused-live.json", "doom-order-native.json", "doom-order-live.json", "timing-native.json", "timing-live.json", "fatalism-plane-native.json", "fatalism-plane-live.json"],
+    "notes": ["Black's 1,980 ordinary-combat corpus cases and206 mastery/multi-turn skirmishes matched their shared final-state fields before these focused interaction probes. Broad corpora remain ignored scratch; these focused contradictions are retained here. Parasite listener ordering is additionally documented as BLACK-PARASITE-ORDER for the parent's turn-end lifecycle group."]
+  }
+]

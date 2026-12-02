@@ -1,0 +1,115 @@
+{
+  "finding": "BLUE-006",
+  "original_version": "EL1 inspection executable",
+  "meaning": "Own modifier removal can occur before or after Water Link's leave listener; healing is registration-order dependent in original EL1.",
+  "cases": [
+    {
+      "edition": "el1",
+      "modifier": "SHSK",
+      "UWLS": false,
+      "cast_order": [
+        "SHSK",
+        "WTLK",
+        "RIFT"
+      ],
+      "initial_health": 20,
+      "final_health": 22,
+      "expected_health": 22,
+      "commands": [
+        {
+          "card": "SHSK",
+          "accepted": true
+        },
+        {
+          "card": "WTLK",
+          "accepted": true
+        },
+        {
+          "card": "RIFT",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "edition": "el1",
+      "modifier": "SHSK",
+      "UWLS": false,
+      "cast_order": [
+        "WTLK",
+        "SHSK",
+        "RIFT"
+      ],
+      "initial_health": 20,
+      "final_health": 26,
+      "expected_health": 26,
+      "commands": [
+        {
+          "card": "WTLK",
+          "accepted": true
+        },
+        {
+          "card": "SHSK",
+          "accepted": true
+        },
+        {
+          "card": "RIFT",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "edition": "el1",
+      "modifier": "STAT",
+      "UWLS": true,
+      "cast_order": [
+        "STAT",
+        "WTLK",
+        "RIFT"
+      ],
+      "initial_health": 20,
+      "final_health": 24,
+      "expected_health": 24,
+      "commands": [
+        {
+          "card": "STAT",
+          "accepted": true
+        },
+        {
+          "card": "WTLK",
+          "accepted": true
+        },
+        {
+          "card": "RIFT",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "edition": "el1",
+      "modifier": "STAT",
+      "UWLS": true,
+      "cast_order": [
+        "WTLK",
+        "STAT",
+        "RIFT"
+      ],
+      "initial_health": 20,
+      "final_health": 25,
+      "expected_health": 25,
+      "commands": [
+        {
+          "card": "WTLK",
+          "accepted": true
+        },
+        {
+          "card": "STAT",
+          "accepted": true
+        },
+        {
+          "card": "RIFT",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

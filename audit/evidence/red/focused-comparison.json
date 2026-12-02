@@ -1,0 +1,168 @@
+{
+  "aura_revival": [
+    {
+      "edition": "el1",
+      "source": "TIQN",
+      "recipient": "TIWR",
+      "linked": false,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    },
+    {
+      "edition": "el1",
+      "source": "TIQN",
+      "recipient": "TIWR",
+      "linked": true,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": true,
+      "actual_survives": false,
+      "matches": false
+    },
+    {
+      "edition": "el2",
+      "source": "TIQN",
+      "recipient": "TIWR",
+      "linked": false,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    },
+    {
+      "edition": "el2",
+      "source": "TIQN",
+      "recipient": "TIWR",
+      "linked": true,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": true,
+      "actual_survives": false,
+      "matches": false
+    },
+    {
+      "edition": "el1",
+      "source": "TIWK",
+      "recipient": "TIWR",
+      "linked": false,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    },
+    {
+      "edition": "el1",
+      "source": "TIWK",
+      "recipient": "TIWR",
+      "linked": true,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    },
+    {
+      "edition": "el1",
+      "source": "BEQN",
+      "recipient": "BEWR",
+      "linked": false,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    },
+    {
+      "edition": "el1",
+      "source": "BEQN",
+      "recipient": "BEWR",
+      "linked": true,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": true,
+      "actual_survives": false,
+      "matches": false
+    },
+    {
+      "edition": "el2",
+      "source": "BEQN",
+      "recipient": "BEWR",
+      "linked": false,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    },
+    {
+      "edition": "el2",
+      "source": "BEQN",
+      "recipient": "BEWR",
+      "linked": true,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": true,
+      "actual_survives": false,
+      "matches": false
+    },
+    {
+      "edition": "el1",
+      "source": "GRFG",
+      "recipient": "GIFG",
+      "linked": false,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    },
+    {
+      "edition": "el1",
+      "source": "GRFG",
+      "recipient": "GIFG",
+      "linked": true,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    },
+    {
+      "edition": "el2",
+      "source": "GRFG",
+      "recipient": "GIFG",
+      "linked": false,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    },
+    {
+      "edition": "el2",
+      "source": "GRFG",
+      "recipient": "GIFG",
+      "linked": true,
+      "accepted_original": true,
+      "accepted_live": true,
+      "expected_survives": false,
+      "actual_survives": false,
+      "matches": true
+    }
+  ],
+  "aura_revival_differences": 4,
+  "stat_arrival_immunity_controls": {
+    "cases": 18,
+    "differences": []
+  },
+  "original_runtime_versions": {
+    "el1": "inspection executable",
+    "el2": "inspection original (1.01 code); final 1.03 source checked separately"
+  },
+  "final_103_execution": "Only orsh_stasis_native.py executes a bounded actual 1.03 helper. Other final1.03 expectations are source-backed; no full 1.03 replay is claimed."
+}

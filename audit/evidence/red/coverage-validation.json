@@ -1,0 +1,17 @@
+{
+  "rows": 132,
+  "editions": {
+    "el1": 66,
+    "el2": 66
+  },
+  "status": {
+    "checked": 96,
+    "issue": 36
+  },
+  "original_refs": 524,
+  "manifest_files_verified": 44,
+  "python_scripts_parsed": 11,
+  "canonical_keys_match": true,
+  "implementation_file_lines_valid": true,
+  "focused_evidence_hashes_valid": true
+}

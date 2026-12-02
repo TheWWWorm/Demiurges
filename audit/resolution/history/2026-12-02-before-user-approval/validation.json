@@ -1,0 +1,322 @@
+{
+  "status": "passed",
+  "date": "2026-12-02",
+  "workspace": "C:\\projects\\Demiurges",
+  "baseline_commit": "a90d8d29d5f335fe6bb24d414e0ef6959689bf49",
+  "audit_findings": {
+    "total": 78,
+    "fixed": 63,
+    "partial": 3,
+    "deferred": 12,
+    "additional_deferred_followups": 3
+  },
+  "totals": {
+    "focused_assertions": 2656,
+    "native_coverage_comparisons": 21939,
+    "native_coverage_differences": 0,
+    "save_copy_continuations": 15056,
+    "puzzle_references_solved": 173,
+    "legal_refutation_prefixes": 350
+  },
+  "checks": [
+    {
+      "name": "audit_casting_check",
+      "args": [
+        "--integrated"
+      ],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 6.11,
+      "log": "evidence/final/main-focused-0-audit_casting_check.log",
+      "log_sha256": "8b3f85d674a23fecd9395382bdd70b039f63b27720ea8accdb28357a07372c68",
+      "checks": 151
+    },
+    {
+      "name": "audit_combat_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 5.73,
+      "log": "evidence/final/main-focused-1-audit_combat_check.log",
+      "log_sha256": "261bc85573f878f66f6d2b9875154faeddaa2d57d12f683e5a597d681542c4e3",
+      "assertions": 446
+    },
+    {
+      "name": "audit_lifecycle_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 5.83,
+      "log": "evidence/final/main-focused-2-audit_lifecycle_check.log",
+      "log_sha256": "90837d06786881940b6c867f06d4aab613bf4b6585f118106b73fce2cc069a42",
+      "checks": 392
+    },
+    {
+      "name": "audit_white_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 5.73,
+      "log": "evidence/final/main-focused-3-audit_white_check.log",
+      "log_sha256": "6547bd612ae4133c6224b8226bc9328f10b5a16e1768efd22d7d4d1e08f016c0",
+      "assertions": 162
+    },
+    {
+      "name": "audit_native_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 6.19,
+      "log": "evidence/final/main-focused-4-audit_native_check.log",
+      "log_sha256": "d137e798db53af6939a3ac1600df6deedd2ce95bf6c1e37ddfdb8a198c2fa48f",
+      "assertions": 307
+    },
+    {
+      "name": "audit_native_casting_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 5.91,
+      "log": "evidence/final/main-focused-5-audit_native_casting_check.log",
+      "log_sha256": "d85c5c528d522b83ea23df1759657b7ba3da398ebdade2f5b0694a583b91bf56",
+      "assertions": 421
+    },
+    {
+      "name": "audit_native_lifecycle_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 6.02,
+      "log": "evidence/final/main-focused-6-audit_native_lifecycle_check.log",
+      "log_sha256": "ec4d89bb859b21645f7409ad13c1a295bddcaee2807c664749a24b3b595dc2cf",
+      "checks": 777,
+      "native_cases": 89
+    },
+    {
+      "name": "patch_103_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 5.55,
+      "log": "evidence/final/main-compatibility-0-patch_103_check.log",
+      "log_sha256": "d7e2fdc42eb048869b1fd230147b95c6388e50d3e400cd8b279a3737d9b9d629"
+    },
+    {
+      "name": "d2_combat_rules_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 5.64,
+      "log": "evidence/final/main-compatibility-1-d2_combat_rules_check.log",
+      "log_sha256": "ce5a7b0499c814e76ee7e42509273293e38bd7b49dcf4d40ab16888cb04306a2"
+    },
+    {
+      "name": "save_safety_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 6.11,
+      "log": "evidence/final/main-compatibility-2-save_safety_check.log",
+      "log_sha256": "5b105096b1e2a3b57ebdc0a0f83b4312ebc7b2b6b5ac090f3677f3e325fbb1a6"
+    },
+    {
+      "name": "duel_rules_check",
+      "args": [
+        "--parity",
+        "--game=el1"
+      ],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 5.72,
+      "log": "evidence/final/main-parity-0-duel_rules_check.log",
+      "log_sha256": "51bd9876d487cc896375e5f1d64993c5c9fe3ea84c972d99c7e5d50f7e7dc1c9",
+      "cases": 110,
+      "comparisons": 111,
+      "differences": 0
+    },
+    {
+      "name": "duel_rules_check",
+      "args": [
+        "--parity",
+        "--game=el2"
+      ],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 6.39,
+      "log": "evidence/final/main-parity-1-duel_rules_check.log",
+      "log_sha256": "5ef5b0f694c87a8b0cf40d7e9b86bd9269028132dec4d159d069c180a2122663",
+      "cases": 135,
+      "comparisons": 135,
+      "differences": 0
+    },
+    {
+      "name": "duel_rules_check",
+      "args": [
+        "--parity",
+        "--game=el1",
+        "--balance=1"
+      ],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 6.02,
+      "log": "evidence/final/main-parity-2-duel_rules_check.log",
+      "log_sha256": "51bd9876d487cc896375e5f1d64993c5c9fe3ea84c972d99c7e5d50f7e7dc1c9",
+      "cases": 110,
+      "comparisons": 111,
+      "differences": 0
+    },
+    {
+      "name": "duel_model_coverage",
+      "args": [
+        "--game=el1"
+      ],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 54.94,
+      "log": "evidence/final/main-coverage-0-duel_model_coverage.log",
+      "log_sha256": "2e644741e469726260932e33e69f315c21302ecd003b7dfd1d82021d508bea21",
+      "cases": 538,
+      "comparisons": 6839,
+      "differences": 0
+    },
+    {
+      "name": "duel_model_coverage",
+      "args": [
+        "--game=el2"
+      ],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 91.64,
+      "log": "evidence/final/main-coverage-1-duel_model_coverage.log",
+      "log_sha256": "d3ef44d4a96b99380b03d2fc234ed2b9149b7f5e60e5dc7e29aeb58da3499730",
+      "cases": 634,
+      "comparisons": 8217,
+      "differences": 0
+    },
+    {
+      "name": "duel_model_coverage",
+      "args": [
+        "--game=el1",
+        "--balance=1"
+      ],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 66.95,
+      "log": "evidence/final/main-coverage-2-duel_model_coverage.log",
+      "log_sha256": "f1a567e7ac84b4de869451beff5bce99a23d3dcca6329f9165d11588187bced9",
+      "cases": 539,
+      "comparisons": 6883,
+      "differences": 0
+    },
+    {
+      "name": "audit_save_state_check",
+      "args": [],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 107.41,
+      "log": "evidence/final/main-state-0-audit_save_state_check.log",
+      "log_sha256": "8453733309df8962abb1846c8826174ba76ec3bfd0cb2a27948f73eb1b4436a3",
+      "checked_states": 15056
+    },
+    {
+      "name": "audit_puzzle_check",
+      "args": [
+        "--puzzles",
+        "--game=el1"
+      ],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 5.91,
+      "log": "evidence/final/main-state-1-audit_puzzle_check.log",
+      "log_sha256": "1aea35563927ad2992ec4e89af9cae09eb69fc5dcb5f393f81fa531007458bce",
+      "references": 87,
+      "solved": 87,
+      "refutation_prefixes": 185,
+      "begin_failures": 0,
+      "stat_failures": 0,
+      "refused": 0,
+      "solved_refutations": 0
+    },
+    {
+      "name": "audit_puzzle_check",
+      "args": [
+        "--puzzles",
+        "--game=el2"
+      ],
+      "status": "passed",
+      "exit_code": 0,
+      "seconds": 6.11,
+      "log": "evidence/final/main-state-2-audit_puzzle_check.log",
+      "log_sha256": "e2c5a34ff80a3606776c8d9f8ce2b3fe27d65615a8fadbc28673c06326a18b1e",
+      "references": 86,
+      "solved": 86,
+      "refutation_prefixes": 165,
+      "begin_failures": 0,
+      "stat_failures": 0,
+      "refused": 0,
+      "solved_refutations": 0
+    },
+    {
+      "name": "Headless editor import",
+      "status": "passed",
+      "log": "evidence/final/main-import.log"
+    },
+    {
+      "name": "Five release libraries",
+      "status": "passed",
+      "evidence": "evidence/native-builds.json",
+      "compile_warnings": 0,
+      "runtime_platform": "Windows",
+      "other_platforms": "Cross-build and file/header verification for Linux, universal macOS and Android arm64/x86_64."
+    },
+    {
+      "name": "Independent native representation and lifecycle C probe",
+      "status": "passed",
+      "evidence": "evidence/native-review/results.json",
+      "same_source_installed": true
+    },
+    {
+      "name": "git diff --check",
+      "status": "passed"
+    },
+    {
+      "name": "Puzzle progress unchanged after persistence guard",
+      "status": "passed",
+      "evidence": "evidence/puzzle-progress-side-effect.json",
+      "note": "The earlier unintended write remains disclosed; this does not imply restoration of prior values."
+    }
+  ],
+  "source_files": {
+    "game/native/bin/el_duel_brain.windows.x86_64.dll": "c7da0bcd56cb501b31b632919d35704f100e612877076ca106c0368cb304a2b9",
+    "game/native/bin/libel_duel_brain.android.arm64.so": "3de1ea50794bee8fc89a34bb59921f40285bfc9d4e80e40d3aaf6a14085b2ce6",
+    "game/native/bin/libel_duel_brain.android.x86_64.so": "3f4dba2a153dafd67752f3475f1c194f33fe46cd87784e0c6af8ff3f742dbec7",
+    "game/native/bin/libel_duel_brain.linux.x86_64.so": "dbb1458785a1bf6f195823c63cfcda53f898fdea9710d3a72c69ebe0bac111f9",
+    "game/native/bin/libel_duel_brain.macos.dylib": "4dc625dfa8d0c821411f5e436a728f268e05a1f8d6e81141eaec8bb22cfeb71a",
+    "game/native/el_duel_brain.c": "5c117aa62eb414bffd6e2e0f0d3b85af3369e24c8265c1f283f550485b0022bf",
+    "game/puzzles/el1.json": "4b77b29ab4d44ab29e10c5df532fd3941d3ff488f79e03e3e744027f4858e1a0",
+    "game/puzzles/el2.json": "6cb95e4764a2d882e8d6d12bf4f3c74f76cb6e51d73a2ec9e535d9f3a5f5bc52",
+    "game/src/duel/catalog.gd": "5facdc3e7d3ff6b3a8d60a5ac739fd887654652fb3dec94bc535de5f754d801c",
+    "game/src/duel/combat_brain.gd": "5e2fcd51ea7076b60a71fdb3ec970aa249fa3b4716fec45cb3654cc19f95d0ca",
+    "game/src/duel/match_save.gd": "11cdaab7d9c3713eda8a783b2aaee6df0b171688cab32f22bef9346b0340dc96",
+    "game/src/duel/state.gd": "e8996f8f0ae966eda7939baada4d95477dc68e031b7d61880f4be68d4ee2d3cd",
+    "tools/duel_rules_check.gd": "c7ce3f8e32a91313ee9f7653b249db23c54055563448d92d8e14f7feba652709",
+    "tools/patch_103_check.gd": "14b0e68c5ce9d0121c59f9a81957b2872e83510841d9804083f181e33e5280d2",
+    "tools/audit_casting_check.gd": "63c0b804c10015809adfe27ae91b95611335dd817383c957b002c0aa8b2b7605",
+    "tools/audit_combat_check.gd": "0e828ca8fb65d45cbdcbbe864467b96268b0fc9fa8a38d2d695499d1733925cd",
+    "tools/audit_lifecycle_check.gd": "51cc6fbb5b89f633dbc9322f2adabeed32de502d44fe05f43aed4efc2a3fc0eb",
+    "tools/audit_white_check.gd": "ca06d5377a3ea592aedec3fac20627ad4c081bc756de2ff14c421c940db2048e",
+    "tools/audit_native_check.gd": "961d78a4cdcbd8f892455f9d4f585da98db58db4cc74cbcc1746e5de2cf484a7",
+    "tools/audit_native_casting_check.gd": "499f6f0af6d8096cf30c58835d51b09bf0afdf8c80c6d536672086e655e4d857",
+    "tools/audit_native_lifecycle_check.gd": "b7f0c64deb1eaabe14e0d67ad0af4e73c462b6f81c7ee4f9006eb35b278f3c74",
+    "tools/audit_save_state_check.gd": "c85f324b5c5c73bc2079eee9d7d4e7da6266ebf2dbbfa99e782d719a5924858b",
+    "tools/audit_puzzle_check.gd": "99870c7891d0ae7aa53f163aed23ed9418c4ab0803bd38ada9bd93615eb8c91e"
+  },
+  "known_limits": [
+    "12 full findings, the disputed parts of 3 partial findings, and 3 additional original-game target-loss cases remain unchanged by request; see DECISIONS.md.",
+    "Native hidden-information and random forecast boundaries remain explicit. Coverage labels OMSW chance and the internal BLNK artifact unexercised; this is not exhaustive proof of all combinations.",
+    "A redundant Ice Storm in one existing puzzle reference is omitted by the ordinary native heuristic but is present in its proof list; every reference objective passes, and recorded native states agree.",
+    "Non-Windows native libraries were cross-built and structurally verified, not run on those platforms.",
+    "An initial puzzle harness run unintentionally changed local completion/mastery marks. No verified pre-run backup exists, so prior values were not guessed or erased; persistence is now disabled in the harness."
+  ],
+  "history": "Baseline audit reports, original executable probes and original implementation fingerprints remain historical evidence. This file fingerprints the installed fixed version."
+}

@@ -1,0 +1,96 @@
+{
+	"differences": 5,
+	"observations": [
+		{
+			"blind": 0,
+			"case": "cast two copies and remove one",
+			"crowding": [],
+			"edition": "el1",
+			"expected_survival": true,
+			"finding": "DUEL-007",
+			"limit": 0,
+			"live": {
+				"ether": 40,
+				"survives": true
+			},
+			"matches": false,
+			"model": {
+				"ether": 41,
+				"survives": false
+			}
+		},
+		{
+			"blind": 0,
+			"case": "remove both packed copies",
+			"crowding": [],
+			"edition": "el1",
+			"expected_survival": false,
+			"finding": "DUEL-007",
+			"limit": 0,
+			"live": {
+				"ether": 37,
+				"survives": false
+			},
+			"matches": false,
+			"model": {
+				"ether": 36,
+				"survives": true
+			}
+		},
+		{
+			"blind": 0,
+			"case": "cast two copies and remove one",
+			"crowding": [],
+			"edition": "el2",
+			"expected_survival": true,
+			"finding": "DUEL-007",
+			"limit": 0,
+			"live": {
+				"ether": 40,
+				"survives": true
+			},
+			"matches": false,
+			"model": {
+				"ether": 41,
+				"survives": false
+			}
+		},
+		{
+			"blind": 0,
+			"case": "remove both packed copies",
+			"crowding": [],
+			"edition": "el2",
+			"expected_survival": false,
+			"finding": "DUEL-007",
+			"limit": 0,
+			"live": {
+				"ether": 37,
+				"survives": false
+			},
+			"matches": false,
+			"model": {
+				"ether": 36,
+				"survives": true
+			}
+		},
+		{
+			"blind": 0,
+			"case": "dispel Quick Fix protected by Lifeguard (1.03 direct death)",
+			"crowding": [],
+			"edition": "el2",
+			"expected_survival": false,
+			"finding": "DUEL-008",
+			"limit": 0,
+			"live": {
+				"ether": 40,
+				"survives": true
+			},
+			"matches": false,
+			"model": {
+				"ether": 40,
+				"survives": false
+			}
+		}
+	],
+	"setup_errors": 0
+}

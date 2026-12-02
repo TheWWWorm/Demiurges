@@ -1,0 +1,17 @@
+{
+	"checks": [
+		"cost/original cost/class",
+		"power/toughness/flags",
+		"normalized per-card rule selection",
+		"first-edition hero/spec/artifact tables preserved",
+		"profile identity",
+		"global battle selector",
+		"restoration of every captured table"
+	],
+	"first_battle_after_disable": true,
+	"imported_cards": 284,
+	"issues": [],
+	"profile_identity_preserved": true,
+	"restored": true,
+	"second_battle_while_enabled": true
+}

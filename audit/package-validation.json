@@ -1,0 +1,15 @@
+{
+  "coverage_complete": true,
+  "source_cards": 684,
+  "findings": 78,
+  "parsed_files": {
+    ".md": 20,
+    ".py": 57,
+    ".json": 88,
+    ".gd": 52,
+    ".jsonl": 29
+  },
+  "local_markdown_links_checked": 176,
+  "sha256_checks": 117,
+  "errors": []
+}

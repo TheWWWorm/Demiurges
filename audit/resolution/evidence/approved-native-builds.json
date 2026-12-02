@@ -1,0 +1,199 @@
+{
+  "source_sha256": "b01620c57c7ac8a74cab4d42e2cb4564e83f25e1db7e01010f47cd857adc572b",
+  "abi": 13,
+  "zig": "0.15.2",
+  "ndk": "r30",
+  "clang": "Android (16134705, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb)",
+  "staging_folder": "C:\\projects\\Demiurges\\build\\audit-fixes\\native-approved-release",
+  "flags": [
+    "-std=c11",
+    "-O2",
+    "-Wall",
+    "-Wextra",
+    "-Wno-cast-function-type",
+    "-fvisibility=hidden",
+    "-shared",
+    "-ffile-prefix-map=C:\\projects\\Demiurges\\game\\native=native",
+    "-g0"
+  ],
+  "warnings": [],
+  "commands": [
+    [
+      "C:\\projects\\Demiurges\\build\\audit-fixes\\worktrees\\native\\build\\tools\\zig\\ziglang\\zig.exe",
+      "cc",
+      "-target",
+      "x86_64-windows-gnu",
+      "-std=c11",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Wno-cast-function-type",
+      "-fvisibility=hidden",
+      "-shared",
+      "-ffile-prefix-map=C:\\projects\\Demiurges\\game\\native=native",
+      "-g0",
+      "-s",
+      "-o",
+      "C:\\Users\\570SLI\\AppData\\Local\\Temp\\tmpcuvbe4fv\\el_duel_brain.dll",
+      "C:\\projects\\Demiurges\\game\\native\\el_duel_brain.c"
+    ],
+    [
+      "C:\\projects\\Demiurges\\build\\audit-fixes\\worktrees\\native\\build\\tools\\zig\\ziglang\\zig.exe",
+      "cc",
+      "-target",
+      "x86_64-linux-gnu.2.28",
+      "-std=c11",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Wno-cast-function-type",
+      "-fvisibility=hidden",
+      "-shared",
+      "-ffile-prefix-map=C:\\projects\\Demiurges\\game\\native=native",
+      "-g0",
+      "-fPIC",
+      "-s",
+      "-o",
+      "C:\\projects\\Demiurges\\build\\audit-fixes\\native-approved-release\\libel_duel_brain.linux.x86_64.so",
+      "C:\\projects\\Demiurges\\game\\native\\el_duel_brain.c"
+    ],
+    [
+      "C:\\projects\\Demiurges\\build\\audit-fixes\\worktrees\\native\\build\\tools\\zig\\ziglang\\zig.exe",
+      "cc",
+      "-target",
+      "aarch64-macos.11.0",
+      "-std=c11",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Wno-cast-function-type",
+      "-fvisibility=hidden",
+      "-shared",
+      "-ffile-prefix-map=C:\\projects\\Demiurges\\game\\native=native",
+      "-g0",
+      "-fPIC",
+      "-s",
+      "-Wl,-install_name,@rpath/libel_duel_brain.macos.dylib",
+      "-o",
+      "C:\\Users\\570SLI\\AppData\\Local\\Temp\\tmpm5chj56v\\aarch64.dylib",
+      "C:\\projects\\Demiurges\\game\\native\\el_duel_brain.c"
+    ],
+    [
+      "C:\\projects\\Demiurges\\build\\audit-fixes\\worktrees\\native\\build\\tools\\zig\\ziglang\\zig.exe",
+      "cc",
+      "-target",
+      "x86_64-macos.11.0",
+      "-std=c11",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Wno-cast-function-type",
+      "-fvisibility=hidden",
+      "-shared",
+      "-ffile-prefix-map=C:\\projects\\Demiurges\\game\\native=native",
+      "-g0",
+      "-fPIC",
+      "-s",
+      "-Wl,-install_name,@rpath/libel_duel_brain.macos.dylib",
+      "-o",
+      "C:\\Users\\570SLI\\AppData\\Local\\Temp\\tmpm5chj56v\\x86_64.dylib",
+      "C:\\projects\\Demiurges\\game\\native\\el_duel_brain.c"
+    ],
+    [
+      "C:\\projects\\Demiurges\\build\\audit-fixes\\toolchains\\android-ndk-r30\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe",
+      "--target=aarch64-linux-android24",
+      "-std=c11",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Wno-cast-function-type",
+      "-fvisibility=hidden",
+      "-shared",
+      "-ffile-prefix-map=C:\\projects\\Demiurges\\game\\native=native",
+      "-g0",
+      "-fPIC",
+      "-s",
+      "-Wl,-z,max-page-size=16384",
+      "-o",
+      "C:\\projects\\Demiurges\\build\\audit-fixes\\native-approved-release\\libel_duel_brain.android.arm64.so",
+      "C:\\projects\\Demiurges\\game\\native\\el_duel_brain.c",
+      "-lm"
+    ],
+    [
+      "C:\\projects\\Demiurges\\build\\audit-fixes\\toolchains\\android-ndk-r30\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\clang.exe",
+      "--target=x86_64-linux-android24",
+      "-std=c11",
+      "-O2",
+      "-Wall",
+      "-Wextra",
+      "-Wno-cast-function-type",
+      "-fvisibility=hidden",
+      "-shared",
+      "-ffile-prefix-map=C:\\projects\\Demiurges\\game\\native=native",
+      "-g0",
+      "-fPIC",
+      "-s",
+      "-Wl,-z,max-page-size=16384",
+      "-o",
+      "C:\\projects\\Demiurges\\build\\audit-fixes\\native-approved-release\\libel_duel_brain.android.x86_64.so",
+      "C:\\projects\\Demiurges\\game\\native\\el_duel_brain.c",
+      "-lm"
+    ]
+  ],
+  "artifacts": {
+    "game/native/bin/el_duel_brain.windows.x86_64.dll": {
+      "sha256": "059b349f3228aa6a26bb15da5557a870695f669f8665f2c3b53cb1da348d32f3",
+      "bytes": 270336,
+      "magic": "4d5a7800",
+      "architectures": [
+        "x86_64"
+      ]
+    },
+    "game/native/bin/libel_duel_brain.android.arm64.so": {
+      "sha256": "dbf4f5f01f12b6a3bca511a8b684bff7d54724477803977a67d950134389487a",
+      "bytes": 221416,
+      "magic": "7f454c46",
+      "architectures": [
+        "arm64"
+      ],
+      "load_segment_alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "android_16kb_compatible": true
+    },
+    "game/native/bin/libel_duel_brain.android.x86_64.so": {
+      "sha256": "51a4a99777609cede3ee4e2c54585cb3bf4bfb245ec6abf8bd50ae4617cc1726",
+      "bytes": 249008,
+      "magic": "7f454c46",
+      "architectures": [
+        "x86_64"
+      ],
+      "load_segment_alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "android_16kb_compatible": true
+    },
+    "game/native/bin/libel_duel_brain.linux.x86_64.so": {
+      "sha256": "6bd62918dd90719d5de73ba7ce26f960e51aa2d813706a954f77b88b1859e59a",
+      "bytes": 248768,
+      "magic": "7f454c46",
+      "architectures": [
+        "x86_64"
+      ]
+    },
+    "game/native/bin/libel_duel_brain.macos.dylib": {
+      "sha256": "4be4a6616b9f0774f5c508eb0d22b3e008f9c0bc97e539f47d61c19ba183674a",
+      "bytes": 584415,
+      "magic": "cafebabe",
+      "architectures": [
+        "arm64",
+        "x86_64"
+      ]
+    }
+  },
+  "runtime_scope": "Windows x86_64 is exercised by Godot. Linux, macOS and Android are cross-built and structurally checked; no target-device execution is claimed."
+}

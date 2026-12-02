@@ -1,0 +1,2590 @@
+[
+  {
+    "edition": "el1",
+    "code": "BRRD",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:BRRD",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005eac30"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Creature target, lethal destruction rather than direct exile, regeneration/damage protections, and artifact ready/charge payment were compared with the artifact executor and native use cases."
+    ],
+    "issues": [],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "DMRD",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:DMRD",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005eb330"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Adds +1/+1 to its caster army; application, joining/leaving creatures, detach, and cost-zero enchantment identity were compared. EL1 ETEN return is separately defective."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS"
+    ],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "ETAM",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:ETAM",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e7690"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Adds NoTarget to a creature; ordinary targeted dispel is screened, untargeted Cleanse removes the enchantment. Compared native candidate enumeration and actual Cleanse; EL1 ETEN return is defective."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS"
+    ],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "LNRD",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:LNRD",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005eba40"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Feedback-style caster-hero enchantment, reflected damage and end-of-opponent-turn removal were compared. Enchantment has artifact card identity and zero cost; EL1 ETEN return is defective."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS"
+    ],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "PCDU",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:PCDU",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e9300"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Fixed ceasefire applies NoAttack globally, expires after the opposing turn, and survives Cleanse. No ETEN return route exists because this effect is fixed."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "RDCL",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:RDCL",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e70c0"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Primary target takes9; all other characters on that target side take1, including its hero. Compared both hero and creature targets, damage protections, and artifact use cases."
+    ],
+    "issues": [],
+    "notes": [
+      "20 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "RDCM",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:RDCM",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005ea880"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Creature control requires opposing target and army capacity; control enchantment apply/detach and full-army restrictions were compared. Original ownership survives control. EL1 ETEN return is defective."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS"
+    ],
+    "notes": [
+      "6 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "RDDF",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:RDDF",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005ebdb0"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Defence-only artifact grants caster army+0/+3, covers arrivals, and expires at end of opponent turn. Compared phase restriction, apply/detach and ordinary use; EL1 ETEN return is defective."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS"
+    ],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "RDHL",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:RDHL",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e8550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Heals caster7 without maximum-health clamping; compared native use outcomes at full health and artifact readiness/charge consumption."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "RDIS",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:RDIS",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005eaed0"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Madness disables holder active abilities, and holder controller takes2 at its turn end. Compared apply/detach, controller selection and native use; EL1 ETEN return is defective."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS"
+    ],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "RDKN",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:RDKN",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x00654330"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Summons9/9 Knight with Trample, First Strike, Berserk, Restless, Regen3 and NoTarget. Untargeted GRUN can return it. Original recasts returned RDKN; EL1 catalog lacks the hand-cast rule."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS"
+    ],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "RDLG",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:RDLG",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e9810"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Deals3 to a selected creature or hero; compared target screening, damage path and artifact ready/charge consumption."
+    ],
+    "issues": [],
+    "notes": [
+      "20 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "RDRS",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:RDRS",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005ea390"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Selects any creature card in caster graveyard, removes that entry and revives it under caster control subject to army capacity. Compared target vectors and native artifact use; fixture ID gaps are not a rules discrepancy."
+    ],
+    "issues": [],
+    "notes": [
+      "1 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "SPBR",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:SPBR",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005ea610"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Removes a selected removable enchantment through ordinary dispel, including mastery handling, target screening, fixed-effect restrictions and creature control capacity checks."
+    ],
+    "issues": [],
+    "notes": [
+      "6 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "SPRG",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:SPRG",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e73a0"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Targets an attacking creature, destroys through non-regenerable damage, and is usable in either combat phase when a legal attacker exists. Compared native target acceptance and final cast callback."
+    ],
+    "issues": [],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "WNBL",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:WNBL",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e7d70"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Adds4/4 to one creature; original proper cost-zero BlessEnchantment can be dispelled, copied/returned and preserved by ending-hero GBLP. Current temporary-stat representation misses removal and mastery expiry. In EL2 its coloured modifiers must also sleep in Plane: actual native OUS1 4/5 becomes0/1 after Dissipate; current stays4/5."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS",
+      "DUEL-005",
+      "WHITE-WNBL-DISPEL"
+    ],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "WNHR",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:WNHR",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e6a20"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Summons2/5 Hero with First Strike. Hunt costs0, taps ready user and destroys a creature of power at least4. Compared native ability target/phase cases, self-target at buffed power, and GRUN return/recast."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "25 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "WNMG",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:WNMG",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x00654330"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Summons3/3 flying Maggot; compared printed creature data, army capacity, summoning state, actual artifact use, and GRUN return/recast."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "WNPZ",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:WNPZ",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e9a90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Taps creature and grants NoUntap; Break Paralysis requires tapped holder, pays4ether and4ordinary hero damage, then untaps. Compared ability native callback and current state handler; EL1 ETEN return is defective."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS"
+    ],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el1",
+    "code": "WRBN",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords1/regs__CombatSpells.json:WRBN",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:0x005e8720"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Unity gives each affected bright creature+1/+1 per other bright creature of the same race across both armies; compared apply/detach, NoAffect existing creatures, later arrivals and aspect-dependent refresh. EL1 ETEN return is defective."
+    ],
+    "issues": [
+      "WHITE-ARTIFACT-RETURNS"
+    ],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "ALLC",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:ALLC",
+      "inspection/results/el2-spells/code-classes.json: complete producer map has no ALLC; final1.03 RTTI/factory scan likewise has no producer"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Registry marks Use=-. No original spell-producer entry is present in the complete original spell factory map; no current duel handler or producer route exists. Checked absent producers and return/generation routes rather than treating an unsupported hand cast as a defect."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "ALNS",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:ALNS",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVAlienness@WhiteSpells@Combat@@; cast0x007040b0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x007040b0,0x00704260,0x00704590,0x007046c0,0x0071bab0,0x0071bac0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Counts opponent Pale creatures at application, stores that snapshot as power/toughness modifier, and returns card to original caster on any holder leave. Compared00704260/007046c0 with _enchant and _remove_creature."
+    ],
+    "issues": [],
+    "notes": [
+      "35 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "AOLS",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:AOLS",
+      "local/patch103/gog_en/Etherlords2.exe: ability0x0070cfb0"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Support row labels Jammer Last Service: requires ready user and1ether; direct-kills user and draws one, in either aspect. Compared0070cfb0, current courtesy handler and generated-token probe."
+    ],
+    "issues": [],
+    "notes": [
+      "Nine legal trap-generated-token native/live ability cases matched Cryptic Manifestation, Last Service and Dissipate, including used-action rejection."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "AOUD",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:AOUD",
+      "local/patch103/gog_en/Etherlords2.exe: ability0x006fff90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Support row labels Devourer Fiendish Manifestation: requires Plane and one channel, attempts aspect change before losing channel; seal failure does not consume channel. Compared006fff90 and current handler."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "AOUE",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:AOUE",
+      "local/patch103/gog_en/Etherlords2.exe: ability0x00702290"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Support row labels Enchanter Mystic Manifestation: requires Plane and removable enchantment cast by own hero; removes it then manifests. Compared00702290, target vectors and current handler."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "AOUF",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:AOUF",
+      "local/patch103/gog_en/Etherlords2.exe: ability0x006fe140"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Support row labels Samurai Sinister Manifestation: requires Plane and any graveyard card, changes aspect then consumes the chosen corpse; compared graveyard target kinds, effect ordering and final006fe140."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "AOUJ",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:AOUJ",
+      "local/patch103/gog_en/Etherlords2.exe: ability0x0070ccf0"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Support row labels SpellJammer Cryptic Manifestation: requires Plane and card in hand; changes aspect then discards one random card. Compared0070ccf0 and current handler; legal generated-token probe supplements empty-hand corpus."
+    ],
+    "issues": [],
+    "notes": [
+      "Nine legal trap-generated-token native/live ability cases matched Cryptic Manifestation, Last Service and Dissipate, including used-action rejection."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "AOUP",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:AOUP",
+      "local/patch103/gog_en/Etherlords2.exe: ability0x006fdca0"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Support row is the label for OuterplanarAbility, not a standalone spell. Dissipate requires bright ready unused user, changes aspect, clears combat assignment and taps. Compared final callback006fdca0, runtime ability cases and current pale handler."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "AOUS",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:AOUS",
+      "local/patch103/gog_en/Etherlords2.exe: ability0x006fe620"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Support row labels Shifter Cruel Manifestation: requires Plane and another own creature, sacrifices then manifests. Final006fe620 requires Plane; current live and native direct resolver wrongly accept bright users."
+    ],
+    "issues": [
+      "WHITE-CRUEL-ETHER"
+    ],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "BLNK",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:BLNK",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSpell@Combat@@; cast0x006b06b0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006b06b0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Final original base Spell cast006b06b0 returns0; artifact blank is crafting/adventure content and has no duel effect. Current rejects hand cast and uses it only as an artifact blank outside duel."
+    ],
+    "issues": [],
+    "notes": [
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "BNSH",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:BNSH",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVBanishment@WhiteSpells@Combat@@; cast0x00704f60",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x00704f60,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Requires bright Pale creature, attempts Plane entry and draws only after successful change; compared00704f60 and current targeted banish path."
+    ],
+    "issues": [],
+    "notes": [
+      "35 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "BRRD",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:BRRD",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVBreachingRod@Artefacts@Combat@@; cast0x006adf40",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006adf40,0x006ea2d0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Creature target, lethal destruction rather than direct exile, regeneration/damage protections, and artifact ready/charge payment were compared with the artifact executor and native use cases."
+    ],
+    "issues": [],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "CNSP",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:CNSP",
+      "inspection/results/el2-spells/code-classes.json: complete producer map has no CNSP; final1.03 RTTI/factory scan likewise has no producer"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Registry marks Use=-. No original spell-producer entry is present in the complete original spell factory map; no current duel handler or producer route exists. Checked absent producers and return/generation routes rather than treating an unsupported hand cast as a defect."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "COUT",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:COUT",
+      "inspection/results/el2-spells/code-classes.json: complete producer map has no COUT; final1.03 RTTI/factory scan likewise has no producer"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Registry marks Use=-. No original spell-producer entry is present in the complete original spell factory map; no current duel handler or producer route exists. Checked absent producers and return/generation routes rather than treating an unsupported hand cast as a defect."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "DMRD",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:DMRD",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVDominantRod@Artefacts@Combat@@; cast0x006ae6a0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ae6a0,0x006ae840,0x006aea20,0x006aec60,0x006bd340,0x006ea2d0,0x0071bdf0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Adds +1/+1 to its caster army; application, joining/leaving creatures, detach, and cost-zero enchantment identity were compared. EL1 ETEN return is separately defective."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "DRCD",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:DRCD",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVDrawCard@WhiteSpells@Combat@@; cast0x0070efd0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x0070efd0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Selected hero draws one; compared0070efd0 and current draw target/recipient."
+    ],
+    "issues": [],
+    "notes": [
+      "22 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "EHUN",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:EHUN",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVEncHuntress@WhiteSpells@Combat@@; cast0x006b06b0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006b06b0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Original EncHuntress/EncKonung/EncMaggot classes route cast to006b06b0(return0), not summon. Actual duel artifact summons produce WNHR/RDKN/WNMG respectively; returned cards preserve those codes. Current non-castable entries therefore match original duel behavior."
+    ],
+    "issues": [],
+    "notes": [
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "EKON",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:EKON",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVEncKonung@WhiteSpells@Combat@@; cast0x006b06b0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006b06b0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Original EncHuntress/EncKonung/EncMaggot classes route cast to006b06b0(return0), not summon. Actual duel artifact summons produce WNHR/RDKN/WNMG respectively; returned cards preserve those codes. Current non-castable entries therefore match original duel behavior."
+    ],
+    "issues": [],
+    "notes": [
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "ELKS",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:ELKS",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVLakeSnakeEnch@WhiteSpells@Combat@@; cast0x0070f2a0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x0070f2a0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Generated fixed-1/-1 mark attaches to creature and is not dispellable; lethal stat reduction uses normal state-death path. Compared0070f2a0 and mark handling."
+    ],
+    "issues": [],
+    "notes": [
+      "35 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "EMAG",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:EMAG",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVEncMaggot@WhiteSpells@Combat@@; cast0x006b06b0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006b06b0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Original EncHuntress/EncKonung/EncMaggot classes route cast to006b06b0(return0), not summon. Actual duel artifact summons produce WNHR/RDKN/WNMG respectively; returned cards preserve those codes. Current non-castable entries therefore match original duel behavior."
+    ],
+    "issues": [],
+    "notes": [
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "ENBR",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:ENBR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVEnergyBarrier@WhiteSpells@Combat@@; cast0x0070b5a0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006d91a0,0x006ea2d0,0x0070b5a0,0x0070b790,0x0070b7b0,0x0070ba80,0x0070bbf0,0x0070bda0,0x0070be00,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:4022",
+      "game/src/duel/state.gd:4160",
+      "game/src/duel/state.gd:4254"
+    ],
+    "checks": [
+      "Hero and creature forms add3 spell-damage shielding per copy; compared0070b7b0/0070bbf0 and shared damage dispatch. Ordinary spell protection matches; Warbond raw backlash incorrectly passes through shield in shared DUEL-012."
+    ],
+    "issues": [
+      "DUEL-012"
+    ],
+    "notes": [
+      "55 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "ETAM",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:ETAM",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVEtherAmulet@Artefacts@Combat@@; cast0x006aabb0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aabb0,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006aacb0,0x006aaf50,0x006ea2d0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Adds NoTarget to a creature; ordinary targeted dispel is screened, untargeted Cleanse removes the enchantment. Compared native candidate enumeration and actual Cleanse; EL1 ETEN return is defective."
+    ],
+    "issues": [],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "FTCH",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:FTCH",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVFetch@WhiteSpells@Combat@@; cast0x0070c6e0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x0070c6e0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Requires a channel, draws2 then loses one channel; compared0070c6e0 and current fetch ordering/cost validation."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "GBNS",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:GBNS",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVGreaterBanishment@WhiteSpells@Combat@@; cast0x00705210",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x00705210,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Snapshots both armies, attempts to put each bright Pale creature into Plane, and respects aspect locks/seals without touching already-Plane or non-Pale creatures; compared00705210."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "GCWR",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:GCWR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVGreaterCreatureWarding@WhiteSpells@Combat@@; cast0x00709bd0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x00709bd0,0x00709c80,0x00709ec0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:622"
+    ],
+    "checks": [
+      "Creature-class spell cost increases globally: LCWR adds2 per copy, GCWR adds the printed cost per copy. Original counters target class, not creature race/color. Compared00709880/00709bd0 and modifier apply/detach with cost()."
+    ],
+    "issues": [
+      "DUEL-016"
+    ],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "GEWR",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:GEWR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVGreaterEnchantmentWarding@WhiteSpells@Combat@@; cast0x0070a910",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x0070a910,0x0070a9c0,0x0070ac00,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:622"
+    ],
+    "checks": [
+      "Enchantment-class spell cost increases globally: LEWR adds2 per copy, GEWR adds the printed cost per copy. Compared0070a5c0/0070a910, modifier apply/detach and cost()."
+    ],
+    "issues": [
+      "DUEL-016"
+    ],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "GIFT",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:GIFT",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVGift@BlueSpells@Combat@@; cast0x006d3dd0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Permanently changes controller and true ownership to opponent, marks creature for extra ether disturbance, preserves old army-aura contributions and sets summoning sickness unless exempt. Compared006d3dd0; final data cost2 supersedes old1.01cost1."
+    ],
+    "issues": [],
+    "notes": [
+      "16 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "GRPL",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:GRPL",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVGraveyardToPlay@WhiteSpells@Combat@@; cast0x0070f090",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x0070f090,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Revives any creature corpse from either graveyard into caster army, retaining source grave selection; source grave owner army capacity is checked by original before caster capacity. Compared0070f090 and grave_owner_cap rule."
+    ],
+    "issues": [],
+    "notes": [
+      "2 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "GSWR",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:GSWR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVGreaterSorceryWarding@WhiteSpells@Combat@@; cast0x0070a270",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x0070a270,0x0070a320,0x0070a560,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:622"
+    ],
+    "checks": [
+      "Sorcery-class spell cost increases globally: LSWR adds2 per copy, GSWR adds the printed cost per copy. Compared00709f20/0070a270, modifier apply/detach and cost(); enchantment abilities do not use hand-spell ward cost."
+    ],
+    "issues": [
+      "WHITE-OST3-WARD-COST",
+      "DUEL-016"
+    ],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "LCWR",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:LCWR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVLesserCreatureWarding@WhiteSpells@Combat@@; cast0x00709880",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x00709880,0x00709930,0x00709b70,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:622"
+    ],
+    "checks": [
+      "Creature-class spell cost increases globally: LCWR adds2 per copy, GCWR adds the printed cost per copy. Original counters target class, not creature race/color. Compared00709880/00709bd0 and modifier apply/detach with cost()."
+    ],
+    "issues": [
+      "DUEL-016"
+    ],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "LEWR",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:LEWR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVLesserEnchantmentWarding@WhiteSpells@Combat@@; cast0x0070a5c0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x0070a5c0,0x0070a670,0x0070a8b0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:622"
+    ],
+    "checks": [
+      "Enchantment-class spell cost increases globally: LEWR adds2 per copy, GEWR adds the printed cost per copy. Compared0070a5c0/0070a910, modifier apply/detach and cost()."
+    ],
+    "issues": [
+      "DUEL-016"
+    ],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "LFGR",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:LFGR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVLifeguard@WhiteSpells@Combat@@; cast0x0070bea0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006d91a0,0x006ea2d0,0x0070b790,0x0070bea0,0x0070c090,0x0070c350,0x0070c4c0,0x0070c670,0x0070c6d0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:4022",
+      "game/src/duel/state.gd:4160",
+      "game/src/duel/state.gd:4254"
+    ],
+    "checks": [
+      "Hero and creature forms absorb damage and consume the guard; defence cast allowed. Compared0070c090/0070c4c0, final directkill and strike preparation. DUEL-008/010/012 describe remaining guard interactions."
+    ],
+    "issues": [
+      "DUEL-008",
+      "DUEL-010",
+      "DUEL-012",
+      "GREEN-PLANE-GUARD"
+    ],
+    "notes": [
+      "55 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "LNRD",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:LNRD",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVLinkingRod@Artefacts@Combat@@; cast0x006aedd0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006aedd0,0x006aefd0,0x006af0e0,0x006d3520,0x006ea2d0,0x00707b90,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Feedback-style caster-hero enchantment, reflected damage and end-of-opponent-turn removal were compared. Enchantment has artifact card identity and zero cost; EL1 ETEN return is defective."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "LSWR",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:LSWR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVLesserSorceryWarding@WhiteSpells@Combat@@; cast0x00709f20",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x00709f20,0x00709fd0,0x0070a210,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:622"
+    ],
+    "checks": [
+      "Sorcery-class spell cost increases globally: LSWR adds2 per copy, GSWR adds the printed cost per copy. Compared00709f20/0070a270, modifier apply/detach and cost(); enchantment abilities do not use hand-spell ward cost."
+    ],
+    "issues": [
+      "WHITE-OST3-WARD-COST",
+      "DUEL-016"
+    ],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OBLS",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OBLS",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVOuterBlast@WhiteSpells@Combat@@; cast0x00708560",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x00708560,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Final1.03 removes latest removable enchantment, skipping fixed marks, then deals3bypass damage if surviving target is Pale. Compared00708560 and current pale_obliteration. Old1.01 fixed-mark selection differs from final behavior."
+    ],
+    "issues": [],
+    "notes": [
+      "35 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OCLV",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OCLV",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVOuterCleave@WhiteSpells@Combat@@; cast0x00708050",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x00708050,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Pale target is killed through bypass damage unless aspect guard blocks it; non-Pale is returned to original owner hand and removed. Compared00708050 with current pale_cleave."
+    ],
+    "issues": [],
+    "notes": [
+      "35 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OCRP",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OCRP",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVOuterCripple@WhiteSpells@Combat@@; cast0x00708980",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006ad2e0,0x006b06b0,0x006ea2d0,0x00708980,0x00708b50,0x00708e70,0x00708fa0,0x007090d0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Taps creature, gives NoUntap and disabled dummy ability, and on turn end of caster opponent draws for opponent of holder current controller. Compared00708b50/00708e70/00708fa0; current caster/controller distinction matches."
+    ],
+    "issues": [],
+    "notes": [
+      "35 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OEXC",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OEXC",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVOuterExchange@WhiteSpells@Combat@@; cast0x007048a0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f36b0,0x006f7eb0,0x006fe2e0,0x007048a0,0x00704950,0x00704c10,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2486",
+      "game/src/duel/state.gd:855",
+      "game/src/duel/state.gd:875"
+    ],
+    "checks": [
+      "Grants once-per-turn1ether Transfer Aspects selecting a Plane creature then a bright one regardless controller; final00704c10 manifests first then enters second. Actual original command rejects locked incoming target, insufficient combined ward toll and seal before effects/payment, matching current combined prevalidation. Ordinary exchange succeeds."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OFLX",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OFLX",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVOuterFlux@WhiteSpells@Combat@@; cast0x00706d90",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x00706d90,0x007072d0,0x00737a50"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Counts caster non-Pale creatures, then deals that amount of bypass damage to every Plane creature in both armies. Compared00706d90 and current pale_flux resolution."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OMSW",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OMSW",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVOuterMindsweep@WhiteSpells@Combat@@; cast0x007093b0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x007093b0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Per hero in order0then1 counts distinct Pale races in own army, discards up to that count, then other hero draws that count of discarded cards. Compared007093b0 with current mystic_swap."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OMWP",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OMWP",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVOuterMindwipe@WhiteSpells@Combat@@; cast0x00709100",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x00709100,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Each hero discards number of own Plane creatures. Compared00709100, aspect checks and current mass_plane_discard; discard is clamped by available hand."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "ORFT",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:ORFT",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVOuterRift@WhiteSpells@Combat@@; cast0x00707c70",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ea2d0,0x00707c70,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Sacrifices chosen Plane creature through bypass lethal damage; only real death allows reviving selected corpse from either graveyard into caster army. Compared00707c70, capacity/owner handling and current pale_revival."
+    ],
+    "issues": [],
+    "notes": [
+      "5 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "ORPL",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:ORPL",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVOuterRipple@WhiteSpells@Combat@@; cast0x00707370",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x00707370,0x007077c0,0x007077d0,0x007077e0,0x00707a30,0x00707b90,0x0071bdf0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Deals3bypass damage to all Plane creatures then grants caster army+1/+1 until opposing turn ends. Compared00707370, army modifier callbacks and expiry00707b90."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OSJ1",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OSJ1",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSpellTriggerCreature1@WhiteSpells@Combat@@; cast0x0070d250",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x0070d250,0x0070e880,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113",
+      "game/src/duel/state.gd:3482",
+      "game/src/duel/state.gd:3814"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Generated token receives Dissipate, Cryptic Manifestation and Last Service. OSJ2/3 size is assigned by generating trap; the old corpus cheat-summoned0/0 tokens, so those36 invalid fixture rows are excluded and replaced by legal trap-created tokens.",
+      "Final post-summon0070e880 forces bright aspect; trap gives printed3/3. Checked current OSJ1 summon special case."
+    ],
+    "issues": [],
+    "notes": [
+      "Nine legal trap-generated-token native/live ability cases matched Cryptic Manifestation, Last Service and Dissipate, including used-action rejection.",
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "18 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OSJ2",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OSJ2",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSpellTriggerCreature2@WhiteSpells@Combat@@; cast0x0070d250",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x0070d250,0x0070e8a0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113",
+      "game/src/duel/state.gd:3482",
+      "game/src/duel/state.gd:3814"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Generated token receives Dissipate, Cryptic Manifestation and Last Service. OSJ2/3 size is assigned by generating trap; the old corpus cheat-summoned0/0 tokens, so those36 invalid fixture rows are excluded and replaced by legal trap-created tokens.",
+      "Final post-summon0070e8a0 accepts one integer and writes equal base power/toughness. Compared current base override and lethal zero-size cleanup; trap-specific sizing is recorded on OST2/OST3."
+    ],
+    "issues": [],
+    "notes": [
+      "Nine legal trap-generated-token native/live ability cases matched Cryptic Manifestation, Last Service and Dissipate, including used-action rejection.",
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OSJ3",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OSJ3",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSpellTriggerCreature3@WhiteSpells@Combat@@; cast0x0070d250",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x0070d250,0x0070e8a0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113",
+      "game/src/duel/state.gd:3482",
+      "game/src/duel/state.gd:3814"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Generated token receives Dissipate, Cryptic Manifestation and Last Service. OSJ2/3 size is assigned by generating trap; the old corpus cheat-summoned0/0 tokens, so those36 invalid fixture rows are excluded and replaced by legal trap-created tokens.",
+      "Final post-summon0070e8a0 accepts one integer and writes equal base power/toughness. Compared current base override and lethal zero-size cleanup; trap-specific sizing is recorded on OST2/OST3."
+    ],
+    "issues": [
+      "WHITE-OST3-WARD-COST"
+    ],
+    "notes": [
+      "Nine legal trap-generated-token native/live ability cases matched Cryptic Manifestation, Last Service and Dissipate, including used-action rejection.",
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OST1",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OST1",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSpellTrigger1@WhiteSpells@Combat@@; cast0x0070d6d0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac80,0x006aac90,0x006aaca0,0x006af0e0,0x006ea2d0,0x0070d6d0,0x0070d840,0x0070d9d0,0x0070e4a0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3482",
+      "game/src/duel/state.gd:3814"
+    ],
+    "checks": [
+      "Sorcery trigger snapshots pre-cast enchantments, cannot trigger on its own creation, waits when owner army full, and removes itself after successful token spawn. Compared trap callbacks and current _spell_traps.",
+      "Triggers on either hero sorcery, producing bright3/3OSJ1; compared0070d9d0 and current trigger side rules."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OST2",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OST2",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSpellTrigger2@WhiteSpells@Combat@@; cast0x0070dba0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac80,0x006aac90,0x006aaca0,0x006af0e0,0x006ea2d0,0x0070dba0,0x0070dd10,0x0070dea0,0x0070e4a0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3482",
+      "game/src/duel/state.gd:3814"
+    ],
+    "checks": [
+      "Sorcery trigger snapshots pre-cast enchantments, cannot trigger on its own creation, waits when owner army full, and removes itself after successful token spawn. Compared trap callbacks and current _spell_traps.",
+      "Triggers on either hero sorcery, producing PlaneOSJ2 with printed spell cost as size, independent of X or paid surcharge; compared0070dea0."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OST3",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OST3",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSpellTrigger3@WhiteSpells@Combat@@; cast0x0070e1a0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac80,0x006aac90,0x006aaca0,0x006af0e0,0x006ea2d0,0x0070e1a0,0x0070e310,0x0070e4a0,0x0070e4f0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3482",
+      "game/src/duel/state.gd:3814"
+    ],
+    "checks": [
+      "Sorcery trigger snapshots pre-cast enchantments, cannot trigger on its own creation, waits when owner army full, and removes itself after successful token spawn. Compared trap callbacks and current _spell_traps.",
+      "Triggers only on opponent sorcery; final0070e4f0 size uses printed cost+X+state+0xac. Normal payment precedes effect dispatch; dispatcher resets this accumulator immediately before the effect body. Ordinary Warding taxes must not change size, but current uses total paid. Native/live ZAPP cases confirm original1/1 versus current3/3 with LSWR and2/2 with GSWR."
+    ],
+    "issues": [
+      "WHITE-OST3-WARD-COST"
+    ],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OSWP",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OSWP",
+      "inspection/results/el2-spells/code-classes.json: complete producer map has no OSWP; final1.03 RTTI/factory scan likewise has no producer"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Registry marks Use=-. No original spell-producer entry is present in the complete original spell factory map; no current duel handler or producer route exists. Checked absent producers and return/generation routes rather than treating an unsupported hand cast as a defect."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "OUD1",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OUD1",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVDevourer1@WhiteSpells@Combat@@; cast0x00700cc0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x00700360,0x00700930,0x00700b80,0x00700cc0,0x00701fe0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Fiendish Manifestation requires Plane and channel; all Devour abilities require another targetable bright creature and strict stat comparisons. Bypass damage can dissipate Pale prey; gain applies only if prey actually died and devourer remains.",
+      "Final1.03 devour rejects Wall race, requires lower power, costs2ether, gains permanent1/1 and heals remaining prey health. Compared00700360; original1.01 allowed walls and is not target behavior."
+    ],
+    "issues": [],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "37 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OUD2",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OUD2",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVDevourer2@WhiteSpells@Combat@@; cast0x00701860",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x00700f50,0x007014d0,0x00701720,0x00701860,0x00701fe0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Fiendish Manifestation requires Plane and channel; all Devour abilities require another targetable bright creature and strict stat comparisons. Bypass damage can dissipate Pale prey; gain applies only if prey actually died and devourer remains.",
+      "Devour requires lower toughness, costs2ether, gains permanent1/1 and heals prey power after real kill. Compared00700f50 and native cases."
+    ],
+    "issues": [],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "37 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OUD3",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OUD3",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVDevourer3@WhiteSpells@Combat@@; cast0x00702000",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x00696e00,0x00701af0,0x00701fe0,0x00702000,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Fiendish Manifestation requires Plane and channel; all Devour abilities require another targetable bright creature and strict stat comparisons. Bypass damage can dissipate Pale prey; gain applies only if prey actually died and devourer remains.",
+      "Devour requires both lower power and lower toughness, costs3ether and adds one channel after real kill. Compared00701af0 and native cases."
+    ],
+    "issues": [],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "37 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OUE1",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OUE1",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVEnchanter1@WhiteSpells@Combat@@; cast0x00702dd0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x00696e00,0x006fe2e0,0x00702830,0x00702dd0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Mystic Manifestation requires Plane and own removable enchantment; personal rest ability can be used in either aspect when ready. Compared readiness, enchantment targets, fixed/protected holders and ordinary native ability cases.",
+      "Absorb costs1ether, removes eligible enchantment and gains its printed cost. Final00702830 confirms printed-cost lookup; old MNVR enchantment replay is version-inapplicable because final MNVR is a cost1sorcery."
+    ],
+    "issues": [],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "26 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OUE2",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OUE2",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVEnchanter2@WhiteSpells@Combat@@; cast0x00703550",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x00696e00,0x006fe2e0,0x00703060,0x00703550,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Mystic Manifestation requires Plane and own removable enchantment; personal rest ability can be used in either aspect when ready. Compared readiness, enchantment targets, fixed/protected holders and ordinary native ability cases.",
+      "Final1.03 Weave costs1+printed enchantment cost, copies to hand without removing it; fixed effects cannot be copied, Plane-holder enchantments may be copied. Compared00703060; old1.01 cost2 is obsolete."
+    ],
+    "issues": [],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "26 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OUE3",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OUE3",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVEnchanter3@WhiteSpells@Combat@@; cast0x00703da0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x00696e00,0x006fe2e0,0x007037e0,0x00703da0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Mystic Manifestation requires Plane and own removable enchantment; personal rest ability can be used in either aspect when ready. Compared readiness, enchantment targets, fixed/protected holders and ordinary native ability cases.",
+      "Final1.03 Transpose costs2+printed enchantment cost, removes eligible enchantment and gives its card to caster. Compared007037e0; old1.01 cost1 is obsolete. Current uses removable-holder restrictions."
+    ],
+    "issues": [],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "26 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OUS1",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OUS1",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVWarlock1@WhiteSpells@Combat@@; cast0x006fefd0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x00696e00,0x006fec10,0x006fefc0,0x006fefd0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Shifter Cruel Manifestation sacrifices another own creature and then manifests; final original requires Plane. Current accepts bright sacrifices, including resting users, and native direct resolver shares the missing check.",
+      "Channel Ether costs no ether, consumes one channel, adds3ether and taps/uses the creature. Compared006fec10 and valid native ability cases."
+    ],
+    "issues": [
+      "WHITE-CRUEL-ETHER"
+    ],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "28 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OUS2",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OUS2",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVWarlock2@WhiteSpells@Combat@@; cast0x006ff700",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x00696e00,0x006fe2e0,0x006ff220,0x006ff700,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Shifter Cruel Manifestation sacrifices another own creature and then manifests; final original requires Plane. Current accepts bright sacrifices, including resting users, and native direct resolver shares the missing check.",
+      "Ether Plea consumes all opponent ether and deals that amount to a chosen targetable creature or hero; taps and uses user. Compared006ff220, zero-mana rejection, targeting and native cases."
+    ],
+    "issues": [
+      "WHITE-CRUEL-ETHER"
+    ],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "52 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "OUS3",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:OUS3",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVWarlock3@WhiteSpells@Combat@@; cast0x006ffd40",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x00696e00,0x006fe2e0,0x006ff990,0x006ffd40,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Shifter Cruel Manifestation sacrifices another own creature and then manifests; final original requires Plane. Current accepts bright sacrifices, including resting users, and native direct resolver shares the missing check.",
+      "Heal ability counts all own creatures including Plane creatures, heals without maximum clamp, and taps user. Compared006ff990 and native ability cases."
+    ],
+    "issues": [
+      "WHITE-CRUEL-ETHER"
+    ],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "28 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "PCDU",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:PCDU",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVPouchOfDust@Artefacts@Combat@@; cast0x006ac590",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ac590,0x006ac630,0x006ac8c0,0x006ea2d0,0x00707b90,0x0071baf0,0x0071bc70,0x0071bdf0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Fixed ceasefire applies NoAttack globally, expires after the opposing turn, and survives Cleanse. No ETEN return route exists because this effect is fixed."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "PLSL",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:PLSL",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVPlanarSeal@WhiteSpells@Combat@@; cast0x00706a20",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x00706a20,0x00706ad0,0x00706d10,0x00707b90,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2486",
+      "game/src/duel/state.gd:855",
+      "game/src/duel/state.gd:875"
+    ],
+    "checks": [
+      "Global seal blocks aspect changes; standard removable caster enchantment with end-of-opposing-turn expiry. Compared00706a20 and shared expiry00707b90; spell and manifestation guards were traced."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "PLWP",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:PLWP",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVPlaneWarp@WhiteSpells@Combat@@; cast0x0070c960",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006d91a0,0x006ea2d0,0x0070c960,0x0070cae0,0x0070cc90,0x00737a50,0x00737c90",
+      "local/patch103/gog_en/Etherlords2.exe:0x00721380; selection0x00721d88 uses full toughness then object ID"
+    ],
+    "implementation_refs": [
+      "game/native/el_duel_brain.c:3812",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3464"
+    ],
+    "checks": [
+      "Applies counter on its caster; at that hero turn start chooses the Pale creature of least full toughness across both armies, stable ID ties, and deals bypass lethal damage; if none, dispels Warp. Final00721380:582-585 compares full toughness; live and native model subtract accumulated damage. Actual RIOT+3ZAPP on bright4-toughnessOUD1 beside healthy2-toughnessOUS2 makes original chooseOUS2, current chooseOUD1. Compared0070c960/0070cae0/0070cc90 and shared turn handler against _pale_warp."
+    ],
+    "issues": [
+      "WHITE-PALE-WARP-ORDER"
+    ],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "POUT",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:POUT",
+      "inspection/results/el2-spells/code-classes.json: complete producer map has no POUT; final1.03 RTTI/factory scan likewise has no producer"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Registry marks Use=-. No original spell-producer entry is present in the complete original spell factory map; no current duel handler or producer route exists. Checked absent producers and return/generation routes rather than treating an unsupported hand cast as a defect."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "PRBN",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:PRBN",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVPrimeBind@WhiteSpells@Combat@@; cast0x00705d10",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x00705d10,0x00705df0,0x007060b0,0x00706220,0x0071bab0,0x0071bac0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2486",
+      "game/src/duel/state.gd:855",
+      "game/src/duel/state.gd:875"
+    ],
+    "checks": [
+      "Lock Aspect blocks entering Plane, returns to caster on any holder leave, and on Pale holder leave damages original owner by base power. Compared00705df0/007060b0/00706220 and _remove_creature."
+    ],
+    "issues": [],
+    "notes": [
+      "35 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "PRGD",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:PRGD",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVPrimeGuide@WhiteSpells@Combat@@; cast0x007064a0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x007064a0,0x00706550,0x007068a0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2486",
+      "game/src/duel/state.gd:855",
+      "game/src/duel/state.gd:875"
+    ],
+    "checks": [
+      "Beacon grants Restless and on manifestation brings same-controller same-race Plane creatures along. Original00750540 captures controller and runs Beacon before aspect control listeners; currentplane_change settles control first and selects the wrong army on a controlled holder. Legal native/live reproduction confirms opposite companions manifest. Compared00706550/007068a0 and own creature exclusion."
+    ],
+    "issues": [
+      "WHITE-BEACON-CONTROL"
+    ],
+    "notes": [
+      "35 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "PRWR",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:PRWR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVPrimeWard@WhiteSpells@Combat@@; cast0x00705910",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x00705910,0x007059c0,0x00705c10,0x00705c70,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2486",
+      "game/src/duel/state.gd:855",
+      "game/src/duel/state.gd:875"
+    ],
+    "checks": [
+      "Aspect Ward attaches to selected hero, charges transitioning creature controller1ether and1ordinary damage per copy in either direction, and refuses transition if toll unavailable. Final00750540 pays each toll through007542b0; current directly subtracts ether and misses MNTH. Native/live both-direction controls confirm the missing thorn damage. Compared007059c0/00705c10 and shared plane-change00750b80."
+    ],
+    "issues": [
+      "WHITE-ASPECT-WARD-THORNS",
+      "DUEL-017"
+    ],
+    "notes": [
+      "22 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "PRWT",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:PRWT",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVPrimeWatch@WhiteSpells@Combat@@; cast0x00705580",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ea2d0,0x006f7eb0,0x00705580,0x00705630,0x00705830,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Adds global counter for future summons to enter Plane, except NoAffect; it does not retroactively change existing creatures. Apply/detach00705630/00705830 and current _summon were compared."
+    ],
+    "issues": [],
+    "notes": [
+      "11 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "RDCL",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:RDCL",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVRodofColossus@Artefacts@Combat@@; cast0x006aa500",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006aa500,0x006ea2d0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Primary target takes9; all other characters on that target side take1, including its hero. Compared both hero and creature targets, damage protections, and artifact use cases."
+    ],
+    "issues": [],
+    "notes": [
+      "20 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "RDCM",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:RDCM",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVRodOfCommand@Artefacts@Combat@@; cast0x006adba0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006adba0,0x006add70,0x006adeb0,0x006d3c90,0x006d3cf0,0x006ea2d0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50,0x00737c90",
+      "local/patch103/gog_en/Etherlords2.exe:0x00755b20 control transfer sets sickness unless computed NSS; no Cutter exception"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/combat_brain.gd:1820",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933",
+      "game/src/duel/state.gd:972"
+    ],
+    "checks": [
+      "Creature control requires opposing target and army capacity; control enchantment apply/detach and full-army restrictions were compared. Original ownership survives control. EL1 ETEN return is defective."
+    ],
+    "issues": [
+      "WHITE-CUTTER-RETURN"
+    ],
+    "notes": [
+      "6 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "RDDF",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:RDDF",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVRodOfDefence@Artefacts@Combat@@; cast0x006af110",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006af110,0x006af350,0x006af440,0x006af630,0x006ea2d0,0x006ec0f0,0x00707b90,0x0071bdf0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Defence-only artifact grants caster army+0/+3, covers arrivals, and expires at end of opponent turn. Compared phase restriction, apply/detach and ordinary use; EL1 ETEN return is defective."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "RDHL",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:RDHL",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVRodOfHealing@Artefacts@Combat@@; cast0x006ab720",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ab720,0x006ea2d0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Heals caster7 without maximum-health clamping; compared native use outcomes at full health and artifact readiness/charge consumption."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "RDIS",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:RDIS",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVRodOfInsanity@Artefacts@Combat@@; cast0x006ae1e0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ae1e0,0x006ae360,0x006ae570,0x006bb7c0,0x006ea2d0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Madness disables holder active abilities, and holder controller takes2 at its turn end. Compared apply/detach, controller selection and native use; EL1 ETEN return is defective."
+    ],
+    "issues": [],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "RDKN",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:RDKN",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVRodofKnights@Artefacts@Combat@@; cast0x007380b0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x00737a50,0x00737c90,0x007380b0,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Summons9/9 Knight with Trample, First Strike, Berserk, Restless, Regen3 and NoTarget. Untargeted GRUN can return it. Original recasts returned RDKN; EL1 catalog lacks the hand-cast rule."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "RDLG",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:RDLG",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVRodOfLightning@Artefacts@Combat@@; cast0x006acac0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006acac0,0x006ea2d0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Deals3 to a selected creature or hero; compared target screening, damage path and artifact ready/charge consumption."
+    ],
+    "issues": [],
+    "notes": [
+      "20 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "RDRS",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:RDRS",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVRodOfRessurection@Artefacts@Combat@@; cast0x006ad6c0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ad6c0,0x006ad830,0x006ea2d0,0x00737a50"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Selects any creature card in caster graveyard, removes that entry and revives it under caster control subject to army capacity. Compared target vectors and native artifact use; fixture ID gaps are not a rules discrepancy."
+    ],
+    "issues": [],
+    "notes": [
+      "1 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "SMFX",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:SMFX",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSamuraiFox@WhiteSpells@Combat@@; cast0x006fe2f0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006fe2f0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Samurai Sinister Manifestation uses any graveyard, removes exactly the chosen entry after attempted manifestation; Dissipate and ordinary native ability acceptance were compared. Their combat printed flags are preserved from the creature table."
+    ],
+    "issues": [],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "12 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "SMTG",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:SMTG",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSamuraiTiger@WhiteSpells@Combat@@; cast0x006fe2f0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006fe2f0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Samurai Sinister Manifestation uses any graveyard, removes exactly the chosen entry after attempted manifestation; Dissipate and ordinary native ability acceptance were compared. Their combat printed flags are preserved from the creature table."
+    ],
+    "issues": [],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "12 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "SMWB",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:SMWB",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSamuraiWildB@WhiteSpells@Combat@@; cast0x006fe2f0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x006fe2f0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:385",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:2113"
+    ],
+    "checks": [
+      "Compared original creature registry power/toughness/race/flags, summon callback and race-specific ability installation against PALE_SUMMONS, PALE_RACE_ABILITIES and _pale_abilities. Ordinary Pale summons start in Plane; OSJ1 specifically starts bright. Summoning sickness and rest-use gating were checked.",
+      "Samurai Sinister Manifestation uses any graveyard, removes exactly the chosen entry after attempted manifestation; Dissipate and ordinary native ability acceptance were compared. Their combat printed flags are preserved from the creature table."
+    ],
+    "issues": [],
+    "notes": [
+      "3 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "12 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "SPBL",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:SPBL",
+      "inspection/results/el2-spells/code-classes.json: complete producer map has no SPBL; final1.03 RTTI/factory scan likewise has no producer"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367"
+    ],
+    "checks": [
+      "Registry marks Use=-. No original spell-producer entry is present in the complete original spell factory map; no current duel handler or producer route exists. Checked absent producers and return/generation routes rather than treating an unsupported hand cast as a defect."
+    ],
+    "issues": [],
+    "notes": []
+  },
+  {
+    "edition": "el2",
+    "code": "SPBR",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:SPBR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSpellBreaker@Artefacts@Combat@@; cast0x006ad930",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006ad930,0x006ea2d0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Removes a selected removable enchantment through ordinary dispel, including mastery handling, target screening, fixed-effect restrictions and creature control capacity checks."
+    ],
+    "issues": [],
+    "notes": [
+      "6 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "SPRG",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:SPRG",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVSpikedRing@Artefacts@Combat@@; cast0x006aa8b0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006aa8b0,0x006ea2d0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Targets an attacking creature, destroys through non-regenerable damage, and is usable in either combat phase when a legal attacker exists. Compared native target acceptance and final cast callback."
+    ],
+    "issues": [],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "STSK",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:STSK",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVStoneSkin@WhiteSpells@Combat@@; cast0x0070ace0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006d91a0,0x006ea2d0,0x0070ace0,0x0070aed0,0x0070b1a0,0x0070b310,0x0070b4c0,0x0070b790,0x0070be00,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:4022",
+      "game/src/duel/state.gd:4160",
+      "game/src/duel/state.gd:4254"
+    ],
+    "checks": [
+      "Hero and creature forms add2 combat damage reduction per copy; reduction belongs to combat, not ordinary spell damage. Compared0070aed0/0070b310 and shared strike path against _resolve_strike."
+    ],
+    "issues": [],
+    "notes": [
+      "55 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "WNBL",
+    "status": "issue",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:WNBL",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVWandOfBless@Artefacts@Combat@@; cast0x006ab0e0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ab0e0,0x006ab190,0x006ab450,0x006ab5b0,0x006e6e10,0x006ea2d0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50",
+      "local/patch103/gog_en/Etherlords2.exe:0x00718aa0 colour-dependent stat-modifier suppression in Plane"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Adds4/4 to one creature; original proper cost-zero BlessEnchantment can be dispelled, copied/returned and preserved by ending-hero GBLP. Current temporary-stat representation misses removal and mastery expiry. In EL2 its coloured modifiers must also sleep in Plane: actual native OUS1 4/5 becomes0/1 after Dissipate; current stays4/5."
+    ],
+    "issues": [
+      "DUEL-005",
+      "WHITE-WNBL-DISPEL"
+    ],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "WNHR",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:WNHR",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVWandOfHeroes@Artefacts@Combat@@; cast0x006a9e20",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x005431c0,0x00629a20,0x006a9e20,0x006aa130,0x00701fe0,0x00737a50,0x00737c90,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Summons2/5 Hero with First Strike. Hunt costs0, taps ready user and destroys a creature of power at least4. Compared native ability target/phase cases, self-target at buffed power, and GRUN return/recast."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "25 native ability cases replayed. OUE2/3 version cost changes and obsolete MNVR-enchantment fixture were checked against final1.03.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "WNMG",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:WNMG",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVWandOfMaggots@Artefacts@Combat@@; cast0x007380b0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x00629a20,0x00737a50,0x00737c90,0x007380b0,0x0074e550"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:524"
+    ],
+    "checks": [
+      "Summons3/3 flying Maggot; compared printed creature data, army capacity, summoning state, actual artifact use, and GRUN return/recast."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "WNPZ",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:WNPZ",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVWandOfParalyzation@Artefacts@Combat@@; cast0x006acd50",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x005431c0,0x006373b0,0x00696e00,0x006aac60,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006acd50,0x006aced0,0x006ad2e0,0x006ad2f0,0x006ad420,0x006ea2d0,0x0071bab0,0x0071bac0,0x0071bad0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Taps creature and grants NoUntap; Break Paralysis requires tapped holder, pays4ether and4ordinary hero damage, then untaps. Compared ability native callback and current state handler; EL1 ETEN return is defective."
+    ],
+    "issues": [],
+    "notes": [
+      "12 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  },
+  {
+    "edition": "el2",
+    "code": "WRBN",
+    "status": "checked",
+    "original_refs": [
+      "inspection/results/etherlords2/regs__CombatSpells.json:WRBN",
+      "local/patch103/gog_en/Etherlords2.exe:.?AVWarBanner@Artefacts@Combat@@; cast0x006ab8f0",
+      "local/patch103/ghidra/El2v103: compared class callbacks 0x006373b0,0x00696e00,0x006aac70,0x006aac80,0x006aac90,0x006aaca0,0x006ab8f0,0x006abaa0,0x006abc90,0x006abcf0,0x006abf10,0x006ac090,0x006ac0c0,0x006ea2d0,0x00737a50,0x00737c90"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd:435",
+      "game/src/duel/catalog.gd:529",
+      "game/src/duel/state.gd:1367",
+      "game/src/duel/state.gd:3166",
+      "game/src/duel/state.gd:524",
+      "game/src/duel/state.gd:568",
+      "game/src/duel/state.gd:933"
+    ],
+    "checks": [
+      "Unity gives each affected bright creature+1/+1 per other bright creature of the same race across both armies; compared apply/detach, NoAffect existing creatures, later arrivals and aspect-dependent refresh. EL1 ETEN return is defective."
+    ],
+    "issues": [],
+    "notes": [
+      "4 native baseline cast/artifact-use cases replayed. Defence-command bypass, old-version data and stolen-fixture retained auras were separated from effect mismatches; source callback review supplies lifecycle evidence.",
+      "ARTF charge conservation is an already documented tooltip-aligned intentional difference in shared audit; it is not counted as a new artifact effect defect."
+    ]
+  }
+]

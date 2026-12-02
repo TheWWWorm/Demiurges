@@ -1,0 +1,99 @@
+{
+  "date": "2026-12-02",
+  "scope": "User-approved recovery for three casting target-loss follow-ups outside the original 78 findings",
+  "authorization": "The user approved the recommendations; the parent agent assigned these three recoveries for implementation in the main workspace.",
+  "decision": "When base payment removes the selected target, retain the accepted card and base payment as spent, skip the unavailable effect and its unpaid surcharge, and complete ordinary post-cast hooks. Do not duplicate an already dead creature card.",
+  "semantic_note": "This is the explicitly approved recovery rule. It does not claim that the original crashing or duplicating commands behaved this way. The earlier original-game evidence remains unchanged.",
+  "changes": [
+    {
+      "id": "CAST-FLIC-TARGET-LOSS",
+      "status": "fixed",
+      "editions": ["el1", "el2"],
+      "implementation_ref": "game/src/duel/state.gd:1658",
+      "behavior": "Resolve the exact selected enchantment again after payment. If it has departed, skip removal and its surcharge; preserve the paid casting cost, ordinary taxes, and post-cast hooks. A different surviving copy of the same enchantment is not removed instead.",
+      "original_evidence": [
+        "audit/resolution/evidence/casting/flic-lifetime-original.json",
+        "audit/resolution/evidence/casting/flic_lifetime_native.py"
+      ],
+      "original_source_anchors": [
+        "EL1 callback 0x00635c90; full-command missing-target fault at 0x00635cc4",
+        "EL2 1.01 full-command missing-target fault at 0x005fa9ef",
+        "EL2 1.03 callback 0x006fa470 reads the result of target lookup 0x00753900 without a null guard"
+      ],
+      "verified_cases": [
+        "Both editions, hand and presented script: wounded TIWR with REDR dies during MNTH base payment. Cast completes, only base cost is paid, TIWR remains only in the graveyard, and CEXC draws normally.",
+        "Both editions, hand and presented script survivor control: a real SHSK spell keeps TIWR alive. FLIC removes REDR and pays its two-ether surcharge after removal; hero loses two health to that later MNTH payment.",
+        "EL2 hero LFGR is consumed by MNTH during FLIC base payment. The hero remains alive; missing selected copy costs no surcharge. A second unselected LFGR remains available for a later hit.",
+        "EL2 LSWR tax remains spent when the target dies: four ether total, rather than six including the unavailable surcharge. OST3 produces a 4/4 Redeemer.",
+        "EL2 OST3 produces a 2/2 Redeemer for the missing creature-target case and a 4/4 Redeemer for the surviving-target case."
+      ]
+    },
+    {
+      "id": "CAST-GIFT-TARGET-LOSS",
+      "status": "fixed",
+      "editions": ["el2"],
+      "implementation_ref": "game/src/duel/state.gd:1840",
+      "behavior": "Transfer ownership, controller and Gift mark only while the accepted creature remains in play. A target killed by base payment stays in its existing graveyard, while the spent cast and post-cast hooks complete normally.",
+      "original_evidence": [
+        "audit/resolution/evidence/casting/extra-targets-original.json",
+        "audit/resolution/evidence/casting/extra_targets_native.py"
+      ],
+      "original_source_anchors": [
+        "EL2 1.01 full-command missing-target fault at 0x0061692a",
+        "EL2 1.03 callback 0x006d3dd0 transfers the retained target without a dying guard"
+      ],
+      "verified_cases": [
+        "Hand and presented script: wounded TIWR with REDR dies during MNTH payment. GIFT completes, base cost stays paid, and the dead creature is not moved or marked.",
+        "SHSK survivor control transfers the creature permanently to the opponent, marks it with GIFT, and retains its waiting-turn restriction.",
+        "CEXC draws and OST3 produces a Redeemer after both the lost-target and surviving-target casts."
+      ]
+    },
+    {
+      "id": "CAST-OCLV-TARGET-LOSS",
+      "status": "fixed",
+      "editions": ["el2"],
+      "implementation_ref": "game/src/duel/state.gd:1775",
+      "behavior": "Apply either the Pale destroy branch or non-Pale return branch only to a creature still in play after payment. A creature already killed is not returned as an additional hand card.",
+      "original_evidence": [
+        "audit/resolution/evidence/casting/extra-targets-original.json",
+        "audit/resolution/evidence/casting/extra_targets_native.py"
+      ],
+      "original_source_anchors": [
+        "EL2 1.01 full command leaves TIWR in both hand and graveyard after lethal payment",
+        "EL2 1.03 callback 0x00708050 returns the retained non-Pale target card without a dying guard"
+      ],
+      "verified_cases": [
+        "Hand and presented script: wounded TIWR with REDR dies during the three-ether MNTH payment. It remains only in the graveyard; OCLV is spent and CEXC still draws.",
+        "SHSK survivor control returns TIWR to hand and leaves its graveyard empty.",
+        "A surviving Pale SMFX is destroyed without dissipation or a hand return, preserving the existing Pale branch.",
+        "OST3 produces a 3/3 Redeemer after lost-target and surviving-target casts."
+      ]
+    }
+  ],
+  "verification": {
+    "live": {
+      "file": "tools/audit_casting_check.gd:47",
+      "command": "C:/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe --headless --path game --script res://../tools/audit_casting_check.gd -- --integrated",
+      "checks": 261,
+      "failures": [],
+      "exit_code": 0,
+      "script_errors": 0,
+      "approved_recovery_scenarios": 20
+    },
+    "native": {
+      "file": "tools/audit_native_casting_check.gd:86",
+      "command": "C:/Godot_v4.7.2-stable_win64.exe/Godot_v4.7.2-stable_win64_console.exe --headless --path game --script res://../tools/audit_native_casting_check.gd",
+      "abi": 13,
+      "checks": 562,
+      "failures": [],
+      "reports": [],
+      "exit_code": 0,
+      "script_errors": 0,
+      "approved_recovery_command_lines": 12,
+      "postcast_method": "Two casts use fair CEXC probability: the first accrues credit and the second draws. This verifies that the target-loss cast reached the post-cast hook without depending on live-only RNG outcomes.",
+      "windows_dll_sha256": "E026EA4E4218FCAE03B36F79170FBEF46B75E75FC3DDBF7F20D4032630E7BAB1",
+      "production_owner": "Native engine changes and binaries were supplied by the native_model agent; this worker changed only live casting branches and focused test files."
+    },
+    "persistence": "Tests construct transient fixtures and do not write puzzle or save data."
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "expected": 78,
+  "recorded": 78,
+  "statuses": {
+    "fixed": 63,
+    "deferred": 12,
+    "partial": 3
+  },
+  "integration": "passed",
+  "errors": []
+}

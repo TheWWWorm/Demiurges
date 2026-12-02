@@ -1,0 +1,91 @@
+{
+  "reviewer": "combat_rules",
+  "date": "2026-12-02",
+  "scope": "Independent read-only review of frozen casting changes and their integration with lifecycle/combat. No gameplay edits by this reviewer during cross-review.",
+  "reviewed_paths": [
+    "build/audit-fixes/worktrees/casting/game/src/duel/state.gd",
+    "build/audit-fixes/worktrees/casting/tools/audit_casting_check.gd",
+    "build/audit-fixes/worktrees/lifecycle/game/src/duel/state.gd",
+    "build/audit-fixes/worktrees/integration/game/src/duel/state.gd",
+    "build/audit-fixes/worktrees/integration/game/src/duel/match_save.gd"
+  ],
+  "result": "Three concrete remake/integration gaps were reported to owners and corrected. Three additional original-game failure/quirk cases were explicitly held. No remaining blocker identified in the reviewed casting changes after those follow-ups.",
+  "corrected_findings": [
+    {
+      "id": "BLUE-003",
+      "finding": "The new Hunger mastery temporary NoRegen mark was absent from save validation, so an otherwise valid duel saved while the mark remained would fail to restore.",
+      "evidence": "Casting appends {kind:hunger, flags:[NoRegen], id:...}; previous match_save validation allowed only illusion/frenzy/boost/bless.",
+      "resolution": "Lifecycle owner added strict Hunger-mark validation and save/restore regression. Reviewer re-read integrated match_save.gd and confirmed the kind/flags branch is present.",
+      "implementation": "game/src/duel/match_save.gd:168",
+      "validation": "Lifecycle owner reports 392 checks passing after integration follow-ups; root is running the full save-state suite."
+    },
+    {
+      "id": "DUEL-002",
+      "component": "Retained departed target loses temporary modifiers",
+      "finding": "Lifecycle removal skipped temporary entries, leaving Wall boosts in the departed Dictionary. Subsequent accepted Cannibalism/Polymorph/Devour therefore read stale boosted statistics after payment killed the target.",
+      "independent_original_probe": {
+        "editions": ["el1", "el2-1.01 runtime"],
+        "sequence": "WLIF health boost X1; attach REDR and MNTH; set WLIF damage10, hero health20/mana50; public CNBL on WLIF.",
+        "before": {"wall_toughness": 11, "wall_damage": 10},
+        "after": {"accepted": true, "hero_health": 30, "wall_in_grave": true},
+        "meaning": "Cannibalism reads the post-departure base toughness10, not the former temporary toughness11."
+      },
+      "resolution": "Lifecycle owner independently confirmed a broader 16-case matrix and now removes departed temporary entries in listener order, refreshing the retained Dictionary. The related WRBN race lookup also uses the retained card rather than the erased ID.",
+      "implementation": "game/src/duel/state.gd::_remove_creature",
+      "evidence_files": [
+        "audit/resolution/evidence/lifecycle/retained_targets_native.py",
+        "audit/resolution/evidence/lifecycle/retained-targets-original.json",
+        "audit/resolution/evidence/lifecycle/retained-targets-after.json",
+        "audit/resolution/evidence/lifecycle/comparison.json"
+      ],
+      "validation": "Reviewer confirmed integrated temporary erase/refresh code. Lifecycle owner reports its expanded suite passes."
+    },
+      {
+      "id": "DUEL-002",
+      "component": "Outer Blast target lost during base payment",
+      "finding": "OBLS unconditionally read creatures[target].enchantments after payment could kill and erase the accepted target.",
+      "independent_original_probe": {
+        "edition": "el2-1.01 runtime",
+        "sequence": "Own TIWR with damage1 and REDR; MNTH active; hero health20/mana50; public OBLS on TIWR.",
+        "after": {"accepted": true, "hero_health": 20, "hero_mana": 49, "own_army": [], "own_grave": ["TIWR"]}
+      },
+      "final_source": "build/audit-full/white-artifacts/dec103/00708560.c traverses the retained object's enchantment list and skips damage when dying flag +0x30 is set.",
+      "resolution": "Casting owner guards only the enchantment traversal when the target no longer exists, preserving normal post-cast processing. Reviewer confirmed the guard in integrated pale_blast.",
+      "evidence_files": ["audit/resolution/evidence/casting/extra_targets_native.py", "audit/resolution/evidence/casting/extra-targets-original.json"],
+      "validation": "Casting owner reports 103 isolated checks passing; root coordinates the integrated casting suite."
+    }
+  ],
+  "explicit_holds": [
+    {
+      "card": "FLIC",
+      "scenario": "The selected enchantment disappears because base-cost payment kills its holder.",
+      "original_behavior": "Original public commands also crash on the absent enchantment handle; EL1 cost read fails at 0x00635cc4. Final 0x006fa470 reads cost then pays the surcharge only if 0x0074fd20 succeeds.",
+      "decision": "Leave unchanged. Skipping the surcharge, retaining the price, or choosing post-cast continuation would invent recovery behavior not established by the crashing source. Parent explicitly deferred this original-game conflict.",
+      "evidence_files": ["audit/resolution/evidence/casting/flic_lifetime_native.py", "audit/resolution/evidence/casting/flic-lifetime-original.json"]
+    },
+    {
+      "card": "GIFT",
+      "scenario": "Base payment kills its accepted creature target through MNTH and REDR.",
+      "original_behavior": "Independent original EL2 command faults with invalid access0x38 at eip0x61692a; the surviving-target control succeeds.",
+      "decision": "Leave unchanged as an original-game failure, pending an explicit rule choice.",
+      "evidence_files": ["audit/resolution/evidence/casting/extra-targets-original.json"]
+    },
+    {
+      "card": "OCLV",
+      "scenario": "Base payment kills a non-Pale target before Cleave resolves.",
+      "original_behavior": "Original command succeeds and creates a TIWR card in hand while the same TIWR card remains in the grave. This duplicate-card behavior is documented by the casting owner's hand inspection; the reviewer's initial probe independently confirmed successful resolution and the grave entry.",
+      "decision": "Leave unchanged; do not silently copy the original duplicate-card quirk or invent a cancellation policy.",
+      "final_source": "build/audit-full/white-artifacts/dec103/00708050.c",
+      "evidence_files": ["audit/resolution/evidence/casting/extra-targets-original.json"]
+    }
+  ],
+  "passing_review_checks": [
+    "Activation and cast legality still reject unaffordable or invalid choices before mutations; deferred internal payment ordering changes do not bypass initial affordability checks.",
+    "DSIG, ANHL, SPLK and WLIF move only their required internal payment stage, preserving base payment and reaction ordering; recorded paid ether includes the deferred spell costs for traps.",
+    "Accepted creature Dictionary retention is threaded through hand and presented/plain script casts, with post-detach statistics supplied by lifecycle cleanup.",
+    "The imported EL2 card defence whitelist is selected by second_rules(card), and artifact rule phase handling remains explicit.",
+    "Existing deferred DUEL-015 CEXC defence behavior, RED-ORSH-STASIS channel sacrifice, and BLACK-JRRG-GRAVE-ORDER newest-card rule are untouched.",
+    "Cleanse and Bless call-site integration is owned by root; the corrected lifecycle and caster-aware Bless helpers are present in integration."
+  ],
+  "limitations": "This reviewer performed static integration review and bounded original native probes. Live regression totals above are attributed to their owners, not claimed as independent reruns. Root owns the final merged full-suite result."
+}

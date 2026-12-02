@@ -1,0 +1,48 @@
+[
+  {
+    "suite": "duel_rules_check",
+    "args": [
+      "--parity",
+      "--game=el1"
+    ],
+    "exit": 0,
+    "seconds": 6.02,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-parity-0-duel_rules_check.log",
+    "summary": [
+      "TOTAL cases=110 fights=111 differed=0"
+    ]
+  },
+  {
+    "suite": "duel_rules_check",
+    "args": [
+      "--parity",
+      "--game=el2"
+    ],
+    "exit": 0,
+    "seconds": 6.38,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-parity-1-duel_rules_check.log",
+    "summary": [
+      "TOTAL cases=135 fights=135 differed=0"
+    ]
+  },
+  {
+    "suite": "duel_rules_check",
+    "args": [
+      "--parity",
+      "--game=el1",
+      "--balance=1"
+    ],
+    "exit": 0,
+    "seconds": 6.39,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-parity-2-duel_rules_check.log",
+    "summary": [
+      "TOTAL cases=110 fights=111 differed=0"
+    ]
+  }
+]

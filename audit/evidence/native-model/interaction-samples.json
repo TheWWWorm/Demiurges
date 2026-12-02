@@ -1,0 +1,10769 @@
+{
+  "complete_cases": 4034,
+  "complete_differing_cases": 86,
+  "selection": "All mismatching sequences plus one matching control per edition/card where available.",
+  "cases": [
+    {
+      "blind": 0,
+      "code": "WTLK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          3
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "WETX",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -2,
+          0
+        ],
+        [
+          3,
+          1,
+          -2,
+          0
+        ],
+        [
+          3,
+          2,
+          -2,
+          64
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 1
+    },
+    {
+      "blind": 0,
+      "code": "WEAK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          27
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "VTLY",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          19
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "UPGD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          31
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "TWEN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          34
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 11"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          36
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 11"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          36
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 11"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          36
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 8"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          36
+        ],
+        [
+          3,
+          3,
+          -1,
+          36
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 8"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          36
+        ],
+        [
+          3,
+          3,
+          -1,
+          36
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 8"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          36
+        ],
+        [
+          3,
+          3,
+          -1,
+          36
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 11"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          36
+        ]
+      ],
+      "packed": true,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 11"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          36
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 1,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 11"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          36
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 1,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 8"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          36
+        ],
+        [
+          3,
+          1,
+          -1,
+          36
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 8"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          36
+        ],
+        [
+          3,
+          1,
+          -1,
+          36
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 14 health, the model 8"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          36
+        ],
+        [
+          3,
+          1,
+          -1,
+          36
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "THIF",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          44
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "TGSK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          45
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "STWO",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          12
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "STTX",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -2,
+          0
+        ],
+        [
+          3,
+          1,
+          -2,
+          0
+        ],
+        [
+          3,
+          2,
+          -2,
+          65
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 1
+    },
+    {
+      "blind": 0,
+      "code": "STSI",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          42
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "STRG",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          55
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "STAT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          58
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SPWR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          60
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SPWB",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          50
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SPTR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          43
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SPLK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          8
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SPBA",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          67
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SMOK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          32
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SLRP",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          76
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SLRP",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game says 0 damage, the model it died",
+        "hero 1: the game leaves 0 cards buried, the model 1",
+        "hero 1: the game leaves 1 creatures, the model 0"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          76
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "SLRP",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game says it died, the model 0 damage",
+        "hero 1: the game leaves 1 cards buried, the model 0",
+        "hero 1: the game leaves 0 creatures, the model 1"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          76
+        ],
+        [
+          3,
+          1,
+          1,
+          76
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "SHSK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          79
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SHFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          1
+        ],
+        [
+          3,
+          1,
+          0,
+          1
+        ],
+        [
+          3,
+          2,
+          0,
+          80
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SHCL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          81
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SGHT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          82
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SFGS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          31
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SCSK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          85
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SCBR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          7
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SACR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          10
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "RPST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          4
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "RNST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          2
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "RIOT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          96
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "FAIL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          106
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "BLKD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          20
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "CMBN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          5
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "AILK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          111
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "BASO",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          52
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 3 / 4"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 6 / 7"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 7 / 8"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 1 / 2"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 4 / 5"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 5 / 6"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "COPL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          45
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ALST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          130
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ENVM",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          68
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "BROT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          9
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ENWO",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          13
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "IRRT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          143
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "MNVR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          39
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "REDR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          146
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "FURY",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          48
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FURY",
+      "crowding": [],
+      "differences": [
+        "the game gives the turn to side 0, the model to 1",
+        "hero 0: the game leaves 14 health, the model 20"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          48
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FURY",
+      "crowding": [],
+      "differences": [
+        "the game gives the turn to side 0, the model to 1",
+        "hero 0: the game leaves 14 health, the model 20"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          48
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 1,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "RBRT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          6
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "PSBR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          1
+        ],
+        [
+          3,
+          1,
+          0,
+          1
+        ],
+        [
+          3,
+          2,
+          0,
+          165
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "PALN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          171
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "OVRL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          172
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "MNTX",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          28
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "MNTH",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          40
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "MNBN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          41
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "MGHT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          196
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "MDNS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          198
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "LSST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          204
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "LSHE",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "LSDS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          73
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "JYHD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          15
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "IMML",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          17
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          225
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#2 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          225
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#2 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          225
+        ],
+        [
+          3,
+          1,
+          0,
+          225
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          225
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          225
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          225
+        ],
+        [
+          3,
+          1,
+          1,
+          225
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          225
+        ],
+        [
+          3,
+          1,
+          1,
+          225
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "HOAM",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          30
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "HAST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          21
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "HAST",
+      "crowding": [],
+      "differences": [
+        "hero 1: the game leaves 19 health, the model 20"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          21
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "HAST",
+      "crowding": [],
+      "differences": [
+        "hero 1: the game leaves 19 health, the model 20"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          21
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 1,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FTDS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          44
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FRGS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          27
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FRBL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          1
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FOGG",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          29
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FLOD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          33
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FDBK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          46
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ETCH",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          51
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ERBN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          262
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ENRG",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          3
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 1,
+      "code": "ENLH",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          35
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DWND",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          268
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "DRGS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          25
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 3 / 4"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 6 / 7"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 7 / 8"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 1 / 2"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 4 / 5"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 5 / 6"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DPGS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          26
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DOMN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          14
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 3 / 4"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 6 / 7"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 7 / 8"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 1 / 2"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 4 / 5"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 5 / 6"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DISM",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          278
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "DELS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          279
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "CRBL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          16
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "CNAR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          34
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "CLFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          291
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "CLFR",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game says it died, the model 0 damage",
+        "hero 1: the game leaves 1 cards buried, the model 0",
+        "hero 1: the game leaves 0 creatures, the model 1",
+        "hero 1: the game leaves 20 health, the model 14",
+        "played 5 / 6"
+      ],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          291
+        ],
+        [
+          3,
+          1,
+          0,
+          291
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "BLSS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          299
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ASLT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el1",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          18
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "WTX2",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -2,
+          0
+        ],
+        [
+          3,
+          1,
+          -2,
+          0
+        ],
+        [
+          3,
+          2,
+          -2,
+          66
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 1
+    },
+    {
+      "blind": 0,
+      "code": "WTLK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          11
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "WRBN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          76
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "WNPZ",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          19
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "WNPZ",
+      "crowding": [],
+      "differences": [
+        "#2 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          19
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "WNPZ",
+      "crowding": [],
+      "differences": [
+        "#2 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          19
+        ],
+        [
+          3,
+          1,
+          0,
+          19
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "WNPZ",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          19
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "WNPZ",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          19
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "WNPZ",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          19
+        ],
+        [
+          3,
+          1,
+          1,
+          19
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "WNPZ",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          19
+        ],
+        [
+          3,
+          1,
+          1,
+          19
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "BLKD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          20
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "CMBN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          5
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "AILK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          41
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "BASO",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          52
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 3 / 4"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 6 / 7"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 7 / 8"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 1 / 2"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 4 / 5"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ANFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 5 / 6"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ALNS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          54
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ALST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          60
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ENVM",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          68
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "BROT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          9
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ENWO",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          13
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ASST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          49
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "IRRT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          73
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ESWS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -2,
+          0
+        ],
+        [
+          3,
+          1,
+          -2,
+          0
+        ],
+        [
+          3,
+          2,
+          -2,
+          67
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 1
+    },
+    {
+      "blind": 0,
+      "code": "GSWR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          61
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FURY",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          48
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FURY",
+      "crowding": [],
+      "differences": [
+        "the game gives the turn to side 0, the model to 1",
+        "hero 0: the game leaves 14 health, the model 20"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          48
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FURY",
+      "crowding": [],
+      "differences": [
+        "the game gives the turn to side 0, the model to 1",
+        "hero 0: the game leaves 14 health, the model 20"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          48
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 1,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "LSWR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          60
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "PRWR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          69
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SPWR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          84
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "PRWT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          53
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "VTLY",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          19
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "STTX",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -2,
+          0
+        ],
+        [
+          3,
+          1,
+          -2,
+          0
+        ],
+        [
+          3,
+          2,
+          -2,
+          65
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 1
+    },
+    {
+      "blind": 0,
+      "code": "WETX",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -2,
+          0
+        ],
+        [
+          3,
+          1,
+          -2,
+          0
+        ],
+        [
+          3,
+          2,
+          -2,
+          64
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 1
+    },
+    {
+      "blind": 0,
+      "code": "WEAK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          99
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "UPGD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          102
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "TWEN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          104
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "TRLB",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          36
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "THIF",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          114
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "TGSK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          115
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "STWO",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          12
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "STSK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          122
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "STSI",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          42
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "STRG",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          125
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "STAT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          127
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SPWB",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          50
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SPTR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          43
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SPLK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          8
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SPBA",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          136
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SMOK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          32
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SLRP",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          148
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SLRP",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game says 0 damage, the model it died",
+        "hero 1: the game leaves 0 cards buried, the model 1",
+        "hero 1: the game leaves 1 creatures, the model 0"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          148
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "SLRP",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game says it died, the model 0 damage",
+        "hero 1: the game leaves 1 cards buried, the model 0",
+        "hero 1: the game leaves 0 creatures, the model 1"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          148
+        ],
+        [
+          3,
+          1,
+          1,
+          148
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "SHSK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          151
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SHFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          1
+        ],
+        [
+          3,
+          1,
+          0,
+          1
+        ],
+        [
+          3,
+          2,
+          0,
+          152
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SHCL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          153
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SGHT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          154
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SFGS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          31
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SCSK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          157
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "SCBR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          7
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "SACR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          10
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "RPST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          4
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "RNST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          2
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "RIOT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          167
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "REDR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          171
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "RDIS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          176
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "RDDF",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          22
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "RBRT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          6
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "PSBR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          1
+        ],
+        [
+          3,
+          1,
+          0,
+          1
+        ],
+        [
+          3,
+          2,
+          0,
+          186
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "PRGD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          187
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "PRBN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          189
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "PLWP",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          37
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "PLSL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          54
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "PALN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          197
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "OVRL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          198
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "OEXC",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          11
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "MNVR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          39
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "MNTX",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          28
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "MNTH",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          40
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "MNST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          228
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "MNBR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          233
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "MNBN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          41
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "MGHT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          236
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "MDNS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          238
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "LSST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          244
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "LSHE",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "LSDS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          73
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "LNRD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          47
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "LFGR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          255
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "LEWR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          62
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "LCWR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          58
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "JYHD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          15
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "IMML",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          17
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          270
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#2 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          270
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#2 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          270
+        ],
+        [
+          3,
+          1,
+          0,
+          270
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          270
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          270
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          270
+        ],
+        [
+          3,
+          1,
+          1,
+          270
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "IMMB",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          270
+        ],
+        [
+          3,
+          1,
+          1,
+          270
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "HOAM",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          30
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "HAST",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          21
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "HAST",
+      "crowding": [],
+      "differences": [
+        "hero 1: the game leaves 19 health, the model 20"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          21
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "HAST",
+      "crowding": [],
+      "differences": [
+        "hero 1: the game leaves 19 health, the model 20"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          21
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 1,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "GEWR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          63
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "GCWR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          59
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FTDS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          44
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FRGS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          27
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FRBL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          1
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FOGG",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          29
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FLOD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          33
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FDBK",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          46
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "FAIL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          307
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ETCH",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          51
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ERBN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          316
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ENRG",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          3
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "ENFL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          320
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ENFL",
+      "crowding": [],
+      "differences": [
+        "#2 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          320
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ENFL",
+      "crowding": [],
+      "differences": [
+        "#2 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          320
+        ],
+        [
+          3,
+          1,
+          0,
+          320
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ENFL",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          320
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "turns",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "ENFL",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it resting, the model ready"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          3,
+          2,
+          1,
+          320
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "ENFL",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          320
+        ],
+        [
+          3,
+          1,
+          1,
+          320
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "ENFL",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game leaves it ready, the model resting"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          1,
+          320
+        ],
+        [
+          3,
+          1,
+          1,
+          320
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 3
+    },
+    {
+      "blind": 0,
+      "code": "ENBR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          321
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "DRGS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          25
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 3 / 4"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 6 / 7"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 7 / 8"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 1 / 2"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 4 / 5"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DRFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 5 / 6"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DPGS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          26
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DOMN",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          14
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 3 / 4"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 6 / 7"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 7 / 8"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          74
+        ],
+        [
+          3,
+          3,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": false,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 1 / 2"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 4 / 5"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "turns",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DNFR",
+      "crowding": [],
+      "differences": [
+        "hero 0: the game leaves 1 cards in hand, the model 2",
+        "hero 0: the game leaves 88 ether, the model 92",
+        "hero 0: the game's hand is CLIG, the model's PRFY,CLIG",
+        "played 5 / 6"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          74
+        ],
+        [
+          3,
+          1,
+          -1,
+          74
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DMRD",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          23
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "DISM",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          338
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "DELS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          339
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "CRBL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          16
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "COPL",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          45
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "CNAR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          34
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    },
+    {
+      "blind": 0,
+      "code": "CLFR",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          354
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "CLFR",
+      "crowding": [],
+      "differences": [
+        "#3 GROG 6/5 Restless: the game says it died, the model 0 damage",
+        "hero 1: the game leaves 1 cards buried, the model 0",
+        "hero 1: the game leaves 0 creatures, the model 1",
+        "hero 1: the game leaves 20 health, the model 14",
+        "played 5 / 6"
+      ],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          354
+        ],
+        [
+          3,
+          1,
+          0,
+          354
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "packed": true,
+      "removals": 2,
+      "tail": "attack",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "BLSS",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          2,
+          0,
+          364
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 2
+    },
+    {
+      "blind": 0,
+      "code": "ASLT",
+      "crowding": [],
+      "differences": [],
+      "edition": "el2",
+      "limit": 0,
+      "moves": [
+        [
+          3,
+          0,
+          -1,
+          0
+        ],
+        [
+          3,
+          1,
+          -1,
+          0
+        ],
+        [
+          3,
+          2,
+          -1,
+          18
+        ]
+      ],
+      "packed": false,
+      "removals": 1,
+      "tail": "none",
+      "target": 0
+    }
+  ],
+  "unavailable_variants": [
+    {
+      "casts": 0,
+      "code": "CHCM",
+      "edition": "el1",
+      "error": "Select an enemy creature.",
+      "target": 2
+    },
+    {
+      "casts": 1,
+      "code": "CHCM",
+      "edition": "el1",
+      "error": "Select an enemy creature.",
+      "target": 3
+    },
+    {
+      "casts": 0,
+      "code": "ALST",
+      "edition": "el1",
+      "error": "Select one of your creatures.",
+      "target": 3
+    },
+    {
+      "casts": 0,
+      "code": "CHCM",
+      "edition": "el2",
+      "error": "Select an enemy creature.",
+      "target": 2
+    },
+    {
+      "casts": 1,
+      "code": "CHCM",
+      "edition": "el2",
+      "error": "Select an enemy creature.",
+      "target": 3
+    },
+    {
+      "casts": 0,
+      "code": "ALST",
+      "edition": "el2",
+      "error": "Select one of your creatures.",
+      "target": 3
+    },
+    {
+      "casts": 0,
+      "code": "RDCM",
+      "edition": "el2",
+      "error": "Select an enemy creature.",
+      "target": 2
+    },
+    {
+      "casts": 1,
+      "code": "RDCM",
+      "edition": "el2",
+      "error": "Select an enemy creature.",
+      "target": 3
+    },
+    {
+      "casts": 0,
+      "code": "OCRP",
+      "edition": "el2",
+      "error": "Select a Pale creature.",
+      "target": 2
+    },
+    {
+      "casts": 0,
+      "code": "OCRP",
+      "edition": "el2",
+      "error": "Select a Pale creature.",
+      "target": 3
+    },
+    {
+      "casts": 1,
+      "code": "ETAM",
+      "edition": "el2",
+      "error": "This creature is protected by a magic screen.",
+      "target": 2
+    },
+    {
+      "casts": 1,
+      "code": "ETAM",
+      "edition": "el2",
+      "error": "This creature is protected by a magic screen.",
+      "target": 3
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "checked_states": 14569,
+  "failures": [],
+  "item_rows": 1144,
+  "states_by_edition": {
+    "el1": 6386,
+    "el2": 8183
+  },
+  "checks": [
+    "search_copy snapshot equality",
+    "JSON serialization then ELMatchSave.decode/restore",
+    "restored snapshot equality",
+    "next-phase continuation equality"
+  ],
+  "scope": "Valid current effect states. Not original save-format compatibility or a claim that preserved live effects are semantically correct."
+}

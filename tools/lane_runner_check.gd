@@ -41,7 +41,8 @@ func _run() -> void:
 		await _battle(edition)
 	if paths is Dictionary and (paths.has("el1") or paths.has("el2")): await _main_menu(paths)
 	print("LANE RUNNER: %d failure(s)" % failures.size())
-	quit(0 if failures.is_empty() else 1)
+	if failures.is_empty(): await ELAudio.quiet_quit(self)
+	else: quit(1)
 
 func _runner() -> ELLaneRunner:
 	var runner := ELLaneRunner.new()
@@ -435,6 +436,10 @@ func _menu_runner(view: Node, menu: ELFrontMenu, edition: String) -> void:
 	check(screen != null and screen.runner.active and screen.runner.auto, "%s: five clicks in a row open the full-screen run in auto mode" % edition)
 	if screen == null: return
 	check(screen.runner.built and screen.runner._hero != null and screen.runner._orc != null, "%s: the full-screen run has the gibberling and the orc guard" % edition)
+	var menu_music: AudioStream = menu._audio.stream if menu._audio != null else null
+	check(screen.audio != null and menu._audio != null and menu._audio.stream_paused, "%s: the full-screen run owns its audio and pauses menu music" % edition)
+	menu.sync_music()
+	check(menu._audio.stream_paused, "%s: syncing the menu cannot resume music over the run" % edition)
 	for _wait in 900:
 		if not screen.runner.building(): break
 		await process_frame
@@ -457,6 +462,7 @@ func _menu_runner(view: Node, menu: ELFrontMenu, edition: String) -> void:
 	_key(KEY_ESCAPE, false)
 	await _frames(2)
 	check(menu.runner_screen == null and not is_instance_valid(screen), "%s: Esc closes the full-screen run" % edition)
+	check(menu._audio.stream == menu_music and not menu._audio.stream_paused, "%s: closing resumes the same menu music stream" % edition)
 	check(menu.screen == "main" and menu.is_visible_in_tree(), "%s: the main menu is as it was after Esc (Esc did not step back)" % edition)
 	# Touch: swipes and taps steer, the X closes.
 	screen = menu.open_runner()

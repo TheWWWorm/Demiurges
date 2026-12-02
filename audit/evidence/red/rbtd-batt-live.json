@@ -1,0 +1,220 @@
+[
+  {
+    "case": "RBTD",
+    "edition": "el1",
+    "health": [
+      25,
+      0
+    ],
+    "history": [
+      {
+        "kind": "phase",
+        "phase": "defence",
+        "round": 4,
+        "side": 1
+      },
+      {
+        "from": 2,
+        "kind": "strike",
+        "to": 1
+      },
+      {
+        "amount": 5,
+        "kind": "damage",
+        "source_card": "GBAT",
+        "target": 1
+      },
+      {
+        "count": 1,
+        "kind": "spec",
+        "side": 0,
+        "spec": "RBTD"
+      },
+      {
+        "key": "Lifetap",
+        "kind": "combat_ability",
+        "side": 1,
+        "source": 1,
+        "target": 0
+      },
+      {
+        "amount": 5,
+        "kind": "heal",
+        "source": 2,
+        "source_card": "GBAT",
+        "target": 0
+      },
+      {
+        "kind": "victory",
+        "side": 0
+      }
+    ]
+  },
+  {
+    "case": "RBTD",
+    "edition": "el2",
+    "health": [
+      25,
+      0
+    ],
+    "history": [
+      {
+        "kind": "phase",
+        "phase": "defence",
+        "round": 4,
+        "side": 1
+      },
+      {
+        "from": 2,
+        "kind": "strike",
+        "to": 1
+      },
+      {
+        "amount": 5,
+        "kind": "damage",
+        "source_card": "GBAT",
+        "target": 1
+      },
+      {
+        "count": 1,
+        "kind": "spec",
+        "side": 0,
+        "spec": "RBTD"
+      },
+      {
+        "key": "Lifetap",
+        "kind": "combat_ability",
+        "side": 1,
+        "source": 1,
+        "target": 0
+      },
+      {
+        "amount": 5,
+        "kind": "heal",
+        "source": 2,
+        "source_card": "GBAT",
+        "target": 0
+      },
+      {
+        "kind": "victory",
+        "side": 0
+      }
+    ]
+  },
+  {
+    "accepted": [
+      true,
+      true,
+      true
+    ],
+    "case": "BATT/BASO/WEAK",
+    "hand": [
+      [],
+      []
+    ],
+    "history": [
+      {
+        "card": "BATT",
+        "cost": 3,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": -1
+      },
+      {
+        "creature": {
+          "card": "BATT",
+          "damage": 0,
+          "enchantments": [],
+          "flags": [
+            "Fly"
+          ],
+          "flying": true,
+          "id": 2,
+          "owner": 0,
+          "power": 3,
+          "regenerated": false,
+          "resting": false,
+          "sick": true,
+          "toughness": 2
+        },
+        "kind": "summon",
+        "source_card": "BATT"
+      },
+      {
+        "card": "BASO",
+        "cost": 2,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 0
+      },
+      {
+        "card": "BASO",
+        "kind": "enchant",
+        "power": 0,
+        "source_card": "BASO",
+        "target": 0,
+        "toughness": 0
+      },
+      {
+        "card": "CLIG",
+        "cost": 1,
+        "kind": "cast",
+        "power": 0,
+        "side": 0,
+        "target": 2
+      },
+      {
+        "amount": 3,
+        "kind": "damage",
+        "source_card": "CLIG",
+        "target": 2,
+        "target_card": "BATT"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "CLIG",
+        "target": 2,
+        "target_card": "BATT"
+      },
+      {
+        "card": "STRT",
+        "kind": "draw",
+        "side": 0,
+        "source_card": "BASO"
+      },
+      {
+        "kind": "baso_el2_death_draw_cue",
+        "side": 0
+      },
+      {
+        "card": "BASO",
+        "figures": [],
+        "kind": "camera_cue",
+        "shot": "sorcery",
+        "side": 0
+      },
+      {
+        "card": "WEAK",
+        "kind": "discard",
+        "reason": "death",
+        "side": 1,
+        "source_card": "BATT"
+      },
+      {
+        "card": "WEAK",
+        "kind": "discard_answer",
+        "side": 1
+      },
+      {
+        "card": "STRT",
+        "kind": "discard",
+        "side": 0,
+        "source_card": "WEAK"
+      }
+    ]
+  }
+]

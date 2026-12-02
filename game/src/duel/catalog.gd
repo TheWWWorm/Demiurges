@@ -429,7 +429,8 @@ static func evasive(card: String, flags: Array) -> bool:
 const MECHOS := ["BRMC", "IRMC", "STMC"]
 ## A successful hit on the enemy hero marks these attackers to die after combat.
 const STINGERS := ["BEWK", "BEQN"]
-## Battle artifact spells. They are used from the hero's artifact list, never a hand.
+## Battle artifact effects. They can also reach the hand through enchantment
+## returns or unsummoning; those copies use the same effect without an activation.
 ## `phase` restricts use to the owner's own defence; expiry is handled per effect.
 ## `phase` is attack (default), defence or both; spiked ring needs an attacking target.
 const ARTIFACT_EFFECTS := {
@@ -528,7 +529,7 @@ static func _rule(profile: ELProfile, card: String) -> Dictionary:
 	if spell.is_empty(): return {}
 	# Second-game rules take precedence over the shared table.
 	if second_rules(profile, card) and SECOND_EFFECTS.has(card): return SECOND_EFFECTS[card]
-	if profile.id == "el2" and ARTIFACT_EFFECTS.has(card): return ARTIFACT_EFFECTS[card]
+	if ARTIFACT_EFFECTS.has(card): return ARTIFACT_EFFECTS[card]
 	if EFFECTS.has(card): return EFFECTS[card]
 	var first := shared(profile, card)
 	if first and FIRST_EFFECTS.has(card): return FIRST_EFFECTS[card]
@@ -601,6 +602,9 @@ static func available_cards(profile: ELProfile, faction: String) -> Array[String
 	for card: String in profile.table("CombatSpells"):
 		var row: Dictionary = profile.table("CombatSpells")[card]
 		if adventure_only_card(profile, card): continue
+		# A returned artifact effect may be cast from hand without becoming a
+		# spellbook purchase. First-game artifacts have their own loadout.
+		if profile.id == "el1" and str(row.get("IsArtifact", "False")).to_lower() == "true": continue
 		# `Support=True` rows are internal records (venoms, script-only spells, jammers).
 		if row.get("Color") == faction and row.get("Use", "+") == "+" and str(row.get("Support", "False")).to_lower() != "true" and not rule(profile, card).is_empty():
 			result.append(card)

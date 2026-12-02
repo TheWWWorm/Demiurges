@@ -1,0 +1,62 @@
+[
+  {
+    "suite": "duel_model_coverage",
+    "args": [
+      "--game=el1"
+    ],
+    "exit": 0,
+    "seconds": 65.73,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-coverage-0-duel_model_coverage.log",
+    "summary": [
+      "COVERED card agrees 302",
+      "COVERED creature agrees 117",
+      "COVERED worn agrees 41",
+      "COVERED laid agrees 58",
+      "COVERED carried agrees 20",
+      "TOTAL cases=538 fights=6839 differed=0"
+    ]
+  },
+  {
+    "suite": "duel_model_coverage",
+    "args": [
+      "--game=el2"
+    ],
+    "exit": 0,
+    "seconds": 91.89,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-coverage-1-duel_model_coverage.log",
+    "summary": [
+      "COVERED card agrees 353",
+      "COVERED creature agrees 132",
+      "COVERED laid agrees 76",
+      "COVERED worn agrees 51",
+      "COVERED card chance 1",
+      "COVERED carried agrees 20",
+      "COVERED carried unexercised 1",
+      "TOTAL cases=634 fights=8217 differed=0"
+    ]
+  },
+  {
+    "suite": "duel_model_coverage",
+    "args": [
+      "--game=el1",
+      "--balance=1"
+    ],
+    "exit": 0,
+    "seconds": 54.56,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-coverage-2-duel_model_coverage.log",
+    "summary": [
+      "COVERED card agrees 302",
+      "COVERED creature agrees 117",
+      "COVERED worn agrees 43",
+      "COVERED laid agrees 57",
+      "COVERED carried agrees 20",
+      "TOTAL cases=539 fights=6883 differed=0"
+    ]
+  }
+]

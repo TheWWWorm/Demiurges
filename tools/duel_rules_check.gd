@@ -1254,17 +1254,15 @@ func _parity() -> void:
 		"creatures": [{"card": "GROG", "owner": 0, "power": 6, "toughness": 5, "flags": ["NoAffect"]},
 			{"card": "GROG", "owner": 1, "power": 2, "toughness": 2, "flags": ["Destroy", "FS"]}]},
 		[["attack", 0], ["end"], ["block", 1, 0], ["end"]], func(d: ELDuel) -> bool: return d.creatures.has(2))
-	# Blows that destroy kill in the order they landed, and the one ether of
-	# regeneration goes to the first: the steam machine's victim (the Iron
-	# Golem, met first) regenerates, the destroying warrior's (the Stone
-	# Golem) dies. The model once took them in board order.
+	# Pending destruction settles in army order. With only one ether for
+	# regeneration, the first allied creature gets it even when struck later.
 	if game == "el2":
 		# (A position taken from an authored puzzle: {"puzzle": id}. There the
 		# creatures are #2, #3, ... in order, so a creature's place is its id
 		# less two.)
-		_fixture("destroyed in the order struck", {"puzzle": "el2_tactical_v2_behind_magic_screen"},
+		_fixture("pending destruction settles in army order", {"puzzle": "el2_tactical_v2_behind_magic_screen"},
 			[["cast", 0], ["end"], ["end"], ["block", 0, 3], ["block", 1, 2], ["end"]],
-			func(d: ELDuel) -> bool: return not d.creatures.has(2) and d.creatures.has(3))
+			func(d: ELDuel) -> bool: return d.creatures.has(2) and not d.creatures.has(3))
 		# A mother bee's death sends its hero's bees into a frenzy: berserk,
 		# they go into the attack beside the fire fighter and hurt the hero by
 		# four while the fighter is blocked (Cannibalism took two).
@@ -1299,11 +1297,10 @@ func _parity() -> void:
 			[["do", {"choice": 1, "id": 2, "key": "absorb", "kind": "ability", "target": 4}],
 				["do", {"choice": 3, "id": 3, "key": "transpose", "kind": "ability", "target": 1}]],
 			func(d: ELDuel) -> bool: return d.creatures.has(4) and int(d.creatures[4].owner) == 0 and int(d.creatures[4].power) == 7 and int(d.creatures[4].toughness) == 6)
-		# The ether disturbance hurts a hero as a spell does: an energy barrier
-		# takes three off it (the model once took it off the health directly).
+		# Ether disturbance uses raw damage, so Energy Barrier cannot prevent it.
 		_fixture("disturbance against a barrier", {"puzzle": "el2_tactical_v2_behind_magic_screen"},
 			[["cast", 2, 0], ["end"], ["end"], ["block", 1, 2], ["block", 0, 3], ["end"]],
-			func(d: ELDuel) -> bool: return d.attacker == 0 and int(d.heroes[0].health) == 4)
+			func(d: ELDuel) -> bool: return d.attacker == 0 and int(d.heroes[0].health) == 1)
 	var spells: Dictionary = profile.table("CombatSpells")
 	# Bloodlessness goes back to its caster's hand as its creature leaves
 	# play, and is cast again on the next one (the model once held the card
@@ -1319,13 +1316,14 @@ func _parity() -> void:
 		_fixture("water link kept on the creature", {"heroes": [{"health": 10, "mana": 10, "hand": ["CLIG"]}, {"health": 20, "mana": 0}],
 			"creatures": [{"card": "STRT", "owner": 0, "enchantments": ["WTLK"]}]},
 			[["cast", 0, 2]], func(d: ELDuel) -> bool: return d.army(0).size() == 1 and int(d.heroes[0].health) > 10 and d.heroes[0].grave.is_empty())
-	# A lifeguard turns the blow away, not the destroying strike's mark: the
-	# guarded blocker is destroyed after the fight all the same.
+	# EL2 Lifeguard absorbs the whole strike, including its destroying mark.
+	# EL1 retains its separate mark behavior. Printed stats stay valid after
+	# Lifeguard removal refreshes its bearer.
 	if spells.has("LFGR"):
-		_fixture("destroying strike through a lifeguard", {"heroes": [{"health": 20, "mana": 0}, {"health": 20, "mana": 0}],
-			"creatures": [{"card": "GROG", "owner": 0, "power": 2, "toughness": 9, "flags": ["Destroy"]},
-				{"card": "GROG", "owner": 1, "power": 1, "toughness": 9, "flags": [], "enchantments": ["LFGR"]}]},
-			[["attack", 0], ["end"], ["block", 1, 0], ["end"]], func(d: ELDuel) -> bool: return not d.creatures.has(3))
+		_fixture("destroying strike and lifeguard by battle rules", {"heroes": [{"health": 20, "mana": 0}, {"health": 20, "mana": 0}],
+			"creatures": [{"card": "GROG", "owner": 0, "flags": ["Destroy"]},
+				{"card": "GROG", "owner": 1, "flags": [], "enchantments": ["LFGR"]}]},
+			[["attack", 0], ["end"], ["block", 1, 0], ["end"]], func(d: ELDuel) -> bool: return d.creatures.has(3) == d.second_battle() and (not d.creatures.has(3) or d._enchantment_count(3, "LFGR") == 0))
 	if game == "el2":
 		# A lifeguard laid on the other hero's creature in defence turns the
 		# first snake's blow away and its bite with it (the original, #269):
@@ -1349,7 +1347,7 @@ func _parity() -> void:
 			func(d: ELDuel) -> bool: return d.global_enchantment_count("ASST") == 0)
 	# #268: Cleanse removes the second game's Ash Storm; the first game's stays (the original).
 	_fixture("cleanse and ash storm", {"heroes": [{"health": 20, "mana": 20, "hand": ["ASST", "CLSN"]}, {"health": 20, "mana": 0}], "creatures": []},
-		[["cast", 0], ["cast", 1]], func(d: ELDuel) -> bool: return d.global_enchantment_count("ASST") == (1 if game == "el1" else 0))
+		[["cast", 0], ["cast", 1]], func(d: ELDuel) -> bool: return d.global_enchantment_count("ASST") == (0 if d.second_rules("ASST") else 1))
 	if game == "el2":
 		# #281: the second game's sweeping rest and rally pass over a creature in the Colourless Plane (a
 		# pale creature that has not manifested), Ice Storm as well as Glade; a manifested one is reached.
@@ -1669,9 +1667,9 @@ func _specs_cast() -> void:
 	# Three for each card wiped.
 	_spec("BMWM", 0, "hurts for each card wiped", {"heroes": [zap.call({"mana": 20, "hand": ["MDWP"]}), {"health": 20, "mana": 0, "hand": ["GROG", "GROG"]}], "creatures": []},
 		[["cast", 0, 1]], func(d: ELDuel) -> bool: return int(d.heroes[1].health) == 14 and d.heroes[1].hand.is_empty())
-	# A resistance to the burn, of a spell and of the enchantment.
-	_spec("RMBD", 1, "spares the burnt ether", {"heroes": [zap.call({"mana": 20, "hand": ["BRRL"]}), {"health": 20, "mana": 5}], "creatures": []}, [["cast", 0, 1]],
-		func(d: ELDuel) -> bool: return int(d.heroes[1].health) == 20 and int(d.heroes[1].mana) == 0)
+	# Burn resistance applies to Mana Burn, not Broken Reality's sorcery hit.
+	_spec("RMBD", 1, "does not protect against Broken Reality", {"heroes": [zap.call({"mana": 20, "hand": ["BRRL"]}), {"health": 20, "mana": 5}], "creatures": []}, [["cast", 0, 1]],
+		func(d: ELDuel) -> bool: return int(d.heroes[1].health) == 15 and int(d.heroes[1].mana) == 0)
 	_spec("RMBD", 0, "spares the ether burn", {"heroes": [{"health": 20, "mana": 5, "enchantments": ["MNBN"]}, bare], "creatures": []}, [["end"]],
 		func(d: ELDuel) -> bool: return int(d.heroes[0].health) == 20 and d.attacker == 1)
 	# Nothing regenerates from the hunger.
@@ -2014,6 +2012,7 @@ func _fixture(name: String, spec: Dictionary, steps: Array, expect: Callable) ->
 ## model then plays its own copy of that command from the same position, and
 ## must leave what the game leaves.
 func _puzzles() -> void:
+	ELPuzzles.remember = false
 	var entries := ELPuzzles.list(profile.id)
 	# The lines go on past their authored end as the engine plays both sides,
 	# so that what follows a refutation is held too.
@@ -2205,7 +2204,7 @@ func _coverage(shard: String) -> void:
 		print("NAMED %s %s" % [String(t.code), profile.text(String(profile.table("CombatSpells").get(t.code, {}).get("Name", t.code)))])
 	for key: String in totals: print("COVERED %s %d" % [key, int(totals[key])])
 	print("TOTAL cases=%d fights=%d differed=%d" % [cover.size(), fights, differed])
-	quit(0)
+	_finish(fights)
 
 func _tally(kind: String, code: String) -> Dictionary:
 	var key := kind + " " + code
@@ -2469,7 +2468,8 @@ func _cover_carried(spell: String, entry: Dictionary) -> void:
 		if probe == null: continue
 		var able := _cover_abilities(probe, 0, true)
 		for move: Array in _spread(able, 6): _cover_both(tally, build, [move], "v%d" % variant)
-		if able.is_empty() and probe.artifact_error(0, 0).is_empty():
+		var legal := probe.artifact_error(0, 0).is_empty() and probe.artifact_has_target(0, 0)
+		if able.is_empty() and legal:
 			tally.unlisted += 1
 			if (tally.notes as Array).size() < 3: tally.notes.append("v%d: the game allows its use, which the engine does not list" % variant)
 
@@ -2512,6 +2512,8 @@ func _same_command(duel: ELDuel, ours: Dictionary, wanted: Dictionary) -> bool:
 			var key := String(wanted.key)
 			var theirs := String(ours.key)
 			if id < 2:
+				if key.begins_with("artifact:") or theirs.begins_with("artifact:"):
+					if key != theirs: return false
 				key = key.get_slice(":", 0)
 				theirs = theirs.get_slice(":", 0)
 			if key != theirs: return false

@@ -2,6 +2,116 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.32.0
+
+A comprehensive duel-rules correction across both Etherlords editions, with matching native AI simulation, saved-battle support and puzzle updates. Edition-specific differences are noted below; otherwise changes apply wherever the effect exists. Rules deliberately retained after review are listed separately from new fixes.
+
+### Spells: casting, costs and targets
+
+- **Force of Sacrifice, Cannibalism, Clone, and Blast:** keep the selected creature available to the resolving spell when paying ether kills it through effects such as Ether Thorns and Redirect. Resolution uses its updated state, including enchantments already removed by death; Blast safely handles an already dying target.
+- **Casting during forced discards:** consume the accepted hand card before payment reactions can discard other cards and move their hand positions. A spell can no longer consume the wrong card after a Walking Horror/Bat reaction, and card-preservation masteries still apply to the accepted card.
+- **Flame lick (`FLIC`), Gift, and Cleave (`OCLV`):** safely finish a cast whose target disappears during payment. Flame lick skips the missing enchantment and its unpaid removal surcharge without selecting another identical copy; Gift skips transfer; Cleave skips the return instead of putting the same creature card in both hand and graveyard. The accepted card, base cost and ward taxes remain spent, and normal post-cast reactions still run. These are approved recovery rules for crashes or duplication in the originals. Flame lick applies to both editions; Gift and Cleave to Etherlords II.
+- **Lesser Unsummoning:** its maximum cost of three is checked against the creature card's printed cost. Discounts no longer make an expensive creature eligible, and casting taxes do not make an otherwise eligible creature too expensive.
+- **Curse:** discard up to three randomly selected creature cards, resolving each discard reaction before choosing the next card, instead of always taking the first three eligible cards.
+- **Hunger specialization:** a successful prevention of regeneration remains active after Hunger's immediate hit, until the appropriate opposing turn ends. Later lethal effects cannot regenerate the affected creature during that interval; control changes and saved battles preserve the expiry rule.
+- **Wall of Inferno Flames:** apply its chosen temporary health increase before paying the extra ether, so payment-triggered damage sees the increased health.
+- **Healing — Etherlords I:** resolve the healing before the chosen extra-ether payment and its reactions, preventing a hero from dying before receiving healing that should already have happened.
+- **Ether Feeding:** resolve the sacrifice and channel gain before the ability payment. Healing caused by the sacrifice is therefore available before Ether Thorns reacts to that payment.
+- **Disintegrate:** exile the creature before paying the surcharge based on its printed cost. The full cost is still checked before casting and the base cost is still paid first; the surcharge can no longer react against a creature that should already be gone.
+- **Annihilation — Etherlords II:** record both armies' creature power before its additional payments and destruction begin. Payment reactions no longer alter the power used by the spell partway through resolution, while reactions to ether spent still see the full payment.
+- **Burning Graves — Etherlords II:** finish the damage and clearing of one graveyard before processing the other. A creature that dies later and enters an already processed graveyard is no longer incorrectly erased.
+- **Twister — Etherlords II:** when Lifeguard saves the target, use its surviving, still-enchanted power for Twister's effect instead of stripping its modifiers as though it had died.
+- **Carnivorous Fingus:** self-targeted spores deal their normal damage, including any Pain Link reaction, before sacrificing the source.
+- **Tap Life — Etherlords II:** heal only the health actually removed after Energy Barrier, other protection, and the target's remaining health are accounted for. A reduced or overkill hit no longer heals for the full requested amount.
+- **Broken Reality:** no longer invokes the specialization that specifically protects against Ether Burn.
+- **Mindwipe — Etherlords II:** resolve each discard reaction and its specialization trial in sequence. Its resulting damage remains one combined hit, preserving Redirect and other damage reactions.
+- **Etherlords II balance in Etherlords I:** import the second game's defence-phase permissions as well as its card values. Martyrdom can now be cast during defence with that option enabled; classic Etherlords I keeps its own restriction.
+- **Scripted casts — Etherlords II:** casts presented with effects receive the printed-cost ether grant through normal resource rules, so Stasis and ward taxes still matter. Plain scripted casts run post-cast specializations even when payment or presentation is disabled, and bypass hand-only targeting restrictions while retaining the spell's own target and ownership rules. Ordinary hand casts keep their restrictions.
+
+### Enchantments, deaths and control
+
+- **Sacrificial Cleansing — Etherlords I:** its dispel now honors Sentinel and Eternal Enchantment after the sacrifice. A successful return to hand happens before the enchantment is detached.
+- **Quick Fix — Etherlords II:** removing the enchantment sends its creature directly to the graveyard, as in the final 1.03 rules. Lifeguard and damage-based escape no longer save it from that removal. Etherlords I keeps its separate guarded-damage behavior.
+- **Water Link and Enhanced Water Link — Etherlords II:** healing uses the dying creature's base toughness and, when applicable, base power. Personal buffs and auras no longer inflate that healing. Etherlords I's deliberately retained visible-stat rule is listed below.
+- **Walking Horror:** its departure wave now runs after leave-play reactions, including Water Link resurrection, so a newly returned Horror can take damage from the old copy's wave. The wave also runs when Unsummon or Greater Unsummoning returns the Horror, and can kill other creatures before they would be returned to hand.
+- **Tick Queen and Bee Queen with Water Link:** allow their leave-play reactions and revival to restore the aura before the deferred lethal check on affected followers. Creatures that should survive the restored aura no longer die prematurely; effects that require immediate lethal checks retain them.
+- **Creature death reactions — Etherlords II:** process creature and enchantment listeners in their registration order. Bat discards, Barbed Souls damage, and other death reactions can no longer be reordered simply because one came from a creature and another from an enchantment.
+- **Cleansing and Greater Disenchant:** remove a snapshot of enchantments in creation order, then settle ordinary lethal stat loss after the batch. Explicit removal effects such as Quick Fix and Alpha Strike still resolve immediately.
+- **Eternal Enchantment — Etherlords I:** eligible enchantments can return to their caster's hand when their creature dies. Both death and explicit dispel perform the return before detaching the enchantment; natural expiry and unsummoning do not gain a return trigger.
+- **Mother Bee:** retain her active frenzy as an effect that can also grant Berserk to friendly Bees arriving later. It is no longer limited to the creatures present at the instant she died. The approved ownership and expiry rules remain as listed below.
+- **Mechozaurus parasites:** place their turn-end health drains in the same creation-order sequence as enchantment ticks and expiries. Envenoming, Lifeguard and other effects now interact according to when they were created.
+- **Change of Command and other control transfers:** append the transferred creature to its new army's order. Mass effects and combat now traverse that order consistently, including after saving and loading.
+- **Cutter Man, Sawer Man and Razor Man — Etherlords II:** returning to their original controller no longer grants a special exemption from summoning sickness. Only the normal Haste/no-sickness rules exempt them.
+
+### Combat, damage and regeneration
+
+- **Hero death and Revival:** remember a fatal outcome separately from displayed health. Later healing cannot undo a failed death or reopen a finished duel; further damage to a fallen hero cannot trigger protection, reflection or another Revival attempt. Legitimate Revival before the fatal outcome is recorded still works, and saved/copy states preserve fatal draws.
+- **Ethereal Resonance, Feedback, Reflection and Redirect:** apply hero barriers and Lifeguard first, then resolve redirection before rolling local defensive specializations. Resonance now mirrors only health actually lost after protection, capped by remaining health; a fully prevented hit or one sent away by Feedback, Reflection or Redirect produces no local echo. Etherlords I resolves each Resonance copy; Etherlords II doubles the actual loss once even with multiple copies. Secondary hits cannot start recursive reflection chains. The actual-damage rule, including Feedback combinations, is an approved rule choice.
+- **Backlash and ether disturbance:** their direct hero damage bypasses ordinary protection, redirection and reflection reactions. Backlash against creatures still uses normal creature protection, but does not relay another hit through Pain Link.
+- **Bat, Fighter and Treant life-drain specializations:** heal for health actually removed, without gaining extra healing from overkill. A successful Revival does not change the damage amount used for the drain.
+- **Lifeguard — Etherlords II:** an absorbed creature strike no longer sets hit markers or applies burn, venom, disenchantment or combat-end destruction effects. Stone Skin still reduces the blow before Lifeguard is considered.
+- **Velos Fatalism — Etherlords II:** the end-turn lethal effect on an unhurt Velos bypasses Energy Barrier and Plane immunity. It still honors immunity to effects, Lifeguard, regeneration and Pain Link where those rules apply.
+- **Fatal Disease and regeneration specializations:** check whether regeneration is permitted before trying Rat or Fingus mastery. Forbidden recovery no longer consumes a random trial and changes later specialization results.
+- **Hero Regeneration — Etherlords II:** perform automatic returns from the Colourless Plane, including Aspect Ward payments, before the hero's regeneration. Etherlords I keeps its existing turn-start order.
+- **Kobold Elder and Shaman Spirit — Etherlords II:** their readying abilities leave creatures in the Colourless Plane resting. Shaman Spirit's Rouse still wakes eligible Warrior Spirits in the Ether.
+- **Combat-end destruction:** resolve marked creatures in army order, first one army and then the other, instead of the order in which blows happened to mark them. Creatures already saved by combat regeneration remain exempt.
+- **Attack recall:** a refused recall caused by guard dependencies leaves the attack order untouched. It no longer removes the attacker and reinserts it at a different position.
+
+### Pale creatures and artifacts
+
+- **Scroll of Blessing:** its Bless effect is a normal creature enchantment with its real caster and a removal price of zero. It can be dispelled, and its coloured bonuses become dormant in the Colourless Plane. Older saves migrate the temporary representation while retaining its identity and known caster.
+- **Scroll of Blessing and Prolonged Blessing:** at the existing expiry opportunity, use the enchantment caster's specialization to preserve the same Bless instance, including while dormant in the Plane. The other hero's specialization cannot preserve it. This is the approved caster-based rule.
+- **Returned artifact spells — Etherlords I:** artifact enchantments returned by Eternal Enchantment can now be cast from hand: Ether Defense, Dominance, Unity, Reflection, Insanity, Paralyzation, Command, Defense and Bless. Konung returned by Greater Unsummoning can also be summoned again. These returned copies do not spend another artifact charge; artifact activation costs and normal spellbook/shop exclusions remain unchanged.
+- **Cruel Manifestation — Etherlords II:** Pale Channeler, Pale Invoker and Pale Healer must be in the Colourless Plane before using it. A creature already in the Ether can no longer sacrifice another creature without making the required transition.
+- **Aspect Ward — Etherlords II:** each ether toll uses ordinary payment handling, including Ether Thorns and its specializations, before the ward's health damage.
+- **Beacon — Etherlords II:** manifest matching-race creatures in the Colourless Plane across both armies, as the approved unrestricted race rule requires. Each creature passes its own manifestation checks and its controller pays its own Aspect Wards; unaffordable or blocked creatures remain in the Plane. Already manifested creatures are skipped, and nested Beacons cannot charge the same successful transition twice.
+- **Pale Warp — Etherlords II:** choose the creature with the lowest full current toughness, not the lowest health remaining after wounds. Existing tie-breaking order is preserved.
+
+### Computer opponents and native battle simulation
+
+- **Independent enchantment copies:** the native AI model now retains each creature enchantment's grants separately. Removing one copy preserves surviving flight, shields, regeneration and other flags; removing the last copy clears them. Stacked Self Repair grants regeneration independently, and overlapping hero auras such as Haste and Fury no longer erase each other's grants.
+- **Exact dispel targets:** the AI and complete search distinguish individual copies, including unequal Poison Breath (`PSBR`) and Shield of Force (`SHFR`) bonuses. Dispels, multi-target actions and Pale abilities retain the selected instance through command encoding and decoding instead of silently choosing a different copy.
+- **Multiple forests:** retain each Dense, Dark and Ancient Forest's caster, threshold and cost. Removing one forest leaves the strongest remaining restriction, and Cleansing accounts for every copy.
+- **Enchantment ownership:** retain the actual caster and originating card for hero effects. Sentinel, Eternal Enchantment, caster-restricted removal and Pale abilities now use that identity rather than guessing ownership from the effect type.
+- **Turn-end simulation:** hero and creature enchantments, temporary effects and parasite drains share their actual registration order. Effects created during the dispatch receive their required callback once; copied search positions and state hashes retain the new ordering and per-instance data.
+- **Reactive payments:** simulate base cost and extra-ether payments separately and retain spell-specific delayed payments. Winds of Flame with Ether Thorns and Redirect now produces the same intermediate deaths and later payment damage as the live battle.
+- **Data Attraction — Etherlords I:** determine post-cast draws from the copies still present after the spell, excluding a newly cast Data Attraction itself. Etherlords II keeps its separate pre-cast snapshot rule.
+- **Delusion:** preserve the correct stat floors when power and toughness are swapped. Penalties from Weaken or Disempower can now reduce the swapped toughness to zero and kill the creature, matching live resolution.
+- **Annihilation and Fury of Nature — Etherlords II:** simulated destruction now allows Lifeguard to save the target instead of bypassing it.
+- **Weird Exchange:** the complete action list now includes the legal choice of the same creature as both sacrifice and target, including its healing.
+- **Colossus — Etherlords II adventure/custom hands:** include the legal hand cast and its splash damage in native action generation and resolution.
+- **Spellbook capacity:** count the uncharged cards currently held and consume book uses only for book-backed casts. Discarding an uncharged card no longer leaves a phantom reservation or blocks a later draw.
+- **Simulation limits:** effect or token capacity overflow now marks a position incomplete instead of silently dropping an effect and presenting an incorrect exact result. Unsupported transitions retain the full live-search fallback.
+- **Approved-rule parity:** the native resolver also follows the new target-loss recoveries, caster-owned Bless preservation, both-army Beacon, and actual-damage Resonance. Its direct command validation now rejects the same free recall of a resting Enfeebled attacker that live play already rejected. Barrier/Lifeguard ordering and further hits on fallen heroes match the live resolver. Rebuilt native libraries are included for Windows, Linux, macOS and Android.
+
+### Saved battles and puzzles
+
+- **Battle saves and search copies:** preserve explicit army order, creature/enchantment listener order, fallen-hero state, Hunger's temporary regeneration ban, and Mother Bee's frenzy recipients and expiry. Restore older Scroll of Blessing effects as normal enchantments without losing their known caster.
+- **Four existing puzzles repaired:** update the Lesser Unsummoning puzzle to use printed costs and the Pale Warp puzzle to use full toughness; correct saved Aviak Scout and Gargantuan Fingus stats that omitted active auras in two other puzzles. Their intended objectives remain intact, with corrected English and Russian instructions and hints where needed.
+- **Puzzle verification:** keep distinct artifact commands distinct and run reference checks without recording puzzle completion or changing mastery progress. All 173 reference solutions and 350 refutation prefixes pass with the corrected rules.
+
+### Approved rules kept unchanged
+
+- **Rules review:** the following existing behaviors were explicitly adopted after comparing descriptions with conflicting original behavior. They are retained rules, not newly fixed gameplay defects.
+- **Quick Fix:** unsummoning returns the creature card only. Quick Fix returns under its destruction trigger, not merely because the creature left play.
+- **Spell Translocation:** may trigger after a successful legal spell cast during defence as well as attack.
+- **Orc Shaman under Stasis — Etherlords II:** its disenchanting ability still pays the stated ether-channel cost.
+- **Fatal Disease — Etherlords I:** follows the current enemy-controller relationship after control changes, instead of remembering an obsolete army membership.
+- **Lifeguard in the Colourless Plane — Etherlords II:** a coloured-magic hit ignored by Plane immunity does not consume the dormant Lifeguard.
+- **Reanimate — Etherlords I:** returns the newest creature in the graveyard.
+- **Enfeeblement — Etherlords I:** a resting attacker cannot obtain a free recall-and-wake. Paying three ether to wake it permits the normal recall; native validation now enforces this existing rule too.
+- **Dense, Dark and Ancient Forest:** their power restriction remains continuous. An already declared attacker is withdrawn if its power later falls to or below the active threshold.
+- **Pale Redeemer — Etherlords II:** size includes the actual ether paid for the triggering sorcery, including ordinary ward taxes. For example, Zap costing three under Lesser Sorcery Warding produces a 3/3.
+- **Purify and Lesser Disenchant — Etherlords II:** lethal buff removal follows normal Pale dissipation instead of adding a special direct-kill exception.
+- **Water Link — Etherlords I:** healing keeps the visible power/toughness values immediately before death, independent of enchantment creation order. The new base-stat correction applies to Etherlords II only.
+- **Mother Bee:** use her current controller when she dies; already granted Berserk stays with its recipients through later control changes. A frenzy created during turn-end processing survives that same dispatch rather than expiring immediately. These ownership and expiry rules accompany the new support for later Bee arrivals.
+
+### Gibberling Run
+
+- **Original-game audio:** play combat music appropriate to the land with crossfades, plus original footsteps, movement, ether/mana and creature effects at the saved music and sound volumes. Menu music resumes when the run closes.
+- **Road scenery:** account for rotated scenery footprints and fall bounds when placing and removing roadside objects.
+- **Caught animation and game-over camera:** add recoil and a fall when the Gibberling is caught, and keep the game-over camera within safe bounds.
+
 ## 0.31.0
 
 ### Added

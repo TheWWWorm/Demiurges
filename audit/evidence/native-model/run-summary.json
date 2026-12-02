@@ -1,0 +1,59 @@
+{
+  "totals": {
+    "inventory_rows": 684,
+    "enum_counts": {
+      "HE": 73,
+      "SPEC": 58,
+      "AB": 37,
+      "PA": 15,
+      "EFF": 65,
+      "SP": 14,
+      "EN": 23
+    },
+    "baseline_item_rows": 1144,
+    "baseline_comparisons": 14569,
+    "duplicate_sequences": 4034,
+    "duplicate_differing_sequences": 86,
+    "stress_card_rows": 638,
+    "stress_comparisons": 16246,
+    "stress_differences": 305,
+    "card_status": {
+      "checked": 525,
+      "issue": 159
+    },
+    "family_status": {
+      "checked": 187,
+      "issue": 98
+    },
+    "system_status": {
+      "issue": 8,
+      "checked": 1
+    },
+    "forced_original_spec_runs": 248,
+    "forced_current_spec_runs": 248,
+    "forced_spec_codes": 56,
+    "save_restore_states": 14569,
+    "save_restore_failures": 0,
+    "second_balance_contract_cards": 284,
+    "second_balance_comparisons": 6429
+  },
+  "source_hashes": {
+    "game/native/el_duel_brain.c": "7f1db3aa620f99219b37632b5952db82c991aa144af3f36737e8cd4566a0f6f3",
+    "game/src/duel/combat_brain.gd": "4fcd24ea46acf64b3c6944761705723e17b1c2e82922861e79ca76edfc3e423d",
+    "game/src/duel/state.gd": "186801a17251fed278a39f4e07c957d5feb27222aa7c218ed2e9116e4813b601",
+    "game/src/content/second_balance.gd": "243b67dbc6ad5a21b22b82c94cb43d57402eb901568fe4a98b7eccd1172e6624",
+    "game/src/duel/match_save.gd": "c937d64e7ce648dfd76feabe7db9eb18d01f5d0ee1ae39758d88a20934365bd2"
+  },
+  "critical_evidence": [
+    "focused-results.json",
+    "interaction-samples.json",
+    "original-interactions.json",
+    "original-owner.json",
+    "spec-branches.json",
+    "supplemental.json",
+    "bmwm-retort-expected.json",
+    "mode-contract.json",
+    "save-state-summary.json"
+  ],
+  "full_corpora": "Ignored build/audit-full/native-model retains full baseline, stress, interaction, snapshot and conditional output; only focused evidence is retained here."
+}

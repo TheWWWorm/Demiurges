@@ -1,0 +1,428 @@
+[
+  {
+    "ability": "cryptic",
+    "accepted": true,
+    "after": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": false,
+      "power": 3,
+      "toughness": 3
+    },
+    "before": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": true,
+      "power": 3,
+      "toughness": 3
+    },
+    "card": "OSJ1",
+    "case": "generated jammer ability",
+    "error": ""
+  },
+  {
+    "ability": "courtesy",
+    "accepted": true,
+    "after": {
+      "exists": false,
+      "grave": [
+        [
+          "OSJ1"
+        ],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "mana": [
+        29,
+        30
+      ],
+      "plane": false,
+      "power": 0,
+      "toughness": 0
+    },
+    "before": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": true,
+      "power": 3,
+      "toughness": 3
+    },
+    "card": "OSJ1",
+    "case": "generated jammer ability",
+    "error": ""
+  },
+  {
+    "ability": "dissipate",
+    "accepted": false,
+    "after": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": false,
+      "power": 3,
+      "toughness": 3
+    },
+    "before": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": false,
+      "power": 3,
+      "toughness": 3
+    },
+    "card": "OSJ1",
+    "case": "generated jammer ability",
+    "error": "This creature must be ready and unused this turn."
+  },
+  {
+    "ability": "cryptic",
+    "accepted": true,
+    "after": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": false,
+      "power": 1,
+      "toughness": 1
+    },
+    "before": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": true,
+      "power": 1,
+      "toughness": 1
+    },
+    "card": "OSJ2",
+    "case": "generated jammer ability",
+    "error": ""
+  },
+  {
+    "ability": "courtesy",
+    "accepted": true,
+    "after": {
+      "exists": false,
+      "grave": [
+        [
+          "OSJ2"
+        ],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "mana": [
+        29,
+        30
+      ],
+      "plane": false,
+      "power": 0,
+      "toughness": 0
+    },
+    "before": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": true,
+      "power": 1,
+      "toughness": 1
+    },
+    "card": "OSJ2",
+    "case": "generated jammer ability",
+    "error": ""
+  },
+  {
+    "ability": "dissipate",
+    "accepted": true,
+    "after": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": true,
+      "power": 1,
+      "toughness": 1
+    },
+    "before": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "plane": false,
+      "power": 1,
+      "toughness": 1
+    },
+    "card": "OSJ2",
+    "case": "generated jammer ability",
+    "error": ""
+  },
+  {
+    "ability": "cryptic",
+    "accepted": true,
+    "after": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "mana": [
+        30,
+        29
+      ],
+      "plane": false,
+      "power": 1,
+      "toughness": 1
+    },
+    "before": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "mana": [
+        30,
+        29
+      ],
+      "plane": true,
+      "power": 1,
+      "toughness": 1
+    },
+    "card": "OSJ3",
+    "case": "generated jammer ability",
+    "error": ""
+  },
+  {
+    "ability": "courtesy",
+    "accepted": true,
+    "after": {
+      "exists": false,
+      "grave": [
+        [
+          "OSJ3"
+        ],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "mana": [
+        29,
+        29
+      ],
+      "plane": false,
+      "power": 0,
+      "toughness": 0
+    },
+    "before": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "mana": [
+        30,
+        29
+      ],
+      "plane": true,
+      "power": 1,
+      "toughness": 1
+    },
+    "card": "OSJ3",
+    "case": "generated jammer ability",
+    "error": ""
+  },
+  {
+    "ability": "dissipate",
+    "accepted": true,
+    "after": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "mana": [
+        30,
+        29
+      ],
+      "plane": true,
+      "power": 1,
+      "toughness": 1
+    },
+    "before": {
+      "exists": true,
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "mana": [
+        30,
+        29
+      ],
+      "plane": false,
+      "power": 1,
+      "toughness": 1
+    },
+    "card": "OSJ3",
+    "case": "generated jammer ability",
+    "error": ""
+  },
+  {
+    "accepted": true,
+    "case": "Redeemer paid ward",
+    "error": "",
+    "ether_spent": 1,
+    "jammer": [
+      1,
+      1
+    ],
+    "ward": "none"
+  },
+  {
+    "accepted": true,
+    "case": "Redeemer paid ward",
+    "error": "",
+    "ether_spent": 3,
+    "jammer": [
+      3,
+      3
+    ],
+    "ward": "LSWR"
+  },
+  {
+    "accepted": true,
+    "case": "Redeemer paid ward",
+    "error": "",
+    "ether_spent": 2,
+    "jammer": [
+      2,
+      2
+    ],
+    "ward": "GSWR"
+  }
+]

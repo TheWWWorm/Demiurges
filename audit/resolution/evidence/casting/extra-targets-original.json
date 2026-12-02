@@ -1,0 +1,727 @@
+[
+  {
+    "edition": "el2",
+    "spell": "GIFT",
+    "survives": false,
+    "accepted": null,
+    "fault": "invalid access 0x38 at eip 0x61692a",
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        50,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ],
+        [
+          2,
+          "REDR"
+        ]
+      ]
+    },
+    "after": {
+      "snapshot_fault": "Invalid memory read (UC_ERR_READ_UNMAPPED)",
+      "hand_codes": [
+        [],
+        []
+      ]
+    }
+  },
+  {
+    "edition": "el2",
+    "spell": "GIFT",
+    "survives": true,
+    "accepted": true,
+    "fault": "",
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        50,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 6,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ],
+        [
+          2,
+          "REDR"
+        ],
+        [
+          2,
+          "SHSK"
+        ]
+      ]
+    },
+    "after": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        49,
+        30
+      ],
+      "army": [
+        [],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 6,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ],
+        [
+          2,
+          "GIFT"
+        ],
+        [
+          2,
+          "REDR"
+        ],
+        [
+          2,
+          "SHSK"
+        ]
+      ],
+      "hand_codes": [
+        [],
+        []
+      ]
+    }
+  },
+  {
+    "edition": "el2",
+    "spell": "OBLS",
+    "survives": false,
+    "accepted": true,
+    "fault": "",
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        50,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ],
+        [
+          2,
+          "REDR"
+        ]
+      ]
+    },
+    "after": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        49,
+        30
+      ],
+      "army": [
+        [],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [
+          "TIWR"
+        ],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ]
+      ],
+      "hand_codes": [
+        [],
+        []
+      ]
+    }
+  },
+  {
+    "edition": "el2",
+    "spell": "OBLS",
+    "survives": true,
+    "accepted": true,
+    "fault": "",
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        50,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 6,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ],
+        [
+          2,
+          "REDR"
+        ],
+        [
+          2,
+          "SHSK"
+        ]
+      ]
+    },
+    "after": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        49,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 6,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ],
+        [
+          2,
+          "SHSK"
+        ]
+      ],
+      "hand_codes": [
+        [],
+        []
+      ]
+    }
+  },
+  {
+    "edition": "el2",
+    "spell": "OCLV",
+    "survives": false,
+    "accepted": true,
+    "fault": "",
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        50,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ],
+        [
+          2,
+          "REDR"
+        ]
+      ]
+    },
+    "after": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        47,
+        30
+      ],
+      "army": [
+        [],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [
+          "TIWR"
+        ],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ]
+      ],
+      "hand_codes": [
+        [
+          "TIWR"
+        ],
+        []
+      ]
+    }
+  },
+  {
+    "edition": "el2",
+    "spell": "OCLV",
+    "survives": true,
+    "accepted": true,
+    "fault": "",
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        50,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 6,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ],
+        [
+          2,
+          "REDR"
+        ],
+        [
+          2,
+          "SHSK"
+        ]
+      ]
+    },
+    "after": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        47,
+        30
+      ],
+      "army": [
+        [],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNTH"
+        ]
+      ],
+      "hand_codes": [
+        [
+          "TIWR"
+        ],
+        []
+      ]
+    }
+  }
+]

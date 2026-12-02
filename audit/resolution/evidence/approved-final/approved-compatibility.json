@@ -1,0 +1,49 @@
+[
+  {
+    "suite": "patch_103_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 5.64,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-compatibility-0-patch_103_check.log",
+    "summary": [
+      "0 failed"
+    ]
+  },
+  {
+    "suite": "d2_combat_rules_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 5.73,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-compatibility-1-d2_combat_rules_check.log",
+    "summary": [
+      "D2 COMBAT RULES: 0 failure(s)"
+    ]
+  },
+  {
+    "suite": "save_safety_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 6.41,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-compatibility-2-save_safety_check.log",
+    "summary": [
+      "PASS: ELSafeFile: a write cut short is reported as failed",
+      "PASS: ELSafeFile: the previous file is unchanged after a failed write",
+      "PASS: settings: a write cut short is reported as failed",
+      "PASS: settings: the previous file is unchanged after a failed write",
+      "PASS: campaign save: a write cut short is reported as failed",
+      "PASS: campaign save: the previous file is unchanged after a failed write",
+      "PASS: duel save: a write cut short is reported as failed",
+      "PASS: duel save: the previous file is unchanged after a failed write",
+      "PASS: duel save: the failure has a message",
+      "PASS: autochess save: a write cut short is reported as failed",
+      "PASS: autochess save: the previous file is unchanged after a failed write",
+      "SAVE SAFETY: 0 failure(s)"
+    ]
+  }
+]

@@ -1,0 +1,210 @@
+{
+  "schema": "approved-native-rules-v1",
+  "approval_id": "2026-12-02-approved-duel-rules",
+  "date": "2026-12-02",
+  "owner": "native_model",
+  "workspace": "C:/projects/Demiurges",
+  "status": "implemented_and_focused_verified",
+  "source_sha256": "b01620c57c7ac8a74cab4d42e2cb4564e83f25e1db7e01010f47cd857adc572b",
+  "abi": 13,
+  "abi_changed": false,
+  "bridge_changed": false,
+  "save_schema_changed": false,
+  "implementation_files": [
+    "game/native/el_duel_brain.c",
+    "tools/audit_native_check.gd"
+  ],
+  "shipping_builds": "audit/resolution/evidence/approved-native-builds.json",
+  "build_recipe": "audit/resolution/evidence/approved-native-build.py",
+  "build_log": "audit/resolution/evidence/approved-native-build.log",
+  "build_result": "All five libraries rebuilt with release O2 flags, zero compiler warnings, then installed and hash-checked. Windows/Linux x86_64, macOS arm64+x86_64 universal, Android arm64/x86_64. Both Android libraries have 16384-byte PT_LOAD alignment.",
+  "semantic_authority": "The user's approved rules in audit/resolution/approval.json and DECISIONS.md. Recovery from original crashes/duplication and the selected description-based changes are not presented as successful original-runtime parity.",
+  "changes": [
+    {
+      "id": "CAST-FLIC-TARGET-LOSS",
+      "status": "fixed",
+      "editions": [
+        "el1",
+        "el2"
+      ],
+      "current_ref": "game/native/el_duel_brain.c:5321",
+      "behavior": "Recheck the exact selected enchantment after base payment. If its holder or that instance disappeared, skip removal and its unpaid surcharge. Subtract the skipped surcharge from the amount used by actual-paid reactions such as OST3. Preserve the accepted card/base payment and run common post-cast hooks.",
+      "checks": [
+        "Payment-killed creature and surviving SHSK control in both editions.",
+        "EL2 hero LFGR consumed during base payment; a surviving second identical copy is not removed instead.",
+        "Ordinary Ward tax remains paid; Redeemer sizes from the actual payment without a skipped removal surcharge.",
+        "Two-cast fair CEXC continuation verifies the no-effect cast still reaches its post-cast trial."
+      ],
+      "evidence": "audit/resolution/evidence/approved-casting.json"
+    },
+    {
+      "id": "CAST-GIFT-TARGET-LOSS",
+      "status": "fixed",
+      "editions": [
+        "el2"
+      ],
+      "current_ref": "game/native/el_duel_brain.c:5257",
+      "behavior": "A retained dead target cannot change controller or acquire Gift's permanent mark. The accepted card/base cost remains spent and common post-cast hooks run.",
+      "checks": [
+        "Payment-killed TIWR, SHSK survivor transfer, normal post-cast CEXC and eligible OST3 reactions."
+      ],
+      "evidence": "audit/resolution/evidence/approved-casting.json"
+    },
+    {
+      "id": "CAST-OCLV-TARGET-LOSS",
+      "status": "fixed",
+      "editions": [
+        "el2"
+      ],
+      "current_ref": "game/native/el_duel_brain.c:5399",
+      "behavior": "Skip the effect for an already dead target, preventing a second hand/grave copy. Surviving non-Pale return and Pale destruction retain their established behavior; post-cast hooks still run.",
+      "checks": [
+        "Payment death without a hand copy, surviving ordinary return, surviving Pale control, CEXC and eligible OST3 completion."
+      ],
+      "evidence": "audit/resolution/evidence/approved-casting.json"
+    },
+    {
+      "id": "DUEL-005",
+      "status": "fixed",
+      "editions": [
+        "el1",
+        "el2"
+      ],
+      "cards": [
+        "WNBL",
+        "GBLP"
+      ],
+      "current_ref": "game/native/el_duel_brain.c:3655",
+      "behavior": "At WNBL's existing expiry opportunity, roll the stored enchantment caster's GBLP. A success keeps that same instance. Ordinary BLSS origin-based preservation remains the accepted existing rule.",
+      "checks": [
+        "Twenty-four native/live lines cover both editions, friendly/enemy holder, no/caster/opponent mastery, and a blessing created inside the native line versus a prepacked instance.",
+        "Live specialist-level20 controls deterministically preserve only when the caster owns GBLP."
+      ],
+      "regression": "tools/audit_native_check.gd:_approved_blessing",
+      "cross_review": "audit/resolution/evidence/approved-white.json"
+    },
+    {
+      "id": "WHITE-BEACON-CONTROL",
+      "status": "fixed",
+      "editions": [
+        "el2"
+      ],
+      "cards": [
+        "PRGD"
+      ],
+      "current_ref": "game/native/el_duel_brain.c:2554",
+      "behavior": "Snapshot ordered army0 then army1 once, then manifest matching-race Plane companions through their individual aspect checks. Control changes do not re-enumerate the list. Dead/bright receivers are skipped; a source killed by its ward toll or still in the Plane after settlement cannot start propagation.",
+      "checks": [
+        "Both armies follow; a nested Beacon does not charge already-bright companions twice.",
+        "Each controller pays its own Aspect Wards; insufficient enemy ether blocks that companion only.",
+        "Bright and other-race creatures are unchanged.",
+        "A public OUD1 + WEAK + PRGD / Dissipate / OBLS / Fiendish sequence re-dissipates the source, leaves OUD2 in the Plane, and explicitly selects the existing full-live-search fallback for colored-stat awakening. Diagnostic mode4 parity is not claimed for this unsupported transition."
+      ],
+      "regression": "tools/audit_native_check.gd:_approved_beacon",
+      "cross_review": "audit/resolution/evidence/approved-white.json"
+    },
+    {
+      "id": "DUEL-011",
+      "status": "fixed",
+      "editions": [
+        "el1",
+        "el2"
+      ],
+      "cards": [
+        "ETCH",
+        "FDBK",
+        "LNRD",
+        "REDR"
+      ],
+      "current_ref": "game/native/el_duel_brain.c:1907",
+      "behavior": "Barriers/Lifeguard act first, then Redirect or any Feedback/Lunar Rod moves the hit away and returns before local defensive mastery or Resonance. After protection/backlash, cap and subtract actual HP loss, mirror only that loss, then evaluate Revival. Secondary/raw hits retain recursion suppression; healed-but-fallen recipients still lose displayed HP silently.",
+      "checks": [
+        "Overkill mirrors only remaining HP; EL1 duplicate Resonance mirrors per copy, while EL2 uses one doubled reflection.",
+        "FDBK, LNRD, both together, and recipient ETCH do not cause an extra local reflection.",
+        "Full/partial Energy Barrier and Lifeguard combinations precede Redirect and Feedback; a full barrier does not consume Lifeguard.",
+        "Physical attack controls bypass Energy Barrier but retain Lifeguard, Feedback and actual-damage reflection.",
+        "Six direct-C callback cases cover both editions and ETCH/FDBK/LNRD reaching positive-health fallen recipients without protection, reflection or revival."
+      ],
+      "regressions": [
+        "tools/audit_native_check.gd:_approved_resonance",
+        "tools/audit_native_check.gd:_hero_boundaries",
+        "audit/resolution/evidence/approved-native-probe.c"
+      ],
+      "cross_review": "audit/resolution/evidence/approved-combat.json"
+    }
+  ],
+  "additional_parity_corrections": [
+    {
+      "id": "APPROVED-ENFL-NATIVE-RECALL",
+      "related_rule": "BLACK-ENFL-RETREAT",
+      "current_ref": "game/native/el_duel_brain.c:8013",
+      "before": "The complete move list omitted free recall of a resting Enfeebled attacker, but direct native replay accepted it.",
+      "after": "Command validation now uses the same can_declare legality before attack or recall. The free recall is rejected (played0); paying three ether to wake then recalling is accepted.",
+      "evidence": "audit/resolution/evidence/approved-retained.json"
+    },
+    {
+      "related_rule": "DUEL-011",
+      "before": "Native hero Barrier/Lifeguard previously followed Redirect/Feedback, unlike the live damage resolver.",
+      "after": "Protection now precedes those reactions, with explicit magic and physical-combat combination controls. This is native/live parity within the adopted rule, not a new independent rule choice."
+    }
+  ],
+  "retained_rules": {
+    "ids": [
+      "DUEL-001",
+      "DUEL-015",
+      "RED-ORSH-STASIS",
+      "GREEN-FTDS-CONTROL",
+      "GREEN-PLANE-GUARD",
+      "BLACK-JRRG-GRAVE-ORDER",
+      "BLACK-ENFL-RETREAT",
+      "BLACK-FOREST-WITHDRAW",
+      "WHITE-OST3-WARD-COST",
+      "BLUE-009",
+      "BLUE-006",
+      "GREEN-MOBE-AURA"
+    ],
+    "decision": "All twelve approved existing components remain unchanged in live semantics. The ENFL direct native validation correction makes its simulation obey that retained rule.",
+    "evidence": "audit/resolution/evidence/approved-retained.json"
+  },
+  "validation": {
+    "focused": {
+      "command": "Godot_v4.7.2-stable_win64_console.exe --headless --path game --script ../tools/audit_native_check.gd",
+      "checks": 576,
+      "failures": 0,
+      "script_errors": 0,
+      "log": "audit/resolution/evidence/approved-native.log",
+      "binary_sha256": "f0e854070e4f8eb004da1bfc4e267ead2a9f110f2e2f8de9cea8aa34648af546",
+      "source_sha256": "2454f1d54003122bfeca6695812d7c650836733b0f910b24464db77d85465265",
+      "release_relationship": "The final source differs only by correcting the Beacon comment from its army to both armies. Final shipping libraries are rebuilt separately; parent integration validation records their exact runtime checks."
+    },
+    "independent_casting": {
+      "checks": 562,
+      "failures": 0,
+      "evidence": "audit/resolution/evidence/approved-casting.json"
+    },
+    "independent_retained": {
+      "checks": 484,
+      "native_cases": 50,
+      "failures": 0,
+      "evidence": "audit/resolution/evidence/approved-retained.json"
+    },
+    "direct_callbacks": {
+      "cases": 6,
+      "failures": 0,
+      "source": "audit/resolution/evidence/approved-native-probe.c",
+      "log": "audit/resolution/evidence/approved-native-probe.log",
+      "source_sha256": "b01620c57c7ac8a74cab4d42e2cb4564e83f25e1db7e01010f47cd857adc572b",
+      "compile_command": "wsl gcc -std=c11 -O0 -pthread /mnt/c/projects/Demiurges/audit/resolution/evidence/approved-native-probe.c -lm -o /mnt/c/projects/Demiurges/build/audit-fixes/review/approved-native-probe",
+      "run_command": "wsl /mnt/c/projects/Demiurges/build/audit-fixes/review/approved-native-probe"
+    },
+    "representation_probe": "audit/resolution/evidence/approved-representation.json",
+    "final_integrated_release_validation": "audit/resolution/validation.json",
+    "diff_check": "git diff --check -- game/native/el_duel_brain.c tools/audit_native_check.gd passed"
+  },
+  "limits": [
+    "The existing colored-enchantment/aspect aggregation boundary is unchanged: normal native choice/proof paths decline these positions via _plane_sensitive so full live-state search handles them. Diagnostic mode4 deliberately bypasses this gate and must not be cited as exact transition parity there.",
+    "Native mastery evaluation uses its existing expected-value/proof-branch abstraction, not literal live LCG-state replay. This change preserves the approved call placement.",
+    "Only Windows runtime execution is claimed here. The other shipping targets are cross-built and their binary architecture/alignment verified; no Linux/macOS/Android device runtime was used.",
+    "Historical audit evidence and the previous build manifest were preserved. No commits, pull requests, save migration or unrelated rendering edits were made by this worker."
+  ]
+}

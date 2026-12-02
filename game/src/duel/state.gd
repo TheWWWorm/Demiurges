@@ -27,6 +27,11 @@ var round_number := 1
 var winner := -1
 var next_id := 2
 var next_enchantment := 1
+## Explicit removal batches and nested leave callbacks settle retained damage
+## only after their complete modifier change has finished.
+var _removal_batch := 0
+var _leave_depth := 0
+var _turn_end_dispatch := false
 var turn_serial := 0
 var rng_state := 212
 ## Remake option "smarter computer players": sides whose computer opponent
@@ -81,8 +86,6 @@ var _plane_guard := false
 ## The ether the hero pays for the spell being resolved (cost, surcharges and X), which
 ## the Pale Redeemer's trap goes by; -1 for a cast that pays no cost.
 var _spell_paid := -1
-## Ether-disturbance and backlash damage skip the hero's protective specialisations.
-var _raw_hero_damage := false
 ## Second-game battle scripts (ELBattleScripts), or null.
 var scripts: ELBattleScripts
 ## On a lookahead copy that carries no scripts of its own: whether the duel
@@ -100,7 +103,8 @@ var _acting := -1
 ## only the shape of its targets, so it may name a creature in the Colourless
 ## Plane, which a hand cast and ExCastSpellWithEffects may not.
 var _plain_script_cast := false
-## Script hero damage kind: 1 skips redirection and feedback, 2 is raw.
+## Hero damage kind: 1 skips redirection and feedback, 2 is raw (scripts,
+## ether disturbance and backlash). Consumed by the next hero hit.
 var _hero_damage_kind := 0
 var _session: WeakRef
 ## A replay controller (ELCombatTutorial) that vets every action before it runs:
@@ -179,7 +183,7 @@ func start(data: ELProfile, seed_value := 212, options: Dictionary = {}) -> bool
 			health = maxi(1, int(choice.get("health", health)))
 		elif skills.has("HEAL"):
 			health = int(health * [1.1, 1.2, 1.3][skills.HEAL] + 0.5)
-		prepared.append({"id": side, "health": health, "maximum": health, "mana": 0,
+		prepared.append({"id": side, "health": health, "maximum": health, "fallen": false, "mana": 0,
 			"channels": 0, "level": level, "hand": [], "hand_slots": [], "deck": cards, "drawn": [], "grave": [], "turns": 0,
 			"faction": faction, "template": name, "skills": skills, "kind": "hero", "enchantments": []})
 		if options.get("adventure", false):
@@ -561,17 +565,14 @@ func _use_artifact_now(side: int, index: int, target := -1, choice := -1) -> boo
 			heroes[side].grave.remove_at(choice)
 			_revive(side, revived)
 		"bless":
-			_bless(target, rule)
+			_bless(side, target, rule)
 	_finish_action()
 	return true
 
-func _bless(target: int, rule: Dictionary) -> void:
-	# The bonus ends with the first turn its holder's controller does not play.
-	var blessed: Dictionary = creatures[target]
-	if not blessed.has("temporary"): blessed.temporary = []
-	blessed.temporary.append({"id": next_enchantment, "kind": "bless", "power": int(rule.power), "toughness": int(rule.toughness)})
-	next_enchantment += 1
-	_refresh_stats(blessed)
+func _bless(side: int, target: int, rule: Dictionary) -> void:
+	# Scroll of Blessing creates a removable enchantment. Its black modifiers
+	# sleep in the Plane, and its caster remains available to enchantment rules.
+	_enchant("WNBL", side, target, {"power": int(rule.power), "toughness": int(rule.toughness), "price": 0})
 
 func _damage_with_splash(target: int, amount: int, splash: int) -> void:
 	# The main hit may kill its target, so determine the rest of its side first.
@@ -737,6 +738,10 @@ func recovery_blocked(side: int) -> bool:
 			if e.card == "FTDS" and e.owner != side: return true
 	return false
 
+## Test recovery permission before rolling a free-regeneration mastery.
+func regeneration_blocked(id: int) -> bool:
+	return not creatures.has(id) or has_flag(id, "NoRegen") or recovery_blocked(int(creatures[id].owner))
+
 func stasis_upkeep(enchantment: Dictionary, serial := -1) -> int:
 	if not second_rules("STSI"): return 2
 	return int(((turn_serial if serial < 0 else serial) - int(enchantment.born)) / 2) * 2
@@ -817,6 +822,10 @@ func _move_army(c: Dictionary, side: int) -> void:
 	if not c.has("auras"): c.auras = army_auras(c).map(func(e: Dictionary) -> int: return int(e.id))
 	if int(c.owner) == side: return
 	c.owner = side
+	# Movement appends to the receiving army, including return after control
+	# expires. Army-wide effects must visit its existing creatures first.
+	creatures.erase(int(c.id))
+	creatures[int(c.id)] = c
 	_emit({"kind": "army_changed", "target": int(c.id), "side": side})
 
 func targetable(id: int) -> bool:
@@ -871,7 +880,7 @@ func recycle_error(side: int, first: int, second := -1, cost := 1) -> String:
 
 ## Moves a creature between aspects (see `can_change_aspect`). Aspect Ward
 ## charges the controller 1 ether and 1 damage per copy, in either direction.
-## Leaving with a beacon brings the same race along.
+## Leaving with a beacon brings the same race along from either army.
 func plane_change(id: int, enter: bool, guard := false, recover := false) -> bool:
 	if not creatures.has(id): return false
 	var c: Dictionary = creatures[id]
@@ -880,9 +889,10 @@ func plane_change(id: int, enter: bool, guard := false, recover := false) -> boo
 	var warded := _enchantment_count(int(c.owner), "PRWR")
 	if warded > 0:
 		var payer := int(c.owner)
-		heroes[payer].mana -= warded
-		_emit({"kind": "ether", "side": payer, "amount": -warded})
-		for i in warded: _trigger_damage("PRWR", payer, 1)
+		for i in warded:
+			_spend_ether(payer, 1)
+			_emit({"kind": "ether", "side": payer, "amount": -1})
+			_trigger_damage("PRWR", payer, 1)
 		if not creatures.has(id): return false
 	if enter:
 		c.plane = true
@@ -900,7 +910,7 @@ func plane_change(id: int, enter: bool, guard := false, recover := false) -> boo
 	if not creatures.has(id): return true
 	if c.damage >= c.toughness: _lethal(id)
 	if not enter and not in_plane(id) and _enchantment_count(id, "PRGD") > 0:
-		for other: Dictionary in army(int(c.owner)):
+		for other: Dictionary in army(0) + army(1):
 			if other.id != id and in_plane(other.id) and race(other.id) == race(id): plane_change(other.id, false)
 	return true
 
@@ -909,6 +919,18 @@ func plane_change(id: int, enter: bool, guard := false, recover := false) -> boo
 ## it to the hero, as the destroy flag's kill after a fight does in both games.
 func _ability_lethal(id: int, linked := false) -> void:
 	if creatures.has(id): _damage(id, maxi(1, int(creatures[id].toughness) - int(creatures[id].damage)), false, false, linked, false, true)
+
+## Fatalism is a lethal hit, including in the Plane. Barriers do not soften it;
+## Lifeguard and regeneration can still save the creature.
+func _fatalism(id: int) -> void:
+	if not creatures.has(id): return
+	var card := String(creatures[id].card)
+	var amount := maxi(1, int(creatures[id].toughness) - int(creatures[id].damage))
+	_emit({"kind": "trigger", "card": card, "target": id, "amount": amount})
+	var previous := _log_source_card
+	if not searching: _log_source_card = card
+	_damage(id, amount, false, false, true, true, true)
+	_log_source_card = previous
 
 ## State check death: a bright Pale creature dissipates instead of dying.
 func _lethal(id: int) -> void:
@@ -956,8 +978,8 @@ func control_side(id: int, without := -1) -> int:
 
 ## Moves a creature to the hero its control enchantments name, after one is cast or removed or
 ## the creature enters or leaves the Colourless Plane. Changing hands takes it out of any fight
-## and it must wait a turn to act (a second-game creature that needs no rest acts at once, as do
-## the sacrificing men coming home since update 1.03). Where that army is full it stays. The
+## and it must wait a turn to act (a second-game creature with Haste acts at once).
+## Where that army is full it stays. The
 ## original owner is forgotten once the creature is home with no control enchantment left.
 func _settle_control(id: int) -> void:
 	if not creatures.has(id) or not creatures[id].has("origin"): return
@@ -969,7 +991,7 @@ func _settle_control(id: int) -> void:
 			if e.card in ELCatalog.CONTROL: card = e.card
 		_move_army(c, side)
 		if side == origin(id):
-			c.sick = not (second_battle() and (has_flag(id, "NSS") or c.card in ["RZMN", "CTMN", "SWMN"]))
+			c.sick = not (second_battle() and has_flag(id, "NSS"))
 		else:
 			c.sick = not (second_rules(card) and has_flag(id, "NSS"))
 		_unassign(id)
@@ -1048,7 +1070,7 @@ func _target_error(card: String, target: int) -> String:
 		"none": return ""
 		_: return "Spell is not available yet."
 	if in_plane(target) and not _plain_script_cast and not (card in ELCatalog.OUTER_SPELLS and not has_flag(target, "NoTarget")): return "This creature is in the Colourless Plane."
-	if not targetable(target) and not in_plane(target): return "This creature is protected by a magic screen."
+	if not _plain_script_cast and not targetable(target) and not in_plane(target): return "This creature is protected by a magic screen."
 	if rule.get("own", false) and creatures[target].owner != _me(): return "Select one of your creatures."
 	if rule.get("pale", false) and not pale(target): return "Select a Pale creature."
 	if rule.get("plane") == "in" and not in_plane(target): return "Select a creature in the Colourless Plane."
@@ -1063,7 +1085,7 @@ func _target_error(card: String, target: int) -> String:
 	if rule.effect == "trade":
 		if creatures[target].owner != _me(): return "Select one of your creatures to sacrifice."
 		if valid_enchantment_targets(card, target).is_empty(): return "There is no other enchantment to remove."
-	if rule.effect == "unsummon" and cost(creatures[target].card) > int(rule.maximum):
+	if rule.effect == "unsummon" and int(profile.table("CombatSpells")[creatures[target].card].Cost) > int(rule.maximum):
 		return "This creature costs too much ether to unsummon."
 	if rule.effect == "exchange" and creatures[target].owner != _me():
 		return "Select one of your creatures to sacrifice."
@@ -1130,7 +1152,10 @@ func phase_allows(card: String, during: Phase = phase) -> bool:
 	var use_in := String(profile.table("CombatSpells").get(card, {}).get("UseIn", "Both"))
 	if use_in == "Attack" and during != Phase.ATTACK: return false
 	if use_in in ["Defence", "Defense"] and during != Phase.DEFENCE: return false
-	if during == Phase.DEFENCE and not use_in in ["Defence", "Defense"]: return card in DEFENCE_SPELLS.get(profile.id, [])
+	var card_phase := String(ELCatalog.rule(profile, card).get("phase", ""))
+	if card_phase == "defence": return during == Phase.DEFENCE
+	if during == Phase.DEFENCE and not use_in in ["Defence", "Defense"]:
+		return card_phase == "both" or card in DEFENCE_SPELLS.get("el2" if second_rules(card) else "el1", [])
 	return true
 
 ## Does this card have at least one legal, affordable cast right now?
@@ -1215,6 +1240,11 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 	var slot: int = hero.hand_slots[hand_index]
 	if slot >= 0 and hero.spell_uses[slot] == 0: return _fail("This spellbook copy has no charges left.")
 	var traps := _sorcery_traps()
+	# Retain the accepted object through synchronous payment reactions.
+	var cast_target: Dictionary = creatures.get(target, {})
+	var later_payment := _removal_price(rule, grave_index)
+	if rule.get("priced_target", false): later_payment += int(profile.table("CombatSpells")[cast_target.card].Cost)
+	if rule.effect == "annihilate": later_payment += second_surcharge(card)
 	# Specialisations, rolled in this order before payment: a spared charge, a
 	# card that stays in hand (only while its charges cover the copies in hand),
 	# then a free cast (the base cost; extra ether is still paid).
@@ -1225,8 +1255,9 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 		var copies: int = hero.hand_slots.count(slot) if slot >= 0 else 0
 		if slot < 0 or hero.spell_uses[slot] < 0 or copies < int(hero.spell_uses[slot]): stays = ELSpecs.roll(self, side, "STHN") > 0
 	var free: bool = ELSpecs.roll(self, side, "MNCH") > 0
-	_spend_ether(side, (0 if free else cost(card)) + surcharge - _removal_price(rule, grave_index))
+	var upfront_payment := (0 if free else cost(card)) + surcharge - later_payment
 	if not stays: _take_card(side, hand_index)
+	_spend_ether(side, upfront_payment)
 	var cast_event := {"kind": "cast", "side": side, "card": card, "target": target, "cost": cost(card) + power_price(card, extra_ether), "power": extra_ether}
 	# Both originals' Trade has two separately targeted damage effects, then
 	# healing at the second creature's controller. Save the second cue target
@@ -1249,8 +1280,8 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 	if profile.id in ["el1", "el2"] and card == "BRRL":
 		cast_event.broken_reality_ether = int(heroes[target].mana)
 	_emit(cast_event)
-	_spell_paid = (0 if free else cost(card)) + surcharge + power_price(card, extra_ether)
-	_resolve_spell(side, card, rule, target, grave_index, extra_ether, traps, true)
+	_spell_paid = upfront_payment + power_price(card, extra_ether)
+	_resolve_spell(side, card, rule, target, grave_index, extra_ether, traps, true, cast_target)
 	_spell_paid = -1
 	if scripts != null: scripts.dispatch("CHook_OnVisualPostSpellCast", _post_cast_arguments(side, card, null, target, extra_ether))
 	_finish_action()
@@ -1259,8 +1290,8 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 ## A queued script cast (ExCastSpell / ExCastSpellWithEffects). `args` are the
 ## script's numbers after the code: the target, then a graveyard index or
 ## enchantment ID; a variable spell without a target takes X first. An illegal
-## cast does nothing. A plain script cast is free, silent and skips caster
-## specialisations; `presented` first raises the caster's ether by the cost and
+## cast does nothing. A plain script cast skips base payment and presentation,
+## but keeps post-cast specialisations; `presented` grants printed ether and
 ## then pays it like a hand cast (no card leaves the hand). A variable spell's X
 ## is still charged from the caster's ether (VolcanicEruption adds it first).
 func cast_free(side: int, card: String, args: Array, presented: bool) -> bool:
@@ -1292,14 +1323,19 @@ func cast_free(side: int, card: String, args: Array, presented: bool) -> bool:
 		_acting = -1
 		return _fail(invalid)
 	var traps := _sorcery_traps()
+	var cast_target: Dictionary = creatures.get(target, {})
 	if presented:
 		# Flicker's removal price is paid by its effect, after the removal.
 		var surcharge := second_surcharge(card)
 		if rule.get("priced_target", false): surcharge += int(profile.table("CombatSpells")[creatures[target].card].Cost)
-		heroes[side].mana += cost(card)
+		_change_ether(side, int(profile.table("CombatSpells")[card].Cost))
 		var free: bool = ELSpecs.roll(self, side, "MNCH") > 0
-		_spend_ether(side, (0 if free else cost(card)) + surcharge)
-		_spell_paid = (0 if free else cost(card)) + surcharge + _removal_price(rule, grave_index) + power_price(card, extra_ether)
+		var later_payment := 0
+		if rule.get("priced_target", false): later_payment += int(profile.table("CombatSpells")[cast_target.card].Cost)
+		if rule.effect == "annihilate": later_payment += second_surcharge(card)
+		var upfront_payment := (0 if free else cost(card)) + surcharge - later_payment
+		_spend_ether(side, upfront_payment)
+		_spell_paid = upfront_payment + power_price(card, extra_ether)
 		var shown := {"kind": "cast", "side": side, "card": card, "target": target, "cost": cost(card) + power_price(card, extra_ether), "power": extra_ether, "script": true}
 		if profile.id == "el2" and card == "CANV" and creatures.has(target):
 			shown.devour_power = maxi(0, int(creatures[target].power))
@@ -1309,8 +1345,9 @@ func cast_free(side: int, card: String, args: Array, presented: bool) -> bool:
 			shown.broken_reality_ether = int(heroes[target].mana)
 		_emit(shown)
 	else:
+		_spell_paid = power_price(card, extra_ether)
 		_emit({"kind": "script_cast", "side": side, "card": card, "target": target, "power": extra_ether})
-	_resolve_spell(side, card, rule, target, grave_index, extra_ether, traps, presented)
+	_resolve_spell(side, card, rule, target, grave_index, extra_ether, traps, presented, cast_target, true)
 	_spell_paid = -1
 	_acting = -1
 	if scripts != null: scripts.dispatch("CHook_OnVisualPostSpellCast", _post_cast_arguments(side, card, null if presented else 1.0, target, extra_ether))
@@ -1363,15 +1400,16 @@ func _sorcery_traps() -> Array[Dictionary]:
 	return traps
 
 ## The effect of a resolved spell and its reactions. Caster specialisations
-## (twin creatures, the elixir draw) roll only when `specs` is set.
-func _resolve_spell(side: int, card: String, rule: Dictionary, target: int, grave_index: int, extra_ether: int, traps: Array[Dictionary], specs: bool) -> void:
+## (twin creatures, the elixir draw) also run for plain script commands.
+func _resolve_spell(side: int, card: String, rule: Dictionary, target: int, grave_index: int, extra_ether: int, traps: Array[Dictionary], specs: bool, cast_target: Dictionary = {}, post_specs := false) -> void:
 	var previous := _log_source_card
 	if not searching: _log_source_card = card
-	_apply_spell_effect(side, card, rule, target, grave_index, extra_ether, traps, specs)
+	_apply_spell_effect(side, card, rule, target, grave_index, extra_ether, traps, specs, cast_target, post_specs)
 	_log_source_card = previous
 
-func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int, grave_index: int, extra_ether: int, traps: Array[Dictionary], specs: bool) -> void:
+func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int, grave_index: int, extra_ether: int, traps: Array[Dictionary], specs: bool, cast_target: Dictionary = {}, post_specs := false) -> void:
 	var hero: Dictionary = heroes[side]
+	if creatures.has(target): cast_target = creatures[target]
 	# Second game: data attraction copies in play when the spell is cast react even if the spell
 	# removes them. The first game counts the copies left after the spell.
 	var attractions := _enchantment_count(side, "TRLB") if second_rules("TRLB") else -1
@@ -1442,15 +1480,19 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 				# Shield of force adds X toughness; the others add X power.
 				if rule.get("stat") == "toughness": powered.toughness = extra_ether
 				else: powered.power = extra_ether
-				_enchant(card, side, target, powered)
-			else: _enchant(card, side, target, rule)
+				if not entity(target).is_empty(): _enchant(card, side, target, powered)
+			elif not entity(target).is_empty(): _enchant(card, side, target, rule)
 		"draw":
 			_spend_ether(side, extra_ether)
 			# Fetch also costs a channel (ether unchanged).
 			if channel_cost(card) > 0: _change_ether(side, 0, -channel_cost(card))
 			for i in (extra_ether if variable_power(card) else int(rule.amount)): _draw(target)
 		"destroy": _destroy(target, rule.get("no_regeneration", false))
-		"exile": _remove_creature(target, "exile")
+		"exile":
+			var owed := int(profile.table("CombatSpells")[cast_target.card].Cost) if rule.get("priced_target", false) else 0
+			if creatures.has(target): _remove_creature(target, "exile")
+			_spend_ether(side, owed)
+			paid = maxi(0, paid) + owed
 		"repair":
 			# The creature card returns to hand; the enemy hero takes its printed
 			# power in the second game and 1 in the first.
@@ -1466,12 +1508,11 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			for c: Dictionary in army(side):
 				if c.resting and not attacks.has(c.id) and not blocks.has(c.id) and not (second_battle() and (has_flag(c.id, "NoAffect") or in_plane(int(c.id)))): c.resting = false
 		"discard_all":
-			var wiped := 0
+			var hits := 0
 			while not heroes[target].hand.is_empty():
 				_emit({"kind": "discard", "side": target, "card": _take_card(target, 0)})
-				wiped += 1
-			# Mind wipe mastery: 3 damage for each discarded card whose roll succeeds.
-			var hits := ELSpecs.roll(self, side, "BMWM", wiped)
+				# Finish each discard reaction before that card's mastery trial.
+				hits += ELSpecs.roll(self, side, "BMWM")
 			if hits > 0: _damage(target, 3 * hits)
 		"reanimate":
 			var revived: String = heroes[target].grave[grave_index]
@@ -1487,12 +1528,13 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 		"drain_life":
 			_spend_ether(side, extra_ether)
 			var before := int(heroes[1 - side].health)
-			if _damage(1 - side, extra_ether) > 0:
-				var gained := mini(extra_ether, before)
+			var dealt := _damage(1 - side, extra_ether)
+			if dealt > 0:
+				var gained := mini(dealt if second_rules(card) else extra_ether, before)
 				heroes[side].health += gained
 				_emit({"kind": "heal", "target": side, "amount": gained})
 		"devour":
-			var eaten: Dictionary = creatures[target]
+			var eaten: Dictionary = cast_target
 			var power := maxi(0, int(eaten.power))
 			var toughness := int(eaten.toughness)
 			_kill(target)
@@ -1511,11 +1553,12 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			if not second_rules(card) or heroes[side].health < int(heroes[side].maximum): heroes[side].health = int(heroes[side].maximum)
 			_emit({"kind": "heal", "target": side, "amount": 0})
 		"heal":
-			_spend_ether(side, extra_ether)
 			var amount := extra_ether if variable_power(card) else effect_amount(rule)
 			heroes[side].health += amount
 			_emit({"kind": "heal", "target": side, "amount": amount})
-		"bless": _bless(target, rule)
+			_spend_ether(side, extra_ether)
+		"bless":
+			if not entity(target).is_empty(): _bless(side, target, rule)
 		"hunger_all":
 			for c: Dictionary in army(1 - side):
 				if creatures.has(c.id) and c.power > 0:
@@ -1539,6 +1582,9 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			var totals := [0, 0]
 			for c: Dictionary in creatures.values():
 				if not has_flag(c.id, "NoAffect") and not in_plane(int(c.id)): totals[c.owner] += maxi(0, int(c.power))
+			var owed := second_surcharge(card)
+			_spend_ether(side, owed)
+			paid = maxi(0, paid) + owed
 			for victim_side in 2:
 				for c: Dictionary in army(victim_side):
 					if in_plane(int(c.id)): continue
@@ -1572,8 +1618,7 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 		"burn_mana":
 			var amount := int(heroes[target].mana)
 			_change_ether(target, -amount)
-			# Burn resistance: each ether may be spared.
-			amount -= ELSpecs.roll(self, target, "RMBD", amount)
+			# RMBD protects against the Mana Burn enchantment, not Broken Reality.
 			if amount > 0: _damage(target, amount)
 		"revive":
 			var revived: String = hero.grave.pop_back()
@@ -1601,15 +1646,26 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 					if second_rules(card) and card == "GLDT": attacks.erase(c.id)
 					_emit({"kind": "rest", "target": c.id})
 		"hunger":
-			# Hunger mastery: the target cannot regenerate from this.
-			if creatures[target].power > 0: _damage(target, int(creatures[target].power), false, ELSpecs.roll(self, side, "UHGW") > 0)
+			if creatures.has(target) and creatures[target].power > 0:
+				# The mastery also prevents later regeneration until the opposing turn ends.
+				if ELSpecs.roll(self, side, "UHGW") > 0:
+					var victim: Dictionary = creatures[target]
+					if not victim.has("temporary"): victim.temporary = []
+					victim.temporary.append({"id": next_enchantment, "kind": "hunger", "flags": ["NoRegen"]})
+					next_enchantment += 1
+					_refresh_stats(victim)
+				_damage(target, int(creatures[target].power))
 		"dispel":
 			var holder := find_enchantment(grave_index)
 			# Flicker pays the enchantment's cost only once it is gone: ether thorns
 			# it removes do not prick that payment, the rest of the cast was pricked.
-			var owed := _removal_price(rule, grave_index) if specs else 0
-			_dispel(holder, grave_index)
-			_spend_ether(side, owed)
+			# Payment can already consume the selected enchantment or its holder.
+			# In that case there is no removal or further payment to perform.
+			if holder >= 0:
+				var owed := _removal_price(rule, grave_index) if specs else 0
+				_dispel(holder, grave_index)
+				_spend_ether(side, owed)
+				paid = maxi(0, paid) + owed
 			# Purification mastery: every other removable enchantment on the holder goes too.
 			if card == "PRFY" and holder >= 0 and not entity(holder).is_empty() and ELSpecs.roll(self, side, "BPRC") > 0:
 				for e: Dictionary in entity(holder).enchantments.duplicate():
@@ -1619,8 +1675,7 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			# Whirling Ashes dispels it, so a weakened holder can die.
 			_kill(target)
 			var holder := find_enchantment(grave_index)
-			if holder >= 0 and rule.get("dispel", false): _dispel(holder, grave_index)
-			elif holder >= 0: _remove_enchantment(holder, grave_index)
+			if holder >= 0: _dispel(holder, grave_index)
 		"channel":
 			# Channel: X damage to the caster, then ether + X (+4 in the first game)
 			# set directly, and the opponent heals X.
@@ -1639,52 +1694,45 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 				if profile.id == "el2": heal.card = card
 				_emit(heal)
 		"cleanse":
-			var chosen: Array[int] = []
-			for id: int in [0, 1] + creatures.keys():
-				for e: Dictionary in entity(id).enchantments:
-					if dispellable(id, e, true): chosen.append(int(e.id))
-			for enchantment_id: int in chosen:
-				var holder := find_enchantment(enchantment_id)
-				if holder >= 0 and dispellable(holder, _enchantment_by_id(holder, enchantment_id), true): _dispel(holder, enchantment_id)
+			_dispel_all()
 		"grave_fire":
 			# Since update 1.03 the second game's burning graves hurt 3 per creature
 			# and then empty both graveyards.
 			var per_creature := 3 if second_rules(card) else 2
 			for victim in 2:
 				if not heroes[victim].grave.is_empty(): _trigger_damage(card, victim, per_creature * heroes[victim].grave.size())
-			if second_rules(card):
-				for victim in 2:
+				if second_rules(card):
 					while not heroes[victim].grave.is_empty():
 						_emit({"kind": "grave_removed", "side": victim, "card": heroes[victim].grave.pop_front()})
 		"unsummon":
 			# The card returns to its original owner's hand.
-			_give_card(origin(target), creatures[target].card)
-			_remove_creature(target, "unsummon")
+			if creatures.has(target):
+				_give_card(origin(target), creatures[target].card)
+				_remove_creature(target, "unsummon")
 		"symbiosis":
 			var gain := 2 * creatures.size()
 			heroes[side].health += gain
 			_emit({"kind": "heal", "target": side, "amount": gain})
 		"sacrifice_heal":
 			# Cannibalism: the caster gains the sacrifice's current toughness.
-			var gain := int(creatures[target].toughness)
+			var gain := int(cast_target.toughness)
 			# Cannibal mastery spares the sacrifice.
 			if ELSpecs.roll(self, side, "RPLO") == 0: _kill(target)
 			heroes[side].health += gain
 			_emit({"kind": "heal", "target": side, "amount": gain})
 		"polymorph":
 			# The caster's health becomes the target's toughness (second game: power + toughness).
-			var victim: Dictionary = creatures[target]
+			var victim: Dictionary = cast_target
 			var value := int(victim.toughness) + (maxi(0, int(victim.power)) if second_rules(card) else 0)
 			_kill(target)
 			_emit({"kind": "heal", "target": side, "amount": value - int(heroes[side].health)})
 			heroes[side].health = value
 		"twister":
-			# Fatal disease first, then lethal damage; the attacking hero takes the power. The power is read
-			# without the creature's own enchantments and temporary bonuses; army and global modifiers still
-			# count.
-			var power := _bare_stats(target).x
-			_mark(target, "TWST", 0, 0, {"fixed": true})
+			# A dead target has lost its own bonuses; a protected survivor retains them.
+			var power := _bare_stats(target).x if creatures.has(target) else int(cast_target.power)
+			if creatures.has(target): _mark(target, "TWST", 0, 0, {"fixed": true})
 			_destroy(target)
+			if creatures.has(target): power = int(creatures[target].power)
 			if power > 0: _damage(attacker, power)
 		"fury_of_nature":
 			var doomed: Array[int] = []
@@ -1713,26 +1761,30 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 				# use the attacking hero, which can differ from the caster.
 				_emit({"kind": "fury_result", "attempts": attempts, "attacker": attacker})
 				if attempts > 0: _damage(attacker, attempts)
-		"clone": _summon(side, creatures[target].card)
+		"clone": _summon(side, cast_target.card)
 		"pale_blast":
 			# The latest enchantment goes if it can; a Pale creature then takes 3.
 			# Since update 1.03 a mark that cannot be removed (a grass snake's
 			# growth) no longer shields the enchantments cast before it.
 			var latest := {}
-			for e: Dictionary in creatures[target].enchantments:
-				if profile.id != "el2" or dispellable(target, e): latest = e
+			if creatures.has(target):
+				for e: Dictionary in creatures[target].enchantments:
+					if profile.id != "el2" or dispellable(target, e): latest = e
 			if not latest.is_empty() and dispellable(target, latest): _remove_enchantment(target, int(latest.id))
 			if creatures.has(target) and pale(target): _damage(target, 3, false, false, true, true)
 		"pale_cleave":
-			if pale(target):
-				# Destroyed without dissipating (regeneration still applies).
-				_plane_guard = true
-				_damage(target, maxi(1, int(creatures[target].toughness) - int(creatures[target].damage)), false, false, true, true, true)
-				_plane_guard = false
-			else:
-				# A spell-jammer goes back as its trap card (see hand_card).
-				_give_card(origin(target), creatures[target].card)
-				_remove_creature(target, "unsummon")
+			# A creature killed during payment has already left play; do not
+			# return a second copy of its graveyard card to the owner's hand.
+			if creatures.has(target):
+				if pale(target):
+					# Destroyed without dissipating (regeneration still applies).
+					_plane_guard = true
+					_damage(target, maxi(1, int(creatures[target].toughness) - int(creatures[target].damage)), false, false, true, true, true)
+					_plane_guard = false
+				else:
+					# A spell-jammer goes back as its trap card (see hand_card).
+					_give_card(origin(target), creatures[target].card)
+					_remove_creature(target, "unsummon")
 		"ripple":
 			for c: Dictionary in creatures.values():
 				if in_plane(c.id): _damage(c.id, 3, false, false, true, true)
@@ -1788,23 +1840,24 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 		"gift":
 			# A permanent change of controller and owner; an undispellable mark
 			# that speeds the receiver's ether disturbance (see `gift_turns`).
-			var gifted: Dictionary = creatures[target]
-			_unassign(target)
-			_move_army(gifted, 1 - side)
-			gifted.erase("origin")
-			# The receiver must wait a turn to act with it.
-			if not has_flag(target, "NSS"): gifted.sick = true
-			_refresh_armies()
-			# The receiver's army enchantments do not cover it (see `army_auras`);
-			# a creature that dies on changing sides takes no mark.
-			if creatures.has(target): _enchant("GIFT", side, target, {"fixed": true})
+			if creatures.has(target):
+				var gifted: Dictionary = creatures[target]
+				_unassign(target)
+				_move_army(gifted, 1 - side)
+				gifted.erase("origin")
+				# The receiver must wait a turn to act with it.
+				if not has_flag(target, "NSS"): gifted.sick = true
+				_refresh_armies()
+				# The receiver's army enchantments do not cover it (see `army_auras`);
+				# a creature that dies on changing sides takes no mark.
+				if creatures.has(target): _enchant("GIFT", side, target, {"fixed": true})
 		"swap":
 			# The sacrifice dies first; the destroyed creature's controller then gains its toughness, even if
 			# it survives. Naming the sacrifice twice only sacrifices it; its controller still gains its
 			# toughness, read without its own enchantments.
 			if grave_index == target:
-				var gain := _bare_stats(target).y
-				var controller := int(creatures[target].owner)
+				var gain := _bare_stats(target).y if creatures.has(target) else int(cast_target.toughness)
+				var controller := int(cast_target.owner)
 				_kill(target)
 				heroes[controller].health += gain
 				_emit({"kind": "heal", "target": controller, "amount": gain})
@@ -1872,15 +1925,13 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			else:
 				for victim in 2: _discard_random(victim, 2)
 		"discard_creatures":
-			# From the front of the hand.
-			var chosen: Array[int] = []
-			for i: int in hand_display(target):
-				if profile.table("CombatCreatures").has(heroes[target].hand[i]) and chosen.size() < int(rule.amount): chosen.append(i)
-			var discarded: Array = chosen.map(func(i: int) -> String: return heroes[target].hand[i])
-			chosen.sort()
-			chosen.reverse()
-			for i: int in chosen: _take_card(target, i)
-			for gone: String in discarded: _emit({"kind": "discard", "side": target, "card": gone})
+			for attempt in int(rule.amount):
+				var choices: Array[int] = []
+				for i: int in hand_display(target):
+					if profile.table("CombatCreatures").has(heroes[target].hand[i]): choices.append(i)
+				if choices.is_empty(): break
+				var gone := _take_card(target, choices[random_index(choices.size())])
+				_emit({"kind": "discard", "side": target, "card": gone})
 	if rule.effect == "summon":
 		# A successful creature spell triggers each copy, regardless of its caster.
 		# Grave returns and exchanges summon creatures without casting their spells.
@@ -1904,7 +1955,7 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 		if profile.table("CombatSpells")[card].get("Class") == "Sorcery" and not traps.is_empty(): _spell_traps(side, card, extra_ether, traps, paid)
 	_settle_illusion_health()
 	_discard_cause = previous_cause
-	if not specs: return
+	if not specs and not post_specs: return
 	# Velos and halo specialisations summon a second creature; elixir draws a card.
 	if rule.effect == "summon":
 		var kind := str(profile.table("CombatCreatures").get(card, {}).get("Race", ""))
@@ -1954,9 +2005,9 @@ func race(id: int) -> String:
 	return str(profile.table("CombatCreatures").get(creatures[id].card, {}).get("Race", "")) if creatures.has(id) else ""
 
 ## Same-race attack partner for a guard: any declared attacker of that race.
-func _team_partner(id: int, guards_count := true) -> bool:
+func _team_partner(id: int, guards_count := true, excluding := -1) -> bool:
 	for other: int in attacks:
-		if other != id and creatures.has(other) and race(other) == race(id) and (guards_count or not has_flag(other, "TeamAttack")): return true
+		if other != id and other != excluding and creatures.has(other) and race(other) == race(id) and (guards_count or not has_flag(other, "TeamAttack")): return true
 	return false
 
 func attack_cost(id: int) -> int:
@@ -2005,11 +2056,10 @@ func _toggle_attack_now(id: int) -> bool:
 	if not can_attack(id): return _fail("This creature cannot attack now.")
 	if attacks.has(id):
 		if has_flag(id, "Berserk"): return _fail("An aggressive creature must attack when able.")
-		attacks.erase(id)
 		for guard: int in attacks:
-			if has_flag(guard, "TeamAttack") and not _team_partner(guard, false):
-				attacks.append(id)
+			if guard != id and has_flag(guard, "TeamAttack") and not _team_partner(guard, false, id):
 				return _fail("Recall the guard first; it needs an attacking creature of its race.")
+		attacks.erase(id)
 	else:
 		if has_flag(id, "TeamAttack") and not _team_partner(id): return _fail("A guard can attack only together with a creature of its race.")
 		var tax := attack_cost(id)
@@ -2147,7 +2197,8 @@ func _pale_error(id: int, d: Dictionary) -> String:
 			# in play the command is unavailable (player report #96).
 			if d.key == "mystic" and not _has_own_dispellable(side): return "There is no enchantment cast by your hero to remove."
 		"cruel":
-			if in_plane(id) and sealed: return "A planar seal blocks every change of aspect."
+			if not in_plane(id): return "This creature is not in the Colourless Plane."
+			if sealed: return "A planar seal blocks every change of aspect."
 		"courtesy":
 			if busy: return "This creature must be ready."
 		"channel_ether":
@@ -2506,7 +2557,7 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 		for e: Dictionary in c.enchantments:
 			if e.id == definition.enchantment: e.used = true
 		if definition.effect == "rebirth": _damage(side, 2)
-		_spend_ether(side, price)
+		if definition.effect != "spirit_lock": _spend_ether(side, price)
 		var ability_event := {"kind": "ability", "source": id, "side": side, "ability": ability, "name": definition.name, "target": target}
 		ability_event.enchantment_card = definition.enchantment_card
 		# Burnout has two targets: `target` is the sacrifice, while the
@@ -2558,6 +2609,7 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 				# Ether feeding: the sacrifice becomes ether channels; mastery spares it.
 				if ELSpecs.roll(self, side, "GSLO") == 0: _kill(target)
 				_change_ether(side, 0, int(definition.amount))
+				_spend_ether(side, price)
 			"combine":
 				_kill(target)
 				if creatures.has(enchantment_id): _enchant("CMBN", side, enchantment_id, {"power": sacrificed.x, "toughness": sacrificed.y})
@@ -2599,12 +2651,12 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 			c.resting = false
 			_emit({"kind": "ability", "source": id, "side": side, "ability": ability, "target": id})
 		"spores":
-			# Carnivorous fingus may name itself: it dies and deals nothing; burning spores refuse it.
+			# Carnivorous fingus may name itself; burning spores refuse it.
 			if (target == id and c.card != "CAFG") or entity(target).is_empty(): return _fail("Select another creature or a hero.")
 			var spore_damage := maxi(0, int(c.power)) if c.card == "CAFG" else 1
 			_emit({"kind": "ability", "source": id, "side": side, "ability": ability, "target": target})
-			# The target dies before the fingus; naming itself deals nothing.
-			if target != id and not entity(target).is_empty(): _damage(target, spore_damage)
+			# Deal the hit, including its reactions, before sacrificing the source.
+			if not entity(target).is_empty(): _damage(target, spore_damage)
 			# Fingus mastery, rolled after the spit lands: only three successes
 			# out of three regenerate it for free, and only that is announced
 			# (one or two successes leave the fingus to die, unannounced).
@@ -2728,7 +2780,7 @@ func _first_ability(id: int, definition: Dictionary, target: int, grave_index: i
 		_unassign(id)
 	# The pteros pays the enchantment's cost once it is gone (below), so ether
 	# thorns it removes do not prick that payment.
-	if definition.key != "dispel": _spend_ether(side, price)
+	if definition.key not in ["dispel", "hellfire_health"]: _spend_ether(side, price)
 	_emit({"kind": "ability", "source": id, "side": side, "ability": definition.key, "name": definition.name, "target": target})
 	match definition.key:
 		"sting": _damage(target, int(definition.get("amount", 1)))
@@ -2780,7 +2832,7 @@ func _first_ability(id: int, definition: Dictionary, target: int, grave_index: i
 				_emit({"kind": "heal", "target": side, "amount": gained, "source": id})
 		"rally":
 			for ally: Dictionary in army(side):
-				if ally.card != "KBEL" and ally.resting and race(ally.id) == "Kobold": ally.resting = false
+				if ally.card != "KBEL" and ally.resting and race(ally.id) == "Kobold" and not in_plane(int(ally.id)): ally.resting = false
 		"tap_target":
 			if not creatures[target].resting:
 				creatures[target].resting = true
@@ -2829,11 +2881,12 @@ func _first_ability(id: int, definition: Dictionary, target: int, grave_index: i
 			c.temporary.append(boost)
 			next_enchantment += 1
 			_refresh_stats(c)
+			if definition.key == "hellfire_health": _spend_ether(side, price)
 		"rouse":
 			if not c.has("ability_used"): c.ability_used = {}
 			c.ability_used.rouse = true
 			for spirit: Dictionary in creatures.values():
-				if spirit.card == "WRSP" and spirit.resting: spirit.resting = false
+				if spirit.card == "WRSP" and spirit.resting and not in_plane(int(spirit.id)): spirit.resting = false
 		"sacrifice":
 			_kill(target)
 			if creatures.has(id): c.resting = false
@@ -2855,6 +2908,7 @@ func _first_ability(id: int, definition: Dictionary, target: int, grave_index: i
 func _enchant(card: String, side: int, target: int, rule: Dictionary) -> void:
 	var e := {"id": next_enchantment, "card": card, "owner": side, "born": turn_serial,
 		"power": int(rule.get("power", 0)), "toughness": int(rule.get("toughness", 0))}
+	if rule.has("price"): e.price = int(rule.price)
 	if rule.get("fixed", false): e.fixed = true
 	if rule.get("lethal", false): e.lethal = true
 	if card == "WRBN":
@@ -2932,7 +2986,7 @@ func _enchant(card: String, side: int, target: int, rule: Dictionary) -> void:
 		for creature: Dictionary in creatures.values():
 			if creature.owner != target and creature.power <= forest_limit(card):
 				_emit({"kind": "forest_creature_cue", "target": int(creature.id)})
-	if target >= 2 and creatures[target].damage >= creatures[target].toughness: _lethal(target)
+	if target >= 2 and creatures.has(target) and creatures[target].damage >= creatures[target].toughness: _lethal(target)
 	elif target < 2 and _changes_armies(card):
 		# Immolation's toughness cut kills creatures it brings to zero.
 		for c: Dictionary in creatures.values():
@@ -2968,6 +3022,7 @@ func _refresh_stats(c: Dictionary) -> void:
 			for flag: String in aura.flags: granted.append(flag)
 	for hero: Dictionary in heroes:
 		for effect: Dictionary in hero.get("temporary", []):
+			if effect.get("kind") == "mother_frenzy" and not effect.members.has(int(c.id)): continue
 			if effect.get("card", c.card) == c.card:
 				for flag: String in effect.get("flags", []): granted.append(flag)
 	if granted.is_empty(): c.erase("granted")
@@ -3024,12 +3079,19 @@ func _aura_arrival_cues(arrival: Dictionary) -> void:
 		for enchantment: Dictionary in hero.enchantments:
 			if enchantment.card == "FTDS" and (second_rules("FTDS") or int(enchantment.owner) != int(arrival.owner)):
 				_emit({"kind": "aura_cue", "card": "FTDS", "source": -1, "target": arrival.id, "arrival": arrival.id})
+		for effect: Dictionary in hero.get("temporary", []):
+			if effect.get("kind") == "mother_frenzy" and int(effect.owner) == int(arrival.owner) and race(arrival.id) == "Bee":
+				_emit({"kind": "aura_cue", "card": "MOBE:death", "source": -1, "target": arrival.id, "arrival": arrival.id})
 
 ## Recompute every creature after an aura source arrives or leaves; retained
 ## damage that becomes lethal kills without regeneration.
 func _refresh_armies() -> void:
 	for c: Dictionary in creatures.values(): _refresh_stats(c)
-	for c: Dictionary in creatures.values():
+	_settle_lifecycle_health()
+
+func _settle_lifecycle_health() -> void:
+	if _removal_batch > 0 or _leave_depth > 0: return
+	for c: Dictionary in army(0) + army(1):
 		if creatures.has(c.id) and c.damage >= c.toughness: _lethal(c.id)
 
 ## First-game Wall of Illusion delays its ability's lethal health change.
@@ -3103,7 +3165,8 @@ func creature_stats(c: Dictionary, additional_gas := 0) -> Vector2i:
 
 func _kin(c: Dictionary) -> int:
 	var count := 0
-	var own := race(int(c.id))
+	# Accepted spells can still read this object after it leaves the army.
+	var own := str(profile.table("CombatCreatures").get(c.card, {}).get("Race", ""))
 	for other: Dictionary in creatures.values():
 		if other.id != c.id and race(int(other.id)) == own and not in_plane(int(other.id)): count += 1
 	return count
@@ -3168,13 +3231,31 @@ func _dispel(holder: int, enchantment_id: int) -> void:
 	if e.is_empty(): return
 	var caster := int(e.owner)
 	if profile.id == "el1" and caster in [0, 1] and ELSpecs.roll(self, caster, "MSEN") > 0: return
+	_eternal_return(e)
 	_remove_enchantment(holder, enchantment_id)
-	if profile.id == "el1" and caster in [0, 1] and not ELCatalog.rule(profile, e.card).is_empty() and ELSpecs.roll(self, caster, "ETEN") > 0:
+
+func _eternal_return(e: Dictionary) -> void:
+	var caster := int(e.owner)
+	if profile.id == "el1" and caster in [0, 1] and not e.get("fixed", false) and not ELCatalog.rule(profile, e.card).is_empty() and ELSpecs.roll(self, caster, "ETEN") > 0:
 		_give_card(caster, e.card)
 		_emit({"kind": "return_card", "side": caster, "card": e.card})
 		# Original successful ETEN dispel registers one hero-bound
 		# Target/Draw only after actually returning the enchantment card.
 		_emit({"kind": "eten_return_draw_cue", "side": caster})
+
+## Cleanse and Decontamination remove one creation-ordered snapshot. A
+## creature can pass through an intermediate lethal stat pair while its
+## other modifiers are still waiting to be removed.
+func _dispel_all() -> void:
+	var pending := _lifecycle_entries()
+	_removal_batch += 1
+	for entry: Dictionary in pending:
+		if entry.get("temporary", false): continue
+		var holder := int(entry.target)
+		var e := _enchantment_by_id(holder, int(entry.effect.id))
+		if not e.is_empty() and dispellable(holder, e, true): _dispel(holder, int(e.id))
+	_removal_batch -= 1
+	_settle_lifecycle_health()
 
 func _remove_enchantment(target: int, enchantment_id: int) -> void:
 	var victim := entity(target)
@@ -3205,18 +3286,13 @@ func _remove_enchantment(target: int, enchantment_id: int) -> void:
 			# Since update 1.03 the second game's quick fix kills what it raised outright, so an
 			# unaffected creature (the mechozauruses) dies too; the first game's destruction is
 			# damage, which an unaffected creature ignores (#330).
-			if second_rules("QKFX") and has_flag(target, "NoAffect"):
+			if second_rules("QKFX"):
 				_kill(target)
 				return
-			# Since update 1.03 a Pale creature dies too instead of dissipating.
-			_plane_guard = profile.id == "el2"
 			_destroy(target, true)
-			_plane_guard = false
-		elif target >= 2 and victim.damage >= victim.toughness: _lethal(target)
-		elif target < 2:
-			# Losing an army health modifier exposes retained lethal damage.
-			for c: Dictionary in creatures.values():
-				if c.damage >= c.toughness: _lethal(c.id)
+		elif _removal_batch == 0:
+			if target >= 2 and victim.damage >= victim.toughness: _lethal(target)
+			elif target < 2: _settle_lifecycle_health()
 		return
 
 func end_phase() -> bool:
@@ -3277,16 +3353,9 @@ func _finish_defence() -> void:
 ## themselves; mechozaurus parasites drain their controller.
 func _first_turn_end() -> void:
 	for c: Dictionary in army(attacker):
-		if creatures.has(c.id) and c.card in ELCatalog.FATALISTS and not c.sick and not c.get("hit", false): _trigger_damage(c.card, c.id, int(c.toughness))
+		if creatures.has(c.id) and c.card in ELCatalog.FATALISTS and not c.sick and not c.get("hit", false): _fatalism(c.id)
 	for c: Dictionary in army(attacker):
 		c.erase("hit")
-		if ELCatalog.PARASITES.has(c.card):
-			# Parasite mastery: each point of the drain may be spared.
-			var drain := int(ELCatalog.PARASITES[c.card])
-			drain -= ELSpecs.roll(self, attacker, "BMZP", drain)
-			# Original Mechozaurus callbacks (EL2, EL1) draw
-			# BlackRedirect from the creature (Start) to its hero (Finish).
-			if drain > 0: _trigger_damage(c.card, attacker, drain, int(c.id))
 	# No winner check here: these are part of the original turn-end callback
 	# list, and victory is decided after the whole sequence (a hero drained
 	# here and the other hero killed by an enchantment is a draw).
@@ -3297,31 +3366,64 @@ func _first_turn_end() -> void:
 var _deaths_told: Array[bool] = [false, false]
 const END_OF_TURN_CARDS := ["MNBN", "WETX", "STTX", "WTX2", "OCRP", "ENVM", "SFGS", "TRSN", "SWSN", "ESWS", "ETRS", "IRRT", "MDNS", "RDIS", "OVRL", "TWEN"]
 
-func _turn_enchantments(at_start: bool) -> void:
-	# Hero and creature enchantments share one creation-order callback list.
+## Creature listeners use the same serial as enchantments. Older saves did
+## not record their interleaving; retain a stable creature-first fallback.
+func _lifecycle_entries(include_creatures := false, leaving: Dictionary = {}) -> Array[Dictionary]:
 	var pending: Array[Dictionary] = []
-	for target: int in [0, 1] + creatures.keys():
-		for e: Dictionary in entity(target).enchantments:
-			pending.append({"target": target, "effect": e})
-		for e: Dictionary in entity(target).get("temporary", []):
-			pending.append({"target": target, "effect": e, "temporary": true})
-	pending.sort_custom(func(a: Dictionary, b: Dictionary): return a.effect.id < b.effect.id)
+	var targets: Array = [0, 1] + creatures.keys()
+	if not leaving.is_empty(): targets.append(int(leaving.id))
+	for target: int in targets:
+		var holder: Dictionary = leaving if not leaving.is_empty() and target == int(leaving.id) else entity(target)
+		if include_creatures and target >= 2:
+			pending.append({"target": target, "creature": true, "order": int(holder.get("listener_order", -1000000000 + target))})
+		for e: Dictionary in holder.enchantments:
+			pending.append({"target": target, "effect": e, "order": int(e.id)})
+		for e: Dictionary in holder.get("temporary", []):
+			pending.append({"target": target, "effect": e, "temporary": true, "order": int(e.id)})
+	pending.sort_custom(func(a: Dictionary, b: Dictionary): return a.order < b.order)
+	return pending
+
+func _turn_enchantments(at_start: bool) -> void:
+	var previous_dispatch := _turn_end_dispatch
+	_turn_end_dispatch = not at_start
+	# New listeners have later serials. Append them when a callback registers
+	# one; an effect removed before its turn is rejected below.
+	var pending := _lifecycle_entries(not at_start)
+	var queued := {}
+	for entry: Dictionary in pending: queued[entry.order] = true
+	var pending_index := 0
+	var recorded_serial := next_enchantment
 	# Each end-of-turn enchantment runs inside its own start and finish hooks
 	# (both originals: start, its callback, finish, one enchantment at a
 	# time). The window of the previous one closes before the next begins.
 	var hook_open := false
-	for entry: Dictionary in pending:
+	while true:
 		if hook_open:
 			_finish_end_of_turn_hook()
 			hook_open = false
+		if recorded_serial != next_enchantment:
+			for candidate: Dictionary in _lifecycle_entries(not at_start):
+				if not queued.has(candidate.order):
+					pending.append(candidate)
+					queued[candidate.order] = true
+			recorded_serial = next_enchantment
+		if pending_index >= pending.size(): break
+		var entry: Dictionary = pending[pending_index]
+		pending_index += 1
 		var target: int = entry.target
 		var victim := entity(target)
-		var e: Dictionary = entry.effect
 		if victim.is_empty(): continue
+		if entry.get("creature", false):
+			if int(victim.owner) == attacker and ELCatalog.PARASITES.has(victim.card):
+				var drain := int(ELCatalog.PARASITES[victim.card])
+				drain -= ELSpecs.roll(self, attacker, "BMZP", drain)
+				if drain > 0: _trigger_damage(victim.card, attacker, drain, target)
+			continue
+		var e: Dictionary = entry.effect
 		if entry.get("temporary", false):
 			# A bless from an older save keeps an until_turn_of it no longer uses.
 			var ends: bool = attacker == int(e.until_turn_of) if e.has("until_turn_of") and e.get("kind") != "bless" else (attacker != int(e.keeper) if e.has("keeper") else victim.owner != attacker)
-			if not at_start and ends and victim.temporary.has(e):
+			if not at_start and ends and int(e.get("skip_end", -1)) != turn_serial and victim.temporary.has(e):
 				victim.temporary.erase(e)
 				if victim.temporary.is_empty(): victim.erase("temporary")
 				if target >= 2: _refresh_stats(victim)
@@ -3335,7 +3437,7 @@ func _turn_enchantments(at_start: bool) -> void:
 			continue
 		if not victim.enchantments.has(e): continue
 		# Temporary enchantments can still reach their normal expiry here.
-		if e.card not in ["BLSS", "CMBN", "ALST", STORM_MARK, "FREL"] and not _enchantment_active(target, e.card): continue
+		if e.card not in ["BLSS", "WNBL", "CMBN", "ALST", STORM_MARK, "FREL"] and not _enchantment_active(target, e.card): continue
 		if at_start:
 			var price := 0
 			match e.card:
@@ -3411,6 +3513,13 @@ func _turn_enchantments(at_start: bool) -> void:
 						# EL2).
 						elif profile.id in ["el1", "el2"] and e.card in ["BLSS", "CMBN"]:
 							_emit({"kind": "bless_expire", "target": target, "card": e.card})
+				"WNBL":
+					if target >= 2 and int(victim.owner) != attacker:
+						# Prolonged Blessing belongs to the Scroll's caster, even
+						# when another hero controls its holder or ends the turn.
+						if ELSpecs.roll(self, int(e.owner), "GBLP") > 0: continue
+						_remove_enchantment(target, int(e.id))
+						_emit({"kind": "bless_expire", "target": target, "card": e.card})
 				"FREL":
 					# The fire burn ends with a turn not owned by the burnt creature's controller.
 					if target >= 2 and victim.owner != attacker: _remove_enchantment(target, e.id)
@@ -3453,6 +3562,7 @@ func _turn_enchantments(at_start: bool) -> void:
 						_emit({"kind": "twisted_decay", "target": target, "card": "TWEN"})
 					if victim.damage >= victim.toughness: _lethal(target)
 	if hook_open: _finish_end_of_turn_hook()
+	_turn_end_dispatch = previous_dispatch
 	if not at_start:
 		# Expiring defence can expose damage retained by Fatal Disease. The original
 		# final state check kills these creatures without ordinary regeneration.
@@ -3466,7 +3576,7 @@ func _pale_warp() -> void:
 		if e.card != "PLWP" or not heroes[attacker].enchantments.has(e): continue
 		var chosen := -1
 		for c: Dictionary in creatures.values():
-			if pale(c.id) and (chosen < 0 or c.toughness - c.damage < creatures[chosen].toughness - creatures[chosen].damage or (c.toughness - c.damage == creatures[chosen].toughness - creatures[chosen].damage and c.id < chosen)):
+			if pale(c.id) and (chosen < 0 or c.toughness < creatures[chosen].toughness or (c.toughness == creatures[chosen].toughness and c.id < chosen)):
 				chosen = int(c.id)
 		if chosen < 0:
 			_remove_enchantment(attacker, int(e.id))
@@ -3538,14 +3648,14 @@ func _begin_attack(draw_card: bool) -> void:
 	var disturbance := ELHeroEffects.disturbance(second_battle(), hero, heroes[1 - attacker], gift_turns(attacker))
 	if disturbance > 0:
 		_emit({"kind": "disturbance", "side": attacker, "amount": disturbance})
-		_raw_hero_damage = true
+		_hero_damage_kind = 2
 		_damage(attacker, disturbance)
-		_raw_hero_damage = false
+		_hero_damage_kind = 0
 		_check_winner()
 		if phase == Phase.FINISHED:
 			changed.emit()
 			return
-	if ELHeroEffects.regenerates(hero) and hero.health < hero.maximum:
+	if not second_battle() and ELHeroEffects.regenerates(hero) and hero.health < hero.maximum:
 		hero.health += 1
 		_emit({"kind": "heal", "target": attacker, "amount": 1, "skill": "REGN"})
 	for e: Dictionary in hero.enchantments: e.used = false
@@ -3617,6 +3727,10 @@ func _begin_attack(draw_card: bool) -> void:
 	# Non-Pale creatures sent to the plane return at their original owner's turn.
 	for c: Dictionary in creatures.values():
 		if in_plane(c.id) and not pale(c.id) and origin(c.id) == attacker: plane_change(c.id, false)
+	# Regeneration follows automatic returns, including their Aspect Ward costs.
+	if second_battle() and ELHeroEffects.regenerates(hero) and hero.health < hero.maximum:
+		hero.health += 1
+		_emit({"kind": "heal", "target": attacker, "amount": 1, "skill": "REGN"})
 	var thick_air := global_enchantment_count("CNAR") > 0
 	var flood := global_enchantment_count("FLOD") > 0
 	for c: Dictionary in army(attacker):
@@ -3817,7 +3931,8 @@ func _summon(side: int, card: String) -> void:
 	var flags := ELCatalog.flags(data)
 	var creature := {"id": next_id, "owner": side, "card": card, "power": int(data.Power),
 		"toughness": int(data.Toughness), "damage": 0, "resting": _enchantment_count(1 - side, "HOAM") > 0 and not (second_battle() and flags.has("NoAffect")), "sick": not flags.has("NSS"),
-		"flying": flags.has("Fly"), "flags": flags, "enchantments": [], "regenerated": false}
+		"flying": flags.has("Fly"), "flags": flags, "enchantments": [], "regenerated": false, "listener_order": next_enchantment}
+	next_enchantment += 1
 	if profile.id == "el2":
 		# Pale creatures arrive in pale aspect (the first spell-jammer does not);
 		# prime watch sends every other affected arrival there too.
@@ -3826,6 +3941,9 @@ func _summon(side: int, card: String) -> void:
 		if creature.get("plane", false): creature.resting = false
 	creatures[next_id] = creature
 	next_id += 1
+	for hero: Dictionary in heroes:
+		for effect: Dictionary in hero.get("temporary", []):
+			if effect.get("kind") == "mother_frenzy" and int(effect.owner) == side and str(data.Race) == "Bee": effect.members.append(int(creature.id))
 	if scripts != null:
 		# Summon hooks see the new creature before its stats settle and may edit its base.
 		if scripts.search_only: scripts.bind(self)
@@ -3972,12 +4090,14 @@ func _resolve_attacks() -> void:
 		_check_winner()
 		if phase == Phase.FINISHED: break
 	if scripts != null and not poisoned.is_empty(): scripts.dispatch("CHook_OnVisualStartMeleeDestroyFlag", [])
-	for id: int in poisoned:
-		# A creature that regenerated during this combat is already saved. The destroy flag's
-		# lethal damage reaches a pain link's hero like any other damage.
-		if creatures.has(id) and not (creatures[id].regenerated and not regenerated_before.has(id)):
-			_announce_held(id, _doom_specs)
-			_ability_lethal(id, true)
+	# Pending destroy flags settle in army order, independent of strike order.
+	for side in 2:
+		for creature: Dictionary in army(side):
+			var id := int(creature.id)
+			# Regenerating during this combat has already saved the creature.
+			if poisoned.has(id) and creatures.has(id) and not (creatures[id].regenerated and not regenerated_before.has(id)):
+				_announce_held(id, _doom_specs)
+				_ability_lethal(id, true)
 	_announce_all_held(_doom_specs)
 	if scripts != null and not poisoned.is_empty(): scripts.dispatch("CHook_OnVisualFinishMeleeDestroyFlag", [])
 
@@ -4044,15 +4164,18 @@ func _resolve_strike(source: int, target: int, amount: int, poisoned: Array[int]
 	# plays the effect, so it shows at the blow's impact, never while the
 	# figures still close in.
 	if skinned: _emit({"kind": "stoneskin", "target": target})
-	# Combat damage marks a creature; Velos survive their turn end with this mark.
-	if creatures.has(target): creatures[target].hit = true
+	# EL2's prevented blow has no hit effects. Its guard runs before burn,
+	# venom, disenchantment and combat-end destroy flags. Keep the separately
+	# ordered EL1 artifact path unchanged.
+	if creatures.has(target):
+		if second_battle():
+			if _lifeguard(target): return
+		else: creatures[target].hit = true
 	var flyer := has_flag(target, "Fly")
 	# The fire elemental's burn lands before the lethal check, so it blocks regeneration.
 	if card == "FREL" and creatures.has(target) and (not second_rules(card) or amount > 0): _mark(target, "FREL", 0, 0, {"fixed": true})
 	# Second-game snake venom lowers health before the lethal check, so a creature it reduces to
 	# nothing cannot regenerate.
-	# A hit that Lifeguard negates leaves no venom either: the guarded creature keeps its stats
-	# (EL2, #269).
 	var guarded: bool = card == "LASN" and creatures.has(target) and creatures[target].enchantments.any(func(e: Dictionary) -> bool: return e.card == "LFGR")
 	var venom_first: bool = card == "LASN" and second_rules(card) and creatures.has(target) and not guarded
 	if venom_first:
@@ -4187,13 +4310,13 @@ func _damage(target: int, amount: int, combat := false, no_regeneration := false
 	var victim: Dictionary = creatures[target]
 	var regeneration := regeneration_cost(target)
 	var free_regeneration := false
-	if no_regeneration or has_flag(target, "NoRegen"): regeneration = 0
+	if no_regeneration or regeneration_blocked(target): regeneration = 0
 	elif (race(target) == "Rat" and ELSpecs.roll(self, int(victim.owner), "RRTR") > 0) or (race(target) == "Fingus" and ELSpecs.roll(self, int(victim.owner), "GFNR") > 0):
 		# Rat and fingus masteries regenerate for nothing, even without the ability.
 		free_regeneration = true
 		regeneration = 0
 	var dissipates: bool = profile.id == "el2" and pale(target) and not in_plane(target) and victim.toughness > 0 and not _plane_guard
-	if (free_regeneration or regeneration > 0) and not recovery_blocked(victim.owner) and victim.toughness > 0 and heroes[victim.owner].mana >= regeneration:
+	if (free_regeneration or regeneration > 0) and victim.toughness > 0 and heroes[victim.owner].mana >= regeneration:
 		# Complicity: every regeneration heals each hero 5 per copy it holds.
 		for side in 2:
 			var gain := 5 * _enchantment_count(side, "COPL")
@@ -4252,13 +4375,18 @@ func regeneration_cost(id: int) -> int:
 ## Feedback (first game): the enchanted hero takes nothing; the opponent takes
 ## the full amount once per copy while it still has health.
 func _hurt_hero(target: int, amount: int, redirected := false, combat := false) -> int:
-	# Script damage kinds: 1 skips redirection and feedback; 2 also skips the
+	# Damage kinds: 1 skips redirection and feedback; 2 also skips the
 	# barrier, lifeguard and protective specialisations (p4).
 	var kind := _hero_damage_kind
 	_hero_damage_kind = 0
 	# Both originals' hero damage does nothing at all for no damage: no hit,
 	# no reaction and no number (#368: a hero facing no power still flinched).
 	if amount <= 0: return 0
+	# A fatal hero stays inert even if a later heal made its health positive.
+	# Further damage still lowers that displayed health, without reactions.
+	if hero_fallen(target):
+		heroes[target].health = maxi(0, heroes[target].health - amount)
+		return 0
 	if kind >= 1: redirected = true
 	if amount > 0 and kind < 2:
 		# Second-game protections apply before redirection.
@@ -4267,13 +4395,6 @@ func _hurt_hero(target: int, amount: int, redirected := false, combat := false) 
 			amount -= reduction
 			_emit({"kind": "barrier", "target": target, "amount": amount})
 		if amount <= 0 or _lifeguard(target): return 0
-		if not _raw_hero_damage:
-			# Specialisations, one roll each in order: ancient magic (spells) or iron
-			# skin (combat), then dragon or lord skin negate the hit; a backlash
-			# answers it with 1 to the enemy hero and each enemy creature.
-			if ELSpecs.roll(self, target, "IRSK" if combat else "ATMF") > 0: return 0
-			if ELSpecs.roll(self, target, "DRSK") + ELSpecs.roll(self, target, "DRSL") > 0: return 0
-			if ELSpecs.roll(self, target, "FRBD" if combat else "WRBD") > 0: _backlash(target)
 	if not redirected and amount > 0:
 		# Redirection: the hero's own redirect creatures take the damage times their copies.
 		var shields: Array[int] = []
@@ -4290,29 +4411,37 @@ func _hurt_hero(target: int, amount: int, redirected := false, combat := false) 
 			_camera_cue("REDR", target, "sorcery", shields.filter(func(id: int) -> bool: return creatures.has(id)))
 			return 0
 	var copies := _enchantment_count(target, "FDBK") + _enchantment_count(target, "LNRD") if not redirected and amount > 0 else 0
+	# Feedback moves the hit away completely, including when Resonance is
+	# present. Only its recipient rolls protection or suffers damage.
 	if copies > 0:
 		_emit({"kind": "feedback", "target": target, "amount": amount})
 		for copy in copies:
 			if heroes[1 - target].health < 1: break
 			_hurt_hero(1 - target, amount, true)
 			_camera_cue("FDBK", target, "sorcery", [target, 1 - target])
-	# Ethereal chain mirrors the damage to the opponent: once per copy in the
-	# first game, once in all in the second.
-	var mirrors := _enchantment_count(target, "ETCH") if not redirected and amount > 0 else 0
+		return 0
+	if kind < 2 and _hero_protection(target, combat): return 0
+	# A backlash reaction can itself kill this hero before the incoming hit.
+	if hero_fallen(target):
+		heroes[target].health = maxi(0, heroes[target].health - amount)
+		return 0
+	var dealt := mini(amount, int(heroes[target].health))
+	heroes[target].health -= dealt
+	_emit({"kind": "damage", "target": target, "amount": amount})
+	# Resonance reacts to actual health lost, including a lethal hit, before
+	# Revival. Secondary hits cannot reflect or redirect again.
+	var mirrors := _enchantment_count(target, "ETCH") if not redirected and dealt > 0 else 0
 	if second_rules("ETCH"): mirrors = mini(mirrors, 1)
 	for copy in mirrors:
 		if heroes[1 - target].health < 1: break
 		# EL2 – starts RedDamage at the opposite hero
 		# before applying Ethereal Chain's mirrored hit.
 		# Since update 1.03 the second game's resonance doubles the mirrored hit.
-		var mirrored := amount * 2 if second_rules("ETCH") else amount
+		var mirrored := dealt * 2 if second_rules("ETCH") else dealt
 		if profile.id == "el2":
 			_emit({"kind": "chain_mirror", "source": target, "target": 1 - target, "amount": mirrored})
 		_hurt_hero(1 - target, mirrored, true)
 		_camera_cue("ETCH", target, "sorcery", [target, 1 - target])
-	if copies > 0: return 0
-	heroes[target].health = maxi(0, heroes[target].health - amount)
-	_emit({"kind": "damage", "target": target, "amount": amount})
 	# Revival: a lethal hit halves the maximum health and refills to it
 	# (repeatable in the first game; since update 1.03 once in the second).
 	if heroes[target].health <= 0 and int(heroes[target].maximum) > 1 and not heroes[target].get("revived", false) and ELSpecs.roll(self, target, "RVVE") > 0:
@@ -4320,7 +4449,15 @@ func _hurt_hero(target: int, amount: int, redirected := false, combat := false) 
 		heroes[target].maximum = int(heroes[target].maximum) / 2
 		heroes[target].health = heroes[target].maximum
 		_emit({"kind": "heal", "target": target, "amount": heroes[target].health, "spec": "RVVE"})
-	return amount
+	if heroes[target].health <= 0: heroes[target].fallen = true
+	return dealt
+
+## Protective masteries run once for the hero receiving the damage.
+func _hero_protection(target: int, combat: bool) -> bool:
+	if ELSpecs.roll(self, target, "IRSK" if combat else "ATMF") > 0: return true
+	if ELSpecs.roll(self, target, "DRSK") + ELSpecs.roll(self, target, "DRSL") > 0: return true
+	if ELSpecs.roll(self, target, "FRBD" if combat else "WRBD") > 0: _backlash(target)
+	return false
 
 ## ExAddPlayerDamage: immediate non-combat hero damage of kind 0 (full chain),
 ## 1 (no redirection or feedback) or 2 (raw), then the end check.
@@ -4340,11 +4477,11 @@ func script_channels(side: int, value: int) -> void:
 func _backlash(side: int) -> void:
 	var enemy := 1 - side
 	if heroes[enemy].health > 0:
-		_raw_hero_damage = true
+		_hero_damage_kind = 2
 		_hurt_hero(enemy, 1, true)
-		_raw_hero_damage = false
+		_hero_damage_kind = 0
 	for c: Dictionary in army(enemy):
-		if creatures.has(c.id): _damage(c.id, 1)
+		if creatures.has(c.id): _damage(c.id, 1, false, false, false)
 
 ## Destruction is ordinary damage equal to the remaining toughness.
 func _destroy(id: int, no_regeneration := false) -> void:
@@ -4352,83 +4489,72 @@ func _destroy(id: int, no_regeneration := false) -> void:
 
 func _kill(id: int) -> void:
 	if not creatures.has(id): return
-	var dead: Dictionary = creatures[id]
-	var owner := origin(id)
-	var links: Array[int] = []
-	for e: Dictionary in water_links(id): links.append(int(e.owner))
-	heroes[owner].grave.append(dead.card)
+	heroes[origin(id)].grave.append(creatures[id].card)
 	_remove_creature(id, "death")
-	# Barbed souls: the dead creature's controller draws once per copy in play;
-	# since update 1.03 a second-game copy counts only its own caster's creatures.
-	var souls := global_enchantment_count("BASO")
-	if second_rules("BASO"):
-		souls = 0
-		for holder: Dictionary in heroes:
-			for e: Dictionary in holder.enchantments:
-				if e.card == "BASO" and int(e.owner) == int(dead.owner): souls += 1
-	for copy in souls:
-		_draw(int(dead.owner), "", "BASO")
-		# EL1 BarbedSoulsEnchantment left-play –
-		# registers Target/Draw on this controller after the draw attempt,
-		# even if the book is empty. One original callback per active copy.
-		if profile.id == "el1":
-			_emit({"kind": "baso_death_draw_cue", "side": int(dead.owner)})
-		# EL2 slot6 – has its own creature-to-grave
-		# callback: [dead] must be clear; [dead] is the
-		# current controller hero. Queue Target/Draw after the real draw,
-		# unconditionally even when the book is empty.
-		elif profile.id == "el2":
-			_emit({"kind": "baso_el2_death_draw_cue", "side": int(dead.owner)})
-		_camera_cue("BASO", int(dead.owner))
-	# Spiritual web: each copy heals its holder by 1 for every creature sent to a graveyard.
-	for side in 2:
-		var copies := _enchantment_count(side, "SPWB")
-		var webs := copies
-		# Web mastery: each copy may give 2.
-		if webs > 0: webs += ELSpecs.roll(self, side, "GSWS", webs, webs > 0)
-		if webs > 0:
-			heroes[side].health += webs
-			# EL2 original SpiritualWebEnchantment@ registers a
-			# separate Target/GainLife after health settles for each copy,
-			# even when Web mastery makes a copy heal by two.
-			if profile.id == "el2":
-				for copy in copies: _emit({"kind": "spwb_gain_life_cue", "side": side})
-			_emit({"kind": "heal", "target": side, "amount": webs, "card": "SPWB"})
-	# Water link: each link heals its caster by the creature's toughness; the
-	# first caster with room in the army reanimates the creature under its control.
-	var returned := false
-	# The second game heals by the printed toughness, the first by the current one.
-	var linked_health := int(profile.table("CombatCreatures")[dead.card].Toughness) if second_rules("WTLK") else int(dead.toughness)
-	for caster: int in links:
-		# Link mastery: the caster gains power + toughness.
-		var gain := linked_health + (maxi(0, int(dead.power)) if ELSpecs.roll(self, caster, "UWLS") > 0 else 0)
-		heroes[caster].health += gain
-		_emit({"kind": "heal", "target": caster, "amount": gain, "card": "WTLK"})
-		# EL1 WaterLinkEnchantment creature-left –:
-		# actual death-to-grave (both original exit flags clear) registers
-		# one Target/GainLife at this link's owning hero after changing
-		# health, before optional resurrection, even if that army is full.
-		if profile.id == "el1":
-			_emit({"kind": "wtlk_el1_gain_life_cue", "side": caster})
-		# EL2 WaterLinkEnchantment slot6 - registers
-		# Target/GainLife on the link owner after the real health award,
-		# before its independent capacity/corpse-return guards. Each
-		# qualifying copy queues its own effect, even when the army is full.
-		elif profile.id == "el2":
-			_emit({"kind": "wtlk_el2_gain_life_cue", "side": caster})
-		var index: int = heroes[owner].grave.rfind(dead.card)
-		if not returned and index >= 0 and army(caster).size() < 10:
-			returned = true
-			# The first game takes the graveyard's first card, whichever it is;
-			# since update 1.03 the second takes the creature's own card.
-			heroes[owner].grave.remove_at(index if second_rules("WTLK") else 0)
-			_revive(caster, dead.card)
-	# Update 1.03: a dying bat makes its controller's opponent discard a spell.
-	if second_rules(dead.card) and dead.card == "BATT":
-		var previous_cause := _discard_cause
-		_discard_cause = int(dead.owner)
-		_discard_random(1 - int(dead.owner), 1, dead.card, "death")
-		_discard_cause = previous_cause
+
+## Each registered effect gets its own leave callback. Keeping these in one
+## creation-ordered sequence matters when a discard reacts to a prior draw,
+## or a resurrection makes a creature available to a later callback.
+func _death_listener(dead: Dictionary, entry: Dictionary, linked_stats: Vector2i, returned: Dictionary) -> void:
+	if entry.get("creature", false):
+		if int(entry.target) != int(dead.id): return
+		if second_rules(dead.card) and dead.card == "BATT":
+			var previous_cause := _discard_cause
+			_discard_cause = int(dead.owner)
+			_discard_random(1 - int(dead.owner), 1, dead.card, "death")
+			_discard_cause = previous_cause
+		elif dead.card == "MOBE": _mother_frenzy(dead)
+		return
+	var e: Dictionary = entry.effect
+	match e.card:
+		"BASO":
+			if second_rules("BASO") and int(e.owner) != int(dead.owner): return
+			_draw(int(dead.owner), "", "BASO")
+			_emit({"kind": "baso_el2_death_draw_cue" if profile.id == "el2" else "baso_death_draw_cue", "side": int(dead.owner)})
+			_camera_cue("BASO", int(dead.owner))
+		"SPWB":
+			var side := int(entry.target)
+			var gain := 1 + ELSpecs.roll(self, side, "GSWS", 1, true)
+			heroes[side].health += gain
+			if profile.id == "el2": _emit({"kind": "spwb_gain_life_cue", "side": side})
+			_emit({"kind": "heal", "target": side, "amount": gain, "card": "SPWB"})
+		"WTLK":
+			if int(entry.target) != int(dead.id) and int(e.get("link", -1)) != int(dead.id): return
+			var caster := int(e.owner)
+			# EL1 retains the visible pre-death pair: its original listener-
+			# order-dependent healing conflicts with the described rule.
+			# EL2 explicitly heals from the base pair, including mastery power.
+			var stats := linked_stats
+			if second_rules("WTLK"):
+				var row: Dictionary = profile.table("CombatCreatures")[dead.card]
+				stats = Vector2i(int(dead.get("base", [row.Power, row.Toughness])[0]), int(dead.get("base", [row.Power, row.Toughness])[1]))
+			var gain := stats.y + (maxi(0, stats.x) if ELSpecs.roll(self, caster, "UWLS") > 0 else 0)
+			heroes[caster].health += gain
+			_emit({"kind": "heal", "target": caster, "amount": gain, "card": "WTLK"})
+			_emit({"kind": "wtlk_el2_gain_life_cue" if profile.id == "el2" else "wtlk_el1_gain_life_cue", "side": caster})
+			var owner := int(dead.get("origin", dead.owner))
+			var index: int = heroes[owner].grave.rfind(dead.card)
+			if not returned.done and index >= 0 and army(caster).size() < 10:
+				returned.done = true
+				heroes[owner].grave.remove_at(index if second_rules("WTLK") else 0)
+				_revive(caster, dead.card)
+
+func _mother_frenzy(dead: Dictionary) -> void:
+	var owner := int(dead.owner)
+	if not heroes[owner].has("temporary"): heroes[owner].temporary = []
+	var effect := {"id": next_enchantment, "kind": "mother_frenzy", "owner": owner,
+		"race": "Bee", "flags": ["Berserk"], "until_turn_of": owner, "born": turn_serial, "members": []}
+	next_enchantment += 1
+	# A frenzy created after this attack phase has already ended must survive
+	# until the Bees have had their next attack phase.
+	if _turn_end_dispatch: effect.skip_end = turn_serial
+	heroes[owner].temporary.append(effect)
+	for bee: Dictionary in army(owner):
+		if race(bee.id) != "Bee": continue
+		effect.members.append(int(bee.id))
+		_refresh_stats(bee)
+		_emit({"kind": "aura_cue", "card": "MOBE:death", "source": dead.id, "target": bee.id})
+	_sync_attacks()
 
 func _unassign(id: int) -> void:
 	attacks.erase(id)
@@ -4437,76 +4563,88 @@ func _unassign(id: int) -> void:
 		if blocks[blocker] == id: blocks.erase(blocker)
 
 func _remove_creature(id: int, kind: String) -> void:
+	if not creatures.has(id): return
+	var dead: Dictionary = creatures[id]
 	var banner_before := _war_banner_bonuses()
-	var card: String = creatures[id].card
-	var owner: int = creatures[id].owner
+	var linked_stats := Vector2i(int(dead.power), int(dead.toughness))
 	var true_owner := origin(id)
-	var base_power := int(creatures[id].get("base", [int(profile.table("CombatCreatures")[card].Power)])[0])
-	var leaving: Array = creatures[id].enchantments
-	# Its water links end with it, by any route (death, exile, unsummon).
-	for hero: Dictionary in heroes:
-		for e: Dictionary in hero.enchantments.duplicate():
-			if e.card == "WTLK" and int(e.get("link", -1)) == id:
-				hero.enchantments.erase(e)
-				leaving.append(e)
+	var returned := {"done": false}
+	_leave_depth += 1
 	creatures.erase(id)
 	_unassign(id)
-	# Presentation of EL1 Unsummon needs the departed creature's owner
-	# after the creature has left the gameplay dictionary.
-	_emit({"kind": kind, "target": id, "target_card": card, "owner": owner, "original_owner": true_owner})
-	if not ELCatalog.creature_aura(profile, card).is_empty() or global_enchantment_count("WRBN") > 0: _refresh_armies()
-	# Only surviving models receive the original modifier-decrease cue.
+	for hero: Dictionary in heroes:
+		for effect: Dictionary in hero.get("temporary", []):
+			if effect.get("kind") == "mother_frenzy": effect.members.erase(id)
+	_emit({"kind": kind, "target": id, "target_card": dead.card, "owner": dead.owner, "original_owner": true_owner})
+	if not ELCatalog.creature_aura(profile, dead.card).is_empty() or global_enchantment_count("WRBN") > 0:
+		for c: Dictionary in creatures.values(): _refresh_stats(c)
 	_war_banner_reactions(banner_before)
 	if scripts != null:
-		# The holder's enchantments go with it, then the creature leaves (death:
-		# graveyard; exile and unsummon are non-graveyard exits).
-		for e: Dictionary in leaving: scripts.dispatch("CHook_OnVisualRemoveEnchantment", [e.card, float(id)])
-		scripts.dispatch("CHook_OnVisualCreatureDeath", [card, float(id), null if kind == "death" else 1.0, 1.0 if kind == "unsummon" else null, float(true_owner), float(owner)])
-	if card == "MOBE" and kind == "death":
-		# Its hero's bees become aggressive until the end of that hero's turn.
-		for bee: Dictionary in creatures.values():
-			if race(bee.id) != "Bee" or int(bee.owner) != owner: continue
-			if not bee.has("temporary"): bee.temporary = []
-			bee.temporary.append({"id": next_enchantment, "kind": "frenzy", "flags": ["Berserk"], "until_turn_of": owner})
-			next_enchantment += 1
-			_refresh_stats(bee)
-			_emit({"kind": "aura_cue", "card": "MOBE:death", "source": id, "target": bee.id})
-		_sync_attacks()
-	for e: Dictionary in leaving:
-		# Bloodlessness returns to its caster's hand however the creature leaves play.
-		if e.card == "RIOT":
-			_give_card(int(e.owner), "RIOT")
-			_camera_cue("RIOT", int(e.owner))
-	if leaving.any(func(e: Dictionary) -> bool: return e.card == "ERBN"):
+		var visual_leaving: Array = dead.enchantments.duplicate()
+		for hero: Dictionary in heroes:
+			for e: Dictionary in hero.enchantments:
+				if e.card == "WTLK" and int(e.get("link", -1)) == id: visual_leaving.append(e)
+		for e: Dictionary in visual_leaving: scripts.dispatch("CHook_OnVisualRemoveEnchantment", [e.card, float(id)])
+		scripts.dispatch("CHook_OnVisualCreatureDeath", [dead.card, float(id), null if kind == "death" else 1.0, 1.0 if kind == "unsummon" else null, float(true_owner), float(dead.owner)])
+	var pending := _lifecycle_entries(true, dead)
+	for entry: Dictionary in pending:
+		if entry.get("temporary", false):
+			if int(entry.target) == id and dead.get("temporary", []).has(entry.effect):
+				dead.temporary.erase(entry.effect)
+				if dead.temporary.is_empty(): dead.erase("temporary")
+				_refresh_stats(dead)
+			continue
+		if entry.get("creature", false):
+			if int(entry.target) == id:
+				_leave_aura(dead)
+				if kind == "death": _death_listener(dead, entry, linked_stats, returned)
+			continue
+		var e: Dictionary = entry.effect
+		var holder := int(entry.target)
+		var linked: bool = e.card == "WTLK" and int(e.get("link", -1)) == id
+		if holder == id or linked:
+			var worn: Array = dead.enchantments if holder == id else entity(holder).get("enchantments", [])
+			if not worn.has(e): continue
+			# Eternal Enchantment returns before the detach/leave callback.
+			if kind == "death": _eternal_return(e)
+			worn.erase(e)
+			_refresh_stats(dead)
+			_leave_enchantment(dead, e, kind)
+			if kind == "death" and e.card == "WTLK": _death_listener(dead, entry, linked_stats, returned)
+		elif kind == "death" and entity(holder).get("enchantments", []).has(e) and _enchantment_active(holder, e.card):
+			_death_listener(dead, entry, linked_stats, returned)
+	# The final wave follows every leave callback and also happens on unsummon.
+	if dead.card == "WKHR":
+		for other: Dictionary in army(0) + army(1):
+			if creatures.has(other.id): _trigger_damage(dead.card, other.id, 3)
+	_leave_depth -= 1
+	_settle_lifecycle_health()
+
+func _leave_aura(dead: Dictionary) -> void:
+	var aura := ELCatalog.creature_aura(profile, dead.card)
+	if aura.is_empty(): return
+	for c: Dictionary in army(0) + army(1):
+		if not creatures.has(c.id) or not _aura_covers(aura, dead, c, race(c.id)): continue
+		# Queens leave the equality case to the final state check, so a Water
+		# Link can restore their aura first. Other aura families kill at once.
+		if dead.card == "BEQN": continue
+		if c.damage > c.toughness or (dead.card != "TIQN" and c.damage == c.toughness): _lethal(c.id)
+
+func _leave_enchantment(dead: Dictionary, e: Dictionary, kind: String) -> void:
+	if e.card == "ERBN":
 		for c: Dictionary in creatures.values(): _refresh_stats(c)
-	if profile.id == "el2" or second_rules("DELS"):
-		# Second-game delusion, Lock Aspect and Mark of Pale return to their caster's
-		# hand whenever the creature leaves play; each Lock Aspect on a Pale holder
-		# then costs the holder's owner its base power.
-		var pale_card := ELCatalog.flags(profile.table("CombatCreatures")[card]).has("Outerplanar")
-		for e: Dictionary in leaving:
-			if e.card in ["DELS", "PRBN", "ALNS"] and second_rules(e.card):
-				_give_card(int(e.owner), e.card)
-				_camera_cue(e.card, int(e.owner))
-				if e.card == "DELS":
-					# EL2 DelusionEnchantment leave-play callback
-					# registers Draw at its caster, not a fresh deck draw.
-					_emit({"kind": "delusion_return", "side": int(e.owner)})
-			if e.card == "PRBN" and pale_card and base_power > 0: _trigger_damage("PRBN", true_owner, base_power)
-	if kind in ["death", "exile"]:
-		# Leaving play by death or exile returns quick fix to its caster's hand and
-		# releases the walking horror's final wave.
-		for e: Dictionary in leaving:
-			if e.card == "QKFX":
-				# QuickFixEnchantment leave-play callback (EL1, EL2
-				# ) starts Draw at its caster. This is a visual cue, not
-				# a deck draw.
-				if profile.id in ["el1", "el2"]: _emit({"kind": "quick_fix_return", "side": int(e.owner)})
-				_give_card(int(e.owner), "QKFX")
-				_camera_cue("QKFX", int(e.owner))
-		if card == "WKHR":
-			for other: Dictionary in creatures.values():
-				if creatures.has(other.id): _trigger_damage(card, other.id, 3)
+	var returns: bool = e.card == "RIOT" or (e.card in ["DELS", "PRBN", "ALNS"] and second_rules(e.card))
+	# Quick Fix says destruction returns the card. The original also returns
+	# it on unsummon; that conflicting original behavior is not copied.
+	returns = returns or (e.card == "QKFX" and kind in ["death", "exile"])
+	if returns:
+		if e.card == "QKFX": _emit({"kind": "quick_fix_return", "side": int(e.owner)})
+		_give_card(int(e.owner), e.card)
+		_camera_cue(e.card, int(e.owner))
+		if e.card == "DELS": _emit({"kind": "delusion_return", "side": int(e.owner)})
+	if e.card == "PRBN" and ELCatalog.flags(profile.table("CombatCreatures")[dead.card]).has("Outerplanar"):
+		var base_power := int(dead.get("base", [int(profile.table("CombatCreatures")[dead.card].Power)])[0])
+		if base_power > 0: _trigger_damage("PRBN", int(dead.get("origin", dead.owner)), base_power)
 
 ## Closes an end-of-turn enchantment's hook window. A hero it killed dies
 ## while it is still under way: the second game's artifact recipes for
@@ -4520,7 +4658,7 @@ func _finish_end_of_turn_hook() -> void:
 func _tell_hero_deaths() -> void:
 	if scripts == null: return
 	for side in 2:
-		if heroes[side].health > 0: _deaths_told[side] = false
+		if not hero_fallen(side): _deaths_told[side] = false
 		elif not _deaths_told[side]:
 			_deaths_told[side] = true
 			scripts.dispatch("CHook_OnVisualHeroDeath", [float(side)])
@@ -4528,15 +4666,20 @@ func _tell_hero_deaths() -> void:
 func _check_winner() -> void:
 	if phase == Phase.FINISHED: return
 	_tell_hero_deaths()
-	if heroes[0].health <= 0 and heroes[1].health <= 0:
+	if hero_fallen(0) and hero_fallen(1):
 		winner = -1
 		phase = Phase.FINISHED
 		_emit({"kind": "duel_draw"})
 		return
 	for side in 2:
-		if heroes[side].health <= 0:
+		if hero_fallen(side):
 			_declare_victory(1 - side)
 			return
+
+## Healing later in the same resolution cannot undo a fatal hit. Revival
+## prevents this latch at the hit itself.
+func hero_fallen(side: int) -> bool:
+	return heroes[side].health <= 0 or heroes[side].get("fallen", false)
 
 func _declare_victory(side: int) -> void:
 	winner = side
@@ -4757,6 +4900,7 @@ func snapshot() -> Dictionary:
 func _snapshot() -> Dictionary:
 	return {"profile": profile.id, "charge_version": 2, "payment_version": 1, "round": round_number, "phase": phase, "attacker": attacker,
 		"heroes": heroes.duplicate(true), "creatures": creatures.duplicate(true),
+		"creature_order": creatures.keys(),
 		"attacks": attacks.duplicate(), "blocks": blocks.duplicate(), "winner": winner,
 		"rng": rng_state, "next_id": next_id, "next_enchantment": next_enchantment,
 		"turn_serial": turn_serial, "setup": setup.duplicate(true)}
@@ -4811,6 +4955,16 @@ func restore(data: ELProfile, document: Dictionary) -> bool:
 			if e.card == "RLSS":
 				e.card = STORM_MARK
 				e.merge(storm_mark_extra(), true)
+		# Older scroll bonuses were temporary stats rather than enchantments.
+		# Preserve their IDs and known caster; the earliest format stored no caster,
+		# so use the creature's original owner for that legacy effect.
+		for effect: Dictionary in c.get("temporary", []).duplicate():
+			if effect.get("kind") != "bless": continue
+			var caster := origin(int(c.id))
+			var recorded: Variant = effect.get("keeper", effect.get("until_turn_of", -1))
+			if recorded in [0, 1]: caster = int(recorded)
+			c.enchantments.append({"id": int(effect.id), "card": "WNBL", "owner": caster, "born": 0, "power": 4, "toughness": 4, "price": 0})
+			c.temporary.erase(effect)
 	# Saves before 0.30.9 keep a water link with its caster's hero; it now lies
 	# on its creature (#383).
 	for hero: Dictionary in heroes:

@@ -1,0 +1,48 @@
+[
+  {
+    "suite": "audit_save_state_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 118.03,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-state-0-audit_save_state_check.log",
+    "summary": [
+      "SAVED el1 6839 states; 0 failures",
+      "SAVED el2 15056 states; 0 failures",
+      "{\"checked_states\":15056,\"failures\":0}"
+    ]
+  },
+  {
+    "suite": "audit_puzzle_check",
+    "args": [
+      "--puzzles",
+      "--game=el1"
+    ],
+    "exit": 0,
+    "seconds": 5.83,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-state-1-audit_puzzle_check.log",
+    "summary": [
+      "{\"begin_failures\":0,\"edition\":\"el1\",\"references\":87,\"refused\":0,\"refutation_prefixes\":185,\"solved\":87,\"solved_refutations\":0,\"stat_failures\":0}",
+      "TOTAL cases=272 fights=272 differed=0"
+    ]
+  },
+  {
+    "suite": "audit_puzzle_check",
+    "args": [
+      "--puzzles",
+      "--game=el2"
+    ],
+    "exit": 0,
+    "seconds": 6.0,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-state-2-audit_puzzle_check.log",
+    "summary": [
+      "{\"begin_failures\":0,\"edition\":\"el2\",\"references\":86,\"refused\":0,\"refutation_prefixes\":165,\"solved\":86,\"solved_refutations\":0,\"stat_failures\":0}",
+      "TOTAL cases=251 fights=251 differed=0"
+    ]
+  }
+]

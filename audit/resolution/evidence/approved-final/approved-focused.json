@@ -1,0 +1,101 @@
+[
+  {
+    "suite": "audit_casting_check",
+    "args": [
+      "--integrated"
+    ],
+    "exit": 0,
+    "seconds": 9.33,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-focused-0-audit_casting_check.log",
+    "summary": [
+      "{\"checks\":261,\"failures\":[]}"
+    ]
+  },
+  {
+    "suite": "audit_combat_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 9.09,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-focused-1-audit_combat_check.log",
+    "summary": [
+      "AUDIT COMBAT: 618 checks, 0 failures"
+    ]
+  },
+  {
+    "suite": "audit_lifecycle_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 7.88,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-focused-2-audit_lifecycle_check.log",
+    "summary": [
+      "{\"checks\":394,\"failures\":[],\"suite\":\"audit_lifecycle\"}"
+    ]
+  },
+  {
+    "suite": "audit_white_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 5.67,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-focused-3-audit_white_check.log",
+    "summary": [
+      "AUDIT WHITE: 245 checks, 0 failures"
+    ]
+  },
+  {
+    "suite": "audit_native_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 6.19,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-focused-4-audit_native_check.log",
+    "summary": [
+      "AUDIT_NATIVE 576 checks, 0 failures"
+    ]
+  },
+  {
+    "suite": "audit_native_casting_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 6.11,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-focused-5-audit_native_casting_check.log",
+    "summary": [
+      "AUDIT_NATIVE_CASTING 562 checks, 0 failures",
+      "{\"failures\":[],\"reports\":[]}"
+    ]
+  },
+  {
+    "suite": "audit_native_lifecycle_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 6.28,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-focused-6-audit_native_lifecycle_check.log",
+    "summary": [
+      "{\"abi\":13,\"checks\":777,\"failures\":[],\"native_cases\":89,\"results\":[{\"case\":\"retained WRBN CANV\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[23,17],\"native_health\":[23,17],\"played\":1},{\"case\":\"retained WRBN PLMR\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[3,20],\"native_health\":[3,20],\"played\":1},{\"case\":\"retained ENWO CANV\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[24,18],\"native_health\":[24,18],\"played\":1},{\"case\":\"retained ENWO PLMR\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[4,20],\"native_health\":[4,20],\"played\":1},{\"case\":\"retained WLLV CANV\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[28,19],\"native_health\":[28,19],\"played\":1},{\"case\":\"retained WLLV PLMR\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[8,20],\"native_health\":[8,20],\"played\":1},{\"case\":\"retained WLIF CANV\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[30,19],\"native_health\":[30,19],\"played\":1},{\"case\":\"retained WLIF PLMR\",\" ... (full output retained in log)"
+    ]
+  },
+  {
+    "suite": "audit_approved_retained_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 6.2,
+    "status": "passed",
+    "failures": [],
+    "log": "approved-focused-7-audit_approved_retained_check.log",
+    "summary": [
+      "{\"abi\":13,\"checks\":484,\"failures\":[],\"native_cases\":50,\"results\":[{\"case\":\"QKFX UNSM\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[20,20],\"native_health\":[20,20],\"played\":1},{\"case\":\"QKFX CLNP\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[20,20],\"native_health\":[20,20],\"played\":1},{\"case\":\"approved QKFX destruction return\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[20,20],\"native_health\":[20,20],\"played\":1},{\"case\":\"approved CEXC defence draws\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[20,20],\"native_health\":[20,20],\"played\":2},{\"case\":\"approved JRRG newest grave\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[20,19],\"native_health\":[20,19],\"played\":1},{\"case\":\"approved continuous forest DNFR\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[20,20],\"native_health\":[20,20],\"played\":5},{\"case\":\"approved continuous forest DRFR\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[20,20],\"native_health\":[20,2 ... (full output retained in log)"
+    ]
+  }
+]

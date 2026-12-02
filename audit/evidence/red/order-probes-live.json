@@ -1,0 +1,214 @@
+[
+  {
+    "accepted": true,
+    "creatures": {},
+    "edition": "el1",
+    "grave": [
+      "WLIF"
+    ],
+    "history": [
+      {
+        "amount": 1,
+        "card": "MNTH",
+        "kind": "trigger",
+        "target": 0
+      },
+      {
+        "amount": 1,
+        "creatures": [
+          2
+        ],
+        "kind": "redirect",
+        "source_card": "MNTH",
+        "target": 0
+      },
+      {
+        "amount": 1,
+        "kind": "damage",
+        "source_card": "MNTH",
+        "target": 2,
+        "target_card": "WLIF"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "MNTH",
+        "target": 2,
+        "target_card": "WLIF"
+      },
+      {
+        "card": "REDR",
+        "figures": [],
+        "kind": "camera_cue",
+        "shot": "sorcery",
+        "side": 0
+      },
+      {
+        "card": "MNTH",
+        "figures": [],
+        "kind": "camera_cue",
+        "shot": "sorcery",
+        "side": 0
+      },
+      {
+        "ability": "hellfire_health",
+        "kind": "ability",
+        "name": "Эфирный жар",
+        "side": 0,
+        "source": 2,
+        "target": -1
+      }
+    ],
+    "mana": 29
+  },
+  {
+    "accepted": true,
+    "creatures": {},
+    "edition": "el2",
+    "grave": [
+      "WLIF"
+    ],
+    "history": [
+      {
+        "amount": 1,
+        "card": "MNTH",
+        "kind": "trigger",
+        "target": 0
+      },
+      {
+        "amount": 1,
+        "creatures": [
+          2
+        ],
+        "kind": "redirect",
+        "source_card": "MNTH",
+        "target": 0
+      },
+      {
+        "amount": 1,
+        "kind": "damage",
+        "source_card": "MNTH",
+        "target": 2,
+        "target_card": "WLIF"
+      },
+      {
+        "kind": "death",
+        "original_owner": 0,
+        "owner": 0,
+        "source_card": "MNTH",
+        "target": 2,
+        "target_card": "WLIF"
+      },
+      {
+        "card": "REDR",
+        "figures": [],
+        "kind": "camera_cue",
+        "shot": "sorcery",
+        "side": 0
+      },
+      {
+        "card": "MNTH",
+        "figures": [],
+        "kind": "camera_cue",
+        "shot": "sorcery",
+        "side": 0
+      },
+      {
+        "ability": "hellfire_health",
+        "kind": "ability",
+        "name": "Эфирный жар",
+        "side": 0,
+        "source": 2,
+        "target": -1
+      }
+    ],
+    "mana": 29
+  },
+  {
+    "accepted": true,
+    "card": "ORSH",
+    "channels": 2,
+    "edition": "el2",
+    "history": [
+      {
+        "ability": "orc_rite",
+        "kind": "ability",
+        "name": "Орковский обряд",
+        "side": 0,
+        "source": 2,
+        "target": 3
+      },
+      {
+        "amount": -1,
+        "kind": "channels",
+        "side": 0
+      },
+      {
+        "card": "LSST",
+        "kind": "disenchant",
+        "source_card": "ORSH",
+        "target": 3,
+        "target_card": "TIWR"
+      }
+    ],
+    "stasis": false,
+    "target": {
+      "card": "TIWR",
+      "damage": 0,
+      "enchantments": [],
+      "flags": [],
+      "flying": false,
+      "id": 3,
+      "owner": 1,
+      "power": 2,
+      "regenerated": false,
+      "resting": false,
+      "sick": false,
+      "toughness": 2
+    }
+  },
+  {
+    "accepted": true,
+    "card": "ORSH",
+    "channels": 2,
+    "edition": "el2",
+    "history": [
+      {
+        "ability": "orc_rite",
+        "kind": "ability",
+        "name": "Орковский обряд",
+        "side": 0,
+        "source": 2,
+        "target": 3
+      },
+      {
+        "amount": -1,
+        "kind": "channels",
+        "side": 0
+      },
+      {
+        "card": "LSST",
+        "kind": "disenchant",
+        "source_card": "ORSH",
+        "target": 3,
+        "target_card": "TIWR"
+      }
+    ],
+    "stasis": true,
+    "target": {
+      "card": "TIWR",
+      "damage": 0,
+      "enchantments": [],
+      "flags": [],
+      "flying": false,
+      "id": 3,
+      "owner": 1,
+      "power": 2,
+      "regenerated": false,
+      "resting": false,
+      "sick": false,
+      "toughness": 2
+    }
+  }
+]

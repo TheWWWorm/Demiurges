@@ -6757,13 +6757,13 @@
     },
     {
       "authored": true,
-      "briefing": "Clear the enemy army this turn and keep both friendly Lamia Warlords. Your Warlords are resting. You have two Lesser Unsummonings and exactly two ether. All three Warlords lower the effective cost of every Lamia, whichever side it serves.",
-      "briefing_ru": "Очистите вражеское поле за этот ход, сохранив обеих своих Ламий-повелительниц. Они отдыхают. У вас два Малых Развоплощения и ровно два эфира. Все три Повелительницы снижают текущую стоимость каждой ламии, независимо от её стороны.",
-      "category": "Unwritten Rules · Removal eligibility changes",
-      "category_ru": "Неписаные правила · Меняющаяся доступность развоплощения",
+      "briefing": "Clear the enemy army this turn and keep both friendly Lamia Warlords. Your Warlords are resting. You have two Unsummonings, one Lesser Unsummoning and exactly two ether. All three Warlords lower the casting cost of every Lamia, whichever side it serves. Does that discount also change which removal spell can target it?",
+      "briefing_ru": "Очистите вражеское поле за этот ход, сохранив обеих своих Ламий-повелительниц. Они отдыхают. У вас два Развоплощения, одно Малое Развоплощение и ровно два эфира. Все три Повелительницы снижают стоимость призыва каждой ламии независимо от её стороны. Меняет ли эта скидка допустимые цели заклинаний развоплощения?",
+      "category": "Unwritten Rules · Printed cost and discounts",
+      "category_ru": "Неписаные правила · Базовая стоимость и скидки",
       "expansion": "unwritten-rules-v1",
-      "explanation": "The Warlock's printed cost is nine. Three Warlords reduce it to three, exactly the limit of Lesser Unsummoning. Removing the Warlock does not change the discount; the enemy Warlord still costs two and can follow it. Returning that Warlord first leaves only two discounts, so the Warlock costs five and becomes an illegal target. The two resting friendly Warlords survive and the two casts spend exactly two ether.",
-      "explanation_ru": "Базовая стоимость Колдуньи — девять. Три Повелительницы снижают её до трёх — предела Малого Развоплощения. Уход Колдуньи не меняет скидку: вражеская Повелительница всё ещё стоит два и становится второй целью. Если начать с неё, останутся только две скидки, Колдунья подорожает до пяти и перестанет быть допустимой целью. Обе свои отдыхающие Повелительницы сохраняются; два заклинания расходуют ровно два эфира.",
+      "explanation": "The Warlock and Warlord have printed costs of nine and eight. Three Warlords reduce their casting costs to three and two, but Lesser Unsummoning checks printed cost, so neither enemy is a legal target. Use the two unrestricted Unsummonings on the enemy creatures in either order. The friendly Warlords remain protected and the two casts spend exactly two ether.",
+      "explanation_ru": "Базовая стоимость Колдуньи — девять, а Повелительницы — восемь. Три Повелительницы снижают стоимость их призыва до трёх и двух, но Малое Развоплощение проверяет базовую стоимость: ни один враг не подходит. Примените два обычных Развоплощения к вражеским созданиям в любом порядке. Обе свои Повелительницы сохранятся; два заклинания потратят ровно два эфира.",
       "hero_names": [
         "Kinet customs officer",
         "Lamia merchant"
@@ -6773,14 +6773,14 @@
         "Торговец ламиями"
       ],
       "hints": [
-        "The largest creature can be the cheaper legal target right now.",
-        "Lesser Unsummoning checks the current ether cost. Each departing Warlord raises every remaining Lamia's cost by two.",
-        "Return the enemy Warlock first, while three Warlords make its cost three. Then return the enemy Warlord."
+        "A casting discount does not change a creature card's printed cost.",
+        "Both enemies still exceed Lesser Unsummoning's limit of three. The other removal spell has no cost limit.",
+        "Use Unsummoning on the enemy Warlock and enemy Warlord. Either order works; leave both friendly Warlords in play."
       ],
       "hints_ru": [
-        "Самая большая цель сейчас может укладываться в ограничение дешёвого заклинания.",
-        "Малое Развоплощение проверяет текущую стоимость в эфире. Уход каждой Повелительницы повышает стоимость остальных ламий на два.",
-        "Сначала верните в руку вражескую Колдунью: при трёх Повелительницах она стоит три. Затем верните вражескую Повелительницу."
+        "Скидка на призыв не меняет базовую стоимость карты создания.",
+        "Оба врага превышают предел Малого Развоплощения — три. У обычного Развоплощения такого ограничения нет.",
+        "Развоплотите вражеских Колдунью и Повелительницу в любом порядке. Обе свои Повелительницы должны остаться в бою."
       ],
       "id": "el1_tactical_v2_unwritten_outlet",
       "level": 2.0,
@@ -6795,26 +6795,26 @@
         {
           "commands": [
             {
-              "card": "LSUS",
+              "card": "UNSM",
               "kind": "cast",
-              "target": 4.0
+              "target": 2
             }
           ],
-          "label": "Close the discount first: return the enemy Warlord",
-          "label_ru": "Сначала убрать скидку: вернуть вражескую Повелительницу"
+          "label": "Return a friendly Warlord",
+          "label_ru": "Развоплотить свою Повелительницу"
         }
       ],
       "show_supply": false,
       "solution": [
         {
-          "card": "LSUS",
+          "card": "UNSM",
           "kind": "cast",
-          "target": 5.0
+          "target": 5
         },
         {
-          "card": "LSUS",
+          "card": "UNSM",
           "kind": "cast",
-          "target": 4.0
+          "target": 4
         }
       ],
       "state": {
@@ -6903,15 +6903,18 @@
             "grave": [],
             "hand": [
               "LSUS",
-              "LSUS"
+              "UNSM",
+              "UNSM"
             ],
             "hand_slots": [
+              -1,
               -1,
               -1
             ],
             "hand_view": [
               0,
-              1
+              1,
+              2
             ],
             "health": 20,
             "id": 0,
@@ -10291,11 +10294,11 @@
             "flying": true,
             "id": 5,
             "owner": 0,
-            "power": 1,
+            "power": 2,
             "regenerated": false,
             "resting": false,
             "sick": false,
-            "toughness": 2
+            "toughness": 3
           },
           "6": {
             "card": "WLBZ",
@@ -21589,13 +21592,13 @@
     },
     {
       "authored": true,
-      "briefing": "Win this turn. The enemy has eight health. Your two bats face two flying blockers, and your two Great Finguses each have a two-damage sting. You have one ether and Zap in hand.",
-      "briefing_ru": "Победите за этот ход. У противника восемь здоровья. Двум вашим летучим мышам противостоят два летающих защитника. Каждый фингус-патриарх может нанести жалом два урона. У вас один эфир и «Электрошок» в руке.",
+      "briefing": "Win this turn. The enemy has eight health. Your two bats face an Air Elemental and Aviak Scout; the Elemental strengthens the Scout with its aura. Your two Great Finguses each have a two-damage sting. You have one ether and Zap in hand.",
+      "briefing_ru": "Победите за этот ход. У врага восемь здоровья. Вашим двум летучим мышам противостоят Воздушный Элементаль и Авиак-разведчик; аура Элементаля усиливает Разведчика. Каждый из двух Великих Фингусов может ужалить на два урона. У вас один эфир и Электрошок.",
       "category": "Battlecraft IV · Creative lethals",
       "category_ru": "Тактика боя IV · Смертельные комбинации",
       "expansion": "battlecraft-v4",
-      "explanation": "Sting the three-toughness Air Elemental and finish it with Zap. Use the other sting on the two-toughness Aviak Scout. The Giant Bat and Bat then deal exactly eight.",
-      "explanation_ru": "Ужальте элементаля воздуха с тремя единицами стойкости и добейте его «Электрошоком». Вторым жалом убейте разведчика с двумя единицами стойкости. Гигантская и обычная летучие мыши нанесут ровно восемь урона.",
+      "explanation": "Sting both flyers. The Air Elemental has three toughness, and its aura makes the Aviak Scout 2/3, so both survive the two damage. Finish the Elemental with Zap: the Scout loses its aura bonus and its retained damage becomes lethal too. The Giant Bat and Bat then deal exactly eight.",
+      "explanation_ru": "Ужальте обоих летунов. У Воздушного Элементаля три стойкости, а его аура делает Авиака-разведчика 2/3, поэтому оба переживут два урона. Добейте Элементаля Электрошоком: Разведчик потеряет бонус ауры, и полученный им урон тоже станет смертельным. Гигантская Летучая Мышь и Летучая Мышь затем нанесут ровно восемь.",
       "hero_names": [
         "Lethal tactician",
         "Defending commander"
@@ -21607,12 +21610,12 @@
       "hints": [
         "Both attacking bats must connect.",
         "Neither shot can be wasted on the enemy hero.",
-        "Shoot the three-toughness flyer, finish it with Zap, and use the other shooter on the two-toughness flyer."
+        "Sting both flyers, then finish the Air Elemental with Zap. Its lost aura makes the Scout's two damage lethal."
       ],
       "hints_ru": [
         "Обе атакующие мыши должны ударить героя.",
         "Нельзя тратить выстрел на героя.",
-        "Подстрелите летуна с тремя стойкости, добейте Разрядом, а другим стрелком снимите летуна с двумя стойкости."
+        "Ужальте обоих летунов, затем добейте Воздушного Элементаля Электрошоком. Без его ауры два урона станут смертельными для Разведчика."
       ],
       "id": "el1_tactical_v2_battlecraft_lethal_crossed_sights",
       "level": 3,
@@ -21721,11 +21724,11 @@
             "flying": false,
             "id": 4,
             "owner": 0,
-            "power": 3,
+            "power": 5,
             "regenerated": false,
             "resting": false,
             "sick": false,
-            "toughness": 9
+            "toughness": 11
           },
           "5": {
             "card": "GRFG",
@@ -21737,11 +21740,11 @@
             "flying": false,
             "id": 5,
             "owner": 0,
-            "power": 3,
+            "power": 5,
             "regenerated": false,
             "resting": false,
             "sick": false,
-            "toughness": 9
+            "toughness": 11
           },
           "6": {
             "card": "AVEL",
@@ -21769,11 +21772,11 @@
             "flying": true,
             "id": 7,
             "owner": 1,
-            "power": 1,
+            "power": 2,
             "regenerated": false,
             "resting": false,
             "sick": false,
-            "toughness": 2
+            "toughness": 3
           }
         },
         "heroes": [

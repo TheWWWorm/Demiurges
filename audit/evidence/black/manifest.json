@@ -1,0 +1,175 @@
+{
+  "scope": "Focused Black/shared audit proofs only; original runtime is EL1 and EL2 1.01, with final1.03 source confirmation cited in audit/black-findings.md.",
+  "source": "\\\\wsl.localhost\\Ubuntu\\mnt\\wsl\\PHYSICALDRIVE0p2\\home\\llm2x\\Documents\\etherlords\\inspection",
+  "retained_types": [
+    "authored Python/GDScript probe scripts",
+    "JSON snapshots/results"
+  ],
+  "excluded": [
+    "game executables/assets",
+    "original decompiled code",
+    "large baseline corpora"
+  ],
+  "files": {
+    "bmwm-retort-expected.json": {
+      "bytes": 2507,
+      "sha256": "70b4a856efaffde833531e8de84c86dc4aba6a99c5159c75aea7f4dfe2217f39"
+    },
+    "bmwm-retort-live.json": {
+      "bytes": 1118,
+      "sha256": "b318ff2c49fbe72b60e9da427d765f73f503f9f842883e4d6fc6f91dea5601bd"
+    },
+    "bmwm_retort.gd": {
+      "bytes": 1083,
+      "sha256": "fc9ae04b0ec79734fc2c5c8c8e22b58cdc6ee5296fe1c2dd00fe2f1f8e5ec3bc"
+    },
+    "bmwm_retort_expected.py": {
+      "bytes": 2422,
+      "sha256": "5b7e6759b846cdae083e0e8849259cc3e839cea0a8ca3196edc45e1b339da0da"
+    },
+    "brrl-rmbd-current.json": {
+      "bytes": 33777,
+      "sha256": "3734808854545a280ff93cad94a0d13ec990e62cbac6287206e1b6f5948081f6"
+    },
+    "brrl-rmbd-original.json": {
+      "bytes": 12913,
+      "sha256": "c11ac33c50c7e4cb1610dd16d90091541a8266197ea5874421de8afc81f6f18b"
+    },
+    "doom-order-live.json": {
+      "bytes": 8284,
+      "sha256": "7070e3e8623d7b9925f6fe2f63f9cf01e3d76ade7ae178c9d2b04f49434cff77"
+    },
+    "doom-order-native.json": {
+      "bytes": 12588,
+      "sha256": "3772e13b85e162ddbb0052955f8febbd4b519424098dca44b0af4989b95284ec"
+    },
+    "doom_order_live.gd": {
+      "bytes": 1130,
+      "sha256": "68f3e4c83c17690b6afa8b0cfd2c8d06a9bf2cd9b82f4ac73946cb3606e7d9d9"
+    },
+    "doom_order_native.py": {
+      "bytes": 993,
+      "sha256": "2da663b5cff45c7fddb6ceb29c63b5896ed13353a640601dc582ada3de829626"
+    },
+    "fatalism-plane-live.json": {
+      "bytes": 6360,
+      "sha256": "7ca1ea4e01465b42200f49628f6371d51406bc124972de481864ed4332f5a221"
+    },
+    "fatalism-plane-native.json": {
+      "bytes": 8710,
+      "sha256": "aaa1a63e61b4ccb432fb05b2e7d23da78a3aabfd1cfb2583f93a7907bb28a918"
+    },
+    "fatalism_plane_live.gd": {
+      "bytes": 997,
+      "sha256": "c193fdb5aacd741315fa40e789bfeed0de4ccb9414ed38e2a78133e4c213defb"
+    },
+    "fatalism_plane_native.py": {
+      "bytes": 830,
+      "sha256": "3488b8143793280302814282ab464e425d5af30789d948bab36f507b1aee14bd"
+    },
+    "focused-live.json": {
+      "bytes": 17506,
+      "sha256": "643eefcc7f3a326ac8faa29849bc883a3b6779309d36e57fb15c23ab3a1d3888"
+    },
+    "focused-native.json": {
+      "bytes": 22968,
+      "sha256": "380eb671ca9c09f7dcef701acb6fa496945eb5cacdf6580e3c69d13b8b7c2b1e"
+    },
+    "focused_base.gd": {
+      "bytes": 4343,
+      "sha256": "4e766e198227639702e5db2d49a46438047018a2edadb642e76a90260d0924cf"
+    },
+    "focused_live.gd": {
+      "bytes": 1877,
+      "sha256": "b2d9b1993da2e54685b4d5bbee1afdb10b3bb33511a0d71a380ca7d94ae3521d"
+    },
+    "focused_native.py": {
+      "bytes": 1887,
+      "sha256": "9d8c4278e6f3e11875d802b56b0e99e119940a03e13586ed0c62d687b05763ec"
+    },
+    "forest-live.json": {
+      "bytes": 7914,
+      "sha256": "5745544c85debf87ccfcf6473e3294fc1838d9d97430087a0569155bcdf18b8c"
+    },
+    "forest-native.json": {
+      "bytes": 10442,
+      "sha256": "52cad3414520a9241d9d5aaea1d9e47aa682c2bcb81466537ce7c78ed88b6148"
+    },
+    "forest_live.gd": {
+      "bytes": 1108,
+      "sha256": "6e60a33d91abaa2ceaaa3a9dce4fb205d49729eb125a950355d80220f71513e2"
+    },
+    "forest_native.py": {
+      "bytes": 1055,
+      "sha256": "3b422068af105cbfa9ffab804e38767dda5bb37c5978eff09e4dc962831517e8"
+    },
+    "guard-retreat-live.json": {
+      "bytes": 378,
+      "sha256": "c701036415b09e0afb9636ba5cb68c6f6a5348437b975f9b636a11a8683a4b79"
+    },
+    "guard-retreat-native.json": {
+      "bytes": 258,
+      "sha256": "fb224625045b3618a94055af86e0fa91a229182265aa017e0b5e3177e66fd5ef"
+    },
+    "guard_retreat_live.gd": {
+      "bytes": 818,
+      "sha256": "06d3413cb6c616dc8c733a2757b1a84cf958abbb18bdba2d21d92edc290e5957"
+    },
+    "guard_retreat_native.py": {
+      "bytes": 834,
+      "sha256": "9b3f314ce408bf91c7da7764f1eacfe9c0e9f56ba949fa0cd99ca15866c4d242"
+    },
+    "parasite-order-live.json": {
+      "bytes": 3673,
+      "sha256": "4cd6b43f7bb876ca3757220ceb7aeedeaf9b7f22e0368b4a5d2f67e082ed6d36"
+    },
+    "parasite-order-native.json": {
+      "bytes": 5121,
+      "sha256": "5621610251238670a1d510a0eba658bc41ab13952e6ec862d42769e632e4b0c5"
+    },
+    "parasite_order_live.gd": {
+      "bytes": 791,
+      "sha256": "084d00d24e73748d678aa8e247d6ef04d68ac7e80b17b9f35dc78bbf1c9cdbc2"
+    },
+    "parasite_order_native.py": {
+      "bytes": 746,
+      "sha256": "cc3439a8c4d1aa4cc1025ee1c661bc5f38309fae919328c5309544707826f691"
+    },
+    "shared-closure.json": {
+      "bytes": 7650,
+      "sha256": "393b0e02ce887e349a27843eaeb0e4c61b266ae8775aafac0d64e7bb36304753"
+    },
+    "targeted-live.json": {
+      "bytes": 1602,
+      "sha256": "d989084745c276ac9f94d82543682e23055110b89c356e92a72e8c55b29a91e4"
+    },
+    "targeted-native.json": {
+      "bytes": 2124,
+      "sha256": "bdcb36009870dba2b04d824a86476a85f1ddf1c82893f637012add2ba17ee994"
+    },
+    "targeted_live.gd": {
+      "bytes": 852,
+      "sha256": "1acf316773e1ecde778f120e8c257ca9305fcc3e193adc093d99f52c600972c4"
+    },
+    "targeted_native.py": {
+      "bytes": 672,
+      "sha256": "52b0a45f62521a7432bd47c2eda7c93b17ee2e00594bbd6beadb631f4c394fbf"
+    },
+    "timing-live.json": {
+      "bytes": 27454,
+      "sha256": "1e8dc2560518030bec5e5f606b1cedf7ac2df41ec698d9115326cfaa7565094a"
+    },
+    "timing-native.json": {
+      "bytes": 34770,
+      "sha256": "58641d3ad3ebeaed3db43ad09e006307e0e3d9a88ad08d49eff2136be2bd44ff"
+    },
+    "timing_live.gd": {
+      "bytes": 1442,
+      "sha256": "ee149a1bfdfc13be7910e4b5680ad060901173cc3faa982adba05e317dc0038b"
+    },
+    "timing_native.py": {
+      "bytes": 1275,
+      "sha256": "6aa68d7eef145e180fe086e001a93572c94e0f83b1b99e6b1157d3e70b6c3370"
+    }
+  }
+}

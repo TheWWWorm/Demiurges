@@ -1,0 +1,3 @@
+{"ward": "none", "accepted": true, "mana_before": [28, 30], "mana_after": [28, 29], "jammer": [{"id": 5, "card": "OSJ3", "power": 1, "toughness": 1, "damage": 0, "tapped": 0, "sick": 1}]}
+{"ward": "LSWR", "accepted": true, "mana_before": [26, 30], "mana_after": [26, 27], "jammer": [{"id": 5, "card": "OSJ3", "power": 1, "toughness": 1, "damage": 0, "tapped": 0, "sick": 1}]}
+{"ward": "GSWR", "accepted": true, "mana_before": [24, 30], "mana_after": [24, 28], "jammer": [{"id": 5, "card": "OSJ3", "power": 1, "toughness": 1, "damage": 0, "tapped": 0, "sick": 1}]}

@@ -1,0 +1,70 @@
+{
+  "purpose": "Preserve the accepted pre-approval implementation, semantic judgments and validation; these metrics do not validate the later approved rule changes.",
+  "date": "2026-12-02",
+  "files": {
+    "audit\\fix-plan.json": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\fix-plan.json",
+      "sha256": "448791753c7277e3ec95660292470378062a46b6de024ef90911a81f5083c5fa"
+    },
+    "audit\\check_resolutions.py": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\check_resolutions.py",
+      "sha256": "5c2808c950a9912868bbffba8f0e4c4eb88f1e04b91a822cb7a8cbd5c3f5130d"
+    },
+    "audit\\resolution\\semantics.json": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\semantics.json",
+      "sha256": "afb94503a02a44886c72ce45f7b2e78d53dc745e91331071531f92c5d254ba00"
+    },
+    "audit\\resolution\\casting.json": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\casting.json",
+      "sha256": "42541a1f38385dc4e95d5e0828aab16a42782c566f2a0d591d0aa59f4de5adfc"
+    },
+    "audit\\resolution\\lifecycle.json": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\lifecycle.json",
+      "sha256": "a7c21dfa2faff7289fd96a0d255834eeb27218e42621d63b6bbb7fbeff0a3ca1"
+    },
+    "audit\\resolution\\combat.json": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\combat.json",
+      "sha256": "d256b6d0cb5c66a35f1ae83d58f58aaffb641a6e67f0a76c9ae7f37050841b7c"
+    },
+    "audit\\resolution\\white.json": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\white.json",
+      "sha256": "3f46218169c182744b1c7ad52dc0b4770add60e03818de56c277d71173fc8ced"
+    },
+    "audit\\resolution\\native.json": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\native.json",
+      "sha256": "874a0bbfe40d4ceca85daebd7b2f990b9fb3f269c12942d2ddae9d5ba14ac347"
+    },
+    "audit\\resolution\\validation.json": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\validation.json",
+      "sha256": "689dd4d8430c2dab9c49747255e6aeab4df6a6fbe1a3b8ea10e38c38184fa869"
+    },
+    "audit\\resolution\\coverage-validation.json": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\coverage-validation.json",
+      "sha256": "3551c200c1a2cabb5cbc5fd30348b23e02a03055a12ba2ec105035b6cb26f334"
+    },
+    "audit\\resolution\\DECISIONS.md": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\DECISIONS.md",
+      "sha256": "fb0c27016a8a4b58207fd3f011fb2f527fae14f51ec5e4f9276cf26d8cd5066b"
+    },
+    "audit\\resolution\\SUMMARY.md": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\SUMMARY.md",
+      "sha256": "f9cadafc294cab7c820aaa28cfb2976fdfbbf868f2103f51ca04809d834f09f1"
+    },
+    "audit/blue-findings.md": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\blue-findings.md",
+      "sha256": "3f4d5ae3b37083a7887d105f72fd19042a42b9690790ef25fcd3554cf087d9c7"
+    },
+    "audit/README.md": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\source-audit-README.md",
+      "sha256": "aa896120e43684162b946e913b295655947532adf112cb1cbbb54629e9544b81"
+    },
+    "audit/FINDINGS.md": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\FINDINGS.md",
+      "sha256": "001efed8413e4aec098f565ec18b19ca0fbc5feac69919cc6a20e15279717bf2"
+    },
+    "audit/check_coverage.py": {
+      "archive": "audit\\resolution\\history\\2026-12-02-before-user-approval\\check_coverage.py",
+      "sha256": "887ecf8cb887e4b1411433025ee65dacf10760767a9a6dbce09f55950c979fbb"
+    }
+  }
+}

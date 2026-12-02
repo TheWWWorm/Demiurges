@@ -1,0 +1,110 @@
+[
+	{
+		"accepted": true,
+		"case": "specialization preserves ability use",
+		"edition": "el1",
+		"forced": 0,
+		"model_blind": 0,
+		"model_limit": 0,
+		"model_played": 1,
+		"repeated": false,
+		"spec": "BENG"
+	},
+	{
+		"accepted": true,
+		"case": "specialization preserves ability use",
+		"edition": "el1",
+		"forced": 0,
+		"model_blind": 0,
+		"model_limit": 0,
+		"model_played": 1,
+		"repeated": false,
+		"spec": "BRST"
+	},
+	{
+		"accepted": true,
+		"case": "specialization preserves ability use",
+		"edition": "el1",
+		"forced": 1,
+		"model_blind": 0,
+		"model_limit": 0,
+		"model_played": 2,
+		"repeated": true,
+		"spec": "BENG"
+	},
+	{
+		"accepted": true,
+		"case": "specialization preserves ability use",
+		"edition": "el1",
+		"forced": 1,
+		"model_blind": 0,
+		"model_limit": 0,
+		"model_played": 2,
+		"repeated": true,
+		"spec": "BRST"
+	},
+	{
+		"accepted": true,
+		"case": "specialization preserves ability use",
+		"edition": "el2",
+		"forced": 0,
+		"model_blind": 0,
+		"model_limit": 0,
+		"model_played": 1,
+		"repeated": false,
+		"spec": "BENG"
+	},
+	{
+		"accepted": true,
+		"case": "specialization preserves ability use",
+		"edition": "el2",
+		"forced": 0,
+		"model_blind": 0,
+		"model_limit": 0,
+		"model_played": 1,
+		"repeated": false,
+		"spec": "BRST"
+	},
+	{
+		"accepted": true,
+		"case": "specialization preserves ability use",
+		"edition": "el2",
+		"forced": 1,
+		"model_blind": 0,
+		"model_limit": 0,
+		"model_played": 2,
+		"repeated": true,
+		"spec": "BENG"
+	},
+	{
+		"accepted": true,
+		"case": "specialization preserves ability use",
+		"edition": "el2",
+		"forced": 1,
+		"model_blind": 0,
+		"model_limit": 0,
+		"model_played": 2,
+		"repeated": true,
+		"spec": "BRST"
+	},
+	{
+		"card": "SMVL",
+		"case": "Fatalism under Energy Barrier",
+		"edition": "el2",
+		"live_alive": true,
+		"model_army_count": 1,
+		"model_blind": 0,
+		"model_limit": 0,
+		"original_final_expected_alive": false
+	},
+	{
+		"card": "BGVL",
+		"case": "Fatalism under Energy Barrier",
+		"edition": "el2",
+		"live_alive": true,
+		"model_army_count": 1,
+		"model_blind": 0,
+		"model_limit": 0,
+		"original_final_expected_alive": false
+	}
+]

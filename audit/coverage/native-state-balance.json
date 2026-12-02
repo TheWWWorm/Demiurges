@@ -1,0 +1,63 @@
+[
+  {
+    "system": "effect-state-copy-save-and-restore",
+    "status": "checked",
+    "findings": [],
+    "checks": [
+      "Read complete search_copy/snapshot/restore and decoder paths, including deep effect records, IDs, owner/controller, temporary effects, graves/hands/charges, RNG and per-turn counters.",
+      "14,569 valid live effect states across 1,144 item rows survived search copying, JSON decoding/restoration and next-phase continuation with zero discrepancies.",
+      "Reviewed legacy RLSS mark migration, caster-held WTLK relocation, Plane modifier refresh, version counters and validation-before-commit. Shared setup/profile references in search copies are read-only by contract; mutating consumers clone setup first.",
+      "Presentation next_card identity/history are not persisted duel effects. Search-only expected-spec credit is preserved by search_copy and is not part of ordinary saved-game semantics."
+    ],
+    "current_refs": [
+      "game/src/duel/state.gd:4691",
+      "game/src/duel/state.gd:4752",
+      "game/src/duel/state.gd:4770",
+      "game/src/duel/match_save.gd:28",
+      "game/src/duel/match_save.gd:224"
+    ],
+    "original_refs": [
+      "Remake save/copy contract: original effect semantics remain in faction/shared source ledgers; original binary save-file compatibility is outside this subsystem."
+    ],
+    "case_refs": [
+      "audit/evidence/native-model/save_state.gd",
+      "audit/evidence/native-model/save-state-summary.json"
+    ],
+    "notes": [
+      "No newly confirmed persistence defect. Preserving an existing wrong live effect correctly does not establish original rules parity."
+    ]
+  },
+  {
+    "system": "second-game-card-balance-on-first-edition",
+    "status": "issue",
+    "findings": [
+      "DUEL-009"
+    ],
+    "checks": [
+      "Read second_balance.gd contract and apply/restore implementation, catalog second_rules/second_battle selection, all 178 edition/balance branches in state.gd, corresponding packer and native edition/second distinctions, saved setup selection and puzzle bypass.",
+      "Independent mode-contract check covers all 284 imported cards: costs/classes, power/toughness/flags, normalized EL2 rules, preserved EL1 hero/spec/artifact tables, object identity, second-battle switch and exact restoration after disabling; zero differences.",
+      "Separate EL1+SecondBalance baseline: 511 item rows, 6,429 live/native comparisons, zero mismatches. This parity run is not used as the independent contract oracle.",
+      "Reviewed remaining profile.id uses as native-edition hero/spec, rune/spellbook/artifact/global-event, presentation, or Pale-only branches. CMBN defence still incorrectly keys on profile.id and is DUEL-009."
+    ],
+    "current_refs": [
+      "game/src/content/second_balance.gd:3",
+      "game/src/content/second_balance.gd:47",
+      "game/src/duel/catalog.gd:508",
+      "game/src/duel/state.gd:643",
+      "game/src/duel/state.gd:1133",
+      "game/src/duel/combat_brain.gd:1842",
+      "game/src/duel/view.gd:739"
+    ],
+    "original_refs": [
+      "Remake optional-mode contract in game/src/content/second_balance.gd:3; imported card source semantics are final-1.03 rows in all five faction ledgers."
+    ],
+    "case_refs": [
+      "audit/evidence/native-model/mode_contract.gd",
+      "audit/evidence/native-model/mode-contract.json",
+      "audit/evidence/native-model/run-summary.json"
+    ],
+    "notes": [
+      "Existing source-parity defects in imported card effects also affect this mode; these are linked to their card findings rather than presented as mode-selector bugs. Puzzles intentionally retain EL1 rules."
+    ]
+  }
+]

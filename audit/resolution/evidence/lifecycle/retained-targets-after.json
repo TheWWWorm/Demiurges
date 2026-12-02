@@ -1,0 +1,226 @@
+[
+  {
+    "accepted": true,
+    "before": {
+      "power": 3,
+      "toughness": 3
+    },
+    "edition": "el1",
+    "health": [
+      23,
+      17
+    ],
+    "modifier": "WRBN",
+    "spell": "CANV"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 3,
+      "toughness": 3
+    },
+    "edition": "el1",
+    "health": [
+      3,
+      20
+    ],
+    "modifier": "WRBN",
+    "spell": "PLMR"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 2,
+      "toughness": 4
+    },
+    "edition": "el1",
+    "health": [
+      24,
+      18
+    ],
+    "modifier": "ENWO",
+    "spell": "CANV"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 2,
+      "toughness": 4
+    },
+    "edition": "el1",
+    "health": [
+      4,
+      20
+    ],
+    "modifier": "ENWO",
+    "spell": "PLMR"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 4,
+      "toughness": 8
+    },
+    "edition": "el1",
+    "health": [
+      28,
+      19
+    ],
+    "modifier": "WLLV",
+    "spell": "CANV"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 4,
+      "toughness": 8
+    },
+    "edition": "el1",
+    "health": [
+      8,
+      20
+    ],
+    "modifier": "WLLV",
+    "spell": "PLMR"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 1,
+      "toughness": 13
+    },
+    "edition": "el1",
+    "health": [
+      30,
+      19
+    ],
+    "modifier": "WLIF",
+    "spell": "CANV"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 1,
+      "toughness": 13
+    },
+    "edition": "el1",
+    "health": [
+      10,
+      20
+    ],
+    "modifier": "WLIF",
+    "spell": "PLMR"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 3,
+      "toughness": 3
+    },
+    "edition": "el2",
+    "health": [
+      23,
+      17
+    ],
+    "modifier": "WRBN",
+    "spell": "CANV"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 3,
+      "toughness": 3
+    },
+    "edition": "el2",
+    "health": [
+      6,
+      20
+    ],
+    "modifier": "WRBN",
+    "spell": "PLMR"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 2,
+      "toughness": 4
+    },
+    "edition": "el2",
+    "health": [
+      24,
+      18
+    ],
+    "modifier": "ENWO",
+    "spell": "CANV"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 2,
+      "toughness": 4
+    },
+    "edition": "el2",
+    "health": [
+      6,
+      20
+    ],
+    "modifier": "ENWO",
+    "spell": "PLMR"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 4,
+      "toughness": 8
+    },
+    "edition": "el2",
+    "health": [
+      28,
+      19
+    ],
+    "modifier": "WLLV",
+    "spell": "CANV"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 4,
+      "toughness": 8
+    },
+    "edition": "el2",
+    "health": [
+      9,
+      20
+    ],
+    "modifier": "WLLV",
+    "spell": "PLMR"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 1,
+      "toughness": 13
+    },
+    "edition": "el2",
+    "health": [
+      30,
+      19
+    ],
+    "modifier": "WLIF",
+    "spell": "CANV"
+  },
+  {
+    "accepted": true,
+    "before": {
+      "power": 1,
+      "toughness": 13
+    },
+    "edition": "el2",
+    "health": [
+      11,
+      20
+    ],
+    "modifier": "WLIF",
+    "spell": "PLMR"
+  }
+]

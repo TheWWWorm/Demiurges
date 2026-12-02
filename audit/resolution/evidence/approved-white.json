@@ -1,0 +1,486 @@
+{
+  "approval": "User approved the recommended interpretations, relayed by parent on2026-12-02. This supersedes the deferred DUEL-005 and WHITE-BEACON-CONTROL rules; it is an explicit rule choice rather than a claim of original-game parity.",
+  "scope": "Narrow MAIN live changes to artifact Scroll of Blessing expiry and Beacon propagation. Existing ordinary BLSS preservation, artifact charges, expiry timing, and unrelated duel rules were not reinterpreted. Native mirrors are owned by native_model.",
+  "decisions": [
+    {
+      "id": "DUEL-005",
+      "status": "fixed",
+      "behavior": "When WNBL reaches its existing expiry (ending hero differs from holder current controller), roll GBLP for enchantment.owner, the hero who cast this Scroll copy. Success keeps the same enchantment until a later due expiry; failure removes it. Applies in both editions, including dormant Plane enchantments.",
+      "implementation": [
+        "game/src/duel/state.gd::_turn_enchantments / WNBL"
+      ],
+      "metadata": "No schema change. _bless already records caster in owner; save/load and recasting a woven copy preserve the appropriate caster.",
+      "tests": [
+        "both caster sides; no expiry on holder turn",
+        "caster mastery succeeds at level4 seed1 and fails at seed10000, luck/suppression0",
+        "opposing mastery cannot preserve a Scroll whose caster lacks GBLP",
+        "successful preservation later expires on a failed roll",
+        "enemy-owned holder uses caster mastery",
+        "save/load preserves caster and enchantment identity",
+        "Plane-dormant Scroll can be preserved without activating its stat bonus",
+        "EL2 Spellweaver copy/recast gets new caster; original cannot borrow copier mastery; copied effect preserves after save/load"
+      ]
+    },
+    {
+      "id": "WHITE-BEACON-CONTROL",
+      "status": "fixed",
+      "behavior": "A Beacon holder leaving the Plane propagates to all matching-race Plane creatures across both armies, visiting army0 then army1. Each uses the existing plane_change checks and charges its own controller for Aspect Wards. Already-bright creatures and different races are unaffected; an unaffordable receiver remains in the Plane. Nested Beacons do not charge successful receivers twice.",
+      "implementation": [
+        "game/src/duel/state.gd::plane_change"
+      ],
+      "tests": [
+        "same race on both sides manifests",
+        "already-bright same-race and Plane different-race controls",
+        "chained Beacons still charge each successful transition once",
+        "one own Ward and two enemy Wards charge the corresponding heroes",
+        "insufficient enemy ether blocks only that receiver without charging it",
+        "Beacon carrier returns through CHCM control restoration and still reaches both armies"
+      ]
+    },
+    {
+      "id": "WHITE-OST3-WARD-COST",
+      "status": "approved_retained",
+      "behavior": "Redeemer retains total actual ether paid, including ordinary wards. No _spell_traps production change.",
+      "tests": [
+        "Zap produces1/1 without a Ward,3/3 with LSWR,2/2 with GSWR"
+      ]
+    }
+  ],
+  "validation": {
+    "white": {
+      "checks": 245,
+      "failures": 0,
+      "command": "Godot --headless --path C:/projects/Demiurges/game --script res://../tools/audit_white_check.gd -- --output=C:/projects/Demiurges/build/audit-fixes/results/approved-white-live.json",
+      "result": "build/audit-fixes/results/approved-white-live.json"
+    },
+    "lifecycle": {
+      "checks": 394,
+      "failures": 0,
+      "command": "Godot --headless --path C:/projects/Demiurges/game --script res://../tools/audit_lifecycle_check.gd",
+      "result": "build/audit-fixes/results/approved-white-lifecycle.log",
+      "change": "Only blessing() deferred WNBL assertion replaced with caster success/failure controls."
+    },
+    "diff_check": "git diff --check passed for state.gd and the two changed test scripts.",
+    "persistence": "No puzzle harness or puzzle persistence was used."
+  },
+  "focused_results": [
+    {
+      "check": "el1 WNBL caster, price and dispel target",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery0 seed1 setup",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery0 seed1 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery0 seed1 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery0 seed1 saved caster and effect identity retained",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery0 seed1 next holder turn ends",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery0 seed1 later failed roll expires bonus",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery1 seed1 setup",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery1 seed1 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery1 seed1 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery0 seed10000 setup",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery0 seed10000 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster0 mastery0 seed10000 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery1 seed1 setup",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery1 seed1 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery1 seed1 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery1 seed1 saved caster and effect identity retained",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery1 seed1 next holder turn ends",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery1 seed1 later failed roll expires bonus",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery0 seed1 setup",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery0 seed1 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery0 seed1 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery1 seed10000 setup",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery1 seed10000 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el1 WNBL caster1 mastery1 seed10000 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el1 enemy blessing setup",
+      "passed": true
+    },
+    {
+      "check": "el1 caster preserves enemy's blessing",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster, price and dispel target",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery0 seed1 setup",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery0 seed1 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery0 seed1 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery0 seed1 saved caster and effect identity retained",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery0 seed1 next holder turn ends",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery0 seed1 later failed roll expires bonus",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery1 seed1 setup",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery1 seed1 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery1 seed1 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery0 seed10000 setup",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery0 seed10000 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster0 mastery0 seed10000 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery1 seed1 setup",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery1 seed1 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery1 seed1 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery1 seed1 saved caster and effect identity retained",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery1 seed1 next holder turn ends",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery1 seed1 later failed roll expires bonus",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery0 seed1 setup",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery0 seed1 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery0 seed1 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery1 seed10000 setup",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery1 seed10000 no expiry on holder's turn",
+      "passed": true
+    },
+    {
+      "check": "el2 WNBL caster1 mastery1 seed10000 caster decides preservation",
+      "passed": true
+    },
+    {
+      "check": "el2 enemy blessing setup",
+      "passed": true
+    },
+    {
+      "check": "el2 caster preserves enemy's blessing",
+      "passed": true
+    },
+    {
+      "check": "Dormant blessing preservation setup",
+      "passed": true
+    },
+    {
+      "check": "Caster preserves dormant blessing without waking its bonus",
+      "passed": true
+    },
+    {
+      "check": "Redeemer setup none",
+      "passed": true
+    },
+    {
+      "check": "Redeemer trigger none",
+      "passed": true
+    },
+    {
+      "check": "Deferred Redeemer full-cost behavior unchanged none",
+      "passed": true
+    },
+    {
+      "check": "Redeemer setup LSWR",
+      "passed": true
+    },
+    {
+      "check": "Redeemer trigger LSWR",
+      "passed": true
+    },
+    {
+      "check": "Deferred Redeemer full-cost behavior unchanged LSWR",
+      "passed": true
+    },
+    {
+      "check": "Redeemer setup GSWR",
+      "passed": true
+    },
+    {
+      "check": "Redeemer trigger GSWR",
+      "passed": true
+    },
+    {
+      "check": "Deferred Redeemer full-cost behavior unchanged GSWR",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=false enemy_mana=50 manifest",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=false enemy_mana=50 matching Plane creatures follow when wards affordable",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=false enemy_mana=50 bright and other-race creatures unchanged",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=false enemy_mana=50 own source and companion pay once",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=false enemy_mana=50 enemy wards charged once or block entry",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=50 manifest",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=50 matching Plane creatures follow when wards affordable",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=50 bright and other-race creatures unchanged",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=50 own source and companion pay once",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=50 enemy wards charged once or block entry",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=1 manifest",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=1 matching Plane creatures follow when wards affordable",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=1 bright and other-race creatures unchanged",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=1 own source and companion pay once",
+      "passed": true
+    },
+    {
+      "check": "Beacon both armies warded=true enemy_mana=1 enemy wards charged once or block entry",
+      "passed": true
+    },
+    {
+      "check": "Beacon setup manifest",
+      "passed": true
+    },
+    {
+      "check": "Beacon setup PRGD",
+      "passed": true
+    },
+    {
+      "check": "Beacon setup CHCM",
+      "passed": true
+    },
+    {
+      "check": "Beacon setup dissipate",
+      "passed": true
+    },
+    {
+      "check": "Beacon follows both armies through control restoration",
+      "passed": true
+    },
+    {
+      "check": "Copied blessing setup",
+      "passed": true
+    },
+    {
+      "check": "Weave and recast blessing",
+      "passed": true
+    },
+    {
+      "check": "Copied blessing belongs to its new caster",
+      "passed": true
+    },
+    {
+      "check": "Original caster cannot borrow copier's mastery",
+      "passed": true
+    },
+    {
+      "check": "Copied blessing preserves with saved new caster",
+      "passed": true
+    }
+  ],
+  "native_status": "Semantic contract and deterministic seed cases sent to native_model; live tests do not assert completion of native mirrors.",
+  "cross_review": {
+    "method": "Independent read-only review of the current native C implementation and GDScript adapter against the approved contract and existing live fixtures. No production edits or additional runtime tests were performed for this review.",
+    "reviewed_at": "2026-12-02T15:04:10.369349+00:00",
+    "snapshots": {
+      "game/native/el_duel_brain.c": "2454f1d54003122bfeca6695812d7c650836733b0f910b24464db77d85465265",
+      "game/src/duel/combat_brain.gd": "5e2fcd51ea7076b60a71fdb3ec970aa249fa3b4716fec45cb3654cc19f95d0ca",
+      "game/src/duel/state.gd": "d809c5a3275422a9dc9a329f554f80da49cffd5ac66fbf5181c4ee609c5b44ba"
+    },
+    "checks": [
+      {
+        "behavior": "WNBL caster survives packing, including saved copied enchantments. The adapter packs enchantment.owner and the WNBL marker; native decoding preserves caster and maps the marker to brief == 2.",
+        "refs": [
+          "game/src/duel/combat_brain.gd::_worn (1594-1601)",
+          "game/native/el_duel_brain.c::native position decode (9931-9952)"
+        ],
+        "result": "consistent by inspection"
+      },
+      {
+        "behavior": "Artifact Bless expiry uses current holder controller only for the existing due-time condition, and its actual caster for GBLP. Dormancy does not bypass this expiry/preservation branch. Ordinary BLSS remains separate.",
+        "refs": [
+          "game/native/el_duel_brain.c::end_callbacks (3655-3659)"
+        ],
+        "result": "consistent by inspection"
+      },
+      {
+        "behavior": "Weave/Transpose returns the selected enchantment code to the new hand; casting WNBL assigns the new side as caster rather than carrying the original caster.",
+        "refs": [
+          "game/native/el_duel_brain.c::pale ability PA_WEAVE / PA_TRANSPOSE (6747-6757)",
+          "game/native/el_duel_brain.c::cast EFF_BLESS (5027-5031)"
+        ],
+        "result": "consistent by inspection"
+      },
+      {
+        "behavior": "Beacon captures one army-0 then army-1 companion snapshot before receiver callbacks, using army_order within each army. Subsequent control changes do not re-enumerate or duplicate receivers. Dead receivers are skipped; source death stops propagation; already-bright receivers do not pay twice. Each receiver follows its own may_shift and shift_toll checks.",
+        "refs": [
+          "game/native/el_duel_brain.c::ordered_units / EACH_UNIT (781-790)",
+          "game/native/el_duel_brain.c::manifest (2554-2589)",
+          "game/native/el_duel_brain.c::may_shift / shift_toll (2017-2025)",
+          "game/src/duel/state.gd::plane_change (912-914)"
+        ],
+        "result": "consistent by inspection"
+      }
+    ],
+    "review_followups": [
+      {
+        "lead": "A source killed during its Aspect Ward toll must not continue manifestation.",
+        "outcome": "Reported to native_model; current native manifest checks F_DEAD immediately after shift_toll (2559). This matches the live existence check.",
+        "validation": "Guard inspected only; native runtime validation belongs to native_model."
+      },
+      {
+        "lead": "A source which immediately re-dissipates during manifestation settlement must not trigger Beacon.",
+        "outcome": "Reported to native_model; current native Beacon gate requires source flags exclude F_DEAD, F_PLANE and F_GONE (2577), matching live not in_plane after settlement.",
+        "validation": "Native owner subsequently verified the legal public setup OUD1 + WEAK + PRGD, Dissipate, OBLS (no ENBR), then the Devourer fiendish ability: the source re-dissipates and opposing OUD2 remains in the Plane. tools/audit_native_check.gd::_approved_beacon explicitly asserts mode 8 fallback for the existing _plane_sensitive colored-stat-awakening boundary, rather than claiming mode 4 parity. This runtime work was performed by native_model, not this reviewer."
+      }
+    ],
+    "conclusion": "No remaining correctness discrepancy found in the reviewed WNBL and PRGD boundaries. This static review does not certify native runtime results or the rest of the model."
+  }
+}

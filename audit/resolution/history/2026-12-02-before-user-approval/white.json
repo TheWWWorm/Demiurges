@@ -1,0 +1,262 @@
+[
+  {
+    "id": "WHITE-ARTIFACT-RETURNS",
+    "status": "fixed",
+    "change": "EL1 returned artifact effects now resolve through the existing artifact spell handlers. RDKN and the artifact enchantments can be recast from hand. Artifact effects stay excluded from the EL1 spellbook library and normal spell purchases; artifact activation charges are unchanged.",
+    "rationale": "ETEN describes returning the hero's enchantments; the artifact tutorial calls the produced effects creatures, sorceries and enchantments. The existing WNMG/WNHR unsummon-and-recast behavior supplies a consistent creature-return rule. No intrinsic nonreturnability rule was found. The opponent-Cleanse case verifies a route explicitly covered by the EL1 wording, independently of existing own-dispel behavior.",
+    "original_refs": [
+      "inspection/ghidra/artifacts/Etherlords.exe:005e7690,005eb330,005e8720,005eba40,005eaed0,005e9a90,005ea880,005ebdb0,005e7d70",
+      "inspection/ghidra/duel/Etherlords.exe:00666480",
+      "inspection/extracted/etherlords1/app/Etherlords.exe:00654330"
+    ],
+    "implementation_refs": [
+      "game/src/duel/catalog.gd::_rule",
+      "game/src/duel/catalog.gd::available_cards",
+      "game/src/duel/state.gd::phase_allows"
+    ],
+    "tests": [
+      "_artifact_returns: nine artifact enchantments return through ETEN and recast; activation count/charges unchanged",
+      "_artifact_returns: actual RDKN/WNMG/WNHR activation, GRUN return and recast",
+      "_artifact_returns: opponent Cleanse returns DMRD to its caster; the returned copy recasts",
+      "_artifact_returns: normal spellbook exclusion and RDDF defence-only control"
+    ],
+    "integration": "phase_allows is borrowed verbatim from the casting worktree, which owns that function and DUEL-009. Merge it once. No new ETEN probability or caster policy is introduced.",
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/evidence/white-artifacts/artifact-eten-native.jsonl",
+      "audit/evidence/white-artifacts/return-paths-native.jsonl"
+    ]
+  },
+  {
+    "id": "WHITE-WNBL-DISPEL",
+    "status": "fixed",
+    "change": "Scroll of Blessing creates a cost-zero WNBL creature enchantment with its real caster. It is removable and its black modifiers sleep in the Colourless Plane. Existing opposing-holder-controller expiry is retained. Old temporary Bless effects migrate on restore with their effect ID and known caster metadata.",
+    "rationale": "The original creates a Bless enchantment and the descriptions call its recipient enchanted. This supports ordinary dispel/copy and coloured-enchantment dormancy. The separate disputed preservation-owner rule is not changed.",
+    "original_refs": [
+      "inspection/ghidra/artifacts/Etherlords.exe:005e7d70,005e8000,005e8400",
+      "local/patch103/gog_en/Etherlords2.exe:006ab0e0,006ab190,006ab450,006ab5b0,00718aa0"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_bless",
+      "game/src/duel/state.gd::_use_artifact_now",
+      "game/src/duel/state.gd::_apply_spell_effect",
+      "game/src/duel/state.gd::_enchant",
+      "game/src/duel/state.gd::_turn_enchantments",
+      "game/src/duel/state.gd::restore"
+    ],
+    "tests": [
+      "_blessing: caster, zero removal price and legal dispel target; Cleanse returns 6/6 Tick to 2/2 in both editions",
+      "_blessing: OUS1 returns to 0/1 in Plane while WNBL remains attached, then expires on schedule",
+      "_blessing: legacy temporary effect migrates with identity and known caster, including Plane stat refresh"
+    ],
+    "integration": "The price field and WNBL expiry hunks are borrowed from the lifecycle worktree; merge once. The casting worker was notified that the spell body now calls _bless(side,target,rule). Legacy saves that never recorded a caster necessarily infer the creature's original owner; known keeper/until_turn_of metadata is retained.",
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/evidence/white-artifacts/bless-cleanse-native.jsonl",
+      "audit/evidence/white-artifacts/bless-plane-native.jsonl"
+    ]
+  },
+  {
+    "id": "WHITE-CRUEL-ETHER",
+    "status": "fixed",
+    "change": "Cruel Manifestation rejects a Shifter already in the Ether before it can sacrifice another creature.",
+    "rationale": "Manifestation changes a creature from the Plane into the Ether. The source requires the Plane flag, and no description grants a repeatable sacrifice ability to an already manifested Shifter.",
+    "original_refs": [
+      "local/patch103/gog_en/Etherlords2.exe:006fe620",
+      "inspection/results/etherlords2/original-text.txt:Ab314"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_pale_error"
+    ],
+    "tests": [
+      "_cruel: OUS1/OUS2/OUS3 reject bright resting sacrifices and leave the victim alive",
+      "_cruel: the same resting Shifters can manifest from Plane and sacrifice their selected creature"
+    ],
+    "integration": "The native-model worker owns the matching direct-resolver guard.",
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/evidence/white-artifacts/cruel-live-model.json"
+    ]
+  },
+  {
+    "id": "WHITE-OST3-WARD-COST",
+    "status": "deferred",
+    "change": "No change to the Redeemer's ward-inclusive total-paid sizing.",
+    "rationale": "The original callback excludes ordinary casting taxes, but raw English OST3Tt says X is the amount of ether used to cast the sorcery; final mounted Russian says its full ether cost. Those descriptions support the current tax-inclusive size. Copying the original here could introduce an original rules bug into the implementation.",
+    "original_refs": [
+      "local/patch103/gog_en/Etherlords2.exe:0070e4f0,0071dbe0,0071e170",
+      "inspection/results/etherlords2/original-text.txt:OST3Tt"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_spell_traps"
+    ],
+    "tests": [
+      "_deferred_trap: ZAPP creates 1/1 without a ward, 3/3 with LSWR, 2/2 with GSWR"
+    ],
+    "integration": "Casting retains the total-paid argument contract while correcting payment order. Native model must retain the same ward-inclusive semantics.",
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/evidence/white-artifacts/trap-cost-native.jsonl"
+    ],
+    "user_decision": "Should Redeemer count all ether actually spent on the triggering spell, as its text says, or reproduce the original exclusion of ordinary casting taxes?"
+  },
+  {
+    "id": "WHITE-ASPECT-WARD-THORNS",
+    "status": "fixed",
+    "change": "Each Aspect Ward toll goes through ordinary ether payment before its health damage, triggering Mana Thorns and its existing mastery logic.",
+    "rationale": "Aspect Ward explicitly requires paying ether. Mana Thorns applies to ether payment; the original also invokes the normal payment helper once for each ward.",
+    "original_refs": [
+      "local/patch103/gog_en/Etherlords2.exe:00750540,007542b0",
+      "inspection/results/etherlords2/original-text.txt:PRWRTt"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::plane_change"
+    ],
+    "tests": [
+      "_aspect_ward: entering and leaving Plane, one/two wards, with/without Mana Thorns; verifies ether and health"
+    ],
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/evidence/white-artifacts/ward-thorns-native.jsonl"
+    ]
+  },
+  {
+    "id": "WHITE-BEACON-CONTROL",
+    "status": "deferred",
+    "change": "No change to Beacon selecting the holder's army after control settles.",
+    "rationale": "The original uses the pre-change controller's army, but both raw English and mounted descriptions say all creatures of the same race, without a friendly-army qualifier. Neither one-army implementation fully specifies that wording. Changing only controller timing would choose another undocumented interpretation.",
+    "original_refs": [
+      "local/patch103/gog_en/Etherlords2.exe:00750540,006d3c90,00755680",
+      "inspection/results/etherlords2/original-text.txt:PRGDTt"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::plane_change"
+    ],
+    "tests": [
+      "_deferred_beacon: stolen Shifter dissipates and manifests; the current post-control companion is still selected"
+    ],
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/evidence/white-artifacts/beacon-control-native.jsonl"
+    ],
+    "user_decision": "Should Beacon manifest every creature of the race across both armies, or only one army; if one, should it use the controller before or after aspect-triggered control changes?"
+  },
+  {
+    "id": "WHITE-CUTTER-RETURN",
+    "status": "fixed",
+    "change": "Removed the special return-from-control sickness exemption for CTMN, SWMN and RZMN. The normal second-game NSS/Haste exemption remains.",
+    "rationale": "The Cutters have NoUntap and Disenchant, with no NSS flag or haste description. The 1.03 note concerns a creature visually standing while sick, not removal of sickness. The explicit current exception was a misreading of that note.",
+    "original_refs": [
+      "local/patch103/gog_en/Etherlords2.exe:00755b20",
+      "inspection/results/etherlords2/regs__CombatCreatures.json:CTMN,SWMN,RZMN",
+      "inspection/results/etherlords2/original-text.txt:CTMNTt,SWMNTt,RZMNTt"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_settle_control"
+    ],
+    "tests": [
+      "_cutter_return: all three Cutters and Tick cannot attack immediately after control returns, both editions",
+      "_cutter_return: EL2 Haste creature HOPR still attacks immediately"
+    ],
+    "integration": "Native worker owns removal of the packed Cutter exception in combat_brain.gd.",
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/evidence/white-artifacts/control-return-native.jsonl"
+    ]
+  },
+  {
+    "id": "WHITE-PALE-WARP-ORDER",
+    "status": "fixed",
+    "change": "Pale Warp selects the smallest full current toughness, retaining the object-ID tie break, rather than subtracting accumulated damage.",
+    "rationale": "The raw English description explicitly says least toughness, matching the original final comparison. Retained Bloodlessness damage must not redefine toughness.",
+    "original_refs": [
+      "local/patch103/gog_en/Etherlords2.exe:00721380; comparison00721d88",
+      "inspection/results/etherlords2/original-text.txt:PLWPTt"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_pale_warp"
+    ],
+    "tests": [
+      "_pale_warp: healthy 2-toughness Shifter is selected ahead of a 4-toughness Devourer retaining 3 damage under RIOT"
+    ],
+    "integration": "Native worker owns the matching selection comparison.",
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/evidence/white-artifacts/pale-warp-native.jsonl"
+    ]
+  },
+  {
+    "id": "BLUE-004",
+    "status": "fixed",
+    "change": "Moving control removes and reinserts the creature in traversal order, appending it to the receiving army. Saves carry an explicit creature_order array, validated and restored independently of sorted JSON dictionary keys.",
+    "rationale": "The original movement operation appends to the destination army. This has a demonstrated rules consequence when creatures compete for one ether of regeneration; no conflicting description establishes preservation of the old army slot.",
+    "original_refs": [
+      "local/patch103/gog_en/Etherlords2.exe:006d3c10,00755b20,00735d90",
+      "audit/blue-findings.md:BLUE-004"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_move_army",
+      "game/src/duel/state.gd::_snapshot",
+      "game/src/duel/match_save.gd::decode"
+    ],
+    "tests": [
+      "_army_order: control and return append the earlier Rat behind its ally in both editions",
+      "_army_order: order survives sorted JSON save/load",
+      "_army_order: Fire Wave with one ether regenerates the first unbuffed Rat and kills the later returned buffed Rat"
+    ],
+    "integration": "Native worker was informed that new packing now sees dictionary movement order; in-search native movement is owned there. The MatchSave change is an isolated order-validation block, separate from combat death-marker edits.",
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/evidence/blue/results.json"
+    ],
+    "integration_followup": {
+      "problem": "The merged boundary review found a pre-existing stale target read after a control callback killed the target by removing its former army aura.",
+      "scenario": "Both editions: enemy Hellfire Wall (WLIF) has 10 damage and 11 toughness from allied Stone Wall (SLWL). Public Change of Command cast steals WLIF; losing SLWL reduces toughness to 10 and kills it. The terminal _enchant check then indexed the erased creature and raised a script error.",
+      "change": "Guard the final _enchant lethal check with creatures.has(target). Preserve the completed death and ordinary post-cast callbacks; do not resurrect or otherwise modify the removed target.",
+      "source": "Final 1.03 CHCM 006d4410 returns success after enchantment attachment; control callbacks 006d3c10 and 006d3c90 already exclude creatures whose dead flag +0x30 is set. This guard translates retained native-object lifetime into the remake dictionary lifetime.",
+      "implementation_refs": [
+        "game/src/duel/state.gd::_enchant",
+        "tools/audit_white_check.gd::_control_aura_death"
+      ],
+      "validation": "Integrated tools/audit_white_check.gd: 162 checks, 0 failures, no script errors. Public-cast regressions cover both editions and verify original-owner grave and surviving army. tools/patch_103_check.gd: 0 failures after replacing obsolete Razor-man haste assertion with owner=1, sick=true, resting=false. git diff --check passed.",
+      "evidence": [
+        "audit/resolution/evidence/white-integration-checks.json"
+      ],
+      "scope": "Only the terminal presence guard was added. GIFT payment target-loss was handed to the casting worker for source review and is not changed here."
+    }
+  },
+  {
+    "id": "DUEL-005",
+    "status": "deferred",
+    "change": "No GBLP preservation roll added to Scroll of Blessing; existing unconditional expiry is retained while its independent enchantment representation is corrected.",
+    "rationale": "The original rolls the hero whose turn ends, which can be the opponent of the artifact caster. Raw ScTtGBLP instead says each Bless spell cast by the hero may persist. The missing roll is observable, but copying its original hero selection would conflict with the stated caster ownership. Parent and independent reviewer agreed to leave this rule unchanged pending a user decision.",
+    "original_refs": [
+      "inspection/ghidra/artifacts/Etherlords.exe:005e8400",
+      "local/patch103/gog_en/Etherlords2.exe:006ab5b0",
+      "inspection/results/etherlords2/original-text.txt:ScTtGBLP"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_turn_enchantments"
+    ],
+    "tests": [
+      "_blessing: level20 GBLP and seed212 do not change the existing Scroll expiry outcome in either edition",
+      "_blessing: dormant Scroll enchantment still expires on its normal turn"
+    ],
+    "integration": "Lifecycle worker owns the unconditional WNBL expiry branch. No new ending-hero or caster-based mastery ownership rule was introduced.",
+    "validation": "Godot 4.7.2 headless import passed. tools/audit_white_check.gd: 158 checks, 0 failures in the isolated white worktree with both installed editions. git diff --check passed.",
+    "evidence": [
+      "audit/resolution/evidence/white-checks.json",
+      "audit/README.md:DUEL-005"
+    ],
+    "user_decision": "Should Scroll of Blessing use the artifact caster's GBLP mastery as the description implies, the ending hero's mastery as the original does, or remain outside that mastery?"
+  }
+]

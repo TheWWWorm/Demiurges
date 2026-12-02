@@ -1,0 +1,134 @@
+[
+  {
+    "artifact_used": true,
+    "card": "ETAM",
+    "case": "ETEN artifact return",
+    "error": "",
+    "hand": [],
+    "purified": true,
+    "rule": {}
+  },
+  {
+    "artifact_used": true,
+    "card": "DMRD",
+    "case": "ETEN artifact return",
+    "error": "",
+    "hand": [],
+    "purified": true,
+    "rule": {}
+  },
+  {
+    "artifact_used": true,
+    "card": "WRBN",
+    "case": "ETEN artifact return",
+    "error": "",
+    "hand": [],
+    "purified": true,
+    "rule": {}
+  },
+  {
+    "artifact_used": true,
+    "card": "LNRD",
+    "case": "ETEN artifact return",
+    "error": "",
+    "hand": [],
+    "purified": true,
+    "rule": {}
+  },
+  {
+    "artifact_used": true,
+    "card": "RDIS",
+    "case": "ETEN artifact return",
+    "error": "",
+    "hand": [],
+    "purified": true,
+    "rule": {}
+  },
+  {
+    "artifact_used": true,
+    "card": "WNPZ",
+    "case": "ETEN artifact return",
+    "error": "",
+    "hand": [],
+    "purified": true,
+    "rule": {}
+  },
+  {
+    "artifact_used": true,
+    "card": "RDCM",
+    "case": "ETEN artifact return",
+    "error": "",
+    "hand": [],
+    "purified": true,
+    "rule": {}
+  },
+  {
+    "artifact_used": true,
+    "card": "RDDF",
+    "case": "ETEN artifact return",
+    "error": "",
+    "hand": [],
+    "purified": true,
+    "rule": {}
+  },
+  {
+    "card": "WNMG",
+    "case": "artifact creature unsummon-recast",
+    "error": "",
+    "hand_before_recast": [
+      "WNMG"
+    ],
+    "recast": true,
+    "unsummoned": true
+  },
+  {
+    "card": "WNHR",
+    "case": "artifact creature unsummon-recast",
+    "error": "",
+    "hand_before_recast": [
+      "WNHR"
+    ],
+    "recast": true,
+    "unsummoned": true
+  },
+  {
+    "card": "RDKN",
+    "case": "artifact creature unsummon-recast",
+    "error": "Spell is not available yet: RDKN",
+    "hand_before_recast": [
+      "RDKN"
+    ],
+    "recast": false,
+    "unsummoned": true
+  },
+  {
+    "after": [
+      6,
+      6
+    ],
+    "before": [
+      6,
+      6
+    ],
+    "case": "WNBL mass dispel",
+    "cleanse": true,
+    "edition": "el1",
+    "error": "",
+    "used": true
+  },
+  {
+    "after": [
+      6,
+      6
+    ],
+    "before": [
+      6,
+      6
+    ],
+    "case": "WNBL mass dispel",
+    "cleanse": true,
+    "edition": "el2",
+    "error": "",
+    "used": true
+  }
+]

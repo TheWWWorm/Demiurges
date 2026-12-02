@@ -6,6 +6,8 @@ extends CanvasLayer
 ## battle panel: by itself until an arrow key takes control, starting over
 ## in auto mode after ten idle seconds, with the opening camera pan and the
 ## blinking GAME OVER.
+## The selected game's combat music crossfades between lands, with original
+## creature and mana sounds at the saved music/effects volumes.
 ##
 ## Input: everything goes to it while it is open, nothing reaches the menu.
 ## Arrow keys steer; Esc closes. On a touch screen a swipe steers (left,
@@ -13,7 +15,7 @@ extends CanvasLayer
 ## screen changes lane and one in the middle jumps (upper half) or ducks
 ## (lower half), and an X at the top left closes it (`show_close`, on when
 ## the device has a touch screen). Closing frees it and emits `closed`; the
-## menu underneath was never touched.
+## menu underneath keeps its screen and resumes its music.
 
 signal closed
 
@@ -27,6 +29,7 @@ const CLOSE_MARGIN := 14.0
 const SCORE_INK := Color("f3deaa")
 
 var runner: ELLaneRunner
+var audio: ELLaneRunnerAudio
 var picture: Control
 var show_close := DisplayServer.is_touchscreen_available()
 var _font: SystemFont
@@ -53,8 +56,12 @@ func _init() -> void:
 
 ## Builds the run from `profile`'s art (either game has all it needs) and
 ## starts it, in auto mode unless an arrow key is held.
-func open(profile: ELProfile) -> void:
+func open(profile: ELProfile, volumes: Dictionary = {}) -> void:
 	runner.build(profile)
+	if profile != null:
+		audio = ELLaneRunnerAudio.new()
+		add_child(audio)
+		audio.build(profile, runner, volumes)
 	var held := false
 	for key: int in ELLaneRunner.ARROWS: held = held or Input.is_physical_key_pressed(key)
 	runner.set_active(true, held)
@@ -63,6 +70,7 @@ func close() -> void:
 	if _closed: return
 	_closed = true
 	runner.set_active(false)
+	if audio != null: audio.stop()
 	closed.emit()
 	queue_free()
 

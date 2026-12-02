@@ -1,0 +1,292 @@
+{
+  "scope": "Probe shared hero-damage interactions on the original inspection binaries.\n\nEL2 here is the historical 1.01 binary. Final 1.03 is checked separately in the\nsource references in shared-findings.md; in particular its ETCH multiplier is 2.\nOnly --output is written, and no original assets or instructions are included.\n",
+  "observations": [
+    {
+      "finding": "DUEL-011",
+      "edition": "el1",
+      "reference_version": "EL1 inspection",
+      "mastery": "ATMF",
+      "enchantment": "REDR",
+      "health": [
+        20,
+        20
+      ],
+      "tick": {
+        "id": 2,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 1,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [
+        [
+          2,
+          "REDR"
+        ]
+      ],
+      "rng": 212
+    },
+    {
+      "finding": "DUEL-011",
+      "edition": "el1",
+      "reference_version": "EL1 inspection",
+      "mastery": "ATMF",
+      "enchantment": "ETCH",
+      "health": [
+        20,
+        19
+      ],
+      "tick": {
+        "id": 2,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 0,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [
+        [
+          0,
+          "ETCH"
+        ]
+      ],
+      "rng": 3774063576
+    },
+    {
+      "finding": "DUEL-011",
+      "edition": "el1",
+      "reference_version": "EL1 inspection",
+      "mastery": "ATMF",
+      "enchantment": "FDBK",
+      "health": [
+        20,
+        19
+      ],
+      "tick": {
+        "id": 2,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 0,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [
+        [
+          0,
+          "FDBK"
+        ]
+      ],
+      "rng": 212
+    },
+    {
+      "finding": "DUEL-012",
+      "edition": "el1",
+      "reference_version": "EL1 inspection",
+      "mastery": "WRBD",
+      "enchantment": "none",
+      "health": [
+        19,
+        19
+      ],
+      "tick": {
+        "id": 3,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 1,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [],
+      "rng": 3774063576
+    },
+    {
+      "finding": "DUEL-012",
+      "edition": "el1",
+      "reference_version": "EL1 inspection",
+      "mastery": "WRBD",
+      "enchantment": "PALN",
+      "health": [
+        19,
+        19
+      ],
+      "tick": {
+        "id": 3,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 1,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [
+        [
+          3,
+          "PALN"
+        ]
+      ],
+      "rng": 3774063576
+    },
+    {
+      "finding": "DUEL-011",
+      "edition": "el2",
+      "reference_version": "EL2 1.01",
+      "mastery": "ATMF",
+      "enchantment": "REDR",
+      "health": [
+        20,
+        20
+      ],
+      "tick": {
+        "id": 2,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 1,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [
+        [
+          2,
+          "REDR"
+        ]
+      ],
+      "rng": 212
+    },
+    {
+      "finding": "DUEL-011",
+      "edition": "el2",
+      "reference_version": "EL2 1.01",
+      "mastery": "ATMF",
+      "enchantment": "ETCH",
+      "health": [
+        20,
+        19
+      ],
+      "tick": {
+        "id": 2,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 0,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [
+        [
+          0,
+          "ETCH"
+        ]
+      ],
+      "rng": 3774063576
+    },
+    {
+      "finding": "DUEL-012",
+      "edition": "el2",
+      "reference_version": "EL2 1.01",
+      "mastery": "WRBD",
+      "enchantment": "none",
+      "health": [
+        19,
+        19
+      ],
+      "tick": {
+        "id": 3,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 1,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [],
+      "rng": 3774063576
+    },
+    {
+      "finding": "DUEL-012",
+      "edition": "el2",
+      "reference_version": "EL2 1.01",
+      "mastery": "WRBD",
+      "enchantment": "ENBR",
+      "health": [
+        19,
+        19
+      ],
+      "tick": {
+        "id": 3,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 1,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [
+        [
+          1,
+          "ENBR"
+        ]
+      ],
+      "rng": 3774063576
+    },
+    {
+      "finding": "DUEL-012",
+      "edition": "el2",
+      "reference_version": "EL2 1.01",
+      "mastery": "WRBD",
+      "enchantment": "LFGR",
+      "health": [
+        19,
+        19
+      ],
+      "tick": {
+        "id": 3,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 1,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [
+        [
+          1,
+          "LFGR"
+        ]
+      ],
+      "rng": 3774063576
+    },
+    {
+      "finding": "DUEL-012",
+      "edition": "el2",
+      "reference_version": "EL2 1.01",
+      "mastery": "WRBD",
+      "enchantment": "PALN",
+      "health": [
+        19,
+        19
+      ],
+      "tick": {
+        "id": 3,
+        "card": "TIWR",
+        "power": 2,
+        "toughness": 2,
+        "damage": 1,
+        "tapped": 0,
+        "sick": 0
+      },
+      "enchantments": [
+        [
+          3,
+          "PALN"
+        ]
+      ],
+      "rng": 3774063576
+    }
+  ]
+}

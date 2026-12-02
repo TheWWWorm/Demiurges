@@ -1,0 +1,136 @@
+{
+  "scope": "Original command checks for DUEL-015 through DUEL-019.\n\nEL2 execution is inspection 1.01; final 1.03 is separately source-verified in\nshared-findings.md. No original assets or executable instructions are included.\nOnly --output is written. Requires the supplied inspection harnesses and pefile/\nunicorn. Run with python -B.\n",
+  "observations": [
+    {
+      "finding": "DUEL-015",
+      "edition": "el1",
+      "phase": "plain",
+      "accepted": true,
+      "hand": [
+        "STRT"
+      ],
+      "rng": 5837627
+    },
+    {
+      "finding": "DUEL-015",
+      "edition": "el1",
+      "phase": "defence",
+      "accepted": true,
+      "hand": [],
+      "rng": 212
+    },
+    {
+      "finding": "DUEL-015",
+      "edition": "el2",
+      "phase": "plain",
+      "accepted": true,
+      "hand": [
+        "STRT"
+      ],
+      "rng": 5837627
+    },
+    {
+      "finding": "DUEL-015",
+      "edition": "el2",
+      "phase": "defence",
+      "accepted": true,
+      "hand": [],
+      "rng": 212
+    },
+    {
+      "finding": "DUEL-017",
+      "case": "regeneration after automatic Plane return",
+      "reference": "EL2 1.01",
+      "accepted": true,
+      "before": [
+        20,
+        20
+      ],
+      "after": [
+        20,
+        20
+      ]
+    },
+    {
+      "case": "mapped script command RTTI",
+      "tables": {
+        "plain": "0x73906c",
+        "presented": "0x739094"
+      }
+    },
+    {
+      "finding": "DUEL-016",
+      "case": "presented funding",
+      "reference": "EL2 1.01",
+      "ward": "none",
+      "accepted": true,
+      "mana": 5,
+      "health": [
+        20,
+        19
+      ]
+    },
+    {
+      "finding": "DUEL-016",
+      "case": "presented funding",
+      "reference": "EL2 1.01",
+      "ward": "LSWR",
+      "accepted": true,
+      "mana": 3,
+      "health": [
+        20,
+        19
+      ]
+    },
+    {
+      "finding": "DUEL-016",
+      "case": "presented funding",
+      "reference": "EL2 1.01",
+      "ward": "STSI",
+      "accepted": true,
+      "mana": 4,
+      "health": [
+        20,
+        19
+      ]
+    },
+    {
+      "finding": "DUEL-018",
+      "case": "plain script specialization",
+      "reference": "EL2 1.01",
+      "flagged": false,
+      "accepted": true,
+      "hand": [
+        "STRT"
+      ],
+      "rng": 5837627
+    },
+    {
+      "finding": "DUEL-018",
+      "case": "plain script specialization",
+      "reference": "EL2 1.01",
+      "flagged": true,
+      "accepted": true,
+      "hand": [
+        "STRT"
+      ],
+      "rng": 5837627
+    },
+    {
+      "finding": "DUEL-019",
+      "case": "plain script target",
+      "reference": "EL2 1.01",
+      "creature": "BRMC",
+      "accepted": true,
+      "enchantments": 1
+    },
+    {
+      "finding": "DUEL-019",
+      "case": "plain script target",
+      "reference": "EL2 1.01",
+      "creature": "BRMZ",
+      "accepted": true,
+      "enchantments": 1
+    }
+  ]
+}

@@ -1,0 +1,545 @@
+{
+  "owner": "lifecycle",
+  "worktree": "build/audit-fixes/worktrees/lifecycle",
+  "issues": [
+    {
+      "id": "DUEL-001",
+      "status": "retained",
+      "scope": "Both editions",
+      "change": "Unsummon returns the creature card only; Quick Fix returns only under its destruction trigger.",
+      "original_evidence": [
+        "audit/README.md#duel-001",
+        "EL1 0x005ef250; EL2 final 0x006b2a80",
+        "build/audit-fixes/descriptions.json; raw QKFX destruction wording"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:quick_fix (both editions, UNSM returns only the creature)",
+        "tools/audit_lifecycle_check.gd:quick_fix",
+        "tools/audit_native_lifecycle_check.gd:_quick",
+        "tools/audit_approved_retained_check.gd:_quick_death_return"
+      ],
+      "pre_approval_status": "deferred",
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "DUEL-001",
+        "selected_rule": "Unsummon returns the creature card only; Quick Fix returns only under its destruction trigger.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Fresh combined validation is owned by root; these are owner-level checks."
+      },
+      "historical_semantic_reason": "The description conditions the returned Quick Fix on destruction. Unsummon is not destruction; source parity conflicts with the described rule.",
+      "rationale": "User-approved resolution: Unsummon returns the creature card only; Quick Fix returns only under its destruction trigger. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history.",
+      "approved_verification_cases": [
+        {
+          "edition": "el1",
+          "case": "QKFX UNSM"
+        },
+        {
+          "edition": "el1",
+          "case": "QKFX CLNP"
+        },
+        {
+          "edition": "el1",
+          "case": "approved QKFX destruction return"
+        },
+        {
+          "edition": "el2",
+          "case": "QKFX UNSM"
+        },
+        {
+          "edition": "el2",
+          "case": "QKFX CLNP"
+        },
+        {
+          "edition": "el2",
+          "case": "approved QKFX destruction return"
+        }
+      ],
+      "validation": "Approved retained controls passed: 484 assertions across 50 compiled replay cases, plus the 562-check native casting suite for Redeemer controls. Exact scope and runtime hashes are recorded in approved-retained.json.",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "historical_semantic_rationale": "User-approved resolution: Unsummon returns the creature card only; Quick Fix returns only under its destruction trigger. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history."
+    },
+    {
+      "id": "DUEL-006",
+      "status": "fixed",
+      "scope": "EL1 mastery effects of ETTD",
+      "change": "Use mastery-aware dispel after the sacrifice; keep Sentinel prevention and return Eternal Enchantment before detach.",
+      "original_evidence": [
+        "audit/README.md (DUEL006)",
+        "inspection/results/spell-batch-b/f_sorc.txt:586, Ether Trade 0x00624c30 -> 0x00666480",
+        "EL1 removal 0x00666480"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:eternal (ETTD ETEN and MSEN public casts)"
+      ],
+      "integration": "Casting owner routes ETTD to _dispel; lifecycle owns _dispel and _eternal_return."
+    },
+    {
+      "id": "DUEL-008",
+      "status": "fixed",
+      "scope": "EL2 final 1.03 Quick Fix removal",
+      "change": "Directly kill a bearer when Quick Fix is removed, bypassing Lifeguard and damage-based escape paths.",
+      "original_evidence": [
+        "audit/README.md (DUEL008)",
+        "Final 0x006b2a20 -> 0x007513e0",
+        "QKFX description sends bearer to grave when enchantment is removed"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:quick_fix (LFGR then CLNP)"
+      ]
+    },
+    {
+      "id": "RED-DEATH-ORDER",
+      "status": "fixed",
+      "scope": "EL2 final 1.03",
+      "change": "Register creature listeners in the same serial sequence as enchantments and dispatch leave effects in that order.",
+      "original_evidence": [
+        "audit/red-findings.md (RED-DEATH-ORDER)",
+        "Final 0x007352d0/0x00735fb0, 0x007513e0, 0x006ed030, 0x006fc640"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:death_order (BATT/BASO/WEAK, both creation orders)",
+        "audit_lifecycle_check.gd:listener_save"
+      ]
+    },
+    {
+      "id": "LIFECYCLE-WKHR-ORDER",
+      "status": "fixed",
+      "scope": "Both editions",
+      "change": "Run Walking Horror final wave after all leave callbacks, including Water Link resurrection.",
+      "original_evidence": [
+        "audit/red-lifecycle-notes.md",
+        "EL1 0x006673a0; final 0x007513e0"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:horrors (returned Horror retains three damage)"
+      ]
+    },
+    {
+      "id": "LIFECYCLE-WKHR-UNSUMMON",
+      "status": "fixed",
+      "scope": "Both editions",
+      "change": "Run Walking Horror leave wave on unsummon as well as death/exile.",
+      "original_evidence": [
+        "audit/red-lifecycle-notes.md",
+        "Final UNSM 0x006cc9c0 -> 0x007513e0",
+        "WKHR description explicitly says entering/leaving play"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:horrors (UNSM and GRUN kill damaged enemy GBAT)"
+      ]
+    },
+    {
+      "id": "LIFECYCLE-AURA-REVIVAL",
+      "status": "fixed",
+      "scope": "Both editions; TIQN and BEQN",
+      "change": "Delay the Queen equality/no-check detach cases until leave callbacks finish, allowing the linked Queen to restore its aura. Retain immediate death for TIWK and GRFG controls.",
+      "original_evidence": [
+        "audit/red-lifecycle-notes.md",
+        "TIQN EL1 0x00616990 / final 0x006dadd0; BEQN EL1 0x006146c0 / final 0x006d8990"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:queens (14 linked/unlinked cases across both editions)"
+      ]
+    },
+    {
+      "id": "BLUE-006",
+      "status": "fixed",
+      "scope": "EL2 corrected; EL1 unchanged",
+      "change": "EL1 Water Link keeps the visible pre-death stat pair, independent of listener order; the accepted EL2 base-stat correction remains fixed.",
+      "original_evidence": [
+        "audit/blue-findings.md (BLUE-006)",
+        "Final WTLK 0x006d1900, base vector at creature+0x48",
+        "Reviewer native reverse-order probes: SHSK->WTLK heals2, WTLK->SHSK heals6 in EL1"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:water_link (STAT/SHSK/ENWO/DRGS with/without UWLS, both editions; EL1 reversed-order control)",
+        "tools/audit_lifecycle_check.gd:water_link",
+        "tools/audit_native_lifecycle_check.gd:_water"
+      ],
+      "fixed_components": [
+        "EL2 mastery power excludes personal/army/global modifiers, as base-heal rule requires."
+      ],
+      "pre_approval_status": "partial",
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "BLUE-006",
+        "selected_rule": "EL1 Water Link keeps the visible pre-death stat pair, independent of listener order; the accepted EL2 base-stat correction remains fixed.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Fresh combined validation is owned by root; these are owner-level checks."
+      },
+      "rationale": "User-approved resolution: EL1 Water Link keeps the visible pre-death stat pair, independent of listener order; the accepted EL2 base-stat correction remains fixed. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history.",
+      "retained_components": [
+        "EL1 original healing depends on which enchantments were registered before Water Link; copying that creation-order quirk conflicts with toughness at death wording. Preserve pre-death current stats."
+      ],
+      "approved_verification_cases": [
+        {
+          "edition": "el1",
+          "case": "WTLK STAT mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK STAT mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK SHSK mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK SHSK mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK ENWO mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK ENWO mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK DRGS mastery=false"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK DRGS mastery=true"
+        },
+        {
+          "edition": "el1",
+          "case": "WTLK deferred EL1 reversed registration"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK STAT mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK STAT mastery=true"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK SHSK mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK SHSK mastery=true"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK ENWO mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK ENWO mastery=true"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK DRGS mastery=false"
+        },
+        {
+          "edition": "el2",
+          "case": "WTLK DRGS mastery=true"
+        }
+      ],
+      "validation": "Approved retained controls passed: 484 assertions across 50 compiled replay cases, plus the 562-check native casting suite for Redeemer controls. Exact scope and runtime hashes are recorded in approved-retained.json.",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "historical_semantic_rationale": "User-approved resolution: EL1 Water Link keeps the visible pre-death stat pair, independent of listener order; the accepted EL2 base-stat correction remains fixed. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history."
+    },
+    {
+      "id": "BLUE-007",
+      "status": "fixed",
+      "scope": "Both editions; CLSN and DECN",
+      "change": "Dispel a creation-ordered snapshot and settle retained lethal damage only after the batch. Explicit ALST/QKFX removal consequences still run immediately.",
+      "original_evidence": [
+        "audit/blue-findings.md (BLUE-007)",
+        "Final DECN 0x006cd0c0, CLSN 0x006e89c0, removal 0x0074fd20/0x0074fc70"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:mass_dispel (both spells, both cast orders, both editions)"
+      ],
+      "integration": "Casting owner routes cleanse effect to _dispel_all."
+    },
+    {
+      "id": "BLUE-008",
+      "status": "fixed",
+      "scope": "EL1",
+      "change": "Return eligible enchantments through Eternal Enchantment before their death-removal detach. Explicit dispel also returns before detach; expiry and unsummon remain ineligible.",
+      "original_evidence": [
+        "audit/blue-findings.md (BLUE-008)",
+        "EL1 0x00666260, branch 0x0066628d–0x00666337; explicit dispel 0x00666480",
+        "Original ETEN description includes enchanted creature entering grave"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:eternal (one/two death returns, UNSM, ordinary dispel, MSEN, return-before-lethal-detach, expiry RNG/control)"
+      ]
+    },
+    {
+      "id": "BLUE-009",
+      "status": "retained",
+      "scope": "EL2 PRFY/CLNP Pale toughness loss",
+      "change": "Purify and Lesser Disenchant use normal Pale dissipation after lethal buff removal.",
+      "original_evidence": [
+        "audit/blue-findings.md (BLUE-009)",
+        "Final CLNP 0x006cd530 / PRFY 0x006b61c0 direct death differ from FLIC/WHAS/CLSN/DECN",
+        "General Pale dissipation rules"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:pale_dispel_control (SHSK/COMT4/CLNP dissipates the fox)",
+        "tools/audit_lifecycle_check.gd:pale_dispel_control",
+        "tools/audit_native_lifecycle_check.gd:_deferred_controls"
+      ],
+      "pre_approval_status": "deferred",
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "BLUE-009",
+        "selected_rule": "Purify and Lesser Disenchant use normal Pale dissipation after lethal buff removal.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Fresh combined validation is owned by root; these are owner-level checks."
+      },
+      "historical_semantic_reason": "The selective-spell direct-death exception conflicts with general Pale dissipation and matching other dispel routes; source inconsistency is not copied.",
+      "rationale": "User-approved resolution: Purify and Lesser Disenchant use normal Pale dissipation after lethal buff removal. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history.",
+      "approved_verification_cases": [
+        {
+          "edition": "el2",
+          "case": "Pale deferred CLNP"
+        },
+        {
+          "edition": "el2",
+          "case": "Pale deferred PRFY"
+        }
+      ],
+      "validation": "Approved retained controls passed: 484 assertions across 50 compiled replay cases, plus the 562-check native casting suite for Redeemer controls. Exact scope and runtime hashes are recorded in approved-retained.json.",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "historical_semantic_rationale": "User-approved resolution: Purify and Lesser Disenchant use normal Pale dissipation after lethal buff removal. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history."
+    },
+    {
+      "id": "GREEN-MOBE-AURA",
+      "status": "fixed",
+      "scope": "Both editions; future Bee arrivals corrected",
+      "change": "Mother Bee uses her current controller at death; existing recipients retain the grant through control changes, and a frenzy created during end-phase dispatch survives that dispatch. The accepted future-arrival support remains fixed.",
+      "original_evidence": [
+        "audit/green-findings.md (GREEN-MOBE-AURA)",
+        "EL1 death/arrival/expiry 0x00615710/0x006157c0/0x00615ad0; final 0x006d9a60/0x006d9b10/0x006d9e30",
+        "Raw English MOBETt: until after controller next attack phase"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:mother_bee (future arrivals, enemy/non-Bee controls, later control transfer, save/restore, expiry, SFGS same-turn death)",
+        "tools/audit_lifecycle_check.gd:mother_bee",
+        "tools/audit_native_lifecycle_check.gd:_mother",
+        "tools/audit_approved_retained_check.gd:_mother_control_lifecycle"
+      ],
+      "fixed_components": [
+        "Future Bee arrivals receive the still-active frenzy."
+      ],
+      "compatibility": "Associated existing Bees retain their granted frenzy through later control changes, matching the prior individual effects. Legacy per-creature frenzy effects still load and expire.",
+      "pre_approval_status": "partial",
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "GREEN-MOBE-AURA",
+        "selected_rule": "Mother Bee uses her current controller at death; existing recipients retain the grant through control changes, and a frenzy created during end-phase dispatch survives that dispatch. The accepted future-arrival support remains fixed.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Fresh combined validation is owned by root; these are owner-level checks."
+      },
+      "rationale": "User-approved resolution: Mother Bee uses her current controller at death; existing recipients retain the grant through control changes, and a frenzy created during end-phase dispatch survives that dispatch. The accepted future-arrival support remains fixed. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history.",
+      "retained_components": [
+        "Retain current Mother controller at death; original former-owner behavior conflicts with ownership wording.",
+        "Retain no-immediate-expiry when frenzy is created during the end dispatch; original immediate removal can expire it before the Bees next attack phase."
+      ],
+      "approved_verification_cases": [
+        {
+          "edition": "el1",
+          "case": "Mother future Bee packed=false"
+        },
+        {
+          "edition": "el1",
+          "case": "Mother future Bee packed=true"
+        },
+        {
+          "edition": "el1",
+          "case": "Mother same-end deferred expiry"
+        },
+        {
+          "edition": "el1",
+          "case": "approved Mother control and next-phase lifecycle"
+        },
+        {
+          "edition": "el2",
+          "case": "Mother future Bee packed=false"
+        },
+        {
+          "edition": "el2",
+          "case": "Mother future Bee packed=true"
+        },
+        {
+          "edition": "el2",
+          "case": "Mother same-end deferred expiry"
+        },
+        {
+          "edition": "el2",
+          "case": "approved Mother control and next-phase lifecycle"
+        }
+      ],
+      "validation": "Approved retained controls passed: 484 assertions across 50 compiled replay cases, plus the 562-check native casting suite for Redeemer controls. Exact scope and runtime hashes are recorded in approved-retained.json.",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "historical_semantic_rationale": "User-approved resolution: Mother Bee uses her current controller at death; existing recipients retain the grant through control changes, and a frenzy created during end-phase dispatch survives that dispatch. The accepted future-arrival support remains fixed. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history."
+    },
+    {
+      "id": "GREEN-FTDS-CONTROL",
+      "status": "retained",
+      "scope": "EL1",
+      "change": "EL1 Fatal Disease follows the current enemy controller relationship after control changes.",
+      "original_evidence": [
+        "audit/green-findings.md (GREEN-FTDS-CONTROL)",
+        "EL1 attach/detach 0x00622790/0x00622930",
+        "FTDS wording affects enemy creatures"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:fatal_disease_control (enemy TNSA stolen back to caster is no longer blocked)",
+        "tools/audit_lifecycle_check.gd:fatal_disease_control",
+        "tools/audit_native_lifecycle_check.gd:_deferred_controls",
+        "tools/audit_approved_retained_check.gd:_disease_control_roundtrip"
+      ],
+      "pre_approval_status": "deferred",
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "GREEN-FTDS-CONTROL",
+        "selected_rule": "EL1 Fatal Disease follows the current enemy controller relationship after control changes.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Fresh combined validation is owned by root; these are owner-level checks."
+      },
+      "historical_semantic_reason": "Frozen native membership can continue blocking friendly creatures and allow enemy ones; this conflicts with the stated enemy scope.",
+      "rationale": "User-approved resolution: EL1 Fatal Disease follows the current enemy controller relationship after control changes. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history.",
+      "approved_verification_cases": [
+        {
+          "edition": "el1",
+          "case": "FTDS deferred control membership"
+        },
+        {
+          "edition": "el1",
+          "case": "approved FTDS control restoration"
+        }
+      ],
+      "validation": "Approved retained controls passed: 484 assertions across 50 compiled replay cases, plus the 562-check native casting suite for Redeemer controls. Exact scope and runtime hashes are recorded in approved-retained.json.",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "historical_semantic_rationale": "User-approved resolution: EL1 Fatal Disease follows the current enemy controller relationship after control changes. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history."
+    },
+    {
+      "id": "BLACK-PARASITE-ORDER",
+      "status": "fixed",
+      "scope": "Both editions; directly reproduced EL2",
+      "change": "Place parasite drains in the same creation-ordered turn-end listener sequence as enchantments.",
+      "original_evidence": [
+        "audit/black-findings.md (BLACK-PARASITE-ORDER)",
+        "Final dispatcher 0x00724700, Iron Mechozaurus creator 0x006c0500 and callback 0x006c05b0"
+      ],
+      "tests": [
+        "audit_lifecycle_check.gd:parasites (ENVM/LFGR with parasite created before/after; expected health18/16)",
+        "audit_lifecycle_check.gd:listener_save"
+      ]
+    }
+  ],
+  "coordination": [
+    {
+      "id": "DUEL-005",
+      "owner": "hero_artifacts",
+      "status": "fixed",
+      "note": "User approved caster-owned GBLP preservation for WNBL; live implementation and controls are recorded in approved-white.json. This supersedes the earlier held choice.",
+      "evidence": "audit/resolution/evidence/approved-white.json"
+    },
+    {
+      "id": "WHITE-WNBL",
+      "owner": "hero_artifacts",
+      "status": "fixed",
+      "contribution": "Store rule.price in _enchant; WNBL expiry opposes current holder controller and still occurs while dormant in Plane. Artifact call and legacy migration owned by White. Tested enchant/dormancy/expiry; White tests public artifact call."
+    },
+    {
+      "id": "BLACK-FATALISM",
+      "owner": "combat_rules",
+      "status": "fixed",
+      "contribution": "_first_turn_end calls combat owner _fatalism helper; damage-kind/helper tests owned by combat worker."
+    }
+  ],
+  "implementation_files": [
+    "game/src/duel/state.gd",
+    "game/src/duel/match_save.gd",
+    "tools/audit_lifecycle_check.gd"
+  ],
+  "validation": [
+    {
+      "command": "Godot_v4.7.2-stable_win64_console.exe --headless --path game --script ../tools/audit_lifecycle_check.gd",
+      "result": "290 checks, 0 failures, no script errors",
+      "environment": "isolated lifecycle worktree; includes borrowed casting call sites and combat _fatalism definition"
+    },
+    {
+      "command": "Godot_v4.7.2-stable_win64_console.exe --headless --path game --script ../tools/save_safety_check.gd",
+      "result": "0 failures; both editions mounted"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "integration_requirements": [
+    "Use lifecycle.patch, which excludes borrowed _fatalism helper and _apply_spell_effect changes. Combat owner supplies _fatalism; casting owner supplies ETTD -> _dispel and cleanse -> _dispel_all.",
+    "White owner merges _enchant/restore and WNBL cast/catalog changes; lifecycle contains WNBL expiry/price only.",
+    "Native owner mirrors listener_order/next_enchantment sequence and mother_frenzy member association.",
+    "Retest lifecycle suite after merged native/White/casting/combat changes."
+  ],
+  "compatibility_notes": [
+    "New creature listener_order shares next_enchantment and is saved/validated. Legacy saves cannot recover absent interleaving; existing creatures use stable creature-first ordering before recorded effects.",
+    "All changes are in the isolated worktree; no gameplay edits in the main checkout and no PR/commit were made by this worker."
+  ],
+  "integration_followups": [
+    {
+      "id": "BLUE-003",
+      "status": "fixed",
+      "change": "Save decoder accepts the Hunger mastery temporary NoRegen effect. Both-edition JSON roundtrip preserves callback ID and later no-regeneration behavior, expires correctly, rejects malformed flags.",
+      "files": [
+        "game/src/duel/match_save.gd",
+        "tools/audit_lifecycle_check.gd:hunger_save"
+      ]
+    },
+    {
+      "id": "DUEL-002",
+      "status": "fixed",
+      "coordination_owner": "casting",
+      "change": "Retained departed objects derive race from their own card for War Banner, and detach personal temporary effects in registration order.",
+      "source_evidence": [
+        "audit/resolution/evidence/lifecycle/retained_targets_native.py",
+        "audit/resolution/evidence/lifecycle/retained-targets-original.json"
+      ],
+      "before_after_evidence": [
+        "audit/resolution/evidence/lifecycle/retained-targets-before.json",
+        "audit/resolution/evidence/lifecycle/retained-targets-after.json",
+        "audit/resolution/evidence/lifecycle/comparison.json"
+      ],
+      "tests": "16 public payment casts; 11 pre-fix mismatches, zero after repair; ENWO/global modifier controls agree. tools/audit_lifecycle_check.gd:retained_target_stats."
+    }
+  ],
+  "integration_validation": {
+    "command": "Godot_v4.7.2-stable_win64_console.exe --headless --path build/audit-fixes/worktrees/integration/game --script ../tools/audit_lifecycle_check.gd",
+    "checks": 392,
+    "failures": 0,
+    "script_errors": 0,
+    "read_only_review": "Listener IDs share validation with enchantment/temp IDs; creature_order survives snapshot/JSON decode; deep search copies preserve dictionaries and Mother members; legacy Bless migration preserves IDs without collision. No additional blocking issue beyond the Hunger and retained-stat followups.",
+    "plane_limit": "ID-based Plane helpers are unsuitable for detached plane objects in isolation, but no player-visible paid-target counterexample was established: REDR payment damage explicitly prevents Pale dissipation and direct Plane targets are illegal. Helpers left unchanged."
+  },
+  "approval_verification": {
+    "approval_id": "2026-12-02-approved-duel-rules",
+    "evidence": [
+      "audit/resolution/evidence/approved-retained.json",
+      "audit/resolution/evidence/approved-white.json"
+    ],
+    "integration": "Fresh combined validation passed for this approval ID; see audit/resolution/validation.json for integrated checks and exact installed fingerprints. This block retains the owner-level evidence."
+  }
+}

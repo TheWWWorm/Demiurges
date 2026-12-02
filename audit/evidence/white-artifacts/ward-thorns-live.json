@@ -1,0 +1,38 @@
+[
+  {
+    "accepted": true,
+    "direction": "manifest",
+    "error": "",
+    "health": 19,
+    "mana": 29,
+    "plane": false,
+    "thorns": false
+  },
+  {
+    "accepted": true,
+    "direction": "dissipate",
+    "error": "",
+    "health": 19,
+    "mana": 29,
+    "plane": true,
+    "thorns": false
+  },
+  {
+    "accepted": true,
+    "direction": "manifest",
+    "error": "",
+    "health": 19,
+    "mana": 29,
+    "plane": false,
+    "thorns": true
+  },
+  {
+    "accepted": true,
+    "direction": "dissipate",
+    "error": "",
+    "health": 19,
+    "mana": 29,
+    "plane": true,
+    "thorns": true
+  }
+]

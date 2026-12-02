@@ -1,0 +1,7 @@
+{
+  "checked_states": 15056,
+  "failures": [],
+  "entries": 1172,
+  "full_result_sha256": "173ca5b8283dc5eabc6a39bf3f285483ec159cc08548d4b57c7b010c3e488217",
+  "test": "tools/audit_save_state_check.gd"
+}

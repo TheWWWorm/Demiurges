@@ -1,0 +1,249 @@
+{
+  "schema": 1,
+  "approval_id": "2026-12-02-approved-duel-rules",
+  "status": "approved",
+  "date": "2026-12-02",
+  "authority": "User approved all recommendations; scope relayed by root in the explicit approval-round handoff. This records a rules choice, not a claim that implementation or integration already passed.",
+  "history": "history/2026-12-02-before-user-approval",
+  "expected_counts": {
+    "original_findings": 78,
+    "fixed": 68,
+    "retained": 10,
+    "partial": 0,
+    "deferred": 0,
+    "additional_fixed_followups": 3
+  },
+  "decisions": [
+    {
+      "id": "DUEL-001",
+      "scope": "original_finding",
+      "owner": "lifecycle",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "Unsummon returns the creature card only; Quick Fix returns only under its destruction trigger.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "DUEL-005",
+      "scope": "original_finding",
+      "owner": "white",
+      "action": "change",
+      "disposition": "fixed",
+      "selected_rule": "Scroll of Blessing uses the enchantment caster's Prolonged Blessing mastery for preservation.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-white.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "DUEL-015",
+      "scope": "original_finding",
+      "owner": "casting",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "Spell Translocation may trigger after any successful legal spell cast, including defence.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "RED-ORSH-STASIS",
+      "scope": "original_finding",
+      "owner": "casting",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "Orc Ritual pays its stated ether-channel cost even under Stasis.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "GREEN-FTDS-CONTROL",
+      "scope": "original_finding",
+      "owner": "lifecycle",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "EL1 Fatal Disease follows the current enemy controller relationship after control changes.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "GREEN-PLANE-GUARD",
+      "scope": "original_finding",
+      "owner": "combat",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "An ordinary bright-magic hit ignored by Plane immunity leaves dormant Lifeguard intact.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "BLACK-JRRG-GRAVE-ORDER",
+      "scope": "original_finding",
+      "owner": "casting",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "EL1 Juryrig returns the newest, last creature in the graveyard.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "BLACK-ENFL-RETREAT",
+      "scope": "original_finding",
+      "owner": "combat",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "An Enfeebled resting attacker cannot obtain a free recall-and-wake.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "evidence_status": "recorded",
+      "implementation_note": "The approved live rule is retained. The native direct resolver still needed a consistency correction to reject recall of a resting Enfeebled attacker; this is implementation parity within the adopted rule, not a new rules decision."
+    },
+    {
+      "id": "BLACK-FOREST-WITHDRAW",
+      "scope": "original_finding",
+      "owner": "combat",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "A declared attacker is withdrawn when its power falls to or below an active forest threshold.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "WHITE-OST3-WARD-COST",
+      "scope": "original_finding",
+      "owner": "white",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "Pale Redeemer size includes ordinary wards in the actual ether cost paid for the triggering sorcery.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "WHITE-BEACON-CONTROL",
+      "scope": "original_finding",
+      "owner": "white",
+      "action": "change",
+      "disposition": "fixed",
+      "selected_rule": "Beacon manifests matching creatures of its holder's race across both armies.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-white.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "BLUE-009",
+      "scope": "original_finding",
+      "owner": "lifecycle",
+      "action": "retain",
+      "disposition": "retained",
+      "selected_rule": "Purify and Lesser Disenchant use normal Pale dissipation after lethal buff removal.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "DUEL-011",
+      "scope": "original_finding",
+      "owner": "combat",
+      "action": "change",
+      "disposition": "fixed",
+      "selected_rule": "Ethereal Resonance reacts only to damage actually suffered by its hero; Feedback or Reflection redirecting the hit leaves no local damage for Resonance to mirror.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-combat.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "evidence_status": "recorded",
+      "implementation_note": "Native mirror work also aligns barrier/Lifeguard ordering with live actual-hit processing and lets a redirected/mirrored hit reach an already-fallen positive-health recipient for inert visible-HP subtraction without new reactions. These are consistency corrections within this approved case."
+    },
+    {
+      "id": "BLUE-006",
+      "scope": "original_finding",
+      "owner": "lifecycle",
+      "action": "retain_components",
+      "disposition": "fixed",
+      "selected_rule": "EL1 Water Link keeps the visible pre-death stat pair, independent of listener order; the accepted EL2 base-stat correction remains fixed.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "GREEN-MOBE-AURA",
+      "scope": "original_finding",
+      "owner": "lifecycle",
+      "action": "retain_components",
+      "disposition": "fixed",
+      "selected_rule": "Mother Bee uses her current controller at death; existing recipients retain the grant through control changes, and a frenzy created during end-phase dispatch survives that dispatch. The accepted future-arrival support remains fixed.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-retained.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "CAST-FLIC-TARGET-LOSS",
+      "scope": "additional_followup",
+      "owner": "casting",
+      "action": "change",
+      "disposition": "fixed",
+      "selected_rule": "If payment removed Flicker's selected enchantment, keep the card and base payment spent, skip removal and its surcharge, and finish normal post-cast reactions.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-casting.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "CAST-GIFT-TARGET-LOSS",
+      "scope": "additional_followup",
+      "owner": "casting",
+      "action": "change",
+      "disposition": "fixed",
+      "selected_rule": "If payment removed Gift's creature, keep the card and base payment spent, skip transfer, and finish normal post-cast reactions.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-casting.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "evidence_status": "recorded"
+    },
+    {
+      "id": "CAST-OCLV-TARGET-LOSS",
+      "scope": "additional_followup",
+      "owner": "casting",
+      "action": "change",
+      "disposition": "fixed",
+      "selected_rule": "If payment killed Outer Cleave's creature, keep the card and base payment spent, skip the return and any hand/grave duplication, and finish normal post-cast reactions.",
+      "evidence_required": [
+        "audit/resolution/evidence/approved-casting.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "evidence_status": "recorded"
+    }
+  ],
+  "integration_validation": {
+    "status": "passed",
+    "approval_id": "2026-12-02-approved-duel-rules",
+    "evidence": "audit/resolution/validation.json",
+    "certified_by": "Root after fresh combined checks on the frozen installed implementation."
+  }
+}

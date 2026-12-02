@@ -1,0 +1,4 @@
+{"after":{"3":{"card":"BEWR","damage":2,"enchantments":[],"flags":["Fly"],"flying":true,"granted":["Berserk"],"hit":true,"id":3,"owner":0,"power":1,"regenerated":false,"resting":false,"sick":false,"temporary":[{"flags":["Berserk"],"id":4,"kind":"frenzy","until_turn_of":0}],"toughness":3}},"berserk":true,"case":"MOBE_END_DEATH","ed":"el1","error":""}
+{"accepted":true,"after":{},"case":"REGEN_PAYMENT_REENTRANT","ed":"el1","error":"","health":[36,18],"mana":[0,30],"rng":1846202050}
+{"after":{"3":{"card":"BEWR","damage":2,"enchantments":[],"flags":["Fly"],"flying":true,"granted":["Berserk"],"hit":true,"id":3,"owner":0,"power":1,"regenerated":false,"resting":false,"sick":false,"temporary":[{"flags":["Berserk"],"id":4,"kind":"frenzy","until_turn_of":0}],"toughness":3}},"berserk":true,"case":"MOBE_END_DEATH","ed":"el2","error":""}
+{"accepted":true,"after":{},"case":"REGEN_PAYMENT_REENTRANT","ed":"el2","error":"","health":[36,16],"mana":[0,30],"rng":1846202050}

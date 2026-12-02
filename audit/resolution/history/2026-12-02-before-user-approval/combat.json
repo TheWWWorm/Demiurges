@@ -1,0 +1,357 @@
+[
+  {
+    "id": "DUEL-003",
+    "status": "fixed",
+    "change": "Hero damage exits before protection, reflection and Revival when current health is zero or the hero is already marked fallen. Subsequent damage still subtracts visible health, clamped to zero, and returns zero.",
+    "original_refs": [
+      "inspection/ghidra/duel/Etherlords.exe/00667880.c",
+      "build/audit-full/shared/dec103/00751b00.c:54-59"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_hurt_hero",
+      "game/src/duel/state.gd::hero_fallen"
+    ],
+    "tests": [
+      "_dead_reactions: one/two Mana Burns with Ethereal Chain, both editions",
+      "_healed_fallen: positive-health fallen state, search copy and restore; no guard, redirect, mirror or Revival reaction"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Original source and descriptions agree on the demonstrated behavior.",
+    "evidence": [
+      "inspection/ghidra/duel/Etherlords.exe/00667880.c",
+      "build/audit-full/shared/dec103/00751b00.c:54-59"
+    ]
+  },
+  {
+    "id": "DUEL-004",
+    "status": "fixed",
+    "change": "A per-hero fallen boolean records fatal damage after failed or unavailable Revival. Ordinary healing does not clear it. Winner checks and hero-death dispatch consult it; copied and saved heroes preserve it, and save validation accepts healed fatal draws while rejecting malformed markers.",
+    "original_refs": [
+      "inspection/ghidra/duel/Etherlords.exe/00667880.c:294-314",
+      "inspection/ghidra/duel/Etherlords.exe/00669bc0.c",
+      "build/audit-full/shared/dec103/00751b00.c"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::start",
+      "game/src/duel/state.gd::_hurt_hero",
+      "game/src/duel/state.gd::_tell_hero_deaths",
+      "game/src/duel/state.gd::_check_winner",
+      "game/src/duel/match_save.gd::decode"
+    ],
+    "tests": [
+      "_fatal_latch: Suffocation Gas/Spirit Web at initial health 1,2,3",
+      "_fatal_latch: successful Revival prevents the latch",
+      "_fatal_latch/_healed_fallen: copy, restore, healed draw, invalid boolean and subsequent damage controls"
+    ],
+    "integration": "Native packer uses existing hero scalar77 bit1 for fallen; coordinated with native-model owner.",
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Original source and descriptions agree on the demonstrated behavior.",
+    "evidence": [
+      "inspection/ghidra/duel/Etherlords.exe/00667880.c:294-314",
+      "inspection/ghidra/duel/Etherlords.exe/00669bc0.c",
+      "build/audit-full/shared/dec103/00751b00.c"
+    ]
+  },
+  {
+    "id": "DUEL-010",
+    "status": "fixed",
+    "change": "In EL2, a positive creature strike consumes Lifeguard and stops before hit marks, burn, venom, disenchantment and combat-end destroy flags. Stone Skin still reduces the blow first. The separately ordered EL1 artifact path is unchanged because that callback change was not verified there.",
+    "original_refs": [
+      "build/audit-full/shared/dec103/0071d190.c",
+      "build/audit-full/black/decomp103/007224e0.c",
+      "build/audit-full/shared/dec103/00727a10.c",
+      "build/audit-full/shared/dec103/00727d20.c"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_resolve_strike"
+    ],
+    "tests": [
+      "_lifeguard_hits: BRMC, MAHO, WLIF, FREL, LASN, CTMN and PTRS/BPTD followups",
+      "_lifeguard_hits: public full mecho-versus-guarded-bat combat"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Original source and descriptions agree on the demonstrated behavior.",
+    "evidence": [
+      "build/audit-full/shared/dec103/0071d190.c",
+      "build/audit-full/black/decomp103/007224e0.c",
+      "build/audit-full/shared/dec103/00727a10.c",
+      "build/audit-full/shared/dec103/00727d20.c"
+    ]
+  },
+  {
+    "id": "DUEL-011",
+    "status": "partial",
+    "change": "Redirect resolves before the original target's defensive masteries. Standalone Feedback/Lunar Rod skips those local rolls and applies protection only to the final recipient.",
+    "deferred_components": [
+      "Ethereal Chain alone retains protection-before-reflection: its text triggers when the hero suffers damage, conflicting with original reflection of prevented damage.",
+      "When Feedback/Lunar Rod and Ethereal Chain coexist, preserve the pre-existing protection-before-feedback ordering and RNG. No new combined reflection rule is introduced."
+    ],
+    "reason": "This exact boundary was reviewed independently and approved by the parent under the user's source-versus-description exception.",
+    "original_refs": [
+      "build/audit-full/shared/dec103/00751b00.c (Redirect 0x00751d7c, Feedback 0x007521a5, Chain 0x00752374, masteries 0x0075252a)",
+      "build/audit-fixes/descriptions.json: cards ETCH/REDR/FDBK; specs ATMF"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_hurt_hero",
+      "game/src/duel/state.gd::_hero_protection"
+    ],
+    "tests": [
+      "_reaction_order: Redirect, standalone Feedback/Lunar Rod, Chain, and combined Feedback/Chain with successful and failed protection",
+      "_reaction_order: exact RNG consumption and final-recipient protection, both editions"
+    ],
+    "fixed_components": [
+      "Redirect resolves before the original target defensive masteries.",
+      "Standalone Feedback/Lunar Rod skips local defenses and rolls only at the final recipient."
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "This exact boundary was reviewed independently and approved by the parent under the user's source-versus-description exception.",
+    "evidence": [
+      "build/audit-full/shared/dec103/00751b00.c (Redirect 0x00751d7c, Feedback 0x007521a5, Chain 0x00752374, masteries 0x0075252a)",
+      "build/audit-fixes/descriptions.json: cards ETCH/REDR/FDBK; specs ATMF"
+    ]
+  },
+  {
+    "id": "DUEL-012",
+    "status": "fixed",
+    "change": "Backlash and ether disturbance use the existing raw hero-damage kind2. They bypass ordinary hero protections and reaction chains. Backlash creature hits retain ordinary creature protections but do not relay Pain Link damage.",
+    "reason": "Both original editions deliberately encode a distinct damage category for these passive effects; this is consistent with suppressing recursive backlash and with attack-specific protection descriptions.",
+    "original_refs": [
+      "inspection/ghidra/duel/Etherlords.exe/00667880.c:120,165",
+      "inspection/ghidra/duel/Etherlords.exe/00645be0.c",
+      "build/audit-full/shared/dec103/00751b00.c (0x00752658-0x007527c6)",
+      "build/audit-full/shared/dec103/00721380.c (0x007214bb)",
+      "local/patch103/ghidra/dec103b/Etherlords2.exe/00752b30.c:166"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_begin_attack",
+      "game/src/duel/state.gd::_backlash",
+      "game/src/duel/state.gd::_hurt_hero"
+    ],
+    "tests": [
+      "_raw_damage: backlash controls plus PALN/REDR/ETCH/FDBK/ENBR/LFGR",
+      "_raw_damage: turn-start disturbance controls plus REDR/ETCH/FDBK/ENBR/LFGR"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Both original editions deliberately encode a distinct damage category for these passive effects; this is consistent with suppressing recursive backlash and with attack-specific protection descriptions.",
+    "evidence": [
+      "inspection/ghidra/duel/Etherlords.exe/00667880.c:120,165",
+      "inspection/ghidra/duel/Etherlords.exe/00645be0.c",
+      "build/audit-full/shared/dec103/00751b00.c (0x00752658-0x007527c6)",
+      "build/audit-full/shared/dec103/00721380.c (0x007214bb)",
+      "local/patch103/ghidra/dec103b/Etherlords2.exe/00752b30.c:166"
+    ]
+  },
+  {
+    "id": "DUEL-013",
+    "status": "fixed",
+    "change": "Hero damage returns the amount actually removed, capped to health immediately before subtraction. Life-drain masteries therefore cannot heal for overkill; successful Revival does not change the returned damage.",
+    "original_refs": [
+      "build/audit-full/shared/dec103/00751b00.c (0x0075281d-0x0075284a)",
+      "audit/shared-findings.md#duel-013-life-drain-specializations-heal-for-overkill"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_hurt_hero"
+    ],
+    "tests": [
+      "_overkill: RBTD/GBAT, BFGL/FMFI, BFGL/MLFI, GTRL/GRTN at target health1 and20, both editions",
+      "_fatal_latch: returned damage remains capped across Revival"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Original source and descriptions agree on the demonstrated behavior.",
+    "evidence": [
+      "build/audit-full/shared/dec103/00751b00.c (0x0075281d-0x0075284a)",
+      "audit/shared-findings.md#duel-013-life-drain-specializations-heal-for-overkill"
+    ]
+  },
+  {
+    "id": "DUEL-017",
+    "status": "fixed",
+    "change": "EL2 hero Regeneration follows automatic returns from the Plane and their Aspect Ward costs. EL1 timing remains unchanged.",
+    "original_refs": [
+      "build/audit-full/shared/dec103/0071d840.c",
+      "build/audit-full/shared/dec103/00721380.c (return 0x0072182a, regeneration 0x00722080)"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_begin_attack"
+    ],
+    "tests": [
+      "_regeneration_order: legal Transfer Aspects/Spirit Web setup, full-health hero returns to20 after ward cost and regeneration"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Original source and descriptions agree on the demonstrated behavior.",
+    "evidence": [
+      "build/audit-full/shared/dec103/0071d840.c",
+      "build/audit-full/shared/dec103/00721380.c (return 0x0072182a, regeneration 0x00722080)"
+    ]
+  },
+  {
+    "id": "GREEN-PLANE-GUARD",
+    "status": "deferred",
+    "change": "None. Ordinary magic ignored by a creature in the Colourless Plane continues to leave its dormant Lifeguard intact.",
+    "reason": "The Plane description says common magic cannot affect Plane creatures. Original consumption of a dormant coloured enchantment after damage was reduced to zero contradicts this rule. This is separate from the accepted positive combat-hit fix DUEL-010.",
+    "original_refs": [
+      "local/patch103/ghidra/dec103b/Etherlords2.exe/00752b30.c",
+      "audit/green-findings.md#green-plane-guard-plane-immunity-incorrectly-preserves-lifeguard",
+      "build/audit-fixes/descriptions.json: icons Plane and cards LFGR"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_damage"
+    ],
+    "tests": [
+      "_retained_rules: Plane immunity retains Lifeguard during ignored ordinary damage"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "The Plane description says common magic cannot affect Plane creatures. Original consumption of a dormant coloured enchantment after damage was reduced to zero contradicts this rule. This is separate from the accepted positive combat-hit fix DUEL-010.",
+    "evidence": [
+      "local/patch103/ghidra/dec103b/Etherlords2.exe/00752b30.c",
+      "audit/green-findings.md#green-plane-guard-plane-immunity-incorrectly-preserves-lifeguard",
+      "build/audit-fixes/descriptions.json: icons Plane and cards LFGR"
+    ]
+  },
+  {
+    "id": "GREEN-FTDS-ROLL",
+    "status": "fixed",
+    "change": "Test target regeneration permission before rolling Rat or Fingus mastery. Forbidden recovery no longer consumes the shared RNG.",
+    "original_refs": [
+      "EL1 0x0063f6d0-0x0063f7c2",
+      "final EL2 0x00718290",
+      "audit/green-findings.md#green-ftds-roll-fatal-disease-consumes-a-forbidden-regeneration-roll"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::regeneration_blocked",
+      "game/src/duel/state.gd::_damage"
+    ],
+    "tests": [
+      "_blocked_regeneration: RRTR and GFNR lethal Zap, disease/no-disease controls, RNG and survival checked in both editions"
+    ],
+    "boundary": "Uses the current controller-based Fatal Disease membership rule. The separate original EL1 frozen control-membership quirk is not imported.",
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Original source and descriptions agree on the demonstrated behavior.",
+    "evidence": [
+      "EL1 0x0063f6d0-0x0063f7c2",
+      "final EL2 0x00718290",
+      "audit/green-findings.md#green-ftds-roll-fatal-disease-consumes-a-forbidden-regeneration-roll"
+    ]
+  },
+  {
+    "id": "BLACK-ENFL-RETREAT",
+    "status": "deferred",
+    "change": "None. An enfeebled, resting attacker cannot obtain a free wake by recalling it.",
+    "reason": "Enfeeblement explicitly forces rest and supplies a paid three-ether removal/wake ability. The original EL1 recall wakes the creature for free, bypassing that cost. A new partial recall-without-wake behavior would be invented rather than supported by the audit.",
+    "original_refs": [
+      "build/audit-full/black/decomp1-shared/00645260.c:108",
+      "EL1 0x00666010/0x00665dc0",
+      "build/audit-fixes/descriptions.json: el1.cards.ENFL"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_toggle_attack_now"
+    ],
+    "tests": [
+      "_retained_rules: EL1 Enfeeblement does not allow free wake through retreat"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Enfeeblement explicitly forces rest and supplies a paid three-ether removal/wake ability. The original EL1 recall wakes the creature for free, bypassing that cost. A new partial recall-without-wake behavior would be invented rather than supported by the audit.",
+    "evidence": [
+      "build/audit-full/black/decomp1-shared/00645260.c:108",
+      "EL1 0x00666010/0x00665dc0",
+      "build/audit-fixes/descriptions.json: el1.cards.ENFL"
+    ]
+  },
+  {
+    "id": "BLACK-FATALISM-ENBR",
+    "status": "fixed",
+    "change": "Fatalism uses lethal damage that bypasses Energy Barrier and Plane immunity, while keeping NoAffect, Lifeguard, regeneration and Pain Link behavior.",
+    "reason": "Fatalism says the undamaged creature dies; Energy Barrier describes reduced damage from magical attacks. The original sentinel and explicit Plane-bypass argument implement this lethal effect rather than an ordinary magical hit.",
+    "original_refs": [
+      "build/audit-full/black/decomp103/00724700.c:54",
+      "local/patch103/ghidra/dec103b/Etherlords2.exe/00752b30.c:40,47,159",
+      "build/audit-fixes/descriptions.json: cards SMVL/BGVL/ENBR"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_fatalism",
+      "game/src/duel/state.gd::_first_turn_end (lifecycle owner's change)"
+    ],
+    "tests": [
+      "_fatalism: both Velos; ordinary, Self Repair, Lifeguard, Energy Barrier controls",
+      "_fatalism: legal Transfer Aspects sends Velos into Plane before lethal hook"
+    ],
+    "integration": "Lifecycle owner changes the turn-end caller to _fatalism(c.id). This runner tests the helper; lifecycle owner tests its end-of-turn integration.",
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Fatalism says the undamaged creature dies; Energy Barrier describes reduced damage from magical attacks. The original sentinel and explicit Plane-bypass argument implement this lethal effect rather than an ordinary magical hit.",
+    "evidence": [
+      "build/audit-full/black/decomp103/00724700.c:54",
+      "local/patch103/ghidra/dec103b/Etherlords2.exe/00752b30.c:40,47,159",
+      "build/audit-fixes/descriptions.json: cards SMVL/BGVL/ENBR"
+    ]
+  },
+  {
+    "id": "BLACK-FOREST-WITHDRAW",
+    "status": "deferred",
+    "change": "None. An attacker that falls below an active forest's power threshold is withdrawn.",
+    "reason": "The description is a continuous prohibition on weak creatures attacking; original forest creation also actively withdraws existing weak attackers. Missing withdrawal after later power changes is plausibly an original callback omission, so the remake's consistent restriction is preserved.",
+    "original_refs": [
+      "EL1 0x006449c0",
+      "final EL2 0x0071f360/0x00724fc0/0x00724f60",
+      "final DNFR 0x006eb190/0x006eb510",
+      "build/audit-fixes/descriptions.json: cards DNFR/DRFR/ANFR"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_sync_attacks",
+      "game/src/duel/state.gd::can_attack"
+    ],
+    "tests": [
+      "_retained_rules: Giant Bat declared through Dense Forest then weakened twice is withdrawn, both editions"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "The description is a continuous prohibition on weak creatures attacking; original forest creation also actively withdraws existing weak attackers. Missing withdrawal after later power changes is plausibly an original callback omission, so the remake's consistent restriction is preserved.",
+    "evidence": [
+      "EL1 0x006449c0",
+      "final EL2 0x0071f360/0x00724fc0/0x00724f60",
+      "final DNFR 0x006eb190/0x006eb510",
+      "build/audit-fixes/descriptions.json: cards DNFR/DRFR/ANFR"
+    ]
+  },
+  {
+    "id": "BLACK-DOOM-ORDER",
+    "status": "fixed",
+    "change": "Combat-end destroy flags resolve in each army's order, player0 then player1, rather than the order strikes added the flags. Creatures already saved by combat regeneration remain exempt.",
+    "original_refs": [
+      "build/audit-full/black/decomp103/007224e0.c:1660-1730",
+      "audit/evidence/black/doom-order-native.json"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_resolve_attacks"
+    ],
+    "tests": [
+      "_doom_order: Tick/Fighter blocked by mastered Silicon Walls, both declaration orders and both editions, identical graveyard order"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Original source and descriptions agree on the demonstrated behavior.",
+    "evidence": [
+      "build/audit-full/black/decomp103/007224e0.c:1660-1730",
+      "audit/evidence/black/doom-order-native.json"
+    ]
+  },
+  {
+    "id": "BLACK-GUARD-RETREAT-ORDER",
+    "status": "fixed",
+    "change": "Check guard dependencies before erasing a recalled attacker. A refused command leaves the attack order unchanged.",
+    "original_refs": [
+      "build/audit-full/black/decomp1-shared/00645260.c:49-105",
+      "build/audit-full/shared/dec103/0071fcc0.c:49-105"
+    ],
+    "implementation_refs": [
+      "game/src/duel/state.gd::_team_partner",
+      "game/src/duel/state.gd::_toggle_attack_now"
+    ],
+    "tests": [
+      "_guard_retreat: Kobold and Orc guards, refused partner recall and valid guard-then-partner recall, public API in both editions"
+    ],
+    "validation": "tools/audit_combat_check.gd: 446 checks, 0 failures, both installed editions; headless import and git diff --check pass.",
+    "rationale": "Original source and descriptions agree on the demonstrated behavior.",
+    "evidence": [
+      "build/audit-full/black/decomp1-shared/00645260.c:49-105",
+      "build/audit-full/shared/dec103/0071fcc0.c:49-105"
+    ]
+  }
+]

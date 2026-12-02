@@ -1,0 +1,190 @@
+[
+  {
+    "edition": "el1",
+    "accepted": true,
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 5,
+            "card": "WKHR",
+            "power": 9,
+            "toughness": 9,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        [
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 3,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [
+          "TIWR"
+        ],
+        [
+          "TIWR"
+        ]
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "WTLK"
+        ]
+      ]
+    },
+    "after": {
+      "health": [
+        29,
+        20
+      ],
+      "mana": [
+        25,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 6,
+            "card": "WKHR",
+            "power": 9,
+            "toughness": 9,
+            "damage": 3,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        []
+      ],
+      "grave": [
+        [
+          "WKHR"
+        ],
+        [
+          "TIWR",
+          "GBAT"
+        ]
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": []
+    }
+  },
+  {
+    "edition": "el2",
+    "accepted": true,
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        30,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 5,
+            "card": "WKHR",
+            "power": 9,
+            "toughness": 9,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        [
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 3,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [
+          "TIWR"
+        ],
+        [
+          "TIWR"
+        ]
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "WTLK"
+        ]
+      ]
+    },
+    "after": {
+      "health": [
+        29,
+        20
+      ],
+      "mana": [
+        25,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 6,
+            "card": "WKHR",
+            "power": 9,
+            "toughness": 9,
+            "damage": 3,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        []
+      ],
+      "grave": [
+        [
+          "WKHR"
+        ],
+        [
+          "TIWR",
+          "GBAT"
+        ]
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": []
+    }
+  }
+]

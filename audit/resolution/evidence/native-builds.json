@@ -1,0 +1,49 @@
+{
+  "source_sha256": "5c117aa62eb414bffd6e2e0f0d3b85af3369e24c8265c1f283f550485b0022bf",
+  "zig": "0.15.2",
+  "ndk": "r30",
+  "staging_folder": "C:\\projects\\Demiurges\\build\\audit-fixes\\worktrees\\integration\\build\\audit-fixes\\native-release",
+  "artifacts": {
+    "game/native/bin/el_duel_brain.windows.x86_64.dll": {
+      "sha256": "c7da0bcd56cb501b31b632919d35704f100e612877076ca106c0368cb304a2b9",
+      "bytes": 272896,
+      "magic": "4d5a7800"
+    },
+    "game/native/bin/libel_duel_brain.android.arm64.so": {
+      "sha256": "3de1ea50794bee8fc89a34bb59921f40285bfc9d4e80e40d3aaf6a14085b2ce6",
+      "bytes": 223080,
+      "magic": "7f454c46",
+      "load_segment_alignment": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "game/native/bin/libel_duel_brain.android.x86_64.so": {
+      "sha256": "3f4dba2a153dafd67752f3475f1c194f33fe46cd87784e0c6af8ff3f742dbec7",
+      "bytes": 251088,
+      "magic": "7f454c46",
+      "load_segment_alignment": [
+        16384,
+        16384,
+        16384
+      ]
+    },
+    "game/native/bin/libel_duel_brain.linux.x86_64.so": {
+      "sha256": "dbb1458785a1bf6f195823c63cfcda53f898fdea9710d3a72c69ebe0bac111f9",
+      "bytes": 250592,
+      "magic": "7f454c46"
+    },
+    "game/native/bin/libel_duel_brain.macos.dylib": {
+      "sha256": "4dc625dfa8d0c821411f5e436a728f268e05a1f8d6e81141eaec8bb22cfeb71a",
+      "bytes": 588565,
+      "magic": "cafebabe",
+      "architectures": [
+        "x86_64",
+        "arm64"
+      ]
+    }
+  },
+  "compile_warnings": 0,
+  "runtime_scope": "Windows headless Godot; Linux/macOS/Android cross-build and artifact-structure verification."
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "edition": "el1",
+    "version": "inspection baseline",
+    "path": "inspection\\extracted\\etherlords1\\app\\Etherlords.exe",
+    "size": 4313088,
+    "sha256": "409d3e08499ed61cb49a98be39ad0b67f22675bf80ec36ffc98b28cde1c89d14"
+  },
+  {
+    "edition": "el2",
+    "version": "1.01 historical probe baseline",
+    "path": "inspection\\extracted\\etherlords2\\app\\Etherlords2.exe",
+    "size": 4673536,
+    "sha256": "6ad45a0ef8801df8a53c10d2765a78731db51bb20a8782f4fa19861ae32f26e2"
+  },
+  {
+    "edition": "el2",
+    "version": "1.03 target rules",
+    "path": "local\\patch103\\gog_en\\Etherlords2.exe",
+    "size": 5988352,
+    "sha256": "7dbb78f59c5e51e22409287312f10ccc99cb1fb50901053ac043821459a995d2"
+  }
+]

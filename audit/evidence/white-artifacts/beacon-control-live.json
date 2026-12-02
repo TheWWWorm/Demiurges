@@ -1,0 +1,38 @@
+{
+  "accepted": true,
+  "after": {
+    "5": {
+      "card": "OUS1",
+      "owner": 0,
+      "plane": false
+    },
+    "6": {
+      "card": "OUS2",
+      "owner": 0,
+      "plane": false
+    },
+    "7": {
+      "card": "OUS3",
+      "owner": 1,
+      "plane": true
+    }
+  },
+  "before": {
+    "5": {
+      "card": "OUS1",
+      "owner": 1,
+      "plane": true
+    },
+    "6": {
+      "card": "OUS2",
+      "owner": 0,
+      "plane": true
+    },
+    "7": {
+      "card": "OUS3",
+      "owner": 1,
+      "plane": true
+    }
+  },
+  "error": ""
+}

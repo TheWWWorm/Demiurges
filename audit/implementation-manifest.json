@@ -1,0 +1,45 @@
+{
+  "baseline_commit": "a90d8d29d5f335fe6bb24d414e0ef6959689bf49",
+  "files": [
+    {
+      "path": "game/src/duel/state.gd",
+      "sha256": "186801a17251fed278a39f4e07c957d5feb27222aa7c218ed2e9116e4813b601"
+    },
+    {
+      "path": "game/src/duel/catalog.gd",
+      "sha256": "921500d092b9d560426a93f881a53a17c40bf455527bf772b9c716464d64c436"
+    },
+    {
+      "path": "game/src/duel/combat_brain.gd",
+      "sha256": "4fcd24ea46acf64b3c6944761705723e17b1c2e82922861e79ca76edfc3e423d"
+    },
+    {
+      "path": "game/src/duel/specs.gd",
+      "sha256": "b6219a009d5f5f253f0dee7b0039d37aebc4c970d2b41a9c24c9b6857f754ab0"
+    },
+    {
+      "path": "game/src/duel/hero_effects.gd",
+      "sha256": "5abde5d3b9c0243e62997a905fe6f6bd86c373dd66a5defb892738e3e3ccc534"
+    },
+    {
+      "path": "game/src/duel/spell_charges.gd",
+      "sha256": "61ff997360dfaeaa7a4ca85fa479d9ec0ddf01e8eb7072cf9c38bbe9a03d4b69"
+    },
+    {
+      "path": "game/src/duel/battle_scripts.gd",
+      "sha256": "478becbea43730c8c71c5f3fd9141f4469c513faaa5891fee979f3f0599f62cd"
+    },
+    {
+      "path": "game/src/duel/match_save.gd",
+      "sha256": "c937d64e7ce648dfd76feabe7db9eb18d01f5d0ee1ae39758d88a20934365bd2"
+    },
+    {
+      "path": "game/src/content/second_balance.gd",
+      "sha256": "243b67dbc6ad5a21b22b82c94cb43d57402eb901568fe4a98b7eccd1172e6624"
+    },
+    {
+      "path": "game/native/el_duel_brain.c",
+      "sha256": "7f1db3aa620f99219b37632b5952db82c991aa144af3f36737e8cd4566a0f6f3"
+    }
+  ]
+}

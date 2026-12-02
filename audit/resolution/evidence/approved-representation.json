@@ -1,0 +1,30 @@
+{
+  "status": "passed",
+  "captured_utc": "2026-12-02T15:10:56.542159+00:00",
+  "source_path": "game/native/el_duel_brain.c",
+  "source_sha256": "b01620c57c7ac8a74cab4d42e2cb4564e83f25e1db7e01010f47cd857adc572b",
+  "adapter_sha256": "5e2fcd51ea7076b60a71fdb3ec970aa249fa3b4716fec45cb3654cc19f95d0ca",
+  "probe": "audit/resolution/evidence/native-review/native_state_probe.c",
+  "probe_sha256": "a1600b8c247be3b29a0a02fc1c94cd179248e060bb0b1e75e8704bb54df5c7ef",
+  "compile_command": [
+    "wsl",
+    "gcc",
+    "-std=c11",
+    "-O0",
+    "-pthread",
+    "/mnt/c/projects/Demiurges/audit/resolution/evidence/native-review/native_state_probe.c",
+    "-lm",
+    "-o",
+    "/mnt/c/projects/Demiurges/build/audit-approved/native_state_probe"
+  ],
+  "compile_exit_code": 0,
+  "compile_output": "",
+  "run_command": [
+    "wsl",
+    "/mnt/c/projects/Demiurges/build/audit-approved/native_state_probe"
+  ],
+  "run_exit_code": 0,
+  "stdout": "ABI 13 representation probe; HeroEnch fields=12, Unit fields=81\ncopy/hash/capacity: 24 field changes alter hash; active records preserved; three overflow guards pass\nidentities/grants: duplicate copies remain distinct; stronger heuristic choice retained; duplicate grants survive; trap copy is allowed\nABI import: real IDs, listener order, base fields, temporary member/expiry/flag metadata preserved\ninstance consumers: mastery clears the reused copy; own-only stripping uses caster; Cleanse pays for both forests\nFatal Disease: 12 RRTR/GFNR cases pass; disease skips credit consumption in both finish_unit and Pale Revival, controls consume credit\npositive-health fallen: no mastery roll, reflection, guard use, or lifetap; raw health still decreases and defeat remains latched\ntemporary expiry: explicit until_turn_of and keeper modes survive turn-start ability reset and expire on the correct next end\nPASS\n",
+  "stderr": "",
+  "source_unchanged": true
+}

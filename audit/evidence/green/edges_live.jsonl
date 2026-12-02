@@ -1,0 +1,5 @@
+{"accepted":true,"case":"HEAL_MNTH","ed":"el1","health":10,"mana":19,"winner":-1}
+{"accepted":true,"case":"MOBE_NEW_BEE","ed":"el1","flags":{"3":{"berserk":true,"owner":0},"4":{"berserk":false,"owner":1},"5":{"berserk":false,"owner":0}}}
+{"accepted":true,"case":"MOBE_STOLEN","ed":"el1","flags":{"3":{"berserk":true,"owner":0},"4":{"berserk":false,"owner":1},"5":{"berserk":false,"owner":0}}}
+{"accepted":true,"case":"MOBE_NEW_BEE","ed":"el2","flags":{"3":{"berserk":true,"owner":0},"4":{"berserk":false,"owner":1},"5":{"berserk":false,"owner":0}}}
+{"accepted":true,"case":"MOBE_STOLEN","ed":"el2","flags":{"3":{"berserk":true,"owner":0},"4":{"berserk":false,"owner":1},"5":{"berserk":false,"owner":0}}}

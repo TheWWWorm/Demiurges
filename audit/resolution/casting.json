@@ -1,0 +1,946 @@
+{
+  "owner": "casting",
+  "worktree": "/mnt/c/projects/Demiurges/build/audit-fixes/worktrees/casting",
+  "assigned_count": 25,
+  "fixed": 22,
+  "deferred": 0,
+  "items": [
+    {
+      "id": "DUEL-002",
+      "status": "fixed",
+      "rationale": "An accepted spell retains its target object through payment. Effects read its post-payment/post-detach state instead of looking up a removed dictionary entry. This preserves the described sacrifice/copy effect without freezing buffs that have already detached.",
+      "source_evidence": "Original full commands plus EL1 0x0061e990,0x00638d00,0x005f1800; native STRG/SHSK controls retained in evidence/casting/target-lifetime-original.json. Outer Blast: original full command safely completes after target death; final1.03 0x00708560:88 explicitly checks the dying flag. See evidence/casting/extra-targets-original.json.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "CANV",
+          "mounted_description": "Пожертвовать создание: получить здоровье в размере здоровья пожертвованного создания. Герой противника получает урон, равный силе пожертвованного создания",
+          "mounted_ability": "",
+          "raw_original_key": "CANVTt",
+          "raw_original_text": "Пожертвовать создание: получить здоровье в размере здоровья пожертвованного создания. Герой противника получает урон, равный силе пожертвованного создания"
+        },
+        {
+          "edition": "el1",
+          "code": "CNBL",
+          "mounted_description": "Пожертвовать указанное дружественное создание: владельцу создания добавляется здоровье в размере здоровья пожертвованного создания",
+          "mounted_ability": "",
+          "raw_original_key": "CNBLTt",
+          "raw_original_text": "Пожертвовать указанное дружественное создание: владельцу создания добавляется здоровье в размере здоровья пожертвованного создания"
+        },
+        {
+          "edition": "el1",
+          "code": "CLON",
+          "mounted_description": "Создает копию указанного создания в игре, оно переходит под управление владельца заклинания",
+          "mounted_ability": "",
+          "raw_original_key": "CLONTt",
+          "raw_original_text": "Создает копию указанного создания в игре, оно переходит под управление владельца заклинания"
+        },
+        {
+          "edition": "el1",
+          "code": "PLMR",
+          "mounted_description": "Уничтожает указанное создание. Здоровье героя, сотворившего это заклинание, становится равным здоровью уничтоженного создания. Это заклинание может использоваться в фазу защиты",
+          "mounted_ability": "",
+          "raw_original_key": "PLMRTt",
+          "raw_original_text": "Уничтожает указанное создание. Здоровье героя, сотворившего это заклинание, становится равным здоровью уничтоженного создания. Это заклинание может использоваться в фазу защиты"
+        },
+        {
+          "edition": "el2",
+          "code": "CANV",
+          "mounted_description": "Пожертвовать создание: получить здоровье в размере здоровья пожертвованного создания. Герой противника получает урон, равный силе пожертвованного создания, в руку героя приходит 1 заклинание",
+          "mounted_ability": "",
+          "raw_original_key": "CANVTt",
+          "raw_original_text": "Sacrifice creature: gain life equal to the sacrificed creature's toughness, draw 1 spell.  Enemy hero takes damage equal to sacrificed creature's power"
+        },
+        {
+          "edition": "el2",
+          "code": "CNBL",
+          "mounted_description": "Пожертвовать указанное дружественное создание: владельцу создания добавляется здоровье в размере здоровья пожертвованного создания",
+          "mounted_ability": "",
+          "raw_original_key": "CNBLTt",
+          "raw_original_text": "Sacrifice target friendly creature: sacrificed creature's controller gains life equal to sacrificed creature's toughness"
+        },
+        {
+          "edition": "el2",
+          "code": "CLON",
+          "mounted_description": "Создает копию указанного создания в игре, оно переходит под управление владельца заклинания",
+          "mounted_ability": "",
+          "raw_original_key": "CLONTt",
+          "raw_original_text": "Create a copy of the target creature in play under your control"
+        },
+        {
+          "edition": "el2",
+          "code": "PLMR",
+          "mounted_description": "Уничтожает указанное создание. Здоровье героя, сотворившего это заклинание, становится равным сумме силы и здоровья уничтоженного создания. Это заклинание может использоваться в фазу защиты",
+          "mounted_ability": "",
+          "raw_original_key": "PLMRTt",
+          "raw_original_text": "Destroy target creature, caster's life becomes equal to sum of power and toughness of destroyed creature. Target creature cannot use the Regeneration ability to prevent this. This spell can be cast during block phase"
+        }
+      ],
+      "tests": "REDR-only cases pass for all4 cards and both editions;16 buffed native cases establish expectations;48 assertions under --integrated await lifecycle merge. Additional Outer Blast missing/live target controls pass and verify that post-cast CEXC still draws.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": "Lifecycle _remove_creature must update the retained departed Dictionary after own enchantment removal. Run tools/audit_casting_check.gd -- --integrated after merging lifecycle."
+    },
+    {
+      "id": "DUEL-009",
+      "status": "fixed",
+      "rationale": "The optional second-game card balance explicitly imports the card rules, including defence casting. Select the defence whitelist per card balance.",
+      "source_evidence": "game/src/content/second_balance.gd:3-24; EL2 CMBN explicitly allows defence.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "CMBN",
+          "mounted_description": "Многократное. За 1 ед. эфира и принесение в жертву создания добавляет силу и здоровье пожертвованного создания к силе и здоровью указанного создания до конца хода противника его владельца. Указанное создание также становится кровожадным до конца хода противника его владельца",
+          "mounted_ability": "Самопожертвование. Многократное. Заплатить 1 ед. эфира, пожертвовать создание: сила и здоровье пожертвованного создания добавляются к силе и здоровью указанного создания до конца хода. Указанное создание также становится кровожадным до конца хода.",
+          "raw_original_key": "CMBNTt",
+          "raw_original_text": "Многократное. За 1 ед. эфира и принесение в жертву создания добавляет силу и здоровье пожертвованного создания к силе и здоровью указанного создания до конца хода. Указанное создание также становится кровожадным до конца хода"
+        }
+      ],
+      "tests": "Original EL1 refusal and imported-card defence permission pass.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "DUEL-014",
+      "status": "fixed",
+      "rationale": "Consume the accepted hand entry before payment reactions can discard a preceding entry. Card-retention mastery still keeps its accepted card.",
+      "source_evidence": "Final1.03 0x0071dbe0 removes card through0x0074f270 before payment0x007542b0.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "ZAPP",
+          "mounted_description": "Наносит 1 ед. урона указанному созданию или герою",
+          "mounted_ability": "",
+          "raw_original_key": "ZAPPTt",
+          "raw_original_text": "Deals 1 damage to target creature or hero"
+        }
+      ],
+      "tests": "WKHR/REDR/MNTH -> BATT discard regression passes with ZAPP initially at index1.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "DUEL-015",
+      "status": "retained",
+      "rationale": "User-approved resolution: Spell Translocation may trigger after any successful legal spell cast, including defence. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history.",
+      "source_evidence": "Final1.03 0x0071e170 contains attack gate; raw ScTtCEXC contradicts that restriction.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "CEXC",
+          "mounted_description": "Герой имеет шанс после сотворения заклинания сразу же получить еще одно из своей Книги",
+          "raw_original_key": "ScTtCEXC",
+          "raw_original_text": "Герой имеет шанс после сотворения заклинания сразу же получить еще одно из своей Книги"
+        },
+        {
+          "edition": "el2",
+          "code": "CEXC",
+          "mounted_description": "Герой имеет шанс после сотворения заклинания сразу же получить еще одно из своей Книги",
+          "raw_original_key": "ScTtCEXC",
+          "raw_original_text": "The hero has a chance to draw one more spell from the spell book each time he casts any spell"
+        }
+      ],
+      "tests": [
+        "Both-edition defence cast controls preserve CEXC draw.",
+        "tools/audit_casting_check.gd:common",
+        "tools/audit_approved_retained_check.gd:_defence_translocation"
+      ],
+      "implementation_files": [],
+      "integration_required": "",
+      "pre_approval_status": "deferred",
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "DUEL-015",
+        "selected_rule": "Spell Translocation may trigger after any successful legal spell cast, including defence.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Fresh combined validation is owned by root; these are owner-level checks."
+      },
+      "historical_semantic_rationale": "Defer original attack-only parity: the raw English description explicitly says every time the hero casts any spell; Russian is similarly unrestricted. The original phase gate conflicts with that rule. Defence behavior stays unchanged for user decision.",
+      "change": "Spell Translocation may trigger after any successful legal spell cast, including defence.",
+      "approved_verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved CEXC defence draws"
+        },
+        {
+          "edition": "el2",
+          "case": "approved CEXC defence draws"
+        }
+      ],
+      "validation": "Approved retained controls passed: 484 assertions across 50 compiled replay cases, plus the 562-check native casting suite for Redeemer controls. Exact scope and runtime hashes are recorded in approved-retained.json.",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json"
+      ]
+    },
+    {
+      "id": "DUEL-016",
+      "status": "fixed",
+      "rationale": "Presented script casts receive printed-cost ether through the ordinary setter before paying effective cost, preserving Stasis and ward surcharges. No card description overrides this documented script API behavior.",
+      "source_evidence": "Final1.03 script path0x007f92f0 ->0x007dc5c0 ->0x0072e450 ->0x00720d60.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "ZAPP",
+          "mounted_description": "Наносит 1 ед. урона указанному созданию или герою",
+          "mounted_ability": "",
+          "raw_original_key": "ZAPPTt",
+          "raw_original_text": "Deals 1 damage to target creature or hero"
+        },
+        {
+          "edition": "el2",
+          "code": "STSI",
+          "mounted_description": "Ни один герой не получает эфир никаким способом. Владелец этих чар должен заплатить эфир в начале хода или эти чары удаляются из игры. Стоимость поддержания Стазиса равна 2 ед. в первый ход и увеличивается на 2 в каждый следующий ход.",
+          "mounted_ability": "Стазис. Ни один герой не получает эфир никаким способом. Владелец этих чар должен заплатить эфир в начале хода или эти чары удаляются из игры. Стоимость поддержания Стазиса равна 2 ед. в первый ход и увеличивается на 2 в каждый следующий ход.",
+          "raw_original_key": "STSITt",
+          "raw_original_text": "Heroes do not gain ether by any means while Stasis is active. The controller of this enchantment must pay ether at the beginning of each turn or remove Stasis from play. The cost for maintaining Stasis in play is 2 ether on the first turn, then increases by 2 each following turn"
+        },
+        {
+          "edition": "el2",
+          "code": "LSWR",
+          "mounted_description": "Стоимость заклинаний типа \"Колдовство\" увеличивается на 2 кванта эфира",
+          "mounted_ability": "Малая защита от колдовства. Стоимость заклинаний типа \"Колдовство\" увеличивается на 2 кванта эфира",
+          "raw_original_key": "LSWRTt",
+          "raw_original_text": "Casting cost of sorcery spells increases by 2"
+        }
+      ],
+      "tests": "Plain, LSWR and STSI presented-cast ether outcomes5/3/4 pass.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "DUEL-018",
+      "status": "fixed",
+      "rationale": "A plain script cast still casts a spell. Separate post-cast mastery execution from paid/presented behavior; preserve presentation and payment flags.",
+      "source_evidence": "Final1.03 0x0071e0a0 enters shared dispatcher0x0071e170 and its post-cast masteries.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "CEXC",
+          "mounted_description": "Герой имеет шанс после сотворения заклинания сразу же получить еще одно из своей Книги",
+          "raw_original_key": "ScTtCEXC",
+          "raw_original_text": "The hero has a chance to draw one more spell from the spell book each time he casts any spell"
+        }
+      ],
+      "tests": "Plain script Zap draws via CEXC; paid presentation flags remain separate.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "DUEL-019",
+      "status": "fixed",
+      "rationale": "Plain script validation bypasses the hand-only NoTarget gate while preserving effect-specific ownership restrictions. Ordinary hand casts remain screened.",
+      "source_evidence": "Final1.03 0x0072e030 ->0x0071e0a0 -> script validator0x00720e00.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "PALN",
+          "mounted_description": "Всякий раз, когда зачарованному созданию наносится урон, равный урон получает его владелец",
+          "mounted_ability": "Болевая Связь. Всякий раз, когда зачарованному созданию наносится урон, равный урон получает его владелец",
+          "raw_original_key": "PALNTt",
+          "raw_original_text": "Each time enchanted creature suffers damage, creature's controller suffers equal damage"
+        },
+        {
+          "edition": "el2",
+          "code": "CANV",
+          "mounted_description": "Пожертвовать создание: получить здоровье в размере здоровья пожертвованного создания. Герой противника получает урон, равный силе пожертвованного создания, в руку героя приходит 1 заклинание",
+          "mounted_ability": "",
+          "raw_original_key": "CANVTt",
+          "raw_original_text": "Sacrifice creature: gain life equal to the sacrificed creature's toughness, draw 1 spell.  Enemy hero takes damage equal to sacrificed creature's power"
+        }
+      ],
+      "tests": "Hand PALN on BRMZ rejected; plain script accepted; enemy CANV sacrifice remains rejected.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "RED-BRGR-ORDER",
+      "status": "fixed",
+      "rationale": "Complete damage and clearing for one graveyard before moving to the next, so a newly added card in an already-cleared graveyard survives. The tooltip does not establish a contradictory simultaneous snapshot.",
+      "source_evidence": "Final1.03 0x006fc040 player loop damage0x00751b00 then removal0x0074f2f0.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "BRGR",
+          "mounted_description": "Каждый герой получает 3 ед. урона за каждое создание в своем могильнике. Все создания удаляются из могильников.",
+          "mounted_ability": "",
+          "raw_original_key": "BRGRTt",
+          "raw_original_text": "All heroes take 2 damage for each creature in their graveyard"
+        }
+      ],
+      "tests": "Redirected WKHR death leaves fresh TIWR in the previously cleared graveyard.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "RED-WLIF-PAYMENT",
+      "status": "fixed",
+      "rationale": "Apply the purchased temporary health before payment reactions. The stated health increase and original action sequence agree; cost wording does not specify a reaction-before-effect rule.",
+      "source_evidence": "EL1 ability0x0062bbd0; final1.03 0x006efe90 attaches before payment.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "WLIF",
+          "mounted_description": "Телохранитель (не может атаковать). Летает.  Огненный вихрь (в конце боя уничтожает любое летающее создание, которые получило боевой урон от этой стены адского пламени). Эфирный жар (за X ед. эфира здоровье этой стены адского пламени увеличивается на X до конца хода противника)",
+          "mounted_ability": "Эфирный жар. Заплатить X ед. эфира: здоровье этой стены адского пламени увеличивается на X до конца хода",
+          "raw_original_key": "WLIFTt",
+          "raw_original_text": "Телохранитель (не может атаковать). Летает.  Огненный вихрь (в конце боя уничтожает любое летающее создание, которые получило боевой урон от этой стены адского пламени). Эфирный жар (за X ед. эфира здоровье этой стены адского пламени увеличивается на X до конца хода)"
+        },
+        {
+          "edition": "el2",
+          "code": "WLIF",
+          "mounted_description": "Телохранитель (не может атаковать). Летает. Огненный вихрь (в конце боя уничтожает любое летающее создание, которые получило боевой урон от этой стены адского пламени). Эфирный жар (за X ед. эфира здоровье этой стены адского пламени увеличивается на X до конца хода противника)",
+          "mounted_ability": "Эфирный жар. Заплатить X ед. эфира: здоровье этой стены адского пламени увеличивается на X до конца хода",
+          "raw_original_key": "WLIFTt",
+          "raw_original_text": "Walls can not attack. Flying. At the end of combat, destroy any creature with Flying ability that received combat damage from Wall of Inferno Flames. Pay X ether: toughness of this Wall of Inferno Flames increases by X until end of turn"
+        }
+      ],
+      "tests": "Both editions preserve1/11 Wall with10 damage afterX1 under REDR/MNTH.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "RED-ORSH-STASIS",
+      "status": "retained",
+      "rationale": "User-approved resolution: Orc Ritual pays its stated ether-channel cost even under Stasis. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history.",
+      "source_evidence": "Final1.03 0x006ee620 uses0x0074f540, whose Stasis equal-ether guard accidentally suppresses channel loss; mounted final abilityAb179 explicitly sacrifices a channel.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "ORSH",
+          "mounted_description": "Владелец получает 1 ед. эфира в начале хода. Орковский обряд. Принудительный отдых, пожертвовать эфирный канал: снять указанные чары",
+          "mounted_ability": "Орковский обряд. Принудительный отдых, пожертвовать эфирный канал: снять указанные чары",
+          "raw_original_key": "ORSHTt",
+          "raw_original_text": "Rest: get 1 ether"
+        },
+        {
+          "edition": "el2",
+          "code": "STSI",
+          "mounted_description": "Ни один герой не получает эфир никаким способом. Владелец этих чар должен заплатить эфир в начале хода или эти чары удаляются из игры. Стоимость поддержания Стазиса равна 2 ед. в первый ход и увеличивается на 2 в каждый следующий ход.",
+          "mounted_ability": "Стазис. Ни один герой не получает эфир никаким способом. Владелец этих чар должен заплатить эфир в начале хода или эти чары удаляются из игры. Стоимость поддержания Стазиса равна 2 ед. в первый ход и увеличивается на 2 в каждый следующий ход.",
+          "raw_original_key": "STSITt",
+          "raw_original_text": "Heroes do not gain ether by any means while Stasis is active. The controller of this enchantment must pay ether at the beginning of each turn or remove Stasis from play. The cost for maintaining Stasis in play is 2 ether on the first turn, then increases by 2 each following turn"
+        }
+      ],
+      "tests": [
+        "Stasis control confirms ritual still consumes one of3 channels.",
+        "tools/audit_casting_check.gd:second",
+        "tools/audit_approved_retained_check.gd:_ritual_stasis_channel"
+      ],
+      "implementation_files": [],
+      "integration_required": "",
+      "pre_approval_status": "deferred",
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "RED-ORSH-STASIS",
+        "selected_rule": "Orc Ritual pays its stated ether-channel cost even under Stasis.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Fresh combined validation is owned by root; these are owner-level checks."
+      },
+      "historical_semantic_rationale": "Defer the original setter side effect: final Orc Ritual explicitly sacrifices an ether channel. Stasis forbids ether gain and does not waive this separate cost. Keep the existing channel sacrifice.",
+      "change": "Orc Ritual pays its stated ether-channel cost even under Stasis.",
+      "approved_verification_cases": [
+        {
+          "edition": "el2",
+          "case": "approved ORSH channel under STSI"
+        }
+      ],
+      "validation": "Approved retained controls passed: 484 assertions across 50 compiled replay cases, plus the 562-check native casting suite for Redeemer controls. Exact scope and runtime hashes are recorded in approved-retained.json.",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json"
+      ]
+    },
+    {
+      "id": "RED-ANHL-SNAPSHOT",
+      "status": "fixed",
+      "rationale": "Snapshot both armies power before paying the internal per-creature cost; then resolve destruction and damage using that snapshot. Preserve total payment accounting for traps.",
+      "source_evidence": "Final1.03 0x006f9f90 counts power before0x007542b0 surcharge.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "ANHL",
+          "mounted_description": "Уничтожить все создания в игре. Каждый герой получает урон в размере суммарной силы всех уничтоженных созданий противника. Для колдования требует дополнительно по 1 ед. эфира за каждое создание",
+          "mounted_ability": "",
+          "raw_original_key": "ANHLTt",
+          "raw_original_text": "Pay X ether in addition to base casting cost, destroy all creatures, both yours and enemy's, where X is number of creatures affected by this spell. Each hero receives damage equal to the total power of all destroyed enemy’s creatures"
+        }
+      ],
+      "tests": "MNTH/REDR wall case ends hero health13/17 and pays5 ether.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "RED-KBEL-PLANE",
+      "status": "fixed",
+      "rationale": "The Colourless Plane prevents the Elder from readying its occupants. Keep normal Ether recipients eligible.",
+      "source_evidence": "Final1.03 0x006ee000 explicitly requires recipient Plane counter0.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "KBEL",
+          "mounted_description": "Зов кобольдов (за принудительный отдых поднимает всех дружественных кобольдов за исключением старейшин)",
+          "mounted_ability": "Зов кобольдов. Принудительный отдых: поднять всех кобольдов за исключением старейшин",
+          "raw_original_key": "KBELTt",
+          "raw_original_text": "Rest: get up all kobolds except Kobold Elders"
+        }
+      ],
+      "tests": "Resting Plane KBSH remains resting; Ether KBSH wakes.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "RED-DSIG-PAYMENT",
+      "status": "fixed",
+      "rationale": "Pay printed target surcharge after exile; preserve base-cost payment and full upfront affordability validation. The stated exile is followed by the effect-specific charge in both source implementations.",
+      "source_evidence": "EL1 0x0062ea00 and final1.03 0x006f2e70 remove before extra payment.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "DSIG",
+          "mounted_description": "Заплатить X ед. эфира: удалить из игры указанное создание со стоимостью X ед. эфира или меньше (это создание не может использовать способность регенерации для предотвращения данного эффекта)",
+          "mounted_ability": "",
+          "raw_original_key": "DSIGTt",
+          "raw_original_text": "Заплатить X ед. эфира: удалить из игры указанное создание со стоимостью X ед. эфира или меньше (это создание не может использовать способность регенерации для предотвращения данного эффекта)"
+        },
+        {
+          "edition": "el2",
+          "code": "DSIG",
+          "mounted_description": "Заплатить X ед. эфира: удалить из игры указанное создание со стоимостью X ед. эфира (это создание не может использовать способность регенерации для предотвращения данного эффекта)",
+          "mounted_ability": "",
+          "raw_original_key": "DSIGTt",
+          "raw_original_text": "Pay X ether: remove target creature with casting cost X out of play, target creature cannot use the Regeneration ability to prevent this"
+        }
+      ],
+      "tests": "Both editions produce14health/43ether from50ether for WLIF/REDR/MNTH.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "BLUE-001",
+      "status": "fixed",
+      "rationale": "Choose a random remaining creature card, dispatch its discard reaction immediately, then repeat. Deterministic first-three selection was an undocumented rule.",
+      "source_evidence": "EL1 0x0060c410; final1.03 0x006d01b0; new native before-hand trace confirms front insertion in the original fixture.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "CURS",
+          "mounted_description": "Указанный герой сбрасывает с руки 3 заклинания с созданиями",
+          "mounted_ability": "",
+          "raw_original_key": "CURSTt",
+          "raw_original_text": "Указанный герой сбрасывает с руки 3 заклинания с созданиями"
+        },
+        {
+          "edition": "el2",
+          "code": "CURS",
+          "mounted_description": "Указанный герой сбрасывает с руки до 3 заклинаний с созданиями",
+          "mounted_ability": "",
+          "raw_original_key": "CURSTt",
+          "raw_original_text": "Target hero discards 3 summon spells"
+        }
+      ],
+      "tests": "Three original seeds pass in both editions using the original actual rail [GROG,GBAT,AVAS,KBWR,TIWR].",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "BLUE-002",
+      "status": "fixed",
+      "rationale": "Use the card database casting cost for the at-most3 condition, excluding discounts and ward taxes.",
+      "source_evidence": "EL1 0x00613050; final1.03 0x006d6ca0 reads printed Cost field.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "LSUS",
+          "mounted_description": "Вернуть указанное создание со стоимостью вызова 3 или меньше из игры в руку владельца",
+          "mounted_ability": "",
+          "raw_original_key": "LSUSTt",
+          "raw_original_text": "Вернуть указанное создание со стоимостью вызова 3 или меньше из игры в руку владельца"
+        },
+        {
+          "edition": "el2",
+          "code": "LSUS",
+          "mounted_description": "Вернуть указанное создание со стоимостью вызова 3 или меньше из игры в руку владельца",
+          "mounted_ability": "",
+          "raw_original_key": "LSUSTt",
+          "raw_original_text": "Return target creature with casting cost 3 or less from play to its controller's hand"
+        }
+      ],
+      "tests": "Discounted LMMN rejected in both; warded TIWR accepted inEL2.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "BLUE-003",
+      "status": "fixed",
+      "rationale": "A successful mastery creates a lasting temporary NoRegen status, instead of only modifying the immediate damage call. Its expiry follows current controller.",
+      "source_evidence": "EL1 0x006108d0/0x00610b50; final1.03 0x006d47b0/0x006d4a00 and expiry0x006c6f10.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "HUNG",
+          "mounted_description": "Указанное создание наносит себе урон, равный собственной силе",
+          "mounted_ability": "",
+          "raw_original_key": "HUNGTt",
+          "raw_original_text": "Указанное создание наносит себе урон, равный собственной силе"
+        },
+        {
+          "edition": "el1",
+          "code": "UHGW",
+          "mounted_description": "Герой имеет шанс не дать созданию, указанному в качестве цели для заклинания «Голод», воспользоваться возможностью регенерации",
+          "raw_original_key": "ScTtUHGW",
+          "raw_original_text": "Герой имеет шанс не дать созданию, указанному в качестве цели для заклинания «Голод», воспользоваться возможностью регенерации"
+        },
+        {
+          "edition": "el2",
+          "code": "HUNG",
+          "mounted_description": "Указанное создание наносит себе урон, равный собственной силе",
+          "mounted_ability": "",
+          "raw_original_key": "HUNGTt",
+          "raw_original_text": "Target creature deals itself damage equal to its power"
+        },
+        {
+          "edition": "el2",
+          "code": "UHGW",
+          "mounted_description": "Герой имеет шанс не дать созданию, указанному в качестве цели для заклинания «Голод», воспользоваться возможностью регенерации",
+          "raw_original_key": "ScTtUHGW",
+          "raw_original_text": "Every time the hero casts the \"Hunger\" spell, there is a chance to prevent use of regeneration ability to restore the target's life"
+        }
+      ],
+      "tests": "Both editions prevent subsequent Rift regeneration and expire the status at the correct opposing-controller turn end.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "BLUE-005",
+      "status": "fixed",
+      "rationale": "Rouse skips spirits in the Colourless Plane while readying eligible Ether spirits.",
+      "source_evidence": "Final1.03 0x006c5d80 explicitly tests Plane counter0.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "SHSP",
+          "mounted_description": "Вампир. Регенерация (2). Броня призраков (увеличивает на 1 здоровье всех призраков-воинов). Зов призраков (за принудительный отдых поднимает всех призраков-воинов)",
+          "mounted_ability": "Зов призраков. Принудительный отдых: поднять всех призраков-воинов",
+          "raw_original_key": "SHSPTt",
+          "raw_original_text": "Lifetap. Regeneration (2). The Toughness of all Warrior Spirits increases by 1. Rest: get up all Warrior Spirits"
+        }
+      ],
+      "tests": "Plane WRSP stays resting and Ether WRSP wakes.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "GREEN-HEAL-ORDER",
+      "status": "fixed",
+      "rationale": "Apply Healing before its chosen-X payment reactions; the original never reaches fatal health in the demonstrated case.",
+      "source_evidence": "EL1 0x0061dd80 heals through0x00665bc0 before payment0x00669780.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "HEAL",
+          "mounted_description": "Заплатить X ед. эфира: получить X здоровья",
+          "mounted_ability": "",
+          "raw_original_key": "HEALTt",
+          "raw_original_text": "Заплатить X ед. эфира: получить X здоровья"
+        }
+      ],
+      "tests": "5health/30ether withMNTH, X10 ends4health/19ether.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "GREEN-SPLK-ORDER",
+      "status": "fixed",
+      "rationale": "Resolve sacrifice and channel gain before ability payment, preserving sacrifice-triggered healing before thorn damage.",
+      "source_evidence": "EL1 0x0061d050; final1.03 0x006e0fc0 sacrifice -> channels0x0074f540 -> payment0x007542b0.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "SPLK",
+          "mounted_description": "Многократное. За 1 ед. эфира и принесение в жертву создания дает 1 эфирный канал",
+          "mounted_ability": "Эфирная подпитка. Заплатить 1 ед. эфира, пожертвовать создание: получить 1 эфирный канал",
+          "raw_original_key": "SPLKTt",
+          "raw_original_text": "Многократное. За 1 ед. эфира и принесение в жертву создания дает 1 эфирный канал"
+        },
+        {
+          "edition": "el2",
+          "code": "SPLK",
+          "mounted_description": "Многократное. За 2 ед. эфира и принесение в жертву создания дает 2 эфирных канала",
+          "mounted_ability": "Эфирная Подпитка. Заплатить 2 ед. эфира, пожертвовать создание: получить 2 эфирных канала",
+          "raw_original_key": "SPLKTt",
+          "raw_original_text": "Recycling. Pay 2 ether, sacrifice creature: gain 2 ether channel"
+        }
+      ],
+      "tests": "Both original health/ether outcomes pass with three Spiritual Webs and multiple Thorns.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "GREEN-TWST-SURVIVOR",
+      "status": "fixed",
+      "rationale": "Read a surviving target power after the lethal attempt. A Lifeguard survivor retains its own buffs; a dead target retains the previous bare-stat path.",
+      "source_evidence": "Final1.03 0x006ea2f0 reads power after0x00752b30.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "TWST",
+          "mounted_description": "Уничтожает указанное создание, наносит сотворившему X ед. урона, где X – сила уничтоженного создания. Регенерация не спасает создание",
+          "mounted_ability": "",
+          "raw_original_key": "TWSTTt",
+          "raw_original_text": "Destroy target creature, deal X damage to the caster, where X is the power of the destroyed creature"
+        }
+      ],
+      "tests": "LSST/LFGR Tick survives as3/3 and hero loses3health.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "GREEN-CAFG-SELF",
+      "status": "fixed",
+      "rationale": "Self-targeted spores are legal and must deliver their normal damage reactions before source sacrifice.",
+      "source_evidence": "EL1 0x00615d50; final1.03 0x006da0c0 applies damage before GFNR/source destruction.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "CAFG",
+          "mounted_description": "Не может атаковать. Жалящие споры (за принесение в жертву наносит X ед. урона указанному созданию или герою, где X – сила плотоядного фингуса на момент пожертвования)",
+          "mounted_ability": "Жалящие споры. Пожертвовать: нанести X ед. урона указанному созданию или герою, где X – сила плотоядного фингуса на момент пожертвования",
+          "raw_original_key": "CAFGTt",
+          "raw_original_text": "Не может атаковать. Жалящие споры (за принесение в жертву наносит X ед. урона указанному созданию или герою, где X – сила плотоядного фингуса на момент пожертвования)"
+        },
+        {
+          "edition": "el2",
+          "code": "CAFG",
+          "mounted_description": "Не может атаковать. Жалящие споры (за принесение в жертву наносит X ед. урона указанному созданию или герою, где X – сила плотоядного фингуса на момент пожертвования)",
+          "mounted_ability": "Жалящие споры. Пожертвовать: нанести X ед. урона указанному созданию или герою, где X – сила плотоядного фингуса на момент пожертвования",
+          "raw_original_key": "CAFGTt",
+          "raw_original_text": "Cannot attack. Sacrifice: deal X damage to target creature or hero, where X is the power of this creature"
+        }
+      ],
+      "tests": "Both editions: blessed CAFG with PALN self-target loses4herohealth and dies.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "BLACK-TPLF-ENBR",
+      "status": "fixed",
+      "rationale": "Healing equals health actually removed, limited by remaining target health. Prevented damage cannot be stolen.",
+      "source_evidence": "Final1.03 0x006b5530 heals the amount returned by0x00751b00.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "TPLF",
+          "mounted_description": "Заплатить X ед. эфира: забрать X ед. здоровья у вражеского героя",
+          "mounted_ability": "",
+          "raw_original_key": "TPLFTt",
+          "raw_original_text": "Pay X ether: drain X life from enemy hero"
+        }
+      ],
+      "tests": "X5 into ENBR yields12/18health from10/20.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "BLACK-JRRG-GRAVE-ORDER",
+      "status": "retained",
+      "rationale": "User-approved resolution: EL1 Juryrig returns the newest, last creature in the graveyard. Original conflicting behavior and the earlier semantic judgment remain preserved in semantics.json and the dated history.",
+      "source_evidence": "EL1 0x005edde0 takes front; finalEL2 0x006b18a0 takes back; raw JRRGTt says last creature.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "JRRG",
+          "mounted_description": "Возвращает последнее создание из могильника владельца в руку владельца, наносит 1 ед. урона герою противника",
+          "mounted_ability": "",
+          "raw_original_key": "JRRGTt",
+          "raw_original_text": "Возвращает последнее создание из могильника владельца в руку владельца, наносит 1 ед. урона герою противника"
+        },
+        {
+          "edition": "el2",
+          "code": "JRRG",
+          "mounted_description": "Возвращает последнее создание из могильника владельца в руку владельца, наносит 1 ед. урона герою противника",
+          "mounted_ability": "",
+          "raw_original_key": "JRRGTt",
+          "raw_original_text": "Returns last creature in your graveyard to your hand, deals 1 damage to the enemy hero"
+        }
+      ],
+      "tests": [
+        "Both editions preserve return of newest TIWR from [GBAT,TIWR].",
+        "tools/audit_casting_check.gd:common",
+        "tools/audit_approved_retained_check.gd:_newest_grave"
+      ],
+      "implementation_files": [],
+      "integration_required": "",
+      "pre_approval_status": "deferred",
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "BLACK-JRRG-GRAVE-ORDER",
+        "selected_rule": "EL1 Juryrig returns the newest, last creature in the graveyard.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Fresh combined validation is owned by root; these are owner-level checks."
+      },
+      "historical_semantic_rationale": "Defer original EL1 oldest-card parity: both raw descriptions specify the last creature, matching the existing newest-card rule. Preserve it for user decision.",
+      "change": "EL1 Juryrig returns the newest, last creature in the graveyard.",
+      "approved_verification_cases": [
+        {
+          "edition": "el1",
+          "case": "approved JRRG newest grave"
+        },
+        {
+          "edition": "el2",
+          "case": "approved JRRG newest grave"
+        }
+      ],
+      "validation": "Approved retained controls passed: 484 assertions across 50 compiled replay cases, plus the 562-check native casting suite for Redeemer controls. Exact scope and runtime hashes are recorded in approved-retained.json.",
+      "evidence": [
+        "audit/resolution/evidence/approved-retained.json"
+      ]
+    },
+    {
+      "id": "BLACK-BRRL-RMBD",
+      "status": "fixed",
+      "rationale": "Remove RMBD checks from Broken Reality. The mastery explicitly names the distinct Mana Burn enchantment, and both sources give Broken Reality no mastery hook.",
+      "source_evidence": "EL1 0x005f26d0; final1.03 0x006b5a20 snapshots ether, zeroes it, damages directly.",
+      "description_evidence": [
+        {
+          "edition": "el1",
+          "code": "BRRL",
+          "mounted_description": "Удаляет весь эфир, оставшийся у указанного героя и наносит ему урон, равный количеству удаленного эфира",
+          "mounted_ability": "",
+          "raw_original_key": "BRRLTt",
+          "raw_original_text": "Удаляет весь эфир, оставшийся у указанного героя и наносит ему урон, равный количеству удаленного эфира"
+        },
+        {
+          "edition": "el1",
+          "code": "RMBD",
+          "mounted_description": "Герой имеет шанс избежать урона от действия чар «Эфирный ожог» или уменьшить его величину",
+          "raw_original_key": "ScTtRMBD",
+          "raw_original_text": "Герой имеет шанс избежать урона от действия чар «Эфирный ожог» или уменьшить его величину"
+        },
+        {
+          "edition": "el2",
+          "code": "BRRL",
+          "mounted_description": "Удаляет весь эфир, оставшийся у указанного героя и наносит ему урон, равный количеству удаленного эфира",
+          "mounted_ability": "",
+          "raw_original_key": "BRRLTt",
+          "raw_original_text": "Remove all ether from target hero's ether pool, deal damage to that hero equal to the amount of ether removed"
+        },
+        {
+          "edition": "el2",
+          "code": "RMBD",
+          "mounted_description": "Герой имеет шанс избежать урона от действия чар «Обжигающий эфир» или уменьшить его величину",
+          "raw_original_key": "ScTtRMBD",
+          "raw_original_text": "Hero has a chance to avoid or reduce damage received from the \"Ether Burn\" spell"
+        }
+      ],
+      "tests": "Both editions lose5health and all5ether; random state remains212 despite guaranteed RMBD chance.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    },
+    {
+      "id": "BLACK-MDWP-BMWM-ORDER",
+      "status": "fixed",
+      "rationale": "Interleave each discard reaction and BMWM trial, while retaining one aggregate final damage hit.",
+      "source_evidence": "Final1.03 0x006b5d30 calls0x00755f30 then0x00756510 inside each iteration.",
+      "description_evidence": [
+        {
+          "edition": "el2",
+          "code": "MDWP",
+          "mounted_description": "Указанный герой сбрасывает с руки все заклинания",
+          "mounted_ability": "",
+          "raw_original_key": "MDWPTt",
+          "raw_original_text": "Target hero discards all spells"
+        }
+      ],
+      "tests": "Seed212 retort fixture ends14foehealth, [STRG,PSBR], RNG5837627.",
+      "implementation_files": [
+        "game/src/duel/state.gd"
+      ],
+      "integration_required": ""
+    }
+  ],
+  "validation": {
+    "editor_import": "passed Godot4.7.2",
+    "focused_test": "tools/audit_casting_check.gd",
+    "checks": 103,
+    "failures": 0,
+    "script_errors": 0,
+    "git_diff_check": "passed",
+    "integrated_test_command": "Godot --headless --path game --script ../tools/audit_casting_check.gd -- --integrated",
+    "integrated_test_status": "Root previously passed145 integrated assertions; follow-up patch adds6 OBLS assertions (expected151); full combined validation owned by root."
+  },
+  "integration_requests": [
+    "Replace cleanse branch with _dispel_all() alongside lifecycle helper merge (BLUE-007).",
+    "Change bless call to _bless(side,target,rule) alongside artifact helper signature merge.",
+    "Phase helper includes artifact rule.phase handling requested by artifact owner; merge that shared function only once.",
+    "ETTD trade branch now calls _dispel, integrating lifecycle-owned DUEL-006.",
+    "Retained target Dictionary must be updated after departure cleanup before casting reads it."
+  ],
+  "additional_edits": [
+    "DUEL-006 ETTD -> _dispel caller integration",
+    "Returned-artifact phase handling requested by artifact owner"
+  ],
+  "preservation": "Historical audit reports and captured outcomes unchanged; no production main-worktree code changed, no commits or PRs.",
+  "followups": [
+    {
+      "id": "CAST-FLIC-TARGET-LOSS",
+      "status": "fixed",
+      "outside_original_assignments": true,
+      "rationale": "User explicitly approved safe target-loss recovery. Resolve the exact selected enchantment again after payment. If it has departed, skip removal and its surcharge; preserve the paid casting cost, ordinary taxes, and post-cast hooks. A different surviving copy of the same enchantment is not removed instead. The original crash/duplication evidence is preserved and is not claimed to match this recovery.",
+      "scenario": "Own TIWR with REDR, global MNTH, 50 ether/20 health; cast FLIC at REDR. The base two-ether payment kills the Tick and removes the selected enchantment before Flicker resolves.",
+      "source_evidence": [
+        "Original EL1 full command faults at 0x00635cc4 reading null+0x10.",
+        "Original EL2 1.01 full command faults at 0x005fa9ef reading null+0x10.",
+        "Final1.03 0x006fa470 calls 0x00753900 then reads returned object+0x10 without a null check; 0x0074fd20 only permits payment after a successful dispel."
+      ],
+      "controls": "Adding SHSK keeps the Tick alive through base payment: both original commands succeed, pay4 ether total, and leave caster health18. Missing-target fault states show only the two-ether base payment: mana48/health20.",
+      "implementation": "game/src/duel/state.gd:1658",
+      "evidence": [
+        "audit/resolution/evidence/casting/flic_lifetime_native.py",
+        "audit/resolution/evidence/casting/flic-lifetime-original.json",
+        "audit/resolution/evidence/casting/flic_lifetime_check.gd",
+        "audit/resolution/evidence/approved-casting.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "validation": "MAIN live casting: 261 checks, 0 failures, including 20 recovery scenarios; compiled native casting: 562 checks, 0 failures, including 12 approved command lines. No script errors.",
+      "pre_approval_status": "deferred",
+      "historical_semantic_rationale": "FLIC has the same payment-target-loss crash in both originals. The original does not establish a successful removal surcharge or post-cast result after that fault. The user required original-game bugs and ambiguous rules to remain unchanged for decision; no production fix was made.",
+      "change": "Resolve the exact selected enchantment again after payment. If it has departed, skip removal and its surcharge; preserve the paid casting cost, ordinary taxes, and post-cast hooks. A different surviving copy of the same enchantment is not removed instead.",
+      "tests": [
+        "Both editions, hand and presented script: wounded TIWR with REDR dies during MNTH base payment. Cast completes, only base cost is paid, TIWR remains only in the graveyard, and CEXC draws normally.",
+        "Both editions, hand and presented script survivor control: a real SHSK spell keeps TIWR alive. FLIC removes REDR and pays its two-ether surcharge after removal; hero loses two health to that later MNTH payment.",
+        "EL2 hero LFGR is consumed by MNTH during FLIC base payment. The hero remains alive; missing selected copy costs no surcharge. A second unselected LFGR remains available for a later hit.",
+        "EL2 LSWR tax remains spent when the target dies: four ether total, rather than six including the unavailable surcharge. OST3 produces a 4/4 Redeemer.",
+        "EL2 OST3 produces a 2/2 Redeemer for the missing creature-target case and a 4/4 Redeemer for the surviving-target case."
+      ],
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "CAST-FLIC-TARGET-LOSS",
+        "selected_rule": "If payment removed Flicker's selected enchantment, keep the card and base payment spent, skip removal and its surcharge, and finish normal post-cast reactions.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Owner-level live/native checks passed; fresh combined validation belongs to root."
+      }
+    },
+    {
+      "id": "CAST-GIFT-TARGET-LOSS",
+      "status": "fixed",
+      "outside_original_assignments": true,
+      "rationale": "User explicitly approved safe target-loss recovery. Transfer ownership, controller and Gift mark only while the accepted creature remains in play. A target killed by base payment stays in its existing graveyard, while the spent cast and post-cast hooks complete normally. The original crash/duplication evidence is preserved and is not claimed to match this recovery.",
+      "scenario": "EL2 own TIWR with damage1 and REDR, global MNTH, 50 ether/20 health; cast GIFT at the Tick. One point of base-payment damage kills it (old1.01 cost1; final1.03 cost2).",
+      "source_evidence": [
+        "Original EL2 full command faults with invalid access0x38 at0x0061692a.",
+        "Final1.03 Gift0x006d3dd0 retains the target through controller/owner movement without checking its dying flag."
+      ],
+      "controls": "SHSK survivor control succeeds: Tick moves to opponent, no card added to hand or grave; caster mana49/health20 in old1.01.",
+      "implementation": "game/src/duel/state.gd:1840",
+      "evidence": [
+        "audit/resolution/evidence/casting/extra_targets_native.py",
+        "audit/resolution/evidence/casting/extra-targets-original.json",
+        "audit/resolution/evidence/approved-casting.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "pre_approval_status": "deferred",
+      "historical_semantic_rationale": "The accepted Gift target can die during base payment. The original EL2 command also faults; its behavior does not establish a valid way to recover or transfer a dead creature. Per the user instruction, leave this original-game conflict unchanged for decision.",
+      "change": "Transfer ownership, controller and Gift mark only while the accepted creature remains in play. A target killed by base payment stays in its existing graveyard, while the spent cast and post-cast hooks complete normally.",
+      "tests": [
+        "Hand and presented script: wounded TIWR with REDR dies during MNTH payment. GIFT completes, base cost stays paid, and the dead creature is not moved or marked.",
+        "SHSK survivor control transfers the creature permanently to the opponent, marks it with GIFT, and retains its waiting-turn restriction.",
+        "CEXC draws and OST3 produces a Redeemer after both the lost-target and surviving-target casts."
+      ],
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "CAST-GIFT-TARGET-LOSS",
+        "selected_rule": "If payment removed Gift's creature, keep the card and base payment spent, skip transfer, and finish normal post-cast reactions.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Owner-level live/native checks passed; fresh combined validation belongs to root."
+      },
+      "validation": "MAIN live casting: 261 checks, 0 failures, including 20 recovery scenarios; compiled native casting: 562 checks, 0 failures, including 12 approved command lines. No script errors."
+    },
+    {
+      "id": "CAST-OCLV-TARGET-LOSS",
+      "status": "fixed",
+      "outside_original_assignments": true,
+      "rationale": "User explicitly approved safe target-loss recovery. Apply either the Pale destroy branch or non-Pale return branch only to a creature still in play after payment. A creature already killed is not returned as an additional hand card. The original crash/duplication evidence is preserved and is not claimed to match this recovery.",
+      "scenario": "EL2 own TIWR with damage1 and REDR, global MNTH, 50 ether/20 health; cast OCLV at the Tick. The three-ether base payment kills it.",
+      "source_evidence": [
+        "Original EL2 full command succeeds with hand_codes[0]=[TIWR] and grave[0]=[TIWR].",
+        "Final1.03 Outer Cleave0x00708050 non-Pale branch gives the retained target card through0x0074f1e0/0x00751380 before removal0x007513e0, without a dying guard."
+      ],
+      "controls": "SHSK survivor control succeeds with the Tick only in hand and an empty graveyard. Both cases leave mana47/health20.",
+      "implementation": "game/src/duel/state.gd:1775",
+      "evidence": [
+        "audit/resolution/evidence/casting/extra_targets_native.py",
+        "audit/resolution/evidence/casting/extra-targets-original.json",
+        "audit/resolution/evidence/approved-casting.json",
+        "audit/resolution/evidence/approved-native.json"
+      ],
+      "pre_approval_status": "deferred",
+      "historical_semantic_rationale": "Original Outer Cleave returns a non-Pale target card after payment has killed that creature, leaving the same creature card in both hand and graveyard. Importing that duplication conflicts with ordinary return-to-hand semantics; a different recovery rule would be invented. Leave this conflict unchanged for user decision.",
+      "change": "Apply either the Pale destroy branch or non-Pale return branch only to a creature still in play after payment. A creature already killed is not returned as an additional hand card.",
+      "tests": [
+        "Hand and presented script: wounded TIWR with REDR dies during the three-ether MNTH payment. It remains only in the graveyard; OCLV is spent and CEXC still draws.",
+        "SHSK survivor control returns TIWR to hand and leaves its graveyard empty.",
+        "A surviving Pale SMFX is destroyed without dissipation or a hand return, preserving the existing Pale branch.",
+        "OST3 produces a 3/3 Redeemer after lost-target and surviving-target casts."
+      ],
+      "resolution_approval": {
+        "approval_id": "2026-12-02-approved-duel-rules",
+        "decision_id": "CAST-OCLV-TARGET-LOSS",
+        "selected_rule": "If payment killed Outer Cleave's creature, keep the card and base payment spent, skip the return and any hand/grave duplication, and finish normal post-cast reactions.",
+        "authority": "audit/resolution/approval.json",
+        "integration": "Owner-level live/native checks passed; fresh combined validation belongs to root."
+      },
+      "validation": "MAIN live casting: 261 checks, 0 failures, including 20 recovery scenarios; compiled native casting: 562 checks, 0 failures, including 12 approved command lines. No script errors."
+    }
+  ],
+  "followup_patch": "build/audit-fixes/worktrees/casting/build/casting-followup.patch",
+  "retained": 3,
+  "additional_fixed_followups": 3,
+  "approval_verification": {
+    "approval_id": "2026-12-02-approved-duel-rules",
+    "evidence": [
+      "audit/resolution/evidence/approved-casting.json",
+      "audit/resolution/evidence/approved-retained.json"
+    ],
+    "integration": "Fresh combined validation passed for this approval ID; see audit/resolution/validation.json for integrated checks and exact installed fingerprints. This block retains the owner-level evidence."
+  }
+}

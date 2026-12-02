@@ -1,0 +1,894 @@
+[
+  {
+    "edition": "el1",
+    "version": "original EL1",
+    "case_index": 4,
+    "spec": "RMBD",
+    "forced": 0,
+    "config": {
+      "spec": "RMBD",
+      "side": 1,
+      "action": [
+        "cast",
+        0,
+        "BRRL",
+        [
+          1
+        ]
+      ],
+      "units": [],
+      "setup": [],
+      "mana": [
+        20,
+        5
+      ]
+    },
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        20,
+        5
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [
+          "BRRL"
+        ],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "accepted": true,
+    "after": {
+      "health": [
+        20,
+        15
+      ],
+      "mana": [
+        19,
+        0
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "trace": []
+  },
+  {
+    "edition": "el1",
+    "version": "original EL1",
+    "case_index": 4,
+    "spec": "RMBD",
+    "forced": 1,
+    "config": {
+      "spec": "RMBD",
+      "side": 1,
+      "action": [
+        "cast",
+        0,
+        "BRRL",
+        [
+          1
+        ]
+      ],
+      "units": [],
+      "setup": [],
+      "mana": [
+        20,
+        5
+      ]
+    },
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        20,
+        5
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [
+          "BRRL"
+        ],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "accepted": true,
+    "after": {
+      "health": [
+        20,
+        15
+      ],
+      "mana": [
+        19,
+        0
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "trace": []
+  },
+  {
+    "edition": "el1",
+    "version": "original EL1",
+    "case_index": 5,
+    "spec": "RMBD",
+    "forced": 0,
+    "config": {
+      "spec": "RMBD",
+      "side": 0,
+      "action": [
+        "end",
+        1
+      ],
+      "units": [],
+      "setup": [
+        [
+          0,
+          "MNBN",
+          []
+        ]
+      ],
+      "mana": [
+        5,
+        20
+      ]
+    },
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        5,
+        20
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNBN"
+        ]
+      ],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "accepted": true,
+    "after": {
+      "health": [
+        15,
+        20
+      ],
+      "mana": [
+        5,
+        5
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNBN"
+        ]
+      ],
+      "channels": [
+        3,
+        5
+      ],
+      "ply": 1,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "trace": [
+      {
+        "code": "RMBD",
+        "trials": 5,
+        "successes": 0,
+        "caller": "0066aaae",
+        "stack_code_words": [
+          "00631ff1"
+        ]
+      }
+    ]
+  },
+  {
+    "edition": "el1",
+    "version": "original EL1",
+    "case_index": 5,
+    "spec": "RMBD",
+    "forced": 1,
+    "config": {
+      "spec": "RMBD",
+      "side": 0,
+      "action": [
+        "end",
+        1
+      ],
+      "units": [],
+      "setup": [
+        [
+          0,
+          "MNBN",
+          []
+        ]
+      ],
+      "mana": [
+        5,
+        20
+      ]
+    },
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        5,
+        20
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNBN"
+        ]
+      ],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "accepted": true,
+    "after": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        5,
+        5
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNBN"
+        ]
+      ],
+      "channels": [
+        3,
+        5
+      ],
+      "ply": 1,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "trace": [
+      {
+        "code": "RMBD",
+        "trials": 5,
+        "successes": 5,
+        "caller": "0066aaae",
+        "stack_code_words": [
+          "00631ff1"
+        ]
+      }
+    ]
+  },
+  {
+    "edition": "el2",
+    "version": "inspection EL2 1.01",
+    "case_index": 4,
+    "spec": "RMBD",
+    "forced": 0,
+    "config": {
+      "spec": "RMBD",
+      "side": 1,
+      "action": [
+        "cast",
+        0,
+        "BRRL",
+        [
+          1
+        ]
+      ],
+      "units": [],
+      "setup": [],
+      "mana": [
+        20,
+        5
+      ]
+    },
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        20,
+        5
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [
+          "BRRL"
+        ],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "accepted": true,
+    "after": {
+      "health": [
+        20,
+        15
+      ],
+      "mana": [
+        19,
+        0
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "trace": []
+  },
+  {
+    "edition": "el2",
+    "version": "inspection EL2 1.01",
+    "case_index": 4,
+    "spec": "RMBD",
+    "forced": 1,
+    "config": {
+      "spec": "RMBD",
+      "side": 1,
+      "action": [
+        "cast",
+        0,
+        "BRRL",
+        [
+          1
+        ]
+      ],
+      "units": [],
+      "setup": [],
+      "mana": [
+        20,
+        5
+      ]
+    },
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        20,
+        5
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        1,
+        0
+      ],
+      "enchantments": [],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [
+          "BRRL"
+        ],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "accepted": true,
+    "after": {
+      "health": [
+        20,
+        15
+      ],
+      "mana": [
+        19,
+        0
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "trace": []
+  },
+  {
+    "edition": "el2",
+    "version": "inspection EL2 1.01",
+    "case_index": 5,
+    "spec": "RMBD",
+    "forced": 0,
+    "config": {
+      "spec": "RMBD",
+      "side": 0,
+      "action": [
+        "end",
+        1
+      ],
+      "units": [],
+      "setup": [
+        [
+          0,
+          "MNBN",
+          []
+        ]
+      ],
+      "mana": [
+        5,
+        20
+      ]
+    },
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        5,
+        20
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNBN"
+        ]
+      ],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "accepted": true,
+    "after": {
+      "health": [
+        15,
+        20
+      ],
+      "mana": [
+        5,
+        5
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNBN"
+        ]
+      ],
+      "channels": [
+        3,
+        5
+      ],
+      "ply": 1,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "trace": [
+      {
+        "code": "RMBD",
+        "trials": 5,
+        "successes": 0,
+        "caller": "006348b8",
+        "stack_code_words": [
+          "005f8508",
+          "00635a77",
+          "006a06eb"
+        ]
+      }
+    ]
+  },
+  {
+    "edition": "el2",
+    "version": "inspection EL2 1.01",
+    "case_index": 5,
+    "spec": "RMBD",
+    "forced": 1,
+    "config": {
+      "spec": "RMBD",
+      "side": 0,
+      "action": [
+        "end",
+        1
+      ],
+      "units": [],
+      "setup": [
+        [
+          0,
+          "MNBN",
+          []
+        ]
+      ],
+      "mana": [
+        5,
+        20
+      ]
+    },
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        5,
+        20
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNBN"
+        ]
+      ],
+      "channels": [
+        3,
+        3
+      ],
+      "ply": 0,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "accepted": true,
+    "after": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        5,
+        5
+      ],
+      "army": [
+        [],
+        []
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "MNBN"
+        ]
+      ],
+      "channels": [
+        3,
+        5
+      ],
+      "ply": 1,
+      "hand_codes": [
+        [],
+        []
+      ],
+      "book": [
+        [],
+        []
+      ]
+    },
+    "trace": [
+      {
+        "code": "RMBD",
+        "trials": 5,
+        "successes": 5,
+        "caller": "006348b8",
+        "stack_code_words": [
+          "005f8508",
+          "00635a77",
+          "006a06eb"
+        ]
+      }
+    ]
+  }
+]

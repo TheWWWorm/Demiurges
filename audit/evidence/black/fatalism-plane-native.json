@@ -1,0 +1,494 @@
+[
+  {
+    "edition": "el2",
+    "card": "SMVL",
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        28,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 5,
+            "card": "SMVL",
+            "power": 3,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 6,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "OEXC"
+        ]
+      ],
+      "channels": [
+        3,
+        3
+      ]
+    },
+    "ability": {
+      "object": 270360128,
+      "position": 0,
+      "id": 0,
+      "code": "OEXC",
+      "class": "OuterExchangeAbility@OuterExchangeEnchantment@OuterExchange@WhiteSpells",
+      "kinds": [
+        1,
+        1
+      ]
+    },
+    "accepted": true,
+    "transferred": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        27,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 5,
+            "card": "SMVL",
+            "power": 3,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 6,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "OEXC"
+        ]
+      ],
+      "channels": [
+        3,
+        3
+      ]
+    },
+    "after": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        27,
+        4
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 6,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [
+          "SMVL"
+        ],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "OEXC"
+        ]
+      ],
+      "channels": [
+        3,
+        4
+      ]
+    }
+  },
+  {
+    "edition": "el2",
+    "card": "BGVL",
+    "before": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        28,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 5,
+            "card": "BGVL",
+            "power": 4,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 6,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "OEXC"
+        ]
+      ],
+      "channels": [
+        3,
+        3
+      ]
+    },
+    "ability": {
+      "object": 270360128,
+      "position": 0,
+      "id": 0,
+      "code": "OEXC",
+      "class": "OuterExchangeAbility@OuterExchangeEnchantment@OuterExchange@WhiteSpells",
+      "kinds": [
+        1,
+        1
+      ]
+    },
+    "accepted": true,
+    "transferred": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        27,
+        30
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 5,
+            "card": "BGVL",
+            "power": 4,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 6,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "OEXC"
+        ]
+      ],
+      "channels": [
+        3,
+        3
+      ]
+    },
+    "after": {
+      "health": [
+        20,
+        20
+      ],
+      "mana": [
+        27,
+        4
+      ],
+      "army": [
+        [
+          {
+            "id": 2,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 6,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ],
+        [
+          {
+            "id": 3,
+            "card": "TIWR",
+            "power": 2,
+            "toughness": 2,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          },
+          {
+            "id": 4,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 0
+          }
+        ]
+      ],
+      "grave": [
+        [
+          "BGVL"
+        ],
+        []
+      ],
+      "hand": [
+        0,
+        0
+      ],
+      "enchantments": [
+        [
+          0,
+          "OEXC"
+        ]
+      ],
+      "channels": [
+        3,
+        4
+      ]
+    }
+  }
+]

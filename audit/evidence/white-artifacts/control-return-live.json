@@ -1,0 +1,51 @@
+[
+  {
+    "accepted": true,
+    "attack_accepted": true,
+    "card": "CTMN",
+    "error": "",
+    "owner": 1,
+    "resting": false,
+    "sick": false,
+    "table_flags": [
+      "NoUntap",
+      "Disenchant"
+    ]
+  },
+  {
+    "accepted": true,
+    "attack_accepted": true,
+    "card": "SWMN",
+    "error": "",
+    "owner": 1,
+    "resting": false,
+    "sick": false,
+    "table_flags": [
+      "NoUntap",
+      "Disenchant"
+    ]
+  },
+  {
+    "accepted": true,
+    "attack_accepted": true,
+    "card": "RZMN",
+    "error": "",
+    "owner": 1,
+    "resting": false,
+    "sick": false,
+    "table_flags": [
+      "NoUntap",
+      "Disenchant"
+    ]
+  },
+  {
+    "accepted": true,
+    "attack_accepted": false,
+    "card": "TIWR",
+    "error": "This creature cannot attack now.",
+    "owner": 1,
+    "resting": false,
+    "sick": true,
+    "table_flags": []
+  }
+]

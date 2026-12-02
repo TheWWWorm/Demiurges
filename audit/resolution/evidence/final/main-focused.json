@@ -1,0 +1,89 @@
+[
+  {
+    "suite": "audit_casting_check",
+    "args": [
+      "--integrated"
+    ],
+    "exit": 0,
+    "seconds": 6.11,
+    "status": "passed",
+    "failures": [],
+    "log": "main-focused-0-audit_casting_check.log",
+    "summary": [
+      "{\"checks\":151,\"failures\":[]}"
+    ]
+  },
+  {
+    "suite": "audit_combat_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 5.73,
+    "status": "passed",
+    "failures": [],
+    "log": "main-focused-1-audit_combat_check.log",
+    "summary": [
+      "AUDIT COMBAT: 446 checks, 0 failures"
+    ]
+  },
+  {
+    "suite": "audit_lifecycle_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 5.83,
+    "status": "passed",
+    "failures": [],
+    "log": "main-focused-2-audit_lifecycle_check.log",
+    "summary": [
+      "{\"checks\":392,\"failures\":[],\"suite\":\"audit_lifecycle\"}"
+    ]
+  },
+  {
+    "suite": "audit_white_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 5.73,
+    "status": "passed",
+    "failures": [],
+    "log": "main-focused-3-audit_white_check.log",
+    "summary": [
+      "AUDIT WHITE: 162 checks, 0 failures"
+    ]
+  },
+  {
+    "suite": "audit_native_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 6.19,
+    "status": "passed",
+    "failures": [],
+    "log": "main-focused-4-audit_native_check.log",
+    "summary": [
+      "AUDIT_NATIVE 307 checks, 0 failures"
+    ]
+  },
+  {
+    "suite": "audit_native_casting_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 5.91,
+    "status": "passed",
+    "failures": [],
+    "log": "main-focused-5-audit_native_casting_check.log",
+    "summary": [
+      "AUDIT_NATIVE_CASTING 421 checks, 0 failures",
+      "{\"failures\":[],\"reports\":[]}"
+    ]
+  },
+  {
+    "suite": "audit_native_lifecycle_check",
+    "args": [],
+    "exit": 0,
+    "seconds": 6.02,
+    "status": "passed",
+    "failures": [],
+    "log": "main-focused-6-audit_native_lifecycle_check.log",
+    "summary": [
+      "{\"abi\":13,\"checks\":777,\"failures\":[],\"native_cases\":89,\"results\":[{\"case\":\"retained WRBN CANV\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[23,17],\"native_health\":[23,17],\"played\":1},{\"case\":\"retained WRBN PLMR\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[3,20],\"native_health\":[3,20],\"played\":1},{\"case\":\"retained ENWO CANV\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[24,18],\"native_health\":[24,18],\"played\":1},{\"case\":\"retained ENWO PLMR\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[4,20],\"native_health\":[4,20],\"played\":1},{\"case\":\"retained WLLV CANV\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[28,19],\"native_health\":[28,19],\"played\":1},{\"case\":\"retained WLLV PLMR\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[8,20],\"native_health\":[8,20],\"played\":1},{\"case\":\"retained WLIF CANV\",\"differences\":[],\"edition\":\"el1\",\"limit\":0,\"live_health\":[30,19],\"native_health\":[30,19],\"played\":1},{\"case\":\"retained WLIF PLMR\",\" ... (full output retained in log)"
+    ]
+  }
+]

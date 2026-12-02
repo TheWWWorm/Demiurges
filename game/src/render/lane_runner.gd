@@ -43,6 +43,9 @@ extends Node
 ## needs no art: without `build` (or with art missing) it runs the same,
 ## which the headless check uses.
 
+## Presentation cues; only the standalone screen attaches audio.
+signal action(cue: StringName)
+
 const LANE_WIDTH := 1.0
 const START_SPEED := 5.5
 const MAX_SPEED := 11.0
@@ -89,6 +92,10 @@ const ZONE_LENGTH := 320.0
 ## Microseconds of building per frame.
 const BUILD_BUDGET := 2500
 const POP_TIME := 0.22
+## Keep the whole rotated footprint beyond the road's ragged edge and shoulder.
+const SCENERY_EDGE := 1.5 * LANE_WIDTH + 0.6
+const RECOIL_TIME := 0.24
+const FALL_MARGIN := 0.12
 
 ## The races' lands. Names are map pieces (TerrObj, AdditionalBuildings),
 ## "{a-b}" standing for a run of numbers; those the game lacks are left out.
@@ -195,6 +202,13 @@ var _orc: ELModel
 var _orc_holder: Node3D
 var _hero_factor := 1.0
 var _hero_scale := 1.0
+## Full animation envelopes in the holder's coordinates, including weapons.
+var _hit_bounds := AABB(Vector3(-0.5, 0, -0.5), Vector3(1, 1, 1))
+var _fall_bounds := AABB(Vector3(-0.9, 0, -0.9), Vector3(1.8, 1, 1.8))
+var _recoil_from := Vector3.ZERO
+var _fall_z := 0.0
+var _falling := false
+var _orc_attacking := false
 var _profile: ELProfile
 var _ground: ShaderMaterial
 ## The land segment the ground's "a" tiles show (the one before its boundary).
@@ -280,11 +294,14 @@ func _jump() -> void:
 	if jump_age >= 0.0: return
 	duck_age = -1.0
 	jump_age = 0.0
+	action.emit(&"jump")
 
 func _duck() -> void:
 	# Down in the air drops the runner to the road and ducks there.
+	var was_ducking := ducking()
 	jump_age = -1.0
 	duck_age = 0.0
+	if not was_ducking: action.emit(&"duck")
 
 func height() -> float:
 	if jump_age < 0.0: return 0.0
@@ -325,6 +342,9 @@ func restart(in_auto: bool, land := -1) -> void:
 	distance = 0.0
 	pickups = 0
 	_pressed_over = false
+	_falling = false
+	_orc_attacking = false
+	_fall_z = 0.0
 	runs += 1
 	start_zone = land if land >= 0 else rng.randi() % ZONES.size()
 	for list: Array in [obstacles, items, _popping]:
@@ -348,6 +368,7 @@ func restart(in_auto: bool, land := -1) -> void:
 		_ground_segment = -1
 		_sky_blend = -1.0
 	_place_camera()
+	action.emit(&"restart")
 
 ## Moves the run on to `at` along the road at once (for pictures of later
 ## lands): the roadside is dressed for its new places.
@@ -385,9 +406,7 @@ func step(delta: float) -> void:
 			_advance(delta)
 			_collide()
 		Phase.OVER:
-			if _orc_holder != null:
-				_orc_holder.position.z = lerpf(_orc_holder.position.z, 0.75, 1.0 - exp(-5.0 * delta))
-				_orc_holder.position.x = lerpf(_orc_holder.position.x, lane_x, 1.0 - exp(-6.0 * delta))
+			_caught(delta)
 			if phase_age >= OVER_TIME:
 				restart(auto or not _pressed_over)
 				return
@@ -439,22 +458,85 @@ func _collide() -> void:
 		var item: Dictionary = items[i]
 		if item.ahead <= HIT_DEPTH and item.get("was", item.ahead) >= -HIT_DEPTH and absf(lane_x - item.lane * LANE_WIDTH) <= HIT_SIDE * LANE_WIDTH:
 			pickups += 1
+			action.emit(&"pickup")
 			items.remove_at(i)
 			if item.get("node") != null:
 				item.age = 0.0
 				_popping.append(item)
 
 func _lose() -> void:
+	var lift := height()
 	phase = Phase.OVER
 	phase_age = 0.0
 	_pressed_over = false
 	jump_age = -1.0
 	duck_age = -1.0
 	if _hero != null:
-		_hero_holder.position.y = 0.0
 		_hero_holder.scale = Vector3.ONE
-		if not _hero.play("udeath"): _hero.play("cidle")
-	if _orc != null and not _orc.play("uattack"): _orc.play("cidle")
+		# The swept hit may finish beyond contact, especially on a long frame.
+		# First separate the hit pose, then recoil into room for the entire fall.
+		_recoil_from = Vector3(lane_x, lift, _clear_body_z(_hit_bounds, 0.0))
+		_fall_z = _clear_body_z(_hit_bounds.merge(_fall_bounds), _recoil_from.z + 0.35)
+		_hero_holder.position = _recoil_from
+		if not _hero.play("uhit"): _hero.play("cidle")
+		# Advance the caught pose with the simulation, then ground that same pose.
+		_hero.set_process(false)
+		_ground_hero()
+
+## The nearest clear stopping point behind the collision. Include neighbouring
+## lanes: the Gibberling's arms spread wider during the fall than while running.
+func _clear_body_z(body: AABB, from: float) -> float:
+	var at := from
+	for attempt in obstacles.size() + 1:
+		var moved := false
+		for entry: Dictionary in obstacles:
+			var box := _obstacle_bounds(entry)
+			if lane_x + body.end.x < box.position.x or lane_x + body.position.x > box.end.x: continue
+			if at + body.end.z < box.position.z - FALL_MARGIN or at + body.position.z >= box.end.z + FALL_MARGIN: continue
+			at = box.end.z + FALL_MARGIN - body.position.z
+			moved = true
+		if not moved: break
+	return at
+
+func _obstacle_bounds(entry: Dictionary) -> AABB:
+	var size: Array = SIZES.get(entry.kind, SIZES.block)
+	var box := AABB(Vector3(-size[1] * 0.5, 0, -size[1] * 0.5), Vector3(size[1], size[0], size[1]))
+	var template: Node3D = _templates.get(String(entry.get("art", "")))
+	if template != null: box = template.get_meta("bounds", box)
+	box.position += Vector3(entry.lane * LANE_WIDTH, 0, -entry.ahead)
+	return box
+
+func _caught(delta: float) -> void:
+	if _hero != null:
+		var t := smoothstep(0.0, 1.0, minf(phase_age / RECOIL_TIME, 1.0))
+		_hero_holder.position = _recoil_from.lerp(Vector3(lane_x, 0, _fall_z), t)
+		if phase_age >= RECOIL_TIME and not _falling:
+			_falling = true
+			if not _hero.play("udeath"): _hero.play("cidle")
+		_hero._process(delta)
+		_hero.set_process(false)
+		_ground_hero()
+	if _orc_holder != null:
+		# Stay behind the fallen body; start the swing only upon reaching it.
+		var stop := _fall_z + _fall_bounds.end.z + 0.95
+		_orc_holder.position.z = move_toward(_orc_holder.position.z, stop, 10.0 * delta)
+		_orc_holder.position.x = move_toward(_orc_holder.position.x, lane_x, LANE_SPEED * delta)
+		if not _orc_attacking and phase_age >= RECOIL_TIME and absf(_orc_holder.position.z - stop) < 0.05:
+			_orc_attacking = true
+			if _orc != null and not _orc.play("uattack"): _orc.play("cidle")
+
+func _ground_hero() -> void:
+	var bottom := ELCombatWatch.bounds(_hero).position.y
+	if bottom < 0.0: _hero_holder.position.y -= bottom
+
+## Sample the original poses once at build time, not just the standing mesh.
+func _clip_bounds(model: ELModel, clip: String) -> AABB:
+	if not model.play(clip): return ELCombatWatch.bounds(model)
+	var box := ELCombatWatch.bounds(model)
+	for f in model.clip_frames():
+		model.apply_frame(float(f))
+		box = box.merge(ELCombatWatch.bounds(model))
+	return model.get_parent().global_transform.affine_inverse() * box
 
 ## Keeps rows of obstacles coming up to AHEAD.
 func _fill_road() -> void:
@@ -601,6 +683,8 @@ func build(profile: ELProfile) -> bool:
 		_hero_scale = float(creatures.GBBR.get("Scale", 1.0))
 		_hero.scale = Vector3.ONE * _hero_factor
 		if _orc != null: _orc.scale = Vector3.ONE * _hero_factor * float(creatures.ORGD.get("Scale", 1.0)) / _hero_scale
+		_hit_bounds = _clip_bounds(_hero, "uhit")
+		_fall_bounds = _clip_bounds(_hero, "udeath")
 	# Places for the scenery and the wanderers, spread along the road.
 	for b in BANDS.size():
 		var band: Dictionary = BANDS[b]
@@ -643,6 +727,9 @@ func build_some(all := false) -> bool:
 				holder.queue_free()
 				continue
 			model.scale = Vector3.ONE * _hero_factor * float(_profile.table("CombatCreatures")[job.code].get("Scale", 1.0)) / _hero_scale
+			var box := _clip_bounds(model, "cwalk")
+			box = box.merge(_clip_bounds(model, "cidle"))
+			holder.set_meta("bounds", box)
 			holder.visible = false
 			_creature_pool.get_or_add(job.code, []).append(holder)
 		else:
@@ -840,17 +927,21 @@ func _prop(name: String, tall: float, wide: float) -> Node3D:
 		return null
 	model.set_process(false)
 	model.playing = false
-	var box := ELCombatWatch.bounds(model)
+	# Copies below contain plain meshes. Use their full mesh extents, including
+	# morph bounds (some first-game ice pieces exceed their current posed bounds).
+	var box := ELCombatWatch.bounds(holder)
 	var factor := minf(tall / maxf(box.size.y, 0.01), wide / maxf(maxf(box.size.x, box.size.z), 0.01))
 	model.scale = Vector3.ONE * factor
 	var centre := box.get_center()
 	model.position = Vector3(-centre.x, -box.position.y, -centre.z) * factor
+	holder.set_meta("bounds", model.transform * box)
 	holder.visible = false
 	return holder
 
 ## A still copy of a template: its visible meshes, sharing their data.
 func _copy(template: Node3D) -> Node3D:
 	var copy := Node3D.new()
+	copy.set_meta("bounds", template.get_meta("bounds"))
 	_world.add_child(copy)
 	var pending: Array = template.get_children()
 	var inverse := template.global_transform.affine_inverse()
@@ -892,10 +983,12 @@ func _reroll(slot: Dictionary) -> void:
 	slot.turn = rng.randf() * TAU
 	if int(slot.band) < 0:
 		slot.x = float(slot.side) * rng.randf_range(WANDER_X[0], WANDER_X[1])
+		slot.base_x = slot.x
 		slot.walk = 0.0 if rng.randf() < 0.5 else rng.randf_range(0.5, 1.1) * (1.0 if rng.randf() < 0.5 else -1.0)
 		return
 	var band: Dictionary = BANDS[slot.band]
 	slot.x = float(slot.side) * rng.randf_range(band.x[0], band.x[1])
+	slot.base_x = slot.x
 	slot.tall = rng.randf_range(band.height[0], band.height[1]) / float(band.height[1])
 
 ## Gives a place the piece of the land where it stands, when built.
@@ -922,6 +1015,7 @@ func _dress(slot: Dictionary) -> void:
 		# Walking along the road (the figure inside faces -Z; +Z is towards
 		# the runner) or standing turned.
 		holder.rotation.y = (PI if float(slot.walk) > 0.0 else 0.0) if walking else float(slot.turn)
+		_keep_off_road(slot)
 		holder.visible = true
 		return
 	var band: Dictionary = BANDS[slot.band]
@@ -937,7 +1031,14 @@ func _dress(slot: Dictionary) -> void:
 	slot.art = art
 	node.scale = Vector3.ONE * float(slot.tall)
 	node.rotation.y = float(slot.turn)
+	_keep_off_road(slot)
 	node.visible = true
+
+func _keep_off_road(slot: Dictionary) -> void:
+	var node: Node3D = slot.node
+	var box: AABB = Transform3D(node.basis, Vector3.ZERO) * AABB(node.get_meta("bounds"))
+	var inward := -box.position.x if float(slot.side) > 0.0 else box.end.x
+	slot.x = float(slot.side) * maxf(absf(float(slot.get("base_x", slot.x))), SCENERY_EDGE + inward)
 
 func _queued_creatures(code: String) -> int:
 	var count := 0
@@ -1024,6 +1125,9 @@ func _place_camera() -> void:
 		aim = Vector3(0, 0.55, CHASE_GAP * 0.45).lerp(rest_aim, t)
 	elif phase == Phase.OVER:
 		var t := smoothstep(0.0, 1.0, clampf(phase_age / 0.6, 0.0, 1.0))
-		from = rest.lerp(Vector3(lane_x + 2.2, 1.6, 3.4), t)
-		aim = rest_aim.lerp(Vector3(lane_x, 0.5, 0.4), t)
+		# Look across the runner from inside the cleared road corridor. An orbit
+		# outside the right lane could put the camera inside a roadside mountain.
+		var side := -1.0 if lane_x > 0.0 else 1.0
+		from = rest.lerp(Vector3(side * (SCENERY_EDGE - 0.4), 1.6, _fall_z + 3.4), t)
+		aim = rest_aim.lerp(Vector3(lane_x, 0.5, _fall_z + 0.4), t)
 	camera.transform = Transform3D(Basis.looking_at(aim - from, Vector3.UP), from)

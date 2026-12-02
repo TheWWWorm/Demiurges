@@ -1,0 +1,32 @@
+[
+  {
+    "edition": "el1",
+    "seed": 1,
+    "before": [
+      "GROG",
+      "GBAT",
+      "AVAS",
+      "KBWR",
+      "TIWR"
+    ],
+    "after": [
+      "GROG",
+      "KBWR"
+    ]
+  },
+  {
+    "edition": "el2",
+    "seed": 1,
+    "before": [
+      "GROG",
+      "GBAT",
+      "AVAS",
+      "KBWR",
+      "TIWR"
+    ],
+    "after": [
+      "GROG",
+      "KBWR"
+    ]
+  }
+]

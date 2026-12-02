@@ -1,0 +1,987 @@
+{
+	"checks": 162,
+	"failures": 0,
+	"results": [
+		{
+			"actual": null,
+			"check": "el1 data mounted",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 WNBL artifact used",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "el1 WNBL ordinary enchantment",
+			"passed": true
+		},
+		{
+			"actual": {
+				"born": 7,
+				"card": "WNBL",
+				"id": 1,
+				"owner": 0,
+				"power": 4,
+				"price": 0,
+				"toughness": 4
+			},
+			"check": "el1 WNBL caster, price and dispel target",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 WNBL Cleanse removes bonus",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 WNBL expiry setup",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 WNBL deferred GBLP behavior unchanged",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 control order setup",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 control returns",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "el1 returned creature appended",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 save roundtrip",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "el1 army order survives sorted save JSON",
+			"passed": true
+		},
+		{
+			"actual": [
+				{
+					"card": "STRT",
+					"damage": 0,
+					"enchantments": [
+						{
+							"born": 1,
+							"card": "SLRP",
+							"id": 2,
+							"owner": 1,
+							"power": 0,
+							"toughness": 0
+						}
+					],
+					"flags": [],
+					"flying": false,
+					"hit": true,
+					"id": 3,
+					"owner": 1,
+					"power": 1,
+					"regenerated": true,
+					"resting": false,
+					"sick": false,
+					"toughness": 1
+				}
+			],
+			"check": "el1 first army member gets scarce regeneration",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 control survives its target's aura-loss death",
+			"passed": true
+		},
+		{
+			"actual": [
+				3
+			],
+			"check": "el1 control preserves completed death and surviving army",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 steal CTMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 return CTMN",
+			"passed": true
+		},
+		{
+			"actual": "This creature cannot attack now.",
+			"check": "el1 correct return sickness CTMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 steal SWMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 return SWMN",
+			"passed": true
+		},
+		{
+			"actual": "This creature cannot attack now.",
+			"check": "el1 correct return sickness SWMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 steal RZMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 return RZMN",
+			"passed": true
+		},
+		{
+			"actual": "This creature cannot attack now.",
+			"check": "el1 correct return sickness RZMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 steal TIWR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 return TIWR",
+			"passed": true
+		},
+		{
+			"actual": "This creature cannot attack now.",
+			"check": "el1 correct return sickness TIWR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 steal HOPR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el1 return HOPR",
+			"passed": true
+		},
+		{
+			"actual": "This creature cannot attack now.",
+			"check": "el1 correct return sickness HOPR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "EL1 artifact use ETAM",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "ETEN Cleanse ETAM",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "ETEN returns ETAM",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast returned ETAM",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned copy is separate from activation ETAM",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Artifact stays outside spellbook ETAM",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "EL1 artifact use DMRD",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "ETEN Cleanse DMRD",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "ETEN returns DMRD",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast returned DMRD",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned copy is separate from activation DMRD",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Artifact stays outside spellbook DMRD",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "EL1 artifact use WRBN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "ETEN Cleanse WRBN",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "ETEN returns WRBN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast returned WRBN",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned copy is separate from activation WRBN",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Artifact stays outside spellbook WRBN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "EL1 artifact use LNRD",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "ETEN Cleanse LNRD",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "ETEN returns LNRD",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast returned LNRD",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned copy is separate from activation LNRD",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Artifact stays outside spellbook LNRD",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "EL1 artifact use RDIS",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "ETEN Cleanse RDIS",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "ETEN returns RDIS",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast returned RDIS",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned copy is separate from activation RDIS",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Artifact stays outside spellbook RDIS",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "EL1 artifact use WNPZ",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "ETEN Cleanse WNPZ",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "ETEN returns WNPZ",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast returned WNPZ",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned copy is separate from activation WNPZ",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Artifact stays outside spellbook WNPZ",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "EL1 artifact use RDCM",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "ETEN Cleanse RDCM",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "ETEN returns RDCM",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast returned RDCM",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned copy is separate from activation RDCM",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Artifact stays outside spellbook RDCM",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "EL1 artifact use RDDF",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "ETEN Cleanse RDDF",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "ETEN returns RDDF",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned defence rod refuses attack phase",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast returned RDDF",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned copy is separate from activation RDDF",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Artifact stays outside spellbook RDDF",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "EL1 artifact use WNBL",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "ETEN Cleanse WNBL",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "ETEN returns WNBL",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast returned WNBL",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Returned copy is separate from activation WNBL",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "Artifact stays outside spellbook WNBL",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Summon artifact creature RDKN",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "Unsummon artifact creature RDKN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast artifact creature RDKN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Summon artifact creature WNMG",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "Unsummon artifact creature WNMG",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast artifact creature WNMG",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Summon artifact creature WNHR",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "Unsummon artifact creature WNHR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Recast artifact creature WNHR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Opponent dispel artifact setup",
+			"passed": true
+		},
+		{
+			"actual": [],
+			"check": "Opponent Cleanse returns caster's artifact effect",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Opponent-returned artifact copy recasts",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "el2 data mounted",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 WNBL artifact used",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "el2 WNBL ordinary enchantment",
+			"passed": true
+		},
+		{
+			"actual": {
+				"born": 7,
+				"card": "WNBL",
+				"id": 1,
+				"owner": 0,
+				"power": 4,
+				"price": 0,
+				"toughness": 4
+			},
+			"check": "el2 WNBL caster, price and dispel target",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 WNBL Cleanse removes bonus",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 WNBL expiry setup",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 WNBL deferred GBLP behavior unchanged",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 WNBL Plane setup",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 WNBL dormant in Plane",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 WNBL expires while dormant",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 save roundtrip",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "el2 WNBL legacy blessing migrates with identity",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 control order setup",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 control returns",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "el2 returned creature appended",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 save roundtrip",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "el2 army order survives sorted save JSON",
+			"passed": true
+		},
+		{
+			"actual": [
+				{
+					"card": "STRT",
+					"damage": 0,
+					"enchantments": [
+						{
+							"born": 1,
+							"card": "SLRP",
+							"id": 2,
+							"owner": 1,
+							"power": 0,
+							"toughness": 0
+						}
+					],
+					"flags": [],
+					"flying": false,
+					"hit": true,
+					"id": 3,
+					"owner": 1,
+					"power": 1,
+					"regenerated": true,
+					"resting": false,
+					"sick": false,
+					"toughness": 1
+				}
+			],
+			"check": "el2 first army member gets scarce regeneration",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 control survives its target's aura-loss death",
+			"passed": true
+		},
+		{
+			"actual": [
+				3
+			],
+			"check": "el2 control preserves completed death and surviving army",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 steal CTMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 return CTMN",
+			"passed": true
+		},
+		{
+			"actual": "This creature cannot attack now.",
+			"check": "el2 correct return sickness CTMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 steal SWMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 return SWMN",
+			"passed": true
+		},
+		{
+			"actual": "This creature cannot attack now.",
+			"check": "el2 correct return sickness SWMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 steal RZMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 return RZMN",
+			"passed": true
+		},
+		{
+			"actual": "This creature cannot attack now.",
+			"check": "el2 correct return sickness RZMN",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 steal TIWR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 return TIWR",
+			"passed": true
+		},
+		{
+			"actual": "This creature cannot attack now.",
+			"check": "el2 correct return sickness TIWR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 steal HOPR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 return HOPR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "el2 correct return sickness HOPR",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "OUS1 cannot sacrifice while already bright",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "OUS1 can manifest from Plane",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "OUS2 cannot sacrifice while already bright",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "OUS2 can manifest from Plane",
+			"passed": true
+		},
+		{
+			"actual": null,
+			"check": "OUS3 cannot sacrifice while already bright",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "OUS3 can manifest from Plane",
+			"passed": true
+		},
+		{
+			"actual": [
+				"",
+				29,
+				19
+			],
+			"check": "Aspect Ward payments enter=false thorns=false copies=1",
+			"passed": true
+		},
+		{
+			"actual": [
+				"",
+				28,
+				18
+			],
+			"check": "Aspect Ward payments enter=false thorns=false copies=2",
+			"passed": true
+		},
+		{
+			"actual": [
+				"",
+				29,
+				19
+			],
+			"check": "Aspect Ward payments enter=true thorns=false copies=1",
+			"passed": true
+		},
+		{
+			"actual": [
+				"",
+				28,
+				18
+			],
+			"check": "Aspect Ward payments enter=true thorns=false copies=2",
+			"passed": true
+		},
+		{
+			"actual": [
+				"",
+				29,
+				18
+			],
+			"check": "Aspect Ward payments enter=false thorns=true copies=1",
+			"passed": true
+		},
+		{
+			"actual": [
+				"",
+				28,
+				16
+			],
+			"check": "Aspect Ward payments enter=false thorns=true copies=2",
+			"passed": true
+		},
+		{
+			"actual": [
+				"",
+				29,
+				18
+			],
+			"check": "Aspect Ward payments enter=true thorns=true copies=1",
+			"passed": true
+		},
+		{
+			"actual": [
+				"",
+				28,
+				16
+			],
+			"check": "Aspect Ward payments enter=true thorns=true copies=2",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Pale Warp retained damage setup",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Pale Warp selects full toughness, not remaining health",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Redeemer setup none",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Redeemer trigger none",
+			"passed": true
+		},
+		{
+			"actual": [
+				{
+					"base": [
+						1,
+						1
+					],
+					"card": "OSJ3",
+					"damage": 0,
+					"enchantments": [],
+					"flags": [
+						"Outerplanar"
+					],
+					"flying": false,
+					"id": 2,
+					"listener_order": 2,
+					"owner": 0,
+					"plane": true,
+					"power": 1,
+					"regenerated": false,
+					"resting": false,
+					"sick": true,
+					"toughness": 1
+				}
+			],
+			"check": "Deferred Redeemer full-cost behavior unchanged none",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Redeemer setup LSWR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Redeemer trigger LSWR",
+			"passed": true
+		},
+		{
+			"actual": [
+				{
+					"base": [
+						3,
+						3
+					],
+					"card": "OSJ3",
+					"damage": 0,
+					"enchantments": [],
+					"flags": [
+						"Outerplanar"
+					],
+					"flying": false,
+					"id": 2,
+					"listener_order": 3,
+					"owner": 0,
+					"plane": true,
+					"power": 3,
+					"regenerated": false,
+					"resting": false,
+					"sick": true,
+					"toughness": 3
+				}
+			],
+			"check": "Deferred Redeemer full-cost behavior unchanged LSWR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Redeemer setup GSWR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Redeemer trigger GSWR",
+			"passed": true
+		},
+		{
+			"actual": [
+				{
+					"base": [
+						2,
+						2
+					],
+					"card": "OSJ3",
+					"damage": 0,
+					"enchantments": [],
+					"flags": [
+						"Outerplanar"
+					],
+					"flying": false,
+					"id": 2,
+					"listener_order": 3,
+					"owner": 0,
+					"plane": true,
+					"power": 2,
+					"regenerated": false,
+					"resting": false,
+					"sick": true,
+					"toughness": 2
+				}
+			],
+			"check": "Deferred Redeemer full-cost behavior unchanged GSWR",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Beacon setup manifest",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Beacon setup PRGD",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Beacon setup CHCM",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Beacon setup dissipate",
+			"passed": true
+		},
+		{
+			"actual": "",
+			"check": "Deferred Beacon controller behavior unchanged",
+			"passed": true
+		}
+	]
+}

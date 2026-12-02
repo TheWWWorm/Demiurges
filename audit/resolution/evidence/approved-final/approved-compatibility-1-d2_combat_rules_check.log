@@ -1,0 +1,126 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS: #232: duel starts
+PASS: #232: the Pale creature manifests
+PASS: #232: coloured and Colourless enchantments are attached
+PASS: #232: coloured effects apply in the Ether
+PASS: #232: lookahead defers to full duel rules when effects can be suspended
+PASS: #232: Banish moves the enchanted creature
+PASS: #232: coloured stats and abilities are suspended without detaching enchantments
+PASS: #232: lookahead defers when manifestation can restore effects
+PASS: #232: a Colourless Energy Barrier still works in the plane
+PASS: #232: loading old saves recalculates suspended effects
+PASS: #232: lethal wounds in an older save are settled on load
+PASS: #232: the same effects return on manifestation
+PASS: #232: retained damage becomes lethal when the extra toughness is suspended
+PASS: #232: prepare a wounded Pale with Alpha Strike and Aspect Ward
+PASS: #232: lethal manifestation dissipates once, recovers and pays the ward in both directions
+PASS: #232: duel starts for Transfer Aspects
+PASS: #232: a regular creature receives a coloured enchantment
+PASS: #232: a castable Transfer Aspects triggers fallback
+PASS: #232: Transfer Aspects is cast
+PASS: #232: an available aspect exchange triggers fallback
+PASS: #232: aspect exchange suspends effects on a regular creature too
+PASS: #307: duel starts
+PASS: #307: Aspect Ward on the user
+PASS: #307: Transfer Aspects is cast
+PASS: #307: no ether, Transfer Aspects is inactive
+PASS: #307: duel starts
+PASS: #307: Aspect Ward on the user
+PASS: #307: Transfer Aspects is cast
+PASS: the engine offers only payable exchanges with 1 ether (1 offered, 0 refused)
+PASS: #307: 1 ether still pays an exchange of enemy creatures
+PASS: #307: an own creature's unaffordable ward refuses the whole exchange
+PASS: #307: enemy creatures exchange for the cost alone
+PASS: #307: duel starts
+PASS: #307: Aspect Ward on the user
+PASS: #307: Transfer Aspects is cast
+PASS: the engine offers only payable exchanges with 2 ether (3 offered, 0 refused)
+PASS: #309: first choice in the Colourless Plane only
+PASS: #309: second choice in the Ether only
+PASS: #307: two own creatures need 3 ether
+PASS: #307: the ward costs 1 ether and 1 life
+PASS: #308: duel starts
+PASS: #308: two enchantments to remove
+PASS: #308: the rite is offered
+PASS: #308: the rite removes one enchantment
+PASS: #308: a readied shaman's rite stays used this turn
+PASS: #308: a second rite is refused
+PASS: #306 (unguarded): duel starts
+PASS: #306 (unguarded): Pale Revival is cast
+PASS: #306 (unguarded): the target dies and the creature returns
+PASS: #306 (Lifeguard): duel starts
+PASS: #306 (Lifeguard): Lifeguard on the manifested creature
+PASS: #306 (Lifeguard): Pale Revival is cast
+PASS: #306 (Lifeguard): the target survives and nothing returns
+PASS: #217: Rod of Reflection exists
+PASS: #217: the caster activates the Rod
+PASS: #217: Ether Trade resolves with X = 3
+PASS: #217: nonlethal reflected damage lands before healing
+PASS: #217: native lookahead agrees with reported damage and ether
+PASS: #217: the caster activates the Rod
+PASS: #217: Ether Trade resolves with X = 3
+PASS: #217: lethal reflected damage ends the duel before healing
+PASS: #217: native lookahead agrees with reported damage and ether
+PASS: #267 (zap by the charmer): duel starts
+PASS: #267 (zap by the charmer): side 0 charms side 1's manifested Pale creature
+PASS: #267 (zap by the charmer): Zap is cast
+PASS: #267 (zap by the charmer): it dissipates
+PASS: #267 (zap by the charmer): it returns to its owner, the charm still attached
+PASS: #267 (zap by the charmer): the charm is inert in the plane
+PASS: #267 (zap by the owner): duel starts
+PASS: #267 (zap by the owner): side 0 charms side 1's manifested Pale creature
+PASS: #267 (zap by the owner): Zap is cast
+PASS: #267 (zap by the owner): it dissipates
+PASS: #267 (zap by the owner): it returns to its owner, the charm still attached
+PASS: #267 (zap by the owner): the charm is inert in the plane
+PASS: #267 (zap while attacking): duel starts
+PASS: #267 (zap while attacking): side 0 charms side 1's manifested Pale creature
+PASS: #267 (zap while attacking): the stolen creature attacks
+PASS: #267 (zap while attacking): Zap is cast in defence
+PASS: #267 (zap while attacking): it dissipates
+PASS: #267 (zap while attacking): it returns to its owner, the charm still attached
+PASS: #267 (zap while attacking): the charm is inert in the plane
+PASS: #267 (dies blocking): duel starts
+PASS: #267 (dies blocking): side 0 charms side 1's manifested Pale creature
+PASS: #267 (dies blocking): the stolen creature blocks
+PASS: #267 (dies blocking): it dissipates
+PASS: #267 (dies blocking): it returns to its owner, the charm still attached
+PASS: #267 (dies blocking): the charm is inert in the plane
+PASS: #267 (dies blocking): the native rules send it home too [0, 2] vs [0, 2]
+PASS: #267 (dies attacking): duel starts
+PASS: #267 (dies attacking): side 0 charms side 1's manifested Pale creature
+PASS: #267 (dies attacking): the stolen creature attacks and is blocked
+PASS: #267 (dies attacking): it dissipates
+PASS: #267 (dies attacking): it returns to its owner, the charm still attached
+PASS: #267 (dies attacking): the charm is inert in the plane
+PASS: #267 (dies attacking): the native rules send it home too [0, 2] vs [0, 2]
+PASS: #268 (PRFY): duel starts
+PASS: #268 (PRFY): Ash Storm is cast
+PASS: #268 (PRFY): Ash Storm can be removed
+PASS: #268 (PRFY): it removes Ash Storm
+PASS: #268 (FLIC): duel starts
+PASS: #268 (FLIC): Ash Storm is cast
+PASS: #268 (FLIC): Ash Storm can be removed
+PASS: #268 (FLIC): it removes Ash Storm
+PASS: #268 (CLNP): duel starts
+PASS: #268 (CLNP): Ash Storm is cast
+PASS: #268 (CLNP): Ash Storm can be removed
+PASS: #268 (CLNP): it removes Ash Storm
+PASS: #268 (CLSN): duel starts
+PASS: #268 (CLSN): Ash Storm is cast
+PASS: #268 (CLSN): Ash Storm can be removed
+PASS: #268 (CLSN): it removes Ash Storm
+PASS: #268 (DECN): duel starts
+PASS: #268 (DECN): Ash Storm is cast
+PASS: #268 (DECN): Ash Storm can be removed
+PASS: #268 (DECN): it removes Ash Storm
+PASS: #268: the Scroll of Ash Storm exists
+PASS: #268: the Scroll raises its storm
+PASS: #268: Cleanse leaves the Scroll's storm
+PASS: #269: duel starts
+PASS: #269: Lifeguard guards the blocker
+PASS: #269: the snake attacks and is blocked 
+PASS: #269: the guarded blocker keeps its stats and takes no venom
+PASS: #269: the blocker's return blow kills the snake
+D2 COMBAT RULES: 0 failure(s)

@@ -1,0 +1,21 @@
+{
+  "checked_states": 14980,
+  "failures": [],
+  "editions": {
+    "el1": {
+      "entries": 538,
+      "states": 6799,
+      "agree": 6799,
+      "differ": 0
+    },
+    "el2": {
+      "entries": 634,
+      "states": 8181,
+      "agree": 8181,
+      "differ": 0
+    }
+  },
+  "sha256_full_result": "1673ac1bc4979b28fc1210c31a6f7e21cb8211367a3521cad3047591e9739e68",
+  "test": "tools/audit_save_state_check.gd",
+  "validation_scope": "Live snapshot, search copy, JSON save/restore and one-phase continuation for all exercised card/creature/enchantment/artifact fixture states. This does not establish original-game parity or native AI equivalence."
+}

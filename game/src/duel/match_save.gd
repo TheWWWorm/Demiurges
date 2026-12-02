@@ -64,6 +64,8 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 		if not ELHeroSkills.valid_ranks(profile, h.skills): return _bad("Invalid hero skills.")
 		# Second game (update 1.03): a used revival.
 		if h.has("revived") and (h.revived is not bool or profile.id != "el2"): return _bad("Invalid hero revival.")
+		if not h.has("fallen"): h.fallen = false
+		if h.fallen is not bool: return _bad("Invalid hero death state.")
 		for field in ["hand", "deck", "grave"]:
 			if h.get(field) is not Array: return _bad("Invalid spell list.")
 			for card: Variant in h[field]:
@@ -91,7 +93,13 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 			# Wizard spirit flight: every warrior spirit flies until the keeper's next turn ends.
 			if h.temporary is not Array or h.temporary.size() > 64: return _bad("Invalid temporary hero effect.")
 			for effect: Variant in h.temporary:
-				if effect is not Dictionary or effect.get("kind") != "spirit_flight" or effect.get("card") != "WRSP" or effect.get("flags") != ["Fly"] or effect.get("keeper") not in [0, 1] or effect.get("id") is not int or effect.id < 1 or enchantment_ids.has(effect.id): return _bad("Invalid temporary hero effect.")
+				if effect is not Dictionary: return _bad("Invalid temporary hero effect.")
+				var flight: bool = effect.get("kind") == "spirit_flight" and effect.get("card") == "WRSP" and effect.get("flags") == ["Fly"] and effect.get("keeper") in [0, 1]
+				var frenzy: bool = effect.get("kind") == "mother_frenzy" and effect.get("race") == "Bee" and effect.get("flags") == ["Berserk"] and effect.get("owner") in [0, 1] and effect.get("until_turn_of") == effect.get("owner") and ELLuaSave._integer(effect.get("born"), 0, 0x7fffffff) and (not effect.has("skip_end") or ELLuaSave._integer(effect.skip_end, 0, 0x7fffffff)) and effect.get("members") is Array
+				if frenzy:
+					for member: Variant in effect.members:
+						if not ELLuaSave._integer(member, 2, s.next_id - 1): return _bad("Invalid frenzy member.")
+				if (not flight and not frenzy) or effect.get("id") is not int or effect.id < 1 or enchantment_ids.has(effect.id): return _bad("Invalid temporary hero effect.")
 				enchantment_ids.append(effect.id)
 		# Saves from before battle artifacts carry none.
 		if not h.has("artifacts"): h.artifacts = []
@@ -107,7 +115,7 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 	# longer contain that card, and its real book slot may now be exhausted.
 	var opening_problem := ELDuel.opening_slots_error(profile, s.setup, s.heroes)
 	if not opening_problem.is_empty(): return _bad(opening_problem)
-	if s.phase == 2 and s.winner < 0 and (s.heroes[0].health != 0 or s.heroes[1].health != 0): return _bad("A drawn duel requires both heroes to have fallen.")
+	if s.phase == 2 and s.winner < 0 and ((s.heroes[0].health != 0 and not s.heroes[0].fallen) or (s.heroes[1].health != 0 and not s.heroes[1].fallen)): return _bad("A drawn duel requires both heroes to have fallen.")
 	var creatures := {}
 	var counts := [0, 0]
 	for key: Variant in s.creatures:
@@ -135,6 +143,9 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 			return _bad("Invalid creature control.")
 		if c.has("auras") and (c.auras is not Array or c.auras.any(func(v: Variant) -> bool: return (v is not int and v is not float) or v < 0)): return _bad("Invalid creature control.")
 		if c.has("hit") and (c.hit is not bool): return _bad("Invalid creature combat mark.")
+		if c.has("listener_order"):
+			if not ELLuaSave._integer(c.listener_order, 1, s.next_enchantment - 1) or enchantment_ids.has(c.listener_order): return _bad("Invalid creature listener order.")
+			enchantment_ids.append(c.listener_order)
 		# Colourless Plane aspect and trap-made spell-jammer base stats (second game).
 		if c.has("plane") and (c.plane is not bool or profile.id != "el2"): return _bad("Invalid creature aspect.")
 		# Second-game battle scripts may rewrite a new creature's base vector.
@@ -153,12 +164,14 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 				pending_illusion = pending_illusion or (illusion and profile.id == "el1" and c.get("ability_used", {}).get("illusion", false))
 				# Mother bee death: bees are aggressive until their source owner's turn ends.
 				var frenzy: bool = effect.get("kind") == "frenzy" and effect.get("flags") == ["Berserk"] and effect.get("until_turn_of") in [0, 1]
+				# Hunger mastery prevents regeneration until the opposing turn ends.
+				var hunger: bool = effect.get("kind") == "hunger" and effect.get("flags") == ["NoRegen"]
 				# Wall boosts: phantasmal +2 power, lava/wind +X power, hellfire +X health.
 				var boost: bool = (c.card in {"phantasm": ["PHWL"], "lava_power": ["WLLV", "WLWD"], "hellfire_health": ["WLIF"]}.get(effect.get("kind"), [])) and (effect.get("power", 0) is int and effect.get("toughness", 0) is int) and int(effect.get("power", 0)) + int(effect.get("toughness", 0)) >= 1
 				# Scroll of blessing: +4/+4 until a turn of the other side ends
 				# (older saves also stored the user's side, now unused).
 				var bless: bool = effect.get("kind") == "bless" and effect.get("power") == 4 and effect.get("toughness") == 4 and effect.get("until_turn_of", 0) in [0, 1]
-				if not illusion and not frenzy and not boost and not bless: return _bad("Invalid temporary creature effect.")
+				if not illusion and not frenzy and not hunger and not boost and not bless: return _bad("Invalid temporary creature effect.")
 				# Earlier saves lacked temporary-effect order. Give them stable IDs
 				# after the recorded enchantments; future saves retain exact order.
 				if not effect.has("id"):
@@ -173,6 +186,15 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 		counts[c.owner] += 1
 		if counts[c.owner] > 10: return _bad("Too many creatures.")
 		creatures[id] = c
+	# Save JSON sorts dictionary keys. Keep army traversal order separately so
+	# a creature returned by a control effect stays last after loading.
+	if s.has("creature_order"):
+		if s.creature_order is not Array or s.creature_order.size() != creatures.size(): return _bad("Invalid creature order.")
+		var ordered := {}
+		for id: Variant in s.creature_order:
+			if id is not int or not creatures.has(id) or ordered.has(id): return _bad("Invalid creature order.")
+			ordered[id] = creatures[id]
+		creatures = ordered
 	var attacks: Array[int] = []
 	for id: Variant in s.attacks:
 		if id is not int or not creatures.has(id) or creatures[id].owner != s.attacker or attacks.has(id): return _bad("Invalid attacker.")

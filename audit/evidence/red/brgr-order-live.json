@@ -1,0 +1,116 @@
+{
+  "accepted": true,
+  "creatures": {},
+  "grave": [
+    [],
+    []
+  ],
+  "health": [
+    17,
+    20
+  ],
+  "history": [
+    {
+      "card": "BRGR",
+      "cost": 3,
+      "kind": "cast",
+      "power": 0,
+      "side": 0,
+      "target": -1
+    },
+    {
+      "amount": 3,
+      "card": "BRGR",
+      "kind": "trigger",
+      "target": 0
+    },
+    {
+      "amount": 3,
+      "kind": "damage",
+      "source_card": "BRGR",
+      "target": 0
+    },
+    {
+      "amount": 3,
+      "card": "BRGR",
+      "kind": "trigger",
+      "target": 1
+    },
+    {
+      "amount": 3,
+      "creatures": [
+        3
+      ],
+      "kind": "redirect",
+      "source_card": "BRGR",
+      "target": 1
+    },
+    {
+      "amount": 3,
+      "kind": "damage",
+      "source_card": "BRGR",
+      "target": 3,
+      "target_card": "WKHR"
+    },
+    {
+      "kind": "death",
+      "original_owner": 1,
+      "owner": 1,
+      "source_card": "BRGR",
+      "target": 3,
+      "target_card": "WKHR"
+    },
+    {
+      "amount": 3,
+      "card": "WKHR",
+      "kind": "trigger",
+      "target": 2
+    },
+    {
+      "amount": 3,
+      "kind": "damage",
+      "source_card": "WKHR",
+      "target": 2,
+      "target_card": "TIWR"
+    },
+    {
+      "kind": "death",
+      "original_owner": 0,
+      "owner": 0,
+      "source_card": "WKHR",
+      "target": 2,
+      "target_card": "TIWR"
+    },
+    {
+      "card": "REDR",
+      "figures": [],
+      "kind": "camera_cue",
+      "shot": "sorcery",
+      "side": 1
+    },
+    {
+      "card": "STRT",
+      "kind": "grave_removed",
+      "side": 0,
+      "source_card": "BRGR"
+    },
+    {
+      "card": "TIWR",
+      "kind": "grave_removed",
+      "side": 0,
+      "source_card": "BRGR"
+    },
+    {
+      "card": "GBAT",
+      "kind": "grave_removed",
+      "side": 1,
+      "source_card": "BRGR"
+    },
+    {
+      "card": "WKHR",
+      "kind": "grave_removed",
+      "side": 1,
+      "source_card": "BRGR"
+    }
+  ]
+}

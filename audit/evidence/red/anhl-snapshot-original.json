@@ -1,0 +1,108 @@
+{
+  "edition": "el2 1.01",
+  "accepted": true,
+  "before": {
+    "health": [
+      20,
+      20
+    ],
+    "mana": [
+      30,
+      30
+    ],
+    "army": [
+      [
+        {
+          "id": 2,
+          "card": "TIWR",
+          "power": 2,
+          "toughness": 2,
+          "damage": 0,
+          "tapped": 0,
+          "sick": 0
+        },
+        {
+          "id": 5,
+          "card": "WLIF",
+          "power": 1,
+          "toughness": 10,
+          "damage": 5,
+          "tapped": 0,
+          "sick": 1
+        }
+      ],
+      [
+        {
+          "id": 3,
+          "card": "TIWR",
+          "power": 2,
+          "toughness": 2,
+          "damage": 0,
+          "tapped": 0,
+          "sick": 0
+        },
+        {
+          "id": 4,
+          "card": "GBAT",
+          "power": 5,
+          "toughness": 4,
+          "damage": 0,
+          "tapped": 0,
+          "sick": 0
+        }
+      ]
+    ],
+    "grave": [
+      [],
+      []
+    ],
+    "hand": [
+      1,
+      0
+    ],
+    "enchantments": [
+      [
+        1,
+        "MNTH"
+      ],
+      [
+        5,
+        "REDR"
+      ]
+    ]
+  },
+  "after": {
+    "health": [
+      13,
+      17
+    ],
+    "mana": [
+      25,
+      30
+    ],
+    "army": [
+      [],
+      []
+    ],
+    "grave": [
+      [
+        "WLIF",
+        "TIWR"
+      ],
+      [
+        "TIWR",
+        "GBAT"
+      ]
+    ],
+    "hand": [
+      0,
+      0
+    ],
+    "enchantments": [
+      [
+        1,
+        "MNTH"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,1863 @@
+{
+  "captured_date": "2026-12-02",
+  "method": "Original EL1 and EL2 1.01 executables through the supplied inspection native-command harness; mounted current Godot implementation. EL2 1.03 is verified separately by the final callback addresses in blue-findings.md, not by these 1.01 runtime outputs.",
+  "raw_outputs": "Reproduction scripts write full snapshots under ignored build/audit-full/blue/. This checked-in file retains the outcome-relevant fields only.",
+  "BLUE-001": {
+    "original": [
+      {
+        "edition": "el1",
+        "case": "CURS random selection",
+        "cast_fn": "0x60c410",
+        "seed": 1,
+        "accepted": true,
+        "hand": [
+          "GROG",
+          "KBWR"
+        ],
+        "rng": 415139642
+      },
+      {
+        "edition": "el1",
+        "case": "CURS random selection",
+        "cast_fn": "0x60c410",
+        "seed": 2,
+        "accepted": true,
+        "hand": [
+          "KBWR",
+          "TIWR"
+        ],
+        "rng": 1585885983
+      },
+      {
+        "edition": "el1",
+        "case": "CURS random selection",
+        "cast_fn": "0x60c410",
+        "seed": 212,
+        "accepted": true,
+        "hand": [
+          "GBAT",
+          "TIWR"
+        ],
+        "rng": 2629481721
+      },
+      {
+        "edition": "el2",
+        "case": "CURS random selection",
+        "cast_fn": "0x5e125b",
+        "seed": 1,
+        "accepted": true,
+        "hand": [
+          "GROG",
+          "KBWR"
+        ],
+        "rng": 415139642
+      },
+      {
+        "edition": "el2",
+        "case": "CURS random selection",
+        "cast_fn": "0x5e125b",
+        "seed": 2,
+        "accepted": true,
+        "hand": [
+          "KBWR",
+          "TIWR"
+        ],
+        "rng": 1585885983
+      },
+      {
+        "edition": "el2",
+        "case": "CURS random selection",
+        "cast_fn": "0x5e125b",
+        "seed": 212,
+        "accepted": true,
+        "hand": [
+          "GBAT",
+          "TIWR"
+        ],
+        "rng": 2629481721
+      }
+    ],
+    "current": [
+      {
+        "accepted": true,
+        "case": "CURS random selection",
+        "edition": "el1",
+        "hand": [
+          "GBAT",
+          "GROG"
+        ],
+        "rng": 1,
+        "seed": 1
+      },
+      {
+        "accepted": true,
+        "case": "CURS random selection",
+        "edition": "el1",
+        "hand": [
+          "GBAT",
+          "GROG"
+        ],
+        "rng": 2,
+        "seed": 2
+      },
+      {
+        "accepted": true,
+        "case": "CURS random selection",
+        "edition": "el1",
+        "hand": [
+          "GBAT",
+          "GROG"
+        ],
+        "rng": 212,
+        "seed": 212
+      },
+      {
+        "accepted": true,
+        "case": "CURS random selection",
+        "edition": "el2",
+        "hand": [
+          "GBAT",
+          "GROG"
+        ],
+        "rng": 1,
+        "seed": 1
+      },
+      {
+        "accepted": true,
+        "case": "CURS random selection",
+        "edition": "el2",
+        "hand": [
+          "GBAT",
+          "GROG"
+        ],
+        "rng": 2,
+        "seed": 2
+      },
+      {
+        "accepted": true,
+        "case": "CURS random selection",
+        "edition": "el2",
+        "hand": [
+          "GBAT",
+          "GROG"
+        ],
+        "rng": 212,
+        "seed": 212
+      }
+    ]
+  },
+  "BLUE-002": {
+    "original": [
+      {
+        "edition": "el1",
+        "case": "LSUS discounted LMMN",
+        "accepted": false,
+        "before_lamias": [
+          {
+            "id": 7,
+            "card": "LMMN",
+            "power": 4,
+            "toughness": 8,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after_lamias": [
+          {
+            "id": 7,
+            "card": "LMMN",
+            "power": 4,
+            "toughness": 8,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      },
+      {
+        "edition": "el2",
+        "case": "LSUS discounted LMMN",
+        "accepted": false,
+        "before_lamias": [
+          {
+            "id": 7,
+            "card": "LMMN",
+            "power": 4,
+            "toughness": 8,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after_lamias": [
+          {
+            "id": 7,
+            "card": "LMMN",
+            "power": 4,
+            "toughness": 8,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "accepted": true,
+        "case": "LSUS discounted LMMN",
+        "edition": "el1",
+        "effective_cost": 2,
+        "hand1": [
+          "LMMN"
+        ],
+        "target_remains": false
+      },
+      {
+        "accepted": true,
+        "case": "LSUS discounted LMMN",
+        "edition": "el2",
+        "effective_cost": 2,
+        "hand1": [
+          "LMMN"
+        ],
+        "target_remains": false
+      },
+      {
+        "accepted": false,
+        "case": "LSUS warded TIWR",
+        "edition": "el2",
+        "effective_cost": 5,
+        "error": "This creature costs too much ether to unsummon."
+      }
+    ],
+    "warded_control_note": "Original warded-TIWR eligibility follows the final callback printed-cost comparison; only the live rejection is captured here."
+  },
+  "BLUE-003": {
+    "original": [
+      {
+        "edition": "el1",
+        "step": "SHSK",
+        "accepted": true,
+        "rats": [
+          {
+            "id": 5,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 5,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "mana": [
+          27,
+          30
+        ],
+        "enchantment_classes": [
+          [
+            5,
+            ".?AVShellSkinEnchantment@ShellSkin@BlueSpells@Combat@@"
+          ]
+        ]
+      },
+      {
+        "edition": "el1",
+        "step": "SLRP",
+        "accepted": true,
+        "rats": [
+          {
+            "id": 5,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 5,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "mana": [
+          25,
+          30
+        ],
+        "enchantment_classes": [
+          [
+            5,
+            ".?AVShellSkinEnchantment@ShellSkin@BlueSpells@Combat@@"
+          ],
+          [
+            5,
+            ".?AVSelfRepairEnchantment@SelfRepair@BlackSpells@Combat@@"
+          ]
+        ]
+      },
+      {
+        "edition": "el1",
+        "step": "HUNG",
+        "accepted": true,
+        "rats": [
+          {
+            "id": 5,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 5,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "mana": [
+          21,
+          30
+        ],
+        "enchantment_classes": [
+          [
+            5,
+            ".?AVShellSkinEnchantment@ShellSkin@BlueSpells@Combat@@"
+          ],
+          [
+            5,
+            ".?AVSelfRepairEnchantment@SelfRepair@BlackSpells@Combat@@"
+          ],
+          [
+            5,
+            ".?AVHungerEnchantment@Hunger@BlueSpells@Combat@@"
+          ]
+        ]
+      },
+      {
+        "edition": "el1",
+        "step": "RIFT",
+        "accepted": true,
+        "rats": [],
+        "mana": [
+          16,
+          30
+        ],
+        "enchantment_classes": []
+      },
+      {
+        "edition": "el2",
+        "step": "SHSK",
+        "accepted": true,
+        "rats": [
+          {
+            "id": 5,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 5,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "mana": [
+          28,
+          30
+        ],
+        "enchantment_classes": [
+          [
+            5,
+            ".?AVShellSkinEnchantment@ShellSkin@BlueSpells@Combat@@"
+          ]
+        ]
+      },
+      {
+        "edition": "el2",
+        "step": "SLRP",
+        "accepted": true,
+        "rats": [
+          {
+            "id": 5,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 5,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "mana": [
+          26,
+          30
+        ],
+        "enchantment_classes": [
+          [
+            5,
+            ".?AVShellSkinEnchantment@ShellSkin@BlueSpells@Combat@@"
+          ],
+          [
+            5,
+            ".?AVSelfRepairEnchantment@SelfRepair@BlackSpells@Combat@@"
+          ]
+        ]
+      },
+      {
+        "edition": "el2",
+        "step": "HUNG",
+        "accepted": true,
+        "rats": [
+          {
+            "id": 5,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 5,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "mana": [
+          22,
+          30
+        ],
+        "enchantment_classes": [
+          [
+            5,
+            ".?AVShellSkinEnchantment@ShellSkin@BlueSpells@Combat@@"
+          ],
+          [
+            5,
+            ".?AVSelfRepairEnchantment@SelfRepair@BlackSpells@Combat@@"
+          ],
+          [
+            5,
+            ".?AVHungerEnchantment@Hunger@BlueSpells@Combat@@"
+          ]
+        ]
+      },
+      {
+        "edition": "el2",
+        "step": "RIFT",
+        "accepted": true,
+        "rats": [],
+        "mana": [
+          17,
+          30
+        ],
+        "enchantment_classes": []
+      }
+    ],
+    "current": [
+      {
+        "case": "HUNG persistent no-regeneration",
+        "damage": 1,
+        "edition": "el1",
+        "enchants": [
+          {
+            "born": 7,
+            "card": "SHSK",
+            "id": 1,
+            "owner": 0,
+            "power": 0,
+            "toughness": 4
+          },
+          {
+            "born": 7,
+            "card": "SLRP",
+            "id": 2,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          }
+        ],
+        "no_regen": false,
+        "spell": "HUNG"
+      },
+      {
+        "case": "HUNG persistent no-regeneration",
+        "edition": "el1",
+        "mana1": 29,
+        "spell": "RIFT",
+        "target_remains": true
+      },
+      {
+        "case": "HUNG persistent no-regeneration",
+        "damage": 1,
+        "edition": "el2",
+        "enchants": [
+          {
+            "born": 7,
+            "card": "SHSK",
+            "id": 1,
+            "owner": 0,
+            "power": 0,
+            "toughness": 4
+          },
+          {
+            "born": 7,
+            "card": "SLRP",
+            "id": 2,
+            "owner": 0,
+            "power": 0,
+            "toughness": 0
+          }
+        ],
+        "no_regen": false,
+        "spell": "HUNG"
+      },
+      {
+        "case": "HUNG persistent no-regeneration",
+        "edition": "el2",
+        "mana1": 29,
+        "spell": "RIFT",
+        "target_remains": true
+      }
+    ]
+  },
+  "BLUE-004": {
+    "original": [
+      {
+        "edition": "el1",
+        "accepted": true,
+        "before_rats": [
+          {
+            "id": 6,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          },
+          {
+            "id": 5,
+            "card": "STRT",
+            "power": 2,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after_rats": [
+          {
+            "id": 6,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "mana": [
+          27,
+          0
+        ]
+      },
+      {
+        "edition": "el2",
+        "accepted": true,
+        "before_rats": [
+          {
+            "id": 6,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          },
+          {
+            "id": 5,
+            "card": "STRT",
+            "power": 2,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after_rats": [
+          {
+            "id": 6,
+            "card": "STRT",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "mana": [
+          28,
+          0
+        ]
+      }
+    ],
+    "current": [
+      {
+        "after_army": [
+          [
+            2,
+            2
+          ]
+        ],
+        "before_order": [
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "case": "CHCM army order",
+        "edition": "el1"
+      },
+      {
+        "after_army": [
+          [
+            2,
+            2
+          ]
+        ],
+        "before_order": [
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "case": "CHCM army order",
+        "edition": "el2"
+      }
+    ]
+  },
+  "BLUE-005": {
+    "original": [
+      {
+        "step": "prepared",
+        "accepted": true,
+        "plane": 0,
+        "tapped": 1,
+        "combat_assignment": 0
+      },
+      {
+        "step": "transfer in",
+        "accepted": true,
+        "plane": 1,
+        "tapped": 1,
+        "combat_assignment": 0
+      },
+      {
+        "step": "rouse",
+        "accepted": true,
+        "plane": 1,
+        "tapped": 1,
+        "combat_assignment": 0
+      },
+      {
+        "step": "transfer out",
+        "accepted": true,
+        "plane": 0,
+        "tapped": 1,
+        "combat_assignment": 0
+      },
+      {
+        "step": "attack",
+        "accepted": false,
+        "plane": 0,
+        "tapped": 1,
+        "combat_assignment": 0
+      }
+    ],
+    "current": [
+      {
+        "accepted": true,
+        "attacking": false,
+        "error": "",
+        "plane": false,
+        "step": "prepared",
+        "tapped": true
+      },
+      {
+        "accepted": true,
+        "attacking": false,
+        "error": "",
+        "plane": true,
+        "step": "transfer in",
+        "tapped": true
+      },
+      {
+        "accepted": true,
+        "attacking": false,
+        "error": "",
+        "plane": true,
+        "step": "rouse",
+        "tapped": false
+      },
+      {
+        "accepted": true,
+        "attacking": true,
+        "error": "",
+        "plane": false,
+        "step": "transfer out",
+        "tapped": false
+      },
+      {
+        "accepted": false,
+        "attacking": true,
+        "error": "An aggressive creature must attack when able.",
+        "plane": false,
+        "step": "attack",
+        "tapped": false
+      }
+    ]
+  },
+  "BLUE-006": {
+    "original": [
+      {
+        "edition": "el1",
+        "setup": "plain",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el1",
+        "setup": "STAT",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el1",
+        "setup": "SHSK",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el1",
+        "setup": "ENWO",
+        "mastery": false,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el1",
+        "setup": "TIQN",
+        "mastery": false,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el1",
+        "setup": "DRGS",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el1",
+        "setup": "plain",
+        "mastery": true,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el1",
+        "setup": "STAT",
+        "mastery": true,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el1",
+        "setup": "SHSK",
+        "mastery": true,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el1",
+        "setup": "ENWO",
+        "mastery": true,
+        "accepted": true,
+        "health": 26
+      },
+      {
+        "edition": "el1",
+        "setup": "TIQN",
+        "mastery": true,
+        "accepted": true,
+        "health": 26
+      },
+      {
+        "edition": "el1",
+        "setup": "DRGS",
+        "mastery": true,
+        "accepted": true,
+        "health": 23
+      },
+      {
+        "edition": "el2",
+        "setup": "plain",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el2",
+        "setup": "STAT",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el2",
+        "setup": "SHSK",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el2",
+        "setup": "ENWO",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el2",
+        "setup": "TIQN",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el2",
+        "setup": "DRGS",
+        "mastery": false,
+        "accepted": true,
+        "health": 22
+      },
+      {
+        "edition": "el2",
+        "setup": "plain",
+        "mastery": true,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el2",
+        "setup": "STAT",
+        "mastery": true,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el2",
+        "setup": "SHSK",
+        "mastery": true,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el2",
+        "setup": "ENWO",
+        "mastery": true,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el2",
+        "setup": "TIQN",
+        "mastery": true,
+        "accepted": true,
+        "health": 24
+      },
+      {
+        "edition": "el2",
+        "setup": "DRGS",
+        "mastery": true,
+        "accepted": true,
+        "health": 24
+      }
+    ],
+    "current": [
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 22,
+        "mastery": false,
+        "setup": "plain",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 22,
+        "mastery": false,
+        "setup": "STAT",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 26,
+        "mastery": false,
+        "setup": "SHSK",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 24,
+        "mastery": false,
+        "setup": "ENWO",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 24,
+        "mastery": false,
+        "setup": "TIQN",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 22,
+        "mastery": false,
+        "setup": "DRGS",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 24,
+        "mastery": true,
+        "setup": "plain",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 25,
+        "mastery": true,
+        "setup": "STAT",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 28,
+        "mastery": true,
+        "setup": "SHSK",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 26,
+        "mastery": true,
+        "setup": "ENWO",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 26,
+        "mastery": true,
+        "setup": "TIQN",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el1",
+        "health": 23,
+        "mastery": true,
+        "setup": "DRGS",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 22,
+        "mastery": false,
+        "setup": "plain",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 22,
+        "mastery": false,
+        "setup": "STAT",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 22,
+        "mastery": false,
+        "setup": "SHSK",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 22,
+        "mastery": false,
+        "setup": "ENWO",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 22,
+        "mastery": false,
+        "setup": "TIQN",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 22,
+        "mastery": false,
+        "setup": "DRGS",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 24,
+        "mastery": true,
+        "setup": "plain",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 25,
+        "mastery": true,
+        "setup": "STAT",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 24,
+        "mastery": true,
+        "setup": "SHSK",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 24,
+        "mastery": true,
+        "setup": "ENWO",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 24,
+        "mastery": true,
+        "setup": "TIQN",
+        "step": "RIFT"
+      },
+      {
+        "accepted": true,
+        "edition": "el2",
+        "health": 23,
+        "mastery": true,
+        "setup": "DRGS",
+        "step": "RIFT"
+      }
+    ]
+  },
+  "BLUE-007": {
+    "original": [
+      {
+        "edition": "el1",
+        "mass": "CLSN",
+        "order": [
+          "WEAK",
+          "ENWO"
+        ],
+        "accepted": true,
+        "bats": [
+          {
+            "id": 5,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      },
+      {
+        "edition": "el1",
+        "mass": "CLSN",
+        "order": [
+          "ENWO",
+          "WEAK"
+        ],
+        "accepted": true,
+        "bats": [
+          {
+            "id": 5,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      },
+      {
+        "edition": "el1",
+        "mass": "DECN",
+        "order": [
+          "WEAK",
+          "ENWO"
+        ],
+        "accepted": true,
+        "bats": [
+          {
+            "id": 5,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      },
+      {
+        "edition": "el1",
+        "mass": "DECN",
+        "order": [
+          "ENWO",
+          "WEAK"
+        ],
+        "accepted": true,
+        "bats": [
+          {
+            "id": 5,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      },
+      {
+        "edition": "el2",
+        "mass": "CLSN",
+        "order": [
+          "WEAK",
+          "ENWO"
+        ],
+        "accepted": true,
+        "bats": [
+          {
+            "id": 5,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      },
+      {
+        "edition": "el2",
+        "mass": "CLSN",
+        "order": [
+          "ENWO",
+          "WEAK"
+        ],
+        "accepted": true,
+        "bats": [
+          {
+            "id": 5,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      },
+      {
+        "edition": "el2",
+        "mass": "DECN",
+        "order": [
+          "WEAK",
+          "ENWO"
+        ],
+        "accepted": true,
+        "bats": [
+          {
+            "id": 5,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      },
+      {
+        "edition": "el2",
+        "mass": "DECN",
+        "order": [
+          "ENWO",
+          "WEAK"
+        ],
+        "accepted": true,
+        "bats": [
+          {
+            "id": 5,
+            "card": "GBAT",
+            "power": 5,
+            "toughness": 4,
+            "damage": 1,
+            "tapped": 0,
+            "sick": 1
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "accepted": true,
+        "army": [],
+        "edition": "el1",
+        "mass": "CLSN",
+        "order": [
+          "WEAK",
+          "ENWO"
+        ],
+        "step": "CLSN"
+      },
+      {
+        "accepted": true,
+        "army": [],
+        "edition": "el1",
+        "mass": "CLSN",
+        "order": [
+          "ENWO",
+          "WEAK"
+        ],
+        "step": "CLSN"
+      },
+      {
+        "accepted": true,
+        "army": [],
+        "edition": "el1",
+        "mass": "DECN",
+        "order": [
+          "WEAK",
+          "ENWO"
+        ],
+        "step": "DECN"
+      },
+      {
+        "accepted": true,
+        "army": [],
+        "edition": "el1",
+        "mass": "DECN",
+        "order": [
+          "ENWO",
+          "WEAK"
+        ],
+        "step": "DECN"
+      },
+      {
+        "accepted": true,
+        "army": [],
+        "edition": "el2",
+        "mass": "CLSN",
+        "order": [
+          "WEAK",
+          "ENWO"
+        ],
+        "step": "CLSN"
+      },
+      {
+        "accepted": true,
+        "army": [],
+        "edition": "el2",
+        "mass": "CLSN",
+        "order": [
+          "ENWO",
+          "WEAK"
+        ],
+        "step": "CLSN"
+      },
+      {
+        "accepted": true,
+        "army": [],
+        "edition": "el2",
+        "mass": "DECN",
+        "order": [
+          "WEAK",
+          "ENWO"
+        ],
+        "step": "DECN"
+      },
+      {
+        "accepted": true,
+        "army": [],
+        "edition": "el2",
+        "mass": "DECN",
+        "order": [
+          "ENWO",
+          "WEAK"
+        ],
+        "step": "DECN"
+      }
+    ]
+  },
+  "BLUE-008": {
+    "original": [
+      {
+        "spec": "ETEN",
+        "route": "RIFT",
+        "cards": [
+          "TGSK"
+        ],
+        "accepted": true,
+        "hand": [
+          [
+            "TGSK"
+          ],
+          []
+        ],
+        "rng": 47901767,
+        "target_remains": false,
+        "enchants": []
+      },
+      {
+        "spec": "ETEN",
+        "route": "RIFT",
+        "cards": [
+          "TGSK",
+          "SHSK"
+        ],
+        "accepted": true,
+        "hand": [
+          [
+            "TGSK",
+            "SHSK"
+          ],
+          []
+        ],
+        "rng": 3811423726,
+        "target_remains": false,
+        "enchants": []
+      },
+      {
+        "spec": "ETEN",
+        "route": "UNSM",
+        "cards": [
+          "TGSK"
+        ],
+        "accepted": true,
+        "hand": [
+          [
+            "TIWR"
+          ],
+          []
+        ],
+        "rng": 212,
+        "target_remains": false,
+        "enchants": []
+      },
+      {
+        "spec": "ETEN",
+        "route": "PRFY",
+        "cards": [
+          "TGSK"
+        ],
+        "accepted": true,
+        "hand": [
+          [
+            "TGSK"
+          ],
+          []
+        ],
+        "rng": 47901767,
+        "target_remains": true,
+        "enchants": []
+      },
+      {
+        "spec": "MSEN",
+        "route": "PRFY",
+        "cards": [
+          "TGSK"
+        ],
+        "accepted": true,
+        "hand": [
+          [],
+          []
+        ],
+        "rng": 47901767,
+        "target_remains": true,
+        "enchants": [
+          [
+            2,
+            "TGSK"
+          ]
+        ]
+      },
+      {
+        "spec": "ETEN",
+        "route": "expiry",
+        "cards": [
+          "BLSS"
+        ],
+        "accepted": true,
+        "hand": [
+          [],
+          []
+        ],
+        "rng": 212,
+        "target_remains": true,
+        "enchants": []
+      },
+      {
+        "spec": "GBLP",
+        "route": "expiry",
+        "cards": [
+          "BLSS"
+        ],
+        "accepted": true,
+        "hand": [
+          [],
+          []
+        ],
+        "rng": 47901767,
+        "target_remains": true,
+        "enchants": [
+          [
+            2,
+            "BLSS"
+          ]
+        ]
+      }
+    ],
+    "current": [
+      {
+        "accepted": true,
+        "cards": [
+          "TGSK"
+        ],
+        "enchants": [],
+        "hand": [
+          [],
+          []
+        ],
+        "rng": 212,
+        "route": "RIFT",
+        "spec": "ETEN",
+        "target_remains": false
+      },
+      {
+        "accepted": true,
+        "cards": [
+          "TGSK",
+          "SHSK"
+        ],
+        "enchants": [],
+        "hand": [
+          [],
+          []
+        ],
+        "rng": 212,
+        "route": "RIFT",
+        "spec": "ETEN",
+        "target_remains": false
+      },
+      {
+        "accepted": true,
+        "cards": [
+          "TGSK"
+        ],
+        "enchants": [],
+        "hand": [
+          [
+            "TIWR"
+          ],
+          []
+        ],
+        "rng": 212,
+        "route": "UNSM",
+        "spec": "ETEN",
+        "target_remains": false
+      },
+      {
+        "accepted": true,
+        "cards": [
+          "TGSK"
+        ],
+        "enchants": [],
+        "hand": [
+          [
+            "TGSK"
+          ],
+          []
+        ],
+        "rng": 47901767,
+        "route": "PRFY",
+        "spec": "ETEN",
+        "target_remains": true
+      },
+      {
+        "accepted": true,
+        "cards": [
+          "TGSK"
+        ],
+        "enchants": [
+          {
+            "born": 7,
+            "card": "TGSK",
+            "id": 1,
+            "owner": 0,
+            "power": 0,
+            "toughness": 1
+          }
+        ],
+        "hand": [
+          [],
+          []
+        ],
+        "rng": 47901767,
+        "route": "PRFY",
+        "spec": "MSEN",
+        "target_remains": true
+      },
+      {
+        "accepted": true,
+        "cards": [
+          "BLSS"
+        ],
+        "enchants": [],
+        "hand": [
+          [],
+          []
+        ],
+        "rng": 212,
+        "route": "expiry",
+        "spec": "ETEN",
+        "target_remains": true
+      },
+      {
+        "accepted": true,
+        "cards": [
+          "BLSS"
+        ],
+        "enchants": [
+          {
+            "born": 7,
+            "card": "BLSS",
+            "id": 1,
+            "owner": 0,
+            "power": 4,
+            "toughness": 4
+          }
+        ],
+        "hand": [
+          [],
+          []
+        ],
+        "rng": 47901767,
+        "route": "expiry",
+        "spec": "GBLP",
+        "target_remains": true
+      }
+    ]
+  },
+  "BLUE-009": {
+    "original": [
+      {
+        "route": "CLNP",
+        "accepted": true,
+        "before": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 5,
+            "damage": 4,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after": [],
+        "plane_if_alive": null,
+        "grave": [
+          "SMFX"
+        ]
+      },
+      {
+        "route": "PRFY",
+        "accepted": true,
+        "before": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 5,
+            "damage": 4,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after": [],
+        "plane_if_alive": null,
+        "grave": [
+          "SMFX"
+        ]
+      },
+      {
+        "route": "FLIC",
+        "accepted": true,
+        "before": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 5,
+            "damage": 4,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "plane_if_alive": 1,
+        "grave": []
+      },
+      {
+        "route": "WHAS",
+        "accepted": true,
+        "before": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 5,
+            "damage": 4,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "plane_if_alive": 1,
+        "grave": [
+          "STRT"
+        ]
+      },
+      {
+        "route": "CLSN",
+        "accepted": true,
+        "before": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 5,
+            "damage": 4,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "plane_if_alive": 1,
+        "grave": []
+      },
+      {
+        "route": "DECN",
+        "accepted": true,
+        "before": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 5,
+            "damage": 4,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "after": [
+          {
+            "id": 5,
+            "card": "SMFX",
+            "power": 1,
+            "toughness": 1,
+            "damage": 0,
+            "tapped": 0,
+            "sick": 1
+          }
+        ],
+        "plane_if_alive": 1,
+        "grave": []
+      }
+    ],
+    "current": [
+      {
+        "route": "CLNP",
+        "accepted": true,
+        "before": {
+          "card": "SMFX",
+          "power": 1,
+          "toughness": 5,
+          "damage": 4
+        },
+        "after": {
+          "card": "SMFX",
+          "damage": 0,
+          "plane": true,
+          "power": 1,
+          "toughness": 1
+        },
+        "grave": []
+      },
+      {
+        "route": "PRFY",
+        "accepted": true,
+        "before": {
+          "card": "SMFX",
+          "power": 1,
+          "toughness": 5,
+          "damage": 4
+        },
+        "after": {
+          "card": "SMFX",
+          "damage": 0,
+          "plane": true,
+          "power": 1,
+          "toughness": 1
+        },
+        "grave": []
+      },
+      {
+        "route": "FLIC",
+        "accepted": true,
+        "before": {
+          "card": "SMFX",
+          "power": 1,
+          "toughness": 5,
+          "damage": 4
+        },
+        "after": {
+          "card": "SMFX",
+          "damage": 0,
+          "plane": true,
+          "power": 1,
+          "toughness": 1
+        },
+        "grave": []
+      },
+      {
+        "route": "WHAS",
+        "accepted": true,
+        "before": {
+          "card": "SMFX",
+          "power": 1,
+          "toughness": 5,
+          "damage": 4
+        },
+        "after": {
+          "card": "SMFX",
+          "damage": 0,
+          "plane": true,
+          "power": 1,
+          "toughness": 1
+        },
+        "grave": [
+          "STRT"
+        ]
+      },
+      {
+        "route": "CLSN",
+        "accepted": true,
+        "before": {
+          "card": "SMFX",
+          "power": 1,
+          "toughness": 5,
+          "damage": 4
+        },
+        "after": {
+          "card": "SMFX",
+          "damage": 0,
+          "plane": true,
+          "power": 1,
+          "toughness": 1
+        },
+        "grave": []
+      },
+      {
+        "route": "DECN",
+        "accepted": true,
+        "before": {
+          "card": "SMFX",
+          "power": 1,
+          "toughness": 5,
+          "damage": 4
+        },
+        "after": {
+          "card": "SMFX",
+          "damage": 0,
+          "plane": true,
+          "power": 1,
+          "toughness": 1
+        },
+        "grave": []
+      }
+    ]
+  }
+}

@@ -1,3 +1,9 @@
 # Engine patches are applied byte for byte; shell scripts run in Linux/WSL.
 engine_patches/**/*.patch -text
 tools/engine/*.sh text eol=lf
+
+# Keep captured audit evidence and archived snapshots byte-for-byte, including
+# the whitespace and line endings covered by their recorded checksums.
+audit/evidence/** -text -whitespace
+audit/resolution/evidence/** -text -whitespace
+audit/resolution/history/** -text -whitespace

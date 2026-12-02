@@ -1,0 +1,634 @@
+[
+	{
+		"after": {
+			"army": [
+				[],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 6,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 7,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					}
+				]
+			],
+			"channels": [
+				3,
+				5
+			],
+			"enchantments": [],
+			"grave": [
+				[
+					"TIWR",
+					"FMFI"
+				],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				0,
+				5
+			]
+		},
+		"attacks": [
+			2,
+			5
+		],
+		"before": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "FMFI",
+						"damage": 0,
+						"id": 5,
+						"power": 6,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 6
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 6,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 7,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					}
+				]
+			],
+			"channels": [
+				3,
+				3
+			],
+			"enchantments": [],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				0,
+				30
+			]
+		},
+		"edition": "el1",
+		"reverse": false
+	},
+	{
+		"after": {
+			"army": [
+				[],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 6,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 7,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					}
+				]
+			],
+			"channels": [
+				3,
+				5
+			],
+			"enchantments": [],
+			"grave": [
+				[
+					"FMFI",
+					"TIWR"
+				],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				0,
+				5
+			]
+		},
+		"attacks": [
+			5,
+			2
+		],
+		"before": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "FMFI",
+						"damage": 0,
+						"id": 5,
+						"power": 6,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 6
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 6,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 7,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					}
+				]
+			],
+			"channels": [
+				3,
+				3
+			],
+			"enchantments": [],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				0,
+				30
+			]
+		},
+		"edition": "el1",
+		"reverse": true
+	},
+	{
+		"after": {
+			"army": [
+				[],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 6,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 7,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					}
+				]
+			],
+			"channels": [
+				3,
+				5
+			],
+			"enchantments": [],
+			"grave": [
+				[
+					"TIWR",
+					"FMFI"
+				],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				0,
+				5
+			]
+		},
+		"attacks": [
+			2,
+			5
+		],
+		"before": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "FMFI",
+						"damage": 0,
+						"id": 5,
+						"power": 6,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 6
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 6,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 7,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					}
+				]
+			],
+			"channels": [
+				3,
+				3
+			],
+			"enchantments": [],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				0,
+				30
+			]
+		},
+		"edition": "el2",
+		"reverse": false
+	},
+	{
+		"after": {
+			"army": [
+				[],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 6,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 7,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					}
+				]
+			],
+			"channels": [
+				3,
+				5
+			],
+			"enchantments": [],
+			"grave": [
+				[
+					"FMFI",
+					"TIWR"
+				],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				0,
+				5
+			]
+		},
+		"attacks": [
+			5,
+			2
+		],
+		"before": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "FMFI",
+						"damage": 0,
+						"id": 5,
+						"power": 6,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 6
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 6,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					},
+					{
+						"card": "SLWL",
+						"damage": 0,
+						"id": 7,
+						"power": 0,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 8
+					}
+				]
+			],
+			"channels": [
+				3,
+				3
+			],
+			"enchantments": [],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				0,
+				30
+			]
+		},
+		"edition": "el2",
+		"reverse": true
+	}
+]

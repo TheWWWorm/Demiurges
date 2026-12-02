@@ -1,0 +1,650 @@
+[
+	{
+		"after": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 5,
+						"power": 1,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				]
+			],
+			"channels": [
+				3,
+				4
+			],
+			"enchantments": [
+				[
+					1,
+					"DNFR"
+				],
+				[
+					5,
+					"FAIL"
+				],
+				[
+					5,
+					"FAIL"
+				]
+			],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				24,
+				4
+			]
+		},
+		"after_declaration": false,
+		"assigned": false,
+		"before": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 5,
+						"power": 1,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				]
+			],
+			"channels": [
+				3,
+				3
+			],
+			"enchantments": [
+				[
+					1,
+					"DNFR"
+				],
+				[
+					5,
+					"FAIL"
+				],
+				[
+					5,
+					"FAIL"
+				]
+			],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				24,
+				28
+			]
+		},
+		"declare": false,
+		"edition": "el1"
+	},
+	{
+		"after": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 5,
+						"power": 1,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				]
+			],
+			"channels": [
+				3,
+				4
+			],
+			"enchantments": [
+				[
+					1,
+					"DNFR"
+				],
+				[
+					5,
+					"FAIL"
+				],
+				[
+					5,
+					"FAIL"
+				]
+			],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				24,
+				4
+			]
+		},
+		"after_declaration": true,
+		"assigned": false,
+		"before": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 5,
+						"power": 1,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				]
+			],
+			"channels": [
+				3,
+				3
+			],
+			"enchantments": [
+				[
+					1,
+					"DNFR"
+				],
+				[
+					5,
+					"FAIL"
+				],
+				[
+					5,
+					"FAIL"
+				]
+			],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				24,
+				28
+			]
+		},
+		"declare": null,
+		"edition": "el1"
+	},
+	{
+		"after": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 5,
+						"power": 1,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				]
+			],
+			"channels": [
+				3,
+				4
+			],
+			"enchantments": [
+				[
+					1,
+					"DNFR"
+				],
+				[
+					5,
+					"FAIL"
+				],
+				[
+					5,
+					"FAIL"
+				]
+			],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				24,
+				4
+			]
+		},
+		"after_declaration": false,
+		"assigned": false,
+		"before": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 5,
+						"power": 1,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				]
+			],
+			"channels": [
+				3,
+				3
+			],
+			"enchantments": [
+				[
+					1,
+					"DNFR"
+				],
+				[
+					5,
+					"FAIL"
+				],
+				[
+					5,
+					"FAIL"
+				]
+			],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				24,
+				28
+			]
+		},
+		"declare": false,
+		"edition": "el2"
+	},
+	{
+		"after": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 5,
+						"power": 1,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				]
+			],
+			"channels": [
+				3,
+				4
+			],
+			"enchantments": [
+				[
+					1,
+					"DNFR"
+				],
+				[
+					5,
+					"FAIL"
+				],
+				[
+					5,
+					"FAIL"
+				]
+			],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				24,
+				4
+			]
+		},
+		"after_declaration": true,
+		"assigned": false,
+		"before": {
+			"army": [
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 2,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 5,
+						"power": 1,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				],
+				[
+					{
+						"card": "TIWR",
+						"damage": 0,
+						"id": 3,
+						"power": 2,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 2
+					},
+					{
+						"card": "GBAT",
+						"damage": 0,
+						"id": 4,
+						"power": 5,
+						"sick": 0,
+						"tapped": 0,
+						"toughness": 4
+					}
+				]
+			],
+			"channels": [
+				3,
+				3
+			],
+			"enchantments": [
+				[
+					1,
+					"DNFR"
+				],
+				[
+					5,
+					"FAIL"
+				],
+				[
+					5,
+					"FAIL"
+				]
+			],
+			"grave": [
+				[],
+				[]
+			],
+			"hand": [
+				0,
+				0
+			],
+			"health": [
+				20,
+				20
+			],
+			"mana": [
+				24,
+				28
+			]
+		},
+		"declare": null,
+		"edition": "el2"
+	}
+]

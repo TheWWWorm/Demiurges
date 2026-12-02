@@ -1,0 +1,848 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+COVER card ZAPP agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WZSP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WZSP agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WTLK agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn WTLK agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WTEL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WTEL agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WRSP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WRSP agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WRBN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid WRBN agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WNPZ agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn WNPZ agrees lines=14 agree=14 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WNMG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WNMG agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WNHR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WNHR agrees lines=25 agree=25 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WNFL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WNBL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLWD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLWD agrees lines=43 agree=43 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLMG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLMG agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLLV agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLLV agrees lines=43 agree=43 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLIL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLIL agrees lines=11 agree=11 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLIF agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLIF agrees lines=43 agree=43 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLFC agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLFC agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLDT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLDT agrees lines=11 agree=11 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLDG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLDG agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLBZ agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLBZ agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLBR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLBR agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLBL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLBL agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WLAR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WLAR agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WKHR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature WKHR agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WHAS agrees lines=24 agree=24 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WETX agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid WETX agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card WEAK agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn WEAK agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card VTLY agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid VTLY agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card VOLC agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card VBAT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature VBAT agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card UPGD agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn UPGD agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card UNSM agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TWST agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TWEN agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn TWEN agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TRSN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature TRSN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TRLB agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid TRLB agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TREM agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TRAD agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TPLF agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TNSA agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature TNSA agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TIWR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature TIWR agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TIWK agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature TIWK agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TIQN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature TIQN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card THIF agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn THIF agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TGSK agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn TGSK agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card TANT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature TANT agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SYMB agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SWSN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature SWSN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SWMN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature SWMN agrees lines=9 agree=9 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SWHL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature SWHL agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card STWO agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid STWO agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card STTX agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid STTX agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card STSI agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid STSI agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card STRT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature STRT agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card STRG agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn STRG agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card STMZ agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature STMZ agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card STMC agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature STMC agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card STAT agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn STAT agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card STAB agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature STAB agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SPWR agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn SPWR agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SPWB agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid SPWB agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SPTR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid SPTR agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SPRG agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SPLK agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid SPLK agrees lines=22 agree=22 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SPFG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature SPFG agrees lines=43 agree=43 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SPBR agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SPBA agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn SPBA agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SNRG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SNOV agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SNHG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SNCR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SMVL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature SMVL agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SMOK agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid SMOK agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SLWL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature SLWL agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SLRP agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn SLRP agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SHWL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature SHWL agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SHSP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature SHSP agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SHSK agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn SHSK agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SHFR agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn SHFR agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SHCL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn SHCL agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SGHT agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn SGHT agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SFGS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid SFGS agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SEHL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature SEHL agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SCSK agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn SCSK agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SCBR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid SCBR agrees lines=28 agree=28 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card SACR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid SACR agrees lines=22 agree=22 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RZMN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature RZMN agrees lines=9 agree=9 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RVHL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature RVHL agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RVHG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RPST agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid RPST agrees lines=28 agree=28 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RNST agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid RNST agrees lines=16 agree=16 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RKWL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature RKWL agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CAFG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature CAFG agrees lines=43 agree=43 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RIOT agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn RIOT agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BEHD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BEHD agrees lines=25 agree=25 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RIFT agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RFPT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature RFPT agrees lines=19 agree=19 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card REPR agrees lines=18 agree=18 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BRAB agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BRAB agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card KBGD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature KBGD agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BLDG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BLDG agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DECN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CHCM agrees lines=30 agree=30 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn CHCM agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FAIL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn FAIL agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BLKD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid BLKD agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FLIC agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BANN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CMBN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid CMBN agrees lines=34 agree=34 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card AILK agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn AILK agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BUDG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BUDG agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ANHL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card AREL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature AREL agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BASO agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid BASO agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BEQN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BEQN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ANFR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid ANFR agrees lines=8 agree=8 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card AVEL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature AVEL agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BEWK agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BEWK agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BRRD agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card AVAS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature AVAS agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CLON agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card AVSC agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature AVSC agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card COPL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid COPL agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card AMNS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BEWR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BEWR agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ANTN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature ANTN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BRRL agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BHWR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BHWR agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ALST agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn ALST agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card JRRG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ENVM agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid ENVM agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BROT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid BROT agrees lines=34 agree=34 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GEYS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ENWO agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid ENWO agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FRNT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ASST agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid ASST agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GRUN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CURS agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CTST agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FRST agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MCWY agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MCWY agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card IRRT agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn IRRT agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card IRMZ agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature IRMZ agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNVR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid MNVR agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card REDR agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn REDR agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MTPT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MTPT agrees lines=27 agree=27 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FURY agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid FURY agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LSUS agrees lines=30 agree=30 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RECL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card PTRS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature PTRS agrees lines=19 agree=19 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ORWR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature ORWR agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card PWTP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RDRS agrees lines=18 agree=18 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RDLG agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RDKN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature RDKN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RDIS agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn RDIS agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RDHL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RDDG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature RDDG agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RDDF agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid RDDF agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RDCM agrees lines=30 agree=30 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn RDCM agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RDCL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card RBRT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid RBRT agrees lines=28 agree=28 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card QKFX agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card PSBR agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn PSBR agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card PRFY agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card PRAT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature PRAT agrees lines=37 agree=37 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card PLMR agrees lines=48 agree=48 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card PHWL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature PHWL agrees lines=11 agree=11 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card PCDU agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid PCDU agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card PALN agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn PALN agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card OVRL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn OVRL agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ORSH agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature ORSH agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ORGD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature ORGD agrees lines=3 agree=3 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card OREL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature OREL agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card OGKN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature OGKN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card NWLF agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature NWLF agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card NOIS agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MYHO agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MYHO agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MXHP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MXHP agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MTSC agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MTSC agrees lines=11 agree=11 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MOTI agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MOTI agrees lines=9 agree=9 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MOBE agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MOBE agrees lines=9 agree=9 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNTX agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid MNTX agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNTS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MNTS agrees lines=27 agree=27 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNTP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNTH agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid MNTH agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNST agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNHP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MNHP agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNDW agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNDP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNBR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MNBN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid MNBN agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MLFI agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MLFI agrees lines=37 agree=37 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MGHT agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn MGHT agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MDWP agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MDNS agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn MDNS agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MDBL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MCWU agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MCWU agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MCWO agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MCWO agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MALS agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card MAHO agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature MAHO agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LSST agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn LSST agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LSPC agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LSHE agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid LSHE agrees lines=16 agree=16 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LSDS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid LSDS agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LQRL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LNRD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid LNRD agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LMWK agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature LMWK agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LMWD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature LMWD agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LMWA agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature LMWA agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LMMN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature LMMN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LGST agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card LASN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature LASN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card KBWR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature KBWR agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card KBSH agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature KBSH agrees lines=37 agree=37 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card KBEL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature KBEL agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card JYHD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid JYHD agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card JUST agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card IRMC agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature IRMC agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card IRAB agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature IRAB agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card INCR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card IMML agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid IMML agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card IMMB agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn IMMB agrees lines=14 agree=14 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ICST agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card HUNG agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card HRCN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card HOPR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature HOPR agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card HOAM agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid HOAM agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card HEAL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card HAST agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid HAST agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GRTN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GRTN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GRSN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GRSN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GROG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GROG agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GRHE agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GRFG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GRFG agrees lines=33 agree=33 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GRDG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GRDG agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GLDT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GIFG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GIFG agrees lines=33 agree=33 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GBIN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GBIN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GBGN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GBGN agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GBBR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GBBR agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card GBAT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature GBAT agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FTDS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid FTDS agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FRWN agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FRWA agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FRGS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid FRGS agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FREL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature FREL agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FRBL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid FRBL agrees lines=34 agree=34 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FOGG agrees lines=8 agree=8 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid FOGG agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FMFI agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature FMFI agrees lines=31 agree=31 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FLOD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid FLOD agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card FDBK agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid FDBK agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card EXIL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ETTD agrees lines=24 agree=24 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ETCH agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid ETCH agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ETAM agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn ETAM agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ERQA agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card EREL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature EREL agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ERBN agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn ERBN agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ENRG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid ENRG agrees lines=22 agree=22 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ENLH agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid ENLH agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ENFR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ENFL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn ENFL agrees lines=14 agree=14 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ENAL agrees lines=8 agree=8 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DWND agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn DWND agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DSIG agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DRGS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid DRGS agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DRFR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid DRFR agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DRAT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature DRAT agrees lines=37 agree=37 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DPGS agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid DPGS agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DOMN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid DOMN agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DNFR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid DNFR agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DMRT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature DMRT agrees lines=13 agree=13 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DMRD agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid DMRD agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DISM agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn DISM agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card DELS agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn DELS agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CTMN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature CTMN agrees lines=9 agree=9 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CRIV agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CRHG agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CRBL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid CRBL agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card COMT agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CNBL agrees lines=16 agree=16 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CNAR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid CNAR agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CLSP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature CLSP agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CLSN agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CLNP agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CLIG agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CLFR agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn CLFR agrees lines=11 agree=11 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CHNL agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CCLP agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature CCLP agrees lines=37 agree=37 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card CANV agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BRMZ agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BRMZ agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BRMC agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BRMC agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BRGR agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BLSS agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER worn BLSS agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BLNC agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BHMO agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BHMO agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BGVL agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BGVL agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BDEX agrees lines=36 agree=36 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card BATT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature BATT agrees lines=7 agree=7 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card AWAK agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card AVMK agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER creature AVMK agrees lines=9 agree=9 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER card ASLT agrees lines=6 agree=6 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER laid ASLT agrees lines=10 agree=10 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried RDCM agrees lines=20 agree=20 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried SPRG agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried RDLG agrees lines=24 agree=24 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried SPBR agrees lines=8 agree=8 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried ETAM agrees lines=24 agree=24 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried LNRD agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried WNMG agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried WNHR agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried WNBL agrees lines=24 agree=24 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried RDCL agrees lines=24 agree=24 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried PCDU agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried WRBN agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried RDDF agrees lines=2 agree=2 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried RDHL agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried RDRS agrees lines=12 agree=12 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried WNPZ agrees lines=24 agree=24 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried RDKN agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried RDIS agrees lines=24 agree=24 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried BRRD agrees lines=24 agree=24 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+COVER carried DMRD agrees lines=4 agree=4 differ=0 chance=0 unlisted=0 incomplete=0 reasons={  }
+NAMED ZAPP Электрошок
+NAMED WZSP Призрак-колдун
+NAMED WTLK Водная связь
+NAMED WTEL Элементаль воды
+NAMED WRSP Призрак-воин
+NAMED WRBN Единство
+NAMED WNPZ Парализация
+NAMED WNMG Маггот
+NAMED WNHR Охотница
+NAMED WNFL Огненный ветер
+NAMED WNBL Благословение
+NAMED WLWD Стена ветра
+NAMED WLMG Стена магмы
+NAMED WLLV Стена лавы
+NAMED WLIL Стена иллюзии
+NAMED WLIF Стена адского пламени
+NAMED WLFC Стена силы
+NAMED WLDT Стена искажения
+NAMED WLDG Стена кинжалов
+NAMED WLBZ Стена бриза
+NAMED WLBR Стена горящего камня
+NAMED WLBL Стена лезвий
+NAMED WLAR Стена воздуха
+NAMED WKHR Ходячий ужас
+NAMED WHAS Клубящийся пепел
+NAMED WETX Слабый токсин
+NAMED WEAK Слабость
+NAMED VTLY Живучесть
+NAMED VOLC Вулкан
+NAMED VBAT Летучая мышь-вампир
+NAMED UPGD Благословение Леса
+NAMED UNSM Развоплощение
+NAMED TWST Смерч
+NAMED TWEN Искаженное улучшение
+NAMED TRSN Древесная змея
+NAMED TRLB Притяжение данных
+NAMED TREM Дрожь
+NAMED TRAD Причудливый обмен
+NAMED TPLF Откачка жизни
+NAMED TNSA Молодой древень
+NAMED TIWR Клещ-воин
+NAMED TIWK Рабочий клещ
+NAMED TIQN Королева клещей
+NAMED THIF Вор
+NAMED TGSK Ледяной щит
+NAMED TANT Древень
+NAMED SYMB Симбиоз
+NAMED SWSN Болотная змея
+NAMED SWMN Пилильщик
+NAMED SWHL Болотный нимб
+NAMED STWO Сила Леса
+NAMED STTX Сильный токсин
+NAMED STSI Стазис
+NAMED STRT Вонючая крыса
+NAMED STRG Усиление
+NAMED STMZ Стальной мехозавр
+NAMED STMC Стальной мехос
+NAMED STAT Усиление атаки
+NAMED STAB Стальное исчадие
+NAMED SPWR Дух войны
+NAMED SPWB Паутина душ
+NAMED SPTR Эфирная жажда
+NAMED SPRG Уничтожение
+NAMED SPLK Эфирная подпитка
+NAMED SPFG Плюющийся фингус
+NAMED SPBR Очищение
+NAMED SPBA Призрак василиска
+NAMED SNRG Кольцо камней
+NAMED SNOV Сверхновая
+NAMED SNHG Сад камней
+NAMED SNCR Круг камней
+NAMED SMVL Малый колесник
+NAMED SMOK Дым
+NAMED SLWL Кремневая стена
+NAMED SLRP Самовосстановление
+NAMED SHWL Призрачный волк
+NAMED SHSP Призрак-шаман
+NAMED SHSK Ледяной панцирь
+NAMED SHFR Щит силы
+NAMED SHCL Острые когти
+NAMED SGHT Разрушитель чар
+NAMED SFGS Удушающий газ
+NAMED SEHL Морской нимб
+NAMED SCSK Ледяная чешуя
+NAMED SCBR Второе рождение
+NAMED SACR Растворение
+NAMED RZMN Потрошитель
+NAMED RVHL Речной нимб
+NAMED RVHG Опустошающий голод
+NAMED RPST Ремонтная мастерская
+NAMED RNST Каменный дождь
+NAMED RKWL Каменная стена
+NAMED CAFG Плотоядный фингус
+NAMED RIOT Бескровие
+NAMED BEHD Злобоглаз
+NAMED RIFT Разлом
+NAMED RFPT Армированный птерос
+NAMED REPR Ремонт
+NAMED BRAB Бронзовое исчадие
+NAMED KBGD Кобольд-стражник
+NAMED BLDG Черный дракон
+NAMED DECN Разочарование
+NAMED CHCM Переподчинение
+NAMED FAIL Поломка
+NAMED BLKD Защита
+NAMED FLIC Язык пламени
+NAMED BANN Склероз
+NAMED CMBN Самопожертвование
+NAMED AILK Воздушная связь
+NAMED BUDG Синий дракон
+NAMED ANHL Аннигиляция
+NAMED AREL Элементаль воздуха
+NAMED BASO Шипы душ
+NAMED BEQN Королева пчел
+NAMED ANFR Древний лес
+NAMED AVEL Старейшина авиаков
+NAMED BEWK Рабочая пчела
+NAMED BRRD Огонь
+NAMED AVAS Авиак-убийца
+NAMED CLON Клонирование
+NAMED AVSC Авиак-разведчик
+NAMED COPL Канал жизни
+NAMED AMNS Амнезия
+NAMED BEWR Пчела-воин
+NAMED ANTN Вековой древень
+NAMED BRRL Разрушение реальности
+NAMED BHWR Злобоглаз-воин
+NAMED ALST Альфа-удар
+NAMED JRRG Реанимация
+NAMED ENVM Отравление
+NAMED BROT Сожжение
+NAMED GEYS Гейзер
+NAMED ENWO Стойкость Леса
+NAMED FRNT Ярость Природы
+NAMED ASST Пепельный шторм
+NAMED GRUN Великое развоплощение
+NAMED CURS Напасть
+NAMED CTST Катастрофа
+NAMED FRST Огненный шторм
+NAMED MCWY Червезавр
+NAMED IRRT Раздражение
+NAMED IRMZ Железный мехозавр
+NAMED MNVR Эфирный вихрь
+NAMED REDR Переадресация
+NAMED MTPT Мантис-патриарх
+NAMED FURY Бешенство
+NAMED LSUS Малое развоплощение
+NAMED RECL Импульс данных
+NAMED PTRS Птерос
+NAMED ORWR Орк-воин
+NAMED PWTP Откачка эфира
+NAMED RDRS Воскрешение
+NAMED RDLG Молния
+NAMED RDKN Конунг
+NAMED RDIS Безумие
+NAMED RDHL Лечение
+NAMED RDDG Красный дракон
+NAMED RDDF Защита
+NAMED RDCM Подчинение
+NAMED RDCL Колосс
+NAMED RBRT Возрождение
+NAMED QKFX Быстрая починка
+NAMED PSBR Эфирная мощь
+NAMED PRFY Очистка
+NAMED PRAT Чумная крыса
+NAMED PLMR Превращение
+NAMED PHWL Стена нереальности
+NAMED PCDU Пыль
+NAMED PALN Болевая связь
+NAMED OVRL Перегрузка
+NAMED ORSH Орк-шаман
+NAMED ORGD Орк-стражник
+NAMED OREL Старейшина орков
+NAMED OGKN Вождь людоедов
+NAMED NWLF Ночной волк
+NAMED NOIS Помехи
+NAMED MYHO Мистический шершень
+NAMED MXHP Большой прыгун
+NAMED MTSC Мантис-летописец
+NAMED MOTI Матка клещей
+NAMED MOBE Матка пчел
+NAMED MNTX Эфирный урожай
+NAMED MNTS Мантис
+NAMED MNTP Эфирный родник
+NAMED MNTH Колючий эфир
+NAMED MNST Эфирный шторм
+NAMED MNHP Малый прыгун
+NAMED MNDW Эфирный фонтан
+NAMED MNDP Капля эфира
+NAMED MNBR Эфирный бриз
+NAMED MNBN Обжигающий эфир
+NAMED MLFI Черный некромант
+NAMED MGHT Мощь
+NAMED MDWP Стирание разума
+NAMED MDNS Безумие
+NAMED MDBL Удар по разуму
+NAMED MCWU Механический червь
+NAMED MCWO Механический червяк
+NAMED MALS Проклятие
+NAMED MAHO Магический шершень
+NAMED LSST Боевой дух
+NAMED LSPC Пакет данных
+NAMED LSHE Оздоровление
+NAMED LSDS Нерешительность
+NAMED LQRL Кража реальности
+NAMED LNRD Отражение
+NAMED LMWK Ламия-колдунья
+NAMED LMWD Ламия-повелительница
+NAMED LMWA Ламия-воительница
+NAMED LMMN Ламия-монахиня
+NAMED LGST Шторм молний
+NAMED LASN Озерная змея
+NAMED KBWR Кобольд-воин
+NAMED KBSH Кобольд-шаман
+NAMED KBEL Старейшина кобольдов
+NAMED JYHD Злость
+NAMED JUST Баланс
+NAMED IRMC Железный мехос
+NAMED IRAB Железное исчадие
+NAMED INCR Искажение реальности
+NAMED IMML Ярость
+NAMED IMMB Парализация
+NAMED ICST Снежная буря
+NAMED HUNG Голод
+NAMED HRCN Ураган
+NAMED HOPR Прыгун
+NAMED HOAM Враждебное окружение
+NAMED HEAL Лечение
+NAMED HAST Спешка
+NAMED GRTN Старый древень
+NAMED GRSN Травяная змея
+NAMED GROG Серый людоед
+NAMED GRHE Исцеление
+NAMED GRFG Фингус-патриарх
+NAMED GRDG Зеленый дракон
+NAMED GLDT Слепящая пыль
+NAMED GIFG Хищный фингус
+NAMED GBIN Гибберлин-подстрекатель
+NAMED GBGN Шайка гибберлинов
+NAMED GBBR Гибберлин
+NAMED GBAT Гигантская летучая мышь
+NAMED FTDS Роковая болезнь
+NAMED FRWN Свежий ветер
+NAMED FRWA Огненная волна
+NAMED FRGS Веселящий газ
+NAMED FREL Элементаль огня
+NAMED FRBL Огненный шар
+NAMED FOGG Туман
+NAMED FMFI Серый некромант
+NAMED FLOD Наводнение
+NAMED FDBK Зеркало
+NAMED EXIL Изгнание
+NAMED ETTD Очищающая жертва
+NAMED ETCH Эфирный резонанс
+NAMED ETAM Эфирная защита
+NAMED ERQA Землетрясение
+NAMED EREL Элементаль земли
+NAMED ERBN Кровные узы
+NAMED ENRG Подзарядка
+NAMED ENLH Просвещение
+NAMED ENFR Форсирование
+NAMED ENFL Бессилие
+NAMED ENAL Общая подзарядка
+NAMED DWND Истощение
+NAMED DSIG Дезинтеграция
+NAMED DRGS Ослабляющий газ
+NAMED DRFR Темный лес
+NAMED DRAT Заразная крыса
+NAMED DPGS Подавляющий газ
+NAMED DOMN Господство
+NAMED DNFR Густой лес
+NAMED DMRT Проклятая крыса
+NAMED DMRD Господство
+NAMED DISM Лишение силы
+NAMED DELS Перестановка
+NAMED CTMN Раскройщик
+NAMED CRIV Разрушающий плющ
+NAMED CRHG Проклятие голода
+NAMED CRBL Огненный кулак
+NAMED COMT Комета
+NAMED CNBL Каннибализм
+NAMED CNAR Густой воздух
+NAMED CLSP Призрак-жрец
+NAMED CLSN Очищение
+NAMED CLNP Снятие чар
+NAMED CLIG Молния
+NAMED CLFR Маска ужаса
+NAMED CHNL Эфирная торговля
+NAMED CCLP Циклоп
+NAMED CANV Сила жертвоприношения
+NAMED BRMZ Бронзовый мехозавр
+NAMED BRMC Бронзовый мехос
+NAMED BRGR Пылающие могилы
+NAMED BLSS Благословение
+NAMED BLNC Равновесие
+NAMED BHMO Матка злобоглазов
+NAMED BGVL Большой колесник
+NAMED BDEX Телесный обмен
+NAMED BATT Летучая мышь
+NAMED AWAK Обновление
+NAMED AVMK Авиак-стрелок
+NAMED ASLT Штурм
+COVERED card agrees 302
+COVERED creature agrees 117
+COVERED worn agrees 41
+COVERED laid agrees 58
+COVERED carried agrees 20
+TOTAL cases=538 fights=6839 differed=0

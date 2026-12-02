@@ -1,0 +1,41 @@
+{
+  "total": 684,
+  "completed": 684,
+  "statuses": {
+    "issue": 210,
+    "checked": 464,
+    "intentional_difference": 10
+  },
+  "shared_and_native": {
+    "shared-systems": {
+      "total": 18,
+      "statuses": {
+        "issue": 16,
+        "checked": 2
+      }
+    },
+    "native-systems": {
+      "total": 9,
+      "statuses": {
+        "issue": 8,
+        "checked": 1
+      }
+    },
+    "native-families": {
+      "total": 285,
+      "statuses": {
+        "checked": 187,
+        "issue": 98
+      }
+    },
+    "native-cards": {
+      "total": 684,
+      "statuses": {
+        "checked": 525,
+        "issue": 159
+      }
+    }
+  },
+  "findings": 78,
+  "errors": []
+}
