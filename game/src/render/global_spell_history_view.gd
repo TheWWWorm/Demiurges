@@ -48,6 +48,12 @@ func sync_history() -> void:
 			current_entry().round_label = str(day) if first == day else "%d–%d" % [first, day]
 			_day = day
 		var code := str(entry.code)
+		if entry.action == "astronomical":
+			var title := _t("Week %d: astronomical event" if not code.is_empty() else "Week %d: quiet skies") % int(entry.week)
+			begin(-1, "astronomical", -1, null, title, ELAstronomicalEvents.week_description(state.map.profile, int(entry.week), code))
+			close()
+			_count += 1
+			continue
 		begin(int(entry.caster), "ability" if entry.action == "effect" else "cast", -1, _icon(code), ELGlobalSpells.title(state.map.profile, code), _description(entry))
 		# Use the duel's outcome cards so that even a large Disenchant shows
 		# every removed spell, rather than cutting off a long text list.

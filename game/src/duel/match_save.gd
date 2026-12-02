@@ -40,6 +40,7 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 	if not profile.table("CombatSceneDB").has(s.setup.get("arena", "Green.001")):
 		return _bad("Missing battlefield in save.")
 	if s.setup.has("first_side") and s.setup.first_side not in [0, 1]: return _bad("Invalid first side in save.")
+	if not ELAstronomicalEvents.valid_battle(profile.id, s.setup): return _bad("Invalid saved astronomical event.")
 	if s.has("scripts") and not ELBattleScripts.valid(profile, s.scripts): return _bad("Invalid battle script state.")
 	var enchantment_ids: Array[int] = []
 	for side in 2:

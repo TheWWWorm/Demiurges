@@ -10,6 +10,19 @@ const STATUSES := ["calm", "leak", "defended"]
 static func entries(state: ELAdventureSession, player: int) -> Array:
 	return state.players.get(player, {}).get("global_spells", {}).get("history", [])
 
+## The week's public conditions belong to every player's history. Recording
+## their code and week, not today's text, keeps old entries dated correctly.
+static func astronomical(state: ELAdventureSession, week: int, code: String) -> void:
+	for player: int in state.players:
+		if player < 1: continue
+		var duplicate := false
+		for old: Dictionary in entries(state, player):
+			if old.get("action") == "astronomical" and int(old.get("week", 0)) == week:
+				duplicate = true
+				break
+		if duplicate: continue
+		_append(state, player, {"day": state.day, "caster": 0, "code": code, "action": "astronomical", "week": week, "castle": -1, "hero": "", "results": []})
+
 static func capture(state: ELAdventureSession, caster: int, spell: Dictionary, action := "cast") -> Dictionary:
 	var events := []
 	var listener := func(event: Dictionary) -> void:
@@ -173,8 +186,13 @@ static func restore(profile: ELProfile, data: Dictionary) -> String:
 	var day := 0
 	for entry: Variant in history:
 		if not entry is Dictionary: return "Invalid saved global spell history."
-		if not ELLuaSave._integer(entry.get("day"), day, 1000000) or not ELLuaSave._integer(entry.get("caster"), 1, 32) or not ELLuaSave._integer(entry.get("castle"), -1, 32): return "Invalid saved global spell history."
-		if ELGlobalSpells.row(profile, str(entry.get("code", ""))).is_empty() or entry.get("action") not in ["cast", "effect", "dismissed", "upkeep", "ended"]: return "Invalid saved global spell history."
+		var astronomical: bool = entry.get("action") == "astronomical"
+		if not ELLuaSave._integer(entry.get("day"), day, 1000000) or not ELLuaSave._integer(entry.get("caster"), 0 if astronomical else 1, 32) or not ELLuaSave._integer(entry.get("castle"), -1, 32): return "Invalid saved global spell history."
+		if astronomical:
+			if profile.id != "el1" or entry.caster != 0 or entry.castle != -1 or entry.get("hero") != "" or entry.get("results") != [] or not entry.get("code") is String or (entry.code != "" and entry.code not in ELAstronomicalEvents.CODES): return "Invalid saved astronomical history."
+			if not ELLuaSave._integer(entry.get("week"), 2, 142858) or int(entry.week) != (int(entry.day) - 1) / 7 + 1: return "Invalid saved astronomical history."
+			entry.week = int(entry.week)
+		elif ELGlobalSpells.row(profile, str(entry.get("code", ""))).is_empty() or entry.get("action") not in ["cast", "effect", "dismissed", "upkeep", "ended"]: return "Invalid saved global spell history."
 		if not entry.get("hero") is String or entry.hero.length() > 1024 or not entry.get("results") is Array or entry.results.size() > 1000: return "Invalid saved global spell history."
 		for result: Variant in entry.results:
 			if not result is Dictionary or result.get("kind") not in RESULTS or not ELLuaSave._integer(result.get("player"), 1, 32) or not result.get("code") is String: return "Invalid saved global spell history."

@@ -321,6 +321,7 @@ static func advance(director: ELAdventureDirector) -> void:
 				director.strategy = {}
 				# Accepted peace offers and broken alliances come into force.
 				ELDiplomacy.new_day(state)
+				ELAstronomicalEvents.new_day(state)
 				state.event.emit({"kind": "day_changed", "day": state.day})
 				director.presentation.emit({"kind": "strategy_phase", "phase": "planning"})
 				ELFirstScenario.evaluate(director)

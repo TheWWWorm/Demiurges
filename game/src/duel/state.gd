@@ -228,13 +228,10 @@ func start(data: ELProfile, seed_value := 212, options: Dictionary = {}) -> bool
 		profile = previous_profile
 		load_note = previous_note
 		return _fail(opening_problem)
-	# A selected EL1 combat event can be supplied by a prepared battle, like the
-	# original's preset event. The shipped random picker never picks
-	# one (returns 0), and only ARUE/ARUL/CRDS have code behind them:
-	# the cost events are read, which no battle reaches; ADMN, CRRG,
-	# ENDS, GAPI and GAPR exist only as descriptions.
+	# Prepared events retain their original semantics. Optional weekly events
+	# implement the descriptions, including the corrected artifact timing.
 	var opening_event: Variant = options.get("combat_event", "")
-	if opening_event is not String or (not String(opening_event).is_empty() and (profile.id != "el1" or (not EL1_ARTIFACT_ROUND_EVENTS.has(opening_event) and not EL1_TURN_EVENTS.has(opening_event)))):
+	if not ELAstronomicalEvents.valid_battle(profile.id, options):
 		return _fail("Unsupported opening combat event.")
 	if options.get("card_ids", false):
 		for hero: Dictionary in prepared: hero.hand_ids = []
@@ -285,7 +282,7 @@ func start(data: ELProfile, seed_value := 212, options: Dictionary = {}) -> bool
 	if profile.id == "el1" and String(opening_event).is_empty(): random_index(1)
 	if EL1_ARTIFACT_ROUND_EVENTS.has(opening_event):
 		_artifact_event_opening(String(opening_event))
-	elif EL1_TURN_EVENTS.has(opening_event):
+	elif not String(opening_event).is_empty():
 		_emit({"kind": "combat_event", "code": opening_event})
 	# First-game player global spells take effect as the battle starts.
 	for side in 2:
@@ -366,6 +363,7 @@ const EL1_TURN_EVENTS := ["CRDS"]
 ## behavior rather than silently exchanging their labels.
 func _artifact_event_opening(code: String) -> void:
 	var shift: int = EL1_ARTIFACT_ROUND_EVENTS[code]
+	if setup.get("astronomical_events", false): shift = -shift
 	for hero: Dictionary in heroes:
 		for item: Dictionary in hero.artifacts:
 			item.ready_round = maxi(0, int(item.ready_round) + shift)
@@ -446,7 +444,12 @@ func artifact_title(item: Dictionary) -> String:
 ## Rounds until the next use: the template's UsageGap or a generated artifact's own.
 func _artifact_gap(item: Dictionary) -> int:
 	if item.has("custom"): return int(item.custom.get("gap", 0))
-	return int(profile.table("Artefacts")[item.name].get("UsageGap", 0))
+	var gap := int(profile.table("Artefacts")[item.name].get("UsageGap", 0))
+	if profile.id == "el1":
+		match str(setup.get("combat_event", "")):
+			"GAPI": gap += 1
+			"GAPR": gap = maxi(0, gap - 1)
+	return gap
 
 ## Artifact cadence counts full rounds shared by both heroes: each turn start
 ## advances the battle's turn counter, and both first turns are round one.
@@ -622,6 +625,7 @@ func _me() -> int:
 
 func cost(card: String) -> int:
 	var base := int(profile.table("CombatSpells").get(card, {}).get("Cost", 999))
+	if profile.id == "el1": base = ELAstronomicalEvents.cost(str(setup.get("combat_event", "")), str(profile.table("CombatSpells").get(card, {}).get("Class", "")), base)
 	if profile.id == "el2":
 		# Wardings: lesser +2 per copy, greater + the printed cost per copy.
 		var printed := base
@@ -3718,12 +3722,13 @@ func _begin_attack(draw_card: bool) -> void:
 	# that side's creatures and deals exactly its remaining toughness as
 	# ordinary damage (so NoAffect/Lifeguard/regeneration still apply).
 	# Battle opening, not this subsequent-turn hook.
-	if profile.id == "el1" and turn_serial > 1 and str(setup.get("combat_event", "")) == "CRDS":
+	if profile.id == "el1" and not setup.get("astronomical_events", false) and turn_serial > 1 and str(setup.get("combat_event", "")) == "CRDS":
 		var eligible: Array[Dictionary] = army(attacker)
 		if not eligible.is_empty() and random_index(10) == 5:
 			var victim: int = int(eligible[random_index(eligible.size())].id)
 			if creatures.has(victim):
 				_damage(victim, maxi(0, int(creatures[victim].toughness) - int(creatures[victim].damage)))
+	ELAstronomicalEvents.turn_start(self)
 	# Non-Pale creatures sent to the plane return at their original owner's turn.
 	for c: Dictionary in creatures.values():
 		if in_plane(c.id) and not pale(c.id) and origin(c.id) == attacker: plane_change(c.id, false)

@@ -1,15 +1,15 @@
 {
-  "version": "0.33.0",
+  "version": "0.34.0",
   "languages": {
     "en": {
       "pages": 489,
       "catalog_pages": 434,
-      "links": 1474
+      "links": 1475
     },
     "ru": {
       "pages": 489,
       "catalog_pages": 434,
-      "links": 1474
+      "links": 1475
     }
   },
   "requires_game_files": false,
@@ -18,8 +18,8 @@
   "translation_keys": 17,
   "files": {
     "data/en/index.json": {
-      "bytes": 407852,
-      "sha256": "fd5f2a78ab67fc231a01a07e4a2bd2ea12350a138af7dfb51cdcbba7f6520c9b"
+      "bytes": 410713,
+      "sha256": "a7aa17c22b0e4a5e633838b7478e2b2d1567e926397cf74e89e43ddedb8fb8e6"
     },
     "data/en/pages/abilities.json": {
       "bytes": 2238,
@@ -58,8 +58,8 @@
       "sha256": "df8b28270cd027d226b6b675593468fd1ec846b78512829047f5f695608d542a"
     },
     "data/en/pages/astronomical-events.json": {
-      "bytes": 7355,
-      "sha256": "68f89bae297a69593aff0cb7f4b63a8e29df5449a0e4710960c79263356b276e"
+      "bytes": 10454,
+      "sha256": "edc7f1b9e068fb77db028f44c192988a41846a0f5a2f7c7175215f944f7d3596"
     },
     "data/en/pages/attack-defence.json": {
       "bytes": 2298,
@@ -1626,8 +1626,8 @@
       "sha256": "6d6da531b79bd94b4e6040dfcb505eef8fed3338544f9fe0f04981f231fa61da"
     },
     "data/en/pages/options.json": {
-      "bytes": 16807,
-      "sha256": "1a0a979e022bf376502f666bb635b3659ed2995109d80206aa585d27f181e1f5"
+      "bytes": 17224,
+      "sha256": "fa82fbf5613ff646ec2d40154fc7fd678aedbcfe59ea9030f2f9f9baaf4be85a"
     },
     "data/en/pages/pale.json": {
       "bytes": 4811,
@@ -1978,8 +1978,8 @@
       "sha256": "d18c0bf1a09af1788f0ca5427f86b6ecbb3cc60bc9a08d9da6d1b068de46ddaa"
     },
     "data/ru/index.json": {
-      "bytes": 719425,
-      "sha256": "20a0892b9854523cfd5533d0695d2cdb8840028c939e5bbf99a86ce11a053275"
+      "bytes": 724259,
+      "sha256": "12e434d989d3e31b9ca5894a066aa8b642eff0c1446395bc2fc23e9dab3a9f2d"
     },
     "data/ru/pages/abilities.json": {
       "bytes": 3685,
@@ -2018,8 +2018,8 @@
       "sha256": "4d8b01ebff7f3c647fc24ef8af4788634fc07154af0ca86113ed98221270c20b"
     },
     "data/ru/pages/astronomical-events.json": {
-      "bytes": 12595,
-      "sha256": "6f543c345466c2bcefafc7ec51c88782dabfc29edee71a5e4627a69d2a80c9c3"
+      "bytes": 17441,
+      "sha256": "9f30442c68789ecfd4f8dc1e9d20e0f88d6db0631396e0076f0f0714b5207d11"
     },
     "data/ru/pages/attack-defence.json": {
       "bytes": 3699,
@@ -3586,8 +3586,8 @@
       "sha256": "a68bdd470412cfb62806a3e905db000f1055611136738f7110084f7f732a8589"
     },
     "data/ru/pages/options.json": {
-      "bytes": 28914,
-      "sha256": "b04e1ac22b33c99bdbc8ee7ff935da48e8d3d19c30f4bfa8c0ab1000fa2bc98e"
+      "bytes": 29601,
+      "sha256": "7430ed30a973183b0943bdb5f82dbdbd0a86fc7294212c9137593266fab8ef43"
     },
     "data/ru/pages/pale.json": {
       "bytes": 7741,
@@ -6886,5 +6886,5 @@
       "sha256": "14c1581525cfbcc1e4438ed1f725dc5396f6a4f7017967283b15f96cf119b659"
     }
   },
-  "bytes": 15320129
+  "bytes": 15336873
 }

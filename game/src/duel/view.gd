@@ -6916,6 +6916,21 @@ func _note_history(data: Dictionary) -> void:
 	_note_history_round(int(data.get("shown", {}).get("round", data.get("round", 0))))
 	var kind := String(data.get("kind", ""))
 	match kind:
+		"combat_event", "astronomical_effect":
+			var code := str(data.get("code", ""))
+			if code not in ELAstronomicalEvents.CODES or not duel.setup.get("astronomical_events", false): return
+			battle_history.begin(int(data.get("side", -1)), "astronomical", -1, null, _t("Astronomical event"), ELAstronomicalEvents.description(profile, code))
+			if kind == "combat_event": battle_history.close()
+		"astronomical_result":
+			if battle_history.current_entry().get("kind") != "astronomical": return
+			var detail := ""
+			match str(data.get("code", "")):
+				"ADMN": detail = _t("Ether channels: +%d") % int(data.amount)
+				"CRDS": detail = _t("Creature survived" if data.survived else "Creature destroyed")
+				"CRRG": detail = _t("Returned from graveyard")
+				"ENDS": detail = _t("Dispelled: %s" if data.success else "Resisted dispel: %s") % duel.card_name(str(data.enchantment))
+			_history_change(int(data.get("target", -1)), {"detail": detail}, str(data.get("target_card", "")))
+			battle_history.close()
 		"cast":
 			if data.get("script", false) and int(data.get("side", -1)) < 0: return
 			var card := String(data.get("card", ""))
@@ -7480,6 +7495,7 @@ func _open_settings_dialog() -> void:
 var _settings_menu: ELFrontMenu
 ## The settings when the Options screen opened: Cancel puts them back.
 var _settings_before := {}
+var _astronomy_wanted := false
 ## The page a restart or Game files leaves from: the Options screen is closed
 ## with OK first, so its original pages are kept too.
 func _leave_settings() -> void:
@@ -7542,9 +7558,14 @@ func _on_page_shown(refresher: Callable) -> void:
 func remake_session(_owner: ELFrontMenu, phase: String) -> void:
 	match phase:
 		"open":
+			var adventure := _ai_game()
+			_astronomy_wanted = ELAstronomicalEvents.enabled(adventure) if adventure != null else bool(settings.values.get("astronomical_events", false))
 			_settings_before = {"values": settings.values.duplicate(true), "light_view": is_instance_valid(path_tracing) and path_tracing.lighting_view, "ai": ELAIChoice.of(_ai_game()),
 				"hotkeys": {"el1": settings.hotkey_overrides("el1").duplicate(), "el2": settings.hotkey_overrides("el2").duplicate()}}
 		"apply":
+			var adventure := _ai_game()
+			if adventure != null and ELAstronomicalEvents.enabled(adventure) != _astronomy_wanted:
+				campaign_view.configure_astronomy(_astronomy_wanted)
 			ELCrashReport.trace("settings: " + _options_summary())
 			ELGraphicsSDK.write_owner_file(settings.values)
 			if _settings_menu == null and not settings.save_file(): _notice(_t("Could not save preferences."))
@@ -8155,6 +8176,14 @@ func _gameplay_page(page: VBoxContainer) -> void:
 	edge_toggle.toggled.connect(func(enabled: bool): settings.values.edge_rotate = enabled)
 	_settings_row(map_box, "Screen edges turn the camera (Etherlords II)", EDGE_ROTATE_HELP, edge_toggle)
 	var first := _settings_box(page, "Etherlords I")
+	var astronomy_toggle := CheckButton.new()
+	astronomy_toggle.name = "AstronomicalEvents"
+	astronomy_toggle.button_pressed = _astronomy_wanted if not _settings_before.is_empty() else (ELAstronomicalEvents.enabled(ai_game) if ai_game != null else bool(settings.values.get("astronomical_events", false)))
+	astronomy_toggle.disabled = strategic_session != null or (ai_game != null and ai_game.tutorial)
+	astronomy_toggle.toggled.connect(func(enabled: bool):
+		_astronomy_wanted = enabled
+		settings.values.astronomical_events = enabled)
+	_settings_row(first, "Astronomical events", ELAstronomicalEvents.HELP, astronomy_toggle)
 	var free_toggle := CheckButton.new()
 	free_toggle.name = "FreeMovement"
 	free_toggle.button_pressed = bool(settings.values.get("free_movement", true))

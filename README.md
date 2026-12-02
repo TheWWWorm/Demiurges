@@ -19,11 +19,10 @@ Captured in the engine at 3840×2160 with path tracing, sharper icons, interface
 
 ![A round of Autochess: two full armies clash in the desert](docs/screenshots/autochess.jpg)
 
-## What's new in 0.33.0
+## What's new in 0.34.0
 
-- **Global spell history in Etherlords I.** A persistent sidebar explains casts and their results, including damage, repairs, shields, dispels, recurring effects and hero outcomes. It respects hidden information and survives battles and saves.
-- **Animated trees and a Gibberling shortcut.** Trees sway and their leaves flutter, including with path tracing. The rocking Gibberling icon at the main menu's top right opens Gibberling Run. Returning to the menu preserves the remake buttons' native styling.
-- **More cut-content research in the wiki.** Explore the unused research tree with 74 nodes and 192 original spell icons, and read about the 20 disabled astronomical events. Both articles are available in English and Russian. [Full changelog](CHANGELOG.md#0330)
+- **Optional astronomical events in Etherlords I.** Restore all 20 original event descriptions in solo adventures. Weekly selection follows Heroes III's 25% / 50% frequency, and random combat effects have a 15% trigger chance. Enable them in Options → Gameplay → Etherlords I.
+- **Announcements and event history.** Native dialogues announce each week's conditions. The map sidebar keeps weekly events through saves and battles; the duel sidebar explains channel gains, destruction, resurrection and successful or resisted dispels. [Full changelog](CHANGELOG.md#0340)
 
 ## Play in your browser
 

@@ -487,6 +487,8 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 	if ELGlobalSpells.applies(state):
 		global_spell_waiting = ELGlobalSpells.data(state, state.current_player).get("production", {}).get("state", 0) == 2
 	if not state.outcome.is_empty(): _show_result()
+	if solo_first and restored.is_empty() and settings != null:
+		ELAstronomicalEvents.configure(state, bool(scenario.get("astronomical_events", settings.values.get("astronomical_events", false))))
 	_loading(1.0)
 	return true
 
@@ -526,6 +528,7 @@ func _process(delta: float) -> void:
 	elif result_waiting: _show_waiting_map_dialogs()
 	# A message waiting for the map's commands (#159) opens once they are done.
 	elif not building_messages.is_empty(): _show_building_message()
+	_show_astronomical_event()
 	if paused: return
 	if global_spell_waiting and _can_act():
 		_offer_global_spell()
@@ -2547,6 +2550,7 @@ func _close_result() -> void:
 		var next: Array = result.get("next", [])
 		# The game's computer players' strength goes on with it (ELAIChoice).
 		next = ELAIChoice.carry_rows(state, next)
+		for chapter: Dictionary in next: chapter.astronomical_events = ELAstronomicalEvents.enabled(state)
 		if next.size() == 2:
 			chapter_requested.emit({"campaign": str(next[0].get("campaign", "")), "branch_choices": next})
 			return
@@ -3536,8 +3540,20 @@ static func _fill(text: String, values: Array) -> String:
 		text = text.substr(0, at) + str(value) + text.substr(at + 2)
 	return text
 
+## The saved announcement is acknowledged only on OK: saving under the box
+## keeps it pending, while a later reload does not announce the week twice.
+func _show_astronomical_event() -> void:
+	if strategic_session != null or not ELAstronomicalEvents.pending(state) or not visible: return
+	if paused or building_message != null or not building_messages.is_empty() or not director.dialogue.is_empty() or not director.strategy.is_empty() or director.encounter != null or not state.outcome.is_empty() or not director._map_idle(): return
+	_queue_building_message({"kind": "building_message", "hero": -1, "building": -1, "title": "", "text": ELAstronomicalEvents.announcement(state),
+		"resources": [], "skill": "", "key": "", "box": "first", "astronomical_week": int(state.astronomy.week)})
+
+func configure_astronomy(enabled: bool) -> void:
+	if strategic_session == null: ELAstronomicalEvents.configure(state, enabled)
+
 func _close_building_message() -> void:
 	if building_message == null: return
+	if building_message.data.has("astronomical_week"): ELAstronomicalEvents.acknowledge(state, int(building_message.data.astronomical_week))
 	if building_message.data.get("battle_reward", false): _reward_wait = REWARD_DIALOG_GAP
 	building_message.get_parent().hide()
 	building_message.get_parent().queue_free()

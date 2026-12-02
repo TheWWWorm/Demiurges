@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.34.0
+
+- Add an opt-in Etherlords I astronomical-events setting for solo adventures, restoring all 20 original descriptions. Weekly selection follows Heroes III's 25% ordinary-week / 50% later-month-start frequency, with a quiet opening week. Native map dialogues explain the event, and saves retain its choice and acknowledgement.
+- Correct restored artifact timing to match the descriptions; implement spell-cost, artifact-cadence, channel, resurrection and dispel effects, with the separate combat trigger probabilities documented in English and Russian. Existing battles and default-off games retain their rules.
+- Set random combat effects to a 15% trigger chance at the start of each eligible hero turn; weekly selection remains 25% / 50%.
+- Show weekly astronomical conditions in the persistent map global history and actual triggered outcomes in the duel sidebar, including channel gains, creature deaths or survival, resurrection and successful or resisted dispels.
+
 ## 0.33.0
 
 ### Global spell history in Etherlords I

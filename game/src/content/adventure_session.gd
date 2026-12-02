@@ -22,6 +22,8 @@ var difficulty := 0
 ## chapter.
 var duel_ai := -1
 var world_ai := -1
+## Saved optional EL1 weekly event; an empty dictionary means disabled.
+var astronomy := {}
 var fight_neutral_monsters := false
 ## Effective solo rules set by the director after loading the game's options.
 var balance_map_guards := false
@@ -151,6 +153,7 @@ func start(source: ELAdventureMap, level := 0, seed_number := 212, scenario_scri
 	difficulty = clampi(level, 0, 4 if map.profile.id == "el1" else 2)
 	duel_ai = -1
 	world_ai = -1
+	astronomy = {}
 	seed_value = seed_number
 	random_skill_offers = solo
 	script_name = scenario_script if not scenario_script.is_empty() else ELSingleScenario.map_path(map.id)

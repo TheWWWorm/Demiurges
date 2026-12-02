@@ -2,7 +2,7 @@
 title: Unused astronomical events
 category: story
 order: 93
-summary: Twenty surviving combat-event definitions, the disabled random selector, and the difference from weekly resets
+summary: Twenty original combat events, the disabled selector, and their optional restoration with weekly announcements
 ---
 Etherlords retains an unfinished system of **astronomical events**: temporary conditions intended to change battles throughout the world. The game data contains **20 event definitions**, and some effects still have code. However, the examined release executable always selects **no automatic event**. They belong to the first game's [cut content](cut-content-el1).
 
@@ -65,6 +65,25 @@ Those resets use the elapsed-day counter modulo seven. They continue to work eve
 
 ## In Demiurges
 
-Demiurges keeps automatic astronomical events disabled in normal play. It preserves the original random-generator step at battle opening, so later random results remain in sequence. Its prepared-battle support implements `ARUE`, `ARUL` and `CRDS`, including the original artifact-sign mismatch, but normal campaigns and duels do not select them automatically. The remaining descriptions are not presented as restored gameplay.
+**Options → Gameplay → Etherlords I → Astronomical events** enables all 20 definitions in solo campaigns and single scenarios, including random maps. It is **off by default**. You can also enable it in an existing adventure. Network games, standalone duels, puzzles and tutorials do not acquire random events.
+
+The remake supplies the missing schedule, using **Heroes III's event frequency**: the first seven days are quiet; ordinary weeks have a **25%** chance of an event. The first week of each later four-week month (days 29, 57, and so on) has a **50%** chance. Heroes III divides that monthly chance into 40% growth and 10% plague; Demiurges uses its own 20 astronomical effects instead. This borrows the frequency, not Heroes III's creature-growth or plague mechanics. Sources: [VCMI's game configuration](https://github.com/vcmi/vcmi/blob/develop/config/gameConfig.json) and [week selection](https://github.com/vcmi/vcmi/blob/develop/server/processors/NewTurnProcessor.cpp).
+
+A selected event applies equally to both sides of every battle for that seven-day week. At dawn, the original Etherlords message box announces the week, its effect and its dates; quiet weeks are announced too, except the opening week. Night battles finish under the outgoing week's conditions. The choice, whether the option is enabled and whether its announcement was acknowledged are saved. Reloading or toggling the setting does not reroll the current week. Older saves start with events disabled; already-running battles retain the rules with which they started.
+
+The restored effects follow the descriptions above. In particular, `ARUE` now means **earlier** and `ARUL` **later**. Artifact reuse intervals cannot become negative. Cost reductions stop at one ether and affect only the named class of spell.
+
+For random combat effects, a separate roll occurs at the start of each hero's turn:
+
+| Code | Restored combat rule |
+|---|---|
+| `CRDS` | 15% chance to destroy one random creature belonging to that hero. Ordinary protection and regeneration can save it, as in the surviving original code. |
+| `ADMN` | 15% chance to add one permanent ether channel, available in that turn's refill. |
+| `CRRG` | 15% chance to return one random creature from that hero's graveyard if their army has fewer than ten creatures. A full army leaves the graveyard untouched. |
+| `ENDS` | 15% chance to attempt to dispel one eligible enchantment on either side. Permanent ability marks are excluded; dispel protection still applies. |
+
+All four random combat effects use a **15% chance per eligible hero turn**. This is a remake balance choice: the surviving original `CRDS` code used roughly 10%, and no probability was recovered for the other three. This roll is separate from the Heroes III weekly/monthly event frequency. The announcement explains each effect. Weekly conditions, including quiet weeks, remain in the map global history; individual triggers and their actual results appear in duel history.
+
+With the option off, the original no-event random-generator step at battle opening is preserved. Legacy prepared battles without the restoration flag retain the original artifact-sign mismatch and casualty behavior.
 
 The working weekly resets are retained. The [global spells](castle-spells) that players research and cast are a separate system; restoring those spells does not activate astronomical events.

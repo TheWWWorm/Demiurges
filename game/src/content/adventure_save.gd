@@ -36,6 +36,7 @@ func encode(director: ELAdventureDirector, camera: Dictionary = {}) -> Dictionar
 	var world := {}
 	for key: String in STATE_FIELDS: world[key] = state.get(key)
 	world.income_day = state.income_day
+	if not state.astronomy.is_empty(): world.astronomy = state.astronomy.duplicate(true)
 	# The game's own computer players' strength (ELAIChoice).
 	var levels := ELAIChoice.of(state)
 	if not levels.is_empty(): world.ai = levels
@@ -155,7 +156,13 @@ func decode(raw: Variant, profiles: Dictionary) -> Dictionary:
 		_fail("Invalid campaign options.")
 		return {}
 	var next := ELAdventureSession.new()
+	if not ELAstronomicalEvents.valid(world.get("astronomy", {}), map.profile.id, int(world.day)):
+		_fail("Invalid saved astronomical event.")
+		return {}
 	if not next.start(map, int(world.difficulty), int(world.seed_value), raw.script_name): return _reject(next, next.error)
+	next.astronomy = world.get("astronomy", {}).duplicate(true)
+	if not next.astronomy.is_empty():
+		for key: String in ["seed", "week", "announced"]: next.astronomy[key] = int(next.astronomy[key])
 	if not ELLuaSave._integer(world.get("income_day", 0), 0, 0xffffffff): return _reject(next, "Invalid saved income day.")
 	next.income_day = int(world.get("income_day", 0))
 	# Saves from before games kept their own computer players' strength carry

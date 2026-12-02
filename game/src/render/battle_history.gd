@@ -550,7 +550,7 @@ func _draw() -> void:
 		var attack: bool = entry.kind == "attack"
 		var round_marker: bool = entry.kind == "round"
 		var frame_colours: Array = OWN_FRAME if int(entry.side) == viewer_side else RIVAL_FRAME
-		if round_marker: frame_colours = NEUTRAL_FRAME
+		if round_marker or entry.kind == "astronomical": frame_colours = NEUTRAL_FRAME
 		var radius := minf(CORNER, rect.size.y / (2.0 * k)) * k
 		# The dark line around the frame, the frame's gradient, then the picture.
 		_draw_round(rect.grow(0.6 * k), radius + 0.6 * k, [FRAME_LINE, FRAME_LINE], alpha * 0.85)
@@ -577,6 +577,7 @@ func _draw() -> void:
 				while font_size > int(4.0 * k) and _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > inside.size.x: font_size -= 1
 				draw_string(_font, Vector2(inside.position.x, rect.get_center().y + font_size * 0.35), label, HORIZONTAL_ALIGNMENT_CENTER, inside.size.x, font_size, Color(TIP_INK, alpha))
 			else: _draw_round_icon(rect.get_center(), alpha)
+		elif entry.kind == "astronomical": _draw_star(rect.get_center(), 9.0 * k, alpha)
 		elif entry.kind in ["ability", "artifact", "spec"]: _draw_star(rect.end - Vector2(4.0, 4.0) * k, 3.5 * k, alpha)
 	for slot: Array in slots:
 		if int(slot[0]) == _open: _draw_card(entries[_open], slot[1])
@@ -867,6 +868,7 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 	var name_size := int(round(10.0 * k))
 	var title := String(entry.title)
 	var text := String(entry.text)
+	var text_lines := -1 if entry.kind == "astronomical" else 9
 	var picture_size := _shaped(entry.icon, CARD) * k
 	# The text column is as wide as its widest line, up to TEXT_WIDTH.
 	var widest := 0.0
@@ -877,7 +879,7 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 	var card_width := maxf(maxf(picture_size.x, title_width), minf(TEXT_WIDTH * k, widest + 2.0 * k))
 	var text_height := 0.0
 	if not text.is_empty():
-		var wrapped := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, card_width, text_size, 9)
+		var wrapped := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, card_width, text_size, text_lines)
 		text_height = wrapped.y
 		# Wrapped lines end short of the column: narrow it to the longest of
 		# them, so the text has as much room on its right as on its left.
@@ -920,13 +922,14 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 	var origin := panel.position + Vector2(pad, pad)
 	var picture := Rect2(origin + Vector2((card_width - picture_size.x) * 0.5, 0), picture_size)
 	_framed_picture(picture, entry.icon, _side_frame(int(entry.side)))
+	if entry.kind == "astronomical": _draw_star(picture.get_center(), 20.0 * k, 1.0)
 	if entry.kind == "attack": _draw_sword(picture.end + Vector2(3.0, 3.0) * k, 22.0 * k, 1.0)
 	_draw_result(picture, int(entry.source_delta), bool(entry.source_died))
 	var title_at := Vector2(origin.x, picture.end.y + title_size * 1.4)
 	draw_string_outline(_font, title_at, title, HORIZONTAL_ALIGNMENT_CENTER, card_width, title_size, maxi(1, int(round(2.0 * k))), Color(0, 0, 0, 0.7))
 	draw_string(_font, title_at, title, HORIZONTAL_ALIGNMENT_CENTER, card_width, title_size, ACCENT)
 	if not text.is_empty():
-		draw_multiline_string(_font, title_at + Vector2(0, text_size * 1.35), text, HORIZONTAL_ALIGNMENT_LEFT, card_width, text_size, 9, TIP_INK)
+		draw_multiline_string(_font, title_at + Vector2(0, text_size * 1.35), text, HORIZONTAL_ALIGNMENT_LEFT, card_width, text_size, text_lines, TIP_INK)
 	if targets.is_empty(): return
 	# One row of touched characters lines up with the played card's picture
 	# where the panel allows; more rows are centred in the panel. The arrow

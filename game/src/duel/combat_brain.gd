@@ -1383,6 +1383,7 @@ static func _card_extras(s: ELDuel, card: String, record: Array, kinds: Array, s
 ## What a card costs before the lamia warlords' cut (ELDuel.cost without it).
 static func _uncut_cost(s: ELDuel, card: String) -> int:
 	var base := int(s.profile.table("CombatSpells").get(card, {}).get("Cost", 999))
+	if s.profile.id == "el1": base = ELAstronomicalEvents.cost(str(s.setup.get("combat_event", "")), str(s.profile.table("CombatSpells").get(card, {}).get("Class", "")), base)
 	if s.profile.id == "el2":
 		var printed := base
 		var kind := str(s.profile.table("CombatSpells").get(card, {}).get("Class", ""))

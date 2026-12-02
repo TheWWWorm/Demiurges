@@ -109,6 +109,7 @@ func prepare_map_ai_duel(session: ELAdventureSession, first: int, second: int, s
 
 func _prepare_duel(state: ELAdventureSession, defender: int, seed_value := -1, forecast_at := Vector2i(-1, -1), forecast_hero := {}) -> bool:
 	var options := {"adventure": true, "arena": "Green.001", "players": []}
+	ELAstronomicalEvents.battle_options(state, options)
 	var profile := state.map.profile
 	for id: int in [hero_id, opponent_id]:
 		var actor := forecast_hero if int(forecast_hero.get("uid", -1)) == id else state.object(id)
