@@ -710,7 +710,7 @@ const RU := {
 	"Week %d: astronomical event": "Неделя %d: астрономическое событие",
 	"Week %d: quiet skies": "Неделя %d: спокойное небо",
 	"No astronomical event this week. Battles follow their normal rules.": "На этой неделе нет астрономических событий. Бои проходят по обычным правилам.",
-	"Days %d–%d. The same conditions apply to both sides in every battle.": "Дни %d–%d. Одинаковые условия для обеих сторон в каждом бою.",
+	"Week %d, days 1–7 (adventure days %d–%d). The same conditions apply to both sides in every battle.": "%d нед., дни 1–7 (дни приключения %d–%d). Одинаковые условия для обеих сторон в каждом бою.",
 	"At the start of each hero's turn: a 15% chance to gain one permanent ether channel.": "В начале хода каждого героя: шанс 15% получить один постоянный эфирный канал.",
 	"At the start of each hero's turn: a 15% chance to destroy one of that hero's creatures. Normal protection and regeneration apply.": "В начале хода каждого героя: шанс 15% уничтожить одно из его созданий. Обычная защита и регенерация действуют.",
 	"At the start of each hero's turn: a 15% chance to return one random creature from that hero's graveyard, if their army has room.": "В начале хода каждого героя: шанс 15% вернуть случайное создание из его могильника, если в армии есть место.",

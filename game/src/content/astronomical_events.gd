@@ -76,7 +76,7 @@ static func week_text(profile: ELProfile, week: int, code: String) -> String:
 
 static func week_description(profile: ELProfile, week: int, code: String) -> String:
 	return description(profile, code) + "\n\n" \
-		+ ELRemakeText.t("Days %d–%d. The same conditions apply to both sides in every battle.", profile) % [(week - 1) * 7 + 1, week * 7]
+		+ ELRemakeText.t("Week %d, days 1–7 (adventure days %d–%d). The same conditions apply to both sides in every battle.", profile) % [week, (week - 1) * 7 + 1, week * 7]
 
 static func valid(raw: Variant, edition: String, day: int) -> bool:
 	if not raw is Dictionary: return false
