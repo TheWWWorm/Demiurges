@@ -88,6 +88,11 @@ const GLOW_REACH := 9.0
 ## The arena's own fires and glows (steady sources) are its lamps, hung high
 ## and far apart: their light carries across the ring.
 const ARENA_GLOW_REACH := 14.0
+## DLSS Ray Reconstruction is trusted with the unsmoothed light after this
+## many frames in a row with a new evaluation, and given up after this many
+## without one (see _ray_reconstruction_trusted).
+const RR_TRUST_FRAMES := 8
+const RR_STALL_FRAMES := 3
 ## Scene membership is re-read this often (seconds).
 const SCAN_INTERVAL := 0.5
 ## The adventure map traces only the ground the camera sees and this much
@@ -193,6 +198,12 @@ var _saved_aa := -1
 ## was asked for last frame and how many frames' guides the engine took or
 ## refused.
 static var ray_reconstruction_report := {}
+# _ray_reconstruction_trusted: the evaluations counted last frame (-1 none
+# yet), frames in a row with and without a new one, and the verdict.
+var _rr_evaluations := -1
+var _rr_steady := 0
+var _rr_stalled := 0
+var _rr_trusted := false
 
 static func available() -> bool:
 	if DisplayServer.get_name() == "headless": return false
@@ -298,6 +309,11 @@ func set_enabled(on: bool) -> void:
 	if not on: lighting_view = false
 	if enabled: _activate()
 	else: _deactivate()
+
+## Whether the current scene is drawn traced (its GPU side ready and the
+## lighting switched over).
+func traced() -> bool:
+	return _committed
 
 func _t(text: String) -> String:
 	return translate.call(text) if translate.is_valid() else text
@@ -552,6 +568,7 @@ func _snapshot(delta: float) -> void:
 	var sun := _sun.light_color.srgb_to_linear() * _sun.light_energy if sun_on else Color.BLACK
 	var ambient := _env.ambient_light_color.srgb_to_linear() * _env.ambient_light_energy if _env != null else Color.BLACK
 	var toward := _sun.global_transform.basis.z.normalized() if is_instance_valid(_sun) else Vector3.UP
+	var reconstruction := _ray_reconstruction()
 	_effect.submit(ops, instances, {
 		"statics": _static_entries,
 		"static_version": _static_version,
@@ -566,7 +583,8 @@ func _snapshot(delta: float) -> void:
 		"sky_light": float(settings.values.get("sky_light", 1.0)) if settings != null else 1.0,
 		"backdrop": _arena.backdrop_colour if _arena != null else Color.BLACK,
 		"bounces": clampi(int(settings.values.get("light_bounces", 2)), 1, 4) if settings != null else 2,
-		"ray_reconstruction": _ray_reconstruction()})
+		"ray_reconstruction": reconstruction,
+		"ray_reconstruction_trusted": _ray_reconstruction_trusted(reconstruction)})
 	ray_reconstruction_report = _effect.reconstruction_report()
 	_stats_clock -= delta
 	if _stats_clock <= 0.0:
@@ -616,6 +634,36 @@ func _ray_reconstruction() -> bool:
 	if settings == null or lighting_view or not bool(settings.values.get("ray_reconstruction", false)): return false
 	if OS.get_cmdline_user_args().has("--path-tracing-debug"): return false
 	return ELGraphicsSDK.ray_reconstruction_active(settings.values)
+
+## Whether DLSS Ray Reconstruction is denoising the frames it is handed
+## (`requested`: the guides go to it). The engine shows the internal-size
+## picture itself where DLSS does not run a frame: while Streamline starts in
+## the background, while NVIDIA's runtime first sets the feature up for a new
+## game executable (seconds, after every update), for a context's first
+## frames or after an error. Handed the unsmoothed single sample meant for the
+## reconstruction, those frames showed a noisy, blocky trace. Until its
+## evaluations count up frame after frame (RR_TRUST_FRAMES) the tracer keeps
+## its own smoothing and sends the smoothed light with the guides, and goes
+## back to it when the count stalls (RR_STALL_FRAMES). Without the count
+## (an engine that does not report it) the reconstruction is trusted.
+func _ray_reconstruction_trusted(requested: bool) -> bool:
+	if not requested:
+		_rr_trusted = false
+		_rr_steady = 0
+		_rr_stalled = 0
+		return false
+	var count: Variant = ELGraphicsSDK.status(ELGraphicsSDK.NVIDIA).get("rr_evaluations")
+	if not (count is int or count is float): return true
+	if int(count) > _rr_evaluations:
+		_rr_steady += 1
+		_rr_stalled = 0
+	elif _rr_evaluations >= 0:
+		_rr_stalled += 1
+		_rr_steady = 0
+	_rr_evaluations = int(count)
+	if _rr_trusted and _rr_stalled >= RR_STALL_FRAMES: _rr_trusted = false
+	elif not _rr_trusted and _rr_steady >= RR_TRUST_FRAMES: _rr_trusted = true
+	return _rr_trusted
 
 ## Defines a slot for a node's mesh (and the morph pose it shows) when new or
 ## changed. False when the mesh has nothing to trace.
@@ -1484,6 +1532,8 @@ class Effect extends CompositorEffect:
 	var _rr_images: Array[RID] = []   # diffuse albedo, specular albedo, normal/roughness, hit distance
 	var _rr_size := Vector2i.ZERO
 	var _rr_was := false
+	# The last frame went to Ray Reconstruction unsmoothed (trusted).
+	var _rr_trusted_was := false
 	var _rr_counts := {"requested": false, "submitted_frames": 0, "refused_frames": 0, "resets": 0, "guides_failed": false}
 
 	func _init() -> void:
@@ -2022,7 +2072,11 @@ class Effect extends CompositorEffect:
 		# DLSS on this view) before any ray is cast; they are filled below,
 		# ahead of the upscale. Refused, this frame renders as without it.
 		var rr := false
-		var rr_reset := history_reset or not _rr_was
+		# Until DLSS shows it evaluates them (ELPathTracing._ray_reconstruction_trusted),
+		# the guides go with the tracer's own smoothed light: a frame DLSS does
+		# not run shows the internal picture as it is.
+		var trusted := bool(frame.get("ray_reconstruction_trusted", true))
+		var rr_reset := history_reset or not _rr_was or (trusted and not _rr_trusted_was)
 		if bool(frame.get("ray_reconstruction", false)) and buffers.get_view_count() == 1 \
 				and buffers.has_method("set_dlss_ray_reconstruction") and _rr_ready(size):
 			rr = bool(buffers.call("set_dlss_ray_reconstruction", _rr_images[0], _rr_images[1], _rr_images[2], _rr_images[3], rr_reset))
@@ -2043,10 +2097,12 @@ class Effect extends CompositorEffect:
 		var flags := (1 if history_reset else 0) | (2 if frame.lighting_view else 0) | (4 if OS.get_cmdline_user_args().has("--path-tracing-debug") else 0)
 		# Ray Reconstruction gets one fresh sample a pixel (no accumulation),
 		# and the tracer's history starts again when it stops.
-		if rr or _rr_was: flags |= 1
+		var unsmoothed := rr and trusted
+		if unsmoothed or _rr_trusted_was: flags |= 1
 		# The ray program keeps the metal share and reflection length for the guides.
 		if rr: flags |= 8
 		_rr_was = rr
+		_rr_trusted_was = unsmoothed
 		history_reset = false
 		var data := PackedByteArray()
 		data.resize(FRAME_BYTES)
@@ -2117,10 +2173,13 @@ class Effect extends CompositorEffect:
 
 		var frame_only: Array[RDUniform] = [frame_uniform]
 		var color := buffers.get_color_layer(0)
-		if rr:
+		if unsmoothed:
 			_reconstruction_pass(buffers, frame_only, light[current], guide[current], color, groups)
 			return
 		var passes := [[light[current], _images[4], 1, 0], [_images[4], _images[5], 2, 0], [_images[5], _images[4], 4, 1]]
+		# Not yet trusted: the last smoothing pass is the guide pass, on the
+		# smoothed light.
+		if rr: passes.pop_back()
 		for step: Array in passes:
 			var filter_set: Array[RDUniform] = [_image(0, step[0]), _image(1, guide[current]), _image(2, step[1]), _image(3, color), _image(4, _images[6]), _image(5, _images[7])]
 			var push := PackedInt32Array([step[2], step[3], 0, 0]).to_byte_array()
@@ -2131,6 +2190,7 @@ class Effect extends CompositorEffect:
 			_rd.compute_list_set_push_constant(list, push, push.size())
 			_rd.compute_list_dispatch(list, groups.x, groups.y, 1)
 			_rd.compute_list_end()
+		if rr: _reconstruction_pass(buffers, frame_only, _images[5], guide[current], color, groups)
 
 	## With DLSS Ray Reconstruction: one composing pass of the unsmoothed light
 	## (the same relighting as the last smoothing pass), writing the guides.
@@ -2231,6 +2291,7 @@ class Effect extends CompositorEffect:
 		_rr_pipeline = RID()
 		_rr_state = 0
 		_rr_was = false
+		_rr_trusted_was = false
 		_tlas = RID()
 		_sbt = RID()
 		_tlas_capacity = 0

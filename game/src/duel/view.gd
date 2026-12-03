@@ -199,6 +199,8 @@ var blood: ELCombatBlood
 var effects: ELCombatEffects
 ## Readies the battle's casts in the background as it opens.
 var battle_warmup: ELBattleWarmup
+## The loading screen kept over a path-traced battle's first frames (_cover_opening).
+var _opening_cover: ChapterLoading
 ## The cast whose effects start once its action has resolved:
 ## {card, side, target, affected: figure ids the action touched, hit: seconds
 ## until the figures it hits react, artifact: used from an artifact}.
@@ -839,6 +841,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	battle_audio.listener = camera
 	combat_watch.attach(get_viewport().find_world_3d(), camera, arena.ground_height)
 	if path_tracing != null: path_tracing.attach(stage, arena, camera, effects)
+	if not preview: _cover_opening()
 	auto_camera = ELAutoCamera.new(profile, battle_seed)
 	# Both originals start every battle's camera on the view last chosen with
 	# F1-F4 (the AutoCameraView option, written back with the settings).
@@ -9207,6 +9210,35 @@ func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, res
 ## once the map is up (or the loading failed).
 func _release_menu_music() -> void:
 	if front_menu != null: front_menu.release_music()
+
+## Path tracing: the loading screen stays over a new battle until its first
+## frames are drawn and the frame rate settles. The renderer builds the
+## pipelines of what a traced battle draws in those frames (the ray pipeline,
+## the normal and roughness pass, the traced lighting's raster looks); with no
+## driver copy of them, after an update of the game, its engine or the
+## graphics driver, that took a few seconds of stalled frames on screen.
+## The battle runs behind it as it would; at most OPENING_COVER_MS.
+const OPENING_COVER_MS := 8000
+const OPENING_STEADY_FRAMES := 6
+const OPENING_FRAME_USEC := 50000
+
+func _cover_opening() -> void:
+	if _opening_cover != null or path_tracing == null or not path_tracing.enabled or DisplayServer.get_name() == "headless": return
+	var cover := _loading_cover(profile)
+	_opening_cover = cover
+	var started := Time.get_ticks_msec()
+	var last := Time.get_ticks_usec()
+	var steady := 0
+	while is_instance_valid(cover) and steady < OPENING_STEADY_FRAMES and Time.get_ticks_msec() - started < OPENING_COVER_MS:
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		var drawn := not is_instance_valid(path_tracing) or not path_tracing.enabled or path_tracing.traced()
+		steady = steady + 1 if drawn and now - last < OPENING_FRAME_USEC else 0
+		last = now
+	if is_instance_valid(cover):
+		print_verbose("Battle opening: loading screen kept %d ms" % (Time.get_ticks_msec() - started))
+		cover.queue_free()
+	if _opening_cover == cover: _opening_cover = null
 
 ## The loading screen with the original progress-panel artwork. The original
 ## shows it on black; the remake puts the edition's main-menu picture behind
