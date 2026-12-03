@@ -220,6 +220,9 @@ func _ready() -> void:
 		elif arg.begins_with("--path-tracing-fx-shot="): _fx_shot = arg.get_slice("=", 1)
 		elif arg.begins_with("--path-tracing-fx-delay="): _fx_delay = float(arg.get_slice("=", 1))
 		elif arg.begins_with("--path-tracing-fail="): Effect.test_failure = arg.get_slice("=", 1)
+	# The GPU side is made while the game starts (the menus and loading
+	# screens), not in a battle's first traced frames.
+	if enabled: _effect.prepare_soon()
 	# Runs after the scenes' own cameras have moved each frame.
 	process_priority = 1000
 
@@ -310,7 +313,9 @@ func _say(text: String) -> void:
 ## images): the lighting switches over only once that has worked (_commit),
 ## and a failure leaves the raster lighting as it was (_give_up).
 func _activate() -> void:
-	if _effect == null or _active or not is_instance_valid(_camera): return
+	if _effect == null: return
+	_effect.prepare_soon()
+	if _active or not is_instance_valid(_camera): return
 	_active = true
 	# The traced scene is rebuilt from scratch whenever tracing starts: the
 	# scene may have changed meanwhile, and a stale copy lost its objects
@@ -394,6 +399,7 @@ func _process(delta: float) -> void:
 		_label_time -= delta
 		_label.visible = _label_time > 0.0
 	if _effect == null: return
+	if enabled: _effect.pump()
 	var current := get_viewport().get_camera_3d()
 	if current != _camera:
 		for context: Dictionary in _contexts:
@@ -1403,6 +1409,11 @@ class Effect extends CompositorEffect:
 
 	var _rd: RenderingDevice
 	var _ready_state := UNTRIED   # written on the render thread under _mutex
+	# The programs' SPIR-V by name, once compiled (under _mutex), the worker
+	# task compiling them (-1 none), and whether _setup waits on the render thread.
+	var _spirv := {}
+	var _spirv_task := -1
+	var _setup_queued := false
 	var _failure := ""
 	var _expand_shader := RID()
 	var _expand_pipeline := RID()
@@ -1536,6 +1547,11 @@ class Effect extends CompositorEffect:
 		return result
 
 	func release() -> void:
+		_mutex.lock()
+		var task := _spirv_task
+		_spirv_task = -1
+		_mutex.unlock()
+		if task >= 0: WorkerThreadPool.wait_for_task_completion(task)
 		RenderingServer.call_on_render_thread(_free_all)
 
 	## A copy of the Ray Reconstruction counters (main thread).
@@ -1545,16 +1561,88 @@ class Effect extends CompositorEffect:
 		_mutex.unlock()
 		return result
 
+	## Main thread: sets the GPU side up ahead of the first traced frame. The
+	## programs are compiled on a worker thread, then the pipelines and
+	## buffers are made on the render thread (pump) between frames. Made in
+	## the first traced frame instead, a battle opened with seconds of stalls
+	## whenever the driver had no compiled copy of the ray pipeline: after
+	## every update of the game, its engine or the graphics driver.
+	func prepare_soon() -> void:
+		_mutex.lock()
+		var start := _spirv_task < 0 and _spirv.is_empty()
+		if start: _spirv_task = WorkerThreadPool.add_task(_compile_programs, false, "Path trace programs")
+		_mutex.unlock()
+
+	## Main thread, each frame: hands the setup to the render thread once the
+	## programs are compiled.
+	func pump() -> void:
+		if _spirv_task >= 0 and WorkerThreadPool.is_task_completed(_spirv_task):
+			WorkerThreadPool.wait_for_task_completion(_spirv_task)
+			_mutex.lock()
+			_spirv_task = -1
+			_mutex.unlock()
+		if _setup_queued or state() != UNTRIED: return
+		_mutex.lock()
+		var compiled := not _spirv.is_empty()
+		_mutex.unlock()
+		if not compiled: return
+		_setup_queued = true
+		RenderingServer.call_on_render_thread(_setup)
+
+	## Worker thread: the four programs' SPIR-V (the composing program of Ray
+	## Reconstruction too, so turning it on later does not stall either).
+	func _compile_programs() -> void:
+		var compiled := {}
+		var device := RenderingServer.get_rendering_device()
+		if device != null:
+			for program: Array in [["expand", SHADERS.EXPAND], ["filter", SHADERS.FILTER], ["rr", SHADERS.reconstruction_filter()]]:
+				var source := RDShaderSource.new()
+				source.language = RenderingDevice.SHADER_LANGUAGE_GLSL
+				source.source_compute = program[1]
+				compiled[program[0]] = device.shader_compile_spirv_from_source(source)
+			var rays := RDShaderSource.new()
+			rays.language = RenderingDevice.SHADER_LANGUAGE_GLSL
+			rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, SHADERS.RAYGEN)
+			rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, SHADERS.CLOSEST_HIT)
+			rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, SHADERS.MISS)
+			compiled["trace"] = device.shader_compile_spirv_from_source(rays)
+		compiled["done"] = true
+		_mutex.lock()
+		_spirv = compiled
+		_mutex.unlock()
+
+	## Render thread: the compiled programs, waiting for (or doing) the
+	## compile when it has not finished.
+	## (Only the main thread waits for the task: compiled here meanwhile, the
+	## task's copy is dropped.)
+	func _programs() -> Dictionary:
+		_mutex.lock()
+		var compiled := _spirv
+		_mutex.unlock()
+		if compiled.is_empty():
+			_compile_programs()
+			_mutex.lock()
+			compiled = _spirv
+			_mutex.unlock()
+		return compiled
+
+	## Render thread: makes the GPU side once (READY or FAILED).
+	func _setup() -> void:
+		_setup_queued = false
+		if _ready_state != UNTRIED: return
+		var started := Time.get_ticks_usec()
+		# The forced failure comes after everything was made, so that
+		# freeing it is checked too.
+		if _prepare() and test_failure != "prepare":
+			_mutex.lock()
+			_ready_state = READY
+			_mutex.unlock()
+			print_verbose("Path tracing: GPU side set up in %.1f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
+		else:
+			_fail("the GPU resources could not be created")
+
 	func _render_callback(_type: int, render_data: RenderData) -> void:
-		if _ready_state == UNTRIED:
-			# The forced failure comes after everything was made, so that
-			# freeing it is checked too.
-			if _prepare() and test_failure != "prepare":
-				_mutex.lock()
-				_ready_state = READY
-				_mutex.unlock()
-			else:
-				_fail("the GPU resources could not be created")
+		if _ready_state == UNTRIED: _setup()
 		if _ready_state != READY: return
 		_mutex.lock()
 		var ops := _ops
@@ -1590,20 +1678,12 @@ class Effect extends CompositorEffect:
 	func _prepare() -> bool:
 		_rd = RenderingServer.get_rendering_device()
 		if _rd == null or not _rd.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE): return false
-		var computes := [[SHADERS.EXPAND, "Path trace expand"], [SHADERS.FILTER, "Path trace filter"]]
-		var made: Array[RID] = []
-		for program: Array in computes:
-			var source := RDShaderSource.new()
-			source.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-			source.source_compute = program[0]
-			made.append(_compile(source, [RenderingDevice.SHADER_STAGE_COMPUTE], program[1]))
-		var rays := RDShaderSource.new()
-		rays.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-		rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, SHADERS.RAYGEN)
-		rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, SHADERS.CLOSEST_HIT)
-		rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, SHADERS.MISS)
-		made.append(_compile(rays, [RenderingDevice.SHADER_STAGE_RAYGEN,
-			RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS], "Path trace"))
+		var programs := _programs()
+		var compute: Array = [RenderingDevice.SHADER_STAGE_COMPUTE]
+		var made: Array[RID] = [_create(programs.get("expand"), compute, "Path trace expand"),
+			_create(programs.get("filter"), compute, "Path trace filter"),
+			_create(programs.get("trace"), [RenderingDevice.SHADER_STAGE_RAYGEN,
+				RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS], "Path trace")]
 		for shader in made:
 			if not shader.is_valid(): return false
 		_expand_shader = made[0]; _filter_shader = made[1]; _trace_shader = made[2]
@@ -1651,10 +1731,13 @@ class Effect extends CompositorEffect:
 		_nearest = _rd.sampler_create(RDSamplerState.new())
 		for rid: RID in [_expand_pipeline, _trace_pipeline, _filter_pipeline, _source, _source_uv, _indices, _corner_uv, _corner_normals, _corners, _slot_buffer, _frame_buffer, _light_buffer, _albedo, _linear, _nearest]:
 			if not rid.is_valid(): return false
+		# Engines with DLSS Ray Reconstruction (see _trace); a failure only
+		# leaves it off.
+		if ClassDB.class_has_method(&"RenderSceneBuffersRD", &"set_dlss_ray_reconstruction"): _rr_program()
 		return true
 
-	func _compile(source: RDShaderSource, stages: Array, label: String) -> RID:
-		var spirv := _rd.shader_compile_spirv_from_source(source)
+	func _create(spirv: RDShaderSPIRV, stages: Array, label: String) -> RID:
+		if spirv == null: return RID()
 		for stage: int in stages:
 			var error := spirv.get_stage_compile_error(stage)
 			if not error.is_empty():
@@ -2075,18 +2158,7 @@ class Effect extends CompositorEffect:
 
 	## The guide program and the four guides at `size` (made when first needed).
 	func _rr_ready(size: Vector2i) -> bool:
-		if _rr_state == 0:
-			_rr_state = -1
-			var source := RDShaderSource.new()
-			source.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-			source.source_compute = SHADERS.reconstruction_filter()
-			_rr_shader = _compile(source, [RenderingDevice.SHADER_STAGE_COMPUTE], "Path trace reconstruction guides")
-			if _rr_shader.is_valid(): _rr_pipeline = _rd.compute_pipeline_create(_rr_shader)
-			if _rr_pipeline.is_valid(): _rr_state = 1
-			else:
-				_mutex.lock()
-				_rr_counts.guides_failed = true
-				_mutex.unlock()
+		_rr_program()
 		if _rr_state < 0: return false
 		if size != _rr_size:
 			_free_rr_images()
@@ -2103,6 +2175,20 @@ class Effect extends CompositorEffect:
 				_rr_images.append(image)
 			_rr_size = size
 		return true
+
+	## The guide-writing composing program and its pipeline, made once (with
+	## the rest of the GPU side, so turning Ray Reconstruction on does not
+	## stall a battle while the driver compiles it).
+	func _rr_program() -> void:
+		if _rr_state != 0: return
+		_rr_state = -1
+		_rr_shader = _create(_programs().get("rr"), [RenderingDevice.SHADER_STAGE_COMPUTE], "Path trace reconstruction guides")
+		if _rr_shader.is_valid(): _rr_pipeline = _rd.compute_pipeline_create(_rr_shader)
+		if _rr_pipeline.is_valid(): _rr_state = 1
+		else:
+			_mutex.lock()
+			_rr_counts.guides_failed = true
+			_mutex.unlock()
 
 	func _free_rr_images() -> void:
 		for rid in _rr_images: if rid.is_valid(): _rd.free_rid(rid)

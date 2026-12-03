@@ -18,6 +18,11 @@ const MOON_ENERGY := 0.4
 ## Fade direct light near the horizon before handing shadows to the other
 ## body. The sky's existing grade carries dawn/dusk through this twilight.
 const HORIZON_FADE := 0.22
+## Longest step of the clock in one frame (seconds). A long frame (a stall
+## while the game or driver compiles shaders) otherwise moved the sun several
+## degrees at once: every shadow on the field jumped, and the path tracer's
+## shadow history was cut everywhere a shadow edge passed.
+const MAX_STEP := 0.1
 enum Context { HIDDEN, OUTDOOR_PAUSED, OUTDOOR_PLAYING, ENCLOSED_PLAYING, ENCLOSED_PAUSED }
 ## Surface battlefields have a solar cycle. Dungeon and White are enclosed
 ## halls, and Ether is another plane. Unknown/custom arena families retain
@@ -80,7 +85,7 @@ func _process(delta: float) -> void:
 		visible = false
 		_restore_light()
 		return
-	apply(true, int(settings.values.get("day_night_preview", 0)), delta, int(scene_context.call()))
+	apply(true, int(settings.values.get("day_night_preview", 0)), minf(delta, MAX_STEP), int(scene_context.call()))
 
 func apply(enabled: bool, preview: int, delta: float, context: int) -> void:
 	visible = enabled and context in [Context.OUTDOOR_PAUSED, Context.OUTDOOR_PLAYING]
