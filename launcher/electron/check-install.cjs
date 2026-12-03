@@ -7,15 +7,21 @@ const { execFileSync, spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
 const repo = path.resolve(__dirname, '../..');
 async function main() {
-  if (!process.argv[2]) throw Error('Usage: node launcher/electron/check-install.cjs RELEASE_DIRECTORY [--profiles PATH]');
+  if (!process.argv[2]) throw Error('Usage: node launcher/electron/check-install.cjs RELEASE_DIRECTORY [--update-launcher] [--profiles PATH]');
   const release = path.resolve(process.argv[2]);
   const version = require('../package.json').version;
-  const source = path.join(release, `Demiurges-Launcher-${version}-standalone-windows-x86_64`);
+  const source = path.join(release, `Demiurges-Launcher-${version}-windows-x86_64`);
   const scratch = path.join(repo, 'build', 'launcher-first-install-' + Date.now());
   const target = path.join(scratch, 'standalone');
   await fs.cp(source, target, { recursive: true });
   const current = JSON.parse(await fs.readFile(path.join(target, 'current.json')));
   assert(!current.game, 'The starting package must contain only the launcher');
+  if (process.argv.includes('--update-launcher')) {
+    // Exercise both signed packages with the current updater implementation.
+    // Only the isolated fixture's advertised version changes.
+    current.launcher.version = '0.0.0';
+    await fs.writeFile(path.join(target, 'current.json'), JSON.stringify(current));
+  }
   const sourceDir = path.join(repo, 'launcher/windows');
   const common = await fs.readFile(path.join(sourceDir, 'Common.cs'), 'utf8');
   const factory = 'var client = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };';
@@ -54,6 +60,18 @@ namespace Demiurges.Launcher {
     child.on('error', reject); child.on('exit', resolve);
   });
   assert.equal(code, 0, 'First-install integration checks failed');
+  if (process.argv.includes('--update-launcher')) {
+    const installed = JSON.parse(await fs.readFile(path.join(target, 'current.json')));
+    assert.equal(installed.launcher.version, version);
+    assert.notEqual(installed.launcher.path, current.launcher.path);
+    assert(!(await fs.readdir(path.join(target, installed.launcher.path))).includes('current.json'), 'Only the bundle runtime should be activated');
+    assert.deepEqual(await fs.readFile(path.join(target, installed.launcher.path, 'resources/LauncherHost.exe')),
+      await fs.readFile(path.join(source, current.launcher.path, 'resources/LauncherHost.exe')), 'Updated host must be the production host from the signed bundle');
+    const restart = spawn(process.execPath, [path.join(__dirname, 'check.cjs'), '--root', target, ...process.argv.slice(3).filter(arg => arg !== '--update-launcher')],
+      { stdio: 'inherit', windowsHide: true });
+    const restarted = await new Promise((resolve, reject) => { restart.on('error', reject); restart.on('exit', resolve); });
+    assert.equal(restarted, 0, 'Updated launcher must open and launch the game after restart');
+  }
   console.log('First-install evidence: ' + scratch);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

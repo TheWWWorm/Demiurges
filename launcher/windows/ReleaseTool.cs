@@ -134,11 +134,11 @@ namespace Demiurges.Launcher
                 string gameZip = Path.Combine(output, "Demiurges-" + gameVersion + "-game-windows-x86_64.zip");
                 string launcherZip = Path.Combine(output, "Demiurges-Launcher-" + launcherVersion + "-windows-x86_64.zip");
                 ZipFile.CreateFromDirectory(game, gameZip, CompressionLevel.Optimal, false);
-                ZipFile.CreateFromDirectory(launcher, launcherZip, CompressionLevel.Optimal, false);
                 ZipFile.CreateFromDirectory(distribution, distribution + ".zip", CompressionLevel.Optimal, true);
-                // This is the player-facing download without a bundled game. The
-                // component ZIP above remains a separate, signed updater payload.
-                string standalone = Path.Combine(output, "Demiurges-Launcher-" + launcherVersion + "-standalone-windows-x86_64");
+                // This single archive serves fresh installations and updates.
+                // The updater selects its nested launcher runtime after verifying
+                // the entire archive; the player sees one clear entry point.
+                string standalone = Path.Combine(output, Path.GetFileNameWithoutExtension(launcherZip));
                 CopyTree(launcher, Path.Combine(standalone, "launcher", launcherVersion));
                 File.Copy(Path.Combine(distribution, "Demiurges Launcher.exe"), Path.Combine(standalone, "Demiurges Launcher.exe"));
                 Data.AtomicWrite(Path.Combine(standalone, "current.json"), Data.Json(new {
@@ -154,14 +154,14 @@ namespace Demiurges.Launcher
                     "Нажмите «Установить Demiurges». Для загрузки игры нужен интернет.\r\n" +
                     "После установки лаунчер автоматически проверит графику.\r\n" +
                     "Файлы оригинальных «Демиургов» не входят в пакет. Выберите их папку при первом запуске игры.\r\n", new UTF8Encoding(true));
-                ZipFile.CreateFromDirectory(standalone, standalone + ".zip", CompressionLevel.Optimal, true);
+                ZipFile.CreateFromDirectory(standalone, launcherZip, CompressionLevel.Optimal, false);
                 byte[] payload = Encoding.UTF8.GetBytes(Data.Json(new Dictionary<string, object> {
                     { "schema", 1 }, { "game", Asset(gameZip, gameVersion, gameVersion) }, { "launcher", Asset(launcherZip, launcherVersion, gameVersion) }
                 }));
                 File.WriteAllText(Path.Combine(output, "launcher-update.json"), Data.Json(new {
                     payload = Convert.ToBase64String(payload), signature = Convert.ToBase64String(key.SignData(payload, CryptoConfig.MapNameToOID("SHA256")))
                 }));
-                Console.WriteLine("Packaged full distribution, standalone launcher, game update, launcher update and signed launcher-update.json in " + output);
+                Console.WriteLine("Packaged full distribution, universal launcher ZIP, game update and signed launcher-update.json in " + output);
             }
         }
     }

@@ -161,18 +161,19 @@ game's response. Packaging executes the game protocol with isolated user data
 and refuses an older export without launcher support. Keep the engine, PCK,
 native DLLs, vendor runtimes and licences together in the input export.
 
-The release publisher includes these five generated files in the matching
+The release publisher includes these four generated files in the matching
 `vVERSION` GitHub release:
 
 - `Demiurges-VERSION-windows-x86_64.zip`: full first-install distribution.
-- `Demiurges-Launcher-LAUNCHER_VERSION-standalone-windows-x86_64.zip`: player-facing launcher-only distribution with the bootstrap and Electron runtime, ready to download the game.
+- `Demiurges-Launcher-LAUNCHER_VERSION-windows-x86_64.zip`: the single launcher download, used for both fresh installations and automatic launcher updates.
 - `Demiurges-VERSION-game-windows-x86_64.zip`: complete game update.
-- `Demiurges-Launcher-LAUNCHER_VERSION-windows-x86_64.zip`: launcher update.
 - `launcher-update.json`: RSA/SHA-256 signed metadata for both components.
 
-The standalone ZIP must be extracted in full; the single root EXE still needs
-its adjacent launcher runtime and `current.json`. The launcher-update ZIP is an
-internal component payload and is not the standalone download.
+Extract the launcher ZIP in full into a folder, then run `Demiurges Launcher.exe`.
+It includes the complete Electron runtime and `current.json`, so it opens without
+the game installed. The updater downloads this exact same signed ZIP and selects
+the runtime from its `launcher/VERSION` directory. There is no separate standalone
+asset or internal launcher update archive.
 
 For normal releases, export the other platforms into an assets folder, commit
 and push the release tag, then use the publisher. It builds and includes the
@@ -190,10 +191,14 @@ The assets folder must also contain the matching Android, Linux, macOS and Web
 packages. `-WindowsPackages` can reuse a previously built and tested Windows
 package directory; its signature, versions and hashes are still verified.
 `-PrepareOnly` validates local artifacts without uploading; `-StageOnly` uploads
-and verifies the draft without publishing. Existing published assets are never
-silently replaced. The signing key defaults to the local path above, or can be
-provided with `-SigningKey`. Keep using this command for future releases so the
+and verifies the draft without publishing. Existing published assets are not
+replaced unless `-ReplacePublished` is explicitly supplied. That option also
+removes the obsolete standalone launcher ZIP. The signing key defaults to the
+local path above, or can be provided with `-SigningKey`. Keep using this command for future releases so the
 launcher feed cannot be omitted from an otherwise complete game release.
+
+The publisher adds the recommended launcher download and offline/other-platform
+links above the supplied release notes automatically.
 
 Packaging alone does not publish anything. The launcher checks the latest release's
 `launcher-update.json` on startup, hourly, and on request. A release without that asset shows
@@ -216,11 +221,15 @@ launcher/1.0.0/...              complete matching Electron runtime and licences
 game/VERSION/Demiurges.exe      game, PCK and matching runtime libraries
 ```
 
-In a standalone package, `current.json` contains only `schema` and `launcher`;
+In the launcher-only ZIP, `current.json` contains only `schema` and `launcher`;
 the `game` entry and folder are added atomically after installation. No settings
 helper or GPU probe runs before then. If an installed game's EXE or PCK is missing,
 the launcher also offers installation, even when the published version matches.
 The first successful installation has no previous game to roll back to.
+When updating, the runtime's version and receipt must match the signed release.
+Only that runtime is activated in a new versioned child directory. The archive's
+bootstrap and fresh-install `current.json` are discarded; they never replace the
+player's active state, game path or rollback target.
 
 Use a writable directory; the launcher never requests administrator access.
 Downloads use HTTPS and require a valid pinned-key signature, exact package

@@ -58,9 +58,15 @@ namespace Demiurges.Launcher
         private static string Package(string scratch, string name, string version)
         {
             string folder = Path.Combine(scratch, name + "-" + version); Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, "package.json"), Data.Json(new { protocol = 1, component = name, version = version }));
-            File.WriteAllText(Path.Combine(folder, name == "game" ? "Demiurges.exe" : "Launcher.exe"), "fixture executable");
+            string runtime = name == "launcher" ? Path.Combine(folder, "launcher", version) : folder;
+            Directory.CreateDirectory(runtime);
+            File.WriteAllText(Path.Combine(runtime, "package.json"), Data.Json(new { protocol = 1, component = name, version = version }));
+            File.WriteAllText(Path.Combine(runtime, name == "game" ? "Demiurges.exe" : "Launcher.exe"), "fixture executable");
             if (name == "game") File.WriteAllText(Path.Combine(folder, "Demiurges.pck"), "fixture pack");
+            else {
+                File.WriteAllText(Path.Combine(folder, "Demiurges Launcher.exe"), "fixture bootstrap");
+                File.WriteAllText(Path.Combine(folder, "current.json"), Data.Json(new { schema = 1, launcher = new { version = version, path = "launcher/" + version } }));
+            }
             string zip = folder + ".zip"; ZipFile.CreateFromDirectory(folder, zip); return zip;
         }
         private static string Signed(Dictionary<string, object> manifest, RSACryptoServiceProvider rsa)
@@ -128,7 +134,7 @@ namespace Demiurges.Launcher
             foreach (string name in new[] { "game", "launcher" })
             {
                 string archive = Package(scratch, name, "1.0.0");
-                Updates.Extract(archive, Path.Combine(root, name, "1.0.0"), CancellationToken.None);
+                Updates.Extract(archive, name == "launcher" ? root : Path.Combine(root, name, "1.0.0"), CancellationToken.None);
             }
             File.WriteAllText(Path.Combine(root, "current.json"), Data.Json(new { schema = 1, game = new { version = "1.0.0", path = "game/1.0.0" }, launcher = new { version = "1.0.0", path = "launcher/1.0.0" } }));
             File.WriteAllText(Path.Combine(root, "save.fixture"), "keep this");
@@ -188,9 +194,8 @@ namespace Demiurges.Launcher
                 Check(File.ReadAllText(Path.Combine(root, "save.fixture")) == "keep this", "Update or rollback touched user files.");
 
                 string freshRoot = Path.Combine(scratch, "standalone");
-                Updates.Extract(Path.Combine(scratch, "launcher-1.0.0.zip"), Path.Combine(freshRoot, "launcher", "1.0.0"), CancellationToken.None);
-                string freshState = Data.Json(new { schema = 1, launcher = new { version = "1.0.0", path = "launcher/1.0.0" } });
-                File.WriteAllText(Path.Combine(freshRoot, "current.json"), freshState);
+                Updates.Extract(Path.Combine(scratch, "launcher-1.0.0.zip"), freshRoot, CancellationToken.None);
+                string freshState = File.ReadAllText(Path.Combine(freshRoot, "current.json"));
                 File.WriteAllText(Path.Combine(freshRoot, "save.fixture"), "keep this too");
                 var fresh = new Installation(freshRoot);
                 Check(!fresh.HasGame && File.Exists(Path.Combine(fresh.Folder("launcher"), "Launcher.exe")), "Standalone launcher must open without a game component.");
@@ -214,6 +219,8 @@ namespace Demiurges.Launcher
                 bool firstRestart = await Updates.Install(fresh, release, CancellationToken.None, new QuietProgress(), () => new HttpClient(new FakeDownload { Files = downloads }), firstProgress);
                 fresh = new Installation(freshRoot);
                 Check(firstRestart && fresh.HasGame && Data.Text(fresh.Component("game"), "version") == "2.0.0", "Retry must install the first game and update the launcher together.");
+                Check(!File.Exists(Path.Combine(fresh.Folder("launcher"), "current.json")) && File.Exists(Path.Combine(fresh.Folder("launcher"), "Launcher.exe")), "Updates must activate only the runtime from the same public launcher bundle.");
+                Check(File.ReadAllText(Path.Combine(freshRoot, "Demiurges Launcher.exe")) == "fixture bootstrap", "Updates must preserve the stable entry point.");
                 Check(!fresh.State.ContainsKey("previous_game") && firstProgress.Values.Last() == 100, "First installation must complete without inventing a previous game.");
                 Check(!release.Newer(fresh, "game") && File.ReadAllText(Path.Combine(freshRoot, "save.fixture")) == "keep this too", "First installation must be recognized and preserve unrelated files.");
                 File.Delete(Path.Combine(fresh.Folder("game"), "Demiurges.pck"));

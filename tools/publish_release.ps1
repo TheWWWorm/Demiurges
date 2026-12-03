@@ -6,7 +6,8 @@ param(
     [string]$SigningKey = "$env:LOCALAPPDATA/Demiurges/release-signing/update-private-key.xml",
     [string]$Version = '',
     [switch]$PrepareOnly,
-    [switch]$StageOnly
+    [switch]$StageOnly,
+    [switch]$ReplacePublished
 )
 # This is the release entry point: launcher packages and the signed feed are
 # mandatory, so a normal game release cannot silently strand installed launchers.
@@ -43,7 +44,6 @@ $windowsNames = @(
     "Demiurges-$Version-windows-x86_64.zip",
     "Demiurges-$Version-game-windows-x86_64.zip",
     "Demiurges-Launcher-$launcherVersion-windows-x86_64.zip",
-    "Demiurges-Launcher-$launcherVersion-standalone-windows-x86_64.zip",
     'launcher-update.json'
 )
 foreach ($name in $windowsNames) {
@@ -67,17 +67,31 @@ $checksumFile = Join-Path $AssetsDirectory 'SHA256SUMS'
 [IO.File]::WriteAllText($checksumFile, (($names | Sort-Object | ForEach-Object { $hashes[$_] + '  ' + $_ }) -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
 $hashes['SHA256SUMS'] = (Get-FileHash -LiteralPath $checksumFile -Algorithm SHA256).Hash.ToLowerInvariant()
 $names += 'SHA256SUMS'
+$downloadBase = "https://github.com/$repository/releases/download/v$Version"
+$downloadNotes = @"
+## Downloads
+
+**[Download the Windows launcher]($downloadBase/Demiurges-Launcher-$launcherVersion-windows-x86_64.zip)** — recommended. Extract the entire ZIP into a folder, run **Demiurges Launcher.exe**, and choose **Install Demiurges**. This same ZIP is also used for automatic launcher updates.
+
+[Windows with the game included (offline package)]($downloadBase/Demiurges-$Version-windows-x86_64.zip) · [Linux]($downloadBase/Demiurges-$Version-linux-x86_64.tar.gz) · [macOS]($downloadBase/Demiurges-$Version-macos-universal.zip) · [Android]($downloadBase/Demiurges-$Version-android.apk) · [Play in your browser](https://demiurges.wwworm.com/)
+
+Original Etherlords game files are required. The game component ZIP and JSON feed below are used automatically by the launcher.
+
+"@
+$publishedNotes = Join-Path $AssetsDirectory 'release-notes.generated.md'
+[IO.File]::WriteAllText($publishedNotes, $downloadNotes + "`n" + (Get-Content -LiteralPath $NotesFile -Raw), [Text.UTF8Encoding]::new($false))
 if ($PrepareOnly) { "Prepared and verified $($names.Count) release assets, including the launcher feed."; return }
+if ($StageOnly -and $ReplacePublished) { throw 'StageOnly cannot rewrite a published release.' }
 
 $tag = 'v' + $Version
 # Draft releases are staging only. Publication happens after every remote digest
-# matches; no public asset is replaced in place and the feed cannot appear early.
+# matches. Rewriting an existing release requires explicit ReplacePublished.
 $savedNativePreference = $PSNativeCommandUseErrorActionPreference
 $PSNativeCommandUseErrorActionPreference = $false
 try {
     $json = & gh release view $tag --repo $repository --json isDraft,assets 2>$null
     if ($LASTEXITCODE -ne 0) {
-        & gh release create $tag --repo $repository --verify-tag --draft --title "Demiurges $Version" --notes-file $NotesFile
+        & gh release create $tag --repo $repository --verify-tag --draft --title "Demiurges $Version" --notes-file $publishedNotes
         if ($LASTEXITCODE -ne 0) { throw 'Creating the release failed.' }
         $json = & gh release view $tag --repo $repository --json isDraft,assets
         if ($LASTEXITCODE -ne 0) { throw 'Reading the new release failed.' }
@@ -87,13 +101,27 @@ try {
     foreach ($name in $names) {
         $asset = $release.assets | Where-Object name -eq $name
         if ($asset.digest -ne ('sha256:' + $hashes[$name])) {
-            if (-not $release.isDraft) { throw "Published asset differs or is missing: $name" }
+            if (-not $release.isDraft -and -not $ReplacePublished) { throw "Published asset differs or is missing: $name" }
             $uploads += Join-Path $AssetsDirectory $name
         }
     }
     if ($uploads.Count) {
-        & gh release upload $tag --repo $repository --clobber @uploads
-        if ($LASTEXITCODE -ne 0) { throw 'Release upload failed. The release remains a draft.' }
+        # Upload the feed last so it never advertises an archive still uploading.
+        $archives = @($uploads | Where-Object { [IO.Path]::GetFileName($_) -ne 'launcher-update.json' })
+        if ($archives.Count) {
+            & gh release upload $tag --repo $repository --clobber @archives
+            if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed.' }
+        }
+        $feed = @($uploads | Where-Object { [IO.Path]::GetFileName($_) -eq 'launcher-update.json' })
+        if ($feed.Count) {
+            & gh release upload $tag --repo $repository --clobber @feed
+            if ($LASTEXITCODE -ne 0) { throw 'Release feed upload failed.' }
+        }
+    }
+    $obsolete = "Demiurges-Launcher-$launcherVersion-standalone-windows-x86_64.zip"
+    if (($release.isDraft -or $ReplacePublished) -and ($release.assets | Where-Object name -eq $obsolete)) {
+        & gh release delete-asset $tag $obsolete --repo $repository --yes
+        if ($LASTEXITCODE -ne 0) { throw 'Removing the duplicate launcher download failed.' }
     }
     $json = & gh release view $tag --repo $repository --json isDraft,assets
     if ($LASTEXITCODE -ne 0) { throw 'Reading uploaded assets failed.' }
@@ -102,6 +130,10 @@ try {
     foreach ($asset in $release.assets) {
         if (-not $hashes.ContainsKey($asset.name) -or $asset.digest -ne ('sha256:' + $hashes[$asset.name])) { throw "Remote checksum mismatch: $($asset.name)" }
         "Verified $($asset.name)"
+    }
+    if ($release.isDraft -or $ReplacePublished) {
+        & gh release edit $tag --repo $repository --notes-file $publishedNotes
+        if ($LASTEXITCODE -ne 0) { throw 'Updating the release download links failed.' }
     }
     if ($StageOnly) { 'Draft release verified; ready for publication.'; return }
     if ($release.isDraft) {

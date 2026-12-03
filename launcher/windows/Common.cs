@@ -311,6 +311,15 @@ namespace Demiurges.Launcher
             string content = Installation.Inside(stage, "content");
             Extract(archive, content, token);
             string version = Data.Text(asset, "version");
+            if (component == "launcher") {
+                // The public launcher ZIP is a complete fresh installation. Take
+                // only its runtime when updating, preserving the player's state
+                // and stable bootstrap in the existing installation root.
+                var bundle = new Installation(content);
+                if (bundle.State.ContainsKey("game") || Data.Text(bundle.Component("launcher"), "version") != version)
+                    throw new InvalidDataException("Launcher bundle does not match the release metadata.");
+                content = bundle.Folder("launcher");
+            }
             Installation.ValidatePackage(content, component, version);
             string relative = component + "/" + version + "-" + Guid.NewGuid().ToString("N");
             string destination = Installation.Inside(installation.Root, relative);
