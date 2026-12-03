@@ -102,7 +102,7 @@ const WORLD_AI_LEVELS := [
 	["Living world", "Smarter, and idle computer heroes patrol their lands, raid weakly held sites, escort a weaker hero to a siege and go back for runes; each computer player keeps its own temperament."]]
 const SHARED := {"ambience": 0.55, "shadows": true, "soft_shadows": false, "contact_shading": false, "weather": true, "helper_overlay": false, "antialiasing": -1, "sharpening": 0, "terrain_detail": false, "enhanced_water": false, "bloom": false, "soft_particles": false, "spell_light": true, "discord_activity": true, "renderer": 0, "path_tracing": false, "sky_light": 1.0, "light_bounces": 2, "show_fps": false, "hardware_check": 0, "free_movement": true, "duel_ai": 2, "world_ai": 1, "battle_estimate": false, "cast_icons": true, "first_battle_dome": true, "first_battle_start_still": false, "first_shore_objects": true, "second_balance": false,
 	"astronomical_events": false,
-	"day_night_cycle": true, "day_night_preview": 0,
+	"day_night_cycle": true, "day_night_preview": 0, "day_night_length": 2,
 	"window_mode": 1, "window_width": 0, "window_height": 0, "frame_rate": 0,
 	"upscaler": 0, "upscale_quality": 1, "frame_generation": false, "ray_reconstruction": false, "battle_interface": 0, "battle_gap": 0, "battle_gap_2": 2, "battle_gap_3": 1, "battle_readouts": true, "battle_history": true, "camera_drag_lock": false, "edge_rotate": false,
 	"sharper_icons": true, "sharper_interface": true, "sharper_textures": false, "sharper_declined": "", "sharper_startup_all": false}
@@ -119,7 +119,7 @@ const EDITION_DEFAULTS := {"el1": {}, "el2": {"auto_camera_dynamics": 96, "visua
 const RANGES := {"music": [0.0, 1.0], "effects": [0.0, 1.0], "ambience": [0.0, 1.0], "mouse_rotation": [0.0, 2.0],
 	"keyboard_rotation": [0.0, 2.0], "mouse_scroll": [0.0, 2.0], "keyboard_scroll": [0.0, 2.0], "gamma": [-1.0, 1.0],
 	"auto_camera_dynamics": [0, 100], "auto_camera_view": [0, 3], "movies": [0, 2], "antialiasing": [-1, 2], "sharpening": [0, 2], "renderer": [0, 1], "hardware_check": [0, 2],
-	"sky_light": [0.0, 2.0], "light_bounces": [1, 4], "day_night_preview": [0, 4],
+	"sky_light": [0.0, 2.0], "light_bounces": [1, 4], "day_night_preview": [0, 4], "day_night_length": [0, 3],
 	"window_mode": [0, 2], "window_width": [0, 16384], "window_height": [0, 16384], "frame_rate": [-1, 1000], "upscale_quality": [0, 3],
 	"battle_interface": [0, 4], "battle_gap": [0, 5], "battle_gap_2": [0, 5], "battle_gap_3": [0, 5], "duel_ai": [0, 2], "world_ai": [0, 2]}
 

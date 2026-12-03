@@ -505,7 +505,7 @@ func _offer_crash_report() -> void:
 ## The player's options in a report: the remake settings that change drawing.
 func _options_summary() -> String:
 	var parts := PackedStringArray()
-	for key: String in ["renderer", "path_tracing", "antialiasing", "upscaler", "fsr_version", "upscale_quality", "frame_generation", "ray_reconstruction", "sharpening", "terrain_detail", "enhanced_water", "day_night_cycle", "day_night_preview", "contact_shading", "bloom", "soft_particles", "spell_light", "shadows", "soft_shadows", "weather", "auto_camera", "helper_overlay"]:
+	for key: String in ["renderer", "path_tracing", "antialiasing", "upscaler", "fsr_version", "upscale_quality", "frame_generation", "ray_reconstruction", "sharpening", "terrain_detail", "enhanced_water", "day_night_cycle", "day_night_preview", "day_night_length", "contact_shading", "bloom", "soft_particles", "spell_light", "shadows", "soft_shadows", "weather", "auto_camera", "helper_overlay"]:
 		if settings.values.has(key): parts.append("%s=%s" % [key, settings.values[key]])
 	return " ".join(parts)
 
@@ -8008,17 +8008,25 @@ func _graphics_page(page: VBoxContainer) -> void:
 	var day_night := CheckButton.new()
 	day_night.name = "DayNightCycle"
 	day_night.button_pressed = bool(settings.values.get("day_night_cycle", true))
-	_settings_row(scene, "Day/night cycle", "A three-minute visual cycle on outdoor maps and battlefields. Dungeons, enclosed halls and the Ether plane keep their own lighting. Game turns and days stay the same.", day_night)
+	_settings_row(scene, "Day/night cycle", "A visual cycle on outdoor maps and battlefields. Dungeons, enclosed halls and the Ether plane keep their own lighting. Game turns and days stay the same.", day_night)
 	var time_preview := OptionButton.new()
 	time_preview.name = "DayNightPreview"
-	for caption: String in ["Live cycle (3 minutes)", "Day", "Sunset", "Night", "Dawn"]: time_preview.add_item(_t(caption))
+	for caption: String in ["Live cycle", "Day", "Sunset", "Night", "Dawn"]: time_preview.add_item(_t(caption))
 	time_preview.select(clampi(int(settings.values.get("day_night_preview", 0)), 0, 4))
 	time_preview.disabled = not day_night.button_pressed
 	time_preview.item_selected.connect(func(index: int): settings.values.day_night_preview = index)
+	var cycle_length := OptionButton.new()
+	cycle_length.name = "DayNightLength"
+	for minutes: int in ELDayNight.LENGTH_MINUTES: cycle_length.add_item(_t("%d minutes") % minutes)
+	cycle_length.select(clampi(int(settings.values.get("day_night_length", ELDayNight.DEFAULT_LENGTH)), 0, ELDayNight.LENGTH_MINUTES.size() - 1))
+	cycle_length.disabled = not day_night.button_pressed
+	cycle_length.item_selected.connect(func(index: int): settings.values.day_night_length = index)
 	day_night.toggled.connect(func(enabled: bool):
 		settings.values.day_night_cycle = enabled
-		time_preview.disabled = not enabled)
+		time_preview.disabled = not enabled
+		cycle_length.disabled = not enabled)
 	_settings_row(scene, "Time of day preview", "Hold a time of day to compare its appearance, or let the cycle run. The interface keeps its original colours.", time_preview)
+	_settings_row(scene, "Day length", "How long one full day and night lasts in the live cycle.", cycle_length)
 	# The Options screen's combat page has the original blood box.
 	if _settings_menu == null:
 		var blood_toggle := CheckButton.new()

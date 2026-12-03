@@ -9,7 +9,10 @@ extends CanvasLayer
 ## Keeping one clock on the view carries the same time into a map encounter.
 
 const LAYER := -9 # After sharpening (-10), before every interface layer.
-const CYCLE_SECONDS := 180.0
+## Cycle lengths offered in Options, in minutes; the setting is an index.
+const LENGTH_MINUTES := [3, 7, 10, 15]
+const DEFAULT_LENGTH := 2
+const CYCLE_SECONDS := 600.0 # The default length, used without settings.
 const PREVIEW_PHASES := [0.5, 0.5, 0.75, 0.0, 0.25]
 const MOON_ENERGY := 0.4
 ## Fade direct light near the horizon before handing shadows to the other
@@ -85,7 +88,7 @@ func apply(enabled: bool, preview: int, delta: float, context: int) -> void:
 	if not enabled or context == Context.HIDDEN: return
 	preview = clampi(preview, 0, PREVIEW_PHASES.size() - 1)
 	if preview > 0: phase = PREVIEW_PHASES[preview]
-	elif context in [Context.OUTDOOR_PLAYING, Context.ENCLOSED_PLAYING]: phase = fposmod(phase + maxf(delta, 0.0) / CYCLE_SECONDS, 1.0)
+	elif context in [Context.OUTDOOR_PLAYING, Context.ENCLOSED_PLAYING]: phase = fposmod(phase + maxf(delta, 0.0) / cycle_seconds(), 1.0)
 	if not visible: return
 	_update_light()
 	if is_equal_approx(phase, _shown_phase): return
@@ -94,6 +97,14 @@ func apply(enabled: bool, preview: int, delta: float, context: int) -> void:
 	var material := rect.material as ShaderMaterial
 	material.set_shader_parameter("tint", look.tint)
 	material.set_shader_parameter("saturation", look.saturation)
+
+## The chosen length of a full day, in seconds.
+func cycle_seconds() -> float:
+	if settings == null: return CYCLE_SECONDS
+	return seconds_for(int(settings.values.get("day_night_length", DEFAULT_LENGTH)))
+
+static func seconds_for(length: int) -> float:
+	return float(LENGTH_MINUTES[clampi(length, 0, LENGTH_MINUTES.size() - 1)]) * 60.0
 
 func _exit_tree() -> void:
 	_restore_light()
