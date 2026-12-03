@@ -68,18 +68,20 @@ $checksumFile = Join-Path $AssetsDirectory 'SHA256SUMS'
 $hashes['SHA256SUMS'] = (Get-FileHash -LiteralPath $checksumFile -Algorithm SHA256).Hash.ToLowerInvariant()
 $names += 'SHA256SUMS'
 $downloadBase = "https://github.com/$repository/releases/download/v$Version"
+# Keep this script ASCII: Windows PowerShell reads BOM-less scripts as ANSI.
+$dash = [char]0x2014; $dot = [char]0x00B7
 $downloadNotes = @"
 ## Downloads
 
-**[Download the Windows launcher]($downloadBase/Demiurges-Launcher-$launcherVersion-windows-x86_64.zip)** — recommended. Extract the entire ZIP into a folder, run **Demiurges Launcher.exe**, and choose **Install Demiurges**. This same ZIP is also used for automatic launcher updates.
+**[Download the Windows launcher]($downloadBase/Demiurges-Launcher-$launcherVersion-windows-x86_64.zip)** $dash recommended. Extract the entire ZIP into a folder, run **Demiurges Launcher.exe**, and choose **Install Demiurges**. This same ZIP is also used for automatic launcher updates.
 
-[Windows with the game included (offline package)]($downloadBase/Demiurges-$Version-windows-x86_64.zip) · [Linux]($downloadBase/Demiurges-$Version-linux-x86_64.tar.gz) · [macOS]($downloadBase/Demiurges-$Version-macos-universal.zip) · [Android]($downloadBase/Demiurges-$Version-android.apk) · [Play in your browser](https://demiurges.wwworm.com/)
+[Windows with the game included (offline package)]($downloadBase/Demiurges-$Version-windows-x86_64.zip) $dot [Linux]($downloadBase/Demiurges-$Version-linux-x86_64.tar.gz) $dot [macOS]($downloadBase/Demiurges-$Version-macos-universal.zip) $dot [Android]($downloadBase/Demiurges-$Version-android.apk) $dot [Play in your browser](https://demiurges.wwworm.com/)
 
 Original Etherlords game files are required. The game component ZIP and JSON feed below are used automatically by the launcher.
 
 "@
 $publishedNotes = Join-Path $AssetsDirectory 'release-notes.generated.md'
-[IO.File]::WriteAllText($publishedNotes, $downloadNotes + "`n" + (Get-Content -LiteralPath $NotesFile -Raw), [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText($publishedNotes, $downloadNotes + "`n" + (Get-Content -LiteralPath $NotesFile -Raw -Encoding UTF8), [Text.UTF8Encoding]::new($false))
 if ($PrepareOnly) { "Prepared and verified $($names.Count) release assets, including the launcher feed."; return }
 if ($StageOnly -and $ReplacePublished) { throw 'StageOnly cannot rewrite a published release.' }
 
