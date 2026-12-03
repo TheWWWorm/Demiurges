@@ -52,6 +52,21 @@ static func owner_for(values: Dictionary) -> String:
 	if upscaler == AMD or generation == AMD: return "amd"
 	return ""
 
+## The engine loads only these optional NVIDIA DLSS features (NGX sets up
+## every loaded feature at startup). Without it, every feature loads.
+const SDK_FEATURES_ARG := "--graphics-sdk-features="
+
+## The optional NVIDIA DLSS features `values` use, for SDK_FEATURES_ARG on a
+## launcher start (DLSS itself always loads): "rr" Ray Reconstruction, "fg"
+## Frame Generation, comma-separated after "dlss". Empty for an owner other
+## than NVIDIA.
+static func nvidia_features(values: Dictionary) -> String:
+	if owner_for(values) != "nvidia": return ""
+	var features := PackedStringArray(["dlss"])
+	if bool(values.get("ray_reconstruction", false)) and bool(values.get("path_tracing", false)): features.append("rr")
+	if bool(values.get("frame_generation", false)): features.append("fg")
+	return ",".join(features)
+
 ## The upscaler choices need Forward+ (Windows, an engine with an SDK).
 static func owner_needs_vulkan(values: Dictionary, has_sdk: bool) -> bool:
 	return OS.get_name() == "Windows" and has_sdk and not owner_for(values).is_empty()
@@ -78,8 +93,9 @@ static func relaunch_args(vulkan: bool, sdk_owner: Variant, marked: bool) -> Pac
 			skip = false
 		elif arg in ["--rendering-method", "--rendering-driver"]:
 			skip = true
-		elif arg.begins_with("--graphics-sdk="):
-			# The saved choice replaces any stale command-line owner.
+		elif arg.begins_with("--graphics-sdk=") or arg.begins_with(SDK_FEATURES_ARG):
+			# The saved choice replaces any stale command-line owner; a start
+			# of its own loads every DLSS feature, so any can be switched on.
 			pass
 		else:
 			args.append(arg)

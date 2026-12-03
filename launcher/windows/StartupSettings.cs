@@ -41,13 +41,24 @@ namespace Demiurges.Launcher
             if (!Data.Flag(result, "path_tracing") || Data.Number(result, "upscaler") != 2) result["ray_reconstruction"] = false;
             return result;
         }
-        public static string[] Arguments(Dictionary<string, object> values, bool hasSdk)
+        // play: a normal start loads only the DLSS features these settings use
+        // (ELRendererChoice.nvidia_features). The graphics check validates
+        // without it, so every feature loads and reports its support.
+        public static string[] Arguments(Dictionary<string, object> values, bool hasSdk, bool play = true)
         {
             int upscaler = Data.Number(values, "upscaler");
             string owner = upscaler == 2 ? "nvidia" : upscaler == 1 || Data.Flag(values, "frame_generation") ? "amd" : "";
             bool forward = Data.Number(values, "renderer") == 1 || hasSdk && owner != "";
-            return forward ? new[] { "--rendering-method", "forward_plus", "--rendering-driver", "vulkan", "--graphics-sdk=" + owner }
-                : new[] { "--rendering-method", "gl_compatibility", "--graphics-sdk=" + owner };
+            var result = forward ? new List<string> { "--rendering-method", "forward_plus", "--rendering-driver", "vulkan", "--graphics-sdk=" + owner }
+                : new List<string> { "--rendering-method", "gl_compatibility", "--graphics-sdk=" + owner };
+            if (play && owner == "nvidia")
+            {
+                string features = "dlss";
+                if (Data.Flag(values, "ray_reconstruction") && Data.Flag(values, "path_tracing")) features += ",rr";
+                if (Data.Flag(values, "frame_generation")) features += ",fg";
+                result.Add("--graphics-sdk-features=" + features);
+            }
+            return result.ToArray();
         }
         public Dictionary<string, object> TryRequest(string action, Dictionary<string, object> choices)
         {
@@ -76,7 +87,7 @@ namespace Demiurges.Launcher
             var compiled = Data.Object(Metadata["compiled"]);
             return new Dictionary<string, object> { { "protocol", 1 }, { "ok", true }, { "settings", values }, { "compiled", compiled },
                 { "version", Data.Text(Metadata, "version") }, { "recovery", false }, { "settings_route", "native" },
-                { "arguments", Arguments(values, Data.Flag(compiled, "nvidia") || Data.Flag(compiled, "amd")) } };
+                { "arguments", Arguments(values, Data.Flag(compiled, "nvidia") || Data.Flag(compiled, "amd"), action != "validate") } };
         }
     }
 }

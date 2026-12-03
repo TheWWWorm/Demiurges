@@ -19,6 +19,12 @@ renderer on Vulkan. Other platforms use the stock templates.
   10. `0010` FidelityFX (`drivers/fsr_sdk`, FSR effect, `use_fsr_sdk`)
   11. `0011` worker tasks nobody waited for release their callables before
       the script languages exit (stock 4.7 crashes at exit otherwise)
+  12. `0012` Streamline's `slInit` (seconds of NVIDIA NGX startup) runs on a
+      worker thread beside the rest of engine setup; the first
+      presentation-owner query waits for it
+  13. `0013` `--graphics-sdk-features=` (`rr`, `fg`) loads only the optional
+      DLSS features a launcher start uses; `get_status()` reports
+      `rr_loaded` / `fg_loaded`
 - SDK headers are not part of the series. `tools/engine/prepare_streamline_sdk.py`
   and `tools/engine/prepare_fsr_sdk.py` install them (and stage the signed
   runtime DLLs and licences) from the pinned, hash-checked SDK releases.
@@ -37,5 +43,8 @@ above for `template_release` and `template_debug`.
 
 The graphics SDK that owns presentation is read at startup from
 `user://graphics_sdk.cfg` (`[startup] owner = "nvidia"`, `"amd"` or `""`);
-`--graphics-sdk=<owner>` overrides it. Streamline starts only for `nvidia`,
+`--graphics-sdk=<owner>` overrides it. With the NVIDIA owner,
+`--graphics-sdk-features=dlss[,rr][,fg]` limits which optional DLSS features
+load (NGX sets up each loaded feature before the window appears); without it,
+or with `all`, every feature loads. Streamline starts only for `nvidia`,
 FidelityFX frame generation only for `amd`; FSR upscaling works with any owner.

@@ -60,11 +60,15 @@ def main():
                    'el1': {'music': 0.2, 'hotkeys': {'end_phase': 65}}, 'el2': {'music': 0.7}}
         settings.write_text(json.dumps(fixture), encoding='utf-8')
         before = settings.read_bytes()
-        request('validate', {'renderer': 1, 'upscaler': 2, 'frame_generation': True})
+        validated = request('validate', {'renderer': 1, 'upscaler': 2, 'frame_generation': True})
         assert settings.read_bytes() == before, 'Validation wrote settings.'
+        # The graphics check runs with these arguments: every DLSS feature loads.
+        assert not any(arg.startswith('--graphics-sdk-features=') for arg in validated['arguments'])
         applied = request('write', {'renderer': 1, 'upscaler': 2, 'upscale_quality': 2,
                                     'frame_generation': True, 'path_tracing': True, 'ray_reconstruction': True})
         assert applied['settings']['upscaler'] == 2 and '--graphics-sdk=nvidia' in applied['arguments']
+        # Play loads only the DLSS features the settings use.
+        assert '--graphics-sdk-features=dlss,rr,fg' in applied['arguments']
         saved = json.loads(settings.read_text())
         assert saved['shared']['ambience'] == 0.33 and saved['shared']['terrain_detail'] is True
         assert saved['el1']['music'] == 0.2 and saved['el2']['music'] == 0.7 and saved['el1']['hotkeys']['end_phase'] == 65

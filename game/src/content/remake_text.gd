@@ -1562,6 +1562,7 @@ const RU := {
 	"Restart needed": "Нужен перезапуск",
 	"Restart the game to use %s.": "Перезапустите игру, чтобы включить %s.",
 	"Frame generation needs a restart: %s is set up when the game starts. Until then it stays off.": "Для генерации кадров нужен перезапуск: %s подключается при запуске игры. До перезапуска она выключена.",
+	"Ray reconstruction needs a restart: %s is set up when the game starts. Until then it stays off.": "Для реконструкции лучей нужен перезапуск: %s подключается при запуске игры. До перезапуска она выключена.",
 	"%s needs a restart: it is set up when the game starts. Until then the picture is not upscaled.": "%s подключается при запуске игры: нужен перезапуск. До перезапуска изображение не масштабируется.",
 	"%d FPS (%d rendered)": "%d FPS (%d отрисовано)",
 	"About": "О программе",

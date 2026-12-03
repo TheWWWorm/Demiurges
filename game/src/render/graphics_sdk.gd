@@ -63,6 +63,7 @@ const NEED_DLSS_UPSCALING := "Choose NVIDIA DLSS upscaling first."
 const NEED_RESTART := "Restart the game to use %s."
 const RESTART_TITLE := "Restart needed"
 const RESTART_FRAME_GENERATION := "Frame generation needs a restart: %s is set up when the game starts. Until then it stays off."
+const RESTART_RAY_RECONSTRUCTION := "Ray reconstruction needs a restart: %s is set up when the game starts. Until then it stays off."
 const RESTART_UPSCALING := "%s needs a restart: it is set up when the game starts. Until then the picture is not upscaled."
 const VENDOR_NAMES := ["", "AMD FSR", "NVIDIA DLSS"]
 const FAILED := "Stopped after an error. Restart the game to try again."
@@ -222,6 +223,21 @@ static func facts(vendor: int) -> Dictionary:
 			result[key + "_reason"] = reason
 	return result
 
+## Whether this run's NVIDIA DLSS loaded feature `key` ("rr" or "fg"). A
+## launcher start loads only the features its settings use; engines that do
+## not say load every feature.
+static func nvidia_feature_loaded(key: String) -> bool:
+	return bool(status(NVIDIA).get(key + "_loaded", true))
+
+## DLSS features `values` ask for that this run left out ("fg", "rr"):
+## switching them on needs a restart, not another GPU.
+static func missing_nvidia_features(values: Dictionary) -> PackedStringArray:
+	var missing := PackedStringArray()
+	if running_owner() != NVIDIA or upscaler_of(values) != NVIDIA: return missing
+	if generation_of(values) == NVIDIA and not nvidia_feature_loaded("fg"): missing.append("fg")
+	if bool(values.get("ray_reconstruction", false)) and not nvidia_feature_loaded("rr"): missing.append("rr")
+	return missing
+
 ## A reason with the SDK's own words after it (kept apart by " · ", so the
 ## translated part and the SDK's English stay separate).
 static func _with(reason: String, detail: String) -> String:
@@ -262,6 +278,8 @@ static func frame_generation_reason(values: Dictionary) -> String:
 	if not info.owner: return ""
 	if vendor == NVIDIA:
 		if not info.sr: return FAILED if info.runtime_error else _with(NEED_DLSS, info.sr_reason)
+		# Left out of this run: switching it on asks for a restart.
+		if not nvidia_feature_loaded("fg"): return ""
 		if not info.fg: return FAILED if info.runtime_error else _with(NEED_DLSS_FG, info.fg_reason)
 		return ""
 	if fsr_version("fg") == 0:
@@ -287,13 +305,15 @@ static func ray_reconstruction_reason(values: Dictionary, path_tracing := true) 
 	if not info.owner: return ""
 	var upscaling := upscaling_reason(upscaler_of(values))
 	if not upscaling.is_empty(): return upscaling
+	# Left out of this run: switching it on asks for a restart.
+	if not nvidia_feature_loaded("rr"): return ""
 	if not info.rr: return FAILED if info.rr_error else _with(NEED_RR, info.rr_reason)
 	return ""
 
 ## Ray Reconstruction is chosen and can run now (DLSS upscaling rendering).
 static func ray_reconstruction_active(values: Dictionary) -> bool:
 	return bool(values.get("ray_reconstruction", false)) and active_upscaler(values) == NVIDIA \
-		and ray_reconstruction_reason(values).is_empty()
+		and nvidia_feature_loaded("rr") and ray_reconstruction_reason(values).is_empty()
 
 ## The frame-rate cap with AMD frame generation recommending
 ## `recommended` (0: none): the lower of it and the player's cap
@@ -332,13 +352,15 @@ static func write_owner_file(values: Dictionary) -> bool:
 	config.set_value("startup", "owner", owner)
 	return config.save(OWNER_FILE) == OK
 
-## The choices need another presentation owner than this run's.
+## The choices need another presentation owner than this run's, or DLSS
+## features this run did not load.
 static func needs_restart(values: Dictionary) -> bool:
 	if not engine_has_sdk() or not platform_ready(): return false
 	var owner := wanted_owner(values)
 	if owner.is_empty(): return false
 	var vendor := OWNER_NAMES.find(owner)
-	return compiled(vendor) and running_owner() != vendor
+	if not compiled(vendor): return false
+	return running_owner() != vendor or not missing_nvidia_features(values).is_empty()
 
 ## The upscaler rendering now: AMD, NVIDIA or OFF.
 static func active_upscaler(values: Dictionary) -> int:
@@ -350,6 +372,7 @@ static func active_upscaler(values: Dictionary) -> int:
 static func available_frame_generation(values: Dictionary) -> int:
 	var choice := generation_of(values)
 	if choice == OFF or running_owner() != choice: return OFF
+	if choice == NVIDIA and not nvidia_feature_loaded("fg"): return OFF
 	return choice if frame_generation_reason(values).is_empty() else OFF
 
 ## What a change of the settings from `before` to `values` asks the player:
@@ -357,6 +380,13 @@ static func available_frame_generation(values: Dictionary) -> int:
 ## than this run's and the old ones did not need that same one ("" otherwise).
 static func restart_message(before: Dictionary, values: Dictionary) -> String:
 	if not needs_restart(values): return ""
+	var missing := missing_nvidia_features(values)
+	if not missing.is_empty():
+		# The same presentation owner: only newly asked-for DLSS features ask.
+		var before_missing := missing_nvidia_features(before)
+		if "fg" in missing and "fg" not in before_missing: return RESTART_FRAME_GENERATION
+		if "rr" in missing and "rr" not in before_missing: return RESTART_RAY_RECONSTRUCTION
+		return ""
 	if needs_restart(before) and wanted_owner(before) == wanted_owner(values): return ""
 	var vendor := OWNER_NAMES.find(wanted_owner(values))
 	if generation_of(values) != OFF and (generation_of(before) == OFF or upscaler_of(values) == upscaler_of(before)):

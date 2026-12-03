@@ -88,6 +88,13 @@ current-format graphics choices atomically merges only those keys, preserving
 other preferences and hotkeys. Old formats and crash recovery still use the
 game's migration/recovery code.
 
+With NVIDIA DLSS, Play passes `--graphics-sdk-features=` so the engine loads
+only the DLSS features the settings use (Ray Reconstruction, Frame
+Generation); NVIDIA's NGX sets up every loaded feature before the game window
+appears. The graphics check validates without it and loads every feature.
+Switching on a feature that a run left out offers the game's usual restart,
+which loads all features again. Engines without this support ignore it.
+
 Play does not run a graphics test or start another game to save current-format
 preferences. The settings-file hash detects outside changes. The launch marker
 suppresses the game's automatic renderer/hardware testing. The launcher stays

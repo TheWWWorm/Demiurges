@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+- Start NVIDIA DLSS sooner: Streamline's startup (seconds of NVIDIA NGX setup before the window appears) now runs beside the rest of engine setup, and a launcher start loads only the DLSS features the settings use, so plain DLSS skips Ray Reconstruction and Frame Generation setup. Turning one of them on in the game offers a restart. Needs the rebuilt Windows engine template (patches 0012 and 0013).
+- The Windows launcher passes the DLSS feature choice when starting the game, and its graphics check still loads every feature.
+- The Windows launcher downloads include `Demiurges Launcher.exe.config`, so Windows offers the .NET Framework 4.8 download where it is missing instead of the launcher failing.
+
 ## 0.36.0
 
 - Windows launcher 1.0.5: fix the graphics check on hybrid laptops where the game numbers GPUs differently from the launcher (for example AMD Radeon 780M + NVIDIA RTX 4090 Laptop): the launcher now verifies which adapter each probe actually used and remembers the game's index, instead of failing with "used a different adapter".

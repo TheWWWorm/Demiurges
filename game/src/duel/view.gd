@@ -8413,7 +8413,12 @@ func _ray_reconstruction_row(box: VBoxContainer) -> void:
 	toggle.button_pressed = bool(values.ray_reconstruction)
 	_settings_row(box, "DLSS Ray Reconstruction", ELGraphicsSDK.RAY_RECONSTRUCTION_HELP, toggle)
 	var note := _row_note(toggle)
-	toggle.toggled.connect(func(on: bool): values.ray_reconstruction = on)
+	toggle.toggled.connect(func(on: bool):
+		var before := values.duplicate()
+		values.ray_reconstruction = on
+		# A launcher start that left Ray Reconstruction out offers a restart.
+		var message := ELGraphicsSDK.restart_message(before, values)
+		if not message.is_empty(): _offer_restart(message, values))
 	_ray_reconstruction_refresh = func():
 		if not is_instance_valid(toggle): return
 		var reason := _t(ELGraphicsSDK.ray_reconstruction_reason(values, ELPathTracing.available() and bool(values.path_tracing)))

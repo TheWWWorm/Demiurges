@@ -169,5 +169,17 @@ func _run() -> void:
 		check(root.get("frame_generation") == null, "stock engine: the viewport has no frame generation property")
 		node.queue_free()
 
+	# A launcher start loads only the DLSS features the settings use; a start
+	# of the game's own (a restart) loads all of them again.
+	var choice := ELRendererChoice
+	check(choice.nvidia_features({"upscaler": sdk.NVIDIA}) == "dlss", "plain DLSS loads no optional DLSS feature")
+	check(choice.nvidia_features({"upscaler": sdk.NVIDIA, "frame_generation": true, "path_tracing": true, "ray_reconstruction": true}) == "dlss,rr,fg", "DLSS with Ray Reconstruction and Frame Generation loads both")
+	check(choice.nvidia_features({"upscaler": sdk.NVIDIA, "ray_reconstruction": true}) == "dlss", "Ray Reconstruction without path tracing is not loaded")
+	check(choice.nvidia_features({"upscaler": sdk.AMD, "frame_generation": true}).is_empty() and choice.nvidia_features({}).is_empty(), "other presentation owners name no DLSS features")
+	var relaunch := choice.relaunch_args(true, "nvidia", false)
+	check(not Array(relaunch).any(func(arg: String): return arg.begins_with(choice.SDK_FEATURES_ARG)), "a restart drops the launcher's DLSS feature list")
+	check(sdk.nvidia_feature_loaded("fg") and sdk.nvidia_feature_loaded("rr"), "engines that do not report DLSS features count every one as loaded")
+	check(sdk.missing_nvidia_features({"upscaler": sdk.NVIDIA, "frame_generation": true, "ray_reconstruction": true}).is_empty(), "without NVIDIA owning this run, no DLSS feature asks for a restart")
+
 	print("%d failure(s)" % failures.size())
 	quit(1 if not failures.is_empty() else 0)

@@ -54,6 +54,10 @@ static func run(tree: SceneTree) -> void:
 	for key: String in KEYS: defaults[key] = ELSettings.SHARED[key]
 	var args := ELRendererChoice.renderer_args(ELRendererChoice.wants_vulkan(preferences.values, ELGraphicsSDK.engine_has_sdk()))
 	args.append("--graphics-sdk=" + ELRendererChoice.owner_for(preferences.values))
+	# Play loads only the DLSS features these settings use. The launcher's
+	# graphics check runs with the validate arguments, which load everything.
+	var features := ELRendererChoice.nvidia_features(preferences.values)
+	if action != "validate" and not features.is_empty(): args.append(ELRendererChoice.SDK_FEATURES_ARG + features)
 	_finish(tree, path, {"ok": true, "version": ProjectSettings.get_setting("application/config/version", ""),
 		"settings": choices, "arguments": args,
 		"settings_format": ELSettings.SETTINGS_VERSION, "defaults": defaults,

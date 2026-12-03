@@ -88,6 +88,13 @@ namespace Demiurges.Launcher
             var kept = Data.Parse(File.ReadAllText(preferences));
             Check(Data.Text(kept, "edition") == "el2" && Data.Text(kept, "custom") == "keep" && Data.Object(kept["shared"]).ContainsKey("ambience") && Data.Object(kept["el1"]).ContainsKey("hotkeys"), "Native graphics writes preserve edition, other preferences, hotkeys and unknown fields.");
             Check(((string[])nativeResult["arguments"]).Contains("--graphics-sdk=nvidia") && ((string[])nativeResult["arguments"]).Contains("forward_plus"), "Native settings choose the game's NVIDIA/Vulkan startup route.");
+            Check(((string[])nativeResult["arguments"]).Contains("--graphics-sdk-features=dlss,rr"), "Play loads only the DLSS features the settings use (Ray Reconstruction, no Frame Generation).");
+            Check(!((string[])startup.TryRequest("validate", selected)["arguments"]).Any(arg => arg.StartsWith("--graphics-sdk-features=")), "The graphics check loads every DLSS feature to report its support.");
+            selected["frame_generation"] = true; selected["ray_reconstruction"] = false;
+            Check(StartupSettings.Arguments(startup.TryRequest("validate", selected)["settings"] as Dictionary<string, object>, true).Contains("--graphics-sdk-features=dlss,fg"), "Frame Generation is loaded when the settings use it.");
+            selected["upscaler"] = 1;
+            Check(!StartupSettings.Arguments(startup.TryRequest("validate", selected)["settings"] as Dictionary<string, object>, true).Any(arg => arg.StartsWith("--graphics-sdk-features=")), "Other presentation owners get no DLSS feature list.");
+            selected["upscaler"] = 2; selected["frame_generation"] = false; selected["ray_reconstruction"] = true;
             string untouched = File.ReadAllText(preferences);
             selected["renderer"] = 0.5;
             Reject(() => startup.TryRequest("write", selected), "Fractional renderer accepted by native settings.");
