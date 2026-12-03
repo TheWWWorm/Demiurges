@@ -127,7 +127,7 @@ A ritual pays its first resources when it is cast, then every day while its upke
 
 ## Battle spells
 
-These stay on the caster and act at the start of every battle one of the caster's heroes fights against another player's hero. Battles against neutral heroes and creatures are not affected.
+These stay on the caster and act at the start of every battle one of the caster's heroes fights, against another player's hero or against neutral heroes and creatures.
 
 | Spell | Ether, upkeep | Resources | At the start of each battle |
 |---|---|---|---|

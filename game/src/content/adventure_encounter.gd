@@ -166,10 +166,14 @@ func _prepare_duel(state: ELAdventureSession, defender: int, seed_value := -1, f
 			if _second_garrison_rod(state, actor): carried.append({"name": "RodOfDefence"})
 			if not carried.is_empty(): options.players[-1].artifacts = carried
 	if profile.id == "el1":
-		# Player battle spells act only when both sides belong to players.
-		var owners: Array[int] = [int(state.object(hero_id).owner), int(state.object(opponent_id).owner)]
-		if owners[0] >= 1 and owners[1] >= 1 and state.players.has(owners[0]) and state.players.has(owners[1]):
-			for side in 2: options.players[side].global_effects = ELGlobalSpells.battle_effects(state, owners[side])
+		# Player battle spells (Lightning Wrath, Channel Warp, Gifts of the
+		# Forest, Hypnotism) act in every battle of the caster's heroes, against
+		# neutral monsters and heroes too: the original clears them only for a
+		# side with no owner at all, and neutrals belong to the neutral player,
+		# which never casts any (issue #399).
+		for side in 2:
+			var owner := int(state.object(hero_id if side == 0 else opponent_id).owner)
+			if owner >= 1 and state.players.has(owner): options.players[side].global_effects = ELGlobalSpells.battle_effects(state, owner)
 		options.arena = FIRST_ARENAS[4] if ethereal_defender >= 0 else first_arena(state, hero_id, opponent_id, defender if defender >= 0 else opponent_id)
 		# A fight aboard a ship: the view shows the second game's ship arena
 		# when it is installed (the first game has none).

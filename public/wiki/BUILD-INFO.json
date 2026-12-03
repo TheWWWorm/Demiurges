@@ -18,8 +18,8 @@
   "translation_keys": 17,
   "files": {
     "data/en/index.json": {
-      "bytes": 416805,
-      "sha256": "d3f9388bc587c762bda538fefa28f71ba6952e14b73e85c558e8ceef43036afb"
+      "bytes": 416783,
+      "sha256": "e4e493a76949d1ac7f9ccc2821537012f9ca46cb5701b51e64d4d99882c5b797"
     },
     "data/en/pages/abilities.json": {
       "bytes": 2238,
@@ -1510,8 +1510,8 @@
       "sha256": "9a1398c626f0c12f7286a2ca23a158f90c720192464384d6cf22eb405a497ce1"
     },
     "data/en/pages/castle-spells.json": {
-      "bytes": 22664,
-      "sha256": "7956665adfcd45a39e3dae1e86c00e2688f8735f7e0b1902cae17476eda90784"
+      "bytes": 22642,
+      "sha256": "1ed1a12959a1904bbe34f2532eab23a9e808c33dfbb4152eb233299ce70046b0"
     },
     "data/en/pages/chaots.json": {
       "bytes": 5170,
@@ -1978,8 +1978,8 @@
       "sha256": "d18c0bf1a09af1788f0ca5427f86b6ecbb3cc60bc9a08d9da6d1b068de46ddaa"
     },
     "data/ru/index.json": {
-      "bytes": 735689,
-      "sha256": "c67e10fc3544ff914ece4163e0938306c6b834af1670efd2c32d9d4eb6e4cdfe"
+      "bytes": 735657,
+      "sha256": "887503d30358dee9b9a532452db70c042efdc2973b0b8807fa8430bc9c71301a"
     },
     "data/ru/pages/abilities.json": {
       "bytes": 3685,
@@ -3470,8 +3470,8 @@
       "sha256": "5ede7e50bdf1ec49f5e4f54992e2acf65408da4db7f8c8ff6df7def6362df8ba"
     },
     "data/ru/pages/castle-spells.json": {
-      "bytes": 37505,
-      "sha256": "f2e994e260391e5fd85a1b8556652f6d225c3e3102b1a6ded0c95e030171c355"
+      "bytes": 37473,
+      "sha256": "e903509609ff8ce93f4b98b6a21348aacf8c8fdf0cd47ec79b0fd15965b6b6f8"
     },
     "data/ru/pages/chaots.json": {
       "bytes": 8040,
@@ -6886,5 +6886,5 @@
       "sha256": "14c1581525cfbcc1e4438ed1f725dc5396f6a4f7017967283b15f96cf119b659"
     }
   },
-  "bytes": 15374090
+  "bytes": 15373982
 }
