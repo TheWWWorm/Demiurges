@@ -66,6 +66,8 @@ var dial: Dictionary = {}
 var income_labels: Array[Label] = []
 var stock_labels: Array[Label] = []
 var day_label: Label
+## A star after the resource cells while a week has an astronomical event.
+var event_icon: EventIcon
 var tooltip: PanelContainer
 var tooltip_title: Label
 var tooltip_picture: TextureRect
@@ -333,6 +335,10 @@ func _layout() -> void:
 	# DayText control: Left 646 + 224, Top 585 + 168, 150 x 15.
 	day_label.size = Vector2(150, 15)
 	day_label.position = Vector2(870 + right_shift, 753)
+	# The first free bar tile after the resources; beside the date when the
+	# bar has none (narrow windows).
+	var bar_end: float = _cell_rects.back().end.x if not _cell_rects.is_empty() else 0.0
+	event_icon.position = Vector2(bar_end + 6, 743) if bar_end + 30 <= panel_x else Vector2(870 + right_shift, 751)
 	_place_precombat()
 	remake_strip.position = Vector2(8, 8)
 	remake_strip.size.x = 0
@@ -648,6 +654,27 @@ func _build_bar() -> void:
 	day_label.tooltip_text = profile.text("CtrlTtDayText")
 	day_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	canvas.add_child(day_label)
+	event_icon = EventIcon.new()
+	event_icon.size = Vector2(22, 22)
+	event_icon.visible = false
+	canvas.add_child(event_icon)
+
+## A gold star, as the battle and global spell histories mark these events.
+class EventIcon extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_PASS
+	func _draw() -> void:
+		var points := PackedVector2Array()
+		var centre := size / 2.0
+		for i in 10:
+			var r := (size.y * 0.47) if i % 2 == 0 else size.y * 0.21
+			var angle := -PI / 2 + i * PI / 5
+			points.append(centre + Vector2(cos(angle), sin(angle)) * r)
+		draw_colored_polygon(points, Color("e2c46a"))
+		points.append(points[0])
+		draw_polyline(points, Color(0, 0, 0, 0.9), 1.2, true)
+	func _make_custom_tooltip(for_text: String) -> Object:
+		return ELHeroScreenView.wrapped_tooltip(for_text)
 
 ## The date counter; its tooltip may carry a week's event, so lines wrap.
 class DayLabel extends Label:
@@ -1107,6 +1134,8 @@ func refresh(selected_hero: int, budget: Dictionary, can_act: bool) -> void:
 	# it can be read again after its announcement has been dismissed.
 	var week_event := ELAstronomicalEvents.current_text(state)
 	day_label.tooltip_text = profile.text("CtrlTtDayText") + ("" if week_event.is_empty() else "\n\n" + week_event)
+	event_icon.visible = not week_event.is_empty() and not str(state.astronomy.get("code", "")).is_empty()
+	event_icon.tooltip_text = week_event
 	var digits := ""
 	for label: Label in income_labels + stock_labels: digits += label.text + "/"
 	if digits != _digit_signature:
