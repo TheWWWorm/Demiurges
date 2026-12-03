@@ -2,9 +2,9 @@ class_name ELBuildingMessageView
 extends PanelContainer
 ## First-game map messages in the original MessageBox (build_first): building
 ## messages show their text alone, resource rewards an icon at each "@n"
-## marker and a Master's lesson the skill icon under the text; no title and no
-## building picture. Without the original art, `build` shows the same
-## message in a plain panel.
+## marker, a Master's lesson the skill icon under the text and a lair its
+## creature's portrait above it; no title and no building picture. Without
+## the original art, `build` shows the same message in a plain panel.
 ## Second game: the building's message text alone in the original MessageBox
 ## (the message action shows only its text).
 signal closed
@@ -40,7 +40,8 @@ func build_first(state: ELAdventureSession, hud: ELAdventureHud, message: Dictio
 	accept = first_box.buttons.MBOK
 
 ## Picture, resource rows and inline icon of a first-game notice: "picture" is
-## ["artifact", name], ["global_spell", code] or ["object", id]; "rows" lists
+## ["artifact", name], ["global_spell", code], ["object", id] or
+## ["monster", id] (a creature's portrait); "rows" lists
 ## [resource, amount]; "inline" names the resource drawn for "@1".
 static func first_extras(state: ELAdventureSession, hud: ELAdventureHud, message: Dictionary) -> Dictionary:
 	var profile := state.map.profile
@@ -58,6 +59,12 @@ static func first_extras(state: ELAdventureSession, hud: ELAdventureHud, message
 			"object":
 				var icon := object_icon(state, hud, state.object(int(picture[1])))
 				if icon >= 0: extras.picture = hud.building_icon(icon)
+			"monster":
+				# A lair's creature: the portrait its Monsters row names
+				# (Icon), as on a wandering creature's map tooltip.
+				var creature := state.object(int(picture[1]))
+				var row := ELFirstMonsters.definition(profile, str(creature.get("name", "")), int(creature.get("monster_difficulty", 0)))
+				if row.has("Icon"): extras.picture = profile.portrait(int(row.Icon))
 	if message.has("rows"): extras.rows = message.rows
 	if message.has("inline"): extras.inline = message.inline
 	# Resource rewards: one icon per "@n" marker, in the order drawn.

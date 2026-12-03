@@ -249,7 +249,8 @@ static func visit_notice(profile: ELProfile, hero: Dictionary, item: Dictionary,
 
 ## Lair visit, resolved in the movement pass once the hero stands beside it:
 ## the held creature is queued for the combat phase and the order ends. A won
-## battle empties the lair until the next weekly restock.
+## battle empties the lair until the next weekly restock. The message shows
+## the held creature's portrait above its text, as the original does.
 static func precombat(director: ELAdventureDirector, hero: Dictionary, item: Dictionary) -> Dictionary:
 	var state := director.state
 	if not visit_problem(state, hero, item).is_empty() or not ELStrategy.adjacent(director, hero, item) or director.strategy.get("phase") != "movement": return {}
@@ -263,7 +264,7 @@ static func precombat(director: ELAdventureDirector, hero: Dictionary, item: Dic
 	state.event.emit({"kind": "building_used", "id": item.uid, "hero": hero.uid, "player": hero.owner, "message": key})
 	if int(hero.owner) == state.current_player:
 		director.notice = message.text
-		director.presentation.emit({"kind": "building_message", "hero": hero.uid, "building": item.uid, "title": title(state.map.profile, item), "text": message.text, "resources": [], "skill": "", "key": key, "monster": monster.uid})
+		director.presentation.emit({"kind": "building_message", "hero": hero.uid, "building": item.uid, "title": title(state.map.profile, item), "text": message.text, "resources": [], "skill": "", "key": key, "monster": monster.uid, "picture": ["monster", int(monster.uid)]})
 	return message
 
 ## Weekly restock: a uniform draw over every neutral creature whose template
