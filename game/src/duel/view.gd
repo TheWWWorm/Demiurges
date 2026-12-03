@@ -2747,8 +2747,11 @@ func shown_hero(side: int) -> Dictionary:
 func shown_creature(id: int) -> Dictionary:
 	return presentation.snapshot.creatures.get(id, {}) if _display_active() else duel.creatures.get(id, {})
 
+## The enchantments the shown board lists, in both games: a mark that each
+## blow leaves on the hero (a snake's venom) joins the strip as that blow
+## lands, not all of the combat's at once with the first one (#398).
 func _shown_enchantments(id: int) -> Array:
-	var worn: Array = duel.entity(id).get("enchantments", []) if profile.id != "el2" else (shown_hero(id) if id < 2 else shown_creature(id)).get("enchantments", [])
+	var worn: Array = (shown_hero(id) if id < 2 else shown_creature(id)).get("enchantments", [])
 	return _with_links(id, _listed(worn))
 
 ## The enchantments of `worn` that the enchantment strip shows: not those
@@ -2771,7 +2774,7 @@ func _with_links(id: int, worn: Array) -> Array:
 	var result := worn
 	var copied := false
 	for side in 2:
-		var hero: Dictionary = duel.heroes[side] if profile.id != "el2" else shown_hero(side)
+		var hero: Dictionary = shown_hero(side)
 		for e: Dictionary in hero.get("enchantments", []):
 			if not e.has("link") or int(e.link) != id: continue
 			if not copied:
