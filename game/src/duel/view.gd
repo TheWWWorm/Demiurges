@@ -6511,9 +6511,10 @@ func card_tooltip(card: String) -> String:
 	return ELCombatTooltip.spell_text(profile, card, duel.cost(card), duel.card_name(card))
 
 ## A graveyard card's tooltip: as in the hand (type, name, strength and
-## health, cost) with the printed cost, as the original shows it (#279).
+## health, cost), with the cost as it would be paid now, so a warding's
+## surcharge or a Lamia summoner's discount shows as in the hand (#279, #397).
 func _grave_tooltip(card: String) -> String:
-	return ELCombatTooltip.spell_text(profile, card, -1, duel.card_name(card))
+	return card_tooltip(card)
 
 ## The original tooltip for a battle control, or {} for its plain text: a
 ## hand card's type, name, strength and cost lines (EL2 layout as
@@ -6654,7 +6655,8 @@ func _creature_tip_text(id: int) -> String:
 	var card := str(creature.card)
 	# Both games show the printed card (the second game's variable X/X
 	# included): neither the live stats nor the creature's enchantments.
-	var printed := ELCombatTooltip.spell_text(profile, card, -1, duel.card_name(card))
+	# The cost line is the card's current cost, as in the hand (#397).
+	var printed := card_tooltip(card)
 	# A generated puzzle's advice names exact pieces and their wounds.
 	var piece := _puzzle_piece_reference(id)
 	if piece.is_empty(): return printed
