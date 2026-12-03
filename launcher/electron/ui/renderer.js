@@ -4,7 +4,7 @@ const text = window.i18n.text;
 const fields = ['renderer', 'upscaler', 'upscale_quality', 'path_tracing', 'frame_generation', 'ray_reconstruction'];
 let loaded = false, busy = true, playing = false, starting = false, dirty = false, saved = '', installed = null, compiled = {}, lastProbe = null;
 let hardware = null, hardwarePending = false, hardwareError = '', update = null, installing = false, checking = false, restartRequired = false;
-let installPercent = 0;
+let installPercent = 0, gpus = null, recheck = false;
 const choices = () => Object.fromEntries(fields.map(key => [key, $(key).type === 'checkbox' ? $(key).checked : Number($(key).value)]));
 function status(message, kind = '') { text('status', message); $('status-light').className = 'status-light ' + kind; }
 function graphicsState(message, kind = '', parameters = {}) { text('graphics-message', message, parameters); $('graphics-state').className = 'graphics-state ' + kind; }
@@ -13,6 +13,7 @@ function updateControls() {
   const missing = installed && !installed.installed;
   const vendor = hardware?.vendors?.[c.upscaler === 2 ? 'nvidia' : 'amd'];
   for (const id of fields) $(id).disabled = locked;
+  $('gpu').disabled = locked;
   $('upscaler').disabled = locked || c.renderer === 0 || !hardware;
   $('upscale_quality').disabled = locked || c.renderer === 0 || c.upscaler === 0;
   $('path_tracing').disabled = locked || c.renderer === 0 || !hardware?.path_tracing;
@@ -61,6 +62,21 @@ function showState(value) {
   text('versions', value.installed ? 'Game {game}  ·  Launcher {launcher}' : 'Launcher {launcher}  ·  Game not installed', value);
   text('game-version', value.installed ? value.game : 'Not installed'); $('launcher-version').textContent = value.launcher;
 }
+// Adapter identities come from the native host; the list is fixed while the launcher runs.
+function showGpus(value) {
+  if (!value) return;
+  const select = $('gpu');
+  if (!gpus) {
+    const add = (id, source, parameters) => {
+      const option = document.createElement('option'); option.value = id; option.id = 'gpu-option-' + select.options.length;
+      select.append(option); text(option.id, source, parameters);
+    };
+    add('auto', 'Automatic · {name}', { name: value.automatic || 'Graphics adapter' });
+    for (const adapter of value.adapters) add(adapter.id, '{name} · {kind}', { name: adapter.name, kind: adapter.discrete ? 'Discrete GPU' : adapter.integrated ? 'Integrated GPU' : 'Graphics adapter' });
+    $('gpu-field').hidden = value.adapters.length < 2;
+  }
+  gpus = value; select.value = value.selected;
+}
 function showProbe(result) {
   lastProbe = result;
   $('capabilities').hidden = false;
@@ -69,10 +85,10 @@ function showProbe(result) {
   text('capability-detail', result.supported ? 'Your selected configuration passed. Performance depends on your graphics settings and scene.' : (result.problems || []).join('\n'));
   status(result.supported ? 'Graphics test passed. Ready to play.' : 'Some selected features are unavailable. See the graphics check.', result.supported ? 'success' : 'error');
 }
-async function operation(action, message, done) {
+async function operation(action, message, done, payload = choices()) {
   if (busy) return;
   busy = true; $('cancel').disabled = false; status(message, 'busy'); updateControls();
-  try { const result = await window.launcher.run(action, choices()); await done?.(result); }
+  try { const result = await window.launcher.run(action, payload); await done?.(result); }
   catch (error) { status(error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error'); }
   finally { busy = false; playing = false; starting = false; updateControls(); if (!hardware) detectHardware(); }
 }
@@ -102,15 +118,19 @@ async function detectHardware() {
   hardwarePending = true;
   hardwareError = '';
   graphicsState('Checking graphics automatically…', 'checking');
+  recheck = false;
   try {
     const result = await window.launcher.run('capabilities');
     if (result) applyHardware(result);
   }
   catch (error) {
     if (!/cancelled|canceled/i.test(error.message)) { hardwareError = error.message; graphicsState('Graphics check failed. Recheck or use Compatibility mode.', 'failed'); }
-    else graphicsState('Graphics check will resume after playing.');
+    else if (!recheck) graphicsState('Graphics check will resume after playing.');
   }
-  finally { hardwarePending = false; updateControls(); }
+  finally {
+    hardwarePending = false; updateControls();
+    if (recheck && !busy) { recheck = false; if (!hardware) detectHardware(); }
+  }
 }
 function changed() {
   const c = choices();
@@ -123,6 +143,12 @@ function changed() {
   status(dirty ? 'Changes apply on your next launch.' : 'Ready to play.'); updateControls();
 }
 for (const key of fields) $(key).addEventListener('change', changed);
+// Switching cancels a running automatic check; it restarts for the new card.
+$('gpu').addEventListener('change', () => { recheck = true; operation('gpu', 'Switching graphics card…', result => {
+  showGpus(result.gpus); hardware = null; lastProbe = null; hardwareError = ''; $('capabilities').hidden = true;
+  if (result.capabilities) applyHardware(result.capabilities);
+  status('Ready to play.');
+}, $('gpu').value).finally(() => { if (gpus) $('gpu').value = gpus.selected; }); });
 function tab(name) {
   $('graphics-actions').hidden = name !== 'graphics' || !installed?.installed;
   for (const id of ['graphics', 'updates']) {
@@ -204,7 +230,7 @@ async function initialize() {
   try {
     await window.i18n.initialize();
     const initial = await window.launcher.run('initialize');
-    showState(initial.state);
+    showState(initial.state); showGpus(initial.gpus);
     if (!installed.installed) {
       graphicsState('Graphics will be checked after installation.');
       status('Ready to install Demiurges.');

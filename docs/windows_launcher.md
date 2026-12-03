@@ -47,12 +47,20 @@ GPU that is ready. **Recheck graphics** is optional. Play stays available during
 the first check; if it interrupts detection, completed SDK checks are saved and
 the rest resume after the game exits.
 
-On hybrid laptops, Vulkan physical-device enumeration prefers a discrete GPU
-over an integrated GPU, independently of display connection and vendor order.
-The same explicit `--gpu-index` is passed to the probe and normal Forward+ launch;
-the probe verifies the adapter it actually rendered with. With multiple discrete
-GPUs, the first discrete Vulkan adapter is selected. OpenGL recovery uses the
-Windows/driver choice because that renderer does not support this GPU-index flag.
+On systems with more than one GPU, **Graphics card** offers Automatic (the
+discrete GPU, independently of display connection and vendor order) or any
+listed adapter. The choice is saved in `launcher-gpu.json` and takes effect
+immediately; each adapter keeps its own saved capability result, so switching
+back does not repeat a check. The game process can number Vulkan adapters
+differently from the launcher (vendor SDK interposers reorder them on some
+hybrid laptops), so the launcher never trusts its own index: each probe reports
+the adapter that actually rendered, the launcher tries the remaining indices
+until it matches, and the verified `--gpu-index` is remembered for probes and
+normal Forward+ launches. OpenGL recovery uses the Windows/driver choice because
+that renderer does not support this GPU-index flag.
+
+Graphics probes run on a private, invisible Windows desktop, so no test window
+or taskbar entry appears while capabilities are checked.
 
 The Vulkan test runs the shipped game in a separate process with a 60-second
 timeout. It draws and reads back a lit, shadowed scene without original game
@@ -97,7 +105,7 @@ The first command builds the Electron application, native helper, bootstrap and
 release tool, then checks the interface at four window sizes in both languages,
 language selection, graphics dependencies and cancellation. It also checks
 startup/hourly polling, update progress locking, AMD/Intel option filtering,
-hybrid GPU selection, update signatures, package checksums, bounded downloads, unsafe archive paths,
+hybrid GPU selection and index mapping, update signatures, package checksums, bounded downloads, unsafe archive paths,
 interrupted updates, cancellation, activation, rollback and process argument
 quoting. The second runs the actual game protocol with isolated user data;
 omit `--render` on machines without a graphics device. Use `--exported` when
@@ -193,7 +201,8 @@ package directory; its signature, versions and hashes are still verified.
 `-PrepareOnly` validates local artifacts without uploading; `-StageOnly` uploads
 and verifies the draft without publishing. Existing published assets are not
 replaced unless `-ReplacePublished` is explicitly supplied. That option also
-removes the obsolete standalone launcher ZIP. The signing key defaults to the
+removes launcher ZIPs the new feed no longer names (the obsolete standalone ZIP,
+or the previous launcher version when a release is republished with a newer launcher). The signing key defaults to the
 local path above, or can be provided with `-SigningKey`. Keep using this command for future releases so the
 launcher feed cannot be omitted from an otherwise complete game release.
 

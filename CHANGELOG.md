@@ -4,6 +4,9 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 ## 0.36.0
 
+- Windows launcher 1.0.5: fix the graphics check on hybrid laptops where the game numbers GPUs differently from the launcher (for example AMD Radeon 780M + NVIDIA RTX 4090 Laptop): the launcher now verifies which adapter each probe actually used and remembers the game's index, instead of failing with "used a different adapter".
+- Add a Graphics card choice to the launcher on systems with several GPUs: Automatic (discrete preferred) or any listed adapter, with a separately saved capability check per adapter.
+- Run launcher graphics probes on an invisible desktop so no test windows pop up during automatic checks.
 - Use one Windows launcher ZIP for fresh installations and automatic updates, with a recommended download link at the top of each release. The full Windows package remains available for offline installation.
 - Add a standalone Windows launcher download with an Install Demiurges button, verified first-time game downloads, progress, retry, and automatic graphics setup after installation.
 - Include signed game/launcher update packages in the release publishing command, verify all uploaded checksums before publication, and keep the latest-release feed usable for future updates.

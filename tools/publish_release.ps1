@@ -118,10 +118,13 @@ try {
             if ($LASTEXITCODE -ne 0) { throw 'Release feed upload failed.' }
         }
     }
-    $obsolete = "Demiurges-Launcher-$launcherVersion-standalone-windows-x86_64.zip"
-    if (($release.isDraft -or $ReplacePublished) -and ($release.assets | Where-Object name -eq $obsolete)) {
-        & gh release delete-asset $tag $obsolete --repo $repository --yes
-        if ($LASTEXITCODE -ne 0) { throw 'Removing the duplicate launcher download failed.' }
+    # Only after the new feed is live: remove launcher downloads it no longer
+    # names (the old standalone ZIP, or a launcher version this release replaced).
+    if ($release.isDraft -or $ReplacePublished) {
+        foreach ($asset in @($release.assets | Where-Object { $_.name -like 'Demiurges-Launcher-*-windows-x86_64.zip' -and $names -notcontains $_.name })) {
+            & gh release delete-asset $tag $asset.name --repo $repository --yes
+            if ($LASTEXITCODE -ne 0) { throw "Removing the superseded launcher download failed: $($asset.name)" }
+        }
     }
     $json = & gh release view $tag --repo $repository --json isDraft,assets
     if ($LASTEXITCODE -ne 0) { throw 'Reading uploaded assets failed.' }

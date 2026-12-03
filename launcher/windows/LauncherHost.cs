@@ -8,8 +8,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-[assembly: AssemblyVersion("1.0.4.0")]
-[assembly: AssemblyFileVersion("1.0.4.0")]
+[assembly: AssemblyVersion("1.0.5.0")]
+[assembly: AssemblyFileVersion("1.0.5.0")]
 [assembly: AssemblyTitle("Demiurges Launcher Host")]
 
 namespace Demiurges.Launcher
@@ -55,14 +55,28 @@ namespace Demiurges.Launcher
         {
             Send("progress", "Testing your selected graphics configuration…");
             var prepared = await game.Request("validate", settings, token);
-            var result = await game.Request("probe", settings, token, game.LaunchArguments(prepared));
-            if (game.Adapter != null && Data.Text(result, "method") == "forward_plus" && Data.Text(result, "adapter") != game.Adapter.Name)
-                throw new InvalidOperationException("The graphics test used a different adapter than requested. Check the Windows graphics preference for Demiurges.");
-            return result;
+            var target = game.Adapter;
+            if (target == null) return await game.Request("probe", settings, token, game.LaunchArguments(prepared, null));
+            // The game may number Vulkan adapters differently from this process,
+            // so verify which adapter each index really selects and remember it.
+            var engine = game.EngineIndices();
+            Exception failure = null;
+            foreach (int index in GraphicsAdapter.Candidates(target, game.Adapters, engine))
+            {
+                Dictionary<string, object> result;
+                try { result = await game.Request("probe", settings, token, game.LaunchArguments(prepared, index)); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception error) { failure = failure ?? error; continue; }
+                if (Data.Text(result, "method") != "forward_plus") return result;
+                string reported = Data.Text(result, "adapter");
+                if (GraphicsAdapter.Learn(engine, game.Adapters, index, reported)) game.SaveEngineIndices(engine);
+                if (reported == target.Name) { result["gpu_index"] = index; return result; }
+            }
+            throw failure ?? new InvalidOperationException("The game could not render with " + target.Name + ". Choose another graphics adapter or use Compatibility mode.");
         }
         private static string HardwareKey(GameClient game)
         {
-            var parts = new List<string> { "capabilities-v4", Environment.OSVersion.ToString(), game.Adapter == null ? "automatic" : game.Adapter.Key };
+            var parts = new List<string> { "capabilities-v5", Environment.OSVersion.ToString(), game.Adapter == null ? "automatic" : game.Adapter.Key };
             string signature = game.Startup.Metadata == null ? "" : Data.Text(game.Startup.Metadata, "graphics_signature");
             parts.Add(signature != "" ? signature : game.Installation.Game + ":" + new FileInfo(game.Installation.Game).LastWriteTimeUtc.Ticks + ":" + new FileInfo(Path.Combine(game.Installation.Folder("game"), "Demiurges.pck")).LastWriteTimeUtc.Ticks);
             parts.AddRange(game.Adapters.Select(adapter => adapter.Key));
@@ -72,10 +86,23 @@ namespace Demiurges.Launcher
         private static Dictionary<string, object> CachedCapabilities(string key)
         {
             try {
-                var existing = Data.Parse(File.ReadAllText(Path.Combine(GameClient.UserData, "launcher-capabilities.json")));
-                if (Data.Text(existing, "key") == key) return existing;
+                var file = Data.Parse(File.ReadAllText(Path.Combine(GameClient.UserData, "launcher-capabilities.json")));
+                if (Data.Text(file, "key") == key) return file;
+                if (file.ContainsKey("entries")) return ((object[])file["entries"]).Select(Data.Object).FirstOrDefault(entry => Data.Text(entry, "key") == key);
             } catch (IOException) { } catch (ArgumentException) { } catch (InvalidOperationException) { }
             return null;
+        }
+        // One entry per graphics environment, so switching adapters and back
+        // does not repeat a completed check.
+        private static void SaveCapabilities(string cache, object entry)
+        {
+            var value = Data.Object(Data.Parse(Data.Json(entry)));
+            var entries = new List<object> { value };
+            try {
+                var file = Data.Parse(File.ReadAllText(cache));
+                if (file.ContainsKey("entries")) entries.AddRange(((object[])file["entries"]).Select(Data.Object).Where(old => Data.Text(old, "key") != Data.Text(value, "key")).Take(7));
+            } catch (IOException) { } catch (ArgumentException) { } catch (InvalidOperationException) { } catch (InvalidCastException) { }
+            Data.AtomicWrite(cache, Data.Json(new { entries = entries }));
         }
         private static Dictionary<string, object> CompleteCapabilities(Dictionary<string, object> entry)
         {
@@ -110,7 +137,7 @@ namespace Demiurges.Launcher
                     if (first == null) first = result;
                     if (vendor != 0) { var features = Data.Object(result["features"]); features["probe_ok"] = true; vendors[name] = features; }
                     token.ThrowIfCancellationRequested();
-                    Data.AtomicWrite(cache, Data.Json(new { key = key, complete = false, first = first, vendors = vendors }));
+                    SaveCapabilities(cache, new { key = key, complete = false, first = first, vendors = vendors });
                 } catch (OperationCanceledException) { throw; }
                 catch (Exception error) {
                     if (vendor == 0) throw;
@@ -119,11 +146,11 @@ namespace Demiurges.Launcher
                         frame_generation_reason = error.Message, upscaling_reason = error.Message };
                 }
             }
-            var capabilities = new { adapter = Data.Text(first, "adapter"), api = Data.Text(first, "api"), gpu_index = game.Adapter == null ? -1 : game.Adapter.Index, cached = false,
+            var capabilities = new { adapter = Data.Text(first, "adapter"), api = Data.Text(first, "api"), gpu_index = first.ContainsKey("gpu_index") ? Data.Number(first, "gpu_index") : -1, gpu = game.Adapter == null ? "" : game.Adapter.Id, cached = false,
                 discrete = game.Adapter != null && game.Adapter.Type == 2,
                 forward = Data.Flag(first, "drawn") && Data.Text(first, "method") == "forward_plus", path_tracing = Data.Flag(first, "path_tracing"), vendors = vendors };
             token.ThrowIfCancellationRequested();
-            if (cacheable) Data.AtomicWrite(cache, Data.Json(new { key = key, complete = true, capabilities = capabilities }));
+            if (cacheable) SaveCapabilities(cache, new { key = key, complete = true, capabilities = capabilities });
             return capabilities;
         }
         private static async Task<object> Run(Installation installation, Dictionary<string, object> input, CancellationToken token)
@@ -132,14 +159,19 @@ namespace Demiurges.Launcher
             string action = Data.Text(input, "action");
             if (action == "initialize")
             {
-                if (!installation.HasGame) return new { state = State(installation), preferences = (object)null, capabilities = (object)null };
+                if (!installation.HasGame) return new { state = State(installation), preferences = (object)null, capabilities = (object)null, gpus = game.GpuChoices() };
                 try {
                     var response = game.Prepare(await game.Request("read", null, token));
-                    return new { state = State(installation), preferences = response, capabilities = CompleteCapabilities(CachedCapabilities(HardwareKey(game))) };
+                    return new { state = State(installation), preferences = response, capabilities = CompleteCapabilities(CachedCapabilities(HardwareKey(game))), gpus = game.GpuChoices() };
                 } catch (OperationCanceledException) { throw; }
-                catch (Exception error) { return new { state = State(installation), preferences = (object)null, error = error.Message }; }
+                catch (Exception error) { return new { state = State(installation), preferences = (object)null, error = error.Message, gpus = game.GpuChoices() }; }
             }
             if (action == "state") return State(installation);
+            if (action == "gpu")
+            {
+                game.SelectGpu(Data.Text(input, "gpu"));
+                return new { gpus = game.GpuChoices(), capabilities = installation.HasGame ? CompleteCapabilities(CachedCapabilities(HardwareKey(game))) : null };
+            }
             if (!installation.HasGame && action != "check" && action != "install")
                 throw new InvalidOperationException("Install Demiurges before changing graphics settings or playing.");
             if (action == "read")
@@ -174,7 +206,7 @@ namespace Demiurges.Launcher
                 var response = input.ContainsKey("prepared") ? Data.Object(input["prepared"]) : new Dictionary<string, object>();
                 bool fast = response.Count > 0 && game.CanReuse(response, settings);
                 if (!fast) response = game.Prepare(await game.Request("write", settings, token));
-                arguments = game.LaunchArguments(response);
+                arguments = game.LaunchArguments(response, game.LaunchIndex());
                 Send("prepared", response);
                 Send("launch-route", fast ? "cached" : Data.Text(response, "settings_route") == "native" ? "native-settings" : "settings-write");
             }

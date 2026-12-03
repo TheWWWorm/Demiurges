@@ -36,7 +36,7 @@ async function main() {
       const {app,BrowserWindow,ipcMain}=require('electron');
       app.disableHardwareAcceleration();
       let config={renderer:1,upscaler:0,upscale_quality:1,path_tracing:false,frame_generation:false,ray_reconstruction:false};
-      let pending, language='en', updater, installAttempts=0;
+      let pending, language='en', updater, installAttempts=0, gpuChoice='auto';
       global.fixtureCalls=[];
       const fresh=!!process.env.LAUNCHER_TEST_FRESH;
       const state={game:fresh?null:'0.35.0',launcher:'1.0.0',installed:!fresh,canRollback:!fresh,running:false};
@@ -46,7 +46,8 @@ async function main() {
         ipcMain.handle('launcher:run',async(e,action,settings)=>{
           global.fixtureCalls.push(action);
           if(action==='state')return state;
-          if(action==='initialize')return {state,preferences:state.installed?{settings:config,compiled:{nvidia:true,amd:true},recovery:false}:null,capabilities:null};
+          if(action==='initialize')return {state,preferences:state.installed?{settings:config,compiled:{nvidia:true,amd:true},recovery:false}:null,capabilities:null,gpus:{selected:gpuChoice,automatic:'NVIDIA GeForce RTX 4090 Laptop GPU',adapters:[{id:'1002:15bf:AMD Radeon 780M Graphics',name:'AMD Radeon 780M Graphics',discrete:false,integrated:true},{id:'10de:2717:NVIDIA GeForce RTX 4090 Laptop GPU',name:'NVIDIA GeForce RTX 4090 Laptop GPU',discrete:true,integrated:false}]}};
+          if(action==='gpu'){gpuChoice=settings;return {gpus:{selected:gpuChoice,automatic:'NVIDIA GeForce RTX 4090 Laptop GPU',adapters:[{id:'1002:15bf:AMD Radeon 780M Graphics',name:'AMD Radeon 780M Graphics',discrete:false,integrated:true},{id:'10de:2717:NVIDIA GeForce RTX 4090 Laptop GPU',name:'NVIDIA GeForce RTX 4090 Laptop GPU',discrete:true,integrated:false}]},capabilities:null};}
           if(action==='read')return {settings:config,compiled:{nvidia:true,amd:true},recovery:false};
           if(action==='save'){config=settings;return {settings:config};}
           if(action==='probe')return new Promise((resolve,reject)=>{pending=()=>reject(Error('Operation cancelled.'));setTimeout(()=>{pending=null;resolve({supported:true,drawn:true,adapter:'NVIDIA GeForce RTX 3090 Ti',driver:'vulkan',api:'1.4',problems:[]});},500);});
@@ -132,6 +133,23 @@ async function main() {
       await page.locator('#language-en').click();
     }
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1120,800));
+    if (uiOnly) {
+      check(await page.locator('#gpu-field').isVisible() && await page.locator('#gpu option').count() === 3, 'Hybrid systems offer automatic choice and both GPUs');
+      check((await page.locator('#gpu').inputValue()) === 'auto' && (await page.locator('#gpu option').first().textContent()).includes('RTX 4090'), 'Automatic choice names the preferred discrete GPU');
+      await page.waitForFunction(() => !document.getElementById('gpu').disabled);
+      const before = await app.evaluate(() => global.fixtureCalls.filter(action => action === 'capabilities').length);
+      await page.locator('#gpu').selectOption('1002:15bf:AMD Radeon 780M Graphics');
+      await page.waitForFunction(() => !document.getElementById('gpu').disabled && document.getElementById('gpu').value.startsWith('1002:'));
+      await page.waitForFunction(() => !document.getElementById('upscaler').disabled);
+      check(await app.evaluate(() => global.fixtureCalls.includes('gpu')), 'Choosing a GPU is saved by the native host');
+      check(await app.evaluate(() => global.fixtureCalls.filter(action => action === 'capabilities').length) > before, 'Choosing a GPU rechecks graphics for that GPU');
+      await page.locator('#language-ru').click();
+      check((await page.locator('#gpu option').first().textContent()).startsWith('Автоматически') && (await page.locator('label[for=gpu]').textContent()) === 'Видеокарта', 'GPU choice is translated');
+      await page.screenshot({ scale: 'css', path: path.join(evidence, 'ui-gpu-ru.png') });
+      await page.locator('#language-en').click();
+      await page.locator('#gpu').selectOption('auto');
+      await page.waitForFunction(() => !document.getElementById('gpu').disabled && document.getElementById('gpu').value === 'auto');
+    }
     await page.locator('#renderer').selectOption('0');
     check(await page.locator('#path_tracing').isDisabled() && await page.locator('#upscaler').isDisabled(), 'Compatibility disables Vulkan-only features');
     await page.locator('#renderer').selectOption('1');
@@ -140,7 +158,13 @@ async function main() {
     await page.waitForFunction(() => !document.getElementById('upscaler').disabled, null, { timeout: 180000 });
     check((await page.locator('#graphics-message').textContent()).includes('Graphics ready'), 'New systems are checked automatically before any manual Recheck click');
     await page.locator('#upscaler').selectOption('2');
-    check(await page.locator('#frame_generation').isDisabled(), 'Unsupported NVIDIA frame generation cannot be enabled');
+    // The fixture GPU lacks DLSS Frame Generation; real GPUs follow their probe.
+    let dlssFrames = false;
+    if (!uiOnly) {
+      const file = JSON.parse(await fs.readFile(path.join(appData, 'Godot/app_userdata/Etherlords Duel/launcher-capabilities.json')));
+      dlssFrames = !!(file.entries || [file]).find(entry => entry.complete)?.capabilities?.vendors?.nvidia?.frame_generation;
+    }
+    check((await page.locator('#frame_generation').isDisabled()) === !dlssFrames, 'NVIDIA frame generation follows the probed hardware support');
     await page.locator('#upscale_quality').selectOption('2');
     await page.locator('#path_tracing').check();
     check(await page.locator('#ray_reconstruction').isEnabled(), 'DLSS plus path tracing permits ray reconstruction');
@@ -197,7 +221,8 @@ async function main() {
         check(path.resolve(processInfo.ExecutablePath).toLowerCase().startsWith(installRoot.toLowerCase() + path.sep), 'Launched child belongs to tested installation');
         check(processInfo.CommandLine.includes('--launcher-start') && processInfo.CommandLine.includes(id === 'safe' ? 'gl_compatibility' : 'forward_plus'), 'Launch preserves explicit renderer');
         if (id !== 'safe') {
-          const cached = JSON.parse(await fs.readFile(path.join(appData, 'Godot/app_userdata/Etherlords Duel/launcher-capabilities.json')));
+          const cacheFile = JSON.parse(await fs.readFile(path.join(appData, 'Godot/app_userdata/Etherlords Duel/launcher-capabilities.json')));
+          const cached = cacheFile.entries ? cacheFile.entries.find(entry => entry.complete) : cacheFile;
           check(new RegExp('--gpu-index"?\\s+"?' + cached.capabilities.gpu_index + '(?:"|\\s|$)').test(processInfo.CommandLine), 'Play uses the same discrete GPU as the capability probe');
           check(JSON.stringify((await fs.readdir(logs)).sort()) === JSON.stringify(beforeLogs), 'Play creates no additional settings helper or graphics probe');
         }

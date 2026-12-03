@@ -20,7 +20,7 @@ const entry = path.join(__dirname, 'ui/index.html');
 const entryURL = pathToFileURL(entry).href;
 let window, active = null, capabilityJob = null, prepared = null, quitting = false, updates;
 const services = new Set();
-const validActions = new Set(['initialize', 'state', 'read', 'probe', 'save', 'play', 'safe', 'check', 'install', 'rollback', 'capabilities']);
+const validActions = new Set(['initialize', 'state', 'read', 'probe', 'save', 'play', 'safe', 'check', 'install', 'rollback', 'capabilities', 'gpu']);
 const keys = ['renderer', 'upscaler', 'upscale_quality', 'frame_generation', 'path_tracing', 'ray_reconstruction'];
 function settings(value) {
   if (!value || typeof value !== 'object' || keys.some(k => !(k in value)) || Object.keys(value).some(k => !keys.includes(k))) throw Error('Invalid graphics settings.');
@@ -98,8 +98,12 @@ async function run(action, choices) {
     try { return await capabilityJob.promise; } finally { capabilityJob = null; }
   }
   if (active) throw Error('Please wait for the current operation to finish.');
-  if (['play','safe','save','probe','install','rollback'].includes(action)) await stopCapabilities();
+  if (['play','safe','save','probe','install','rollback','gpu'].includes(action)) await stopCapabilities();
   const request = { action };
+  if (action === 'gpu') {
+    if (typeof choices !== 'string' || choices.length === 0 || choices.length > 512) throw Error('Invalid graphics adapter.');
+    request.gpu = choices;
+  }
   if (['probe', 'save', 'play'].includes(action)) request.settings = settings(choices);
   if (action === 'play' && prepared) request.prepared = prepared;
   return service(request).promise;

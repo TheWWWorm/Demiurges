@@ -13,17 +13,56 @@ namespace Demiurges.Launcher
         public int Index;
         public uint Type, Vendor, Device, Api, Driver;
         public string Name;
+        // Stable across processes. Vulkan enumeration order is not: the game's
+        // own process (with its vendor SDK interposers) can number adapters
+        // differently from this host, so never trust Index outside this process.
+        public string Id;
         public string Key { get { return Index + ":" + Vendor + ":" + Device + ":" + Type + ":" + Api + ":" + Driver + ":" + Name; } }
         public static GraphicsAdapter Prefer(IEnumerable<GraphicsAdapter> adapters)
         {
             // VkPhysicalDeviceType: discrete=2, integrated=1, virtual=3, CPU=4.
             return adapters.OrderBy(gpu => gpu.Type == 2 ? 0 : gpu.Type == 1 ? 1 : gpu.Type == 3 ? 2 : gpu.Type == 4 ? 4 : 3).ThenBy(gpu => gpu.Index).FirstOrDefault();
         }
-        public static string[] Arguments(IEnumerable<string> arguments, GraphicsAdapter gpu)
+        public static GraphicsAdapter Select(GraphicsAdapter[] adapters, string id)
+        {
+            return adapters.FirstOrDefault(gpu => gpu.Id == id) ?? Prefer(adapters);
+        }
+        public static void Identify(IList<GraphicsAdapter> adapters)
+        {
+            var seen = new Dictionary<string, int>();
+            foreach (var gpu in adapters)
+            {
+                string id = gpu.Vendor.ToString("x4") + ":" + gpu.Device.ToString("x4") + ":" + gpu.Name;
+                int count; seen.TryGetValue(id, out count); seen[id] = count + 1;
+                gpu.Id = count == 0 ? id : id + "#" + (count + 1);
+            }
+        }
+        public static string Signature(IEnumerable<GraphicsAdapter> adapters) { return string.Join("|", adapters.Select(gpu => gpu.Key)); }
+        // Engine indices to try for the target: a learned index, this host's
+        // index, then every other index. Each probe reports the adapter used.
+        public static int[] Candidates(GraphicsAdapter target, GraphicsAdapter[] adapters, IDictionary<string, int> engine)
+        {
+            var result = new List<int>();
+            int known;
+            if (engine.TryGetValue(target.Id, out known)) result.Add(known);
+            result.Add(target.Index);
+            result.AddRange(Enumerable.Range(0, adapters.Length));
+            return result.Distinct().ToArray();
+        }
+        // Records which adapter the game rendered with at an engine index.
+        public static bool Learn(IDictionary<string, int> engine, GraphicsAdapter[] adapters, int index, string reported)
+        {
+            var matches = adapters.Where(gpu => gpu.Name == reported).ToArray();
+            if (matches.Length != 1) return false; // Identical models cannot be told apart by name.
+            foreach (var stale in engine.Where(pair => pair.Value == index && pair.Key != matches[0].Id).Select(pair => pair.Key).ToList()) engine.Remove(stale);
+            engine[matches[0].Id] = index;
+            return true;
+        }
+        public static string[] Arguments(IEnumerable<string> arguments, int? index)
         {
             var result = arguments.ToList();
             // Godot's GPU index applies to Vulkan, not OpenGL recovery mode.
-            if (gpu != null && result.Contains("forward_plus")) result.AddRange(new[] { "--gpu-index", gpu.Index.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+            if (index != null && result.Contains("forward_plus")) result.AddRange(new[] { "--gpu-index", index.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) });
             return result.ToArray();
         }
         [StructLayout(LayoutKind.Sequential)]
@@ -74,6 +113,7 @@ namespace Demiurges.Launcher
                                 Device = unchecked((uint)Marshal.ReadInt32(properties, 12)), Type = unchecked((uint)Marshal.ReadInt32(properties, 16)),
                                 Name = Encoding.UTF8.GetString(name, 0, end < 0 ? name.Length : end) });
                         }
+                        Identify(result);
                         return result.ToArray();
                     }
                     finally { Marshal.FreeHGlobal(properties); Marshal.FreeHGlobal(devices); }

@@ -109,8 +109,25 @@ namespace Demiurges.Launcher
             Check(GraphicsAdapter.Prefer(new[] { discrete, integrated }) == discrete, "Intel integrated + AMD discrete must select the discrete GPU regardless of vendor/order.");
             Check(GraphicsAdapter.Prefer(new[] { software, integrated }) == integrated, "Integrated hardware must outrank software rendering.");
             Check(GraphicsAdapter.Prefer(new GraphicsAdapter[0]) == null, "Missing Vulkan devices must leave recovery available.");
-            Check(GraphicsAdapter.Arguments(new[] { "--rendering-method", "forward_plus" }, discrete).SequenceEqual(new[] { "--rendering-method", "forward_plus", "--gpu-index", "1" }), "The selected GPU index must be sent to the game and probe.");
-            Check(!GraphicsAdapter.Arguments(new[] { "--rendering-method", "gl_compatibility" }, discrete).Contains("--gpu-index"), "Vulkan-only selection must not break OpenGL recovery.");
+            Check(GraphicsAdapter.Arguments(new[] { "--rendering-method", "forward_plus" }, 1).SequenceEqual(new[] { "--rendering-method", "forward_plus", "--gpu-index", "1" }), "The selected GPU index must be sent to the game and probe.");
+            Check(!GraphicsAdapter.Arguments(new[] { "--rendering-method", "gl_compatibility" }, 1).Contains("--gpu-index"), "Vulkan-only selection must not break OpenGL recovery.");
+            Check(!GraphicsAdapter.Arguments(new[] { "--rendering-method", "forward_plus" }, null).Contains("--gpu-index"), "An unverified automatic choice must let the engine pick.");
+            // Hybrid laptop seen in the field: this host enumerates AMD then NVIDIA,
+            // while the game process (with vendor SDK interposers) reverses them.
+            var amd = new GraphicsAdapter { Index = 0, Type = 1, Vendor = 0x1002, Device = 0x15bf, Name = "AMD Radeon 780M Graphics" };
+            var nvidia = new GraphicsAdapter { Index = 1, Type = 2, Vendor = 0x10de, Device = 0x2717, Name = "NVIDIA GeForce RTX 4090 Laptop GPU" };
+            var hybrid = new[] { amd, nvidia }; GraphicsAdapter.Identify(hybrid);
+            Check(amd.Id == "1002:15bf:AMD Radeon 780M Graphics" && nvidia.Id != amd.Id, "Adapters need identities that do not depend on enumeration order.");
+            Check(GraphicsAdapter.Select(hybrid, "auto") == nvidia && GraphicsAdapter.Select(hybrid, amd.Id) == amd && GraphicsAdapter.Select(hybrid, "gone") == nvidia, "Either GPU can be chosen; unknown choices fall back to automatic.");
+            var engine = new Dictionary<string, int>();
+            Check(GraphicsAdapter.Candidates(nvidia, hybrid, engine).SequenceEqual(new[] { 1, 0 }), "Without a verified index, try this host's index first and then every other index.");
+            Check(GraphicsAdapter.Learn(engine, hybrid, 1, amd.Name) && engine[amd.Id] == 1, "A probe that reports another adapter teaches the game's numbering.");
+            Check(GraphicsAdapter.Learn(engine, hybrid, 0, nvidia.Name) && engine[nvidia.Id] == 0, "The second probe finds the requested adapter.");
+            Check(GraphicsAdapter.Candidates(nvidia, hybrid, engine)[0] == 0 && GraphicsAdapter.Candidates(amd, hybrid, engine)[0] == 1, "Learned game indices are tried first.");
+            Check(GraphicsAdapter.Learn(engine, hybrid, 0, amd.Name) && engine[amd.Id] == 0 && !engine.ContainsKey(nvidia.Id), "A changed index replaces stale mappings.");
+            var twins = new[] { new GraphicsAdapter { Index = 0, Type = 2, Vendor = 0x10de, Device = 1, Name = "Twin" }, new GraphicsAdapter { Index = 1, Type = 2, Vendor = 0x10de, Device = 1, Name = "Twin" } };
+            GraphicsAdapter.Identify(twins);
+            Check(twins[0].Id != twins[1].Id && !GraphicsAdapter.Learn(engine, twins, 0, "Twin"), "Identical GPUs stay distinct and are not mislearned by name.");
             string[] arguments = { "", "space here", "quote\"here", @"C:\folder with spaces\", @"a\""b", "日本語" };
             using (var child = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location,
                 Data.Arguments(new[] { "--echo" }.Concat(arguments))) { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8 }))
