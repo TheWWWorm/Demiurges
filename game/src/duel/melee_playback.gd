@@ -58,7 +58,9 @@ const FALLBACK_SPEED := 2.0
 const WALK_CODE := 0x80140000
 const RUN_CODE := 0x80100000
 ## Kinds that start the battle's next stage; they wait until everyone is home.
-const AFTER_KINDS := ["phase", "turn_cleanup", "turn_pos_rune", "turn_neg_rune", "turn_stasis", "combat_end"]
+## The melee's destroy flags (stung bees, doomed and envenomed figures) are
+## one: their deaths come once the figures are back in their slots (#396).
+const AFTER_KINDS := ["phase", "turn_cleanup", "turn_pos_rune", "turn_neg_rune", "turn_stasis", "combat_end", "melee_destroy_cue"]
 
 ## The duel view (ELDuel view script): models, homes and event handling.
 var view: Node

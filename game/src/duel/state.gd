@@ -4099,6 +4099,10 @@ func _resolve_attacks() -> void:
 		_check_winner()
 		if phase == Phase.FINISHED: break
 	if scripts != null and not poisoned.is_empty(): scripts.dispatch("CHook_OnVisualStartMeleeDestroyFlag", [])
+	# Both originals show the destroy flags only once the melee is over and
+	# every figure is home: a bee that stung the hero walks back to its slot
+	# before it dies (#396). The cue tells the combat playback where they start.
+	if not poisoned.is_empty(): _emit({"kind": "melee_destroy_cue"})
 	# Pending destroy flags settle in army order, independent of strike order.
 	for side in 2:
 		for creature: Dictionary in army(side):
