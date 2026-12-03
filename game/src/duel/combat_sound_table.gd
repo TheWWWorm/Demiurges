@@ -328,7 +328,8 @@ const COMBAT := {
 	# GBAT: the giant bat's hit on the enemy hero draws its owner a spell, shown
 	# with Target/Draw at that owner (the event's target is the drawing hero).
 	"el2": {"Lifetap": [["DrainLife", "line"]], "Venom": [["NegEnchantment", "at"]],
-		"Disenchant": [["Disenchant", "at"]], "BPTD": [["Disenchant", "at"]], "GBAT": [["Draw", "at"]]},
+		"Disenchant": [["Disenchant", "at"]], "Discard": [["Discard", "at"]],
+		"BPTD": [["Disenchant", "at"]], "GBAT": [["Draw", "at"]]},
 }
 ## Effects about a hero's own life, ether or cards.
 ## Creature auras: the effects each original aura callback starts on a

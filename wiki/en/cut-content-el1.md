@@ -4,7 +4,7 @@ category: story
 order: 90
 summary: Buildings, creatures, cards, missions and heroes left unused in the first game's files
 ---
-Etherlords shipped with more than it uses. Its archives keep the models, textures, tables and texts of features that were removed before release or never finished. Nothing on this page appears in a normal game. The pictures are rendered by Demiurges from the original files. A few models have no texture of their own; they are shown in plain white, or with the texture whose name matches theirs, as the captions say.
+Etherlords shipped with more than it uses. Its archives keep the models, textures, tables and texts of features that were removed before release or never finished. This page also distinguishes working content that the adventure maps never award from wholly disabled features. The pictures are rendered by Demiurges from the original files. A few models have no texture of their own; they are shown in plain white, or with the texture whose name matches theirs, as the captions say.
 
 The evidence for each item is that no table, map, campaign or text of the game refers to it, or that the program never reads it. Where only the names suggest what something was, the text says "probably". The names in quotes are the Russian edition's, translated; Etherlords II's English texts give some of them.
 
@@ -30,6 +30,18 @@ Models and textures of map sites that no map places:
 - Textures with no model or table: a **Spring of Mind** (next to the shipped springs of strength and dexterity), a **Teleport** with its effect frames, and a **Tunnel**.
 - Smaller leftovers: a second lake and an alternative dungeon model, terrain pieces no table names, nine arena props no battlefield uses, and a resource pile of Mandrake Root and Emerald that no map places.
 - The [Gnome Tinkerer](map-objects) says that the hero's artifacts were recharged, but recharges nothing; Demiurges keeps this as it is.
+
+## Unawarded adventure artifacts
+
+Three rods have complete table entries, models and working spell effects, but no shipped adventure map or campaign awards them:
+
+| Artifact | Existing effect |
+|---|---|
+| [Rod of Fire](card-brrd) (`RodOfFire`) | Destroys a target creature |
+| [Rod of Insanity](card-rdis) (`RodOfInsanity`) | Enchants a creature to damage its controller by 2 each turn |
+| [Rod of Reflection](card-lnrd) (`RodOfReflection`) | Redirects damage from its hero to the enemy hero for its duration |
+
+These are candidates for additional map rewards, not missing spell implementations. Placing them needs no new combat rule, but choosing their locations and availability would be new map design. The Rod of Defense is also absent as a map pickup, but already reaches play through upgraded [forts](forts), which lend it to their garrison; it is not an unused artifact.
 
 ## Unused creatures and figures
 

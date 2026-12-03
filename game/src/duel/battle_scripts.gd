@@ -26,6 +26,7 @@ const OPS := ["cast", "cast_fx", "add_card", "set_mana"]
 const DRAIN_LIMIT := 200
 const NO_COMBAT := "Can not use outside of combat."
 const NO_CREATURE := "Can not use outside of hook Hook_OnCreatureCast."
+const BossFixes := preload("boss_script_fixes.gd")
 
 ## Loaded states in registration order: {name, side, vm, hooks: {hook: closure}}.
 var states: Array[Dictionary] = []
@@ -185,6 +186,7 @@ func _open(name: String, side: int) -> Dictionary:
 		notes.append("Battle script %s failed to load: %s" % [name, vm.error])
 		vm.clear()
 		return {}
+	state.boss_corrected = BossFixes.apply(name, vm)
 	for hook: String in HOOKS:
 		if vm.globals.get(hook) is ELLuaVM.Closure: state.hooks[hook] = vm.globals[hook]
 	_guard_recipe(state)
@@ -480,6 +482,7 @@ func restore(raw: Dictionary) -> String:
 			return "Invalid saved battle script %s: %s" % [saved.name, decoder.error]
 		# Library constants come from the engine; JSON keeps only 15 digits.
 		if state.vm.globals.get("PI") is float and absf(float(state.vm.globals.PI) - PI) < 0.000001: state.vm.globals.PI = PI
+		if state.get("boss_corrected", false): BossFixes.restore(saved.name, state.vm)
 		_guard_recipe(state)
 		loaded.append(state)
 	close()

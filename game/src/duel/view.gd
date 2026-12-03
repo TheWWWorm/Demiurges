@@ -405,6 +405,11 @@ func _ready() -> void:
 	var sharpen: CanvasLayer = SharpenLayer.new()
 	sharpen.settings = settings
 	add_child(sharpen)
+	var day_night := ELDayNight.new()
+	day_night.name = "DayNight"
+	day_night.settings = settings
+	day_night.scene_context = _day_night_context
+	add_child(day_night)
 	_update_fps_counter()
 	path_tracing = ELPathTracing.new()
 	path_tracing.settings = settings
@@ -492,7 +497,7 @@ func _offer_crash_report() -> void:
 ## The player's options in a report: the remake settings that change drawing.
 func _options_summary() -> String:
 	var parts := PackedStringArray()
-	for key: String in ["renderer", "path_tracing", "antialiasing", "upscaler", "fsr_version", "upscale_quality", "frame_generation", "ray_reconstruction", "sharpening", "terrain_detail", "enhanced_water", "contact_shading", "bloom", "soft_particles", "spell_light", "shadows", "soft_shadows", "weather", "auto_camera", "helper_overlay"]:
+	for key: String in ["renderer", "path_tracing", "antialiasing", "upscaler", "fsr_version", "upscale_quality", "frame_generation", "ray_reconstruction", "sharpening", "terrain_detail", "enhanced_water", "day_night_cycle", "day_night_preview", "contact_shading", "bloom", "soft_particles", "spell_light", "shadows", "soft_shadows", "weather", "auto_camera", "helper_overlay"]:
 		if settings.values.has(key): parts.append("%s=%s" % [key, settings.values[key]])
 	return " ".join(parts)
 
@@ -5685,6 +5690,7 @@ func _play_ability(items: Array, source: int, side: int, target: int, hero_effec
 	for item: Array in items:
 		if item.size() < 2: continue
 		var effect := String(item[0])
+		var at: ELModel = models.get(side) if hero_effects and EffectTable.HERO_EFFECTS.has(effect) else models.get(target, user)
 		if hero_gainmana_source and effect == "GainMana" and models.has(side):
 			# EL2 ORSH@ and OUS1@ bind their own
 			# Target/GainMana to the receiving hero. This magic effect
@@ -5692,10 +5698,11 @@ func _play_ability(items: Array, source: int, side: int, target: int, hero_effec
 			_sfx(effect, models[side])
 		elif frbl_victim_sound and effect == "FireballExpl" and is_instance_valid(aim):
 			_sfx(effect, aim)
+		elif effect == "Discard" and is_instance_valid(at):
+			_sfx(effect, at)
 		else:
 			_sfx(effect)
 		if not is_instance_valid(effects): continue
-		var at: ELModel = models.get(side) if hero_effects and EffectTable.HERO_EFFECTS.has(effect) else models.get(target, user)
 		match String(item[1]):
 			"line": if aim != null: _fx(effect, {"Start": [user], "Finish": [aim]})
 			"to_user": if aim != null: _fx(effect, {"Start": [aim], "Finish": [user]})
@@ -7990,6 +7997,20 @@ func _graphics_page(page: VBoxContainer) -> void:
 		settings.values.weather = enabled
 		if campaign_view != null: campaign_view.apply_settings())
 	_settings_row(scene, "Map weather", "Rain, snow and other weather particles on adventure maps.", weather)
+	var day_night := CheckButton.new()
+	day_night.name = "DayNightCycle"
+	day_night.button_pressed = bool(settings.values.get("day_night_cycle", true))
+	_settings_row(scene, "Day/night cycle", "A three-minute visual cycle on outdoor maps and battlefields. Dungeons, enclosed halls and the Ether plane keep their own lighting. Game turns and days stay the same.", day_night)
+	var time_preview := OptionButton.new()
+	time_preview.name = "DayNightPreview"
+	for caption: String in ["Live cycle (3 minutes)", "Day", "Sunset", "Night", "Dawn"]: time_preview.add_item(_t(caption))
+	time_preview.select(clampi(int(settings.values.get("day_night_preview", 0)), 0, 4))
+	time_preview.disabled = not day_night.button_pressed
+	time_preview.item_selected.connect(func(index: int): settings.values.day_night_preview = index)
+	day_night.toggled.connect(func(enabled: bool):
+		settings.values.day_night_cycle = enabled
+		time_preview.disabled = not enabled)
+	_settings_row(scene, "Time of day preview", "Hold a time of day to compare its appearance, or let the cycle run. The interface keeps its original colours.", time_preview)
 	# The Options screen's combat page has the original blood box.
 	if _settings_menu == null:
 		var blood_toggle := CheckButton.new()
@@ -8349,6 +8370,20 @@ func _frame_generation_blockers() -> Array:
 	var autochess_shown := _autochess_layer != null and _autochess_layer.visible and _autochess_lobby != null and not _autochess_lobby.visible
 	if not (map_shown or battle_shown or autochess_shown): blockers.append("no_scene")
 	return blockers
+
+## Only the active outdoor adventure/battle world receives the visual cycle.
+## Pauses retain its palette and stop the clock; fixed previews still work.
+func _day_night_context() -> int:
+	if front_menu != null and front_menu.is_visible_in_tree(): return 0
+	if movie_layer != null and movie_layer.visible: return 0
+	if _autochess_layer != null and _autochess_layer.visible: return 0
+	if campaign_view != null and campaign_view.is_visible_in_tree():
+		# Adventure maps are surface terrain; entering a tunnel/dungeon opens
+		# its separate battle arena, classified below by the rendered scene.
+		return ELDayNight.world_context(true, campaign_view.paused or campaign_view.extras_open() or _overlay_open())
+	if is_instance_valid(stage) and stage.is_visible_in_tree() and is_instance_valid(camera) and camera.current:
+		return ELDayNight.world_context(is_instance_valid(arena) and ELDayNight.outdoor_arena(arena.scene_id), _overlay_open())
+	return 0
 
 ## DLSS Ray Reconstruction for the path tracer, under its other options. Only
 ## an engine with NVIDIA's SDK shows it; it is greyed out, with the reason,
@@ -10576,6 +10611,7 @@ func _show_front_menu() -> bool:
 ## The menu's interface music replaces the battle's music and ambience behind
 ## an opaque menu screen; the map's own pause rules apply during a campaign.
 func _pause_battle_audio(paused: bool) -> void:
+	if is_instance_valid(notices): notices.sound_enabled = not paused
 	if campaign_view != null or not is_instance_valid(battle_audio): return
 	battle_audio.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 	battle_audio.paused = paused

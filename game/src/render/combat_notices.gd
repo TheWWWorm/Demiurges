@@ -56,6 +56,14 @@ var halves: Array[Texture2D] = []
 var banner := -1
 var banner_age := 0.0
 var _sounded := false
+## Battle audio is suspended behind the front end, including this separate
+## UI voice. Queued banners still expire so they cannot sound on returning.
+var sound_enabled := true:
+	set(value):
+		sound_enabled = value
+		if not value:
+			var player := ELUiSounds.player_of("phase")
+			if player != null: player.stop()
 ## First game message lines: {"text", "colour", "age"}.
 var lines: Array = []
 ## Battle icons: texture, side and either a card or an explicit tooltip.
@@ -189,7 +197,7 @@ func _process(delta: float) -> void:
 		changed = previous < GROW or banner_age >= GROW + HOLD
 		if not _sounded and banner_age >= GROW:
 			_sounded = true
-			if profile != null: ELUiSounds.play(profile, BANNER_SOUND, "phase")
+			if sound_enabled and is_visible_in_tree() and profile != null: ELUiSounds.play(profile, BANNER_SOUND, "phase")
 		if banner_age >= GROW + HOLD + SHRINK: banner = -1
 	# Retain the array and compact survivors in place. Most frames are in
 	# the unchanged hold period; only a fade or banner transition redraws.

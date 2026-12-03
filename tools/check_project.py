@@ -16,6 +16,7 @@ SMOKE = (
     "combat_presentation_check.gd",
     "effects_presentation_check.gd",
     "lighting_presentation_check.gd",
+    "day_night_check.gd",
     "arena_presentation_check.gd",
 )
 

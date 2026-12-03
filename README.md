@@ -19,10 +19,11 @@ Captured in the engine at 3840×2160 with path tracing, sharper icons, interface
 
 ![A round of Autochess: two full armies clash in the desert](docs/screenshots/autochess.jpg)
 
-## What's new in 0.34.0
+## What's new in 0.35.0
 
-- **Optional astronomical events in Etherlords I.** Restore all 20 original event descriptions in solo adventures. Weekly selection follows Heroes III's 25% / 50% frequency, and random combat effects have a 15% trigger chance. Enable them in Options → Gameplay → Etherlords I.
-- **Announcements and event history.** Native dialogues announce each week's conditions. The map sidebar keeps weekly events through saves and battles; the duel sidebar explains channel gains, destruction, resurrection and successful or resisted dispels. [Full changelog](CHANGELOG.md#0340)
+- **Day and night outdoors.** A shared visual cycle is on by default for adventure maps and outdoor battles. Dungeons, enclosed halls and the Ether plane keep their own lighting; time carries through encounters and pauses in menus.
+- **Etherlords II combat fixes.** Restore spell-theft visuals and sound, silence queued phase sounds after leaving a duel, and repair Diamanda's reactive wards and the White Lord's Pale detection and bonus draws.
+- **More recoverable-content documentation.** The English and Russian wiki now covers unused rods, resource loot, disabled skills and boss-script repairs. [Full changelog](CHANGELOG.md#0350)
 
 ## Play in your browser
 
@@ -178,6 +179,8 @@ The folder keeps its earlier name, `Etherlords Duel`, so existing saves continue
 In Etherlords I, **AI fights neutral monsters** is off by default. Enable it on the difficulty screen to have Living world computer heroes forecast and play neutral fights. This also rebalances ordinary field guards. The easiest difficulty is recommended for this option.
 
 In **Remake settings**, **Terrain detail** adds subtle texture contrast and surface relief to adventure-map ground, and fine grain from the original detail textures to battle ground where available. **Enhanced water** adds ripples, a subtle sky tint and foam along adventure-map shores. **Soft shadows** smooths sun-shadow edges in battles and on Etherlords II maps. All three start off and can be changed during play.
+
+**Day/night cycle**, in **Remake settings → Graphics**, is enabled by default on outdoor adventure maps and duel arenas in both games. Use **Time of day preview** to compare day, sunset, night and dawn, or choose the three-minute **Live cycle**. Dungeons, enclosed halls and the Ether plane keep their own lighting. The visual clock carries through map encounters, continues while playing underground and pauses in menus. The cycle adjusts world colours and brightness below the interface; it does not change the game calendar or the authored sun and shadows.
 
 **Path-traced lighting** (Remake settings › Graphics) adds real shadows, sky light, light bounced between surfaces and light from fire and spells, on maps and in battles. It needs the **Forward+ (Vulkan)** renderer, chosen on the same tab (the game restarts with it), and a graphics card with ray tracing. **F7** switches it during play. The remake's own screens are shown in the language of your game: Russian for a Russian copy, English otherwise.
 

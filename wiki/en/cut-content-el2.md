@@ -36,6 +36,26 @@ More cards are left over from the first game:
 - Six hero skills of Etherlords are still in the skill table but marked as not in use: Estates, Bargain, Ethereal Attack, Ethereal Defense, Mobility and Looting. Their texts are still the first game's.
 - The specialization **Outside mastery** has only that name, for both its name and its description, no icon and no effect.
 
+The six skills are not equally complete. Checking the inspected original executable, rather than only their descriptions, gives this recovery picture:
+
+| Skill | What survives | What recovery would require |
+|---|---|---|
+| Looting (`SRCH`) | The battle reward code still multiplies resource trophies by 1.5, 2.25 or 3, rounding down | Authored creature loot and a way to learn the disabled skill; see below |
+| Bargain (`BARG`) | Price multipliers of 0.8, 0.55 and 0.3 in the older spell and rune shop calculations | Connecting the discount to the sequel's buy-and-sell shop; those old callers do not establish that it already works there |
+| Mobility (`MOBL`) | Movement multipliers of 1.25, 1.5 and 2, but no caller or function-pointer reference to this calculation was found | Connecting it to the sequel's travel-point rules |
+| Estates (`ADPT`) | Upkeep multipliers of 0.75, 0.5 and 0 in the old hero-upkeep calculation | An upkeep economy for it to affect |
+| Ethereal Attack and Ethereal Defense (`ETAT`, `ETDF`) | Table entries and descriptions, with no application of either skill found | Castle-battle rules and an implementation; enabling the entries alone supplies neither |
+
+There is no additional skill tree in this table: it contains the same 15 skills at three ranks, with six skills disabled in the sequel. Surviving arithmetic is evidence of an old rule, not evidence that every skill can be restored by changing its availability flag.
+
+## Resource trophies from creatures
+
+Etherlords II keeps a complete route for a defeated creature to award **Plants, Stones and Frozen Flames**. Its map template can specify a minimum and maximum for each resource; the game rolls the amounts, adds them by resource, applies Looting and pays the winner's player. The battle report and journal can show these trophies too.
+
+The shipped data leaves this system dormant: all **1,377 hero and creature template variants in 15 map files**, including the adventure tutorial, contain no loot entries. These are counts of templates across difficulty levels, not 1,377 different creature kinds. Scripted corpse searches and quest rewards are a separate system and still work normally.
+
+This is a strong recovery candidate: the reward machinery already exists, including in Demiurges. A custom map can supply `<s_loot res="0" rmin="7" rmax="7"/>` inside a creature template's `<loot>` list to award seven Plants; resource indices 1 and 2 select Stones and Frozen Flames. With basic Looting those seven Plants become ten. Restoring rewards throughout the campaign would still require choosing amounts for each creature: the original maps preserve no such balance.
+
 ## Buildings and map objects
 
 Etherlords II never places a **Teacher**, a **Master** or a **Magister**. Their models and textures were made new for the sequel, and they have rows in the object table, but no map uses them. The sequel also drops the springs, the gnomes' shops and the wagons of Etherlords: the program still knows these buildings, and their English texts and two spring sounds still ship, but they have no table rows and their old models have lost their textures.
@@ -72,7 +92,13 @@ The maps of Etherlords II describe each hero in the map itself, so the campaign 
 - `ArtifactTracker.scp_old` is an older copy of the artifact recipe script, never loaded. It has the artifact names written in English instead of text keys, and the icons of the two Rods of Mechoses swapped.
 - `a6lib.scp` is an empty script; "A6" is the sequel's working name inside the files, as in the names of its credits and campaign screens.
 - Many tables of Etherlords ship unchanged and unused: the global spells (the sequel has none), the combat events (the program always picks none), Rituals and ResearchTree.
-- The battle scripts can react to five events that no shipped script uses, and branches of several scripts for summoned creatures can never run, because the game never reports a spell as a summoning.
+- The battle scripts can react to five events that no shipped script uses. Some scripts also test for a spell class named `Summon`, although the game calls that class `Creature`.
+
+**Diamanda's reactive warding in chapter 44 has several interacting bugs.** Her script records the opponent's spell classes and has branches to add matching warding spells to her hand on her next turn, including [Lesser Creature Warding](card-lcwr) and [Greater Creature Warding](card-gcwr). The creature test asks for `Summon` instead of `Creature`. However, this does not leave creature wards wholly absent: after each of her turns, `ClearEvents` resets all three class flags to numeric zero, which Lua treats as true. From her second turn, the script requests a ward of each class even without an opponent cast. Its ward-selection gates also test the numeric result of `GetAmount` as a boolean, so zero does not prevent a ward there either.
+
+A test of the installed compiled script across four successive turns confirmed those requests, both without opponent casts and with `GetAmount` forced to zero. Recovering a response that actually follows the opponent's spells requires fixing the class name, clearing flags to nil, and comparing the amount with zero. This is a repair to the reactive rules, not simply enabling absent warding spells. Adding a ward to her hand still leaves her to cast it normally. The White Lord's script also sets a `bSummon` flag behind the same mismatched test, but never reads that flag, so correcting it alone would add no behavior there.
+
+**The White Lord has two more active script faults.** His Pale-fighter test treats the numeric Pale flag as a boolean, so an ordinary creature with base toughness above three also triggers his Pale-specific counter. His bonus-draw loop runs from zero through the calculated amount, inclusive: it draws one more card than that amount, including a card when the amount has fallen to zero. His existing protective enchantments and responses to Pale casters and enemy enchantments are separate working branches.
 
 ## Debug features, texts and sounds
 
@@ -85,3 +111,7 @@ The maps of Etherlords II describe each hero in the map itself, so the campaign 
 ## What Demiurges does with it
 
 Demiurges plays the shipped game, and the switched-off cards stay out of play. Unlike the original, Demiurges fills the Hall of Fame with campaign and [duel](duel) results (see [Etherlords II campaigns](campaign-el2)).
+
+Demiurges repairs the two bosses' recognized original scripts when loading them. Diamanda receives at most one ward for each class the opponent cast since her previous turn. On normal difficulty, each eligible class has approximately a 70% chance on her first turn, falling by ten percentage points per turn to zero on turn eight. The original easy/hard random bias remains, as do Spelltrap and Gift. Existing battle saves keep genuine pending reactions and discard the old false zero flags.
+
+The White Lord now checks the Pale flag numerically and performs exactly the calculated number of bonus draws, reaching zero on turn twenty. His normal turn draw, original decks, hero statistics, protection caps and other response branches remain in place. Correcting his unused creature-class flag does not create an additional power. These are behavior repairs; fewer generated cards do not by themselves establish that either fight is easier.

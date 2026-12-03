@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.35.0
+
+- Restore Etherlords II spell-theft visuals and sound for Robber creatures and Lamia/Orc specializations ([#394](https://github.com/TheWWWorm/Demiurges/issues/394)).
+- Silence queued combat phase banners and stop their active sound when returning to the main menu ([#395](https://github.com/TheWWWorm/Demiurges/issues/395)).
+- Enable the day/night colour cycle by default on outdoor adventure maps and duel arenas in both games, with fixed day, sunset, night and dawn previews. Dungeons, enclosed halls and the Ether plane retain their authored lighting. The shared three-minute clock follows map encounters, continues while playing underground and pauses in menus.
+- Repair Diamanda's reactive wards in Etherlords II: recognize creature spells, clear reaction flags correctly and honor the original probability ramp. Old saved battles retain pending reactions without restoring the erroneous zero flags.
+- Correct the White Lord's Pale-fighter detection and extra-card loop: ordinary creatures no longer trigger his Pale counter, and a zero draw amount gives no bonus card. Keep both bosses' original decks, protection spells and difficulty modifiers.
+- Expand the English and Russian wiki's recoverable-content findings: unused Etherlords I rods, Etherlords II resource loot and disabled skills, and the repaired boss-script behavior.
+
 ## 0.34.0
 
 - Add an opt-in Etherlords I astronomical-events setting for solo adventures, restoring all 20 original descriptions. Weekly selection follows Heroes III's 25% ordinary-week / 50% later-month-start frequency, with a quiet opening week. Native map dialogues explain the event, and saves retain its choice and acknowledgement.

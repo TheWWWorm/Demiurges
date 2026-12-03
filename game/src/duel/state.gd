@@ -4112,7 +4112,7 @@ func _resolve_attacks() -> void:
 
 ## Presentation of a combat strike's creature power, drawn from source to target.
 func _combat_effect(key: String, source: int, target: int) -> void:
-	if profile.id != "el1" and not key in ["Lifetap", "Venom", "Disenchant", "BPTD", "GBAT"]: return
+	if profile.id != "el1" and not key in ["Lifetap", "Venom", "Disenchant", "Discard", "BPTD", "GBAT"]: return
 	var side := source if source < 2 else int(entity(source).get("owner", -1))
 	_emit({"kind": "combat_ability", "key": key, "source": source, "target": target, "side": side})
 

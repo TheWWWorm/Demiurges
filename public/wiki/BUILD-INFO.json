@@ -1,15 +1,15 @@
 {
-  "version": "0.34.0",
+  "version": "0.35.0",
   "languages": {
     "en": {
       "pages": 489,
       "catalog_pages": 434,
-      "links": 1475
+      "links": 1481
     },
     "ru": {
       "pages": 489,
       "catalog_pages": 434,
-      "links": 1475
+      "links": 1481
     }
   },
   "requires_game_files": false,
@@ -18,8 +18,8 @@
   "translation_keys": 17,
   "files": {
     "data/en/index.json": {
-      "bytes": 410713,
-      "sha256": "a7aa17c22b0e4a5e633838b7478e2b2d1567e926397cf74e89e43ddedb8fb8e6"
+      "bytes": 416805,
+      "sha256": "270dae357b302a3ab2cca5da23e36e9dfa4e9b874d18daf7d5c3126dc0e5873c"
     },
     "data/en/pages/abilities.json": {
       "bytes": 2238,
@@ -1542,12 +1542,12 @@
       "sha256": "6f8f745dbf571d0f217c7ac1489e1251b45f7c343eda19f213367726e18d8f73"
     },
     "data/en/pages/cut-content-el1.json": {
-      "bytes": 14852,
-      "sha256": "fdc83206cc443a6c4824f362b3cd02d49884edfd2841417e64f75b392d43a015"
+      "bytes": 16023,
+      "sha256": "8fe01dd51098e38b5bf764cc386bacbe22c8ddf7df5250ac2d9467773bfd7747"
     },
     "data/en/pages/cut-content-el2.json": {
-      "bytes": 11337,
-      "sha256": "1691ca81c924e18dbdd65b6f2d950a80fe5c01796106b831b50ab34607378efa"
+      "bytes": 17306,
+      "sha256": "05196928c22b0a3fe4c1bb90cdef27b25f297bac5c12387df2102b4d2fbe4aed"
     },
     "data/en/pages/cut-mission-balance-of-terror.json": {
       "bytes": 1753,
@@ -1978,8 +1978,8 @@
       "sha256": "d18c0bf1a09af1788f0ca5427f86b6ecbb3cc60bc9a08d9da6d1b068de46ddaa"
     },
     "data/ru/index.json": {
-      "bytes": 724259,
-      "sha256": "12e434d989d3e31b9ca5894a066aa8b642eff0c1446395bc2fc23e9dab3a9f2d"
+      "bytes": 735689,
+      "sha256": "ab8f3a2bd74bef571471e33fdb25261b3f8bb29374d4d8929d167688a6c8a9e5"
     },
     "data/ru/pages/abilities.json": {
       "bytes": 3685,
@@ -3502,12 +3502,12 @@
       "sha256": "25c0f933fab4fad7450684b6d2b47eb0291bde73369edb1d97b370e9bcd69337"
     },
     "data/ru/pages/cut-content-el1.json": {
-      "bytes": 21917,
-      "sha256": "b525c6686b808821f9a03b3bfb2afd796c7ca0668e820cc83c171efd5e4324cc"
+      "bytes": 23854,
+      "sha256": "69a0a4f5fa6b522ba77c4141cff74b944663a7fa55c38b0ef07d96ca215c8271"
     },
     "data/ru/pages/cut-content-el2.json": {
-      "bytes": 17329,
-      "sha256": "cb4677149867a75874c462545adafa407a4fd9ed3428673aac8eb6f4b5cb61c2"
+      "bytes": 27947,
+      "sha256": "b1ad790f41d8727827ded9cdbbfc8d12c46018e57186af2d740f91fd0cbb0365"
     },
     "data/ru/pages/cut-mission-balance-of-terror.json": {
       "bytes": 2644,
@@ -6886,5 +6886,5 @@
       "sha256": "14c1581525cfbcc1e4438ed1f725dc5396f6a4f7017967283b15f96cf119b659"
     }
   },
-  "bytes": 15336873
+  "bytes": 15374090
 }
