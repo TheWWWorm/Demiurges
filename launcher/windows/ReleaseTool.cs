@@ -88,7 +88,7 @@ namespace Demiurges.Launcher
         }
         private static void Pack(string source, string launcherBuild, string output, string gameVersion, string privateKey)
         {
-            const string launcherVersion = "1.0.5";
+            const string launcherVersion = "1.0.6";
             Data.Version(gameVersion);
             source = Path.GetFullPath(source); output = Path.GetFullPath(output); launcherBuild = Path.GetFullPath(launcherBuild);
             if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any()) throw new IOException("Release output must be empty.");
