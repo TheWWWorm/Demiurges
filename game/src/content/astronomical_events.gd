@@ -67,6 +67,11 @@ static func description(profile: ELProfile, code: String) -> String:
 	if not detail.is_empty(): text += "\n\n" + ELRemakeText.t(detail, profile)
 	return text
 
+## This week's announcement while events are on; empty otherwise.
+static func current_text(state: ELAdventureSession) -> String:
+	if not enabled(state) or int(state.astronomy.get("week", 0)) < 1: return ""
+	return announcement(state)
+
 static func announcement(state: ELAdventureSession) -> String:
 	return week_text(state.map.profile, int(state.astronomy.get("week", 0)), str(state.astronomy.code))
 

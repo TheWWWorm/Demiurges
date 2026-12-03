@@ -195,6 +195,10 @@ func _calendar_and_saves() -> void:
 	root.add_child(rail)
 	rail.build(state)
 	check(rail.visible and rail.entries.back().kind == "astronomical" and rail.entries.back().text.contains("8–14"), "the map sidebar opens for a weekly event with its original dates")
+	check(ELAstronomicalEvents.current_text(state) == ELAstronomicalEvents.announcement(state) and ELAstronomicalEvents.current_text(state).contains("2"), "the date tooltip repeats this week's announcement")
+	state.astronomy.enabled = false
+	check(ELAstronomicalEvents.current_text(state).is_empty(), "the date tooltip has no event with the option off")
+	state.astronomy.enabled = true
 	_reset()
 	_cast(a, "SHIC")
 	rail.sync_history()

@@ -638,7 +638,7 @@ func _build_bar() -> void:
 		hint.mouse_filter = Control.MOUSE_FILTER_PASS
 		hint.tooltip_text = profile.text("CtrlTtInfoFrame_8") if index >= kinds.size() else profile.text("CtrlTtInfoFrame_1").replace("%s", profile.text("T_RESOURCE_NAME_%d" % (index + 1)))
 		canvas.add_child(hint)
-	day_label = Label.new()
+	day_label = DayLabel.new()
 	day_label.size = Vector2(150, 15)
 	day_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	day_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -648,6 +648,11 @@ func _build_bar() -> void:
 	day_label.tooltip_text = profile.text("CtrlTtDayText")
 	day_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	canvas.add_child(day_label)
+
+## The date counter; its tooltip may carry a week's event, so lines wrap.
+class DayLabel extends Label:
+	func _make_custom_tooltip(for_text: String) -> Object:
+		return ELHeroScreenView.wrapped_tooltip(for_text)
 
 ## The original counter: day within a seven-day week, then the week number.
 static func day_text(source: ELProfile, day: int) -> String:
@@ -1098,6 +1103,10 @@ func refresh(selected_hero: int, budget: Dictionary, can_act: bool) -> void:
 			income_labels[index].text = str(int(budget.get("income", 0)))
 			stock_labels[index].text = str(int(budget.get("available", 0)))
 	day_label.text = day_text(profile, state.day)
+	# With astronomical events on, the date also names this week's event, so
+	# it can be read again after its announcement has been dismissed.
+	var week_event := ELAstronomicalEvents.current_text(state)
+	day_label.tooltip_text = profile.text("CtrlTtDayText") + ("" if week_event.is_empty() else "\n\n" + week_event)
 	var digits := ""
 	for label: Label in income_labels + stock_labels: digits += label.text + "/"
 	if digits != _digit_signature:
