@@ -698,6 +698,7 @@ const RU := {
 	"In battle, in both games, the computer judges positions steadily, looks at more replies and reads the fighting of the coming turns before it attacks or blocks. First game, single player: computer heroes also pick skills as they level up, buy spells and runes at shops, and the computer players cast global spells. Off: the original computer players.": "В бою, в обеих играх, компьютер ровнее оценивает позицию, рассматривает больше ответных ходов и просчитывает схватки следующих ходов, прежде чем атаковать или защищаться. Первая игра, одиночная игра: компьютерные герои также выбирают навыки при повышении уровня, покупают заклинания и руны в лавках, а компьютерные игроки применяют глобальные заклинания. Выкл.: компьютерные игроки оригинала.",
 	"Free movement": "Свободное перемещение",
 	"Astronomical events": "Астрономические события",
+	"Weekly events": "Еженедельные события",
 	"Astronomical event": "Астрономическое событие",
 	"Ether channels: +%d": "Эфирные каналы: +%d",
 	"Creature survived": "Создание выжило",

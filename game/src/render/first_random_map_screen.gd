@@ -22,6 +22,7 @@ var configuration: Dictionary = {}
 var preview_map: ELAdventureMap
 var report: Dictionary = {}
 var ai: Dictionary = {}
+var weekly_events := false
 var _fields := {}
 var _seed: LineEdit
 var _presets: OptionButton
@@ -38,8 +39,9 @@ var _syncing := false
 var _revision := 0
 var _layout_ticket := 0
 
-func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}) -> void:
+func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := false) -> void:
 	profile = source
+	weekly_events = events
 	title = _t("Random map")
 	ELNetworkLobby.style_dialog(self, profile, "StrategicScreen")
 	exclusive = true
@@ -147,6 +149,13 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}) -> void:
 	neutral_ai.tooltip_text = _t(ELAIChoice.MONSTER_HELP)
 	rules.add_child(neutral_ai)
 	ELAIChoice.display_monsters(neutral_ai, _fields.world_ai, ai)
+	var weekly := CheckBox.new()
+	weekly.name = "WeeklyEvents"
+	weekly.text = _t("Weekly events")
+	weekly.tooltip_text = _t(ELAstronomicalEvents.HELP)
+	weekly.button_pressed = weekly_events
+	weekly.toggled.connect(func(on: bool): weekly_events = on)
+	rules.add_child(weekly)
 	var ai_note := _label("Smarter or Living world is recommended, especially without neutral guards.")
 	ai_note.add_theme_font_size_override("font_size", 13)
 	rules.add_child(ai_note)

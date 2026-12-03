@@ -81,6 +81,7 @@ static func renderer_args(vulkan: bool, mobile := OS.has_feature("mobile")) -> P
 
 ## Whether the check still has work on this start.
 static func pending(preferences: ELSettings) -> bool:
+	if OS.get_cmdline_user_args().has(ELRendererChoice.LAUNCHER_START_ARG): return false
 	# Forced from the command line (checks, or a player redoing it).
 	if OS.get_cmdline_user_args().has("--hardware-check"): return int(preferences.values.get("hardware_check", 0)) < DONE or not OS.get_cmdline_user_args().has("--renderer-restarted")
 	if OS.has_feature("web") or OS.has_feature("mobile") or OS.has_feature("editor"): return false

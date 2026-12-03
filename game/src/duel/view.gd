@@ -354,6 +354,7 @@ func _enter_tree() -> void:
 	add_to_group(TRANSLATION_USERS)
 
 func _ready() -> void:
+	if get_tree().current_scene == self and DisplayServer.get_name() != "headless": _announce_ready.call_deferred()
 	# The first start's renderer probe (a hidden copy of the game) only reports.
 	if get_tree().current_scene == self and ELHardwareCheck.run_probe(get_tree()): return
 	# The window close button quits through ELAudio.quiet_quit (only when
@@ -409,6 +410,7 @@ func _ready() -> void:
 	day_night.name = "DayNight"
 	day_night.settings = settings
 	day_night.scene_context = _day_night_context
+	day_night.scene_light = _day_night_light
 	add_child(day_night)
 	_update_fps_counter()
 	path_tracing = ELPathTracing.new()
@@ -472,6 +474,12 @@ func _ready() -> void:
 	if launched: _offer_sharper_art.call_deferred()
 	if launched and _play_startup_movies(): return
 	if not (launched and _show_front_menu()): _open_setup()
+
+## Signals an actual drawn game frame, after scene construction and asset loading.
+## The launcher and startup measurements distinguish this from process creation.
+func _announce_ready() -> void:
+	await RenderingServer.frame_post_draw
+	print("[launcher] game-ready")
 
 ## The first start's hardware check: Forward+ where Vulkan runs (the game
 ## starts again on it), then the extras the GPU keeps at 60 frames per second.
@@ -8385,6 +8393,14 @@ func _day_night_context() -> int:
 		return ELDayNight.world_context(is_instance_valid(arena) and ELDayNight.outdoor_arena(arena.scene_id), _overlay_open())
 	return 0
 
+## Match the world selected above. ELDayNight restores the previous world's
+## authored light when entering an enclosed arena or hiding its scene.
+func _day_night_light() -> Dictionary:
+	if campaign_view != null and campaign_view.is_visible_in_tree() and is_instance_valid(campaign_view.world):
+		return {"light": campaign_view.world.sun, "sync": campaign_view.world.sync_sun_direction}
+	if is_instance_valid(arena): return {"light": arena.light}
+	return {}
+
 ## DLSS Ray Reconstruction for the path tracer, under its other options. Only
 ## an engine with NVIDIA's SDK shows it; it is greyed out, with the reason,
 ## until path tracing and DLSS upscaling can both run.
@@ -8839,7 +8855,7 @@ func _ensure_renderer() -> bool:
 	# choice (or a missing file) restarts the game once, like the renderer.
 	ELGraphicsSDK.write_owner_file(settings.values)
 	if OS.has_feature("editor"): return false
-	if OS.get_cmdline_user_args().has("--renderer-restarted") or OS.get_cmdline_args().has("--rendering-method"): return false
+	if OS.get_cmdline_user_args().has("--renderer-restarted") or OS.get_cmdline_user_args().has(ELRendererChoice.LAUNCHER_START_ARG) or OS.get_cmdline_args().has("--rendering-method"): return false
 	var forward := ELRendererChoice.wants_vulkan(settings.values, ELGraphicsSDK.engine_has_sdk())
 	var wanted := "forward_plus" if forward else "gl_compatibility"
 	if RenderingServer.get_current_rendering_method() == wanted and not ELGraphicsSDK.needs_restart(settings.values): return false

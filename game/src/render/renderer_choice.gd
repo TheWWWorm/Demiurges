@@ -26,6 +26,9 @@ const CRASH_MARK_PREFIX := "running_"
 const PROBE_ARG := "--renderer-probe="
 ## Marks a start that was already started again for its renderer.
 const RESTARTED_ARG := "--renderer-restarted"
+## The native launcher already chose the renderer before engine startup.
+## A user argument survives engine flag parsing in every export template.
+const LAUNCHER_START_ARG := "--launcher-start"
 
 ## The engine has an upscaling SDK compiled in (ELGraphicsSDK.engine_has_sdk).
 static func engine_has_sdk() -> bool:
@@ -125,7 +128,7 @@ static func restart_early(tree: SceneTree) -> bool:
 	if OS.has_feature("editor") or OS.has_feature("web") or OS.has_feature("mobile"): return false
 	if DisplayServer.get_name() == "headless": return false
 	var user := OS.get_cmdline_user_args()
-	if user.has(RESTARTED_ARG) or OS.get_cmdline_args().has("--rendering-method"): return false
+	if user.has(RESTARTED_ARG) or user.has(LAUNCHER_START_ARG) or OS.get_cmdline_args().has("--rendering-method"): return false
 	for arg: String in user:
 		if arg.begins_with(PROBE_ARG): return false
 	var values := saved_choices()

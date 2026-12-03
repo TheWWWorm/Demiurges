@@ -21,6 +21,7 @@ var _world_ai: Control
 var _monster_row: HBoxContainer
 var _fight_monsters: CheckBox
 var _monster_help: Button
+var _weekly_checkbox: CheckBox
 var entries: Array[Dictionary] = []
 
 func build(available: Dictionary, initial: String) -> void:
@@ -76,6 +77,10 @@ func build(available: Dictionary, initial: String) -> void:
 			dialog.popup_centered(Vector2i(420, 0)))
 		add_child(dialog)
 		_monster_row.add_child(_monster_help)
+		_weekly_checkbox = CheckBox.new()
+		_weekly_checkbox.name = "WeeklyEvents"
+		_weekly_checkbox.button_pressed = bool(settings.values.get("astronomical_events", false))
+		rows.add_child(_weekly_checkbox)
 	description = RichTextLabel.new()
 	description.custom_minimum_size = Vector2(510, 230)
 	rows.add_child(description)
@@ -89,6 +94,7 @@ func build(available: Dictionary, initial: String) -> void:
 			var row: Dictionary = entries[chapter.selected].duplicate()
 			row.campaign = str(campaign.get_selected_metadata())
 			if not ai_levels.is_empty(): row.ai = ELAIChoice.normalized(ai_levels)
+			if chosen_edition() == "el1" and _weekly_checkbox != null: row.astronomical_events = _weekly_checkbox.button_pressed
 			begin.emit(str(edition.get_selected_metadata()), row, difficulty.selected))
 	buttons.add_child(start)
 	var back := Button.new()
@@ -106,6 +112,7 @@ func build(available: Dictionary, initial: String) -> void:
 	edition.item_selected.connect(func(_index: int):
 		saved.call()
 		ai_levels.clear()
+		if _weekly_checkbox != null: _weekly_checkbox.button_pressed = bool(settings.values.get("astronomical_events", false))
 		_campaigns()
 		reset_ai())
 	campaign.item_selected.connect(func(_index: int): _chapters())
@@ -148,6 +155,10 @@ func _campaigns() -> void:
 		_monster_row.visible = _world_ai.visible
 		_fight_monsters.text = ELRemakeText.t(ELAIChoice.MONSTER_LABEL, profile)
 		_monster_help.tooltip_text = ELRemakeText.t(ELAIChoice.MONSTER_HELP, profile)
+	if _weekly_checkbox != null:
+		_weekly_checkbox.visible = profile.id == "el1"
+		_weekly_checkbox.text = ELRemakeText.t("Weekly events", profile)
+		_weekly_checkbox.tooltip_text = ELRemakeText.t(ELAstronomicalEvents.HELP, profile)
 	for id: String in ELCampaign.available(profile):
 		var data := ELCampaign.new()
 		if data.load_campaign(profile, id):

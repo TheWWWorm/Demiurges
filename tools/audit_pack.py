@@ -84,6 +84,25 @@ def missing_in_apk(path, required=REQUIRED):
     return [name for name in required if "assets/" + name not in names]
 
 
+def decompress_script(payload):
+    # Windows release builders need not install a separate zstd executable.
+    # Python 3.14 supplies this module; older Python can use the small wheel.
+    try:
+        from compression import zstd
+        return zstd.decompress(payload)
+    except ImportError:
+        pass
+    try:
+        import zstandard
+        return zstandard.ZstdDecompressor().decompress(payload)
+    except ImportError:
+        pass
+    try:
+        return subprocess.run(['zstd', '-dc'], input=payload, capture_output=True, check=True).stdout
+    except FileNotFoundError as error:
+        raise RuntimeError('Pack auditing needs zstd or the Python zstandard package (python -m pip install zstandard).') from error
+
+
 def audit(path):
     problems, count = [], 0
     for name, payload in entries(path):
@@ -94,8 +113,7 @@ def audit(path):
             problems.append(f"Private/content entry: {name}")
         if payload[:4] == b"GDSC":
             size = struct.unpack_from("<I", payload, 8)[0]
-            payload = payload[12:] if size == 0 else subprocess.run(
-                ["zstd", "-dc"], input=payload[12:], capture_output=True, check=True).stdout
+            payload = payload[12:] if size == 0 else decompress_script(payload[12:])
             payload = payload.replace(b"\0", b"") + bytes(b ^ 0xb6 for b in payload).replace(b"\0", b"")
         if PRIVATE.search(payload):
             problems.append(f"Private research/path marker: {name}")

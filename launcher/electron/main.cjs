@@ -1,0 +1,171 @@
+const { app, BrowserWindow, ipcMain, shell, screen } = require('electron');
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const fs = require('node:fs/promises');
+const { chooseLanguage } = require('./language.cjs');
+const { updatePoller } = require('./update-poller.cjs');
+
+// Recovery must work even when the game's graphics driver cannot initialize.
+app.disableHardwareAcceleration();
+app.setName('Demiurges Launcher');
+// Explicit profile isolation for parallel QA runs; Windows' known-folder API
+// does not reliably follow an overridden APPDATA environment variable.
+const userDataIndex = process.argv.indexOf('--user-data-dir');
+if (userDataIndex >= 0 && process.argv[userDataIndex + 1]) app.setPath('userData', path.resolve(process.argv[userDataIndex + 1]));
+const rootIndex = process.argv.indexOf('--root');
+const root = rootIndex >= 0 ? path.resolve(process.argv[rootIndex + 1]) : path.resolve(path.dirname(process.execPath), '..', '..');
+const host = app.isPackaged ? path.join(process.resourcesPath, 'LauncherHost.exe') : path.resolve(__dirname, '../../build/launcher/LauncherHost.exe');
+const entry = path.join(__dirname, 'ui/index.html');
+const entryURL = pathToFileURL(entry).href;
+let window, active = null, capabilityJob = null, prepared = null, quitting = false, updates;
+const services = new Set();
+const validActions = new Set(['initialize', 'state', 'read', 'probe', 'save', 'play', 'safe', 'check', 'install', 'rollback', 'capabilities']);
+const keys = ['renderer', 'upscaler', 'upscale_quality', 'frame_generation', 'path_tracing', 'ray_reconstruction'];
+function settings(value) {
+  if (!value || typeof value !== 'object' || keys.some(k => !(k in value)) || Object.keys(value).some(k => !keys.includes(k))) throw Error('Invalid graphics settings.');
+  const result = {};
+  for (const key of keys) {
+    if (['renderer', 'upscaler', 'upscale_quality'].includes(key)) {
+      const max = { renderer: 1, upscaler: 2, upscale_quality: 3 }[key];
+      if (!Number.isInteger(value[key]) || value[key] < 0 || value[key] > max) throw Error('Invalid graphics choice.');
+    } else if (typeof value[key] !== 'boolean') throw Error('Invalid graphics switch.');
+    result[key] = value[key];
+  }
+  return result;
+}
+function emit(event) { if (window && !window.isDestroyed()) window.webContents.send('launcher:event', event); }
+function trusted(event) { if (event.senderFrame !== window?.webContents.mainFrame || event.senderFrame.url !== entryURL) throw Error('Untrusted launcher frame.'); }
+function service(request, background = false) {
+  let job;
+  const promise = new Promise((resolve, reject) => {
+    const child = spawn(host, ['--root', root], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    job = { child, playing: false, action: request.action };
+    services.add(job);
+    if (!background) active = job;
+    let buffer = '', result, error = '', stderr = '';
+    child.stdin.on('error', () => {});
+    child.stderr.on('data', data => { stderr = (stderr + data.toString()).slice(-4000); });
+    child.stdout.on('data', data => {
+      buffer += data.toString('utf8');
+      let end;
+      while ((end = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, end).trim(); buffer = buffer.slice(end + 1);
+        if (!line.startsWith('{')) continue;
+        let message; try { message = JSON.parse(line); } catch { continue; }
+        if (message.type === 'result') result = message.data;
+        else if (message.type === 'error') error = message.data;
+        else {
+          if (message.type === 'game-started') job.playing = true;
+          if (message.type === 'game-window' && window && !window.isDestroyed() && !process.argv.includes('--no-minimize')) window.minimize();
+          if (message.type === 'prepared') prepared = message.data;
+          else if (!background || message.type === 'graphics-check') emit(message);
+        }
+      }
+    });
+    child.on('error', err => { if (active === job) active = null; services.delete(job); reject(Error('Could not start the launcher service: ' + err.message)); });
+    child.on('close', code => {
+      const wasPlaying = job.playing;
+      if (active === job) active = null;
+      services.delete(job);
+      if (wasPlaying && window && !window.isDestroyed()) { window.restore(); window.show(); window.focus(); }
+      if (code !== 0 || error || result === undefined) reject(Error(error || stderr || 'The launcher service ended unexpectedly.'));
+      else {
+        if (['read', 'save'].includes(request.action)) prepared = result;
+        if (request.action === 'initialize') prepared = result.preferences;
+        if (['install', 'rollback'].includes(request.action)) prepared = null;
+        resolve(result);
+      }
+      if (quitting && !active) app.quit();
+    });
+    child.stdin.write(JSON.stringify(request) + '\n');
+  });
+  job.promise = promise;
+  return job;
+}
+async function stopCapabilities() {
+  if (!capabilityJob) return;
+  capabilityJob.child.stdin.write('cancel\n');
+  try { await capabilityJob.promise; } catch {}
+}
+async function run(action, choices) {
+  if (!validActions.has(action)) throw Error('Unknown launcher action.');
+  if (action === 'check') return updates.refresh();
+  if (action === 'capabilities') {
+    if (capabilityJob) return capabilityJob.promise;
+    if (!prepared || active) return null;
+    capabilityJob = service({ action, compiled: prepared.compiled }, true);
+    try { return await capabilityJob.promise; } finally { capabilityJob = null; }
+  }
+  if (active) throw Error('Please wait for the current operation to finish.');
+  if (['play','safe','save','probe','install','rollback'].includes(action)) await stopCapabilities();
+  const request = { action };
+  if (['probe', 'save', 'play'].includes(action)) request.settings = settings(choices);
+  if (action === 'play' && prepared) request.prepared = prepared;
+  return service(request).promise;
+}
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { if (window) { window.restore(); window.focus(); } });
+  app.whenReady().then(() => {
+    let language;
+    const preferenceFile = path.join(app.getPath('userData'), 'launcher-preferences.json');
+    const readLanguage = async () => {
+      if (language) return language;
+      let saved;
+      try { saved = JSON.parse(await fs.readFile(preferenceFile, 'utf8')).language; } catch {}
+      language = chooseLanguage(saved, app.getPreferredSystemLanguages());
+      return language;
+    };
+    const work = screen.getPrimaryDisplay().workAreaSize;
+    window = new BrowserWindow({ width: Math.min(1120, work.width - 32), height: Math.min(800, work.height - 32),
+      minWidth: Math.min(700, work.width), minHeight: Math.min(560, work.height), frame: false, backgroundColor: '#111015', show: false,
+      webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
+    });
+    window.setMenu(null);
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    window.webContents.on('will-navigate', event => event.preventDefault());
+    window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    window.webContents.session.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !details.url.startsWith('file:') && !details.url.startsWith('data:') }));
+    window.once('ready-to-show', () => window.show());
+    window.webContents.once('did-finish-load', () => {
+      updates = updatePoller(() => service({ action: 'check' }, true).promise, data => emit({ type: 'update-check', data }));
+    });
+    window.on('close', event => {
+      if (active && !active.playing) { event.preventDefault(); quitting = true; active.child.stdin.write('cancel\n'); emit({ type: 'progress', data: 'Cancelling before closing…' }); }
+    });
+    ipcMain.handle('launcher:run', async (event, action, choices) => { trusted(event); return run(action, choices); });
+    ipcMain.handle('launcher:language', async (event, value) => {
+      trusted(event);
+      if (value === undefined) return readLanguage();
+      if (!['en', 'ru'].includes(value)) throw Error('Unsupported language.');
+      await fs.mkdir(path.dirname(preferenceFile), { recursive: true });
+      await fs.writeFile(preferenceFile + '.tmp', JSON.stringify({ language: value }));
+      await fs.rename(preferenceFile + '.tmp', preferenceFile);
+      language = value;
+      return language;
+    });
+    ipcMain.handle('launcher:cancel', event => { trusted(event); if (active && !active.playing) active.child.stdin.write('cancel\n'); });
+    ipcMain.handle('launcher:logs', async event => {
+      trusted(event);
+      const logs = path.join(process.env.APPDATA, 'Godot', 'app_userdata', 'Etherlords Duel', 'logs');
+      await fs.mkdir(logs, { recursive: true }); await shell.openPath(logs);
+    });
+    ipcMain.handle('launcher:window', (event, command) => {
+      trusted(event);
+      if (command === 'close') window.close();
+      else if (command === 'minimize') window.minimize();
+      else if (command === 'maximize') window.isMaximized() ? window.unmaximize() : window.maximize();
+    });
+    ipcMain.handle('launcher:restart', event => {
+      trusted(event); if (active) return;
+      app.relaunch({ execPath: path.join(root, 'Demiurges Launcher.exe'), args: [] }); app.quit();
+    });
+    window.loadFile(entry);
+  });
+  app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', () => {
+    updates?.stop();
+    for (const job of services) if (!job.playing) job.child.stdin.write('cancel\n');
+  });
+}

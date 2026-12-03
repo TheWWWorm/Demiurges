@@ -26,6 +26,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	get_window().title = "Demiurges"
+	# Keep normal boot independent of the launcher's game classes. Only these
+	# explicit helper processes load the bridge, before any session is opened.
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--launcher-probe="):
+			load("res://src/content/launcher_probe.gd").run(get_tree(), arg.trim_prefix("--launcher-probe="))
+			return
+		if arg.begins_with("--launcher-settings="):
+			load("res://src/content/launcher_bridge.gd").run(get_tree())
+			return
 	# A saved choice of the other renderer starts the game again before
 	# anything is compiled (ELRendererChoice names no other game class).
 	if ELRendererChoice.restart_early(get_tree()): return

@@ -19,11 +19,11 @@ Captured in the engine at 3840×2160 with path tracing, sharper icons, interface
 
 ![A round of Autochess: two full armies clash in the desert](docs/screenshots/autochess.jpg)
 
-## What's new in 0.35.0
+## What's new in 0.36.0
 
-- **Day and night outdoors.** A shared visual cycle is on by default for adventure maps and outdoor battles. Dungeons, enclosed halls and the Ether plane keep their own lighting; time carries through encounters and pauses in menus.
-- **Etherlords II combat fixes.** Restore spell-theft visuals and sound, silence queued phase sounds after leaving a duel, and repair Diamanda's reactive wards and the White Lord's Pale detection and bonus draws.
-- **More recoverable-content documentation.** The English and Russian wiki now covers unused rods, resource loot, disabled skills and boss-script repairs. [Full changelog](CHANGELOG.md#0350)
+- **Windows launcher.** Install the game, download updates, choose startup graphics settings and launch in one place. The EN/RU interface checks graphics automatically, remembers the results, and prefers the discrete GPU on laptops.
+- **Weekly events per mission.** Etherlords I mission setup now has a weekly-events checkbox, starting from your global preference and using controls that match the original interface.
+- **Moving daylight and moonlight.** The sun and moon rise and set gradually, changing the direction and length of outdoor shadows. [Full changelog](CHANGELOG.md#0360)
 
 ## Play in your browser
 
@@ -49,7 +49,7 @@ The browser version needs WebGL 2 and a desktop-class browser or a recent phone 
 
 Download the package for your system from the [Releases](https://github.com/TheWWWorm/Demiurges/releases) page.
 
-- **Windows (x86-64):** extract the ZIP and run `Demiurges.exe`. The program is not signed, so Windows SmartScreen may warn about an unrecognised app; choose **More info → Run anyway**.
+- **Windows (x86-64):** extract the ZIP and run `Demiurges Launcher.exe` when included (older packages use `Demiurges.exe`). The standalone launcher ZIP can download the game with **Install Demiurges**, then check graphics automatically and switch to Play. The full ZIP includes the game for offline installation. The Electron launcher also offers updates, startup graphics settings and a Compatibility recovery launch. Original Etherlords files are still required. Its EN/RU switch defaults to the system language and remembers your choice. It needs .NET Framework 4.8 or newer, included in recent Windows 10 and Windows 11 installations. The program is not signed, so Windows SmartScreen may warn about an unrecognised app; choose **More info → Run anyway**.
 - **Linux (x86-64):** extract the archive and run `Demiurges.x86_64`. If your file manager dropped the executable permission, run `chmod +x Demiurges.x86_64` first.
 - **macOS (Apple silicon and Intel, one universal app):** extract the ZIP and open `Demiurges.app`. The app is not signed or notarized, so macOS may refuse the first start: right-click (or Control-click) the app and choose **Open**, or allow it under **System Settings → Privacy & Security**. You can also run `xattr -dr com.apple.quarantine Demiurges.app` in Terminal.
 - **Android 7+ (ARM64 / x86-64), preview:** install the APK; allow your browser or file manager to install apps when it asks. On first start, choose a game data pack (`.elpack`, see [Play in your browser](#play-in-your-browser)) or the GOG installer (`setup_etherlords*.exe`), which is unpacked without being run. Unpacking the installer takes longer on a phone than on a computer; a data pack is quicker still.
@@ -197,6 +197,8 @@ GitHub Actions runs the headless smoke suite and compares the live duel rules wi
 The GOG installer is unpacked by a small compiled library in [`game/native`](game/native), prebuilt for every exported platform in `game/native/bin`. To rebuild it, run `python3 game/native/build.py --zig /path/to/zig --ndk /path/to/android-ndk` ([Zig](https://ziglang.org/) builds the Windows, Linux and macOS libraries, the Android NDK the Android ones). Without the library the engine still imports installers, only much more slowly.
 
 The Godot export templates for 4.7 must be installed. See [the engine overview](docs/engine_overview.md) for how the code is organised.
+
+For the Windows launcher, install Node.js 26 and run `./tools/build_launcher.ps1 -Test`. Use `tools/export_windows.py` and `tools/package_windows.ps1` to produce a complete distribution and signed update packages. Publish releases with `tools/publish_release.ps1`, which automatically includes and verifies the launcher update feed. See [Windows launcher building, packaging and publication](docs/windows_launcher.md).
 
 ## License
 

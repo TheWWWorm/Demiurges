@@ -1,0 +1,17 @@
+{
+  "name": "demiurges-launcher",
+  "productName": "Demiurges Launcher",
+  "version": "1.0.4",
+  "private": true,
+  "description": "Windows launcher for Demiurges",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build": "node electron/build.cjs",
+    "test": "node electron/check.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.6.0",
+    "playwright": "1.65.2"
+  }
+}

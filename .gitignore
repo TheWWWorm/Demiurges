@@ -17,6 +17,7 @@ release/
 *.app/
 *.elpack
 __pycache__/
+node_modules/
 # Local Cloudflare deployment settings.
 .wrangler/
 # The exported Web build is committed for static hosting.

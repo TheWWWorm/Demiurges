@@ -120,6 +120,18 @@ func _front_menu() -> void:
 	menu.use_ai(_levels(1, 1))
 	check(menu.with_ai({}).get("ai") == _levels(1, 1), "front menu: a chapter's carried levels are shown")
 	check(int(menu.settings.values.duel_ai) == 0 and int(menu.settings.values.world_ai) == 2, "front menu: the Options choices are unchanged")
+	for enabled: bool in [true, false]:
+		menu.settings.values.astronomical_events = enabled
+		menu._weekly_events = null
+		check(menu.with_ai({}).astronomical_events == enabled, "first-game mission defaults to the global weekly-events preference: %s" % enabled)
+		menu._weekly_events = not enabled
+		menu.set_difficulty(2)
+		check(menu.with_ai({}).astronomical_events == not enabled, "changing difficulty preserves the mission's weekly-events choice")
+		check(menu.settings.values.astronomical_events == enabled, "mission weekly-events choice leaves the global preference unchanged")
+	menu._weekly_events = null
+	check(menu.with_ai({"astronomical_events": true}).astronomical_events, "a carried chapter keeps its own weekly-events choice")
+	menu.edition = "el2"
+	check(not menu.with_ai({}).has("astronomical_events"), "second-game mission does not gain a weekly-events override")
 	menu.free()
 
 func _setup_panel(profiles: Dictionary) -> void:
@@ -169,6 +181,7 @@ func _menu_screens(profile: ELProfile) -> void:
 	menu.show_screen("new")
 	menu.difficulty = 1
 	menu.show_screen("single")
+	await process_frame
 	var shown := func() -> Array:
 		var strip: Variant = menu.labels.get("ai_choices")
 		if not strip is Control or not is_instance_valid(strip): return []
@@ -176,16 +189,29 @@ func _menu_screens(profile: ELProfile) -> void:
 		for pick: Node in (strip as Control).find_children("*", "OptionButton", true, false): result.append((pick as OptionButton).selected)
 		return result
 	check(shown.call() == [0, 2], "Single screen at Normal shows the Options choices: %s" % [shown.call()])
+	var weekly: CheckBox = menu.labels.get("weekly_events")
+	check(weekly != null and weekly.button_pressed == bool(menu.settings.values.astronomical_events), "Single screen shows weekly events with the global default")
+	if weekly != null:
+		var in_canvas := menu.canvas.get_global_transform().affine_inverse() * weekly.get_global_transform() * Rect2(Vector2.ZERO, weekly.size)
+		check(Rect2(Vector2.ZERO, ELFrontMenu.DESIGN).encloses(in_canvas), "weekly-events checkbox fits the mission screen")
+		weekly.button_pressed = not weekly.button_pressed
+	var weekly_choice := menu.weekly_events_choice()
 	menu.single_ui.set_difficulty(0)
 	check(shown.call() == [1, 0], "Single screen: the lowest difficulty radio shows the originals: %s" % [shown.call()])
+	check(menu.with_ai({}).astronomical_events == weekly_choice, "Single screen keeps its weekly-events choice after changing difficulty")
 	menu.show_screen("new")
 	check(menu.ai_levels.is_empty(), "front menu: leaving the screens forgets the levels")
 	var row := _chapter(profile)
 	if not row.is_empty():
 		var carried := row.duplicate()
 		carried.ai = _levels(2, 0)
+		carried.astronomical_events = true
 		check(menu.show_chapter_info(carried, 0), "campaign info screen opens for a chapter")
+		await process_frame
 		check(shown.call() == [2, 0], "campaign info screen: a chapter's carried levels are shown at the lowest difficulty: %s" % [shown.call()])
+		var in_canvas := menu.canvas.get_global_transform().affine_inverse() * menu._weekly_checkbox.get_global_transform() * Rect2(Vector2.ZERO, menu._weekly_checkbox.size)
+		check(menu._weekly_checkbox.button_pressed and Rect2(Vector2.ZERO, ELFrontMenu.DESIGN).encloses(in_canvas), "campaign mission shows carried weekly events inside the screen")
+		check(is_equal_approx(menu._weekly_checkbox.size.y, menu._fight_monsters.size.y) and menu._weekly_checkbox.get_theme_font_size("font_size") == menu._fight_monsters.get_theme_font_size("font_size"), "mission checkboxes have matching heights and font sizes")
 		var strip: Control = menu.labels.ai_choices
 		check(strip.size.x * strip.scale.x <= ELFrontMenu.AI_CHOICES_WIDTH + 1.0, "campaign info screen: the AI strip fits between the decorative frames")
 		for pick: OptionButton in strip.find_children("*", "OptionButton", true, false):

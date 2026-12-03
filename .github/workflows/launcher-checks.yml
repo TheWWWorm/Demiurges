@@ -1,0 +1,39 @@
+name: Windows launcher checks
+
+on:
+  push:
+    paths:
+      - 'launcher/**'
+      - 'game/src/content/launcher_bridge.gd'
+      - 'game/src/render/boot_screen.gd'
+      - 'tools/*launcher*'
+      - 'tools/*windows*'
+      - 'tools/publish_release.ps1'
+      - '.github/workflows/launcher-checks.yml'
+  pull_request:
+    paths:
+      - 'launcher/**'
+      - 'game/src/content/launcher_bridge.gd'
+      - 'game/src/render/boot_screen.gd'
+      - 'tools/*launcher*'
+      - 'tools/*windows*'
+      - 'tools/publish_release.ps1'
+      - '.github/workflows/launcher-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+      - name: Build and verify Windows launcher
+        shell: pwsh
+        run: ./tools/build_launcher.ps1 -Test

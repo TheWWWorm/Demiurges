@@ -276,6 +276,8 @@ var settings_path := "user://settings.json"
 var ai_levels: Dictionary = {}
 var _ai_picks: Dictionary = {}
 var _fight_monsters: CheckBox
+var _weekly_events: Variant = null
+var _weekly_checkbox: CheckBox
 ## Screens a game is set up on, which keep `ai_levels`.
 const AI_SCREENS := ["campaigns", "legend", "mission", "map", "branch", "blazon", "blazon_single", "single", "select_mission"]
 ## Interface music, credits music and the Hall of Fame fanfare.
@@ -611,9 +613,12 @@ func show_screen(target: String) -> void:
 	_runner_button.tooltip_text = ELRemakeText.t("Gibberling run", profile)
 	if briefing != null: briefing.stop_voice()
 	if target != "mission": chapter = {}
-	if not target in AI_SCREENS: ai_levels.clear()
+	if not target in AI_SCREENS:
+		ai_levels.clear()
+		_weekly_events = null
 	_ai_picks.clear()
 	_fight_monsters = null
+	_weekly_checkbox = null
 	previous_screen = screen
 	screen = target
 	if single_ui != null: single_ui.close_picture()
@@ -1374,14 +1379,21 @@ func _label(key: String, value: String, rect: Rect2, size_px: int, color := TITL
 func add_ai_choices(top := CHOICE_TOP) -> Control:
 	if option_settings() == null: return null
 	if not ELAIChoice.valid(ai_levels): reset_ai()
-	var strip := HBoxContainer.new()
+	var strip := VBoxContainer.new()
 	strip.name = "AiChoices"
-	strip.add_theme_constant_override("separation", 18)
+	strip.add_theme_constant_override("separation", 6)
+	var kit := ELMenuKit.for_profile(profile) if profile != null else null
+	if kit != null: strip.theme = kit.theme()
+	if arial != null: strip.add_theme_font_override("font", arial)
+	var ai_row := HBoxContainer.new()
+	ai_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	ai_row.add_theme_constant_override("separation", 26)
+	strip.add_child(ai_row)
 	for key: String in ["duel_ai", "world_ai"]:
 		if not ELAIChoice.applies(key, edition): continue
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 8)
-		strip.add_child(pair)
+		ai_row.add_child(pair)
 		var caption := Label.new()
 		caption.text = ELRemakeText.t(ELAIChoice.caption(key), profile)
 		caption.add_theme_font_size_override("font_size", 16)
@@ -1393,16 +1405,23 @@ func add_ai_choices(top := CHOICE_TOP) -> Control:
 		pair.add_child(caption)
 		var pick := ELAIChoice.values_picker(ai_levels, key, profile)
 		_ai_picks[key] = pick
-		pick.custom_minimum_size = Vector2(170, 40)
+		pick.custom_minimum_size = Vector2(184, 32)
 		pick.add_theme_font_size_override("font_size", 16)
-		ELGameChoice.plain(pick)
 		pair.add_child(pick)
+		pick.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if kit == null: ELGameChoice.plain(pick)
 	if edition == "el1":
+		var rules := HBoxContainer.new()
+		rules.alignment = BoxContainer.ALIGNMENT_CENTER
+		rules.add_theme_constant_override("separation", 26)
+		strip.add_child(rules)
 		var monsters := HBoxContainer.new()
-		strip.add_child(monsters)
+		monsters.add_theme_constant_override("separation", 4)
+		rules.add_child(monsters)
 		_fight_monsters = ELAIChoice.monster_checkbox(ai_levels, _ai_picks.world_ai)
 		_fight_monsters.text = ELRemakeText.t(ELAIChoice.MONSTER_LABEL, profile)
 		_fight_monsters.add_theme_font_size_override("font_size", 16)
+		_fight_monsters.custom_minimum_size.y = 30
 		monsters.add_child(_fight_monsters)
 		var help := Button.new()
 		help.name = "NeutralMonsterHelp"
@@ -1410,21 +1429,45 @@ func add_ai_choices(top := CHOICE_TOP) -> Control:
 		help.tooltip_text = ELRemakeText.t("Help", profile)
 		var help_text := ELRemakeText.t(ELAIChoice.MONSTER_HELP, profile)
 		help.pressed.connect(func(): duel_ui.show_message(help_text, Callable(), false, 380.0))
-		ELGameChoice.plain(help)
-		var plate := help.get_theme_stylebox("normal") as StyleBoxTexture
-		if plate != null:
-			help.custom_minimum_size.x = plate.texture_margin_left + plate.texture_margin_right + 16.0
+		help.custom_minimum_size = Vector2(26, 30)
+		help.add_theme_font_size_override("font_size", 16)
+		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			help.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		monsters.add_child(help)
+		_weekly_checkbox = CheckBox.new()
+		_weekly_checkbox.name = "WeeklyEvents"
+		_weekly_checkbox.text = ELRemakeText.t("Weekly events", profile)
+		_weekly_checkbox.tooltip_text = ELRemakeText.t(ELAstronomicalEvents.HELP, profile)
+		_weekly_checkbox.custom_minimum_size.y = 30
+		_weekly_checkbox.add_theme_font_size_override("font_size", 16)
+		for state: String in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+			_weekly_checkbox.add_theme_color_override(state, ELGameChoice.INK)
+		_weekly_checkbox.button_pressed = weekly_events_choice()
+		_weekly_checkbox.toggled.connect(func(on: bool): _weekly_events = on)
+		rules.add_child(_weekly_checkbox)
+		labels["weekly_events"] = _weekly_checkbox
 	_show_ai()
 	canvas.add_child(strip)
+	# Resolve the inherited original-game theme before measuring its arrow.
+	if kit != null:
+		for pick: OptionButton in _ai_picks.values(): ELGameChoice._center_dropdown(pick)
 	var size := strip.get_combined_minimum_size()
 	strip.size = size
-	var scale_to_fit := minf(1.0, AI_CHOICES_WIDTH / maxf(size.x, 1.0))
+	if edition == "el1": top = minf(top, 666.0)
+	var scale_to_fit := minf(1.0, minf(AI_CHOICES_WIDTH / maxf(size.x, 1.0), (DESIGN.y - 30.0 - top) / maxf(size.y, 1.0)))
 	strip.scale = Vector2.ONE * scale_to_fit
 	var drawn_size := size * scale_to_fit
-	strip.position = Vector2(roundf((DESIGN.x - drawn_size.x) * 0.5), top + (size.y - drawn_size.y) * 0.5)
+	strip.position = Vector2(roundf((DESIGN.x - drawn_size.x) * 0.5), top)
 	labels["ai_choices"] = strip
 	return strip
+
+## A new mission takes the global preference once; changing difficulty does
+## not discard the mission's checkbox, and the global setting is untouched.
+func weekly_events_choice() -> bool:
+	if _weekly_events == null:
+		var preferences := option_settings()
+		_weekly_events = bool(chapter.get("astronomical_events", preferences.values.get("astronomical_events", false) if preferences != null else false))
+	return bool(_weekly_events)
 
 ## Text control rectangle from the Controls registry, in the 1024 layout.
 func control_rect(control: String) -> Rect2:
@@ -1707,6 +1750,7 @@ func _confirm_campaign() -> void:
 		return
 	difficulty = 1
 	ai_levels.clear()
+	_weekly_events = null
 	if edition == "el1": _open_legend("mission")
 	else:
 		second = ELSecondCampaign.new_game(difficulty)
@@ -1934,6 +1978,7 @@ func show_chapter_info(scenario: Dictionary, chosen_difficulty: int) -> bool:
 	selected_campaign = campaign_data.id
 	difficulty = clampi(chosen_difficulty, 0, 4)
 	chapter = scenario.duplicate()
+	_weekly_events = scenario.get("astronomical_events", null)
 	use_ai(ELAIChoice.from_scenario(scenario))
 	show_screen("mission")
 	return true
@@ -1982,6 +2027,9 @@ func with_ai(row: Dictionary) -> Dictionary:
 	if not ELAIChoice.valid(ai_levels): reset_ai()
 	var result := row.duplicate()
 	result.ai = ELAIChoice.normalized(ai_levels)
+	if edition == "el1":
+		if _weekly_events == null and row.has("astronomical_events"): _weekly_events = bool(row.astronomical_events)
+		result.astronomical_events = weekly_events_choice()
 	return result
 
 # --- Second game: campaign map -------------------------------------------------

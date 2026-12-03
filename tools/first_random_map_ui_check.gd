@@ -33,13 +33,18 @@ func _run() -> void:
 		root.size = Vector2i(1000, 740)
 		var screen := ELFirstRandomMapScreen.new()
 		root.add_child(screen)
-		screen.build(profile, 2, {"duel_ai": 2, "world_ai": 2})
+		screen.build(profile, 2, {"duel_ai": 2, "world_ai": 2}, true)
 		screen.configuration = ELFirstRandomMap.defaults()
 		screen.configuration.merge({"seed": "ui-check-" + language, "size": 64, "players": 2}, true)
 		screen._sync_fields()
 		screen.popup_centered_clamped(Vector2i(920, 680), 0.94)
 		await _frames()
 		check(ELFirstRandomMap.normalize(screen.options()) == screen.configuration, language + ": fields reproduce the recipe")
+		var weekly := screen.find_child("WeeklyEvents", true, false) as CheckBox
+		check(weekly != null and weekly.button_pressed and screen.weekly_events, language + ": random mission shows the inherited weekly-events preference")
+		if weekly != null:
+			weekly.button_pressed = false
+			check(not screen.weekly_events and ELFirstRandomMap.normalize(screen.options()) == screen.configuration, language + ": weekly-events choice changes the mission without changing its map recipe")
 		check(screen._presets.item_count >= 4, language + ": usable preset choices")
 		for index in range(1, screen._presets.item_count):
 			screen._preset_selected(index)

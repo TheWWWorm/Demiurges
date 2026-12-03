@@ -395,6 +395,9 @@ static func apply_upscaling(viewport: Viewport, values: Dictionary) -> void:
 
 ## A report of both SDKs and the requests, for the status file and logs.
 static func status_report(values: Dictionary) -> Dictionary:
+	# Detailed in-game tracing reports are loaded only when requested. The
+	# launcher's small capability probe must not compile the whole game.
+	var tracing: GDScript = load("res://src/render/path_tracing.gd")
 	return {"platform_ready": platform_ready(), "running_owner": OWNER_NAMES[running_owner()],
 		"wanted_owner": wanted_owner(values), "owner_file": read_owner_file(),
 		"requested": {"upscaler": upscaler_of(values), "quality": quality_of(values),
@@ -405,15 +408,15 @@ static func status_report(values: Dictionary) -> Dictionary:
 		"frame_generation_reason": frame_generation_reason(values) if generation_of(values) != OFF else "",
 		"ray_reconstruction_reason": ray_reconstruction_reason(values, bool(values.get("path_tracing", false))),
 		"ray_reconstruction_active": ray_reconstruction_active(values),
-		"path_tracing_ray_reconstruction": ELPathTracing.ray_reconstruction_report,
-		"path_tracing_limits": ELPathTracing.limits_report,
+		"path_tracing_ray_reconstruction": tracing.ray_reconstruction_report,
+		"path_tracing_limits": tracing.limits_report,
 		"max_fps": Engine.max_fps,
 		"nvidia": status(NVIDIA), "amd": status(AMD)}
 
 # --- Frame generation while playing -------------------------------------------
 
 ## The game's settings.
-var settings: ELSettings
+var settings: RefCounted
 ## Returns what on screen stops frame generation now (menus, loading,
 ## movies, no map or battle shown): an Array of short names.
 var scene_blockers: Callable
@@ -436,7 +439,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if settings == null: return
-	var values := settings.values
+	var values: Dictionary = settings.values
 	var upscaling := active_upscaler(values)
 	if upscaling != _upscaling:
 		_upscaling = upscaling

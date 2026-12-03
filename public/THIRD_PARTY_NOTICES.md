@@ -17,6 +17,15 @@ Godot is distributed under the MIT license and its own third-party notices.
 Original Etherlords and Etherlords II content is supplied by the player and is
 not part of this engine’s source or license.
 
+## Windows launcher
+
+Electron and Chromium carry their own licences and third-party notices, shipped
+in the complete Windows launcher runtime (`LICENSE`, `LICENSES.chromium.html`).
+The launcher's supplied Etherlords promotional illustration is separate from
+the engine's Apache-2.0 code license; original rights remain with their holders.
+The Demiurges wordmark was generated for this launcher using the supplied cover
+as a lettering-style reference. See `launcher/assets/README.md` for provenance.
+
 The Lua 4.0 binary reader and virtual-machine semantics in `src/content/lua_*.gd`
 are a new Godot adaptation informed by Lua 4.0's `lundump.c`, `lopcodes.h`, and
 `lvm.c`, copyright (C) 1994–2000 TeCGraf, PUC-Rio. This is an altered implementation,

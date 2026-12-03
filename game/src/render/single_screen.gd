@@ -403,11 +403,12 @@ func open_random_map() -> void:
 		_random_map_dialog.queue_free()
 	_random_map_dialog = ELFirstRandomMapScreen.new()
 	menu.add_child(_random_map_dialog)
-	_random_map_dialog.build(profile(), menu.difficulty, menu.ai_levels)
+	_random_map_dialog.build(profile(), menu.difficulty, menu.ai_levels, menu.weekly_events_choice())
 	_random_map_dialog.requested.connect(func(configuration: Dictionary, difficulty: int, ai: Dictionary):
 		var row := {"file_name": ELFirstRandomMap.id_for_config(configuration), "player": 1,
 			"random_map": configuration, "ai": ai, "player_name": ELPlayerProfile.current_name(profile()),
 			"logo": ELPlayerProfile.blazon.x, "colour": ELPlayerProfile.blazon.y}
+		row.astronomical_events = _random_map_dialog.weekly_events
 		menu.campaign_requested.emit("el1", row, difficulty))
 	_random_map_dialog.popup_centered_clamped(Vector2i(920, 680), 0.94)
 

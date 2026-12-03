@@ -111,6 +111,8 @@ const SUN_ROTATION := Vector3(-40, 120, 0)
 const SUN_ENERGY := 0.7
 const SHADOW_SUN_ENERGY := 0.4
 var sun: DirectionalLight3D
+var _solar_shadow_strength := 1.0
+var _silhouettes := false
 ## The map's ambient light and background.
 var environment: Environment
 ## Etherlords II colourless zones: the session whose level is shown.
@@ -1433,6 +1435,7 @@ func _sync_blob(uid: int, present: bool) -> void:
 func set_blob_shadows(on: bool) -> void:
 	if blobs != null: blobs.visible = on
 	var silhouettes := on and map != null and map.profile.id in ["el1", "el2"]
+	_silhouettes = silhouettes
 	if sun != null:
 		# Preserve tracing's ownership when Options reapplies map settings.
 		# Its deactivation restores this updated preference from the metadata.
@@ -1444,12 +1447,17 @@ func set_blob_shadows(on: bool) -> void:
 		# Only the compatibility renderer's encoded sun pass needs the lower energy.
 		var encoded := silhouettes and ELEffectLook.encoded_sun_pass(environment)
 		sun.light_energy = SHADOW_SUN_ENERGY if encoded else SUN_ENERGY
+	sync_sun_direction(_solar_shadow_strength)
+
+## The terrain's baked-colour shader applies shadow strength independently
+## of DirectionalLight3D energy. Fade it too at sunrise/sunset, and keep relief
+## and water highlights on the moving sun/moon instead of a fixed vector.
+func sync_sun_direction(strength := 1.0) -> void:
+	_solar_shadow_strength = clampf(strength, 0.0, 1.0)
 	var material := _terrain_material()
-	if material != null:
-		material.set_shader_parameter("shadow_strength", SILHOUETTE_STRENGTH if silhouettes else 0.0)
-		# EL1 rotates the map sun with its camera convention. Relief and water
-		# highlights must follow it instead of retaining EL2's default vector.
-		if sun != null: material.set_shader_parameter("detail_sun", sun.basis.z.normalized())
+	if material == null: return
+	material.set_shader_parameter("shadow_strength", SILHOUETTE_STRENGTH * _solar_shadow_strength if _silhouettes else 0.0)
+	if is_instance_valid(sun): material.set_shader_parameter("detail_sun", sun.basis.z.normalized())
 
 ## Whether an object casts the original's silhouette shadow on the ground
 ## (recorded footage of both games shows them under trees, rocks and

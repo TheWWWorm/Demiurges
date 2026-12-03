@@ -48,3 +48,11 @@ jobs:
             game/native/el_duel_brain.c -o game/native/bin/libel_duel_brain.linux.x86_64.so -lm
       - name: Run headless checks
         run: python3 tools/check_project.py '${{ matrix.suite }}'
+      - name: Check launcher settings protocol
+        if: matrix.suite == 'smoke'
+        run: python3 tools/check_launcher.py --godot godot
+      - name: Check mission options
+        if: matrix.suite == 'smoke'
+        run: |
+          godot --headless --path game --script ../tools/difficulty_ai_check.gd
+          godot --headless --path game --script ../tools/first_random_map_ui_check.gd

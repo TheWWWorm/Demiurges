@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.36.0
+
+- Add a standalone Windows launcher download with an Install Demiurges button, verified first-time game downloads, progress, retry, and automatic graphics setup after installation.
+- Include signed game/launcher update packages in the release publishing command, verify all uploaded checksums before publication, and keep the latest-release feed usable for future updates.
+- Add a Windows launcher with shared startup graphics settings, a Vulkan rendering and capability test, Compatibility recovery launch, signed game/launcher updates and previous-game rollback. Add reproducible Windows export, packaging and launcher checks.
+- Use a responsive Electron launcher interface with the supplied Etherlords artwork, a silver Demiurges title, dark controls and an EN/RU switch that defaults to the system language and remembers changes.
+- Check updates on startup and hourly, with a pulsing Updates indicator and a download/version button beside Play that shows installation progress and locks the controls. Gate graphics options by actual GPU/SDK support, prefer the discrete GPU on hybrid laptops, and start directly without repeating graphics tests.
+- Read and save launcher graphics preferences without starting hidden game helpers. Run a small graphics probe automatically on new systems, show its status below Play, and reuse cached results across launches and unrelated game updates. Keep the launcher visible until the game window opens.
+- Add a weekly-events checkbox to Etherlords I mission setup, including random missions, initialized from the global preference while keeping the mission's choice separate.
+- Align mission AI selectors and event/neutral-battle checkboxes with matching original-game fonts and control sizes.
+- Move the outdoor sun and moon through rising and setting arcs so character shadows change direction and length gradually. Synchronize terrain/water light and fade direct light at the horizon; preserve authored indoor lighting and restore it when the cycle is disabled.
+
 ## 0.35.0
 
 - Restore Etherlords II spell-theft visuals and sound for Robber creatures and Lamia/Orc specializations ([#394](https://github.com/TheWWWorm/Demiurges/issues/394)).
