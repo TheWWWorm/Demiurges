@@ -87,6 +87,10 @@ const ENTER_TIME := 0.55
 ## character's picture.
 const CARD := 64.0
 const TEXT_WIDTH := 160.0
+## The column for a text longer than LONG_TEXT_LINES at TEXT_WIDTH, and the
+## widest a touched character's name may make its cell.
+const WIDE_TEXT := 280.0
+const LONG_TEXT_LINES := 9
 ## Extra room inside the open card's right edge (design pixels).
 const RIGHT_PAD := 8.0
 const TARGET := 40.0
@@ -868,7 +872,9 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 	var name_size := int(round(10.0 * k))
 	var title := String(entry.title)
 	var text := String(entry.text)
-	var text_lines := -1 if entry.kind == "astronomical" else 9
+	# Text is never cut: a long one first widens the column (up to
+	# WIDE_TEXT), then wraps onto as many lines as it needs.
+	var text_lines := -1
 	var picture_size := _shaped(entry.icon, CARD) * k
 	# The text column is as wide as its widest line, up to TEXT_WIDTH.
 	var widest := 0.0
@@ -876,7 +882,9 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 	# The name is never cut: a longer one widens the column past TEXT_WIDTH
 	# (the outline needs a little room on each side too).
 	var title_width := _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x + 6.0 * k
-	var card_width := maxf(maxf(picture_size.x, title_width), minf(TEXT_WIDTH * k, widest + 2.0 * k))
+	var column := TEXT_WIDTH * k
+	if _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, column, text_size).y > text_size * 1.3 * LONG_TEXT_LINES: column = WIDE_TEXT * k
+	var card_width := maxf(maxf(picture_size.x, title_width), minf(column, widest + 2.0 * k))
 	var text_height := 0.0
 	if not text.is_empty():
 		var wrapped := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, card_width, text_size, text_lines)
@@ -895,16 +903,16 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 	var cell_width := face_height * k
 	for target: Dictionary in targets: cell_width = maxf(cell_width, _shaped(target.icon, face_height).x * k)
 	# And as wide as the longest name, so a name is shown whole (only one
-	# past the text column's width is shortened).
+	# wider than WIDE_TEXT is shortened).
 	for target: Dictionary in targets:
-		cell_width = maxf(cell_width, minf(TEXT_WIDTH * k, _font.get_string_size(String(target.name), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x + 4.0 * k))
+		cell_width = maxf(cell_width, minf(WIDE_TEXT * k, _font.get_string_size(String(target.name), HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x + 4.0 * k))
 		for line: String in str(target.get("detail", "")).split("\n"):
 			cell_width = maxf(cell_width, minf(TEXT_WIDTH * k, _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x + 4.0 * k))
 	var row_height := face_height * k + name_size * 1.9
 	var detail_height := 0.0
 	for target: Dictionary in targets:
 		if not str(target.get("detail", "")).is_empty():
-			detail_height = maxf(detail_height, _font.get_multiline_string_size(str(target.detail), HORIZONTAL_ALIGNMENT_CENTER, cell_width, name_size, 3).y + 3.0 * k)
+			detail_height = maxf(detail_height, _font.get_multiline_string_size(str(target.detail), HORIZONTAL_ALIGNMENT_CENTER, cell_width, name_size).y + 3.0 * k)
 	row_height += detail_height
 	var target_block := Vector2.ZERO
 	if not targets.is_empty():
@@ -952,4 +960,4 @@ func _draw_card(entry: Dictionary, tile: Rect2) -> void:
 		var name := _fitted(_font, String(target.name), cell_width, name_size)
 		draw_string(_font, Vector2(cell.x, face.end.y + name_size * 1.8), name, HORIZONTAL_ALIGNMENT_CENTER, cell_width, name_size, TIP_INK)
 		if not str(target.get("detail", "")).is_empty():
-			draw_multiline_string(_font, Vector2(cell.x, face.end.y + name_size * 3.1), str(target.detail), HORIZONTAL_ALIGNMENT_CENTER, cell_width, name_size, 3, TIP_INK)
+			draw_multiline_string(_font, Vector2(cell.x, face.end.y + name_size * 3.1), str(target.detail), HORIZONTAL_ALIGNMENT_CENTER, cell_width, name_size, -1, TIP_INK)
