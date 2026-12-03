@@ -26,6 +26,8 @@ $ui = @(('/win32manifest:' + (Join-Path $source 'app.manifest')), ('/win32icon:'
 $hostFiles = @((Join-Path $source 'GameClient.cs'), (Join-Path $source 'StartupSettings.cs'), (Join-Path $source 'GraphicsAdapter.cs'), ('/win32manifest:' + (Join-Path $source 'app.manifest')), ('/resource:' + $publicKey + ',Demiurges.UpdateKey.xml'))
 Compile-Launcher 'LauncherHost.exe' 'LauncherHost.cs' 'exe' $hostFiles
 Compile-Launcher 'Demiurges Launcher.exe' 'Bootstrap.cs' 'winexe' $ui
+# Lets Windows offer the .NET Framework 4.8 download when it is missing.
+Copy-Item -LiteralPath (Join-Path $source 'Bootstrap.exe.config') -Destination (Join-Path $Output 'Demiurges Launcher.exe.config') -Force
 Copy-Item -LiteralPath $publicKey -Destination (Join-Path $Output 'update-public-key.xml') -Force
 if ($Test) {
     Compile-Launcher 'LauncherTests.exe' 'LauncherTests.cs' 'exe' @((Join-Path $source 'GraphicsAdapter.cs'), (Join-Path $source 'StartupSettings.cs'))

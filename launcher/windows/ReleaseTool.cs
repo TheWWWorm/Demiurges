@@ -124,6 +124,9 @@ namespace Demiurges.Launcher
                     throw new InvalidDataException("Build the complete Electron launcher before packaging.");
                 CopyTree(electron, launcher);
                 File.Copy(Path.Combine(launcherBuild, "Demiurges Launcher.exe"), Path.Combine(distribution, "Demiurges Launcher.exe"));
+                // Without it, a missing .NET Framework 4.8 gives no download prompt.
+                if (!File.Exists(Path.Combine(launcherBuild, "Demiurges Launcher.exe.config"))) throw new InvalidDataException("Build the launcher with its .NET Framework requirement first.");
+                File.Copy(Path.Combine(launcherBuild, "Demiurges Launcher.exe.config"), Path.Combine(distribution, "Demiurges Launcher.exe.config"));
                 File.WriteAllText(Path.Combine(game, "package.json"), Data.Json(new { protocol = 1, component = "game", version = gameVersion }));
                 File.WriteAllText(Path.Combine(launcher, "package.json"), Data.Json(new { protocol = 1, component = "launcher", version = launcherVersion }));
                 Data.AtomicWrite(Path.Combine(distribution, "current.json"), Data.Json(new Dictionary<string, object> {
@@ -141,6 +144,7 @@ namespace Demiurges.Launcher
                 string standalone = Path.Combine(output, Path.GetFileNameWithoutExtension(launcherZip));
                 CopyTree(launcher, Path.Combine(standalone, "launcher", launcherVersion));
                 File.Copy(Path.Combine(distribution, "Demiurges Launcher.exe"), Path.Combine(standalone, "Demiurges Launcher.exe"));
+                File.Copy(Path.Combine(distribution, "Demiurges Launcher.exe.config"), Path.Combine(standalone, "Demiurges Launcher.exe.config"));
                 Data.AtomicWrite(Path.Combine(standalone, "current.json"), Data.Json(new {
                     schema = 1, launcher = new { version = launcherVersion, path = "launcher/" + launcherVersion }
                 }));

@@ -13,7 +13,10 @@ existing Steam discovery or folder/import setup.
 The launcher offers
 Play, a Compatibility recovery launch, startup graphics settings, a graphics
 test, and optional game/launcher updates. Windows 10/11 with .NET Framework
-4.8 or newer is required. The interface ships with Electron; its native helper
+4.8 or newer is required. `Demiurges Launcher.exe.config` declares that requirement, so on a
+system without it Windows shows its standard prompt offering the .NET Framework
+4.8 download instead of the launcher failing later. Updates never replace this
+stable entry point or its config; only fresh downloads carry a changed copy. The interface ships with Electron; its native helper
 handles game processes and authenticated updates. The interface disables GPU
 acceleration so recovery remains available when the game cannot initialize Vulkan.
 
