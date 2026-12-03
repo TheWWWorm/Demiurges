@@ -19,6 +19,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_selection()
 	_map_materials()
+	_baked_night_light()
 	_fog_and_pickups()
 	if OS.get_cmdline_user_args().has("--render"):
 		if DisplayServer.get_name() == "headless": check(false, "render probes require a real renderer")
@@ -26,6 +27,7 @@ func _run() -> void:
 			await _selection_render()
 			await _fog_render()
 			await _reflection_render()
+			await _night_render()
 	print("Adventure presentation: %d checks, %d failure(s)" % [checks, failures.size()])
 	quit(1 if not failures.is_empty() else 0)
 
@@ -153,11 +155,68 @@ func _map_materials() -> void:
 	scene.set_blob_shadows(true)
 	check((first.material.get_shader_parameter("detail_sun") as Vector3).is_equal_approx(scene.sun.basis.z.normalized()), "map relief and water highlights follow the actual first-game sun rotation")
 	check(not (first.material.get_shader_parameter("detail_sun") as Vector3).is_equal_approx(Vector3(0.6634, 0.6428, -0.3830)), "rotated first-game lighting no longer uses the second-game default direction")
+	scene.sync_time_of_day(0.06)
+	check(is_equal_approx(first.material.get_shader_parameter("time_of_day_gain"), 0.06) and second.material.get_shader_parameter("time_of_day_gain") == null, "night dims only the active map's painted terrain")
+	scene.sun.set_meta("traced_shadow", true)
+	scene.sync_time_of_day(0.06)
+	check(is_equal_approx(first.material.get_shader_parameter("time_of_day_gain"), 1.0), "path tracing receives neutral terrain pixels for its own illumination")
+	check(first.material.get_shader_parameter("traced_lighting"), "path tracing takes ownership of authored ground lamps")
+	check(is_equal_approx(first.material.get_shader_parameter("reflection_light_gain"), 0.06), "path-traced water still accounts for the reflected viewport's existing night light")
+	scene.sun.remove_meta("traced_shadow")
+	scene.sync_time_of_day(0.06)
+	check(is_equal_approx(first.material.get_shader_parameter("time_of_day_gain"), 0.06), "leaving path tracing restores raster night illumination")
+	check(not first.material.get_shader_parameter("traced_lighting"), "leaving path tracing restores raster ground lamps")
+	scene.sync_time_of_day(1.0)
+	check(is_equal_approx(first.material.get_shader_parameter("time_of_day_gain"), 1.0), "disabling the cycle restores the original painted terrain")
 	first.free()
 	check(second.material.get_shader_parameter("water_reflection") == null and not second.material.get_shader_parameter("water_reflection_enabled"), "closing one view leaves the other map's reflection state intact")
 	scene.terrain = null
 	scene.free()
 	second.free()
+
+func _baked_night_light() -> void:
+	var scene := ELAdventureScene.new()
+	var source := StandardMaterial3D.new()
+	source.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	source.set_meta(ELFigure.AUTHORED_FULLBRIGHT, true)
+	source.albedo_color = Color(0.7, 0.6, 0.5)
+	var material := scene.baked_light.material_for(source)
+	var moving := scene.tree_wind.material_for(material, Vector3.ZERO)
+	scene.baked_light.remember(moving)
+	var fogged := scene._look_material(moving, 0.3, true, 0.5) as ShaderMaterial
+	scene.sync_time_of_day(0.06)
+	check(is_equal_approx(material.get_shader_parameter("time_of_day_gain"), 0.06)
+		and is_equal_approx(moving.get_shader_parameter("time_of_day_gain"), 0.06)
+		and is_equal_approx(fogged.get_shader_parameter("time_of_day_gain"), 0.06), "painted scenery, tree wind and fog copies share the current night illumination")
+	check(source.albedo_color == Color(0.7, 0.6, 0.5) and ELAdventureBakedLight.base(ELTreeWind.base(moving)) == source, "night leaves authored albedo intact for traced bounces and other views")
+	var copies := scene.baked_light._copies.size()
+	for i in 100: scene.sync_time_of_day(0.06 + i * 0.009)
+	check(scene.baked_light._copies.size() == copies, "a running cycle changes uniforms without creating a material per frame")
+	var model := ELModel.new()
+	var part := MeshInstance3D.new()
+	part.mesh = BoxMesh.new()
+	var glow := source.duplicate() as StandardMaterial3D
+	glow.emission_enabled = true
+	part.material_override = glow
+	model.parts["glow"] = part
+	model.add_child(part)
+	scene.baked_light.dress(model)
+	check(part.material_override == glow, "an explicitly emissive map object keeps its own light")
+	var painted := MeshInstance3D.new()
+	painted.mesh = BoxMesh.new()
+	painted.material_override = source
+	model.parts["painted"] = painted
+	model.add_child(painted)
+	var trunk := MeshInstance3D.new()
+	trunk.mesh = BoxMesh.new()
+	trunk.material_override = StandardMaterial3D.new()
+	model.parts["trunk"] = trunk
+	model.add_child(trunk)
+	scene.baked_light.dress(model)
+	check(painted.material_override is ShaderMaterial and trunk.material_override is StandardMaterial3D and part.material_override == glow,
+		"mixed scenery dims painted leaves while preserving its lit trunk and explicit glow")
+	model.free()
+	scene.free()
 
 func _blob_layer(scene: ELAdventureScene) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -416,6 +475,65 @@ func _reflection_render() -> void:
 		terrain.set_water(false)
 		check(not terrain._mirror_active and not terrain.is_processing(), "water off stops reflected rendering and update work")
 	root.msaa_3d = previous
+	fixture.stage.free()
+	await process_frame
+
+func _night_render() -> void:
+	var fixture := _stage("painted night light without dimming emissions")
+	var scene := ELAdventureScene.new()
+	fixture.stage.add_child(scene)
+	scene.set_process(false)
+	var source := fixture.ground.material_override as StandardMaterial3D
+	fixture.ground.material_override = scene.baked_light.material_for(source)
+	var glow := MeshInstance3D.new()
+	glow.mesh = BoxMesh.new()
+	glow.position = Vector3(1.5, 0.6, 0)
+	var emission := StandardMaterial3D.new()
+	emission.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	emission.albedo_color = Color(0.82, 0.3, 0.12)
+	glow.material_override = emission
+	fixture.stage.add_child(glow)
+	var day := await _frame("map_baked_day")
+	scene.sync_time_of_day(0.06)
+	var night := await _frame("map_baked_night")
+	var original := day.get_pixel(480, 320)
+	var expected := (original.srgb_to_linear() * 0.06).linear_to_srgb()
+	check(_colour_delta(night.get_pixel(480, 320), expected) < 0.035, "painted scenery darkens by a linear illumination gain in the active renderer")
+	var point := Vector2i((fixture.camera as Camera3D).unproject_position(glow.position) * Vector2(root.size) / root.get_visible_rect().size)
+	check(day.get_pixelv(point).r > 0.7 and _colour_delta(day.get_pixelv(point), night.get_pixelv(point)) < 0.005, "night leaves independent luminous geometry unchanged")
+	fixture.ground.hide()
+	glow.hide()
+	scene.map = _map_fixture()
+	scene.terrain = ELAdventureTerrain.new()
+	scene.add_child(scene.terrain)
+	scene.terrain.build(scene.map)
+	fixture.camera.position = Vector3(4, 8, -4)
+	fixture.camera.look_at(Vector3(4, 0, -4), Vector3.FORWARD)
+	scene.sync_time_of_day(1.0)
+	var ground_day := await _frame("map_terrain_day")
+	scene.sync_time_of_day(0.06)
+	var ground_night := await _frame("map_terrain_night")
+	expected = (ground_day.get_pixel(480, 320).srgb_to_linear() * 0.06).linear_to_srgb()
+	check(_colour_delta(ground_night.get_pixel(480, 320), expected) < 0.035, "painted ground uses the same linear night gain without a screen filter")
+	var lamps := PackedVector4Array()
+	lamps.resize(64)
+	lamps[0] = Vector4(4, 4, 10, 0)
+	lamps[1] = Vector4(0.2, 0, 0, 0)
+	scene.terrain.material.set_shader_parameter("ground_light_count", 1)
+	scene.terrain.material.set_shader_parameter("ground_lights", lamps)
+	scene.terrain.material.set_shader_parameter("ground_light_falloff", _solid(Color.WHITE))
+	var lamp_night := await _frame("map_terrain_night_lamp")
+	scene.sync_time_of_day(1.0)
+	var lamp_day := await _frame("map_terrain_day_lamp")
+	var night_added := lamp_night.get_pixel(480, 320).r - ground_night.get_pixel(480, 320).r
+	var day_added := lamp_day.get_pixel(480, 320).r - ground_day.get_pixel(480, 320).r
+	check(night_added > 0.15 and absf(night_added - day_added) < 0.025, "an authored ground lamp keeps its brightness as the daylight fades")
+	scene.sun = DirectionalLight3D.new()
+	scene.add_child(scene.sun)
+	scene.sun.set_meta("traced_shadow", false)
+	scene.sync_time_of_day(0.06)
+	var trace_input := await _frame("map_terrain_trace_input")
+	check(_colour_delta(trace_input.get_pixel(480, 320), ground_day.get_pixel(480, 320)) < 0.01, "the tracer receives unlit terrain without a second raster copy of object lamps")
 	fixture.stage.free()
 	await process_frame
 

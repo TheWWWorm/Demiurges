@@ -15,42 +15,77 @@ func check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	var cycle := ELDayNight.new()
-	check(not cycle.visible and ELSettings.SHARED.day_night_cycle and ELSettings.new().values.day_night_cycle, "the cycle is enabled by default and waits for an active outdoor scene")
+	check(not cycle.active and ELSettings.SHARED.day_night_cycle and ELSettings.new().values.day_night_cycle, "the cycle is enabled by default and waits for an active outdoor scene")
 	cycle.apply(true, 3, 0.0, 2)
-	check(cycle.visible and is_zero_approx(cycle.phase), "night preview takes effect immediately")
+	check(cycle.active and is_zero_approx(cycle.phase), "night preview takes effect immediately")
 	cycle.apply(true, 0, ELDayNight.CYCLE_SECONDS * 0.5, 2)
 	check(is_equal_approx(cycle.phase, 0.5), "half a live cycle advances night to noon")
 	cycle.apply(true, 0, 60.0, 1)
-	check(cycle.visible and is_equal_approx(cycle.phase, 0.5), "a menu pauses time without losing the world palette")
+	check(cycle.active and is_equal_approx(cycle.phase, 0.5), "a menu pauses time without losing the world lighting")
 	cycle.apply(true, 0, 60.0, 0)
-	check(not cycle.visible and is_equal_approx(cycle.phase, 0.5), "no active world hides the pass and preserves time for the next scene")
+	check(not cycle.active and is_equal_approx(cycle.phase, 0.5), "no active world restores lighting and preserves time for the next scene")
 	cycle.apply(true, 0, ELDayNight.CYCLE_SECONDS, 2)
 	check(is_equal_approx(cycle.phase, 0.5), "a complete cycle wraps without changing its phase")
 	cycle.apply(false, 3, 60.0, 2)
-	check(not cycle.visible and is_equal_approx(cycle.phase, 0.5), "disabling the option removes its pass and freezes its clock")
-	check(ELDayNight.palette(0.5).tint == Vector3.ONE and ELDayNight.palette(0.5).saturation == 1.0, "noon preserves the original world colours")
-	check((ELDayNight.palette(0.99999).tint as Vector3).distance_to(ELDayNight.palette(0.00001).tint) < 0.001, "midnight wraps continuously")
+	check(not cycle.active and is_equal_approx(cycle.phase, 0.5), "disabling the option restores lighting and freezes its clock")
+	check(is_equal_approx(ELDayNight.ambient_strength(0.5), 1.0), "noon preserves authored ambient illumination")
+	check(is_equal_approx(ELDayNight.ambient_strength(0.99999), ELDayNight.ambient_strength(0.00001)), "midnight illumination wraps continuously")
+	check(cycle.get_child_count() == 0, "time of day installs no full-screen colour filter")
 	for arena_id: String in ["Green.001", "Red.002", "Black.002", "Blue.001", "Fort.001", "Ship.001", "ChaotsCity.001", "VitalsCity.001", "SynthetsCity.001"]:
 		check(ELDayNight.outdoor_arena(arena_id), arena_id + " is outdoors")
 	for arena_id: String in ["Dungeon.001", "White.001", "Ether.001", "CustomInterior.001", ""]:
 		check(not ELDayNight.outdoor_arena(arena_id), arena_id + " retains its authored lighting")
 		cycle.apply(true, 3, 0.0, ELDayNight.world_context(ELDayNight.outdoor_arena(arena_id), false))
-		check(not cycle.visible, arena_id + " skips night grading even with a forced preview")
+		check(not cycle.active, arena_id + " skips night lighting even with a forced preview")
 	cycle.apply(true, 3, 0.0, ELDayNight.world_context(true, false))
 	cycle.apply(true, 0, ELDayNight.CYCLE_SECONDS * 0.5, ELDayNight.world_context(false, false))
-	check(not cycle.visible and is_equal_approx(cycle.phase, 0.5), "world time advances underground without changing its lighting")
+	check(not cycle.active and is_equal_approx(cycle.phase, 0.5), "world time advances underground without changing its lighting")
 	cycle.apply(true, 0, 60.0, ELDayNight.world_context(false, true))
-	check(not cycle.visible and is_equal_approx(cycle.phase, 0.5), "an underground menu pauses the shared clock")
+	check(not cycle.active and is_equal_approx(cycle.phase, 0.5), "an underground menu pauses the shared clock")
 	cycle.apply(true, 0, 0.0, ELDayNight.world_context(true, false))
-	check(cycle.visible and is_equal_approx(cycle.phase, 0.5), "returning outdoors uses the same elapsed world time")
+	check(cycle.active and is_equal_approx(cycle.phase, 0.5), "returning outdoors uses the same elapsed world time")
 	cycle.free()
 	_lighting()
+	_arena_calibration()
+	_idle_lighting()
 	if "--render" in OS.get_cmdline_user_args():
 		await _render()
 		await _render_shadows()
 	if "--scenes" in OS.get_cmdline_user_args(): await _scenes()
 	print("DAY/NIGHT: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+func _arena_calibration() -> void:
+	var map_sun := DirectionalLight3D.new()
+	var arena_sun := DirectionalLight3D.new()
+	root.add_child(map_sun)
+	root.add_child(arena_sun)
+	var map_env := Environment.new()
+	var arena_env := Environment.new()
+	map_env.ambient_light_energy = 0.7
+	arena_env.ambient_light_energy = 0.38
+	var source := {"light": map_sun, "environment": map_env}
+	var cycle := ELDayNight.new()
+	cycle.scene_light = func() -> Dictionary: return source
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
+	check(is_equal_approx(map_env.ambient_light_energy, 0.7 * ELDayNight.NIGHT_AMBIENT), "the map retains its existing night calibration")
+	source.light = arena_sun
+	source.environment = arena_env
+	source.night_ambient = ELDayNight.ARENA_NIGHT_AMBIENT
+	source.moon_energy = ELDayNight.ARENA_MOON_ENERGY
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
+	check(is_equal_approx(arena_env.ambient_light_energy, 0.38 * ELDayNight.ARENA_NIGHT_AMBIENT) and is_equal_approx(arena_sun.light_energy, ELDayNight.ARENA_MOON_ENERGY), "battle calibration illuminates actual ambient and moon light without a hero lamp")
+	check(is_equal_approx(map_env.ambient_light_energy, 0.7) and is_equal_approx(map_sun.light_energy, 1.0), "entering a battle restores the parked map's authored light")
+	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
+	check(is_equal_approx(arena_env.ambient_light_energy, 0.38) and is_equal_approx(arena_sun.light_energy, 1.0), "battle night calibration leaves authored daylight exact")
+	source.clear()
+	source.light = map_sun
+	source.environment = map_env
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
+	check(is_equal_approx(map_env.ambient_light_energy, 0.7 * ELDayNight.NIGHT_AMBIENT) and is_equal_approx(map_sun.light_energy, ELDayNight.MOON_ENERGY), "returning to the map does not carry the battle's night calibration")
+	cycle.free()
+	map_sun.free()
+	arena_sun.free()
 
 func _lighting() -> void:
 	var noon := Vector3(0.0, 0.8, -0.6)
@@ -63,15 +98,28 @@ func _lighting() -> void:
 	check(morning.direction.y < midday.direction.y and evening.direction.y < midday.direction.y, "sun rises toward noon and falls toward sunset")
 	var shadow_length := func(direction: Vector3) -> float: return Vector2(direction.x, direction.z).length() / direction.y
 	check(shadow_length.call(morning.direction) > shadow_length.call(midday.direction) * 2.0, "low morning sun throws longer character shadows than noon")
-	check(not midday.moon and midnight.moon and midnight.strength < midday.strength and midnight.strength > 0.0, "night uses a weaker moon on the same sky arc")
+	check(not midday.moon and midnight.moon and midnight.strength < midday.strength and midnight.strength > 0.0, "night uses a weaker moon on its own sky arc")
+	check((midnight.direction as Vector3).y < noon.y and (midnight.direction as Vector3).angle_to(noon) > 0.4, "moonlight has a lower elevation and distinct bearing instead of copying noon shadows")
+	check(ELDayNight.NIGHT_AMBIENT < ELDayNight.MOON_ENERGY * 0.25, "night reduces ambient fill more than directional light so local sources and shadows retain contrast")
+	var overhead_moon := ELDayNight.celestial_light(0.0, Vector3.UP)
+	check((overhead_moon.direction as Vector3).is_finite() and (overhead_moon.direction as Vector3).is_normalized() and overhead_moon.direction.y < 0.9, "an overhead authored sun still gives a finite lower lunar path")
 	for edge: float in [0.25, 0.75]:
+		check(ELDayNight.solar_direction(edge - 0.00001, noon).distance_to(ELDayNight.solar_direction(edge + 0.00001, noon)) < 0.001, "the sky's solar direction stays continuous across the lamp handoff at %.2f" % edge)
 		var before := ELDayNight.celestial_light(edge - 0.00001, noon)
 		var after := ELDayNight.celestial_light(edge + 0.00001, noon)
 		check(float(before.strength) < 0.0001 and float(after.strength) < 0.0001, "sun/moon handoff at %.2f fades direct shadows before changing sides" % edge)
-		check((before.direction as Vector3).dot(after.direction) < -0.99, "the next body rises from the opposite horizon at %.2f" % edge)
+		check(absf(before.direction.y) < 0.001 and absf(after.direction.y) < 0.001, "both independent light paths meet the horizon before the handoff at %.2f" % edge)
 	var wrapped_before := ELDayNight.celestial_light(0.99999, noon)
 	var wrapped_after := ELDayNight.celestial_light(0.00001, noon)
 	check((wrapped_before.direction as Vector3).distance_to(wrapped_after.direction) < 0.001, "the moon crosses midnight without a direction jump")
+	for i in 100:
+		var phase := fposmod(0.77 + float(i) * 0.0045, 1.0)
+		var a := ELDayNight.celestial_light(phase, noon)
+		var b := ELDayNight.celestial_light(phase + 1.0 / (60.0 * ELDayNight.CYCLE_SECONDS), noon)
+		if (a.direction as Vector3).angle_to(b.direction) >= 0.001:
+			check(false, "moon direction changes smoothly at normal frame cadence")
+			break
+		if i == 99: check(true, "moon direction changes smoothly at normal frame cadence")
 	for i in 100:
 		var phase := 0.27 + float(i) * 0.0045
 		var a := ELDayNight.celestial_light(phase, noon)
@@ -86,8 +134,11 @@ func _lighting() -> void:
 	sun.light_energy = 0.85
 	sun.light_color = Color(0.9, 0.8, 0.7)
 	var original := sun.basis
+	var environment := Environment.new()
+	environment.ambient_light_energy = 0.7
+	environment.ambient_light_color = Color(0.8, 0.9, 1.0)
 	var cycle := ELDayNight.new()
-	cycle.scene_light = func() -> Dictionary: return {"light": sun}
+	cycle.scene_light = func() -> Dictionary: return {"light": sun, "environment": environment}
 	cycle.phase = 0.3
 	cycle.apply(true, 0, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
 	check(not sun.basis.is_equal_approx(original) and sun.basis.z.is_equal_approx(morning.direction), "the cycle rotates the actual light used by raster and path tracing")
@@ -97,8 +148,19 @@ func _lighting() -> void:
 	check(sun.basis.is_equal_approx(held), "pausing the world freezes its shadow angle")
 	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
 	check(is_equal_approx(sun.light_energy, 0.85 * ELDayNight.MOON_ENERGY), "night preview updates the actual light while paused")
+	check(is_equal_approx(environment.ambient_light_energy, 0.7 * ELDayNight.NIGHT_AMBIENT), "night reduces the ambient illumination consumed by raster and path tracing")
+	check(is_equal_approx(float(environment.get_meta(ELDayNight.LIGHT_GAIN)), ELDayNight.NIGHT_AMBIENT), "painted scenery receives the same night illumination")
+	check(is_equal_approx(float(environment.get_meta(ELDayNight.LIGHT_PHASE)), 0.0), "skies and dusk fixtures receive the explicit night clock phase")
+	check((environment.get_meta(ELDayNight.SUN_DIRECTION) as Vector3).is_equal_approx(ELDayNight.solar_direction(0.0, noon)), "night skies keep the below-horizon sun direction independently from moonlight")
+	check(environment.ambient_light_color == Color(0.8, 0.9, 1.0), "the cycle preserves authored ambient colour")
+	for i in 12: cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(is_equal_approx(environment.ambient_light_energy, 0.7 * ELDayNight.NIGHT_AMBIENT), "repeated night updates do not compound ambient darkening")
+	environment.ambient_light_color = Color(0.4, 0.2, 0.1)
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(environment.ambient_light_color == Color(0.4, 0.2, 0.1), "spell-driven ambient colour composes with the night energy")
 	cycle.apply(true, 0, 0.0, ELDayNight.Context.ENCLOSED_PLAYING)
 	check(sun.basis.is_equal_approx(original) and is_equal_approx(sun.light_energy, 0.85), "entering an enclosed scene restores the outdoor world's authored light")
+	check(is_equal_approx(environment.ambient_light_energy, 0.7) and not environment.has_meta(ELDayNight.LIGHT_GAIN) and not environment.has_meta(ELDayNight.LIGHT_PHASE) and not environment.has_meta(ELDayNight.SUN_DIRECTION), "entering an enclosed scene restores ambient light and clears night and sky state")
 	cycle.apply(true, 2, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
 	cycle.apply(false, 0, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
 	check(sun.basis.is_equal_approx(original) and is_equal_approx(sun.light_energy, 0.85), "disabling the cycle restores direction and energy exactly")
@@ -107,6 +169,11 @@ func _lighting() -> void:
 	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
 	cycle.apply(false, 0, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
 	check(is_equal_approx(sun.light_energy, 0.6), "a changed graphics preference remains the new base energy after restoration")
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
+	environment.ambient_light_energy = 0.5
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
+	cycle.apply(false, 0, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
+	check(is_equal_approx(environment.ambient_light_energy, 0.5), "a changed ambient setting is preserved when the cycle stops")
 	sun.set_meta("traced_shadow", true)
 	sun.shadow_enabled = false
 	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
@@ -135,6 +202,46 @@ func _lighting() -> void:
 	check(is_zero_approx(float(world.terrain.material.get_shader_parameter("shadow_strength"))), "the cycle never re-enables shadows disabled in graphics settings")
 	world.free()
 
+## The clock must not keep invalidating a frozen light, while scene switches
+## and other systems changing it still take effect immediately.
+func _idle_lighting() -> void:
+	var sun := DirectionalLight3D.new()
+	root.add_child(sun)
+	sun.rotation_degrees = Vector3(-40, 120, 0)
+	var env := Environment.new()
+	var calls := [0, 0]
+	var source := {"light": sun, "environment": env,
+		"sync": func(_strength: float) -> void: calls[0] += 1,
+		"time_of_day": func(_gain: float) -> void: calls[1] += 1}
+	var cycle := ELDayNight.new()
+	cycle.scene_light = func() -> Dictionary: return source
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PLAYING)
+	check(calls == [1, 1], "a newly active night synchronizes the map immediately")
+	for i in 1000: cycle.apply(true, 3, 1.0 / 60.0, ELDayNight.Context.OUTDOOR_PLAYING)
+	check(calls == [1, 1], "a fixed night avoids repeated map uniform updates for 1,000 frames")
+	var night_basis := sun.basis
+	sun.basis = Basis.IDENTITY
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.basis == night_basis and calls == [2, 1], "an externally changed sun is corrected and resynchronized even while paused")
+	cycle.apply(true, 0, 0.5, ELDayNight.Context.OUTDOOR_PLAYING)
+	check(calls[0] == 3 and sun.basis != night_basis, "live moon movement still synchronizes on the very next frame")
+	var held := calls.duplicate()
+	for i in 1000: cycle.apply(true, 0, 1.0 / 60.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(calls == held, "a paused live cycle also leaves unchanged map uniforms idle")
+	var next_sun := DirectionalLight3D.new()
+	root.add_child(next_sun)
+	var next_env := Environment.new()
+	var next_calls := [0, 0]
+	source.light = next_sun
+	source.environment = next_env
+	source.sync = func(_strength: float) -> void: next_calls[0] += 1
+	source.time_of_day = func(_gain: float) -> void: next_calls[1] += 1
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(next_calls == [1, 1] and is_equal_approx(next_env.ambient_light_energy, ELDayNight.NIGHT_AMBIENT), "switching to another scene synchronizes its light even at the same time of day")
+	cycle.free()
+	sun.free()
+	next_sun.free()
+
 func _scenes() -> void:
 	AudioServer.set_bus_mute(0, true)
 	var view: Node = load("res://scenes/duel.tscn").instantiate()
@@ -158,8 +265,9 @@ func _scenes() -> void:
 			view.menu.hide()
 			view._hide_front_menu()
 			check(view.arena.scene_id == arena_id and view.arena.errors.is_empty(), edition + " loads " + arena_id)
+			check(view.camera.environment == view.arena.environment_settings, "the active battle camera uses its own scene illumination")
 			cycle._process(0.0)
-			check(cycle.visible == (arena_id == "Green.001"), edition + " " + arena_id + " applies the correct scene lighting rule")
+			check(cycle.active == (arena_id == "Green.001"), edition + " " + arena_id + " applies the correct scene lighting rule")
 			check(is_equal_approx(cycle.phase, 0.9), "loading " + arena_id + " preserves world time")
 			view.menu.show()
 			cycle._process(60.0)
@@ -168,7 +276,8 @@ func _scenes() -> void:
 			await process_frame
 	view._show_front_menu()
 	cycle._process(60.0)
-	check(not cycle.visible and is_equal_approx(cycle.phase, 0.9), "the actual main menu hides grading and pauses world time")
+	check(not cycle.active and is_equal_approx(cycle.phase, 0.9), "the actual main menu restores lighting and pauses world time")
+	if view.settings.has_meta("first_tutorial"): view.settings.remove_meta("first_tutorial")
 	view.queue_free()
 	await process_frame
 	await process_frame
@@ -215,7 +324,7 @@ func _render() -> void:
 	var day_colour := day.get_pixel(320, 180)
 	var night_colour := night.get_pixel(320, 180)
 	check(_distance(before.get_pixel(320, 180), day_colour) < 0.01, "day preview preserves rendered scenery with sharpening enabled")
-	check(night_colour.r < day_colour.r * 0.65 and night_colour.b > night_colour.r, "night visibly darkens scenery and adds a cool moonlit tint")
+	check(_distance(night_colour, day_colour) < 0.005, "night does not recolour or dim the finished screen")
 	check(_distance(before.get_pixel(100, 20), night.get_pixel(100, 20)) < 0.005, "night leaves interface pixels unchanged")
 	cycle.apply(false, 0, 0.0, 2)
 	var restored := await _capture()
@@ -230,7 +339,7 @@ func _render() -> void:
 	var corrected := await _capture()
 	var exponent := ELGammaLayer.exponent(0.3)
 	var expected := Color(pow(night_colour.r, exponent), pow(night_colour.g, exponent), pow(night_colour.b, exponent))
-	check(_distance(corrected.get_pixel(320, 180), expected) < 0.02, "gamma still applies after the night palette and sharpening")
+	check(_distance(corrected.get_pixel(320, 180), expected) < 0.02, "ordinary gamma and sharpening still work during night")
 	var hud_colour := before.get_pixel(100, 20)
 	expected = Color(pow(hud_colour.r, exponent), pow(hud_colour.g, exponent), pow(hud_colour.b, exponent))
 	check(_distance(corrected.get_pixel(100, 20), expected) < 0.02, "the interface receives only its ordinary gamma correction")
@@ -301,7 +410,7 @@ func _render_shadows() -> void:
 	var cycle := ELDayNight.new()
 	root.add_child(cycle)
 	cycle.set_process(false)
-	cycle.scene_light = func() -> Dictionary: return {"light": sun}
+	cycle.scene_light = func() -> Dictionary: return {"light": sun, "environment": environment.environment}
 	var centres: Array[Vector2] = []
 	var folder := ""
 	for arg: String in OS.get_cmdline_user_args():
@@ -320,6 +429,40 @@ func _render_shadows() -> void:
 		if not folder.is_empty(): shadowed.save_png(folder.path_join("shadow-%s.png" % ("morning" if phase < 0.5 else "evening")))
 	check(centres[0].x >= 0 and centres[1].x >= 0 and absf(centres[0].x - centres[1].x) > 35.0, "rendered character shadows move across the ground as the sun crosses the sky")
 	print("SHADOW CENTRES: morning=%s, evening=%s" % [centres[0], centres[1]])
+	var emitter := MeshInstance3D.new()
+	emitter.mesh = BoxMesh.new()
+	emitter.position = Vector3(-3.0, 1.0, 0.0)
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color.BLACK
+	glow.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	glow.emission_enabled = true
+	glow.emission = Color(0.8, 0.25, 0.05)
+	emitter.material_override = glow
+	world.add_child(emitter)
+	var ground_pixel := Vector2i(camera.unproject_position(Vector3(3.0, 0.0, 1.0)))
+	var glow_pixel := Vector2i(camera.unproject_position(emitter.position))
+	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	var day := await _capture()
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	var night := await _capture()
+	check(night.get_pixelv(ground_pixel).r < day.get_pixelv(ground_pixel).r * 0.5, "night darkens a real lit surface through reduced illumination")
+	check(_distance(day.get_pixelv(glow_pixel), night.get_pixelv(glow_pixel)) < 0.02, "emission retains its brightness and colour at night")
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(3.0, 1.0, 1.0)
+	lamp.light_color = Color(1.0, 0.5, 0.15)
+	lamp.light_energy = 2.0
+	lamp.omni_range = 5.0
+	world.add_child(lamp)
+	var firelit := await _capture()
+	check(firelit.get_pixelv(ground_pixel).r > night.get_pixelv(ground_pixel).r + 0.12, "local light illuminates the darkened scene without a screen filter dimming it")
+	if not folder.is_empty():
+		day.save_png(folder.path_join("lighting-day.png"))
+		night.save_png(folder.path_join("lighting-night.png"))
+		firelit.save_png(folder.path_join("lighting-night-lamp.png"))
+	lamp.queue_free()
+	cycle.apply(false, 0, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	var restored := await _capture()
+	check(_distance(day.get_pixelv(ground_pixel), restored.get_pixelv(ground_pixel)) < 0.01, "disabling the cycle restores rendered daytime illumination")
 	cycle.queue_free()
 	world.queue_free()
 	await process_frame

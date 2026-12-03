@@ -5,7 +5,7 @@ var objects_loaded := 0
 var errors: Array[String] = []
 var scene_id := ""
 var definition: Dictionary
-var moving_layers: Array[StandardMaterial3D] = []
+var moving_layers: Array[ShaderMaterial] = []
 var tree_wind := ELTreeWind.new()
 var layer_speeds: Array[float] = []
 var light: DirectionalLight3D
@@ -67,16 +67,63 @@ var _solids: Array = []
 var _lit_materials: Array[ShaderMaterial] = []
 var _ambient_seen := Color(-1, -1, -1)
 var _daylight_seen := Vector3(-1, -1, -1)
+const EDGE_FADE_START := 16.0
+const EDGE_FADE_END := 27.5
+const SKY_EXPOSURE_POWER := 1.25
+var edge_parameters := Vector4(EDGE_FADE_START, EDGE_FADE_END, 1.0, 0.0)
+var edge_world_to_local := Transform3D.IDENTITY
+var night_lights: ELArenaNightLights
 ## Upper bound of ambient plus sun on scenery (1 = the originals' full brightness).
 var light_limit := 1.0
 ## The painted backdrop's average (linear) colour, its cloud and overlay
 ## layers included: what a mirror in the ring sees of it (ELPathTracing).
 var backdrop_colour := Color.BLACK
+var _backdrop_reference := Color.BLACK
+## Painted skies keep their dark exposure independently of ordinary receivers.
+var _backdrop_materials: Array[ShaderMaterial] = []
+var _background_reference := Color.BLACK
+var _sky_mask: Texture2D
+var _sky_mask_coverage := 0.0
+var sky_style := 2 # Internal comparison: 0 authored, 1 palette, 2 directional.
+var _sky_phase_seen := -2.0
+var _sky_style_seen := -1
+var _sky_direction_seen := Vector3.ZERO
+var _sky_origin_seen := Vector3.ZERO
+var _sky_palette_style := 0
+var _sky_palette_strength := 0.0
+var _sky_palette_flat := Vector3.ONE
+var _sky_palette_horizon := Vector3.ONE
+var _sky_palette_zenith := Vector3.ONE
+var _sky_sun_direction := Vector3.ZERO
+var _sky_origin := Vector3.ZERO
+var _sky_palette_revision := 0
+static var _sky_mask_paths: Dictionary = {}
+static var _sky_mask_manifest_read := false
+static var _sky_shaders: Dictionary[bool, Shader] = {}
 const LIT_SHADER := preload("res://src/render/arena_lit.gdshader")
 const LIT_BLEND_SHADER := preload("res://src/render/arena_lit_blend.gdshader")
+const GROUND_SHADER := preload("res://src/render/arena_ground.gdshader")
 const SECONDARY_SHADER := preload("res://src/render/arena_secondary.gdshader")
 const BACKDROP_SHADER :=preload("res://src/render/arena_backdrop.gdshader")
 const SEA_SHADER := preload("res://src/render/arena_sea.gdshader")
+## Both editions mark these ordinary waterfall/upper-stream sheets as Magic
+## (FIG material 23) to bake their daylight in. They reflect scene light;
+## unlike actual fire, lava or magic, they must not stay luminous at night.
+const REFLECTED_WATER := {
+	"coob69": "combatscenes/alpha32/w_ani1",
+	"coob70": "combatscenes/alpha32/w_ani2",
+	"coob250": "combatscenes/alpha32/w_ani4",
+	"coob251": "combatscenes/alpha32/w_ani3",
+}
+## The city wall, stair and palm atlases also use Magic for their painted
+## lighting. These verified ordinary scenery families receive scene light;
+## an unknown Magic atlas remains fullbright until its role is established.
+const REFLECTED_CITY_ATLASES := [
+	"combatscenes/mask/chaots_obj00",
+	"combatscenes/mask/chaots_obj01",
+	"combatscenes/synth_obj01",
+	"combatscenes/mask/synth_obj00",
+]
 const GroundFog := preload("res://src/render/arena_ground_fog.gd")
 ## Per-arena mist colour and opacity limit.
 const GROUND_FOG_TINTS := {
@@ -115,8 +162,8 @@ var _field_points: Array[Vector3] = []
 var _lit: Dictionary = {}
 var _unlit: Dictionary = {}
 var _ground_fog: GroundFog
-## The painted water and low mist retain their authored palette at the
-## arena's ordinary light level, but follow spell-driven changes to it.
+## The painted sky, water and low mist retain their authored palette at the
+## arena's ordinary light level, but follow the cycle and spell lighting.
 var _atmosphere_reference := Vector3.ONE
 var _atmosphere_seen := Vector3(-1.0, -1.0, -1.0)
 var _water_sun_seen := Vector3.ZERO
@@ -171,6 +218,7 @@ func build(profile: ELProfile, arena_id := "Green.001") -> bool:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("222927")
+	_background_reference = env.background_color
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	var ambient: Array = definition.AmbColor
 	env.ambient_light_color = Color(ambient[0] / 255.0, ambient[1] / 255.0, ambient[2] / 255.0)
@@ -207,6 +255,10 @@ func build(profile: ELProfile, arena_id := "Green.001") -> bool:
 		_ground_fog.name = "GroundFog"
 		_ground_fog.build(GROUND_FOG_TINTS[arena_id], ground_height(0.0, 0.0))
 		add_child(_ground_fog)
+	night_lights = ELArenaNightLights.new()
+	night_lights.name = "NightFireLights"
+	add_child(night_lights)
+	night_lights.build(profile, arena_id, ground_height)
 	_sync_light()
 	return errors.is_empty()
 
@@ -333,6 +385,8 @@ func _update_secondary_model(model: ELModel, sources: PackedVector4Array) -> voi
 			overlay.set_shader_parameter("base_texture", part.get_meta("albedo"))
 			if ELTreeWind.moving(base): overlay = tree_wind.material_for(overlay, base.get_meta(ELTreeWind.ROOT))
 			_secondary_overlays[part] = overlay
+			_lit_materials.append(overlay)
+			_edge_material(overlay)
 		var tint: Color = Color.WHITE if detail else base.get_shader_parameter("albedo_tint")
 		overlay.set_shader_parameter("base_alpha", tint.a)
 		overlay.set_shader_parameter("alpha_cutoff", 0.5 if detail else base.get_shader_parameter("alpha_cutoff"))
@@ -357,9 +411,15 @@ func _sync_light() -> void:
 	# Daylight on level ground (spell lamps roll off by what it already gives
 	# a surface; a scene-light effect dims the sun with it).
 	var daylight := _surface_light()
-	if ambient == _ambient_seen and daylight == _daylight_seen: return
+	var to_local := (global_transform if is_inside_tree() else transform).affine_inverse()
+	var endpoint := pow(clampf(maxf(_atmosphere_seen.x, maxf(_atmosphere_seen.y, _atmosphere_seen.z)), 0.0, 1.0), SKY_EXPOSURE_POWER)
+	var enabled := ELDayNight.outdoor_arena(scene_id) and environment_settings.has_meta(ELDayNight.LIGHT_GAIN)
+	var edge := Vector4(EDGE_FADE_START, EDGE_FADE_END, endpoint, 1.0 if enabled else 0.0)
+	if ambient == _ambient_seen and daylight == _daylight_seen and edge == edge_parameters and to_local == edge_world_to_local: return
 	_ambient_seen = ambient
 	_daylight_seen = daylight
+	edge_parameters = edge
+	edge_world_to_local = to_local
 	# The colour is given in display encoding; shaders light in linear terms.
 	var linear := environment_settings.ambient_light_color.srgb_to_linear() * environment_settings.ambient_light_energy
 	var level := Vector3(linear.r, linear.g, linear.b)
@@ -368,6 +428,18 @@ func _sync_light() -> void:
 		material.set_shader_parameter("light_limit", light_limit)
 		material.set_shader_parameter("encoded_sun_pass", encoded)
 		material.set_shader_parameter("daylight", daylight)
+		_edge_material(material)
+	if is_instance_valid(_sea): _edge_material(_sea.material_override)
+	if is_instance_valid(_ground_fog): _edge_material(_ground_fog.material_override)
+
+func _edge_material(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("arena_edge", edge_parameters)
+	material.set_shader_parameter("arena_world_to_local", edge_world_to_local)
+
+func edge_factor(world: Vector3) -> float:
+	if edge_parameters.w < 0.5 or edge_parameters.z >= 1.0: return 1.0
+	var local := edge_world_to_local * world
+	return lerpf(1.0, edge_parameters.z, smoothstep(edge_parameters.x, edge_parameters.y, Vector2(local.x, local.z).length()))
 
 ## Light falling onto a level patch of ground, in linear colour. This is
 ## only a palette multiplier for the unlit atmosphere, not another light
@@ -395,19 +467,167 @@ static func atmosphere_gain(current: Vector3, reference: Vector3) -> Vector3:
 	# turn the water or mist into an unbounded HDR light source.
 	return gain.clamp(Vector3.ZERO, Vector3.ONE * 2.0)
 
+## The original sky atlases contain daylight gradients and white clouds.
+## Moonlit surface exposure alone left those whites visibly daylit. Give
+## the sky its own stronger, smooth low-light response, keeping
+## the authored day/flash gain and colour ratios exact. Water, mist, ordinary
+## scenery and actual emitted light retain their separate scene response.
+static func sky_gain(scene_gain: Vector3) -> Vector3:
+	var exposure := clampf(maxf(scene_gain.x, maxf(scene_gain.y, scene_gain.z)), 0.0, 1.0)
+	return scene_gain * pow(exposure, SKY_EXPOSURE_POWER)
+
+static func sky_phase_weights(phase: float) -> Vector3:
+	if phase < 0.0: return Vector3.ZERO
+	var height := sin((fposmod(phase, 1.0) - 0.25) * TAU)
+	var golden := smoothstep(-0.10, 0.10, height) * (1.0 - smoothstep(0.35, 0.70, height))
+	var evening := smoothstep(-0.28, -0.04, height) * (1.0 - smoothstep(0.08, 0.30, height))
+	var night := 1.0 - smoothstep(-0.30, -0.02, height)
+	return Vector3(golden, evening, night)
+
+static func _sky_tint(colour: Color) -> Vector3:
+	var linear := colour.srgb_to_linear()
+	var rgb := Vector3(linear.r, linear.g, linear.b)
+	return rgb / maxf(rgb.dot(Vector3(0.2126, 0.7152, 0.0722)), 0.000001)
+
+static func sky_palette(weights: Vector3, region := 0) -> Vector3:
+	var total := weights.x + weights.y + weights.z
+	if total <= 0.0: return Vector3.ONE
+	var golden := Color(1.0, 0.68, 0.40) if region != 2 else Color(0.45, 0.62, 0.82)
+	var evening := Color(0.78, 0.48, 0.50) if region == 0 else (Color(0.94, 0.54, 0.47) if region == 1 else Color(0.25, 0.32, 0.52))
+	return (_sky_tint(golden) * weights.x + _sky_tint(evening) * weights.y + _sky_tint(Color(0.24, 0.34, 0.58)) * weights.z) / total
+
+static func sky_palette_strength(weights: Vector3) -> float:
+	# Overlapping twilight phases blend their strengths instead of adding
+	# up to a fully replaced orange/purple sky at the sunset boundary.
+	return weights.dot(Vector3(0.68, 0.70, 0.75)) / maxf(1.0, weights.x + weights.y + weights.z)
+
+static func sky_tone_linear(colour: Color, palette: Vector3, strength: float) -> Color:
+	if strength <= 0.0: return colour
+	var linear := Vector3(colour.r, colour.g, colour.b)
+	var luminance := linear.dot(Vector3(0.2126, 0.7152, 0.0722))
+	var changed := palette * luminance
+	var peak := maxf(changed.x, maxf(changed.y, changed.z))
+	var saturation := minf(1.0, maxf(1.0 - luminance, 0.0) / maxf(peak - luminance, 0.000001))
+	changed = Vector3.ONE * luminance + (changed - Vector3.ONE * luminance) * saturation
+	linear = linear.lerp(changed, clampf(strength, 0.0, 1.0))
+	return Color(linear.x, linear.y, linear.z, colour.a)
+
+func set_sky_style(style: int) -> void:
+	sky_style = clampi(style, 0, 2)
+	_sync_atmosphere_light()
+
+func _sky_material_palette(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("sky_palette_style", _sky_palette_style)
+	material.set_shader_parameter("sky_palette_strength", _sky_palette_strength)
+	material.set_shader_parameter("sky_palette_flat", _sky_palette_flat)
+	material.set_shader_parameter("sky_palette_horizon", _sky_palette_horizon)
+	material.set_shader_parameter("sky_palette_zenith", _sky_palette_zenith)
+	material.set_shader_parameter("sky_sun_direction", _sky_sun_direction)
+	material.set_shader_parameter("sky_origin", _sky_origin)
+	material.set_shader_parameter("sky_mask_enabled", _sky_mask != null)
+	if _sky_mask != null: material.set_shader_parameter("sky_mask", _sky_mask)
+
+func _sync_sky_palette() -> bool:
+	var phase := float(environment_settings.get_meta(ELDayNight.LIGHT_PHASE, -1.0))
+	# The physical lamp becomes the moon at sunset. The golden horizon must
+	# continue following the sun below the horizon rather than jump with it.
+	var direction: Vector3 = environment_settings.get_meta(ELDayNight.SUN_DIRECTION, Vector3.FORWARD) if sky_style == 2 else _sky_sun_direction
+	var origin := (global_position if is_inside_tree() else position) if sky_style == 2 else _sky_origin
+	if phase == _sky_phase_seen and sky_style == _sky_style_seen and direction == _sky_direction_seen and origin == _sky_origin_seen: return false
+	_sky_phase_seen = phase
+	_sky_style_seen = sky_style
+	_sky_direction_seen = direction
+	_sky_origin_seen = origin
+	var weights := sky_phase_weights(phase)
+	var style := sky_style if phase >= 0.0 else 0
+	var strength := sky_palette_strength(weights) if style > 0 else 0.0
+	var flat := sky_palette(weights)
+	var horizon := sky_palette(weights, 1)
+	var zenith := sky_palette(weights, 2)
+	var changed := style != _sky_palette_style or strength != _sky_palette_strength or flat != _sky_palette_flat or horizon != _sky_palette_horizon or zenith != _sky_palette_zenith
+	var directional := style == 2 and strength > 0.0 and not horizon.is_equal_approx(zenith)
+	changed = changed or (directional and (direction != _sky_sun_direction or origin != _sky_origin))
+	if directional:
+		_sky_sun_direction = direction
+		_sky_origin = origin
+	if not changed: return false
+	_sky_palette_style = style
+	_sky_palette_strength = strength
+	_sky_palette_flat = flat
+	_sky_palette_horizon = horizon
+	_sky_palette_zenith = zenith
+	_sky_palette_revision += 1
+	for material: ShaderMaterial in _backdrop_materials: _sky_material_palette(material)
+	for material: ShaderMaterial in _unlit.values(): _sky_material_palette(material)
+	if is_instance_valid(_sea): _sky_material_palette(_sea.material_override)
+	return true
+
+func _load_sky_mask(profile: ELProfile) -> void:
+	if not _sky_mask_manifest_read:
+		var path := "res://assets/sky_masks/mask_manifest.json"
+		if FileAccess.file_exists(path):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary: _sky_mask_paths = parsed.get("scenes", parsed)
+		_sky_mask_manifest_read = true
+	var name := str(_sky_mask_paths.get(profile.id + ":" + scene_id, ""))
+	if name.is_empty(): return
+	var key := "__sky_mask__/" + name
+	if not profile._textures.has(key): profile._textures[key] = load("res://assets/sky_masks/" + name)
+	_sky_mask = profile._textures[key]
+	if _sky_mask == null: return
+	if _sky_mask.has_meta("sky_coverage"):
+		_sky_mask_coverage = float(_sky_mask.get_meta("sky_coverage"))
+	else:
+		var image := _sky_mask.get_image().duplicate()
+		if image.is_compressed(): image.decompress()
+		image.clear_mipmaps()
+		image.resize(32, 32, Image.INTERPOLATE_BILINEAR)
+		var sum := 0.0
+		for y in 32:
+			for x in 32: sum += image.get_pixel(x, y).r
+		_sky_mask_coverage = sum / 1024.0
+		_sky_mask.set_meta("sky_coverage", _sky_mask_coverage)
+	for material: ShaderMaterial in _unlit.values(): _sky_material_palette(material)
+
 func _sync_atmosphere_light() -> void:
-	if _sea == null and _ground_fog == null: return
+	if environment_settings == null: return
 	var gain := atmosphere_gain(_surface_light(), _atmosphere_reference)
-	if not gain.is_equal_approx(_atmosphere_seen):
+	var palette_changed := _sync_sky_palette()
+	if not gain.is_equal_approx(_atmosphere_seen) or palette_changed:
 		_atmosphere_seen = gain
+		var sky := sky_gain(gain)
+		for material: ShaderMaterial in _backdrop_materials:
+			material.set_shader_parameter("scene_light_gain", sky)
+		for material: ShaderMaterial in _unlit.values():
+			material.set_shader_parameter("scene_light_gain", sky)
+		# Mirrors must see the same darkened sky as the camera. This average
+		# is already linear; applying the material's sRGB conversion here
+		# would brighten the reflection again.
+		backdrop_colour = _backdrop_reference * Color(sky.x, sky.y, sky.z)
+		# This shared reflection colour remains an approximation: global mask
+		# coverage and an upper-sky weighted palette stand in for per-ray sky
+		# sampling, just as the authored cloud average uses global alpha.
+		var reflected_palette := _sky_palette_flat if _sky_palette_style == 1 else _sky_palette_horizon.lerp(_sky_palette_zenith, 0.7)
+		backdrop_colour = backdrop_colour.lerp(sky_tone_linear(backdrop_colour, reflected_palette, _sky_palette_strength), _sky_mask_coverage)
+		environment_settings.background_color = atmosphere_colour(_background_reference, sky)
+		if _sky_palette_strength > 0.0:
+			var background_palette := _sky_palette_flat if _sky_palette_style == 1 else _sky_palette_zenith
+			environment_settings.background_color = sky_tone_linear(environment_settings.background_color.srgb_to_linear(), background_palette, _sky_palette_strength).linear_to_srgb()
 		if is_instance_valid(_sea):
 			(_sea.material_override as ShaderMaterial).set_shader_parameter("scene_light_gain", gain)
+			(_sea.material_override as ShaderMaterial).set_shader_parameter("scene_sky_gain", sky)
 		if is_instance_valid(_ground_fog): _ground_fog.set_light(gain)
 	if is_instance_valid(_sea) and is_instance_valid(light):
 		var direction := light.basis.z.normalized()
 		if not direction.is_equal_approx(_water_sun_seen):
 			_water_sun_seen = direction
 			(_sea.material_override as ShaderMaterial).set_shader_parameter("sun_direction", direction)
+
+## A display-encoded material tint scaled by linear illumination. Alpha is
+## coverage, not brightness; leave it and the exact authored daylight intact.
+static func atmosphere_colour(colour: Color, gain: Vector3) -> Color:
+	if gain.is_equal_approx(Vector3.ONE): return colour
+	return (colour.srgb_to_linear() * Color(gain.x, gain.y, gain.z)).linear_to_srgb()
 
 ## Optional close-up ground grain using the arena's authored detail texture
 ## and world-space tile size. Missing detail art keeps the original material.
@@ -432,7 +652,7 @@ func set_detail(enabled: bool) -> void:
 			if part.mesh == null or base == null or not part.has_meta("albedo"): continue
 			_ground_materials[part] = base
 			var detail := ShaderMaterial.new()
-			detail.shader = load("res://src/render/arena_ground.gdshader")
+			detail.shader = GROUND_SHADER
 			detail.set_shader_parameter("base_texture", part.get_meta("albedo"))
 			_lit_materials.append(detail)
 			_ambient_seen = Color(-1, -1, -1)
@@ -539,6 +759,7 @@ func _backdrop_foot(point: Vector3) -> Vector3:
 	return nearest - Vector3(signf(nearest.x), 1.0, signf(nearest.z)) * 0.01
 
 func _build_background(profile: ELProfile) -> void:
+	_load_sky_mask(profile)
 	# The original engine wraps four atlas panels around a twelve-segment ring.
 	var corners := [
 		[Vector2(8, 348), Vector2(678, 348), Vector2(678, 679), Vector2(8, 679)],
@@ -569,15 +790,15 @@ func _build_background(profile: ELProfile) -> void:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var backdrop := MeshInstance3D.new()
 	backdrop.mesh = mesh
-	backdrop.material_override = ELFigure.material(profile.texture("CombatScenes/" + definition.Background), true)
+	backdrop.material_override = _sky_material(profile.texture("CombatScenes/" + definition.Background))
 	# The ring faces inward and is drawn one-sided, as in the original: a view
 	# from just outside it (EL2's default view) does not see the near wall.
-	backdrop.material_override.cull_mode = BaseMaterial3D.CULL_BACK
 	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(backdrop)
 	var seen := ELCombatEffects._texture_glow(profile.texture("CombatScenes/" + definition.Background))
@@ -613,18 +834,34 @@ func _build_background(profile: ELProfile) -> void:
 			var over := ELCombatEffects._texture_glow(front)
 			average = Vector3(over.x, over.y, over.z) + average * (1.0 - over.w)
 	backdrop_colour = Color(average.x, average.y, average.z)
+	_backdrop_reference = backdrop_colour
 
-func _background_layer(arrays: Array, texture: Texture2D, order: int) -> StandardMaterial3D:
+## The ring and its transparent layers share the distant backdrop's colour
+## conversion, but keep their actual depth and one-sided faces. Multiplying
+## StandardMaterial3D.albedo_color would dim in display space in Compatibility.
+func _sky_material(texture: Texture2D, blend := false) -> ShaderMaterial:
+	if not _sky_shaders.has(blend):
+		var shader := Shader.new()
+		shader.code = "#define BACKDROP_RING\n" + ("#define BACKDROP_BLEND\n" if blend else "") + BACKDROP_SHADER.code
+		_sky_shaders[blend] = shader
+	var material := ShaderMaterial.new()
+	material.shader = _sky_shaders[blend]
+	material.set_shader_parameter("albedo_texture", texture)
+	material.set_shader_parameter("albedo_tint", Color.WHITE)
+	material.set_shader_parameter("uv_offset", Vector2.ZERO)
+	material.set_shader_parameter("scene_light_gain", Vector3.ONE)
+	_sky_material_palette(material)
+	_backdrop_materials.append(material)
+	return material
+
+func _background_layer(arrays: Array, texture: Texture2D, order: int) -> ShaderMaterial:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material := ELFigure.material(texture, true)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var material := _sky_material(texture, true)
 	material.render_priority = order
-	material.cull_mode = BaseMaterial3D.CULL_BACK
 	node.material_override = material
 	add_child(node)
 	return material
@@ -632,9 +869,15 @@ func _background_layer(arrays: Array, texture: Texture2D, order: int) -> Standar
 func _process(delta: float) -> void:
 	if is_visible_in_tree(): tree_wind.step(delta)
 	_sync_light()
+	if is_instance_valid(night_lights):
+		night_lights.set_shadows(light != null and (light.shadow_enabled or bool(light.get_meta("traced_shadow", false))))
+		night_lights.set_cycle(environment_settings != null and environment_settings.has_meta(ELDayNight.LIGHT_PHASE),
+			float(environment_settings.get_meta(ELDayNight.LIGHT_PHASE, 0.5)) if environment_settings != null else 0.5)
 	for i in moving_layers.size():
 		var material := moving_layers[i]
-		material.uv1_offset.x = fposmod(material.uv1_offset.x + delta * layer_speeds[i], 1.0)
+		var offset: Vector2 = material.get_shader_parameter("uv_offset")
+		offset.x = fposmod(offset.x + delta * layer_speeds[i], 1.0)
+		material.set_shader_parameter("uv_offset", offset)
 
 ## Where an enclosed hall's ring of tall scenery starts (INF: no hall).
 func camera_radius() -> float:
@@ -902,6 +1145,18 @@ func _dress_tree(model: ELModel, root: Vector3) -> void:
 		if ELTreeWind.moving(part.material_override) and ELTreeWind.base(part.material_override) is ShaderMaterial:
 			_lit_materials.append(part.material_override)
 
+static func reflected_water(model_name: String, texture_name: String, material: StandardMaterial3D) -> bool:
+	# Exact imported assets, not a blanket rule for Magic or transparent
+	# scenery. Custom explicitly emissive/additive replacements retain light.
+	if material == null or material.emission_enabled or material.blend_mode != BaseMaterial3D.BLEND_MODE_MIX: return false
+	var key := ELArchive.key(model_name)
+	return REFLECTED_WATER.has(key) and REFLECTED_WATER[key] == ELArchive.key(texture_name)
+
+static func reflected_scenery(model_name: String, texture_name: String, material: StandardMaterial3D) -> bool:
+	if material == null or material.emission_enabled or material.blend_mode != BaseMaterial3D.BLEND_MODE_MIX: return false
+	if reflected_water(model_name, texture_name, material): return true
+	return ELArchive.key(model_name).begins_with("coob") and ELArchive.key(texture_name) in REFLECTED_CITY_ATLASES
+
 func _add_model(profile: ELProfile, model_name: String, texture_name: String, backdrop := false) -> ELModel:
 	var model := ELModel.new()
 	add_child(model)
@@ -926,9 +1181,9 @@ func _add_model(profile: ELProfile, model_name: String, texture_name: String, ba
 			continue
 		if model_name.begins_with("coob") and standard.albedo_texture != null and standard.albedo_texture.has_meta(ELTexture.ONE_BIT_ALPHA):
 			standard.alpha_scissor_threshold = MASKED_ALPHA_CUTOFF
-		if standard.has_meta(ELFigure.AUTHORED_FULLBRIGHT):
-			# Magic parts keep their authored light. Match the one-sided arena
-			# scenery while leaving their texture and authored emission intact.
+		if standard.has_meta(ELFigure.AUTHORED_FULLBRIGHT) and not reflected_scenery(model_name, texture_name, standard):
+			# Unclassified Magic parts keep their authored light. Match the
+			# one-sided scenery while preserving genuine emission and effects.
 			standard.cull_mode = BaseMaterial3D.CULL_BACK
 			if standard.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS:
 				standard.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

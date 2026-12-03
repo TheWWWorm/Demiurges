@@ -24,11 +24,15 @@ func _run() -> void:
 	_cache_limits()
 	_generations()
 	_hidden_map()
+	_weather_culling()
+	_weather_lighting()
 	_hidden_combat()
 	_blood_lifecycle()
 	if "--benchmark" in OS.get_cmdline_user_args():
 		_frame_benchmark()
 		_cache_workloads()
+	if "--snow-benchmark" in OS.get_cmdline_user_args(): _snow_benchmark()
+	if "--weather-render" in OS.get_cmdline_user_args(): await _weather_render()
 	if "--render" in OS.get_cmdline_user_args(): await _render()
 	print("EFFECTS PERFORMANCE: %d checks, %d failure(s)" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)
@@ -216,6 +220,229 @@ func _hidden_map() -> void:
 	map._advance("probe", 1.0)
 	check(map.effects.is_empty(), "a hidden finite map effect still retires at its original lifetime")
 	parent.free()
+
+func _weather_culling() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 10.0
+	camera.position = Vector3(0, 0, 10)
+	camera.current = true
+	var profile := ELProfile.new()
+	profile.id = "weather_cull_fixture"
+	profile._textures["effects/v4_test"] = _atlas()
+	var file := _file([3, 4, 5, 4], 3)
+	var key := ELAdventureEffects.cache_space(profile) + ":terrainpfx/snown.pfx"
+	ELAdventureEffects._files[key] = file
+	var map := ELAdventureEffects.new()
+	world.add_child(map)
+	map.build(profile, null, ELAdventureSession.new())
+	map.set_process(false)
+	map.start("near", {"file": "TerrainPFX/SnowN.pfx", "x": 0, "y": 0, "z": 0}, 0.0)
+	map.start("far", {"file": "TerrainPFX/SnowN.pfx", "x": 1000, "y": 0, "z": 0}, 0.0)
+	var near: Dictionary = map.effects.near
+	var far: Dictionary = map.effects.far
+	check(near.node.visible and not far.node.visible, "weather is culled against its complete sprite bounds before its first draw")
+	map._advance("near", 0.1)
+	var cached := map._frame_cache.size()
+	map._advance("far", 7.0)
+	check(far.elapsed == 7.0 and far.frame == -1 and map._frame_cache.size() == cached and far.node.multimesh.visible_instance_count == 0,
+		"distant snow advances its clock without preparing or uploading frames")
+	camera.position.x = 1000
+	map._cull_all()
+	map._advance("far", 0.0)
+	check(not near.node.visible and far.node.visible and far.frame == int(far.elapsed * ELParticleFile.FPS) and far.node.multimesh.visible_instance_count > 0,
+		"moving the camera to a snow patch resumes its current authored frame, not its first frame")
+	var memory := []
+	for pass_index in 2:
+		for frame in 900:
+			camera.position.x = 0.0 if frame % 600 < 300 else 1000.0
+			if frame % 3 == 0: map._cull_all()
+			map._advance("near", 1.0 / ELParticleFile.FPS)
+			map._advance("far", 1.0 / ELParticleFile.FPS)
+		memory.append([map._frame_bytes, map._frame_cache.size(), file._instances.size(), map.get_child_count(), map.effects.size()])
+	check(memory[0] == memory[1], "repeated camera sweeps reuse weather frames and nodes after warm-up instead of growing caches")
+	map.set_enabled(false)
+	var previous: int = far.frame
+	map._advance("far", 1.0)
+	check(far.frame == previous, "disabled weather still skips uploads after visibility changes")
+	world.free()
+	ELAdventureEffects._files.erase(key)
+	ELAdventureEffects._order.erase(key)
+	ELAdventureEffects._generations.erase(profile.id)
+
+## Installed snow animation, identical clocks and cameras in both paths.
+## Only CPU submission is measured here; this is not a GPU/frame-rate test.
+func _snow_benchmark() -> void:
+	var path := "user://profiles.json"
+	var paths: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if paths is not Dictionary or not paths.has("el2"):
+		print("SKIP: --snow-benchmark needs installed second-game assets")
+		return
+	var profile := ELProfile.new()
+	if not profile.mount("el2", str(paths.el2)): return
+	var world := Node3D.new()
+	root.add_child(world)
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 32.0
+	camera.position = Vector3(0, 30, 0)
+	camera.look_at(Vector3.ZERO, Vector3.FORWARD)
+	camera.current = true
+	var map := ELAdventureEffects.new()
+	world.add_child(map)
+	map.build(profile, null, ELAdventureSession.new())
+	map.set_process(false)
+	for index in 24:
+		map.start(str(index), {"file": "TerrainPFX/SnowN.pfx", "x": (index % 6) * 80, "y": (index / 6) * 80, "z": 0}, 12.0)
+	var file: ELParticleFile = map.effects["0"].file
+	for frame in file.frames: file.instances(frame)
+	for phase in file.loop_end: map._frame_data(file, file.visible_frames(720 + phase))
+	var records := []
+	for culling in [false, true]:
+		for effect: Dictionary in map.effects.values():
+			effect.elapsed = 12.0
+			effect.frame = -1
+			effect.node.visible = true
+		var clock := Time.get_ticks_usec()
+		var uploads := 0
+		for frame in 1800:
+			camera.position.x = float((frame / 300) % 6) * 80.0
+			if culling and frame % 3 == 0: map._cull_all()
+			for name: String in map.effects:
+				var effect: Dictionary = map.effects[name]
+				var before: int = effect.frame
+				map._advance(name, 1.0 / ELParticleFile.FPS)
+				if before != effect.frame: uploads += 1
+		var source_bytes := 0
+		for buffer: PackedFloat32Array in file._instances.values(): source_bytes += buffer.size() * 4
+		records.append({"culling": culling, "cpu_ms": (Time.get_ticks_usec() - clock) / 1000.0, "uploads": uploads,
+			"submitted_bytes": uploads * file.visible_capacity() * 64, "source_cache_bytes": source_bytes,
+			"frame_cache_bytes": map._frame_bytes, "frame_cache_entries": map._frame_cache.size(), "effects": map.effects.size()})
+	print("BENCHMARK_JSON: " + JSON.stringify({"name": "snow_camera_sweep", "seconds_simulated": 60, "patches": 24, "results": records,
+		"scope": "warmed CPU particle submission with actual installed snow; identical camera sweeps; excludes GPU execution and game FPS"}))
+	check(records[1].uploads < records[0].uploads / 4 and records[1].frame_cache_bytes == records[0].frame_cache_bytes,
+		"installed snow camera sweeps skip distant uploads without growing the warmed caches")
+	world.free()
+
+func _weather_lighting() -> void:
+	var profile := ELProfile.new()
+	profile.id = "weather_light_fixture"
+	profile._textures["effects/v4_test"] = _atlas()
+	var file := _file([3, 4, 5, 4], 3)
+	file.additive = true
+	var previous_glow := ELAdventureEffects.glow_level
+	ELAdventureEffects.set_glow_level(3.0)
+	var world := ELAdventureScene.new()
+	world.environment = Environment.new()
+	world.environment.set_meta(ELDayNight.LIGHT_GAIN, 0.06)
+	var map := ELAdventureEffects.new()
+	world.add_child(map)
+	var weather := map._material(file, profile, "", true)
+	var spell := map._material(file, profile)
+	check(ELAdventureEffects.scene_lit_weather({"file": "TerrainPFX\\SnowN.pfx"})
+		and ELAdventureEffects.scene_lit_weather({"file": "TerrainPFX/Rain.pfx"})
+		and not ELAdventureEffects.scene_lit_weather({"file": "TerrainPFX/SnowN.pfx", "story": true})
+		and not ELAdventureEffects.scene_lit_weather({"file": "TerrainPFX/DotsOfLight.pfx"})
+		and not ELAdventureEffects.scene_lit_weather({"file": "TerrainPFX/Damp.pfx"}),
+		"reflective weather is distinct from story effects and the original glowing motes")
+	check(weather != spell and weather.get_shader_parameter("scene_lit") == true
+		and (weather.get_shader_parameter("scene_light_gain") as Vector3).is_equal_approx(Vector3.ONE * 0.06)
+		and weather.get_shader_parameter("glow") == 1.0 and spell.get_shader_parameter("glow") == 3.0,
+		"weather created at night gets scene-owned dim lighting while a spell with the same atlas keeps its glow")
+	var other := ELAdventureEffects.new()
+	var daylight := other._material(file, profile, "", true)
+	check((daylight.get_shader_parameter("scene_light_gain") as Vector3).is_equal_approx(Vector3.ONE),
+		"another map sharing the source atlas keeps its own daylight")
+	var alpha := file.alpha.duplicate()
+	for i in 180:
+		world.environment.set_meta(ELDayNight.LIGHT_GAIN, 0.06 + float(i) / 180.0)
+		map.sync_weather_light()
+	check(map._materials.size() == 2 and map._weather_materials.size() == 1
+		and map._material(file, profile, "", true) == weather and file.alpha == alpha
+		and spell.get_shader_parameter("scene_lit") != true,
+		"a running day/night cycle reuses weather materials and preserves authored alpha and spell lighting")
+	world.environment.remove_meta(ELDayNight.LIGHT_GAIN)
+	map.sync_weather_light()
+	check((weather.get_shader_parameter("scene_light_gain") as Vector3).is_equal_approx(Vector3.ONE),
+		"turning the cycle off restores weather daylight without replacing its material")
+	ELAdventureEffects.set_glow_level(previous_glow)
+	world.free()
+	other.free()
+
+func _weather_render() -> void:
+	if DisplayServer.get_name() == "headless":
+		check(false, "--weather-render needs a real renderer")
+		return
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(128, 128)
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var world := ELAdventureScene.new()
+	world.environment = Environment.new()
+	world.environment.background_mode = Environment.BG_COLOR
+	world.environment.background_color = Color.BLACK
+	viewport.add_child(world)
+	world.set_process(false)
+	var environment := WorldEnvironment.new()
+	environment.environment = world.environment
+	world.add_child(environment)
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 4.0
+	camera.position = Vector3(0, 0, 5)
+	camera.current = true
+	var profile := ELProfile.new()
+	profile.id = "weather_render_fixture"
+	profile._textures["effects/v4_test"] = _atlas()
+	var file := _file([1])
+	file.sizes[0] = 1.5
+	file.rgb.fill(255)
+	var key := ELAdventureEffects.cache_space(profile) + ":terrainpfx/snown.pfx"
+	ELAdventureEffects._files[key] = file
+	var map := ELAdventureEffects.new()
+	world.add_child(map)
+	map.build(profile, null, ELAdventureSession.new())
+	map.set_process(false)
+	map.start("snow", {"file": "TerrainPFX/SnowN.pfx", "x": 0, "y": 0, "z": 0}, 0.0, true)
+	var node: MultiMeshInstance3D = map.effects.snow.node
+	var frames := []
+	for gain: float in [1.0, 0.06, 1.0]:
+		world.environment.set_meta(ELDayNight.LIGHT_GAIN, gain)
+		map.sync_weather_light()
+		for i in 4: await process_frame
+		await RenderingServer.frame_post_draw
+		frames.append(viewport.get_texture().get_image())
+	var day := _measure(frames[0])
+	var night := _measure(frames[1])
+	var restored := _measure(frames[2])
+	check(day.y > 10.0 and night.y > 0.0 and night.y < day.y * 0.5,
+		"actual map weather pixels darken with night illumination")
+	check(absf(day.y - restored.y) < day.y * 0.01,
+		"actual weather returns to the same daytime pixels after a lighting cycle")
+	world.environment.set_meta(ELDayNight.LIGHT_GAIN, 0.06)
+	map.sync_weather_light()
+	node.material_override = map._material(file, profile)
+	for i in 4: await process_frame
+	await RenderingServer.frame_post_draw
+	var story := _measure(viewport.get_texture().get_image())
+	check(absf(story.y - day.y) < day.y * 0.01,
+		"a story sprite using the same atlas stays luminous at night")
+	for arg: String in OS.get_cmdline_user_args():
+		if not arg.begins_with("--shots="): continue
+		var folder := arg.trim_prefix("--shots=")
+		DirAccess.make_dir_recursive_absolute(folder)
+		for i in 3: (frames[i] as Image).save_png(folder.path_join("map_weather_%s.png" % ["day", "night", "restored"][i]))
+	viewport.queue_free()
+	await process_frame
+	ELAdventureEffects._files.erase(key)
+	ELAdventureEffects._order.erase(key)
+	ELAdventureEffects._generations.erase(profile.id)
 
 func _hidden_combat() -> void:
 	var stage := Node3D.new()

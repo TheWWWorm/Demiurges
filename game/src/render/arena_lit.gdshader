@@ -10,9 +10,13 @@ uniform vec4 albedo_tint : source_color = vec4(1.0);
 uniform float alpha_cutoff = 0.5;
 #include "res://src/render/arena_light.gdshaderinc"
 
+void vertex() {
+	arena_world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
 void fragment() {
 	vec4 base = texture(albedo_texture, UV) * albedo_tint;
-	ALBEDO = base.rgb;
+	ALBEDO = arena_receiver_albedo(base.rgb, arena_world_position);
 	ALPHA = base.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
 	ROUGHNESS = 1.0;

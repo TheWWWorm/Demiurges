@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "uv_convention": "PNG row0 = Godot V0; sample original Background atlas UV, not scrolling cloud UV.",
+  "mask_meaning": "R=1 permits temporal sky hue. R=0 protects painted trees/terrain/architecture. Coverage may be fractional at edges and mist. Does not encode exposure.",
+  "scenes": {
+    "el1:Black.001": "masks/blackbg01-sky-mask.png",
+    "el2:Black.001": "masks/blackbg01-sky-mask.png",
+    "el1:Black.002": "masks/blackbg02-sky-mask.png",
+    "el2:Black.002": "masks/blackbg02-sky-mask.png",
+    "el1:Blue.001": "masks/bluebg00-sky-mask.png",
+    "el2:Blue.001": "masks/bluebg00-sky-mask.png",
+    "el1:Blue.002": "masks/bluebg01-sky-mask.png",
+    "el2:Blue.002": "masks/bluebg01-sky-mask.png",
+    "el2:ChaotsCity.001": "masks/chaotscity_bg00-sky-mask.png",
+    "el1:Dungeon.001": "masks/dungeonbg00-sky-mask.png",
+    "el2:Dungeon.001": "masks/dungeonbg00-sky-mask.png",
+    "el1:Ether.001": "masks/etherbg00-sky-mask.png",
+    "el2:Ether.001": "masks/etherbg00-sky-mask.png",
+    "el1:Fort.001": "masks/fortarenabg00-sky-mask.png",
+    "el2:Fort.001": "masks/fortarenabg00-sky-mask.png",
+    "el1:Green.001": "masks/greenbg00-sky-mask.png",
+    "el2:Green.001": "masks/greenbg00-sky-mask.png",
+    "el1:Green.002": "masks/greenbg01-sky-mask.png",
+    "el2:Green.002": "masks/greenbg01-sky-mask.png",
+    "el1:Red.001": "masks/redbg00-sky-mask.png",
+    "el2:Red.001": "masks/redbg00-sky-mask.png",
+    "el1:Red.002": "masks/redbg01-sky-mask.png",
+    "el2:Red.002": "masks/redbg01-sky-mask.png",
+    "el2:Ship.001": "masks/ship_bg00-sky-mask.png",
+    "el2:SynthetsCity.001": "masks/synthetscity_bg00-sky-mask.png",
+    "el2:VitalsCity.001": "masks/vitalscity_bg00-sky-mask.png",
+    "el1:White.001": "masks/whitebg00-sky-mask.png",
+    "el2:White.001": "masks/whitebg00-sky-mask.png"
+  },
+  "masks": [
+    {
+      "texture": "BlackBg01",
+      "file": "masks/blackbg01-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "9279b8cff44c33cdca638da4c5be09fdd0016a74b6d96c29c339eb440c79d805",
+      "mask_sha256": "2fc214f584be77858a987fbd902fdef2cc57317c89e581ae2b770eed8d5172c0"
+    },
+    {
+      "texture": "BlackBg02",
+      "file": "masks/blackbg02-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "5721d848dd0dad47d89d14a1805840f0fd4bb5c4aefa9269dbe5fa8a08f3f2c3",
+      "mask_sha256": "30e86a587298d33c3f241ca34c17fa4a19887f13ecfc512094e809700bdda55c"
+    },
+    {
+      "texture": "BlueBg00",
+      "file": "masks/bluebg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "56b4077151b09ceabf684c9206652adcfa10fb4b8e572ec98967d16b41efe92f",
+      "mask_sha256": "987ac08d2e30d71e33bc8b133a83fe2f30bc072a39556e30d3ec1ee6dc54b97f"
+    },
+    {
+      "texture": "BlueBg01",
+      "file": "masks/bluebg01-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "edadd4679a2e0fe848ca0f1468f96caceca5910dd37b04ad2e102c1ef07209cb",
+      "mask_sha256": "f7f37b1dedb0bf1a28d4cd5dbde9d3fcc47ad97df01a40d4780a73fb2a4eb5c5"
+    },
+    {
+      "texture": "ChaotsCity_Bg00",
+      "file": "masks/chaotscity_bg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "af28b4df27566fe8a0e47ed921b99732d8838e6c57d59f9abdaeafa58faf1914",
+      "mask_sha256": "c594bcd7f1ad5e4a4f38a9ad666998d476b2f6fbeff82c99e4a4baac37bd284b"
+    },
+    {
+      "texture": "DungeonBg00",
+      "file": "masks/dungeonbg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "3172fd5cb9d8fa6954bf06bab504fb378e658dd5ee03ca15f38175657e071b06",
+      "mask_sha256": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+    },
+    {
+      "texture": "EtherBg00",
+      "file": "masks/etherbg00-sky-mask.png",
+      "size": [
+        32,
+        32
+      ],
+      "source_sha256_rgba": "3f23e5245484e41fd5f7d12dbbe0904bab347e29034fa03ba105b9d00218cf60",
+      "mask_sha256": "5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"
+    },
+    {
+      "texture": "FortArenaBg00",
+      "file": "masks/fortarenabg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "493e5de4fb0b8b41a07be10c9b29f94fbc60010821d733be28ee28a5f3f439f6",
+      "mask_sha256": "819079b38e3a91a78471986f09504a3aefd89141738fc610ae434912473b30b1"
+    },
+    {
+      "texture": "GreenBg00",
+      "file": "masks/greenbg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "760eacae9ba2dbdc99abcfad5bb83004a8ffa20e2a762a9dbb663d9ef0b1fab0",
+      "mask_sha256": "e009a03d9441f17bcc0ab17bcd72911bcd1850cf27ffd17e40a58eee3ba7812c"
+    },
+    {
+      "texture": "GreenBg01",
+      "file": "masks/greenbg01-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "06ac962ce0baa32de5e1a90f4ae06e7520fccb7103e07e97edfa125a9b8fbe55",
+      "mask_sha256": "0f69d8eb33d21eebc7dba4c6c79a2edc8bcbf7fb7f06686993f45be43ce5652b"
+    },
+    {
+      "texture": "RedBg00",
+      "file": "masks/redbg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "d5569534077e8112af0997e16cd988f8e7fb0b43011b628046b89ac193bf4412",
+      "mask_sha256": "00f9ab0e7ef233762cad1a447fd4bee70b9cd47530fa23fd03878dfeda52d3c8"
+    },
+    {
+      "texture": "RedBg01",
+      "file": "masks/redbg01-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "f9253fd131676116ea6f62b050296aafccee74d9ba11fc373a639ba190e25924",
+      "mask_sha256": "8e546e655dba42c1a4dd44d18f5acd6603377fde82b1bfc32b21228ba1dc6912"
+    },
+    {
+      "texture": "Ship_Bg00",
+      "file": "masks/ship_bg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "2780d3951cc99bb1503d32c3ba1551fe93cf70111e50d5fdfa887b6df85ee270",
+      "mask_sha256": "ed3cf1773be658921fccfbb2479bb67ade2366a8d8cbf7669f481b4fbce36e67"
+    },
+    {
+      "texture": "SynthetsCity_Bg00",
+      "file": "masks/synthetscity_bg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "ad928a8400cd90fafed2a6d894c5f862abf796a8b09617679fe4e424acd05477",
+      "mask_sha256": "f478fcc7e48f7dd73da9b98d4db62eb44ef1c726ce62c90d9bdcfad93cf6b33f"
+    },
+    {
+      "texture": "VitalsCity_Bg00",
+      "file": "masks/vitalscity_bg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "613267e1c7c56503e2356eacb9cc21c0fe9bc1fb8d656c467a719b2156f4b993",
+      "mask_sha256": "9c33fe6739e8135dfa7a6667406a03857f74ee8802d80f34c554fcc69572b1fb"
+    },
+    {
+      "texture": "WhiteBg00",
+      "file": "masks/whitebg00-sky-mask.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "source_sha256_rgba": "e9f49ec24cf8912661d7f40d47fa86d1591e650a618ffd5f7e737d4363f044dc",
+      "mask_sha256": "30e14955ebf1352266dc2ff8067e68104607e750abb9d3b36582b8af909fcb58"
+    }
+  ],
+  "mask_refinement": {
+    "low_haze_feather_source_pixels": 12,
+    "silhouette_feather_source_pixels": 3,
+    "raised_silhouette_height_transition": [
+      0.16,
+      0.24
+    ],
+    "small_holes": "local-radius adaptation",
+    "protected_zero_texels": "Opaque foreground remains0. New permission is limited to reviewed Green2 cloud and Red2 original known-sky antialias band; all other source masks unchanged.",
+    "rotated_panel1": "native j0=y1016 to j3=y346; exact inverse packing",
+    "reviewed_clouds": [
+      "Blue2 source bands above snow ridge",
+      "Green2 bright plume above explicit dark-ridge guard"
+    ],
+    "red2_known_sky_antialias_band": {
+      "kind": "known-sky antialias band beside authored opaque ruined-wall silhouette",
+      "band_source_pixels": 3,
+      "aa_blur_source_pixels": 0.35,
+      "semantic_erosion": 0,
+      "restored_texels": 11006,
+      "newly_permitted_texels": 3018,
+      "opaque_wall_max_mask": 0
+    }
+  }
+}

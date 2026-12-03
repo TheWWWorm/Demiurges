@@ -16,6 +16,7 @@ const GREY := 0x40
 const BORDER := 4
 ## Water and bog share the liquid terrain treatment. Lava has its own tile.
 const BOG_KIND := 19
+const LAVA_KIND := 17
 const WATER_KINDS := [16, BOG_KIND]
 var side := 0
 var types: Dictionary = {}
@@ -92,7 +93,7 @@ func plan(corners: Array[int], variation := 0, base_rotation := 0) -> Dictionary
 		variant = variation % record.full.size()
 		variation /= record.full.size()
 	var layers := [{"source": record.full[variant], "mask": {}, "overlay": {}, "rotation": base_rotation & 3,
-		"grey": (kind & GREY) != 0, "water": (kind & ~GREY) in WATER_KINDS, "bog": (kind & ~GREY) == BOG_KIND}]
+		"grey": (kind & GREY) != 0, "water": (kind & ~GREY) in WATER_KINDS, "bog": (kind & ~GREY) == BOG_KIND, "lava": (kind & ~GREY) == LAVA_KIND}]
 	var frames: int = record.full[variant].ids.size()
 	for i in 4:
 		if remaining[i] == kind: remaining[i] = -1
@@ -120,7 +121,7 @@ func plan(corners: Array[int], variation := 0, base_rotation := 0) -> Dictionary
 		variation /= masks.size()
 		var overlay: Dictionary = record.overlays[shape][variant] if variant < record.overlays[shape].size() else {}
 		layers.append({"source": record.full[0], "mask": masks[variant], "overlay": overlay, "rotation": rotation,
-			"grey": (kind & GREY) != 0, "water": (kind & ~GREY) in WATER_KINDS, "bog": (kind & ~GREY) == BOG_KIND})
+			"grey": (kind & GREY) != 0, "water": (kind & ~GREY) in WATER_KINDS, "bog": (kind & ~GREY) == BOG_KIND, "lava": (kind & ~GREY) == LAVA_KIND})
 		frames = maxi(frames, maxi(record.full[0].ids.size(), masks[variant].ids.size()))
 		for i in 4:
 			if remaining[i] == kind and (shape > 0 or i == rotation): remaining[i] = -1

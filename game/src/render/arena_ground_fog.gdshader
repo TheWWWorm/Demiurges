@@ -41,6 +41,7 @@ void fragment() {
 	float edge = 1.0 - smoothstep(17.0, 26.5, radius);
 	float centre_fade = mix(0.58, 1.0, smoothstep(5.0, 15.0, radius));
 	float camera_fade = smoothstep(1.0, 4.0, length(VERTEX));
-	ALBEDO = arena_atmosphere_light(fog_colour.rgb);
+	vec3 world = (MODEL_MATRIX * vec4(ground_point.x, 0.0, ground_point.y, 1.0)).xyz;
+	ALBEDO = arena_atmosphere_gain(fog_colour.rgb, scene_light_gain * arena_edge_factor(world));
 	ALPHA = (1.0 - exp(-2.0 * thickness)) * density * edge * centre_fade * camera_fade * fog_colour.a;
 }

@@ -342,7 +342,7 @@ func _connect_model(uid: int) -> void:
 	if model == null or _connected.get(uid) == model: return
 	_connected[uid] = model
 	if world.actors.has(uid):
-		if not second or effects == null: return
+		if effects == null: return
 		var file := "CreaturesPFX/%s/Idle.pfx" % model.template
 		var archive: ELArchive = profile.archives.get("pfx")
 		if archive == null or not archive.has(file): return
@@ -353,8 +353,10 @@ func _connect_model(uid: int) -> void:
 		return
 	model.animation_looped.connect(_idle_round.bind(uid))
 
-## EL2 adventure creatures can carry their own animated glow, such as the
-## Wall of Lava. Keep the effect on the live figure for each idle round.
+## Both games' map actors carry their clip's particles. EL1 CHero creates a
+## CMobileObject3D whose idle callback loads CreaturesPFX/<model>/Idle.pfx
+## (006a2e91 -> 006bec40 -> 006bee40 -> 006bd910), as EL2 does for its Wall
+## of Lava. Keep the effect on the live figure for each idle round.
 func _actor_idle_effect(clip: String, uid: int, model: ELModel, file: String) -> void:
 	if world.actors.get(uid) != model: return
 	var name := "actor_idle:%d" % uid

@@ -123,7 +123,7 @@ func resolve(object: Dictionary) -> Dictionary:
 		var found := func(folder: String) -> bool: return archive.has(ELArchive.key(folder + texture + ("" if texture.to_lower().ends_with(".mmp") else ".mmp")))
 		if archive != null and not found.call(category) and found.call(other): category = other
 	var result := {"model": model, "texture": category + texture, "secondary": category + secondary if not secondary.is_empty() else "",
-		"wave": category + wave if not wave.is_empty() else "",
+		"wave": animated_texture_path(map.profile.id, model, wave, category),
 		"scale": float(row.get("AdvScale", 1.0)) if adventure else 1.0, "row": row, "unit": adventure}
 	cache[key] = result
 	return result
@@ -133,6 +133,15 @@ func resolve(object: Dictionary) -> Dictionary:
 ## pedestal or flame sheet AnimTexture, mana nodes AnimatedTexture.
 static func animated_texture(row: Dictionary) -> String:
 	return String(row.get("AnimatedTextureName", row.get("AnimTexture", row.get("AnimatedTexture", ""))))
+
+## The first game's rune shops name an Effects sheet in AnimTexture. The
+## rest of their skins belong to TerrainObjects; using that folder for the
+## portal left its Magic part wearing unrelated pixels of the shop atlas.
+static func animated_texture_path(edition: String, model: String, wave: String, category := "TerrainObjects/") -> String:
+	if wave.is_empty(): return ""
+	if edition == "el1" and ELArchive.key(model) in ["tebumash3", "tebumash6", "tebumash9"] and ELArchive.key(wave).trim_suffix(".mmp") in ["teleport_1", "teleport_2", "teleport_3"]:
+		return "Effects/" + wave
+	return category + wave
 
 static func terrain_color(kind: int) -> String:
 	if kind >= 0 and (kind < 4 or kind == 6): return "Green"

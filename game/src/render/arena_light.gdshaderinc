@@ -11,6 +11,7 @@ uniform float light_limit = 1.0;
 uniform bool encoded_sun_pass = false;
 // Ambient plus sun on level ground, in linear colour (ELArena._surface_light).
 uniform vec3 daylight = vec3(1.0);
+#include "res://src/render/arena_edge.gdshaderinc"
 
 vec3 arena_to_srgb(vec3 c) {
 	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
@@ -18,6 +19,12 @@ vec3 arena_to_srgb(vec3 c) {
 
 vec3 arena_to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+vec3 arena_receiver_albedo(vec3 colour, vec3 world) {
+	float edge = arena_edge_factor(world);
+	if (edge >= 1.0) return colour;
+	return OUTPUT_IS_SRGB ? arena_to_srgb(arena_to_linear(colour) * edge) : colour * edge;
 }
 
 // What lamps may add to a surface depends on how bright daylight already

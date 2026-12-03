@@ -133,8 +133,8 @@ func _shader(source: Material) -> Shader:
 		_shaders[code] = shader
 	return _shaders[code]
 
-## CPU equivalent of tree_wind.gdshaderinc for the ray scene. Uniforms,
-## world-space phase, root height and inverse basis match the raster path.
+## CPU reference for the raster and ray-scene GPU deformation checks.
+## Uniforms, world-space phase, root height and inverse basis match both.
 static func vertices(source: PackedVector3Array, transform: Transform3D, material: ShaderMaterial) -> PackedVector3Array:
 	var amount: float = material.get_shader_parameter("tree_amount")
 	if amount <= 0.0 or absf(transform.basis.determinant()) <= 0.000001: return source

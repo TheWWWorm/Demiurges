@@ -21,7 +21,20 @@ layout(set = 0, binding = 0, std430) readonly buffer Frame {
 	uvec4 info;             // frame, width, height, flags (1 history reset, 2 light view, 4 debug, 8 Ray Reconstruction guides)
 	uvec4 counts;           // diffuse lights, longest history, secondary lights, diffuse rays
 	vec4 tuning;            // x = sky strength (1 the default; settings "sky_light"); yzw = an arena's backdrop colour
+	vec4 time_of_day;       // rgb = painted scenery's linear gain; w = daylight shade adaptation
+	vec4 lava_map;          // xy = authored map width/depth in world units; zero when absent
+	vec4 lava_fog;          // xy = fog cell dimensions, z = fade, w = enabled
+	vec4 arena_edge;        // local radii start/end, endpoint gain, outdoor arena
+	vec4 arena_local_x;     // world -> arena local X row
+	vec4 arena_local_z;     // world -> arena local Z row
 } frame;
+
+float arena_edge_factor(vec3 point) {
+	if (frame.arena_edge.w < 0.5 || frame.arena_edge.z >= 1.0) return 1.0;
+	vec4 world = vec4(point, 1.0);
+	float radius = length(vec2(dot(frame.arena_local_x, world), dot(frame.arena_local_z, world)));
+	return mix(1.0, frame.arena_edge.z, smoothstep(frame.arena_edge.x, frame.arena_edge.y, radius));
+}
 
 // Raster-equivalent sun term: Lambert without the 1/pi Godot removes from
 // directional energy, with scenery capped at the light limit.
@@ -51,6 +64,11 @@ layout(set = 0, binding = 5) uniform sampler2DArray albedo;
 // lights follow them: place, display RGB and reach.
 layout(set = 0, binding = 6, std430) readonly buffer Lights { vec4 lights[]; };
 layout(set = 0, binding = 7, std430) readonly buffer CornerNormals { uint corner_normals[]; };
+// Cached map-aligned authored lava: premultiplied linear radiance and
+// coverage, sampled through its sRGB view. Fog uses the terrain's live masks.
+layout(set = 0, binding = 8) uniform sampler2D map_lava;
+layout(set = 0, binding = 9) uniform sampler2D lava_fog_from;
+layout(set = 0, binding = 10) uniform sampler2D lava_fog_to;
 
 const uint SLOT_ALPHA = 1u;
 const uint SLOT_SCENERY = 2u;
@@ -63,9 +81,15 @@ const uint SLOT_SOFT_EMITTER = 128u;
 const uint SLOT_SOFT_CUTOUT = 256u;
 const uint SLOT_ARENA_FLOOR = 512u;
 const uint SLOT_ARENA_SCENERY = 1024u;
+const uint SLOT_ARENA_RECEIVER = 131072u;
 const uint SLOT_UNLIT_SHADOWED = 8192u;
 const uint SLOT_METAL = 16384u;
 const uint SLOT_THIN = 32768u;
+
+float arena_receiver_gain(Slot look, vec3 point) {
+	if ((look.geometry.z & SLOT_ARENA_RECEIVER) == 0u) return 1.0;
+	return arena_edge_factor(point);
+}
 // Instance masks (ELPathTracing._update_material): solid geometry that casts
 // the sun's shadow, soft emitters, and solid scenery that casts none.
 const uint RAY_SUN_BLOCKER = 1u;
@@ -126,6 +150,50 @@ vec3 surface_emission(Slot look, vec2 uv, float lod) {
 	vec3 radiance = (look.geometry.z & SLOT_EMISSION_MULTIPLY) != 0u ? look.emission.rgb * tex : look.emission.rgb + tex;
 	return radiance * look.emission.w;
 }
+
+// Same corner interpolation and diagonal choice as adventure_fog.gdshaderinc.
+// Hidden lava must neither remain bright nor illuminate revealed neighbours.
+const int LAVA_FOG_DIAGONALS[16] = int[](0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0);
+float lava_visibility(vec2 point) {
+	if (frame.lava_fog.w < 0.5) return 1.0;
+	ivec2 base = ivec2(floor(point));
+	vec2 local = point - vec2(base);
+	ivec2 offsets[4] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
+	float a[4];
+	float target[4];
+	for (int i = 0; i < 4; i++) {
+		ivec2 at = clamp(base + offsets[i], ivec2(0), ivec2(frame.lava_fog.xy));
+		float from = texelFetch(lava_fog_from, at, 0).r;
+		target[i] = texelFetch(lava_fog_to, at, 0).r;
+		a[i] = from + clamp(target[i] - from, -frame.lava_fog.z, frame.lava_fog.z);
+	}
+	int mask = 0;
+	for (int pass = 0; pass < 2 && mask == 0; pass++) {
+		float level = pass == 0 ? 254.5 / 255.0 : 0.5 / 255.0;
+		mask = (target[0] >= level ? 8 : 0) + (target[1] >= level ? 4 : 0)
+			+ (target[2] >= level ? 1 : 0) + (target[3] >= level ? 2 : 0);
+	}
+	float s = local.x, t = local.y;
+	float fog;
+	if (LAVA_FOG_DIAGONALS[mask] == 0) {
+		fog = s >= t ? a[0] + s * (a[1] - a[0]) + t * (a[2] - a[1])
+			: a[0] + t * (a[3] - a[0]) + s * (a[2] - a[3]);
+	} else {
+		fog = s + t <= 1.0 ? a[0] + s * (a[1] - a[0]) + t * (a[3] - a[0])
+			: a[2] + (1.0 - s) * (a[3] - a[2]) + (1.0 - t) * (a[1] - a[2]);
+	}
+	return clamp(1.0 - fog, 0.0, 1.0);
+}
+
+vec4 ground_emission(Slot look, vec3 point) {
+	if ((look.geometry.z & SLOT_GROUND) == 0u || any(lessThanEqual(frame.lava_map.xy, vec2(0.0)))) return vec4(0.0);
+	vec2 north = vec2(point.x, -point.z);
+	vec2 uv = north / frame.lava_map.xy;
+	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return vec4(0.0);
+	vec4 emission = textureLod(map_lava, uv, 0.0);
+	if (emission.a <= 0.0) return vec4(0.0);
+	return emission * lava_visibility(north * 0.5);
+}
 """
 
 ## The hit stage only reports which triangle was hit and where. Godot's ray
@@ -153,8 +221,9 @@ void main() {
 }
 """
 
-## Expands a slot's indexed vertices (and once, its UVs) into the
-## unindexed triangle corners that the acceleration structures read.
+## Expands a slot's indexed vertices (and once, its UVs) into the unindexed
+## triangle corners that the acceleration structures read. The source keeps
+## the current unbent morph pose; wind matches tree_wind.gdshaderinc here.
 const EXPAND := """
 #version 450
 layout(local_size_x = 64) in;
@@ -168,7 +237,30 @@ layout(push_constant, std430) uniform Push {
 	uint first_index;
 	uint first_corner;
 	uint count;     // corners; bit 31 also expands the UVs
+	vec4 model_x;
+	vec4 model_y;
+	vec4 model_z;
+	vec4 root_amount;
+	vec4 phase;
 } push;
+
+vec3 wind_vertex(vec3 vertex) {
+	float amount = push.root_amount.w;
+	if (amount <= 0.0) return vertex;
+	mat3 basis = transpose(mat3(push.model_x.xyz, push.model_y.xyz, push.model_z.xyz));
+	if (abs(determinant(basis)) <= 0.000001) return vertex;
+	vec3 world = basis * vertex + vec3(push.model_x.w, push.model_y.w, push.model_z.w);
+	vec3 root = push.root_amount.xyz;
+	float height = max(world.y - root.y, 0.0);
+	if (height <= 0.05) return vertex;
+	float along = dot(root.xz, vec2(0.8, 0.6));
+	float gust = (0.32 + 0.18 * sin(along * 0.78539816 - push.phase.x + root.x * 0.009)
+		+ 0.10 * sin(along * 0.36959914 - push.phase.y)) / 0.75;
+	float bend = (0.012 * height + 0.0006 * height * height) * gust * amount;
+	float flutter = sin(push.phase.z + dot(world, vec3(1.7, 2.3, 1.1))) * 0.018 * min(height, 2.0) * amount;
+	vec3 offset = vec3(0.8 * bend + flutter * 0.6, -bend * bend * 0.3 + flutter * 0.5, 0.6 * bend - flutter * 0.6);
+	return vertex + inverse(basis) * offset;
+}
 
 void main() {
 	uint k = gl_GlobalInvocationID.x;
@@ -176,9 +268,10 @@ void main() {
 	if (k >= count) return;
 	uint v = push.first_vertex + indices[push.first_index + k];
 	uint o = push.first_corner + k;
-	corners[o * 3u] = source[v * 3u];
-	corners[o * 3u + 1u] = source[v * 3u + 1u];
-	corners[o * 3u + 2u] = source[v * 3u + 2u];
+	vec3 vertex = wind_vertex(vec3(source[v * 3u], source[v * 3u + 1u], source[v * 3u + 2u]));
+	corners[o * 3u] = vertex.x;
+	corners[o * 3u + 1u] = vertex.y;
+	corners[o * 3u + 2u] = vertex.z;
 	if ((push.count & 0x80000000u) != 0u) corner_uvs[o] = source_uvs[v];
 }
 """
@@ -232,7 +325,9 @@ const float SCENERY_HEADROOM = 1.1;
 // nearly black.
 const vec3 SKY_TINT = vec3(0.58, 0.86, 1.80);
 // Scaled by the player's sky strength: less sky, deeper and cooler shade.
-#define SKY_SHARE (0.28 * frame.tuning.x)
+// Night uses more of an arena's existing ambient as hemispherical fill.
+// Maps and authored daylight keep the original redistribution exactly.
+#define SKY_SHARE ((frame.arena_edge.w > 0.5 ? mix(0.50, 0.28, smoothstep(0.10, 0.45, frame.time_of_day.w)) : 0.28) * frame.tuning.x)
 const float ZENITH = 1.0, HORIZON = 1.4, GROUND = 0.08;
 const vec3 LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
 
@@ -627,14 +722,19 @@ vec3 metal_shine(vec3 origin, vec3 normal, vec3 geometric_normal, vec3 view_dire
 	if (seen.found == 0u) return shine + surroundings(r) * weight;
 	Slot look = slots[instance_slot(seen.instance)];
 	vec3 colour = look.tint.rgb * surface_albedo(look, seen.uv, 2.0).rgb * instance_tint(seen.instance);
-	if ((look.geometry.z & SLOT_FULLBRIGHT) != 0u) return shine + colour * weight;
+	// Unlit map scenery carries painted light, not emission. Its material
+	// flag also identifies it here, so it cannot illuminate night as a lamp.
+	if ((look.geometry.z & (SLOT_FULLBRIGHT | SLOT_UNLIT_SHADOWED)) == SLOT_FULLBRIGHT) return shine + colour * weight;
 	vec3 seen_normal = dot(seen.normal, r) > 0.0 ? -seen.normal : seen.normal;
-	vec3 p = origin + r * seen.distance + seen_normal * 0.03;
+	vec3 hit_point = origin + r * seen.distance;
+	colour *= arena_receiver_gain(look, hit_point);
+	vec4 lava = ground_emission(look, hit_point);
+	vec3 p = hit_point + seen_normal * 0.03;
 	vec3 incoming = frame.ambient.rgb * SKY_SHARE * 0.6;
 	float seen_n_dot_l = dot(seen_normal, sun);
 	if (seen_n_dot_l > 0.0 && frame.sun_color.w > 0.5 && !sun_occluded(p, sun, 200.0))
 		incoming += sunlight(seen_n_dot_l, (look.geometry.z & SLOT_SCENERY) != 0u);
-	return shine + (colour * incoming + surface_emission(look, seen.uv, 2.0)) * weight;
+	return shine + (colour * incoming * (1.0 - lava.a) + surface_emission(look, seen.uv, 2.0) + lava.rgb) * weight;
 }
 
 vec3 decode_normal(vec4 encoded) {
@@ -701,8 +801,8 @@ void main() {
 		return;
 	}
 	Slot primary_look = slots[instance_slot(primary.instance)];
-	// The raster material already shows its full authored texture colour.
-	// Unlit map scenery only takes the traced sun's shadow on top of it.
+	// Unlit scenery's raster material already includes its daylight gain.
+	// It receives shadows and local light; true magic keeps its emission.
 	bool unlit = (primary_look.geometry.z & SLOT_FULLBRIGHT) != 0u;
 	if (unlit && (primary_look.geometry.z & SLOT_UNLIT_SHADOWED) == 0u) {
 		imageStore(light_out, pixel, vec4(0.0));
@@ -712,7 +812,12 @@ void main() {
 	}
 	bool scenery = (primary_look.geometry.z & SLOT_SCENERY) != 0u;
 	bool ground = (primary_look.geometry.z & SLOT_GROUND) != 0u || unlit;
-	imageStore(primary_out, pixel, vec4(unlit ? vec3(0.0) : surface_emission(primary_look, primary.uv, 0.0), ground ? 1.0 : 0.0));
+	vec4 primary_surface = vec4(surface_emission(primary_look, primary.uv, 0.0), unlit ? 2.0 : (ground ? 1.0 : 0.0));
+	vec4 lava = ground_emission(primary_look, eye + view_direction * primary.distance);
+	// Flag 3 carries coverage instead of a fixed RGB emission value. The
+	// composite preserves the current animated raster texel, not frame zero.
+	if (lava.a > 0.0) primary_surface = vec4(vec3(lava.a), 3.0);
+	imageStore(primary_out, pixel, primary_surface);
 	if (frame.counts.z > 0u) imageStore(secondary_out, pixel, vec4(primary.secondary, 0.0));
 	// A smoothed vertex normal can face away from the camera near a low-poly
 	// silhouette while still pointing out of its triangle. Left so, it sends
@@ -740,8 +845,10 @@ void main() {
 	// What the effects give this pixel unshadowed (effect_light's level).
 	float effect_now = 0.0;
 	if (unlit) {
-		lighting = vec3(unlit_shadow(eye + view_direction * primary.distance, 0.02 + distance_to_eye * 0.001, state));
-		if (frame.sun_color.w > 0.5) sun_now = lighting.r >= 0.999 ? 1.0 : 0.0;
+		float shadow = unlit_shadow(eye + view_direction * primary.distance, 0.02 + distance_to_eye * 0.001, state);
+		lighting = frame.time_of_day.rgb * shadow;
+		effects = effect_light(origin, normal, true, state, effect_now);
+		if (frame.sun_color.w > 0.5) sun_now = shadow >= 0.999 ? 1.0 : 0.0;
 	} else {
 		// Sun: soft shadow through a cone of the sun's angular size.
 		vec3 sun = frame.sun_direction.xyz;
@@ -789,12 +896,15 @@ void main() {
 				}
 				Slot hit_look = slots[instance_slot(bounce.instance)];
 				vec3 reflected_colour = hit_look.tint.rgb * surface_albedo(hit_look, bounce.uv, 2.0).rgb * instance_tint(bounce.instance);
-				if ((hit_look.geometry.z & SLOT_FULLBRIGHT) != 0u) {
+				if ((hit_look.geometry.z & (SLOT_FULLBRIGHT | SLOT_UNLIT_SHADOWED)) == SLOT_FULLBRIGHT) {
 					effects += throughput * reflected_colour;
 					break;
 				}
-				effects += throughput * surface_emission(hit_look, bounce.uv, 2.0);
-				throughput *= reflected_colour;
+				vec4 hit_lava = ground_emission(hit_look, p + direction * bounce.distance);
+				reflected_colour *= arena_receiver_gain(hit_look, p + direction * bounce.distance);
+				effects += throughput * (surface_emission(hit_look, bounce.uv, 2.0) + hit_lava.rgb);
+				throughput *= reflected_colour * (1.0 - hit_lava.a);
+				if (hit_lava.a >= 0.999) break;
 				bool hit_scenery = (hit_look.geometry.z & SLOT_SCENERY) != 0u;
 				vec3 hit_normal = dot(bounce.normal, direction) > 0.0 ? -bounce.normal : bounce.normal;
 				p = p + direction * bounce.distance + hit_normal * 0.03;
@@ -884,7 +994,8 @@ void main() {
 	if ((frame.info.w & 8u) != 0u) {
 		// For the guides: the metal share as a negative surface flag (ground,
 		// flagged 1, is never metal) and the reflection's length.
-		imageStore(primary_out, pixel, vec4(unlit ? vec3(0.0) : surface_emission(primary_look, primary.uv, 0.0), ground ? 1.0 : -specular_share));
+		if (!ground) primary_surface.a = -specular_share;
+		imageStore(primary_out, pixel, primary_surface);
 		imageStore(secondary_out, pixel, vec4(frame.counts.z > 0u ? primary.secondary : vec3(0.0), specular_distance));
 	}
 }
@@ -988,8 +1099,9 @@ vec3 to_linear(vec3 display) {
 // camera take daylight: shade (a ratio below 1) is lifted and full daylight
 // and anything brighter, such as spell light, pass unchanged. The curve meets
 // the identity smoothly at 1, so nothing ends brighter than in the sun.
-// It eases off with a weaker sky, so a player asking for deep shade gets it.
-#define SHADE_LIFT (1.5 * min(frame.tuning.x, 1.0))
+// It eases off with a weaker sky and at night, without lifting darkness as
+// if the camera were still viewing daylight.
+#define SHADE_LIFT (1.5 * min(frame.tuning.x, 1.0) * frame.time_of_day.w)
 vec3 exposed(vec3 ratio) {
 	float q = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
 	if (q <= 0.0 || q >= 1.0) return ratio;
@@ -1081,13 +1193,17 @@ void main() {
 		vec4 surface = imageLoad(primary_surface, pixel);
 		// The adventure ground already draws at full texture colour when the
 		// raster shadow map is off. Keep its water, fog and detail in that colour.
-		vec3 raster = surface.a > 0.5 ? vec3(1.0) : frame.ambient.rgb + sun_term(dot(g.xyz, frame.sun_direction.xyz), scenery);
-		vec3 emission = min(surface.rgb, c.rgb);
+		// Painted map objects receive their gain in their raster material;
+		// terrain remains at full paint under PT, including its lamp overlays.
+		vec3 raster = surface.a > 1.5 && surface.a < 2.5 ? frame.time_of_day.rgb : (surface.a > 0.5 ? vec3(1.0) : frame.ambient.rgb + sun_term(dot(g.xyz, frame.sun_direction.xyz), scenery));
+		vec3 emission = surface.a > 2.5 ? c.rgb * clamp(surface.rgb, vec3(0.0), vec3(1.0)) : min(surface.rgb, c.rgb);
 #ifdef RAY_RECONSTRUCTION
 		store_guides(pixel, c.rgb - emission, g.xyz, max(-surface.a, 0.0), imageLoad(secondary_light, pixel).a);
 #endif
 		vec3 painted = c.rgb - emission;
-		vec3 ratio = exposed(filtered / max(raster, vec3(0.02)));
+		// Retain the albedo of dark surfaces: a daylight-sized denominator
+		// floor suppressed spell light once real ambient energy fell at night.
+		vec3 ratio = exposed(filtered / max(raster, vec3(0.0001)));
 		// Metal keeps its traced highlights (surface.a is minus its share).
 		c.rgb = (surface.a < 0.0 ? painted * ratio : shouldered(painted, ratio)) + emission;
 		if (frame.counts.z > 0u && (frame.info.w & 4u) == 0u) {
@@ -1095,7 +1211,14 @@ void main() {
 			if (any(greaterThan(secondary, vec3(0.0)))) {
 				// Native D3D adds the encoded vertex color after texturing.
 				vec3 base = clamp(c.rgb, 0.0, 1.0);
-				c.rgb += to_linear(min(to_display(base) + secondary, vec3(1.0))) - base;
+				float edge = 1.0;
+				if (scenery && frame.arena_edge.w > 0.5 && frame.arena_edge.z < 1.0) {
+					vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+					vec4 ray = frame.inv_projection * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+					vec3 direction = normalize(mat3(frame.camera) * (ray.xyz / ray.w));
+					edge = arena_edge_factor(frame.camera_position.xyz + direction * abs(g.w));
+				}
+				c.rgb += (to_linear(min(to_display(base) + secondary, vec3(1.0))) - base) * edge;
 			}
 		}
 	}

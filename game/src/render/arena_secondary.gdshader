@@ -17,6 +17,7 @@ varying vec3 secondary;
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	arena_world_position = world;
 	vec3 normal = normal_aware ? normalize(MODEL_NORMAL_MATRIX * NORMAL) : vec3(0.0);
 	vec3 colour = vec3(0.0);
 	for (int i = 0; i < source_count; i++) {
@@ -39,10 +40,12 @@ void fragment() {
 	if ((!two_sided && !FRONT_FACING) || !any(greaterThan(secondary, vec3(0.0)))) discard;
 	if (texture(base_texture, UV).a * base_alpha < alpha_cutoff) discard;
 	vec3 base = clamp(textureLod(opaque_colour, SCREEN_UV, 0.0).rgb, 0.0, 1.0);
+	float edge = arena_edge_factor(arena_world_position);
 	if (OUTPUT_IS_SRGB) {
-		ALBEDO = min(secondary, 1.0 - base);
+		vec3 addition = arena_to_linear(min(base + secondary, vec3(1.0))) - arena_to_linear(base);
+		ALBEDO = edge >= 1.0 ? min(secondary, 1.0 - base) : arena_to_srgb(arena_to_linear(base) + addition * edge) - base;
 	} else {
-		ALBEDO = max(arena_to_linear(min(arena_to_srgb(base) + secondary, vec3(1.0))) - base, vec3(0.0));
+		ALBEDO = max(arena_to_linear(min(arena_to_srgb(base) + secondary, vec3(1.0))) - base, vec3(0.0)) * edge;
 	}
 	ALPHA = 1.0;
 }

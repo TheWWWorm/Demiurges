@@ -15,9 +15,16 @@ SMOKE = (
     "blazon_check.gd",
     "combat_presentation_check.gd",
     "effects_presentation_check.gd",
+    "effects_performance_check.gd",
     "lighting_presentation_check.gd",
     "day_night_check.gd",
+    "path_tracing_night_check.gd",
+    "tree_wind_check.gd",
     "arena_presentation_check.gd",
+    "arena_night_lights_check.gd",
+    "adventure_presentation_check.gd",
+    "map_object_lighting_check.gd",
+    "map_actor_idle_check.gd",
 )
 
 

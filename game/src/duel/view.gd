@@ -835,6 +835,9 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	effects.set_arena(arena, battle_audio.play)
 	if front_menu != null and front_menu.music_owned(): _pause_battle_audio(true)
 	camera = Camera3D.new()
+	# Map and battle scenes can coexist while one is hidden. Their cameras
+	# must select the same environment their lights and path tracer update.
+	camera.environment = arena.environment_settings
 	stage.add_child(camera)
 	camera.fov = auto_camera_angle()
 	camera.current = true
@@ -8395,8 +8398,8 @@ func _frame_generation_blockers() -> Array:
 	if not (map_shown or battle_shown or autochess_shown): blockers.append("no_scene")
 	return blockers
 
-## Only the active outdoor adventure/battle world receives the visual cycle.
-## Pauses retain its palette and stop the clock; fixed previews still work.
+## Only the active outdoor adventure/battle world receives the lighting cycle.
+## Pauses retain its lighting and stop the clock; fixed previews still work.
 func _day_night_context() -> int:
 	if front_menu != null and front_menu.is_visible_in_tree(): return 0
 	if movie_layer != null and movie_layer.visible: return 0
@@ -8413,8 +8416,10 @@ func _day_night_context() -> int:
 ## authored light when entering an enclosed arena or hiding its scene.
 func _day_night_light() -> Dictionary:
 	if campaign_view != null and campaign_view.is_visible_in_tree() and is_instance_valid(campaign_view.world):
-		return {"light": campaign_view.world.sun, "sync": campaign_view.world.sync_sun_direction}
-	if is_instance_valid(arena): return {"light": arena.light}
+		return {"light": campaign_view.world.sun, "environment": campaign_view.world.environment,
+			"sync": campaign_view.world.sync_sun_direction, "time_of_day": campaign_view.world.sync_time_of_day}
+	if is_instance_valid(arena): return {"light": arena.light, "environment": arena.environment_settings,
+		"night_ambient": ELDayNight.ARENA_NIGHT_AMBIENT, "moon_energy": ELDayNight.ARENA_MOON_ENERGY}
 	return {}
 
 ## DLSS Ray Reconstruction for the path tracer, under its other options. Only

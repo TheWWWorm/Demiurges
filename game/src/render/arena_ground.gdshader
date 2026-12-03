@@ -12,7 +12,8 @@ uniform float detail_height : hint_range(0.0, 0.08) = 0.028;
 varying vec2 detail_uv;
 
 void vertex() {
-	detail_uv = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz / detail_tile_size;
+	arena_world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	detail_uv = arena_world_position.xz / detail_tile_size;
 }
 
 void fragment() {
@@ -24,7 +25,7 @@ void fragment() {
 	// texels become small to avoid sparkling as the camera pulls back.
 	float fade = 1.0 - smoothstep(1.0, 4.0, footprint);
 	float relief = clamp((dot(grain, vec3(0.333333)) - detail_neutral) * 1.2, -0.1, 0.1);
-	ALBEDO = base.rgb * (1.0 + relief * fade);
+	ALBEDO = arena_receiver_albedo(base.rgb * (1.0 + relief * fade), arena_world_position);
 	// A surface-gradient bump works without authored tangent attributes,
 	// including the originals' slopes and mirrored UVs. Filter it away with
 	// the grain and limit the slope, so large texel steps never turn a flat

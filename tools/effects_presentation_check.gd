@@ -18,6 +18,7 @@ func _run() -> void:
 	_bounds()
 	_cache_and_fades()
 	_blended_glow()
+	_weather_lighting()
 	if "--render" in OS.get_cmdline_user_args(): await _render()
 	print("EFFECTS PRESENTATION: %d checks, %d failure(s)" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)
@@ -178,6 +179,50 @@ func _sprite(stage: Node3D, file: ELParticleFile, material: ShaderMaterial, comb
 	stage.add_child(node)
 	return node
 
+func _weather_lighting() -> void:
+	var profile := ELProfile.new()
+	profile.id = "night_weather_fixture"
+	profile._textures["effects/atlas_test"] = ImageTexture.create_from_image(_image())
+	var file := _particle(1.0)
+	file.additive = true
+	for path: String in ["BlueWater.pfx", "BlueSnow.pfx", "CombatArenas/BlackRain.pfx", "flame.pfx"]:
+		ELCombatEffects.store_file(profile, path, {"file": file, "frames": {0: ELCombatEffects._frame_buffer(file, 0)}, "bytes": 0})
+	var arena := ELArena.new()
+	arena.environment_settings = Environment.new()
+	arena.environment_settings.ambient_light_color = Color.WHITE
+	arena.environment_settings.ambient_light_energy = 1.0
+	arena._atmosphere_reference = Vector3.ONE
+	var effects := ELCombatEffects.new()
+	effects.profile = profile
+	effects._arena = arena
+	root.add_child(effects)
+	effects.set_process(false)
+	var water := effects._spawn("BlueWater.pfx", false, 1, Transform3D.IDENTITY, null, true)
+	var snow := effects._spawn("BlueSnow.pfx", false, 1, Transform3D.IDENTITY, null, true)
+	check(water.weather and snow.weather and effects.glow_sources().is_empty(), "ambient water spray and snow never emit traced or raster lamp light, even with additive source sheets")
+	var rain := effects._spawn("CombatArenas/BlackRain.pfx", false, 1, Transform3D.IDENTITY, null, true)
+	check(rain.weather and effects.glow_sources().is_empty(), "looping Black Tombs rain receives weather lighting without requiring a random-weather cue")
+	var shared: ShaderMaterial = water.node.material_override
+	effects.sync_scene_light()
+	check(water.node.material_override != shared and water.own.get_shader_parameter("scene_light_gain") == Vector3.ONE, "ambient particles receive scene-owned daylight materials")
+	arena.environment_settings.ambient_light_energy = 0.06
+	effects.sync_scene_light()
+	check((water.own.get_shader_parameter("scene_light_gain") as Vector3).is_equal_approx(Vector3.ONE * 0.06) and is_equal_approx(water.opacity, 1.0), "night changes spray RGB illumination without changing authored opacity")
+	check((rain.own.get_shader_parameter("scene_light_gain") as Vector3).is_equal_approx(Vector3.ONE * 0.06) and is_equal_approx(rain.opacity, 1.0), "night darkens Black Tombs rain RGB while preserving its authored opacity")
+	check(shared.get_shader_parameter("scene_lit") != true and water.own.get_shader_parameter("glow") == 1.0, "weather cannot change the shared effect material or retain an emission boost")
+	var spell := effects._spawn("BlueWater.pfx", false, 1, Transform3D.IDENTITY)
+	check(not spell.weather and not effects.glow_sources().is_empty(), "a spell using the same particle sheet keeps its own emission")
+	var rain_spell := effects._spawn("CombatArenas/BlackRain.pfx", false, 1, Transform3D.IDENTITY)
+	check(not rain_spell.weather and rain_spell.node.material_override == spell.node.material_override, "the rain classification is ambient-only and leaves spell materials untouched")
+	effects._release(water)
+	var flame := effects._spawn("flame.pfx", false, 1, Transform3D.IDENTITY, null, true)
+	var keys := PackedFloat32Array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0.5])
+	effects._track_emitter(flame, keys)
+	check(not flame.weather and flame.own.get_shader_parameter("scene_lit") != true and is_equal_approx(flame.opacity, 0.5), "a recycled weather emitter restores normal light and authored fades for real fire")
+	effects.free()
+	arena.free()
+	ELCombatEffects._forget_edition(profile.id)
+
 func _measure(image: Image) -> Vector3:
 	var red := 0.0
 	var green := 0.0
@@ -248,6 +293,23 @@ func _render() -> void:
 			check(samples[1].y > 0.1 and samples[1].z > 0, kind + ": the intended particle remains visible")
 			check(samples[1].x < 0.02, kind + ": cell-safe samples contain no neighbouring red frame")
 			check(samples[0].x > samples[1].x + 0.02, kind + ": the same source without cell bounds demonstrates colour bleed")
+	# The same sprite geometry and alpha: only reflected light changes.
+	var weather_material := ShaderMaterial.new()
+	weather_material.shader = ELCombatEffects._shader(false)
+	ELParticleFile.set_atlas(weather_material, atlas, Vector2(2, 2))
+	var weather_node := _sprite(stage, _particle(1.5), weather_material, true)
+	var effects := ELCombatEffects.new()
+	var weather := {"node": weather_node, "own": null}
+	effects._light_weather(weather, Vector3.ONE)
+	var weather_day := _measure(await _capture(viewport, folder, "weather_day"))
+	effects._light_weather(weather, Vector3.ONE * 0.06)
+	var weather_night := _measure(await _capture(viewport, folder, "weather_night"))
+	check(weather_night.y > 0.0 and weather_night.y < weather_day.y * 0.45, "scene-lit weather visibly darkens through RGB lighting in the real renderer")
+	weather_node.material_override = weather_material
+	var shared_effect := _measure(await _capture(viewport, folder, "weather_shared_control"))
+	check(absf(shared_effect.y - weather_day.y) < weather_day.y * 0.01, "the shared luminous effect stays unchanged after weather darkens")
+	weather_node.free()
+	effects.free()
 	# A deliberately far-reaching authored particle proves these bounds are
 	# consumed by the real renderer, not only by a GDScript arithmetic check.
 	camera.position.x = 70.0

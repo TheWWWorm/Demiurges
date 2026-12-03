@@ -115,9 +115,16 @@ var _solar_shadow_strength := 1.0
 var _silhouettes := false
 ## The map's ambient light and background.
 var environment: Environment
+var baked_light := ELAdventureBakedLight.new()
+var object_lights := ELAdventureObjectLights.new()
+var _time_of_day_gain := 1.0
 ## Etherlords II colourless zones: the session whose level is shown.
 var colorless_session: ELAdventureSession
 var colorless_shown := -1
+
+func _init() -> void:
+	object_lights.world = self
+	add_child(object_lights)
 
 func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 	var started := Time.get_ticks_usec()
@@ -135,6 +142,7 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 		shore_decor = ELFirstShoreDecor.new()
 		add_child(shore_decor)
 		shore_decor.build(map, decor_source, _add_animated)
+		for piece: Dictionary in shore_decor.pieces: baked_light.dress(piece.model)
 	if ELFirstNaval.enabled(map):
 		_ship_profile = ELFirstNavalVisuals.ship_source(naval_source)
 		naval_visuals = ELFirstNavalVisuals.new()
@@ -177,6 +185,7 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 		var center := ELAdventureGrid.center(object, definition.row)
 		var position := _placement(object, definition.row)
 		var transform := Transform3D(_placed_basis(int(object.rotation), float(definition.scale)), position)
+		object_lights.remember(uid, object, prototype, transform)
 		if blob_shadow(map.profile.id, object, definition) or _foliage_shadow(map.profile.id, object, definition):
 			var foliage := _foliage_shadow(map.profile.id, object, definition)
 			var footprint := FOLIAGE_BLOB_SCALE if foliage else 1.0
@@ -281,6 +290,8 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 	set_blob_shadows(true)
 	enable_fog(session)
 	enable_colorless(session)
+	object_lights.lava.assign(terrain.lava_sources)
+	object_lights.sync()
 	build_usec = Time.get_ticks_usec() - started
 	return errors.is_empty()
 
@@ -294,7 +305,13 @@ func _build_model(model: ELModel, definition: Dictionary) -> bool:
 		if _ship_profile != null: return model.build(_ship_profile, definition.model, definition.texture, definition.secondary)
 		return ELFirstNavalVisuals.build_boat(model, map.profile, int(definition.get("ship_owner", 1)), str(definition.get("ship_color", "")))
 	var built := model.build(map.profile, definition.model, definition.texture, definition.secondary, definition.get("wave", ""))
-	if built and not definition.get("unit", false) and ELTreeWind.accepts(definition.get("row", {})): tree_wind.dress(model, true)
+	if built and definition.get("unit", false) and ELAdventureObjectLights.SOURCE_REGISTRY.unit_source(map.profile.id, definition.model, definition.texture):
+		object_lights.dress(model, definition)
+	if built and not definition.get("unit", false):
+		object_lights.dress(model, definition)
+		baked_light.dress(model)
+		if ELTreeWind.accepts(definition.get("row", {})): tree_wind.dress(model, true)
+		for part: MeshInstance3D in model.parts.values(): baked_light.remember(part.material_override)
 	return built
 
 ## Resolves each object's art (the build loop's `definitions`, by index) and
@@ -441,6 +458,7 @@ func _make_fog_apron() -> MeshInstance3D:
 	material.shader = load("res://src/render/adventure_fog_apron.gdshader")
 	material.set_shader_parameter("map_size", Vector2(map.width, map.height))
 	material.set_shader_parameter("fog_mist", mist.get_texture())
+	material.set_shader_parameter("time_of_day_gain", _time_of_day_gain)
 	node.material_override = material
 	add_child(node)
 	return node
@@ -834,7 +852,7 @@ func _model_look(model: ELModel) -> void:
 	var plain := dim >= 1.0 and not grey and alpha >= 1.0
 	for node: MeshInstance3D in model.parts.values():
 		if not node.has_meta("look_base"):
-			if plain or not ELTreeWind.base(node.material_override) is StandardMaterial3D: continue
+			if plain or not ELAdventureBakedLight.base(ELTreeWind.base(node.material_override)) is StandardMaterial3D: continue
 			node.set_meta("look_base", node.material_override)
 		var base: Material = node.get_meta("look_base")
 		node.material_override = _look_material(base, dim, grey, alpha)
@@ -845,7 +863,13 @@ func _look_material(base: Material, dim: float, grey: bool, alpha := 1.0) -> Mat
 	if ELTreeWind.moving(base):
 		var original := ELTreeWind.base(base)
 		var looked := _look_material(original, dim, grey, alpha)
-		return base if looked == original else tree_wind.material_for(looked, base.get_meta(ELTreeWind.ROOT))
+		var material := base if looked == original else tree_wind.material_for(looked, base.get_meta(ELTreeWind.ROOT))
+		baked_light.remember(material)
+		return material
+	if base.has_meta(ELAdventureBakedLight.BASE):
+		var original := ELAdventureBakedLight.base(base) as StandardMaterial3D
+		var looked := _look_material(original, dim, grey, alpha) as StandardMaterial3D
+		return base if looked == original else baked_light.material_for(looked)
 	var lit := base as StandardMaterial3D
 	if lit == null or (dim >= 1.0 and not grey and alpha >= 1.0): return base
 	var key := [lit, dim, grey, alpha]
@@ -963,6 +987,7 @@ func update_object(item: Dictionary, apply_facing := false) -> void:
 		var model: ELModel = object_models[uid]
 		model.visible = visible
 		model.position = _placement(item, definition.row)
+		object_lights.remember(uid, item, model, model.transform)
 		if item.get("type") == "corpse" or not item.get("alive", true): _corpse_pose(model, item)
 		if first_barrier(item): barrier_pose(model, bool(item.get("opened", false)), true)
 		if gate: _second_gate_pose(model, bool(item.get("opened", false)), true)
@@ -1459,6 +1484,24 @@ func sync_sun_direction(strength := 1.0) -> void:
 	material.set_shader_parameter("shadow_strength", SILHOUETTE_STRENGTH * _solar_shadow_strength if _silhouettes else 0.0)
 	if is_instance_valid(sun): material.set_shader_parameter("detail_sun", sun.basis.z.normalized())
 
+## The ground and painted scenery parts need their own light gain. The
+## tracer already relights the ground, including its fog and water, so keep
+## that raster input neutral while tracing. Its unlit scenery branch uses
+## the same gain as the material and removes it before applying traced light.
+func sync_time_of_day(gain: float) -> void:
+	_time_of_day_gain = clampf(gain, 0.0, 1.0)
+	baked_light.set_gain(_time_of_day_gain)
+	var material := _terrain_material()
+	if material != null:
+		var traced := is_instance_valid(sun) and sun.has_meta("traced_shadow")
+		material.set_shader_parameter("traced_lighting", traced)
+		material.set_shader_parameter("time_of_day_gain", 1.0 if traced else _time_of_day_gain)
+		# The reflected viewport is already lit even while PT consumes neutral
+		# terrain. Remove that daylight factor before either path lights water.
+		material.set_shader_parameter("reflection_light_gain", _time_of_day_gain)
+	if is_instance_valid(_fog_apron):
+		(_fog_apron.material_override as ShaderMaterial).set_shader_parameter("time_of_day_gain", _time_of_day_gain)
+
 ## Whether an object casts the original's silhouette shadow on the ground
 ## (recorded footage of both games shows them under trees, rocks and
 ## buildings). Bushes and grouped forests cast shadows beyond the canopy.
@@ -1468,6 +1511,7 @@ static func silhouette(edition: String, object: Dictionary, definition: Dictiona
 	return edition in ["el1", "el2"] and (not blob_shadow(edition, object, definition) or _foliage_shadow(edition, object, definition))
 
 func _shade(node: GeometryInstance3D, casts: bool) -> void:
+	baked_light.remember(node.material_override)
 	var material := ELTreeWind.base(node.material_override) as BaseMaterial3D
 	var wave := material != null and material.has_meta("water_surface")
 	if not wave: node.layers |= ELAdventureTerrain.REFLECTION_LAYER

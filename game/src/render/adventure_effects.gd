@@ -20,6 +20,36 @@ const CACHE_LIMIT := 6
 const FRAME_CACHE_BYTES := 8 * 1024 * 1024
 const FRAME_CACHE_ENTRIES := 4096
 const RAIN_FILES := ["terrainpfx/rain.pfx", "terrainpfx/rainnocycle.pfx"]
+## Audited native atlas cells, counted from the bottom left as in PFX.
+## Blending alone is not source evidence: these sheets mix flames with
+## smoke, leaves, or water. The same mask drives visible night light and
+## inferred lamps, so unused flame cells cannot make a smoke effect shine.
+const SOURCE_CELLS := {
+	"magmaglow": 0xfbfe, "spellshop": 0xff01, "spellshop01": 0xff01,
+	"whitelordportal": 0xffd8, "acidray": 0x8000, "smokevoulcan": 0x7,
+	"teacher": 0xf, "lightningpostament": 0x3, "water00": 0,
+	"manablack": 0xffff, "manared": 0xffff, "managreen": 0xffff,
+	"shrinemagic": 0xffff, "lightningballrd": 0xffff, "lightningballbl": 0xffff,
+	"lightning00": 0xffff, "casting6": 0xffff, "star": -1,
+	"intercept": -1, "bridge1": -1, "bridge2": -1, "bridge3": -1, "bridge4": -1,
+	"blackstaffwm": -1, "blacksummon": -1, "creaturesglow": -1,
+	"creaturesglow02": -1, "creaturesglow03": -1, "creaturesglow04": -1, "creaturesglow05": -1,
+	"diamandaglow": -1, "lightning": -1, "manablue": -1, "outplanarcast01": -1,
+	"globalhurricane": 0, "icestorm": 0, "explosion": 0xff08, "explosionice": 0x8,
+	"outplanarcast02": 0x063c,
+}
+
+static func particle_glow_mask(file: ELParticleFile, atlas := "") -> int:
+	var stem := (atlas if not atlas.is_empty() else file.texture).get_file().get_basename().to_lower()
+	if SOURCE_CELLS.has(stem): return int(SOURCE_CELLS[stem])
+	return ELCombatEffects.particle_glow_mask(file)
+## The shipped snow, rain, sand and ash reflect scene light. Mixed atlas
+## cells are handled separately: Damp uses smoke, DotsOfLight a luminous
+## star, even though both name the same MagmaGlow sheet.
+const REFLECTIVE_WEATHER := ["terrainpfx/snown.pfx", "terrainpfx/snownocycle.pfx",
+	"terrainpfx/ashes.pfx", "terrainpfx/ashesnocycle.pfx", "terrainpfx/convulsionofnature.pfx",
+	"terrainpfx/sandstorm01.pfx", "terrainpfx/sandstorm02.pfx", "terrainpfx/sandstorm03.pfx", "terrainpfx/sandstorm04.pfx",
+	"terrainpfx/bigsandstorm01.pfx", "terrainpfx/bigsandstorm02.pfx", "terrainpfx/bigsandstorm03.pfx", "terrainpfx/bigsandstorm04.pfx"]
 ## Second game: every additional building whose AdditionalBuildings row names
 ## an Effect runs it from the moment the building is made, whoever owns it
 ## and whether or not it was visited (sacred places, battleground altars,
@@ -71,9 +101,9 @@ const FLICKER_HIGH := 1.0
 const FLICKER_SPEED := 0.6667
 ## Most lamps in view the ground is lit by at once.
 const GROUND_LIGHTS := 32
-## Object effects (SpecEffect) are drawn only while their reach is in the
-## camera's view, checked this often (seconds); a big map has scores of
-## volcanoes, springs and ash clouds.
+## Object effects (SpecEffect) and optional weather draw only while their
+## reach is in the camera's view, checked this often (seconds); a big map has
+## scores of volcanoes, springs, ash clouds and snow patches.
 const CULL_STEP := 0.1
 ## Room (units) added round an effect's own reach before it counts as out
 ## of view.
@@ -150,6 +180,9 @@ var effects: Dictionary = {}
 ## Scripted point lights by name (ExStartLight).
 var lights: Dictionary = {}
 var _materials: Dictionary = {}
+var _weather_materials: Array[ShaderMaterial] = []
+var _weather_gain := 1.0
+var _scene_environment: Environment
 var _frame_cache: Dictionary = {}
 var _frame_order: Array = []
 var _frame_bytes := 0
@@ -169,8 +202,24 @@ var _garrisons: Dictionary = {}
 var _forts: Dictionary = {}
 var _garrisons_dirty := false
 
+## The first game's native map particles belong to its presentation node;
+## the second game's use the direct map child. Both can coexist with the
+## direct script/character effects, so no renderer may select only one.
+static func scene_providers(scene: Node) -> Array[ELAdventureEffects]:
+	var result: Array[ELAdventureEffects] = []
+	for child: Node in scene.get_children():
+		var source: ELAdventureEffects = child if child is ELAdventureEffects else null
+		if child is ELFirstMapPresentation: source = child.effects
+		if is_instance_valid(source) and not result.has(source): result.append(source)
+	return result
+
 func build(data: ELProfile, settings: ELSettings, state: ELAdventureSession) -> void:
 	profile = data
+	var scene := get_parent()
+	while scene != null and not scene is ELAdventureScene: scene = scene.get_parent()
+	if scene != null:
+		_scene_environment = scene.environment
+		if not scene.object_lights.effects.has(self): scene.object_lights.effects.append(self)
 	weather_layer = Node3D.new()
 	add_child(weather_layer)
 	_rain_on_water = settings != null and bool(settings.values.get("enhanced_water", false))
@@ -206,6 +255,10 @@ func set_water_ripples(value: bool) -> void:
 ## Ambience the weather preference may hide (see the class description).
 static func optional(entry: Dictionary) -> bool:
 	return ELSecondAmbience.is_terrain_effect(str(entry.get("file", ""))) and not bool(entry.get("story", false))
+
+static func scene_lit_weather(entry: Dictionary) -> bool:
+	var path := ELArchive.key(str(entry.get("file", "")))
+	return optional(entry) and (path in RAIN_FILES or path in REFLECTIVE_WEATHER)
 
 ## Applies scripted particles and changes to placed shrine effects.
 func script_event(data: Dictionary) -> void:
@@ -439,7 +492,7 @@ func start(name: String, entry: Dictionary, elapsed: float, draw_current := fals
 	var data := source if source != null else profile
 	var file := particle_file(data, str(entry.file))
 	if file == null or not file.error.is_empty() or file.frames < 1: return
-	var material := _material(file, data, str(entry.get("atlas", "")))
+	var material := _material(file, data, str(entry.get("atlas", "")), scene_lit_weather(entry))
 	if material == null: return
 	var mesh := MultiMesh.new()
 	mesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -480,6 +533,15 @@ func start(name: String, entry: Dictionary, elapsed: float, draw_current := fals
 	if anchor != null:
 		effects[name].anchor = anchor
 		node.global_transform = anchor.global_transform
+	elif hidden:
+		# Weather may be spread over the whole map. Renderer culling alone
+		# still rebuilt/uploaded every distant patch at 30 Hz; use the same
+		# bounds and clock-preserving visibility check as object effects.
+		var reach := node.custom_aabb
+		var middle := reach.get_center()
+		effects[name].cull = Vector4(middle.x, middle.y, middle.z, reach.size.length() * 0.5 + CULL_MARGIN)
+		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+		_cull(effects[name], camera.get_frustum() if camera != null else [])
 	if rain and _rain_on_water and enabled: _publish_rain()
 	if draw_current: _advance(name, 0.0)
 
@@ -527,6 +589,7 @@ static func _rain_bounds(file: ELParticleFile) -> Rect2:
 	return bounds
 
 func _process(delta: float) -> void:
+	if not _weather_materials.is_empty(): sync_weather_light()
 	if _shrine_session != null and _shrine_fog_revision != ELFog.revision(_shrine_session): _sync_shrines()
 	elif _garrisons_dirty: _sync_garrisons()
 	_cull_clock += delta
@@ -604,24 +667,36 @@ func _frame_data(file: ELParticleFile, frames: PackedInt32Array) -> Dictionary:
 ## _figure_lights: a weapon light and an aura light, kinds 1 and 2). Taken
 ## patch by patch, its light jumped about the mount as the sprites regrouped
 ## from frame to frame. `figures_only` leaves out the rest.
-func glow_sources(figures_only := false) -> Array:
+func glow_sources(figures_only := false, objects_only := false, frustum: Array[Plane] = []) -> Array:
 	var result := []
-	for effect: Dictionary in effects.values():
+	for name: String in effects:
+		var effect: Dictionary = effects[name]
 		var file: ELParticleFile = effect.file
 		var node: MultiMeshInstance3D = effect.node
 		var figure := effect.has("anchor")
 		if figures_only and not figure: continue
-		if effect.frame < 0 or not file.additive or ELSecondAmbience.is_terrain_effect(str(effect.entry.file)) or not node.is_visible_in_tree(): continue
+		if objects_only and figure: continue
+		# Native mana-node lamps already own this energy in both renderers.
+		if name.begins_with("spec:") and _spec_lights.has(name.trim_prefix("spec:").to_int()): continue
+		var path := ELArchive.key(str(effect.entry.file))
+		if ELSecondAmbience.is_terrain_effect(path) and path != "terrainpfx/dotsoflight.pfx": continue
+		var glow_mask := particle_glow_mask(file, str(effect.entry.get("atlas", "")))
+		if glow_mask == 0 or effect.frame < 0 or not node.is_visible_in_tree(): continue
+		if not frustum.is_empty():
+			var bounds: AABB = node.global_transform * node.custom_aabb
+			if frustum.any(func(plane: Plane) -> bool: return plane.distance_to(bounds.get_center()) > bounds.size.length() * 0.5 + CULL_MARGIN): continue
 		if effect.get("glow_frame", -1) != effect.frame:
 			effect.glow_frame = effect.frame
 			var data := _frame_data(file, file.visible_frames(effect.frame, int(effect.entry.get("loops", -1))))
-			if not data.has("glows"):
-				var atlas := (node.material_override as ShaderMaterial).get_shader_parameter("atlas") as Texture2D
-				var tints := ELCombatEffects._atlas_cell_tints(atlas, Vector2i(file.columns, file.rows))
-				data.glows = ELCombatEffects._glow({"glow_tints": tints}, "", data.buffer, data.count)
+			var atlas := (node.material_override as ShaderMaterial).get_shader_parameter("atlas") as Texture2D
+			var glow_key := [atlas, glow_mask]
+			if not data.has("glow_variants"): data.glow_variants = {}
+			if not data.glow_variants.has(glow_key):
+				var tints := ELCombatEffects.mask_glow_tints(ELCombatEffects._atlas_cell_tints(atlas, Vector2i(file.columns, file.rows)), glow_mask)
+				data.glow_variants[glow_key] = ELCombatEffects._glow({"glow_tints": tints}, "", data.buffer, data.count)
 			# Saturation/budget adjustment mutates each patch; keep the shared
 			# cached result immutable for other emitters at the same phase.
-			var glows: Array = data.glows.duplicate(true)
+			var glows: Array = data.glow_variants[glow_key].duplicate(true)
 			var total := 0.0
 			for glow: Array in glows:
 				var colour := ELCombatEffects._saturate(glow[2])
@@ -643,8 +718,7 @@ func glow_sources(figures_only := false) -> Array:
 ## lights them all itself.
 var _glow_lights: ELGlowLights
 func _step_glow_lights(delta: float) -> void:
-	var world := get_parent()
-	var environment: Environment = world.get("environment") if world != null else null
+	var environment := _environment()
 	var on := ELEffectLook.lights(environment) and is_visible_in_tree()
 	if _glow_lights == null:
 		if not on: return
@@ -652,11 +726,27 @@ func _step_glow_lights(delta: float) -> void:
 		add_child(_glow_lights)
 	if on or _glow_lights.lit() > 0: _glow_lights.show_sources(glow_sources(true) if on else [], delta)
 
-func _material(file: ELParticleFile, data: ELProfile = null, atlas := "") -> ShaderMaterial:
+## One gain per map; only a changed light value touches its cached weather
+## materials. Paused captures can call this without advancing particles.
+func sync_weather_light() -> void:
+	var environment := _environment()
+	var gain := clampf(float(environment.get_meta(ELDayNight.LIGHT_GAIN, 1.0)), 0.0, 2.0) if environment != null else 1.0
+	if is_equal_approx(gain, _weather_gain): return
+	_weather_gain = gain
+	for material: ShaderMaterial in _weather_materials:
+		material.set_shader_parameter("scene_light_gain", Vector3.ONE * gain)
+
+func _environment() -> Environment:
+	if _scene_environment != null: return _scene_environment
+	var parent := get_parent()
+	if parent is ELFirstMapPresentation and is_instance_valid(parent.world): return parent.world.environment
+	return parent.get("environment") if parent != null else null
+
+func _material(file: ELParticleFile, data: ELProfile = null, atlas := "", scene_lit := false) -> ShaderMaterial:
 	if data == null: data = profile
 	var name := file.texture.get_basename() if file.texture.to_lower().ends_with(".bmp") else file.texture
 	if not atlas.is_empty(): name = atlas
-	var key := "%d|%d|%s|%d|%d|%s" % [data.get_instance_id(), data.generation, name, file.columns, file.rows, file.additive]
+	var key := "%d|%d|%s|%d|%d|%s|%s" % [data.get_instance_id(), data.generation, name, file.columns, file.rows, file.additive, scene_lit]
 	if _materials.has(key): return _materials[key]
 	var texture := data.texture("Effects/" + name)
 	if texture == null:
@@ -666,7 +756,16 @@ func _material(file: ELParticleFile, data: ELProfile = null, atlas := "") -> Sha
 	material.shader = _shader(file.additive)
 	ELParticleFile.set_atlas(material, texture, Vector2(file.columns, file.rows))
 	material.render_priority = 10
-	if file.additive:
+	var mask := 0 if scene_lit else particle_glow_mask(file, atlas)
+	var reviewed := SOURCE_CELLS.has(name.get_file().get_basename().to_lower())
+	material.set_shader_parameter("glow_cells", mask)
+	if scene_lit or reviewed:
+		sync_weather_light()
+		material.set_shader_parameter("scene_lit", true)
+		material.set_shader_parameter("scene_light_gain", Vector3.ONE * _weather_gain)
+		material.set_shader_parameter("glow", 1.0)
+		_weather_materials.append(material)
+	if mask != 0:
 		material.set_shader_parameter("glow", glow_level)
 		_glowing.append(weakref(material))
 	_materials[key] = material
@@ -736,9 +835,13 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, BLEND;
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 grid = vec2(1.0);
 uniform float glow = 1.0;
+uniform bool scene_lit = false;
+uniform int glow_cells = -1;
+#include "res://src/render/arena_atmosphere.gdshaderinc"
 varying vec4 tint;
 varying float sprite_extent;
 varying flat vec2 atlas_slot;
+varying flat float source_cell;
 SPRITE_SIZE_FUNCTION
 SOFT_FUNCTION
 ADD_FUNCTION
@@ -747,6 +850,7 @@ void vertex() {
 	float size = sprite_half_extent(length(MODEL_MATRIX[0].xyz), PROJECTION_MATRIX);
 	sprite_extent = size;
 	float cell = floor(length(MODEL_MATRIX[1].xyz) - 0.5);
+	source_cell = cell;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(size, 0.0, 0.0, 0.0), vec4(0.0, size, 0.0, 0.0), vec4(0.0, 0.0, size, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
 	vec2 slot = vec2(mod(cell, grid.x), floor(cell / grid.x));
@@ -759,7 +863,9 @@ void vertex() {
 }
 void fragment() {
 	vec4 texel = sprite_atlas(atlas, UV, atlas_slot, grid);
-	ALBEDO = texel.rgb * tint.rgb * glow;
+	bool emitting = glow_cells < 0 || (glow_cells > 0 && source_cell >= 0.0 && source_cell < 16.0 && (glow_cells & (1 << int(source_cell))) != 0);
+	vec3 colour = texel.rgb * tint.rgb * (emitting ? glow : 1.0);
+	ALBEDO = scene_lit && !emitting ? arena_atmosphere_light(colour) : colour;
 	ALPHA = SPRITE_ADD(texel.a * tint.a * sprite_soft(SCREEN_UV, VERTEX.z, INV_PROJECTION_MATRIX, sprite_extent));
 }
 """

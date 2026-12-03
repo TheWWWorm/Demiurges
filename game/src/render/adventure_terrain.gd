@@ -20,6 +20,13 @@ var _water_bounds: Array[AABB] = []
 var _reflection: SubViewport
 var _mirror_camera: Camera3D
 var _mirror_active := false
+## Authored lava coverage and premultiplied radiance, shared with the tracer.
+## The map owns one bounded texture; moving the camera never rebuilds it.
+var lava_emission: Texture2D
+var lava_bounds := Vector2.ZERO
+var lava_sources: Array[Dictionary] = []
+const LAVA_SAMPLES := 8
+const LAVA_TEXTURE_LIMIT := 2048
 
 func _ready() -> void:
 	set_process(false)
@@ -47,6 +54,7 @@ func build(map: ELAdventureMap) -> bool:
 		material = _scene_material(cached.material)
 		animation_frames = cached.frames
 		combinations = cached.combinations
+		_build_lava(map, cached.cells, cached.plans)
 		for y in range(0, map.height, CHUNK):
 			for x in range(0, map.width, CHUNK): _build_chunk(map, Vector2i(x, y), cached.cells, cached.plans, material)
 		build_usec = Time.get_ticks_usec() - started
@@ -145,6 +153,7 @@ func build(map: ELAdventureMap) -> bool:
 		"water_masks_animate": map.profile.id == "el2"}
 	map.profile.adventure_terrain_cache = _cache
 	material = _scene_material(material)
+	_build_lava(map, cells, compositions)
 	for y in range(0, map.height, CHUNK):
 		for x in range(0, map.width, CHUNK):
 			_build_chunk(map, Vector2i(x, y), cells, compositions, material)
@@ -166,6 +175,62 @@ static func _scene_material(source: ShaderMaterial) -> ShaderMaterial:
 	copy.set_shader_parameter("tile_margin", float(source.get_shader_parameter("tile_margin")))
 	copy.set_shader_parameter("atlas_size", source.get_shader_parameter("atlas_size"))
 	return copy
+
+## Compose the same transition layers as the colour atlas. This excludes
+## ordinary red ground, rocks and shore overlays from self-emission.
+func _build_lava(map: ELAdventureMap, cells: PackedInt32Array, plans: Array) -> void:
+	lava_bounds = Vector2(map.width, map.height) * CELL
+	if not _cache.has("lava"):
+		var lava_plans := {}
+		var sample_side := maxi(1, mini(LAVA_SAMPLES, LAVA_TEXTURE_LIMIT / maxi(map.width, map.height)))
+		for i in plans.size():
+			if not plans[i].layers.any(func(layer: Dictionary) -> bool: return layer.get("lava", false)): continue
+			var tile := _tiles.compose(plans[i], 0)
+			var inner := _tiles.side - 2 * ELTileSet.BORDER
+			tile = tile.get_region(Rect2i(ELTileSet.BORDER, ELTileSet.BORDER, inner, inner))
+			tile.resize(sample_side, sample_side, Image.INTERPOLATE_BILINEAR)
+			var weights := _tiles.layer_weights(plans[i], sample_side, "lava")
+			var emission := Image.create(sample_side, sample_side, false, Image.FORMAT_RGBA8)
+			for y in sample_side:
+				for x in sample_side:
+					var coverage := weights[y * sample_side + x] / 255.0
+					var colour := (tile.get_pixel(x, y).srgb_to_linear() * coverage).linear_to_srgb()
+					colour.a = coverage
+					emission.set_pixel(x, y, colour)
+			lava_plans[i] = emission
+		var source_groups := {}
+		var image: Image
+		if not lava_plans.is_empty():
+			image = Image.create(map.width * sample_side, map.height * sample_side, false, Image.FORMAT_RGBA8)
+			for y in map.height:
+				for x in map.width:
+					var cell := cells[y * map.width + x]
+					if not lava_plans.has(cell / 4): continue
+					var tile: Image = lava_plans[cell / 4].duplicate()
+					for turn in cell % 4: tile.rotate_90(CLOCKWISE)
+					image.blit_rect(tile, Rect2i(0, 0, sample_side, sample_side), Vector2i(x, y) * sample_side)
+					var sum := Color(0, 0, 0, 0)
+					for sy in sample_side:
+						for sx in sample_side: sum += tile.get_pixel(sx, sy).srgb_to_linear()
+					if sum.a < sample_side * sample_side * 0.1: continue
+					var key := Vector2i(x / 4, y / 4)
+					var group: Dictionary = source_groups.get_or_add(key, {"at": Vector3.ZERO, "colour": Color(0, 0, 0, 0), "weight": 0.0})
+					var centre := Vector2(x + 0.5, y + 0.5)
+					group.at += Vector3(centre.x * CELL, map.surface_height(centre) + 0.65, -centre.y * CELL) * sum.a
+					group.colour += sum
+					group.weight += sum.a
+		var sources: Array[Dictionary] = []
+		for group: Dictionary in source_groups.values():
+			var colour: Color = group.colour / group.weight
+			colour.a = 1.0
+			sources.append({"at": group.at / group.weight, "colour": colour, "range": 10.0, "energy": 1.2})
+		_cache.lava = ImageTexture.create_from_image(image) if image != null else null
+		_cache.lava_sources = sources
+	lava_emission = _cache.lava
+	lava_sources.assign(_cache.get("lava_sources", []))
+	material.set_shader_parameter("lava_emission", lava_emission)
+	material.set_shader_parameter("lava_bounds", lava_bounds)
+	material.set_shader_parameter("lava_enabled", lava_emission != null)
 
 ## The atlas's pixel format. The Vulkan and D3D12 renderers sample no
 ## three-channel textures and would widen an RGB atlas on upload, on the main

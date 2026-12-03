@@ -38,9 +38,10 @@ const SURFACE_SOFT_EMITTER := 128
 const SURFACE_SOFT_CUTOUT := 256
 const SURFACE_ARENA_FLOOR := 512
 const SURFACE_ARENA_SCENERY := 1024
+const SURFACE_ARENA_RECEIVER := 131072
 const SURFACE_PRIMARY_CULL_BACK := 2048
 const SURFACE_PRIMARY_CULL_FRONT := 4096
-## Unlit adventure-map scenery, which takes the traced sun's shadow.
+## Painted map scenery, which receives night illumination, shadows and lamps.
 const SURFACE_UNLIT_SHADOWED := 8192
 ## Metal (ELFigure.metal_material), traced with a glossy reflection where
 ## its mask (in the emission layer's place) says.
@@ -125,11 +126,15 @@ var _sun: DirectionalLight3D
 var _env: Environment
 var _arena: ELArena
 var _effects: ELCombatEffects
-var _adventure_effects: ELAdventureEffects
+var _adventure_effects: Array[ELAdventureEffects] = []
 var _models: Array[ELModel] = []
 var _static_nodes: Array[GeometryInstance3D] = []
 var _wind_nodes: Array[MultiMeshInstance3D] = []
 var _wind_ids := {}
+## The map marks placement/fog changes. Keep those rows and their current
+## region cut while only the wind pose changes, avoiding whole-map instance
+## transform/color readbacks every frame. Entries leave with their batches.
+var _wind_placements := {}
 var _next_wind_id := -1
 var _static_entries := []
 ## The scan's placements before the trace region is applied: the map's
@@ -157,10 +162,15 @@ var _held_key := PackedInt64Array()
 var _held_list := 0
 var _verify_next := 0
 var _scan := 0.0
+## Last submitted source light. Abrupt previews must not reuse daylight's
+## temporal history after the raster scene has already changed to night.
+var _light_seen := PackedVector3Array()
 ## The figures' own lights as last traced: [place, extent, colour, reach].
 var _figure_lights := []
 ## A spell's lights as last traced, the same way (see _steady_lights).
 var _spell_lights := []
+## Authored lamps whose raster contribution is temporarily owned by PT.
+var _raster_lamps: Array[OmniLight3D] = []
 var _label: Label
 var _label_time := 0.0
 # Main-thread snapshot state, cleared together with the GPU side on a reset.
@@ -192,6 +202,11 @@ var _fx_shot := ""         # --path-tracing-fx-shot=file: a screenshot of the se
 var _fx_delay := 0.8       # --path-tracing-fx-delay=seconds after it starts
 var _fx_shot_at := 0.0
 var _snapshot_us := 0
+## Opt-in CPU stage timings for repeatable developer benchmarks. Fine-grained
+## counters are inclusive of their parent stage; disabled in normal play.
+var snapshot_profile_us := {}
+var snapshot_profile_counts := {}
+var _profile_snapshot := false
 var _saved_msaa := -1
 var _saved_aa := -1
 ## DLSS Ray Reconstruction this run, for the graphics status file: whether it
@@ -234,6 +249,7 @@ func _ready() -> void:
 	# The GPU side is made while the game starts (the menus and loading
 	# screens), not in a battle's first traced frames.
 	if enabled: _effect.prepare_soon()
+	_profile_snapshot = OS.get_cmdline_user_args().has("--path-tracing-profile")
 	# Runs after the scenes' own cameras have moved each frame.
 	process_priority = 1000
 
@@ -263,12 +279,8 @@ func _switch(context: Dictionary) -> void:
 	_env = context.environment
 	_effects = context.effects if is_instance_valid(context.effects) else null
 	_arena = context.arena if is_instance_valid(context.arena) else null
-	_adventure_effects = null
-	if _arena == null:
-		for child: Node in _root.get_children():
-			if child is ELAdventureEffects and child.profile != null and child.profile.id == "el2":
-				_adventure_effects = child
-				break
+	_adventure_effects.clear()
+	if _arena == null: _adventure_effects.assign(ELAdventureEffects.scene_providers(_root))
 	_models.clear()
 	_static_nodes.clear()
 	_wind_nodes.clear()
@@ -354,6 +366,7 @@ func _commit() -> void:
 	if is_instance_valid(_sun):
 		_sun.set_meta("traced_shadow", _sun.shadow_enabled)
 		_sun.shadow_enabled = false
+	_sync_map_light()
 	_bloom(true)
 	if is_instance_valid(_arena): _arena.set_secondary_traced(true)
 	changed.emit(true)
@@ -405,10 +418,17 @@ func _deactivate() -> void:
 		# A battle's shadows follow the options, which may change meanwhile.
 		_sun.shadow_enabled = bool(settings.values.get("shadows", true)) if _arena != null and settings != null else bool(_sun.get_meta("traced_shadow"))
 		_sun.remove_meta("traced_shadow")
+	_sync_map_light()
 	_restore_effect_lights()
 	_bloom(false)
 	if is_instance_valid(_arena): _arena.set_secondary_traced(false)
 	changed.emit(false)
+
+## The terrain keeps its painted base while the tracer relights it. Update
+## that choice immediately when PT takes or releases the scene, even paused.
+func _sync_map_light() -> void:
+	if is_instance_valid(_root) and _root is ELAdventureScene:
+		_root.sync_time_of_day(float(_env.get_meta(ELDayNight.LIGHT_GAIN, 1.0)) if _env != null else 1.0)
 
 func _process(delta: float) -> void:
 	if _label.visible:
@@ -433,6 +453,11 @@ func _process(delta: float) -> void:
 	_snapshot_us = Time.get_ticks_usec() - started
 
 func _snapshot(delta: float) -> void:
+	var measured_at := Time.get_ticks_usec() if _profile_snapshot else 0
+	var stage_at := measured_at
+	if _profile_snapshot:
+		snapshot_profile_us = {"surface": 0, "update_slot": 0, "wind_deform": 0, "wind_parameters": 0, "morph_blend": 0}
+		snapshot_profile_counts = {"surface": 0, "update_slot": 0, "wind_vertices": 0, "morph_vertices": 0, "pose_bytes": 0}
 	if _texture_revision != ELIconUpscale.texture_revision:
 		_reset()
 		_scan = 0.0
@@ -458,8 +483,12 @@ func _snapshot(delta: float) -> void:
 		_static_nodes.clear()
 		_wind_nodes.clear()
 		_collect(_root)
+		_prune_wind_batches()
 		_scan_statics(ops)
 	elif region_moved: _cut_statics()
+	if _profile_snapshot:
+		snapshot_profile_us.collect_statics = Time.get_ticks_usec() - stage_at
+		stage_at = Time.get_ticks_usec()
 	var instances := []
 	var groups := []
 	var held_key := PackedInt64Array()
@@ -467,7 +496,13 @@ func _snapshot(delta: float) -> void:
 	var live := {}
 	for node: GeometryInstance3D in _static_nodes:
 		if is_instance_valid(node) and _slots.has(node.get_instance_id()): live[node.get_instance_id()] = true
+	if _profile_snapshot:
+		snapshot_profile_us.static_liveness = Time.get_ticks_usec() - stage_at
+		stage_at = Time.get_ticks_usec()
 	_trace_wind_batches(ops, instances, live)
+	if _profile_snapshot:
+		snapshot_profile_us.wind = Time.get_ticks_usec() - stage_at
+		stage_at = Time.get_ticks_usec()
 	var verify := _verify_next % maxi(_models.size(), 1)
 	_verify_next += 1
 	var model_index := -1
@@ -495,26 +530,25 @@ func _snapshot(delta: float) -> void:
 		var effect := model.get_parent() is ELCombatEffects
 		var arena_floor := is_instance_valid(_arena) and _arena.is_surface(model)
 		var looks := {}
-		# A map object drawn entirely unlit is scenery (a figure's unlit parts
-		# are its magic glow, which shadows would dim).
-		var unlit_scenery := map_object
 		# Soft (blended) looks can fade in place, unseen by _still_held.
 		var holdable := map_object
 		for part_name: String in model.parts:
 			var node: MeshInstance3D = model.parts[part_name]
 			if node.mesh == null or not node.is_visible_in_tree(): continue
+			var surface_at := Time.get_ticks_usec() if _profile_snapshot else 0
 			var look := _surface(node, effect)
+			if _profile_snapshot:
+				snapshot_profile_us.surface += Time.get_ticks_usec() - surface_at
+				snapshot_profile_counts.surface += 1
 			if look.is_empty(): continue
 			looks[part_name] = look
 			if ELTreeWind.moving(node.material_override): holdable = false
-			if (int(look.flags) & SURFACE_FULLBRIGHT) == 0: unlit_scenery = false
 			if (int(look.flags) & SURFACE_SOFT_EMITTER) != 0: holdable = false
 		var entries := []
 		var entry_live := {}
 		for part_name: String in looks:
 			var node: MeshInstance3D = model.parts[part_name]
 			var look: Dictionary = looks[part_name]
-			if unlit_scenery: look.flags |= SURFACE_UNLIT_SHADOWED
 			if look.has("cutoff") and ELFigure.is_soft_part(part_name): look.flags |= SURFACE_THIN
 			if arena_floor:
 				look.flags |= SURFACE_ARENA_FLOOR
@@ -533,7 +567,12 @@ func _snapshot(delta: float) -> void:
 					weight = node.get_blend_shape_value(next_frame)
 			var id := node.get_instance_id()
 			var wind := node.material_override as ShaderMaterial if ELTreeWind.moving(node.material_override) else null
-			if not _update_slot(ops, id, mesh, frame, look, next_frame, weight, wind, node.global_transform): continue
+			var slot_at := Time.get_ticks_usec() if _profile_snapshot else 0
+			var updated := _update_slot(ops, id, mesh, frame, look, next_frame, weight, wind, node.global_transform)
+			if _profile_snapshot:
+				snapshot_profile_us.update_slot += Time.get_ticks_usec() - slot_at
+				snapshot_profile_counts.update_slot += 1
+			if not updated: continue
 			entry_live[id] = true
 			entries.append([id, node.global_transform])
 		live.merge(entry_live)
@@ -558,38 +597,98 @@ func _snapshot(delta: float) -> void:
 	if held_key != _held_key:
 		_held_key = held_key
 		_held_list += 1
+	if _profile_snapshot:
+		snapshot_profile_us.models = Time.get_ticks_usec() - stage_at
+		stage_at = Time.get_ticks_usec()
 	# Everything live holds a slot, so equal counts mean nothing to free.
 	if live.size() != _slots.size():
 		for id: int in _slots.keys():
 			if not live.has(id):
 				ops.append(["free", id])
 				_slots.erase(id)
+	if _profile_snapshot:
+		snapshot_profile_us.stale_slots = Time.get_ticks_usec() - stage_at
+		stage_at = Time.get_ticks_usec()
 	var sun_on := is_instance_valid(_sun) and _sun.is_visible_in_tree() and _sun.light_energy > 0.0
 	var sun := _sun.light_color.srgb_to_linear() * _sun.light_energy if sun_on else Color.BLACK
 	var ambient := _env.ambient_light_color.srgb_to_linear() * _env.ambient_light_energy if _env != null else Color.BLACK
 	var toward := _sun.global_transform.basis.z.normalized() if is_instance_valid(_sun) else Vector3.UP
 	var reconstruction := _ray_reconstruction()
+	var gain := float(_env.get_meta(ELDayNight.LIGHT_GAIN, 1.0)) if _env != null else 1.0
+	var arena_local := _arena.edge_world_to_local if _arena != null else Transform3D.IDENTITY
+	var source_light := PackedVector3Array([Vector3(sun.r, sun.g, sun.b), Vector3(ambient.r, ambient.g, ambient.b), toward, Vector3.ONE * gain])
+	if lighting_changed(_light_seen, source_light): _effect.history_reset = true
+	_light_seen = source_light
+	var lights := _effect_lights(delta)
+	var secondary_lights := _secondary_lights()
+	if _profile_snapshot:
+		snapshot_profile_us.lights = Time.get_ticks_usec() - stage_at
+		stage_at = Time.get_ticks_usec()
 	_effect.submit(ops, instances, {
 		"statics": _static_entries,
 		"static_version": _static_version,
 		"groups": groups,
 		"held_list": _held_list,
-		"lights": _effect_lights(delta),
-		"secondary_lights": _secondary_lights(),
+		"lights": lights,
+		"secondary_lights": secondary_lights,
 		"sun_direction": Vector4(toward.x, toward.y, toward.z, SUN_RADIUS),
 		"sun_color": Vector4(sun.r, sun.g, sun.b, 1.0 if sun_on else 0.0),
 		"ambient": Vector4(ambient.r, ambient.g, ambient.b, _arena.light_limit if _arena != null else 1000.0),
 		"lighting_view": lighting_view,
 		"sky_light": float(settings.values.get("sky_light", 1.0)) if settings != null else 1.0,
 		"backdrop": _arena.backdrop_colour if _arena != null else Color.BLACK,
+		"time_of_day": Vector4(gain, gain, gain, gain),
+		"arena_edge": _arena.edge_parameters if _arena != null else Vector4.ZERO,
+		"arena_local_x": Vector4(arena_local.basis.x.x, arena_local.basis.y.x, arena_local.basis.z.x, arena_local.origin.x),
+		"arena_local_z": Vector4(arena_local.basis.x.z, arena_local.basis.y.z, arena_local.basis.z.z, arena_local.origin.z),
+		"map_lava": _map_lava_frame(),
 		"bounces": clampi(int(settings.values.get("light_bounces", 2)), 1, 4) if settings != null else 2,
 		"ray_reconstruction": reconstruction,
 		"ray_reconstruction_trusted": _ray_reconstruction_trusted(reconstruction)})
 	ray_reconstruction_report = _effect.reconstruction_report()
+	if _profile_snapshot:
+		snapshot_profile_us.submit = Time.get_ticks_usec() - stage_at
+		stage_at = Time.get_ticks_usec()
 	_stats_clock -= delta
 	if _stats_clock <= 0.0:
 		_stats_clock = 2.0
 		_update_limits()
+	if _profile_snapshot:
+		snapshot_profile_us.stats = Time.get_ticks_usec() - stage_at
+		snapshot_profile_us.total = Time.get_ticks_usec() - measured_at
+		snapshot_profile_counts.operations = ops.size()
+		snapshot_profile_counts.instances = instances.size()
+		snapshot_profile_counts.models = _models.size()
+		snapshot_profile_counts.wind_batches = _wind_nodes.size()
+
+## The terrain owns the cached authored lava mask. Hold its texture in the
+## frame while the render thread borrows its RID; no per-frame pixel uploads.
+## Fog remains a visibility boundary for both the surface and its radiance.
+func _map_lava_frame() -> Dictionary:
+	if not is_instance_valid(_root) or not _root is ELAdventureScene: return {}
+	var terrain: ELAdventureTerrain = _root.terrain
+	if not is_instance_valid(terrain) or terrain.lava_emission == null or terrain.lava_bounds.x <= 0.0 or terrain.lava_bounds.y <= 0.0: return {}
+	var result := {"texture": terrain.lava_emission, "bounds": terrain.lava_bounds, "fog": Vector4.ZERO}
+	var material := terrain.material
+	if material != null and bool(material.get_shader_parameter("fog_enabled")):
+		var from := material.get_shader_parameter("fog_from") as Texture2D
+		var to := material.get_shader_parameter("fog_to") as Texture2D
+		if from != null and to != null:
+			var size: Vector2i = material.get_shader_parameter("fog_size")
+			result.fog_from = from
+			result.fog_to = to
+			result.fog = Vector4(size.x, size.y, float(material.get_shader_parameter("fog_fade")), 1.0)
+	return result
+
+## A normal cycle moves too little per frame to discard accumulated rays.
+## Preview jumps and scene-light flashes do: reusing the old illumination
+## against the new raster denominator briefly overexposes the scene.
+static func lighting_changed(previous: PackedVector3Array, current: PackedVector3Array) -> bool:
+	if previous.size() != 4 or current.size() != 4: return true
+	if previous[2].dot(current[2]) < 0.995: return true
+	for i in [0, 1, 3]:
+		if previous[i].distance_to(current[i]) > 0.15 * maxf(maxf(previous[i].length(), current[i].length()), 0.01): return true
+	return false
 
 ## Whether a held map object still shows what was read: the same place and
 ## pose and, when `parts`, part by part the same mesh, material and visibility
@@ -695,17 +794,52 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 	var pose := Vector3(frame, next_frame, weight)
 	var wind_pose := [wind.get_shader_parameter("tree_phase"), wind.get_shader_parameter("tree_amount"), wind.get_meta(ELTreeWind.ROOT), transform] if wind != null else []
 	if slot.get("pose") != pose or slot.get("wind_pose", []) != wind_pose:
-		var positions: PackedVector3Array = vertices if frame < 0 else mesh.get_meta("morph_positions")[frame]
-		if next_frame >= 0 and weight > 0.0:
-			# Match the raster mesh's normalized blend between the two frames.
-			var next: PackedVector3Array = mesh.get_meta("morph_positions")[next_frame]
-			positions = positions.duplicate()
-			for i in positions.size(): positions[i] = positions[i].lerp(next[i], weight)
-		if wind != null: positions = ELTreeWind.vertices(positions, transform, wind)
-		ops.append(["pose", id, positions.to_byte_array()])
+		# Keep the unbent pose in the existing source buffer. Wind-only frames
+		# change constants, not vertices; the indexed-corner GPU pass applies
+		# the same world-space bend before rebuilding this placement's BLAS.
+		var positions := PackedByteArray()
+		if slot.get("pose") != pose:
+			var source: PackedVector3Array = vertices if frame < 0 else mesh.get_meta("morph_positions")[frame]
+			if next_frame >= 0 and weight > 0.0:
+				var blend_at := Time.get_ticks_usec() if _profile_snapshot else 0
+				# Match the raster mesh's normalized blend between the two frames.
+				var next: PackedVector3Array = mesh.get_meta("morph_positions")[next_frame]
+				source = source.duplicate()
+				for i in source.size(): source[i] = source[i].lerp(next[i], weight)
+				if _profile_snapshot:
+					snapshot_profile_us.morph_blend += Time.get_ticks_usec() - blend_at
+					snapshot_profile_counts.morph_vertices += source.size()
+			positions = source.to_byte_array()
+		var wind_at := Time.get_ticks_usec() if _profile_snapshot else 0
+		var parameters := _wind_parameters(wind, transform)
+		if _profile_snapshot:
+			snapshot_profile_us.wind_parameters += Time.get_ticks_usec() - wind_at
+			snapshot_profile_counts.pose_bytes += positions.size()
+			if wind != null: snapshot_profile_counts.wind_vertices += vertices.size()
+		ops.append(["pose", id, positions, parameters])
 		slot.pose = pose
 		slot.wind_pose = wind_pose
 	return true
+
+## The trailing 80 bytes of EXPAND's 96-byte push constant: three model
+## rows, world-space root/amount, phase/padding. No additional GPU buffer.
+## A zero amount bypasses the matrix, including singular fog-hidden poses.
+static func _wind_parameters(wind: ShaderMaterial, transform: Transform3D) -> PackedByteArray:
+	if wind == null:
+		var off := PackedByteArray()
+		off.resize(80)
+		return off
+	var basis := transform.basis
+	var origin := transform.origin
+	var root: Vector3 = transform * (wind.get_meta(ELTreeWind.ROOT) as Vector3)
+	var phase: Vector3 = wind.get_shader_parameter("tree_phase")
+	var amount: float = wind.get_shader_parameter("tree_amount")
+	return PackedFloat32Array([
+		basis.x.x, basis.y.x, basis.z.x, origin.x,
+		basis.x.y, basis.y.y, basis.z.y, origin.y,
+		basis.x.z, basis.y.z, basis.z.z, origin.z,
+		root.x, root.y, root.z, amount,
+		phase.x, phase.y, phase.z, 0.0]).to_byte_array()
 
 ## Wind-deformed instances need independent poses. Only the current trace
 ## region is expanded, at the same 30 Hz as raster wind; rest meshes and
@@ -714,9 +848,7 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary) -> void
 	for node: MultiMeshInstance3D in _wind_nodes:
 		if not is_instance_valid(node) or not node.is_visible_in_tree(): continue
 		var material := node.material_override as ShaderMaterial
-		var look := _surface(node)
-		if look.is_empty(): continue
-		if (int(look.flags) & SURFACE_FULLBRIGHT) != 0: look.flags |= SURFACE_UNLIT_SHADOWED
+		if material == null or not ELTreeWind.moving(material): continue
 		var multimesh := node.multimesh
 		var count := multimesh.instance_count if multimesh.visible_instance_count < 0 else multimesh.visible_instance_count
 		var node_id := node.get_instance_id()
@@ -725,17 +857,73 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary) -> void
 		while ids.size() < count:
 			ids.append(_next_wind_id)
 			_next_wind_id -= 1
-		for i in count:
-			var transform := node.global_transform * multimesh.get_instance_transform(i)
-			if absf(transform.basis.determinant()) <= 0.000001: continue
-			var root: Vector3 = transform * (material.get_meta(ELTreeWind.ROOT) as Vector3)
-			if _region.has_area() and not _region.has_point(Vector2(root.x, root.z)): continue
-			var id: int = ids[i]
-			if not _update_slot(ops, id, multimesh.mesh, -1, look, -1, 0.0, material, transform): continue
+		var shown := _wind_batch_placements(node, material, ids, count)
+		if shown.is_empty(): continue
+		# Most map batches are outside the current view. Classify their
+		# current material only when at least one placement will be traced.
+		var surface_at := Time.get_ticks_usec() if _profile_snapshot else 0
+		var look := _surface(node)
+		if _profile_snapshot:
+			snapshot_profile_us.surface += Time.get_ticks_usec() - surface_at
+			snapshot_profile_counts.surface += 1
+		if look.is_empty(): continue
+		for placed: Array in shown:
+			var id: int = placed[0]
+			var transform: Transform3D = placed[1]
+			var slot_at := Time.get_ticks_usec() if _profile_snapshot else 0
+			var updated := _update_slot(ops, id, multimesh.mesh, -1, look, -1, 0.0, material, transform)
+			if _profile_snapshot:
+				snapshot_profile_us.update_slot += Time.get_ticks_usec() - slot_at
+				snapshot_profile_counts.update_slot += 1
+			if not updated: continue
 			live[id] = true
-			var placed := [id, transform]
-			if multimesh.use_colors: placed.append(roundi(multimesh.get_instance_color(i).r * 255.0))
 			instances.append(placed)
+
+## Generic batches have no change counter, so keep reading them as before.
+## Adventure batches mark every visibility, transform and fog-color write.
+func _wind_batch_placements(node: MultiMeshInstance3D, material: ShaderMaterial, ids: Array, count: int) -> Array:
+	var tracked := node.has_meta(ELAdventureScene.PLACEMENT_REVISION)
+	var id := node.get_instance_id()
+	if not tracked: _wind_placements.erase(id)
+	var held: Dictionary = _wind_placements.get(id, {}) if tracked else {}
+	var key := [node.multimesh, node.global_transform, count, node.multimesh.use_colors,
+		material.get_meta(ELTreeWind.ROOT), node.get_meta(ELAdventureScene.PLACEMENT_REVISION, 0)]
+	if held.is_empty() or held.key != key:
+		held = _read_wind_batch(node, material, ids, count)
+		held.key = key
+		if tracked: _wind_placements[id] = held
+	if not held.has("region") or held.region != _region:
+		var shown := []
+		for i in held.rows.size():
+			if not _region.has_area() or _region.has_point(held.roots[i]): shown.append(held.rows[i])
+		held.region = _region
+		held.shown = shown
+	return held.shown
+
+func _read_wind_batch(node: MultiMeshInstance3D, material: ShaderMaterial, ids: Array, count: int) -> Dictionary:
+	var rows := []
+	var roots := PackedVector2Array()
+	var multimesh := node.multimesh
+	var origin: Vector3 = material.get_meta(ELTreeWind.ROOT)
+	for i in count:
+		var transform := node.global_transform * multimesh.get_instance_transform(i)
+		if absf(transform.basis.determinant()) <= 0.000001: continue
+		var root: Vector3 = transform * origin
+		var placed := [ids[i], transform]
+		if multimesh.use_colors: placed.append(roundi(multimesh.get_instance_color(i).r * 255.0))
+		rows.append(placed)
+		roots.append(Vector2(root.x, root.z))
+	return {"rows": rows, "roots": roots}
+
+## A replaced or removed batch must release the cached MultiMesh and rows.
+func _prune_wind_batches() -> void:
+	var present := {}
+	for node: MultiMeshInstance3D in _wind_nodes:
+		if is_instance_valid(node): present[node.get_instance_id()] = true
+	for id: int in _wind_ids.keys():
+		if not present.has(id): _wind_ids.erase(id)
+	for id: int in _wind_placements.keys():
+		if not present.has(id): _wind_placements.erase(id)
 
 static func _secondary_corner_normals(mesh: Mesh, indices: PackedInt32Array) -> PackedByteArray:
 	var normals: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
@@ -797,8 +985,6 @@ func _scan_statics(ops: Array) -> void:
 	var objects := []
 	for node: GeometryInstance3D in _static_nodes:
 		var look := _surface(node)
-		if not look.is_empty() and (int(look.flags) & SURFACE_FULLBRIGHT) != 0 and node.get_parent() is ELAdventureScene:
-			look.flags |= SURFACE_UNLIT_SHADOWED
 		var id := node.get_instance_id()
 		var mesh: Mesh = node.multimesh.mesh if node is MultiMeshInstance3D else (node as MeshInstance3D).mesh
 		if look.is_empty() or mesh == null or not _update_slot(ops, id, mesh, -1, look): continue
@@ -811,8 +997,12 @@ func _scan_statics(ops: Array) -> void:
 		if node is MultiMeshInstance3D:
 			var multimesh: MultiMesh = node.multimesh
 			count = multimesh.instance_count if multimesh.visible_instance_count < 0 else multimesh.visible_instance_count
-			var material := node.material_override as BaseMaterial3D
-			fog_colours = node.get_parent() is ELAdventureScene and multimesh.use_colors and material != null and material.vertex_color_use_as_albedo
+			var wrapped := ELTreeWind.base(node.material_override)
+			var material := ELAdventureBakedLight.base(wrapped) as BaseMaterial3D
+			# Painted map shaders multiply COLOR directly. Read that wrapper
+			# contract without mutating its shared original material flags.
+			var painted_colours := wrapped != null and wrapped.has_meta(ELAdventureBakedLight.BASE)
+			fog_colours = node.get_parent() is ELAdventureScene and multimesh.use_colors and (painted_colours or (material != null and material.vertex_color_use_as_albedo))
 			# The map records updates as they are written. Static batches need
 			# no render-server buffer readback just to check whether they moved.
 			if node.has_meta(ELAdventureScene.PLACEMENT_REVISION):
@@ -954,7 +1144,8 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 	var battle := glows.size()
 	# The map's glows light as lamps do, where they are (no battle ground to
 	# hang them over).
-	if is_instance_valid(_adventure_effects): glows.append_array(ELGlowLights.merged(_adventure_effects.glow_sources()))
+	for source: ELAdventureEffects in _adventure_effects:
+		if is_instance_valid(source): glows.append_array(ELGlowLights.merged(source.glow_sources()))
 	var spells := []
 	for index in glows.size():
 		var glow: Array = glows[index]
@@ -1005,13 +1196,23 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 	var authored := []
 	if is_instance_valid(_effects):
 		for item: Dictionary in _effects.lights:
-			var omni: OmniLight3D = item.node
-			if not omni.has_meta("cull_mask"):
-				omni.set_meta("cull_mask", omni.light_cull_mask)
-				omni.light_cull_mask &= ELCombatEffects.LIT_ADDITIVE_LAYER
-			if not item.active or not omni.is_visible_in_tree(): continue
-			var c := omni.light_color.srgb_to_linear() * omni.light_energy
-			authored.append([omni.global_position, 0.15, Vector3(c.r, c.g, c.b), omni.omni_range])
+			if item.active: _authored_lamp(item.node, authored)
+	var frustum: Array[Plane] = []
+	if is_instance_valid(_camera): frustum = _camera.get_frustum()
+	for source: ELAdventureEffects in _adventure_effects:
+		if not is_instance_valid(source): continue
+		for item: Dictionary in source._spec_lights.values(): _authored_lamp(item.node, authored, frustum)
+		for omni: OmniLight3D in source.lights.values(): _authored_lamp(omni, authored, frustum)
+	if is_instance_valid(_root) and _root is ELAdventureScene:
+		for omni: OmniLight3D in _root.object_lights.lamps: _authored_lamp(omni, authored, frustum)
+	if is_instance_valid(_arena) and is_instance_valid(_arena.night_lights):
+		for omni: OmniLight3D in _arena.night_lights.lamps: _authored_lamp(omni, authored, frustum)
+	# Large maps may contain more authored lamps than the ray budget. Keep
+	# those nearest the camera, and never write past the fixed light buffer.
+	if authored.size() > LIGHT_LIMIT:
+		var eye := _camera.global_position if is_instance_valid(_camera) else Vector3.ZERO
+		authored.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(eye) < (b[0] as Vector3).distance_squared_to(eye))
+		authored.resize(LIGHT_LIMIT)
 	# Preserve authored light keys before filling the budget with inferred glow.
 	var glow_limit := maxi(LIGHT_LIMIT - authored.size(), 0)
 	if found.size() > glow_limit:
@@ -1024,6 +1225,28 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 		var c: Vector3 = light[2]
 		data.append_array([p.x, p.y, p.z, light[1], c.x, c.y, c.z, light[3]])
 	return data
+
+## The native map lamps also light the ground through a raster overlay.
+## During PT both raster contributions are suppressed: these actual sources
+## illuminate the traced ground and figures independently of time of day.
+func _authored_lamp(omni: OmniLight3D, sources: Array, frustum: Array[Plane] = []) -> void:
+	if not is_instance_valid(omni): return
+	if not omni.has_meta("cull_mask"):
+		# Scripted lights can be created/freed repeatedly without leaving PT.
+		# Reclaim their dead restoration entries when a new lamp is registered.
+		for i in range(_raster_lamps.size() - 1, -1, -1):
+			if not is_instance_valid(_raster_lamps[i]): _raster_lamps.remove_at(i)
+		omni.set_meta("cull_mask", omni.light_cull_mask)
+		omni.light_cull_mask &= ELCombatEffects.LIT_ADDITIVE_LAYER
+		_raster_lamps.append(omni)
+	# Native particle glow already supplies the ray light. Its pooled raster
+	# lamp still needs suppression/restoration, but must not be added twice.
+	if omni.get_meta(ELAdventureObjectLights.INFERRED_GLOW, false): return
+	if not omni.is_visible_in_tree() or omni.light_energy <= 0.0: return
+	for plane: Plane in frustum:
+		if plane.distance_to(omni.global_position) > omni.omni_range: return
+	var c := omni.light_color.srgb_to_linear() * omni.light_energy
+	sources.append([omni.global_position, 0.15, Vector3(c.r, c.g, c.b), omni.omni_range])
 
 ## Effect lights, steadied as the raster lamps are (ELGlowLights): a Kinet
 ## hero's wing sparkles regroup from frame to frame and leave a gap of a few
@@ -1078,12 +1301,11 @@ func _bloom(on: bool) -> void:
 	ELEffectLook.sync(_env, _effects)
 
 func _restore_effect_lights() -> void:
-	if not is_instance_valid(_effects): return
-	for item: Dictionary in _effects.lights:
-		var omni: OmniLight3D = item.node
-		if not omni.has_meta("cull_mask"): continue
+	for omni: OmniLight3D in _raster_lamps:
+		if not is_instance_valid(omni) or not omni.has_meta("cull_mask"): continue
 		omni.light_cull_mask = omni.get_meta("cull_mask")
 		omni.remove_meta("cull_mask")
+	_raster_lamps.clear()
 
 ## Figures (ELModel, traced part by part each frame) and unmoving scenery
 ## (instanced objects and the map's ground) under `node`.
@@ -1112,6 +1334,11 @@ func _collect(node: Node) -> void:
 ## Authored full-bright blends and effects participate in diffuse bounces only.
 func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
 	var material := ELTreeWind.base(node.material_override)
+	# Map-owned night materials retain their authored surface for the ray
+	# scene. The gain belongs to illumination, never to the cached albedo.
+	var painted := material != null and material.has_meta("day_night_base")
+	if painted:
+		material = material.get_meta("day_night_base")
 	if material == null:
 		if node is MeshInstance3D and node.mesh != null and node.mesh.get_surface_count() > 0:
 			material = node.get_active_material(0)
@@ -1123,7 +1350,8 @@ func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
 		var fullbright := base.has_meta(ELFigure.AUTHORED_FULLBRIGHT)
 		if effect and not fullbright: return {}
 		if base.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and not fullbright: return {}
-		var soft := fullbright and base.blend_mode == BaseMaterial3D.BLEND_MODE_MIX and (effect or base.transparency in [
+		var emitting := base.emission_enabled and base.emission_energy_multiplier > 0.0
+		var soft := (fullbright or emitting) and base.blend_mode == BaseMaterial3D.BLEND_MODE_MIX and (effect or base.transparency in [
 			BaseMaterial3D.TRANSPARENCY_ALPHA, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS])
 		if not soft and base.transparency not in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]: return {}
 		var look := {"texture": base.albedo_texture, "tint": base.albedo_color.srgb_to_linear(),
@@ -1139,6 +1367,7 @@ func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
 		elif base.metallic > 0.0:
 			look.flags |= SURFACE_METAL
 			look.metal_texture = base.metallic_texture
+		if painted: look.flags |= SURFACE_UNLIT_SHADOWED
 		if soft:
 			if base.albedo_color.a <= 0.0: return {}
 			look.flags |= SURFACE_SOFT_EMITTER
@@ -1159,6 +1388,7 @@ func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
 		var texture := node.get_meta("albedo") as Texture2D
 		if texture == null: return {}
 		var look := {"texture": texture, "flags": SURFACE_SCENERY}
+		if shader.shader in [ELArena.LIT_SHADER, ELArena.GROUND_SHADER]: look.flags |= SURFACE_ARENA_RECEIVER
 		if shader.shader == ELArena.LIT_SHADER:
 			look.flags |= SURFACE_PRIMARY_CULL_BACK
 			var authored: Variant = shader.get_shader_parameter("albedo_tint")
@@ -1353,6 +1583,7 @@ func _reset() -> void:
 	_static_objects = []
 	_static_cache.clear()
 	_wind_ids.clear()
+	_wind_placements.clear()
 	_next_wind_id = -1
 	_held_models.clear()
 	_static_version += 1
@@ -1435,7 +1666,7 @@ class Effect extends CompositorEffect:
 	const SLOT_CAPACITY := 8192
 	const NORMAL_HEADER_BYTES := SLOT_CAPACITY * 4
 	const SLOT_BYTES := 64
-	const FRAME_BYTES := 320
+	const FRAME_BYTES := 416
 	const DOUBLE_SIDED := RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT
 	const REBUILD_INTERVAL := 120
 	## state(): the GPU side not tried yet, set up, or failed for good.
@@ -1482,6 +1713,8 @@ class Effect extends CompositorEffect:
 	var _albedo := RID()
 	var _linear := RID()
 	var _nearest := RID()
+	var _map_sampler := RID()
+	var _map_fallback := RID()
 	var _tlas := RID()
 	var _sbt := RID()
 	var _hit_range := 0
@@ -1779,7 +2012,19 @@ class Effect extends CompositorEffect:
 		sampler.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT
 		_linear = _rd.sampler_create(sampler)
 		_nearest = _rd.sampler_create(RDSamplerState.new())
-		for rid: RID in [_expand_pipeline, _trace_pipeline, _filter_pipeline, _source, _source_uv, _indices, _corner_uv, _corner_normals, _corners, _slot_buffer, _frame_buffer, _light_buffer, _albedo, _linear, _nearest]:
+		var map_sampler := RDSamplerState.new()
+		map_sampler.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+		map_sampler.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+		map_sampler.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
+		map_sampler.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
+		_map_sampler = _rd.sampler_create(map_sampler)
+		var empty_map := RDTextureFormat.new()
+		empty_map.width = 1
+		empty_map.height = 1
+		empty_map.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
+		empty_map.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+		_map_fallback = _rd.texture_create(empty_map, RDTextureView.new(), [PackedByteArray([0, 0, 0, 0])])
+		for rid: RID in [_expand_pipeline, _trace_pipeline, _filter_pipeline, _source, _source_uv, _indices, _corner_uv, _corner_normals, _corners, _slot_buffer, _frame_buffer, _light_buffer, _albedo, _linear, _nearest, _map_sampler, _map_fallback]:
 			if not rid.is_valid(): return false
 		# Engines with DLSS Ray Reconstruction (see _trace); a failure only
 		# leaves it off.
@@ -1828,7 +2073,7 @@ class Effect extends CompositorEffect:
 					if _rd.texture_update(_albedo, op[1], op[2]) != OK: push_warning("Path tracing: texture layer upload failed")
 				"define": _define(op)
 				"material": _update_material(op[1], op[2])
-				"pose": _pose(op[1], op[2])
+				"pose": _pose(op[1], op[2], op[3])
 				"free":
 					_free_slot(op[1])
 					_skipped.erase(op[1])
@@ -1887,7 +2132,8 @@ class Effect extends CompositorEffect:
 		var slot_index: int = _free_indices.pop_back() if not _free_indices.is_empty() else _next_slot
 		if slot_index == _next_slot: _next_slot += 1
 		var slot := {"index": slot_index, "vertex": vertex, "first_index": corner, "corner": corner,
-			"corners": corners, "vertices": vertices, "normal": normal, "normals": normal_corners, "uv": true, "posed": false, "blas": RID()}
+			"corners": corners, "vertices": vertices, "normal": normal, "normals": normal_corners, "uv": true, "posed": false,
+			"wind": ELPathTracing._wind_parameters(null, Transform3D.IDENTITY), "blas": RID()}
 		_slots[id] = slot
 		_rd.buffer_update(_indices, slot.first_index * 4, index_bytes.size(), index_bytes)
 		_rd.buffer_update(_source_uv, slot.vertex * 8, mini(uv_bytes.size(), vertices * 8), uv_bytes)
@@ -1972,10 +2218,12 @@ class Effect extends CompositorEffect:
 		record.encode_u32(0, slot.corner)
 		_rd.buffer_update(_slot_buffer, slot.index * SLOT_BYTES, SLOT_BYTES, record)
 
-	func _pose(id: int, positions: PackedByteArray) -> void:
+	func _pose(id: int, positions: PackedByteArray, wind: PackedByteArray) -> void:
 		var slot: Dictionary = _slots.get(id, {})
 		if slot.is_empty(): return
-		_rd.buffer_update(_source, slot.vertex * 12, mini(positions.size(), slot.vertices * 12), positions)
+		if not positions.is_empty():
+			_rd.buffer_update(_source, slot.vertex * 12, mini(positions.size(), slot.vertices * 12), positions)
+		slot.wind = wind
 		if not _dirty.has(id): _dirty.append(id)
 
 	func _free_slot(id: int) -> void:
@@ -2001,6 +2249,7 @@ class Effect extends CompositorEffect:
 			var slot: Dictionary = _slots[id]
 			var count: int = slot.corners | (0x80000000 if slot.uv else 0)
 			var push := PackedInt32Array([slot.vertex, slot.first_index, slot.corner, count]).to_byte_array()
+			push.append_array(slot.wind)
 			_rd.compute_list_set_push_constant(list, push, push.size())
 			_rd.compute_list_dispatch(list, (slot.corners + 63) / 64, 1, 1)
 			slot.uv = false
@@ -2125,6 +2374,14 @@ class Effect extends CompositorEffect:
 			at += 4
 		var backdrop: Color = frame.backdrop
 		at = _put4(data, at, Vector4(frame.sky_light, backdrop.r, backdrop.g, backdrop.b))
+		at = _put4(data, at, frame.time_of_day)
+		var lava: Dictionary = frame.get("map_lava", {})
+		var lava_texture := _map_texture(lava.get("texture"), true)
+		var bounds: Vector2 = lava.get("bounds", Vector2.ZERO) if lava_texture != _map_fallback else Vector2.ZERO
+		at = _put4(data, at, Vector4(bounds.x, bounds.y, 0.0, 0.0))
+		at = _put4(data, at, lava.get("fog", Vector4.ZERO))
+		for key in ["arena_edge", "arena_local_x", "arena_local_z"]:
+			at = _put4(data, at, frame.get(key, Vector4.ZERO))
 		_rd.buffer_update(_frame_buffer, 0, FRAME_BYTES, data)
 		_previous_view_projection = view_projection
 		_previous_camera = camera.origin
@@ -2143,7 +2400,8 @@ class Effect extends CompositorEffect:
 		frame_uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
 		frame_uniform.binding = 0
 		frame_uniform.add_id(_frame_buffer)
-		var common: Array[RDUniform] = [frame_uniform, tlas, _storage(2, _corners), _storage(3, _corner_uv), _storage(4, _slot_buffer), albedo, _storage(6, _light_buffer), _storage(7, _corner_normals)]
+		var common: Array[RDUniform] = [frame_uniform, tlas, _storage(2, _corners), _storage(3, _corner_uv), _storage(4, _slot_buffer), albedo, _storage(6, _light_buffer), _storage(7, _corner_normals),
+			_sampled(8, lava_texture, _map_sampler), _sampled(9, _map_texture(lava.get("fog_from")), _nearest), _sampled(10, _map_texture(lava.get("fog_to")), _nearest)]
 
 		var previous := _parity
 		var current := 1 - _parity
@@ -2262,6 +2520,20 @@ class Effect extends CompositorEffect:
 		data.encode_float(at + 12, v.w)
 		return at + 16
 
+	func _map_texture(texture: Texture2D, srgb := false) -> RID:
+		if texture != null:
+			var rid := RenderingServer.texture_get_rd_texture(texture.get_rid(), srgb)
+			if rid.is_valid(): return rid
+		return _map_fallback
+
+	static func _sampled(binding: int, texture: RID, sampler: RID) -> RDUniform:
+		var uniform := RDUniform.new()
+		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		uniform.binding = binding
+		uniform.add_id(sampler)
+		uniform.add_id(texture)
+		return uniform
+
 	static func _storage(binding: int, buffer: RID) -> RDUniform:
 		var uniform := RDUniform.new()
 		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
@@ -2280,7 +2552,7 @@ class Effect extends CompositorEffect:
 		if _rd == null: return
 		_clear_scene()
 		var owned: Array[RID] = [_tlas, _sbt, _expand_pipeline, _trace_pipeline, _filter_pipeline, _expand_shader, _trace_shader, _filter_shader,
-			_source, _source_uv, _indices, _corner_uv, _corner_normals, _corners, _slot_buffer, _frame_buffer, _light_buffer, _albedo, _linear, _nearest]
+			_source, _source_uv, _indices, _corner_uv, _corner_normals, _corners, _slot_buffer, _frame_buffer, _light_buffer, _albedo, _linear, _nearest, _map_sampler, _map_fallback]
 		owned.append_array(_images)
 		_free_rr_images()
 		owned.append_array([_rr_pipeline, _rr_shader])
@@ -2299,7 +2571,7 @@ class Effect extends CompositorEffect:
 		_size = Vector2i.ZERO
 		for rid_name: StringName in [&"_expand_shader", &"_expand_pipeline", &"_trace_shader", &"_trace_pipeline", &"_filter_shader", &"_filter_pipeline",
 				&"_source", &"_source_uv", &"_indices", &"_corners", &"_corner_uv", &"_corner_normals", &"_slot_buffer", &"_frame_buffer", &"_light_buffer",
-				&"_albedo", &"_linear", &"_nearest"]:
+				&"_albedo", &"_linear", &"_nearest", &"_map_sampler", &"_map_fallback"]:
 			set(rid_name, RID())
 		_mutex.lock()
 		_ready_state = UNTRIED

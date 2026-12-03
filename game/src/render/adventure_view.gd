@@ -345,6 +345,9 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 	world.add_child(rings)
 	if not rings.setup(profile): rings.textures.clear()
 	camera = Camera3D.new()
+	# A hidden battle can still own the viewport's WorldEnvironment. Bind
+	# this map's illumination explicitly, including its water reflection.
+	camera.environment = world.environment
 	add_child(camera)
 	camera.far = 800.0
 	# Both games: perspective, the original's horizontal fov at 4:3 held as

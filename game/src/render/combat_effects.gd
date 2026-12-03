@@ -41,6 +41,9 @@ const FADER_POOL := 16
 const FADER_LAYER := -11
 ## Authored lamps still light these late transparent draws during path tracing.
 const LIT_ADDITIVE_LAYER := 1 << 19
+## Authored ambient water spray, snow and rain reflect scene light. Their native
+## particle blend does not make them flames or spell emitters.
+const SCENE_LIT_PARTICLES := ["bluewater.pfx", "bluesnow.pfx", "blackrain.pfx"]
 ## Arena weather rolls once per original scene update (64 ms).
 const ARENA_TICK := 0.064
 ## Floats per decoded .fx key (both kinds): models and particles keep place,
@@ -787,7 +790,7 @@ func _spawn(path: String, reverse: bool, effect_frames: int, where: Transform3D,
 	emitter.bearer = null
 	emitter.visibility_link = null
 	emitter.loop = false
-	emitter.weather = false
+	emitter.weather = ambient and scene_lit_particle(path)
 	emitter.life = file.frames
 	if file.loop_end > 0 and follow == null: emitter.life = maxi(effect_frames, 1)
 	# A figure's own particles keep their own clock, starting in step with
@@ -876,9 +879,41 @@ func _process(delta: float) -> void:
 	for item in faders:
 		if item.active: _step_fader(item, delta)
 	if scene_light.active: _step_scene_light(delta)
+	sync_scene_light()
 	_step_glow_lights(delta)
 	last_cost_usec = Time.get_ticks_usec() - clock
 	peak_cost_usec = maxi(peak_cost_usec, last_cost_usec)
+
+static func scene_lit_particle(path: String) -> bool:
+	return ELArchive.key(path).get_file() in SCENE_LIT_PARTICLES
+
+## Snow, drifting weather and waterfall spray share the arena's daylight
+## response. Their opacity and animation stay authored; fire and spell
+## materials remain shared and luminous. Also usable by paused previews.
+func sync_scene_light() -> void:
+	if not is_instance_valid(_arena): return
+	var gain := ELArena.atmosphere_gain(_arena._surface_light(), _arena._atmosphere_reference)
+	for emitter: Dictionary in arena_emitters:
+		if emitter.active and emitter.get("weather", false): _light_weather(emitter, gain)
+
+func _light_weather(emitter: Dictionary, gain: Vector3) -> void:
+	var shared := emitter.node.material_override as ShaderMaterial
+	if shared == null: return
+	var own: ShaderMaterial = emitter.own
+	if own == null or own != shared:
+		if own == null:
+			own = ShaderMaterial.new()
+			emitter.own = own
+		own.shader = shared.shader
+		own.render_priority = shared.render_priority
+		for uniform: Dictionary in shared.shader.get_shader_uniform_list():
+			own.set_shader_parameter(uniform.name, shared.get_shader_parameter(uniform.name))
+		emitter.node.material_override = own
+	own.set_shader_parameter("scene_lit", true)
+	own.set_shader_parameter("scene_light_gain", gain)
+	# A source sheet can use additive blending without giving off light.
+	own.set_shader_parameter("glow", 1.0)
+	own.set_shader_parameter("glow_cells", 0)
 
 func _step_emitter(emitter: Dictionary, delta: float) -> void:
 	# A freed figure compares equal to null, so the flag says whether it follows.
@@ -940,6 +975,9 @@ func _track_emitter(emitter: Dictionary, track: PackedFloat32Array) -> void:
 		own.set_shader_parameter("atlas_max_lod", shared.get_shader_parameter("atlas_max_lod"))
 		own.set_shader_parameter("glow", shared.get_shader_parameter("glow"))
 		own.set_shader_parameter("glow_cells", shared.get_shader_parameter("glow_cells"))
+		# A recycled ambient emitter may previously have held scene-lit spray.
+		own.set_shader_parameter("scene_lit", shared.get_shader_parameter("scene_lit"))
+		own.set_shader_parameter("scene_light_gain", shared.get_shader_parameter("scene_light_gain"))
 		emitter.node.material_override = own
 	emitter.opacity = -1.0
 	_apply_emitter_track(emitter, 0)
@@ -1988,6 +2026,8 @@ uniform vec2 grid = vec2(1.0);
 uniform float opacity = 1.0;
 uniform float glow = 1.0;
 uniform int glow_cells = -1;
+uniform bool scene_lit = false;
+#include "res://src/render/arena_atmosphere.gdshaderinc"
 varying vec4 tint;
 varying float sprite_extent;
 varying flat vec2 atlas_slot;
@@ -2015,7 +2055,8 @@ void vertex() {
 }
 void fragment() {
 	vec4 texel = sprite_atlas(atlas, UV, atlas_slot, grid);
-	ALBEDO = texel.rgb * tint.rgb * sprite_glow;
+	vec3 colour = texel.rgb * tint.rgb * sprite_glow;
+	ALBEDO = scene_lit ? arena_atmosphere_light(colour) : colour;
 	ALPHA = SPRITE_ADD(texel.a * tint.a * opacity * sprite_soft(SCREEN_UV, VERTEX.z, INV_PROJECTION_MATRIX, sprite_extent));
 }
 """

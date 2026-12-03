@@ -5,6 +5,17 @@ shader_type spatial;
 // silhouettes, emission does); ambient light and highlights stay off.
 render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 uniform float shadow_strength = 0.0;
+// Linear illumination of the painted ground. PT supplies its own light and
+// keeps this at one; local lamps below remain independent of daylight.
+uniform float time_of_day_gain = 1.0;
+uniform bool lava_enabled = false;
+uniform sampler2D lava_emission : source_color, filter_linear, repeat_disable;
+uniform vec2 lava_bounds = vec2(1.0);
+// Actual daylight in the reflected viewport, including while PT keeps the
+// terrain's raster gain neutral and relights it in its own composite.
+uniform float reflection_light_gain = 1.0;
+// The tracer lights the same object lamps itself, independently of daylight.
+uniform bool traced_lighting = false;
 varying float shadow_weight;
 uniform sampler2D tiles : source_color, filter_linear_mipmap, repeat_disable;
 uniform int columns;
@@ -43,6 +54,8 @@ const float WATER_PITCH = 34.0;
 uniform int ground_light_count = 0;
 uniform vec4 ground_lights[64];
 uniform sampler2D ground_light_falloff : filter_linear, repeat_disable;
+uniform int object_light_count = 0;
+uniform vec4 object_lights[16];
 
 uniform bool fog_enabled = false;
 uniform sampler2D fog_from : filter_linear, repeat_disable;
@@ -158,6 +171,9 @@ vec3 water_surface(vec3 original, vec2 weights, vec3 view, vec2 screen_uv, mat3 
 		// The transparent viewport stores premultiplied edges.
 		vec3 reflected_colour = clamp(mirror.rgb / max(mirror.a, 0.001), 0.0, 1.0);
 		if (srgb) reflected_colour = to_linear(reflected_colour);
+		// The reflected viewport already sees the scene's night lighting.
+		// Undo the gain applied to this painted ground below for this sample.
+		reflected_colour /= max(reflection_light_gain, 0.0001);
 		sky = mix(sky, reflected_colour, reflected);
 		fresnel = mix(fresnel, max(fresnel, 0.40), reflected);
 	}
@@ -268,7 +284,26 @@ void fragment() {
 			ALBEDO = OUTPUT_IS_SRGB ? colour : to_linear(colour);
 		}
 	}
-	if (ground_light_count > 0) {
+	float lava = lava_enabled ? texture(lava_emission, cell * 2.0 / lava_bounds).a : 0.0;
+	vec3 daylight = (OUTPUT_IS_SRGB ? to_linear(ALBEDO) : ALBEDO) * mix(time_of_day_gain, 1.0, lava);
+	ALBEDO = OUTPUT_IS_SRGB ? to_srgb(daylight) : daylight;
+	if (object_light_count > 0 && !traced_lighting) {
+		vec3 point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 added = vec3(0.0);
+		for (int i = 0; i < object_light_count; i++) {
+			vec4 lamp = object_lights[i * 2];
+			vec3 toward = lamp.xyz - point;
+			float distance = length(toward);
+			float reach = max(1.0 - distance / lamp.w, 0.0);
+			added += object_lights[i * 2 + 1].rgb * reach * reach * max(toward.y / max(distance, 0.01), 0.0);
+		}
+		vec3 base = OUTPUT_IS_SRGB ? to_linear(ALBEDO) : ALBEDO;
+		vec3 painted = textureLod(tiles, tex_uv, terrain_lod).rgb;
+		if (OUTPUT_IS_SRGB) painted = to_linear(painted);
+		base += painted * added;
+		ALBEDO = OUTPUT_IS_SRGB ? to_srgb(base) : base;
+	}
+	if (ground_light_count > 0 && !traced_lighting) {
 		// Object lamps: a quad per lamp with the falloff texture, added in
 		// display space over the ground, under the mist.
 		vec2 point = cell * 2.0;
@@ -287,6 +322,7 @@ void fragment() {
 	if (fog_enabled) {
 		float alpha = fog_opacity(cell);
 		vec3 mist = texture(fog_mist, cell * MIST_SCALE + vec2(0.0, fog_drift)).rgb;
+		mist = to_srgb(to_linear(mist) * time_of_day_gain);
 		// Blended in display space, as the original's alpha blend.
 		vec3 shown = mix(OUTPUT_IS_SRGB ? ALBEDO : to_srgb(ALBEDO), mist, alpha);
 		ALBEDO = OUTPUT_IS_SRGB ? shown : to_linear(shown);
