@@ -1,8 +1,13 @@
 extends SceneTree
 ## Water Link: a replacement's summon effect starts with its own previous
 ## figure's death clip (not before a held impact, not after the fall), across
-## identical creatures, missing clips and Space skip (#393, #403).
+## identical creatures, missing clips and Space skip (#393, #403). A hero's
+## spell that kills the linked creature still plays at that creature, not at
+## the returning figure (#403).
 ## godot --headless --path game --script ../tools/issue_393_check.gd
+## With a window and -- --shots=<folder> (best with --fixed-fps 30) the live
+## sequences are saved a frame every tenth (bare death) or fifth (the spell)
+## of a second.
 const Fixtures := preload("res://../tools/duel_fixtures.gd")
 var failures := 0
 var shots := ""
@@ -109,6 +114,7 @@ func _run() -> void:
 		check((not view.models.has(2) or view.models[2].get_meta("dying", false)) and view.models[4].visible and view._arrivals.is_empty(),
 			edition + " skipping a delayed impact cannot leave duplicate figures")
 		await _sequence(view, edition)
+		await _cast_sequence(view, edition)
 	view.queue_free()
 	await process_frame
 	await process_frame
@@ -146,4 +152,49 @@ func _sequence(view: Node, edition: String) -> void:
 		print("%s t=%.1f old=%s new_visible=%s" % [edition, step * 0.1, "dying" if old_there else "gone", new_visible])
 		await _shot("%s-seq-%02d" % [edition, step])
 	check(shown_at > 0.0 and (gone_at < 0.0 or shown_at < gone_at), edition + " live: the replacement appears while the old figure is still falling")
+	view.process_mode = Node.PROCESS_MODE_DISABLED
+
+## The reported case (#403): the hero's own spell kills the linked creature.
+## The spell's effect plays at its target, the old figure dies at its
+## impact, and only then does the summon effect start at the caster's side,
+## with the creature appearing inside it while the old one still falls.
+func _cast_sequence(view: Node, edition: String) -> void:
+	var profile: ELProfile = view.profiles[edition]
+	if not profile.table("CombatSpells").has("RDLG"): return
+	var duel := Fixtures.build(profile, {"heroes": [{"health": 20, "mana": 20, "spec": "NONE", "hand": ["RDLG"]}, {"health": 20, "spec": "NONE"}],
+		"creatures": [{"card": "TIWR", "owner": 1, "enchantments": ["WTLK"], "caster": 0}]})
+	view._start(edition, {}, duel, 403)
+	view.ai_clock = -1.0e9
+	view.process_mode = Node.PROCESS_MODE_INHERIT
+	for _i in 30: await process_frame
+	var spell_effects: Array = ELCombatEffects.Table.card_effects(profile, "RDLG")
+	var played: Array[String] = []
+	var spell_at := []
+	var start: float = view.elapsed
+	var log_effect := func(effect: String, bindings: Dictionary) -> void:
+		var at: Array = []
+		for figure: Variant in bindings.get("Target", []):
+			for id: int in view.models:
+				if figure == view.models[id]: at.append(id)
+		played.append("%.2f %s %s" % [view.elapsed - start, effect, at])
+		if spell_effects.has(effect): spell_at.append_array(at)
+	view.effects.effect_requested.connect(log_effect)
+	check(duel.cast(duel.heroes[0].hand.find("RDLG"), 2), edition + " the hero's Lightning resolves at the linked creature")
+	check(duel.creatures.has(3) and int(duel.creatures[3].owner) == 0, edition + " Water Link brings it back on the caster's side")
+	var died_at := -1.0
+	var shown_at := -1.0
+	var gone_at := -1.0
+	for step in 70:
+		while view.elapsed < start + step * 0.1: await process_frame
+		var t: float = view.elapsed - start
+		var old_there: bool = view.models.has(2)
+		if died_at < 0.0 and old_there and view.models[2].get_meta("dying", false): died_at = t
+		if gone_at < 0.0 and not old_there: gone_at = t
+		if shown_at < 0.0 and view.models.has(3) and view.models[3].visible: shown_at = t
+		if step % 2 == 0: await _shot("%s-cast-%02d" % [edition, step])
+	view.effects.effect_requested.disconnect(log_effect)
+	print("%s cast: died %.2f, new shown %.2f, old gone %.2f; effects %s" % [edition, died_at, shown_at, gone_at, played])
+	check(spell_at.has(2) and not spell_at.has(3), edition + " the Lightning plays at the linked creature, not at its returning figure")
+	check(died_at > 0.0 and shown_at > died_at and (gone_at < 0.0 or shown_at < gone_at),
+		edition + " the returning figure appears after the death starts, while the old figure still falls")
 	view.process_mode = Node.PROCESS_MODE_DISABLED

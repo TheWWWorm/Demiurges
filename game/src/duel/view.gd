@@ -2932,6 +2932,10 @@ func _event(data: Dictionary) -> void:
 		var touched := int(data.creature.id) if data.kind == "summon" else int(data.get("target", -1))
 		# A spell-jammer that the spell springs from a trap arrives after it.
 		if data.kind == "summon" and _trap_jammer(data.creature): touched = -1
+		# A creature Water Link returns is not the spell's summon: the spell's
+		# effects still play at the creature it struck, and the return waits
+		# for that death in its own summon effect (#403).
+		if data.kind == "summon" and int(data.get("after_death", -1)) >= 2: touched = -1
 		if data.kind in ["summon", "damage", "heal", "enchant", "disenchant", "death", "plane"] and touched >= 0 and not _effect_cast.affected.has(touched):
 			_effect_cast.affected.append(touched)
 		# A later action in the same frame no longer waits for the cast's cue.
