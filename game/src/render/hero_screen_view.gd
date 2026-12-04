@@ -119,6 +119,12 @@ func build(owner: ELAdventureDirector, panel: ELAdventureHud, ids: Array[int], i
 	_build_online_message()
 	scroll_tip = ELGlobalSpellsView.SpellTip.new()
 	scroll_tip.setup(profile.texture(str(hud._paths.get("TOOLTIP", ""))), profile.texture(str(hud._paths.get("SYMBOLS", ""))), hud._italic, ELAdventureHud.TOOLTIP_SIZE)
+	# Measured on the original hero screen's tips: about 22 px at the sides,
+	# 31 above the picture and 29 under the description, which wraps at
+	# about 366 px (Terminal Discharge keeps "ед." on its first line).
+	scroll_tip.margin = Vector2(22, 31)
+	scroll_tip.bottom = 29.0
+	scroll_tip.wrap = 366.0
 	sheet.add_child(scroll_tip)
 	resized.connect(_layout)
 	_layout()

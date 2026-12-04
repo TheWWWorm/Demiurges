@@ -846,6 +846,11 @@ class SpellTip extends Control:
 	var sheet: Texture2D
 	var frame: StyleBoxTexture
 	var shade: Texture2D
+	## Side and top margins, the space under the description and its wrap
+	## width; the hero screen's tip is roomier (ELHeroScreenView).
+	var margin := MARGIN
+	var bottom := BOTTOM
+	var wrap := WRAP
 	var _body_width := 0.0
 
 	func setup(tooltip_sheet: Texture2D, shade_sheet: Texture2D, text_font: Font, text_size: int) -> void:
@@ -867,13 +872,13 @@ class SpellTip extends Control:
 		picture = spell_picture
 		title = spell_title
 		body = spell_body.strip_edges()
-		var head := MARGIN.x * 2 + PICTURE.x + GAP + font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var head := margin.x * 2 + PICTURE.x + GAP + font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		_body_width = 0.0
 		var body_height := 0.0
 		if not body.is_empty():
-			_body_width = minf(ceilf(font.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x) + 1, WRAP)
+			_body_width = minf(ceilf(font.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x) + 1, wrap)
 			body_height = font.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, _body_width, font_size).y
-		size = Vector2(ceilf(maxf(head, MARGIN.x * 2 + _body_width)), ceilf(MARGIN.y + PICTURE.y + (BODY_GAP + body_height if body_height > 0 else 0.0) + BOTTOM))
+		size = Vector2(ceilf(maxf(head, margin.x * 2 + _body_width)), ceilf(margin.y + PICTURE.y + (BODY_GAP + body_height if body_height > 0 else 0.0) + bottom))
 		var at := Vector2(cell.end.x + OFFSET.x, cell.position.y + OFFSET.y)
 		if at.x + size.x > bounds.end.x: at.x = cell.position.x - OFFSET.x - size.x
 		at.x = clampf(at.x, bounds.position.x, maxf(bounds.position.x, bounds.end.x - size.x))
@@ -899,12 +904,12 @@ class SpellTip extends Control:
 					x += TILE.size.x
 				y += TILE.size.y
 			draw_style_box(frame, area)
-		var frame_rect := Rect2(MARGIN, PICTURE)
+		var frame_rect := Rect2(margin, PICTURE)
 		if picture != null: draw_texture_rect(picture, frame_rect, false)
 		draw_rect(frame_rect.grow(1), Color(0, 0, 0, 0.85), false, 1.0)
-		var baseline := MARGIN.y + PICTURE.y * 0.5 + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
-		_text(Vector2(MARGIN.x + PICTURE.x + GAP, baseline), title, -1)
-		if not body.is_empty(): _text(Vector2(MARGIN.x, MARGIN.y + PICTURE.y + BODY_GAP + font.get_ascent(font_size)), body, _body_width)
+		var baseline := margin.y + PICTURE.y * 0.5 + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+		_text(Vector2(margin.x + PICTURE.x + GAP, baseline), title, -1)
+		if not body.is_empty(): _text(Vector2(margin.x, margin.y + PICTURE.y + BODY_GAP + font.get_ascent(font_size)), body, _body_width)
 
 	func _text(at: Vector2, text: String, width: float) -> void:
 		draw_multiline_string(font, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, -1, Color(0, 0, 0, 0.8))
