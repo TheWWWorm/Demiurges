@@ -45,6 +45,13 @@ var offer_pick := -1
 var sheet: Sheet
 ## The skill tooltip held up by the right button (see right_press).
 var skill_tip: PanelContainer
+## The original's picture tooltip of a global spell scroll (or scroll part)
+## in the items row: its picture, name and description (#405). Only the hero
+## and exchange screens have it; it follows the pointer, or is held up by the
+## right button.
+var scroll_tip: ELGlobalSpellsView.SpellTip
+var _tip_held := false
+var _hover_point := Vector2(-INF, -INF)
 var buttons: Dictionary = {}
 var drag: Dictionary = {}
 var confirm: ELFirstMessageBox
@@ -110,6 +117,9 @@ func build(owner: ELAdventureDirector, panel: ELAdventureHud, ids: Array[int], i
 		_button("AcceptLevelUp", Vector2.ZERO).pressed.connect(_accept_skill)
 		ELHeroSkills.prepare(profile, state.object(heroes[0]))
 	_build_online_message()
+	scroll_tip = ELGlobalSpellsView.SpellTip.new()
+	scroll_tip.setup(profile.texture(str(hud._paths.get("TOOLTIP", ""))), profile.texture(str(hud._paths.get("SYMBOLS", ""))), hud._italic, ELAdventureHud.TOOLTIP_SIZE)
+	sheet.add_child(scroll_tip)
 	resized.connect(_layout)
 	_layout()
 	refresh()
@@ -210,6 +220,8 @@ func refresh() -> void:
 		if offer_pick >= offers.size(): offer_pick = -1
 		buttons.AcceptLevelUp.disabled = not acting or offer_pick < 0 or int(hero.get("skill_points", 0)) <= 0
 		buttons.DismissHero.disabled = not acting or not ELHeroExchange.dismiss_problem(director, heroes[0]).is_empty()
+	# Scrolling or moving items changes what is under the pointer.
+	if scroll_tip != null and scroll_tip.visible and not _tip_held: hover(_hover_point)
 	sheet.queue_redraw()
 
 func _skill_name(code: String, rank: int) -> String:
@@ -281,6 +293,8 @@ func gs_icon(code: String) -> Texture2D:
 	return atlas
 
 func tooltip_at(point: Vector2) -> String:
+	# A global spell scroll has its own picture tooltip (scroll_tip_at).
+	if scroll_tip != null and not scroll_tip_at(point).is_empty(): return ""
 	var item := item_tip_at(point)
 	if not item.is_empty(): return item
 	for side in heroes.size():
@@ -325,9 +339,40 @@ func item_tip_at(point: Vector2) -> String:
 			var body := profile.text("T_ARTIFACT_TT")
 			var details := body % [int(entry.item.charges), int(row.get("FirstUsage", 0)), int(row.get("UsageGap", 0)), int(row.get("RechargeDuration", 0))] if body.count("%d") == 4 else "%d" % int(entry.item.charges)
 			return ELMapPickups.artifact_title(profile, str(entry.item.name)) + "\n" + details
-		var code := ELMapPickups.resolve(profile, entry.item.spells, str(state.players.get(int(state.object(heroes[hit[0]]).get("owner", 0)), {}).get("color", "")))
-		return ELMapPickups.spell_title(profile, code) + "\n" + profile.text("T_GLOBAL_SPELL_PART" if entry.item.kind == ELMapPickups.PART else "T_GLOBAL_SPELL_FULL")
+		var content := scroll_tip_at(point)
+		return (str(content.get("title", "")) + "\n" + str(content.get("text", ""))).strip_edges()
 	return ""
+
+## The global spell scroll (or scroll part) in the items row under `point`:
+## its cell, picture, name and description, as the original's picture tooltip
+## shows them for a whole spell and for a part alike (#405); {} elsewhere.
+func scroll_tip_at(point: Vector2) -> Dictionary:
+	var hit := slot_at(point)
+	if int(hit[0]) < 0: return {}
+	var entry: Dictionary = ELHeroExchange.bar(state.object(heroes[hit[0]]))[hit[1]]
+	if entry.kind == "artifact": return {}
+	var code := ELMapPickups.resolve(profile, entry.item.spells, str(state.players.get(int(state.object(heroes[hit[0]]).get("owner", 0)), {}).get("color", "")))
+	if code.is_empty(): return {}
+	var row := ELGlobalSpells.row(profile, code)
+	var key := str(row.get("Description", ""))
+	var text := profile.text(key).strip_edges() if not key.is_empty() else ""
+	if text == key: text = ""
+	return {"cell": slot_rect(int(hit[0]), int(hit[1]) - scroll[hit[0]]), "picture": ELGlobalSpellsView.icon(profile, int(row.get("Icon", -1))), "title": ELGlobalSpells.title(profile, code).strip_edges(), "text": text}
+
+## The pointer moves over the sheet (a point off it when it leaves): the
+## scroll picture tooltip opens over a scroll and closes elsewhere.
+func hover(point: Vector2) -> void:
+	_hover_point = point
+	if scroll_tip == null or _tip_held: return
+	var content := scroll_tip_at(point) if drag.is_empty() and not dragging else {}
+	if content.is_empty(): scroll_tip.hide()
+	elif not scroll_tip.visible or scroll_tip.title != content.title or not scroll_tip.get_meta("cell", Rect2()).is_equal_approx(content.cell):
+		_open_scroll_tip(content)
+
+func _open_scroll_tip(content: Dictionary) -> void:
+	scroll_tip.set_meta("cell", content.cell)
+	scroll_tip.open(content.cell, Rect2(-(ORIGIN + Vector2(hud.right_shift * 0.5, 0)), Vector2(1024 + hud.right_shift, 768)), content.picture, content.title, content.text)
+	sheet.move_child(scroll_tip, -1)
 
 ## The name and description of the level-up offer under `point`, or "".
 func offer_tip_at(point: Vector2) -> String:
@@ -341,6 +386,7 @@ func offer_tip_at(point: Vector2) -> String:
 	return ""
 
 func press(point: Vector2) -> void:
+	if scroll_tip != null: scroll_tip.hide()
 	var hit := slot_at(point)
 	if int(hit[0]) >= 0:
 		drag = {"hero": heroes[hit[0]], "index": int(hit[1]), "at": point}
@@ -535,6 +581,14 @@ func _draw_sheet() -> void:
 ## let go, as the original's skill tooltip (type 7).
 func right_press(point: Vector2) -> bool:
 	var text := skill_tip_at(point)
+	# A global spell scroll: its picture tooltip, held the same way (#405).
+	if text.is_empty() and scroll_tip != null:
+		var content := scroll_tip_at(point)
+		if not content.is_empty():
+			right_release()
+			_open_scroll_tip(content)
+			_tip_held = true
+			return true
 	# An artifact (or global spell piece) in the items row: its tooltip, held
 	# like a skill's (#172).
 	if text.is_empty(): text = item_tip_at(point)
@@ -565,6 +619,9 @@ func hold_tip(text: String, point: Vector2) -> bool:
 func right_release() -> void:
 	if skill_tip != null and is_instance_valid(skill_tip): skill_tip.queue_free()
 	skill_tip = null
+	if _tip_held:
+		_tip_held = false
+		scroll_tip.hide()
 
 ## The name and description of the learned skill, or of the level-up offer
 ## (player report #132), under `point`, or "".
@@ -669,6 +726,10 @@ class Sheet extends Control:
 				if event.position.distance_to(view.press_at) > DRAG_SLOP: view.dragging = true
 				if view.dragging: queue_redraw()
 			view.pointer(event.position)
+			view.hover(event.position)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_MOUSE_EXIT_SELF: view.hover(Vector2(-INF, -INF))
 
 	func _get_tooltip(at_position: Vector2) -> String:
 		return view.tooltip_at(at_position).strip_edges()
