@@ -3150,9 +3150,10 @@ static int stings_first(State *s, const Unit *u) {
 static void enchant_unit(const Search *x, State *s, int side, const Card *c, int target, int amount);
 static void bless_as(const Search *x, State *s, int target, int power, int health, uint32_t flags, int code, int price);
 
-/* A witch's mastery, as a shadow wall has struck: the second game
- * enfeebles the attacker and ends its fight (1); the first lays it to rest
- * for good, and the fight goes on. */
+/* A witch's mastery, as a shadow wall has struck, enfeebles the attacker:
+ * the second game also ends its fight (1); in the first the fight goes on
+ * and the hold is that game's enfeeblement, no enchantment, which its owner
+ * throws off for good for 3 ether. */
 static int witch_wall(State *s, int blocker, int attacker) {
 	const Search *x = (const Search *)s->rules;
 	Unit *b = &s->u[blocker], *a = &s->u[attacker];
@@ -3165,8 +3166,9 @@ static int witch_wall(State *s, int blocker, int attacker) {
 	}
 	Unit was = *a;
 	a->flags |= F_RESTING | F_NO_UNTAP;
+	a->wake = 3;
+	a->wake_hurts = 0;
 	wears(a, &was, 1, F_NO_UNTAP);
-	note_ench(s, attacker, &was, a->owner, EN_PLAIN, 0, -1, 0, 0, 0);
 	return 0;
 }
 

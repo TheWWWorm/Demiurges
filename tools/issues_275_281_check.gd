@@ -1,13 +1,11 @@
 extends SceneTree
-## Regression checks for two battle reports:
+## Regression checks for three battle reports:
 ## - #275: the first game's Blinding Illusion specialisation (BWIT). When a
 ##   Wall of Illusion strikes what it blocks, the original holds the attacker
-##   down for good by a mark on the creature itself, not by an enchantment:
-##   no dispelling spell can find it (Purify has nothing to aim at) and
-##   Cleanse leaves the creature held. The remake shows that hold as a fixed
-##   mark, named and described as the specialisation and drawn with the
-##   specialisation icon the battle uses, not the empty cell of a card the
-##   spell table does not have.
+##   down by the first game's enfeeblement, a creature status rather than an
+##   enchantment: no dispelling spell can find it and Cleanse leaves the
+##   creature held. #401: as after the Enfeeblement spell, its owner breaks
+##   it for 3 ether, and the strip shows Enfeeblement's icon.
 ## - #281: the second game's Ice Storm (ICST), like Glade (GLDT), passes over
 ##   a creature in the Colourless Plane, and so does Rally (ENAL); a pale
 ##   creature that has manifested is reached as any other.
@@ -61,32 +59,33 @@ func _blinding_illusion(profile: ELProfile) -> void:
 	var mark := {}
 	for e: Dictionary in d.creatures.get(2, {}).get("enchantments", []):
 		if e.card == "BWIT": mark = e
-	_check(not mark.is_empty() and mark.get("fixed", false), "Blinding Illusion marks the attacker with a fixed hold")
-	if mark.is_empty(): return
-	# Back to the attacker's own turn: it stays down.
+	_check(mark.is_empty(), "Blinding Illusion leaves no mark of its own on the attacker")
+	_check(d.enfeebled(2) and bool(d.creatures[2].resting), "Blinding Illusion enfeebles the attacker, as the spell does (#401)")
+	# Back to the attacker's own turn: it stays down until its owner breaks the hold.
 	played = d.end_phase() and d.end_phase()
 	while d.active_side() != 0 and d.phase != ELDuel.Phase.FINISHED and d.end_phase(): pass
 	_check(d.active_side() == 0 and bool(d.creatures[2].resting), "The held attacker does not rise on its hero's next turn")
-	_check(not d.dispellable(2, mark), "The hold is no enchantment a dispel can remove (the original keeps none)")
-	_check(not d.valid_enchantment_targets("PRFY").has(int(mark.id)), "Purify cannot aim at the hold")
+	var wake := {}
+	for ability: Dictionary in d.abilities(2):
+		if ability.key == "wake": wake = ability
+	_check(not wake.is_empty() and int(wake.cost) == 3, "Its owner may break the enfeeblement for 3 ether, as in the original (#401)")
+	# Neither Purify nor Cleanse is aimed at it: the first game's enfeeblement is no enchantment.
 	var cleanse: int = d.heroes[0].hand.find("CLSN")
 	d.heroes[0].mana = 20
 	var cast := cleanse >= 0 and d.cast(cleanse)
 	print("  Cleanse: ", "cast" if cast else d.error)
-	var kept := false
-	for e: Dictionary in d.creatures[2].enchantments: kept = kept or e.card == "BWIT"
-	_check(kept and bool(d.creatures[2].resting), "Cleanse leaves the attacker held")
-	# What the strip shows for it.
+	_check(d.enfeebled(2) and bool(d.creatures[2].resting), "Cleanse leaves the attacker enfeebled")
+	d.heroes[0].mana = 5
+	var woke := d.can_use_ability(2, "wake") and d.use_ability(2, "wake")
+	_check(woke and not d.enfeebled(2) and not bool(d.creatures[2].resting) and int(d.heroes[0].mana) == 2, "Breaking it costs 3 ether and readies the attacker")
+	# What the strip shows: Enfeeblement's own icon and name, not the specialisation's (a die).
+	var icon := profile.card_icon("ENFL") as AtlasTexture
+	var die := profile.specialisation_icon() as AtlasTexture
+	_check(icon != null and die != null and not (icon.atlas == die.atlas and icon.region == die.region), "The hold is drawn with Enfeeblement's icon, not the specialisation's")
+	# Older saves may still hold the specialisation's mark; it keeps its name and text.
 	var row: Dictionary = profile.table("HeroesSpecs").BWIT
 	_check(profile.specialisation_mark("BWIT") and not profile.specialisation_mark("WLIL"), "BWIT reads as a specialisation's mark, a card code does not")
 	_check(d.card_name("BWIT") == profile.text(str(row.Name)) and d.card_name("BWIT") != "BWIT", "The mark is named after the specialisation (%s)" % d.card_name("BWIT"))
-	_check(profile.card_description("BWIT") == profile.text(str(row.Desc)), "The mark's text is the specialisation's description")
-	var icon := profile.card_icon("BWIT") as AtlasTexture
-	var expected := profile.specialisation_icon() as AtlasTexture
-	var blank := profile.icon_at(0) as AtlasTexture
-	_check(icon != null and expected != null and icon.atlas != null and icon.atlas == expected.atlas and icon.region == expected.region,
-		"The mark is drawn with the specialisation icon")
-	_check(icon != null and blank != null and not (icon.atlas == blank.atlas and icon.region == blank.region), "The mark no longer shows the spell sheet's first cell")
 	_check(d.card_name("WLIL") == profile.text(str(profile.table("CombatSpells").WLIL.Name)), "Card names are unchanged")
 
 func _colourless_plane(profile: ELProfile) -> void:

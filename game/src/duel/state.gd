@@ -4130,16 +4130,15 @@ func _blocker_damage(blocker: int) -> int:
 	if not creatures.has(blocker): return 0
 	return maxi(0, int(creatures[blocker].power)) * (2 if _doubles(blocker) else 1)
 
-## Witch mastery on a shadow wall's strike: the second game enfeebles the
-## attacker and ends its combat; the first taps it for good and combat goes on.
+## Witch mastery on a shadow wall's strike enfeebles the attacker. The second
+## game also ends its combat; in the first combat goes on, and the hold is
+## that game's own enfeeblement, which its owner breaks for 3 ether as after
+## the spell (player report #401).
 func _witch_wall(blocker: int, id: int) -> bool:
 	if not creatures.has(blocker) or creatures[blocker].card != "WLIL" or not creatures.has(id): return false
 	if ELSpecs.roll(self, int(creatures[blocker].owner), "BWIT") == 0: return false
-	if profile.id == "el2":
-		_enchant("ENFL", int(creatures[blocker].owner), id, ELCatalog.rule(profile, "ENFL"))
-		return true
-	creatures[id].resting = true
-	_mark(id, "BWIT", 0, 0, {"fixed": true})
+	_enchant("ENFL", int(creatures[blocker].owner), id, ELCatalog.rule(profile, "ENFL"))
+	if profile.id == "el2": return true
 	_combat_effect("BWIT", blocker, id)
 	return false
 
