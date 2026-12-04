@@ -277,6 +277,9 @@ var _wind_epoch := 0
 ## frame so every tree is re-posed once per WIND_REFRESH_SECONDS; no frame
 ## pays for all of them. Between rescans the held tree groups are reused.
 const WIND_REFRESH_SECONDS := 2.0
+## Every frame may re-pose at least this many tree vertices, so a scene with
+## few trees (a duel's arena) keeps its traced sway current about every frame.
+const WIND_FLOOR_VERTICES := 10000.0
 var _wind_cycle: Array = []
 var _wind_cycle_vertices := 0
 var _wind_cursor := 0
@@ -1234,7 +1237,7 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 ## all of them once per WIND_REFRESH_SECONDS, a similar vertex count each frame.
 func _refresh_wind(ops: Array, delta: float) -> void:
 	if _wind_cycle.is_empty() or _wind_cycle_vertices <= 0: return
-	_wind_budget = minf(_wind_budget + _wind_cycle_vertices * delta / WIND_REFRESH_SECONDS, float(_wind_cycle_vertices))
+	_wind_budget = minf(_wind_budget + maxf(_wind_cycle_vertices * delta / WIND_REFRESH_SECONDS, WIND_FLOOR_VERTICES), float(_wind_cycle_vertices))
 	var visited := 0
 	while _wind_budget > 0.0 and visited < _wind_cycle.size():
 		_wind_cursor %= _wind_cycle.size()

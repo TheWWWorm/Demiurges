@@ -50,7 +50,7 @@ func _initialize() -> void:
 	var seconds := frames * step
 	check(refreshed.size() == 200, "Every held group is re-posed within one cycle (%.2f s)" % seconds)
 	check(seconds <= ELPathTracing.WIND_REFRESH_SECONDS + 0.1, "The cycle takes about WIND_REFRESH_SECONDS (%.2f s)" % seconds)
-	var share := total * step / ELPathTracing.WIND_REFRESH_SECONDS
+	var share := maxf(total * step / ELPathTracing.WIND_REFRESH_SECONDS, ELPathTracing.WIND_FLOOR_VERTICES)
 	check(worst <= share + largest, "No frame re-poses more than its share plus one group (%d of %d vertices)" % [worst, total])
 	# Unchanged sway sends nothing, however long it runs.
 	var quiet := []
@@ -61,6 +61,27 @@ func _initialize() -> void:
 	var burst := []
 	pt._refresh_wind(burst, 30.0)
 	check(burst.size() <= 200, "A stalled frame re-poses each group at most once")
+	_small_scene()
 	pt.free()
 	print("PT WIND REFRESH: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+## A few trees (a duel's arena) stay current about every frame.
+func _small_scene() -> void:
+	var pt := ELPathTracing.new()
+	var materials: Array[ShaderMaterial] = []
+	for i in 6:
+		var material := ShaderMaterial.new()
+		material.set_shader_parameter("tree_phase", Vector3(1, 2, 3))
+		materials.append(material)
+		var held := ELPathTracing.WindBatch.new()
+		held.material = material
+		held.vertices = 400
+		held.ids = PackedInt64Array([i * 2, i * 2 + 1])
+		held.group = [i, i + 1, []]
+		pt._wind_cycle.append(held)
+		pt._wind_cycle_vertices += 800
+	var ops := []
+	pt._refresh_wind(ops, 1.0 / 60.0)
+	check(ops.size() == 6, "A small scene re-poses all its trees in one frame (%d of 6)" % ops.size())
+	pt.free()
