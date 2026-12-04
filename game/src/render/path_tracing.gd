@@ -128,8 +128,14 @@ var _env: Environment
 var _arena: ELArena
 var _effects: ELCombatEffects
 var _adventure_effects: Array[ELAdventureEffects] = []
-## Each map effect provider's last glow list and its merged lights.
+## Each map effect provider's merged lights from its objects' glows (lamps,
+## fires, crystals: they stay where they are), refreshed every
+## MAP_GLOW_SECONDS: rebuilding them from the animated sprites every frame
+## cost about 2 ms on a dense map. Figures' glows (a hero's sword) move with
+## them and are read every frame.
 var _merged_glows := {}
+var _map_glow_age := 0.0
+const MAP_GLOW_SECONDS := 1.0 / 15.0
 var _models: Array[ELModel] = []
 var _static_nodes: Array[GeometryInstance3D] = []
 var _wind_nodes: Array[MultiMeshInstance3D] = []
@@ -1650,24 +1656,40 @@ func _benchmark(window_size: String) -> void:
 func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 	var found := []
 	var figure := []
+	var part_at := Time.get_ticks_usec() if _profile_snapshot else 0
 	var glows := _effects.glow_sources(ELCombatEffects.TRACED_SPELL_GLOW, false) if is_instance_valid(_effects) else []
 	# One effect splits into patches; close ones are one source of light, as
 	# the raster lamps already see them. Fewer, stronger lights make the one
 	# shadow ray a pixel spends on them land on the light that matters.
 	glows = ELGlowLights.merged(glows, SPELL_MERGE)
+	if _profile_snapshot: snapshot_profile_us.lights_battle = Time.get_ticks_usec() - part_at
 	var battle := glows.size()
 	# The map's glows light as lamps do, where they are (no battle ground to
 	# hang them over).
 	var merged_now := {}
+	_map_glow_age += delta
+	var refresh := _map_glow_age >= MAP_GLOW_SECONDS or delta <= 0.0
+	if refresh: _map_glow_age = 0.0
 	for source: ELAdventureEffects in _adventure_effects:
 		if not is_instance_valid(source): continue
-		# Merging is the costly part and most frames repeat the last glow.
-		var raw := source.glow_sources()
-		var cached: Array = _merged_glows.get(source, [])
-		if cached.is_empty() or cached[0] != raw: cached = [raw, ELGlowLights.merged(raw)]
-		merged_now[source] = cached
-		glows.append_array(cached[1])
+		var raw_at := Time.get_ticks_usec() if _profile_snapshot else 0
+		var merged: Variant = _merged_glows.get(source)
+		if refresh or merged == null: merged = ELGlowLights.merged(source.glow_sources(false, true))
+		merged_now[source] = merged
+		glows.append_array(merged)
+		var carried_at := Time.get_ticks_usec() if _profile_snapshot else 0
+		var carried := source.glow_sources(true)
+		if _profile_snapshot:
+			snapshot_profile_us.lights_carried = int(snapshot_profile_us.get("lights_carried", 0)) + Time.get_ticks_usec() - carried_at
+			snapshot_profile_counts.lights_carried = carried.size()
+		if not carried.is_empty(): glows.append_array(ELGlowLights.merged(carried))
+		if _profile_snapshot:
+			snapshot_profile_us.lights_map_sources = int(snapshot_profile_us.get("lights_map_sources", 0)) + Time.get_ticks_usec() - raw_at
+			snapshot_profile_counts.lights_map_effects = source.effects.size()
 	_merged_glows = merged_now
+	if _profile_snapshot:
+		snapshot_profile_us.lights_glow = Time.get_ticks_usec() - part_at
+		part_at = Time.get_ticks_usec()
 	var spells := []
 	for index in glows.size():
 		var glow: Array = glows[index]
@@ -1715,6 +1737,10 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 		found.append([glow[0], extent, colour, reach])
 	found.append_array(_steady_lights(spells, _spell_lights, delta, SPELL_SETTLING, SPELL_FADE))
 	found.append_array(_steady_figure_lights(figure, delta))
+	if _profile_snapshot:
+		snapshot_profile_us.lights_shape = Time.get_ticks_usec() - part_at
+		snapshot_profile_counts.lights_glows = glows.size()
+		part_at = Time.get_ticks_usec()
 	var authored := []
 	if is_instance_valid(_effects):
 		for item: Dictionary in _effects.lights:
@@ -1729,6 +1755,9 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 		for omni: OmniLight3D in _root.object_lights.lamps: _authored_lamp(omni, authored, frustum)
 	if is_instance_valid(_arena) and is_instance_valid(_arena.night_lights):
 		for omni: OmniLight3D in _arena.night_lights.lamps: _authored_lamp(omni, authored, frustum)
+	if _profile_snapshot:
+		snapshot_profile_us.lights_authored = Time.get_ticks_usec() - part_at
+		snapshot_profile_counts.lights_authored = authored.size()
 	# Large maps may contain more authored lamps than the ray budget. Keep
 	# those nearest the camera, and never write past the fixed light buffer.
 	if authored.size() > LIGHT_LIMIT:

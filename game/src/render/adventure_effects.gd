@@ -19,6 +19,11 @@ const CACHE_LIMIT := 6
 ## work. Small frames can retain a full long loop within the same byte limit.
 const FRAME_CACHE_BYTES := 8 * 1024 * 1024
 const FRAME_CACHE_ENTRIES := 4096
+## An animated effect's glow pattern (which of its sprites shine, and how
+## much) is read again at most this often; where it is follows its node
+## every frame. Path tracing asks for every effect's glow each frame. An
+## effect not shining yet is read at each new frame, so its light comes at once.
+const GLOW_REFRESH_MS := 66
 const RAIN_FILES := ["terrainpfx/rain.pfx", "terrainpfx/rainnocycle.pfx"]
 ## Audited native atlas cells, counted from the bottom left as in PFX.
 ## Blending alone is not source evidence: these sheets mix flames with
@@ -694,17 +699,27 @@ func glow_sources(figures_only := false, objects_only := false, frustum: Array[P
 		var figure := effect.has("anchor")
 		if figures_only and not figure: continue
 		if objects_only and figure: continue
+		# What kind of light an effect gives never changes while it runs:
+		# work it out once (path tracing asks for every effect each frame).
+		var kind: Variant = effect.get("glow_class")
+		if kind == null:
+			var path := ELArchive.key(str(effect.entry.file))
+			var mask := 0 if ELSecondAmbience.is_terrain_effect(path) and path != "terrainpfx/dotsoflight.pfx" \
+				else particle_glow_mask(file, str(effect.entry.get("atlas", "")))
+			kind = [mask, name.trim_prefix("spec:").to_int() if name.begins_with("spec:") else -1]
+			effect.glow_class = kind
+		var glow_mask: int = kind[0]
+		if glow_mask == 0 or effect.frame < 0: continue
 		# Native mana-node lamps already own this energy in both renderers.
-		if name.begins_with("spec:") and _spec_lights.has(name.trim_prefix("spec:").to_int()): continue
-		var path := ELArchive.key(str(effect.entry.file))
-		if ELSecondAmbience.is_terrain_effect(path) and path != "terrainpfx/dotsoflight.pfx": continue
-		var glow_mask := particle_glow_mask(file, str(effect.entry.get("atlas", "")))
-		if glow_mask == 0 or effect.frame < 0 or not node.is_visible_in_tree(): continue
+		if kind[1] >= 0 and _spec_lights.has(kind[1]): continue
+		if not node.is_visible_in_tree(): continue
 		if not frustum.is_empty():
 			var bounds: AABB = node.global_transform * node.custom_aabb
 			if frustum.any(func(plane: Plane) -> bool: return plane.distance_to(bounds.get_center()) > bounds.size.length() * 0.5 + CULL_MARGIN): continue
-		if effect.get("glow_frame", -1) != effect.frame:
+		var now := Time.get_ticks_msec()
+		if effect.get("glow_frame", -1) != effect.frame and (effect.get("glows", []).is_empty() or now - int(effect.get("glow_at", 0)) >= GLOW_REFRESH_MS):
 			effect.glow_frame = effect.frame
+			effect.glow_at = now
 			var data := _frame_data(file, file.visible_frames(effect.frame, int(effect.entry.get("loops", -1))))
 			var atlas := (node.material_override as ShaderMaterial).get_shader_parameter("atlas") as Texture2D
 			var glow_key := [atlas, glow_mask]
