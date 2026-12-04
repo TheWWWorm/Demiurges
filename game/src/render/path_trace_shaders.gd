@@ -18,7 +18,7 @@ layout(set = 0, binding = 0, std430) readonly buffer Frame {
 	vec4 sun_direction;     // towards the sun; w = tan of the sun's angular radius
 	vec4 sun_color;         // linear colour times energy; w = 1 while the sun shines
 	vec4 ambient;           // linear ambient; w = scenery light limit
-	uvec4 info;             // frame, width, height, flags (1 history reset, 2 light view, 4 debug, 8 Ray Reconstruction guides)
+	uvec4 info;             // frame, width, height, flags (1 history reset, 2 light view, 4 debug, 8 Ray Reconstruction guides, 16 adventure map)
 	uvec4 counts;           // diffuse lights, longest history, secondary lights, diffuse rays
 	vec4 tuning;            // x = sky strength (1 the default; settings "sky_light"); yzw = an arena's backdrop colour
 	vec4 time_of_day;       // rgb = painted scenery's linear gain; w = daylight shade adaptation
@@ -232,7 +232,11 @@ layout(set = 0, binding = 1, std430) readonly buffer Indices { uint indices[]; }
 layout(set = 0, binding = 2, std430) writeonly buffer Corners { float corners[]; };
 layout(set = 0, binding = 3, std430) readonly buffer SourceUVs { vec2 source_uvs[]; };
 layout(set = 0, binding = 4, std430) writeonly buffer CornerUVs { vec2 corner_uvs[]; };
-layout(push_constant, std430) uniform Push {
+
+// One immutable upload holds slot lookup pairs,96-byte records, a shared
+// phase palette and cached64-corner workgroup jobs. Header offsets are words.
+layout(set = 0, binding = 5, std430) readonly buffer ExpandBatch { uint batch[]; };
+struct Push {
 	uint first_vertex;
 	uint first_index;
 	uint first_corner;
@@ -242,7 +246,27 @@ layout(push_constant, std430) uniform Push {
 	vec4 model_z;
 	vec4 root_amount;
 	vec4 phase;
-} push;
+};
+Push push;
+
+vec4 batch_vec4(uint word) {
+	return uintBitsToFloat(uvec4(batch[word], batch[word + 1u], batch[word + 2u], batch[word + 3u]));
+}
+
+void batch_push(uint slot) {
+	uint lookup = batch[0] + slot * 2u;
+	uint record = batch[1] + batch[lookup] * 24u;
+	uint phase = batch[2] + batch[lookup + 1u] * 4u;
+	push.first_vertex = batch[record];
+	push.first_index = batch[record + 1u];
+	push.first_corner = batch[record + 2u];
+	push.count = batch[record + 3u];
+	push.model_x = batch_vec4(record + 4u);
+	push.model_y = batch_vec4(record + 8u);
+	push.model_z = batch_vec4(record + 12u);
+	push.root_amount = batch_vec4(record + 16u);
+	push.phase = batch_vec4(phase);
+}
 
 vec3 wind_vertex(vec3 vertex) {
 	float amount = push.root_amount.w;
@@ -263,7 +287,9 @@ vec3 wind_vertex(vec3 vertex) {
 }
 
 void main() {
-	uint k = gl_GlobalInvocationID.x;
+	uint job = batch[3] + gl_WorkGroupID.x * 2u;
+	batch_push(batch[job]);
+	uint k = batch[job + 1u] + gl_LocalInvocationID.x;
 	uint count = push.count & 0x7fffffffu;
 	if (k >= count) return;
 	uint v = push.first_vertex + indices[push.first_index + k];
@@ -325,9 +351,18 @@ const float SCENERY_HEADROOM = 1.1;
 // nearly black.
 const vec3 SKY_TINT = vec3(0.58, 0.86, 1.80);
 // Scaled by the player's sky strength: less sky, deeper and cooler shade.
-// Night uses more of an arena's existing ambient as hemispherical fill.
-// Maps and authored daylight keep the original redistribution exactly.
-#define SKY_SHARE ((frame.arena_edge.w > 0.5 ? mix(0.50, 0.28, smoothstep(0.10, 0.45, frame.time_of_day.w)) : 0.28) * frame.tuning.x)
+// Preserve every arena's authored redistribution and exact map daylight.
+// At night, maps keep more ambient in the sky instead of transferring it
+// to the moon, so blocked moonlight does not erase painted cliff detail.
+float sky_share() {
+	float authored = (frame.arena_edge.w > 0.5 ? mix(0.50, 0.28, smoothstep(0.10, 0.45, frame.time_of_day.w)) : 0.28) * frame.tuning.x;
+	if ((frame.info.w & 16u) == 0u || frame.time_of_day.w >= 0.45) return authored;
+	float share = mix(0.65, 0.28, smoothstep(0.10, 0.45, frame.time_of_day.w));
+	// The sky setting reaches 2.0. Moving more than all ambient out of the
+	// moon term would make sunlight negative near a horizon handoff.
+	return min(share * frame.tuning.x, 1.0);
+}
+#define SKY_SHARE sky_share()
 const float ZENITH = 1.0, HORIZON = 1.4, GROUND = 0.08;
 const vec3 LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
 
@@ -405,10 +440,10 @@ vec3 secondary_at(mat4x3 to_world, mat3 normal_matrix, uint normal_index, vec3 l
 	return roundEven(result * 255.0) / 255.0;
 }
 
-// Completes a hit from the hit stage's report: its texture coordinates, a
-// soft emitter's opacity sample and, unless only coverage matters, the normal
-// facing the ray and the arena's vertex light.
-void resolve_hit(inout Payload hit, vec3 direction) {
+// Coverage is needed for every candidate, including cutout cards that the
+// ray passes through. Leave triangle normals and vertex light until a hit
+// is accepted, so rejected foliage does not reconstruct an unused surface.
+void resolve_coverage(inout Payload hit) {
 	uint slot = instance_slot(hit.instance);
 	uint flags = slots[slot].geometry.z;
 	if (!hit.shadow_ray || (flags & SLOT_ALPHA) != 0u)
@@ -417,7 +452,14 @@ void resolve_hit(inout Payload hit, vec3 direction) {
 		uint sample_id = hash(hit.alpha_seed ^ hash(hit.instance_id) ^ hash(hit.primitive));
 		hit.opacity_sample = float(sample_id >> 8) / 16777216.0;
 	}
+}
+
+// Completes the accepted hit: its normal facing the ray and the arena's
+// vertex light. Shadow rays only need the coverage already resolved above.
+void resolve_hit(inout Payload hit, vec3 direction) {
 	if (hit.shadow_ray) return;
+	uint slot = instance_slot(hit.instance);
+	uint flags = slots[slot].geometry.z;
 	uint first = slots[slot].geometry.x + hit.primitive * 3u;
 	vec3 a = corner(first), b = corner(first + 1u), c = corner(first + 2u);
 	mat3 linear = mat3(hit.to_world);
@@ -449,13 +491,18 @@ Payload closest(vec3 origin, vec3 direction, float max_distance, uint mask, uint
 	for (int i = 0; i < 32 && start < max_distance; i++) {
 		traceRayEXT(scene, flags, mask, 0, 0, 0, origin, start, direction, max_distance, 0);
 		if (payload.found == 0u) return payload;
-		resolve_hit(payload, direction);
+		resolve_coverage(payload);
 		Slot look = slots[instance_slot(payload.instance)];
-		if ((look.geometry.z & SLOT_ALPHA) == 0u) return payload;
-		float alpha = surface_albedo(look, payload.uv, 0.0).a;
-		bool soft = (look.geometry.z & (SLOT_SOFT_EMITTER | SLOT_SOFT_CUTOUT)) == SLOT_SOFT_EMITTER;
-		if (soft ? payload.opacity_sample < alpha * look.tint.a : alpha >= look.tint.a) return payload;
-		start = payload.distance + 0.0001;
+		if ((look.geometry.z & SLOT_ALPHA) != 0u) {
+			float alpha = surface_albedo(look, payload.uv, 0.0).a;
+			bool soft = (look.geometry.z & (SLOT_SOFT_EMITTER | SLOT_SOFT_CUTOUT)) == SLOT_SOFT_EMITTER;
+			if (!(soft ? payload.opacity_sample < alpha * look.tint.a : alpha >= look.tint.a)) {
+				start = payload.distance + 0.0001;
+				continue;
+			}
+		}
+		resolve_hit(payload, direction);
+		return payload;
 	}
 	payload.found = 0u;
 	return payload;
@@ -487,7 +534,7 @@ float sun_transmission(vec3 origin, vec3 direction, float max_distance) {
 		payload.shadow_ray = true;
 		traceRayEXT(scene, gl_RayFlagsNoneEXT, RAY_SUN_BLOCKER, 0, 0, 0, origin, start, direction, max_distance, 0);
 		if (payload.found == 0u) return light;
-		resolve_hit(payload, direction);
+		resolve_coverage(payload);
 		Slot look = slots[instance_slot(payload.instance)];
 		uint flags = look.geometry.z;
 		if ((flags & SLOT_ALPHA) == 0u) return 0.0;
@@ -779,13 +826,16 @@ void main() {
 			payload = first;
 			break;
 		}
-		resolve_hit(payload, view_direction);
+		resolve_coverage(payload);
 		if (first.found == 0u) first = payload;
 		Slot seen = slots[instance_slot(payload.instance)];
 		if ((seen.geometry.z & (SLOT_ALPHA | SLOT_SOFT_EMITTER)) != SLOT_ALPHA || surface_albedo(seen, payload.uv, 0.0).a >= seen.tint.a) break;
 		window = payload.distance + 0.0001;
 		if (i == 7) payload = first;
 	}
+	// The first-card fallback must resolve the same surface as an accepted
+	// hit, after the depth-window loop has chosen which candidate to keep.
+	if (payload.found != 0u) resolve_hit(payload, view_direction);
 	Payload primary = payload;
 	if ((frame.info.w & 4u) != 0u) {
 		imageStore(light_out, pixel, vec4(float(primary.found), primary.found != 0u ? primary.distance / max(distance_to_eye, 0.001) * 0.5 : 0.0, distance_to_eye / 50.0, 1.0));
@@ -881,6 +931,7 @@ void main() {
 		// A cosine-weighted diffuse path. Each hit passes on its albedo's colour
 		// and adds the sun and effect light reaching it; an escaping ray sees the
 		// sky. Past the last hit, a share of the sky stands in for the rest.
+		vec3 sky_received = vec3(0.0);
 		{
 			vec3 throughput = vec3(1.0);
 			vec3 p = origin, n = normal;
@@ -891,7 +942,9 @@ void main() {
 				vec3 direction = normalize(t * r * cos(phi) + b * r * sin(phi) + n * sqrt(max(0.0, 1.0 - r * r)));
 				Payload bounce = closest(p, direction, 60.0, RAY_SOLID | RAY_SOFT_EMITTER, state, false, gl_RayFlagsNoneEXT, false);
 				if (bounce.found == 0u) {
-					lighting += throughput * sky(direction);
+					vec3 received = throughput * sky(direction);
+					lighting += received;
+					sky_received += received;
 					break;
 				}
 				Slot hit_look = slots[instance_slot(bounce.instance)];
@@ -915,9 +968,23 @@ void main() {
 					incoming += sunlight(hit_n_dot_l, hit_scenery);
 				float bounce_level;
 				incoming += effect_light(p, n, false, state, bounce_level);
-				if (i == BOUNCES - 1) incoming += frame.ambient.rgb * SKY_SHARE * 0.6;
+				if (i == BOUNCES - 1) {
+					vec3 residual_sky = frame.ambient.rgb * SKY_SHARE * 0.6;
+					incoming += residual_sky;
+					sky_received += throughput * residual_sky;
+				}
 				lighting += throughput * incoming;
 			}
+		}
+		// A small unresolved sky contribution keeps ordinary map figures
+		// legible in deep night shade. Its hemisphere follows the surface:
+		// upward faces see sky, undersides keep the dim ground contribution.
+		// Top up sky alone; direct moonlight, lamps and emission keep their
+		// complete contribution. Terrain and painted scenery retain shadows.
+		if (!ground && !scenery && (frame.info.w & 16u) != 0u && frame.time_of_day.w < 0.45) {
+			float dusk = 1.0 - smoothstep(0.10, 0.45, frame.time_of_day.w);
+			vec3 hemisphere = mix(sky(vec3(0.0, -1.0, 0.0)), sky_on_level(), clamp(normal.y * 0.5 + 0.5, 0.0, 1.0));
+			lighting += max(hemisphere * dusk - sky_received, vec3(0.0));
 		}
 		if ((primary_look.geometry.z & SLOT_METAL) != 0u) {
 			float raster_mask = metal_texels(primary_look, primary.uv);

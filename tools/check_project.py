@@ -19,13 +19,45 @@ SMOKE = (
     "lighting_presentation_check.gd",
     "day_night_check.gd",
     "path_tracing_night_check.gd",
+    "path_tracing_submission_check.gd",
+    "path_tracing_thread_check.gd",
+    "path_tracing_hidden_window_check.gd",
+    "path_tracing_expand_cache_check.gd",
+    "path_tracing_geometry_check.gd",
+    "path_tracing_residency_check.gd",
     "tree_wind_check.gd",
     "arena_presentation_check.gd",
     "arena_night_lights_check.gd",
     "adventure_presentation_check.gd",
     "map_object_lighting_check.gd",
     "map_actor_idle_check.gd",
+    "map_baked_receiver_check.gd",
+    "map_actor_ground_light_check.gd",
+    "map_light_budget_check.gd",
+    "world_map_material_night_check.gd",
+    "world_map_beacon_check.gd",
 )
+
+# These native-asset fixtures use the same fixed Steam locations as their
+# scripts. Match the existing smoke checks' skip behavior when the games
+# are absent; a present but invalid installation still fails its test.
+SMOKE_INSTALL_ROOT = Path("C:/Program Files (x86)/Steam/steamapps/common")
+SMOKE_INSTALLS = {
+    "map_actor_ground_light_check.gd": ("Etherlords", "Etherlords II"),
+    "map_light_budget_check.gd": ("Etherlords", "Etherlords II"),
+    "world_map_material_night_check.gd": ("Etherlords II",),
+    "world_map_beacon_check.gd": ("Etherlords II",),
+}
+
+
+def smoke_cases():
+    for name in SMOKE:
+        missing = [game for game in SMOKE_INSTALLS.get(name, ())
+                   if not (SMOKE_INSTALL_ROOT / game).is_dir()]
+        if missing:
+            print(f"SKIP: {name}: installed assets unavailable: {', '.join(missing)}", flush=True)
+            continue
+        yield name, ()
 
 
 def run(godot, *args, timeout=240):
@@ -61,7 +93,7 @@ def main():
         if not run(opts.godot, "--editor", "--import", "--quit"):
             return 1
         if opts.suite == "smoke":
-            return 0 if run_scripts(opts.godot, ((name, ()) for name in SMOKE)) else 1
+            return 0 if run_scripts(opts.godot, smoke_cases()) else 1
         with tempfile.TemporaryDirectory(prefix="demiurges-check-") as folder:
             if opts.installed or opts.el1 or opts.el2:
                 args = ["--parity"]

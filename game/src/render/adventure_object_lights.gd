@@ -8,6 +8,8 @@ const LAMP_SOURCES := &"map_light_lamps"
 const UNIT_SOURCE := &"map_light_unit"
 const MASKED_EMISSION := &"map_masked_emission"
 const INFERRED_GLOW := &"pt_inferred_glow"
+const LIGHT_OWNER := &"map_light_owner"
+const LIGHT_PRIMARY := &"map_light_primary"
 const SOURCE_REGISTRY := preload("res://src/render/adventure_light_sources.gd")
 const LIMIT := 8
 const UPDATE_STEP := 0.1
@@ -20,6 +22,8 @@ var lava: Array[Dictionary] = []
 var _materials: Dictionary = {}
 var _clock := 0.0
 var _sent := PackedVector4Array()
+var _receivers: Array[Dictionary] = []
+var _receiver_buffer := PackedVector4Array()
 
 ## The small luminous details have different atlas positions in each edition.
 ## These rectangles cover only the glass/furnace opening, never the walls.
@@ -224,8 +228,31 @@ func remember(uid: int, item: Dictionary, model: ELModel, placement: Transform3D
 	if sources.is_empty():
 		objects.erase(uid)
 		return
-	objects[uid] = {"item": item, "sources": sources, "placement": placement, "unit": bool(model.get_meta(UNIT_SOURCE, false))}
+	objects[uid] = {"item": item, "sources": sources, "placement": placement, "unit": bool(model.get_meta(UNIT_SOURCE, false)),
+		"owner": "object:%d" % uid, "primary": _primary_source(sources)}
 	_clock = UPDATE_STEP
+
+## A repeated atlas can yield many genuine mesh samples on one small mine.
+## Its first lamp uses one actual central sample, chosen once, rather than
+## jumping between faces as the camera moves. No colour/energy is combined.
+static func _primary_source(sources: Array) -> int:
+	var center := Vector3.ZERO
+	var count := 0
+	for source: Dictionary in sources:
+		if float(source.energy) <= 0.0: continue
+		center += source.at
+		count += 1
+	if count == 0: return -1
+	center /= float(count)
+	var best := -1
+	var distance := INF
+	for i in sources.size():
+		if float(sources[i].energy) <= 0.0: continue
+		var gap := (sources[i].at as Vector3).distance_squared_to(center)
+		if gap < distance:
+			best = i
+			distance = gap
+	return best
 
 func _process(delta: float) -> void:
 	_clock += delta
@@ -243,40 +270,58 @@ func sync() -> void:
 	if enabled and world.is_visible_in_tree():
 		for uid: int in objects:
 			var entry: Dictionary = objects[uid]
+			if not entry.has("owner"):
+				entry.owner = "object:%d" % uid
+				entry.primary = _primary_source(entry.sources)
 			var item: Dictionary = entry.item
 			if not item.get("alive", true) or not item.get("placed", true) or not item.get("visible", true): continue
 			if world.fog_session != null and not ELFog.shown(world.fog_session, world.fog_player, item): continue
 			var current: Variant = world.object_models.get(uid)
 			if entry.unit and (not is_instance_valid(current) or not current.is_visible_in_tree()): continue
 			var placement: Transform3D = current.transform if is_instance_valid(current) else entry.placement
-			for source: Dictionary in entry.sources:
+			for index in entry.sources.size():
+				var source: Dictionary = entry.sources[index]
 				if float(source.energy) <= 0.0: continue
 				var at: Vector3 = placement * source.at
 				if frustum.any(func(plane: Plane) -> bool: return plane.distance_to(at) > float(source.range)): continue
 				var light := source.duplicate()
 				light.at = at
 				light.rank = eye.distance_squared_to(at)
+				light.owner = entry.owner
+				light.order = 0 if index == entry.primary else index + 1
 				selected.append(light)
-		for source: Dictionary in lava:
+		for index in lava.size():
+			var source: Dictionary = lava[index]
 			var at: Vector3 = source.at
 			if world.fog_session != null and ELFog.tile_state(world.fog_session, world.fog_player, Vector2i(at.x / ELAdventureTerrain.CELL, -at.z / ELAdventureTerrain.CELL)) == ELFog.UNEXPLORED: continue
 			if frustum.any(func(plane: Plane) -> bool: return plane.distance_to(at) > float(source.range)): continue
 			var light := source.duplicate()
 			light.rank = eye.distance_squared_to(at) + 32.0
+			light.owner = "lava:%d" % index
+			light.order = 0
 			selected.append(light)
 		for provider: ELAdventureEffects in effects:
 			if not is_instance_valid(provider): continue
-			for glow: Array in ELGlowLights.merged(provider.glow_sources(false, true, frustum)):
-				var colour: Vector3 = glow[2]
-				var peak := maxf(colour.x, maxf(colour.y, colour.z))
-				if peak <= 0.0001: continue
-				var tint := colour / peak
-				selected.append({"at": glow[0], "colour": Color(tint.x, tint.y, tint.z),
-					"energy": ELGlowLights.ENERGY_LIMIT * (1.0 - exp(-peak * ELGlowLights.ENERGY_RISE)),
-					"range": ELGlowLights.REACH + clampf(float(glow[1]), 0.1, 3.0) * 3.0,
-					"rank": eye.distance_squared_to(glow[0]), "inferred": true})
-	selected.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.rank) < float(b.rank))
-	if selected.size() > LIMIT: selected.resize(LIMIT)
+			var groups := {}
+			for glow: Array in provider.glow_sources(false, true, frustum, true):
+				var part: String = glow[7]
+				if not groups.has(part): groups[part] = []
+				groups[part].append(glow)
+			for part: String in groups:
+				# Preserve each original effect's merge/energy calculation. Ring
+				# pieces share an allocation owner, not a new combined emitter.
+				var glows := ELGlowLights.merged(groups[part])
+				for index in glows.size():
+					var glow: Array = glows[index]
+					var colour: Vector3 = glow[2]
+					var peak := maxf(colour.x, maxf(colour.y, colour.z))
+					if peak <= 0.0001: continue
+					var tint := colour / peak
+					selected.append({"at": glow[0], "colour": Color(tint.x, tint.y, tint.z),
+						"energy": ELGlowLights.ENERGY_LIMIT * (1.0 - exp(-peak * ELGlowLights.ENERGY_RISE)),
+						"range": ELGlowLights.REACH + clampf(float(glow[1]), 0.1, 3.0) * 3.0,
+						"rank": eye.distance_squared_to(glow[0]), "inferred": true, "owner": glow[6], "piece": glow[8], "order": index})
+	selected = _fair_selection(selected)
 	while lamps.size() < selected.size():
 		var lamp := OmniLight3D.new()
 		lamp.shadow_enabled = false
@@ -284,22 +329,102 @@ func sync() -> void:
 		lamp.light_specular = 0.25
 		add_child(lamp)
 		lamps.append(lamp)
-	var ground := PackedVector4Array()
 	for i in lamps.size():
 		var lamp := lamps[i]
 		lamp.visible = i < selected.size()
 		if not lamp.visible: continue
 		var source := selected[i]
 		lamp.set_meta(INFERRED_GLOW, bool(source.get("inferred", false)))
+		lamp.set_meta(LIGHT_OWNER, source.owner)
+		lamp.set_meta(LIGHT_PRIMARY, source.primary)
 		lamp.position = source.at
 		lamp.light_color = (source.colour as Color).linear_to_srgb()
 		lamp.light_energy = source.energy
 		lamp.omni_range = source.range
-		var colour: Color = source.colour * source.energy
-		ground.append(Vector4(lamp.position.x, lamp.position.y, lamp.position.z, lamp.omni_range))
-		ground.append(Vector4(colour.r, colour.g, colour.b, 0.0))
+	# Native actor particles already have their own bounded, smoothed raster
+	# lamp pool. The terrain and painted scenery bypass Godot's omni pass, so
+	# forward those existing lamps; never create a second Omni for the actor.
+	_receivers.clear()
+	if enabled and world.is_visible_in_tree():
+		for lamp: OmniLight3D in lamps: _receiver(lamp, eye, frustum)
+		for provider: ELAdventureEffects in effects:
+			if not is_instance_valid(provider): continue
+			for lamp: OmniLight3D in provider.raster_glow_lamps(): _receiver(lamp, eye, frustum)
+			for lamp: OmniLight3D in provider.lights.values(): _receiver(lamp, eye, frustum)
+	var ground := _receiver_payload()
 	if ground != _sent and is_instance_valid(world.terrain) and world.terrain.material != null:
-		_sent = ground
+		_sent = ground.duplicate()
 		world.terrain.material.set_shader_parameter("object_light_count", ground.size() / 2)
-		ground.resize(LIMIT * 2)
-		world.terrain.material.set_shader_parameter("object_lights", ground)
+		var padded := ground.duplicate()
+		padded.resize(LIMIT * 2)
+		world.terrain.material.set_shader_parameter("object_lights", padded)
+	# Native spec lamps keep their original LightMap falloff on the ground.
+	# Only the painted mesh receiver needs them in this second payload.
+	if enabled and world.is_visible_in_tree():
+		for provider: ELAdventureEffects in effects:
+			if not is_instance_valid(provider): continue
+			for entry: Dictionary in provider._spec_lights.values(): _receiver(entry.node, eye, frustum)
+	world.baked_light.set_lights(_receiver_payload())
+
+## Give each distinct object/effect its stable primary before repeated mesh
+## samples receive spare slots. This keeps one 25-sample mine from occupying
+## all eight lamps while a visible shrine beside it receives none.
+static func _fair_selection(candidates: Array[Dictionary]) -> Array[Dictionary]:
+	var first := {}
+	var extras: Array[Dictionary] = []
+	for source: Dictionary in candidates:
+		source.primary = false
+		if not first.has(source.owner): first[source.owner] = source
+		elif _source_before(source, first[source.owner]):
+			extras.append(first[source.owner])
+			first[source.owner] = source
+		else: extras.append(source)
+	var selected: Array[Dictionary] = []
+	selected.assign(first.values())
+	for source: Dictionary in selected: source.primary = true
+	selected.sort_custom(_nearer)
+	if selected.size() > LIMIT: selected.resize(LIMIT)
+	if selected.size() < LIMIT:
+		extras.sort_custom(_nearer)
+		selected.append_array(extras.slice(0, LIMIT - selected.size()))
+	return selected
+
+static func _source_before(a: Dictionary, b: Dictionary) -> bool:
+	var a_piece := int(a.get("piece", 0))
+	var b_piece := int(b.get("piece", 0))
+	if a_piece != b_piece: return a_piece < b_piece
+	return int(a.order) < int(b.order)
+
+static func _nearer(a: Dictionary, b: Dictionary) -> bool:
+	if float(a.rank) != float(b.rank): return float(a.rank) < float(b.rank)
+	if a.owner != b.owner: return str(a.owner) < str(b.owner)
+	return _source_before(a, b)
+
+## Keep at most eight live references while selecting, even on large maps.
+## The same lamp may be exposed by two providers; it contributes only once.
+func _receiver(lamp: OmniLight3D, eye: Vector3, frustum: Array[Plane]) -> void:
+	if not is_instance_valid(lamp) or lamp.is_queued_for_deletion() or not lamp.is_visible_in_tree() or lamp.light_energy <= 0.0 or lamp.omni_range <= 0.0: return
+	var at := lamp.global_position
+	if frustum.any(func(plane: Plane) -> bool: return plane.distance_to(at) > lamp.omni_range): return
+	var rank := eye.distance_squared_to(at)
+	var extra := not bool(lamp.get_meta(LIGHT_PRIMARY, true))
+	var index := _receivers.size()
+	for i in _receivers.size():
+		if _receivers[i].lamp == lamp: return
+		# The second receiver budget also shares native actor/script/spec
+		# lamps. A nearer duplicate sample must not evict another primary.
+		if (not extra and _receivers[i].extra) or (extra == _receivers[i].extra and rank < float(_receivers[i].rank)):
+			index = mini(index, i)
+	if index >= LIMIT: return
+	_receivers.insert(index, {"lamp": lamp, "rank": rank, "extra": extra})
+	if _receivers.size() > LIMIT: _receivers.resize(LIMIT)
+
+func _receiver_payload() -> PackedVector4Array:
+	_receiver_buffer.resize(_receivers.size() * 2)
+	for i in _receivers.size():
+		var lamp: OmniLight3D = _receivers[i].lamp
+		var at := lamp.global_position
+		var colour := lamp.light_color.srgb_to_linear() * lamp.light_energy
+		_receiver_buffer[i * 2] = Vector4(at.x, at.y, at.z, lamp.omni_range)
+		_receiver_buffer[i * 2 + 1] = Vector4(colour.r, colour.g, colour.b, 0.0)
+	return _receiver_buffer

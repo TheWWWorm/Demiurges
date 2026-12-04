@@ -119,9 +119,12 @@ func _run() -> void:
 		if object == null: continue
 		var script := object.get_script() as GDScript
 		if script != null: sources[script.resource_path] = script.source_code.sha256_text()
-	for path: String in ["res://src/render/path_trace_shaders.gd", "res://src/render/tree_wind.gd"]:
+	for path: String in ["res://src/render/path_trace_shaders.gd", "res://src/render/tree_wind.gd",
+		"res://src/render/adventure_baked_light.gd", "res://src/render/adventure_object_lights.gd",
+		"res://src/render/adventure_effects.gd", "res://src/render/adventure_light_sources.gd"]:
 		var script := load(path) as GDScript
 		sources[path] = script.source_code.sha256_text()
+	sources["res://src/render/adventure_terrain.gdshader"] = (load("res://src/render/adventure_terrain.gdshader") as Shader).code.sha256_text()
 	var camera_data := {"transform": _transform_rows(base_camera), "projection": camera.projection, "fov": camera.fov,
 		"size": camera.size, "near": camera.near, "far": camera.far, "active": camera == root.get_camera_3d(),
 		"own_environment": camera.environment == (adventure.world.environment if adventure != null else view.arena.environment_settings),
@@ -146,6 +149,7 @@ func _run() -> void:
 		"fully_revealed_map": adventure != null, "terrain_counts": terrain_counts, "objects_sha256": JSON.stringify(objects).sha256_text(),
 		"gpu": RenderingServer.get_video_adapter_name(), "cpu": OS.get_processor_name(), "settings": effective_settings,
 		"profiling": profiling, "stage_probe": stage_probe, "viewport_scale": root.scaling_3d_scale,
+		"receiver_update_unit": "One material source-payload update: count plus optional16-vector array; excludes scalar clock updates. Counted only at measurement endpoints.",
 		"note": "Same absolute camera poses in each frame-index route. Decisions frozen immediately after load. Original scenery animations retain real time, so animation phases may differ across windows. Root viewport GPU timing excludes other viewports. Last-draw viewport sums are diagnostics only: inactive subviewports can retain stale timings."}
 	print("PERF_START " + JSON.stringify(metadata))
 	var warmed := Time.get_ticks_usec()
@@ -260,13 +264,23 @@ func _stats(series: Dictionary) -> Dictionary:
 	return result
 
 func _counts() -> Dictionary:
-	return {"static_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC)), "video_bytes": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
+	var result := {"static_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC)), "video_bytes": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
 		"resources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)), "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"orphans": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), "slots": pt._slots.size(), "meshes": pt._mesh_data.size(),
 		"wind_batches": pt._wind_nodes.size(), "models": pt._models.size(), "layers": pt._layers.size(), "limits": pt.limits_report.duplicate(true),
 		"msaa_3d": root.msaa_3d, "screen_space_aa": root.screen_space_aa, "ray_reconstruction": pt.ray_reconstruction_report,
 		"pt_enabled": pt.enabled, "pt_committed": pt._committed, "active_camera_matches": pt._camera == camera and root.get_camera_3d() == camera,
 		"fog_present_objects": adventure.world._fog_presence.values().count(true) if adventure != null else 0}
+	if adventure != null:
+		var receiver := adventure.world.baked_light
+		result.baked_materials = receiver._shown.size()
+		result.receiver_material_updates = receiver.light_updates
+		result.receiver_cached_lights = receiver._lights.size() / 2
+		result.receiver_traced = receiver._traced
+		result.receiver_uniform_lights = 0 if receiver._traced else receiver._lights.size() / 2
+		result.object_lamps = adventure.world.object_lights.lamps.size()
+		result.object_source_materials = adventure.world.object_lights._materials.size()
+	return result
 
 func _save() -> void:
 	if output.is_empty(): return

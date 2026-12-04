@@ -28,6 +28,7 @@ const SOURCE_CELLS := {
 	"magmaglow": 0xfbfe, "spellshop": 0xff01, "spellshop01": 0xff01,
 	"whitelordportal": 0xffd8, "acidray": 0x8000, "smokevoulcan": 0x7,
 	"teacher": 0xf, "lightningpostament": 0x3, "water00": 0,
+	"bluecastlewater": 0, "bluecastledestr": 0,
 	"manablack": 0xffff, "manared": 0xffff, "managreen": 0xffff,
 	"shrinemagic": 0xffff, "lightningballrd": 0xffff, "lightningballbl": 0xffff,
 	"lightning00": 0xffff, "casting6": 0xffff, "star": -1,
@@ -55,8 +56,13 @@ const REFLECTIVE_WEATHER := ["terrainpfx/snown.pfx", "terrainpfx/snownocycle.pfx
 ## and whether or not it was visited (sacred places, battleground altars,
 ## the White Lord's portals). Only the Specialization shrine lets it go once
 ## used.
+## The four beacon constructors pass their effect directly, outside the
+## table's Effect column (native EL2 IDs 92-95, Blue/Green/Red/Black).
+const BEACON_EFFECTS := {"BeaconBlue": "BlueLightHouse.pfx", "BeaconGreen": "GreenLightHouse.pfx",
+	"BeaconRed": "RedLightHouse.pfx", "BeaconBlack": "BlackLightHouse.pfx"}
 static func building_effect(profile: ELProfile, item: Dictionary) -> String:
 	if item.get("group") != "additional_buildings": return ""
+	if profile.id == "el2" and BEACON_EFFECTS.has(str(item.get("name", ""))): return BEACON_EFFECTS[str(item.name)]
 	return str(ELSecondBuildings.definition(profile, item).get("Effect", "")).strip_edges()
 ## Second game: the looping effect a terrain object's (or mana node's) table
 ## SpecEffect kind starts with its figure, at the figure's place and turned
@@ -466,7 +472,7 @@ func _sync_shrine(item: Dictionary) -> void:
 		finish(name)
 		return
 	var row := ELSecondBuildings.definition(profile, item)
-	var file := str(row.get("Effect", ""))
+	var file := building_effect(profile, item)
 	if file.is_empty(): return
 	var center := ELAdventureGrid.center(item, row) * ELAdventureTerrain.CELL
 	if effects.has(name):
@@ -529,7 +535,19 @@ func start(name: String, entry: Dictionary, elapsed: float, draw_current := fals
 		ELParticleFile.shade_twin(ELParticleFile.shadow_twin(node, false), material.get_shader_parameter("atlas"), Vector2(file.columns, file.rows), strength, ELParticleFile.camera_extent(camera))
 	(weather_layer if hidden else self).add_child(node)
 	var rain := hidden and ELArchive.key(str(entry.file)) in RAIN_FILES
-	effects[name] = {"entry": entry.duplicate(), "file": file, "node": node, "elapsed": elapsed, "frame": -1, "optional": hidden, "rain": rain}
+	# Both map presentations construct one guard ring from twelve native
+	# Intercept pieces. Keep their sprite/merge identities separate, but let
+	# that fort receive one primary allocation before any extra piece does.
+	var light_owner := name
+	var light_piece := 0
+	var ring := name.split(":")
+	if ring.size() == 3 and ring[0] == "ring" and ring[1].is_valid_int() and ring[2].is_valid_int():
+		var piece := int(ring[2])
+		if piece >= 0 and piece < 12 and ELArchive.key(str(entry.file)).get_file() == "intercept5x5_%02d.pfx" % piece:
+			light_owner = "ring:%d" % int(ring[1])
+			light_piece = piece
+	effects[name] = {"entry": entry.duplicate(), "file": file, "node": node, "elapsed": elapsed, "frame": -1, "optional": hidden, "rain": rain,
+		"light_owner": "effect:%d:%s" % [get_instance_id(), light_owner], "light_piece": light_piece}
 	if anchor != null:
 		effects[name].anchor = anchor
 		node.global_transform = anchor.global_transform
@@ -667,7 +685,7 @@ func _frame_data(file: ELParticleFile, frames: PackedInt32Array) -> Dictionary:
 ## _figure_lights: a weapon light and an aura light, kinds 1 and 2). Taken
 ## patch by patch, its light jumped about the mount as the sprites regrouped
 ## from frame to frame. `figures_only` leaves out the rest.
-func glow_sources(figures_only := false, objects_only := false, frustum: Array[Plane] = []) -> Array:
+func glow_sources(figures_only := false, objects_only := false, frustum: Array[Plane] = [], with_sources := false) -> Array:
 	var result := []
 	for name: String in effects:
 		var effect: Dictionary = effects[name]
@@ -693,22 +711,34 @@ func glow_sources(figures_only := false, objects_only := false, frustum: Array[P
 			if not data.has("glow_variants"): data.glow_variants = {}
 			if not data.glow_variants.has(glow_key):
 				var tints := ELCombatEffects.mask_glow_tints(ELCombatEffects._atlas_cell_tints(atlas, Vector2i(file.columns, file.rows)), glow_mask)
-				data.glow_variants[glow_key] = ELCombatEffects._glow({"glow_tints": tints}, "", data.buffer, data.count)
-			# Saturation/budget adjustment mutates each patch; keep the shared
-			# cached result immutable for other emitters at the same phase.
-			var glows: Array = data.glow_variants[glow_key].duplicate(true)
-			var total := 0.0
-			for glow: Array in glows:
-				var colour := ELCombatEffects._saturate(glow[2])
-				glow[2] = colour
-				total += maxf(colour.x, maxf(colour.y, colour.z))
-			var share := minf(1.0, ELCombatEffects.EMITTER_GLOW / maxf(total, 0.0001))
-			for glow: Array in glows: glow[2] *= share
-			effect.glows = glows
+				var glows := ELCombatEffects._glow({"glow_tints": tints}, "", data.buffer, data.count)
+				var total := 0.0
+				for glow: Array in glows:
+					var colour := ELCombatEffects._saturate(glow[2])
+					glow[2] = colour
+					total += maxf(colour.x, maxf(colour.y, colour.z))
+				var share := minf(1.0, ELCombatEffects.EMITTER_GLOW / maxf(total, 0.0001))
+				for glow: Array in glows: glow[2] *= share
+				data.glow_variants[glow_key] = glows
+			# Local patches are immutable after normalization. World placement,
+			# figure grouping and source annotations below use fresh arrays.
+			effect.glows = data.glow_variants[glow_key]
 		var lit := []
 		for glow: Array in effect.get("glows", []):
 			lit.append([node.global_transform * glow[0], glow[1], glow[2], false, 0])
 		if figure and not lit.is_empty(): lit = ELCombatEffects._figure_lights(lit)
+		# Only the map's bounded raster pool needs logical source ownership.
+		# Annotate world-space copies, never the shared per-frame glow cache.
+		# Index 5 is reserved for the combat fire flag; PT's default arrays and
+		# native actor selection keep their existing shape and energy.
+		# Allocation owner, original effect name and piece order are separate:
+		# grouping a fort must not merge its ring into a new centre light.
+		if with_sources:
+			for glow: Array in lit:
+				glow.append(false)
+				glow.append(effect.light_owner)
+				glow.append(name)
+				glow.append(effect.light_piece)
 		result.append_array(lit)
 	return result
 
@@ -725,6 +755,15 @@ func _step_glow_lights(delta: float) -> void:
 		_glow_lights = ELGlowLights.new()
 		add_child(_glow_lights)
 	if on or _glow_lights.lit() > 0: _glow_lights.show_sources(glow_sources(true) if on else [], delta)
+
+## The ground and painted map art do not use Godot's omni-light pass. Share
+## these already selected, smoothed lamps with their bounded receiver payload
+## instead of scanning the particles again or making a second set of lamps.
+## PT owns the native glows itself; fading raster lamps must not be forwarded
+## during that handover, or when their scene/preference is disabled.
+func raster_glow_lamps() -> Array[OmniLight3D]:
+	if not is_instance_valid(_glow_lights) or not is_visible_in_tree() or not ELEffectLook.lights(_environment()): return []
+	return _glow_lights._pool
 
 ## One gain per map; only a changed light value touches its cached weather
 ## materials. Paused captures can call this without advancing particles.

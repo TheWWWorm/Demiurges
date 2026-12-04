@@ -25,6 +25,10 @@ renderer on Vulkan. Other platforms use the stock templates.
   13. `0013` `--graphics-sdk-features=` (`rr`, `fg`) loads only the optional
       DLSS features a launcher start uses; `get_status()` reports
       `rr_loaded` / `fg_loaded`
+  14. `0014` snapshots mutable images before asynchronous texture uploads,
+      preserving their pixel data until the render worker consumes it
+  15. `0015` returns the main rendering device to the main thread after the
+      render worker exits, before the display server destroys the device
 - SDK headers are not part of the series. `tools/engine/prepare_streamline_sdk.py`
   and `tools/engine/prepare_fsr_sdk.py` install them (and stage the signed
   runtime DLLs and licences) from the pinned, hash-checked SDK releases.
@@ -40,6 +44,15 @@ module_mono_enabled=no module_openxr_enabled=no accesskit=no
 
 `tools/engine/build_windows_template.sh WORK_DIR OUTPUT_DIR` does all of the
 above for `template_release` and `template_debug`.
+
+Patches `0014` and `0015` retain the fixes exercised by the isolated Godot
+4.7.2 threaded-rendering development build. Their source changes were checked
+against this exact 4.7 base after all thirteen SDK patches; the numeric patch
+loop already applies them in order. The development editor does not contain
+the SDK stack and must not replace an SDK export template. Rebuild and validate
+both templates with the SDKs, native lifecycle checks and matched performance
+measurements before explicitly enabling separate rendering in an export.
+The series does not change the project's default thread model.
 
 The graphics SDK that owns presentation is read at startup from
 `user://graphics_sdk.cfg` (`[startup] owner = "nvidia"`, `"amd"` or `""`);

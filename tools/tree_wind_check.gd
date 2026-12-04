@@ -3,7 +3,7 @@ extends SceneTree
 ## animation settings, and per-instance ray poses. --render compares both GPU
 ## deformation paths with the CPU reference, including indexed ray corners.
 ## godot --headless --path game --script ../tools/tree_wind_check.gd
-## godot --path game --script ../tools/tree_wind_check.gd -- --render
+## godot --path game --rendering-method forward_plus --rendering-driver vulkan --script ../tools/tree_wind_check.gd -- --render
 
 var failures := 0
 var wind := ELTreeWind.new()
@@ -14,6 +14,7 @@ var wind := ELTreeWind.new()
 class PlacementProbe extends ELPathTracing:
 	var reads := 0
 	var surfaces := 0
+	var updates := 0
 	var rows := [[-1, Transform3D.IDENTITY, 77], [-2, Transform3D(Basis.IDENTITY, Vector3(100, 0, 100)), 255]]
 	var roots := PackedVector2Array([Vector2.ZERO, Vector2(100, 100)])
 	func _read_wind_batch(_node: MultiMeshInstance3D, _material: ShaderMaterial, _ids: Array, _count: int) -> Dictionary:
@@ -22,6 +23,9 @@ class PlacementProbe extends ELPathTracing:
 	func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
 		surfaces += 1
 		return super._surface(node, effect)
+	func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary, next_frame := -1, weight := 0.0, material: ShaderMaterial = null, transform := Transform3D.IDENTITY, sample: Array = []) -> bool:
+		updates += 1
+		return super._update_slot(ops, id, mesh, frame, look, next_frame, weight, material, transform, sample)
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -29,6 +33,10 @@ func _initialize() -> void:
 func check(ok: bool, message: String) -> void:
 	print(("PASS: " if ok else "FAIL: ") + message)
 	if not ok: failures += 1
+
+func _last_pose(ops: Array) -> Array:
+	var poses := ops.filter(func(op: Array): return op[0] == "pose")
+	return poses.back() if not poses.is_empty() else []
 
 func _mesh(vertices: PackedVector3Array) -> ArrayMesh:
 	var arrays := []
@@ -92,7 +100,10 @@ func _run() -> void:
 	scene.free()
 	_placements(material)
 	_pose_updates(vertices, material, transform)
+	_parameter_cache(vertices, material, transform)
 	_culled_surfaces(vertices, material)
+	_tracked_fast_path(vertices, material)
+	_rewound_batch(vertices, material)
 	_batches(vertices, material, transform, zero)
 	if "--benchmark" in OS.get_cmdline_user_args(): _placement_benchmark(material)
 	if "--render" in OS.get_cmdline_user_args():
@@ -176,6 +187,7 @@ func _pose_updates(vertices: PackedVector3Array, material: ShaderMaterial, trans
 	var blended := vertices.duplicate()
 	for i in blended.size(): blended[i] = vertices[i].lerp(morph[i], 0.35)
 	check(ops.size() == 1 and ops[0][2] == blended.to_byte_array(), "morph interpolation uploads the same absolute pose before GPU wind")
+	check(ops[0][3] == ELPathTracing._wind_parameters(material, transform), "a changed morph pose retains the exact cached wind constants")
 	ops.clear()
 	wind.step(0.1)
 	tracer._update_slot(ops, 17, mesh, 0, look, 1, 0.35, material, transform)
@@ -225,15 +237,224 @@ func _culled_surfaces(vertices: PackedVector3Array, source: ShaderMaterial) -> v
 	tracer._region = Rect2(200, 200, 10, 10)
 	tracer._trace_wind_batches([], [], {})
 	original.albedo_color = tint
-	tracer._slots.clear() # Leaving the region frees its slots in _snapshot.
+	tracer._clear_snapshot_slots() # Leaving the region frees its slots in _snapshot.
 	tracer._region = Rect2(-10, -10, 20, 20)
 	ops.clear()
 	tracer._trace_wind_batches(ops, [], {})
-	check(ops.any(func(op: Array): return op[0] == "define") and ops.back()[2] == vertices.to_byte_array(), "returning scenery restores current materials, vertices and wind after its slot was freed")
+	check(ops.any(func(op: Array): return op[0] == "define") and _last_pose(ops)[2] == vertices.to_byte_array(), "returning scenery restores current materials, vertices and wind after its slot was freed")
 	batch.free()
 	instances.clear()
 	tracer._trace_wind_batches([], instances, {})
 	check(instances.is_empty(), "a removed wind batch contributes no stale placements before the next scan")
+	tracer.free()
+
+## The reference packs all values anew. The slot cache must produce exactly
+## those bytes and never modify an array already queued to the render thread.
+func _tracked_fast_path(vertices: PackedVector3Array, source: ShaderMaterial) -> void:
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = MultiMesh.new()
+	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.mesh = _mesh(vertices)
+	batch.multimesh.instance_count = 2
+	batch.set_meta(ELAdventureScene.PLACEMENT_REVISION, 0)
+	var material := source.duplicate() as ShaderMaterial
+	batch.material_override = material
+	root.add_child(batch)
+	var tracer := PlacementProbe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._wind_nodes.append(batch)
+	var ops := []
+	tracer._trace_wind_batches(ops, [], {})
+	check(tracer.updates == 2 and ops.size() == 7 and ops.back()[0] == "wind_members", "tracked wind validates every new slot then binds its immutable generation")
+	var earlier: PackedByteArray = _last_pose(ops)[3]
+	var saved := earlier.duplicate()
+	material.set_shader_parameter("tree_phase", Vector3(3.0, 4.0, 5.0))
+	ops.clear()
+	var instances := []
+	var live := {}
+	var groups := []
+	var group_key := PackedInt64Array()
+	tracer._trace_wind_batches(ops, instances, live, groups, group_key)
+	check(tracer.updates == 2 and ops.size() == 1 and live.size() == 2 and instances.is_empty() and groups.size() == 1 and groups[0][2].size() == 2 and group_key.size() == 2, "tracked phase-only frames retain a versioned descriptor group without per-tree snapshot work")
+	check(ops[0][0] == "wind_phase" and ops[0][1] == PackedInt64Array([-1, -2]) and ops[0][2] == groups[0][1] and ops[0][3] == Vector3(3, 4, 5) and earlier == saved, "one shared phase retains exact membership/version and leaves earlier queued bytes immutable")
+	var group_version: int = groups[0][1]
+	var phase_only := true
+	for i in 300:
+		material.set_shader_parameter("tree_phase", Vector3(i, i + 1, i + 2))
+		ops.clear()
+		groups.clear()
+		group_key.clear()
+		tracer._trace_wind_batches(ops, [], {}, groups, group_key)
+		phase_only = phase_only and ops.size() == 1 and ops[0][0] == "wind_phase" and groups[0][1] == group_version
+	check(phase_only and tracer.updates == 2 and tracer.reads == 1 and earlier == saved, "300 changing phases retain admitted membership with no per-tree validation or main-thread parameter bytes")
+	ops.clear()
+	tracer._trace_wind_batches(ops, [], {})
+	check(ops.is_empty() and tracer.updates == 2, "tracked unchanged phases send no pose and no generic slot work")
+	material.set_shader_parameter("tree_amount", 0.37)
+	tracer._trace_wind_batches(ops, [], {})
+	check(tracer.updates == 4 and _last_pose(ops)[3] == ELPathTracing._wind_parameters(material, tracer.rows[1][1]), "tracked amplitude changes revalidate all exact constants")
+	material.set_meta(ELTreeWind.ROOT, Vector3(0, -0.5, 0))
+	ops.clear()
+	tracer._trace_wind_batches(ops, [], {})
+	check(tracer.updates == 6 and _last_pose(ops)[3] == ELPathTracing._wind_parameters(material, tracer.rows[1][1]), "tracked authored root changes replace the placement generation")
+	var original := ELTreeWind.base(material) as StandardMaterial3D
+	var tint := original.albedo_color
+	original.albedo_color = Color(0.7, 0.2, 0.3)
+	ops.clear()
+	tracer._trace_wind_batches(ops, [], {})
+	check(tracer.updates == 8 and ops.size() == 3 and ops[0][0] == "material", "tracked in-place source look changes retain exact material updates")
+	batch.multimesh.mesh = _mesh(vertices)
+	ops.clear()
+	tracer._trace_wind_batches(ops, [], {})
+	check(tracer.updates == 10 and ops.size() == 7 and ops[0][0] == "define", "tracked mesh replacement redefines every slot even with the same placement revision")
+	tracer.rows = [[-1, Transform3D(Basis.IDENTITY, Vector3(3, 0, 1)), 128], tracer.rows[1]]
+	batch.set_meta(ELAdventureScene.PLACEMENT_REVISION, 1)
+	ops.clear()
+	instances.clear()
+	tracer._trace_wind_batches(ops, instances, {})
+	check(tracer.updates == 12 and instances[0][2] == 128 and ops[0][3] == ELPathTracing._wind_parameters(material, tracer.rows[0][1]), "tracked placement/fog revision refreshes both transformed constants and instance tint")
+	tracer._forget_snapshot_slot(-1)
+	ops.clear()
+	tracer._trace_wind_batches(ops, [], {})
+	check(tracer.updates == 14 and ops.size() == 4 and ops[0][0] == "define", "a partially freed tracked batch validates its new membership and recreates only missing geometry")
+	tracer._clear_snapshot_slots()
+	ops.clear()
+	tracer._trace_wind_batches(ops, [], {})
+	check(tracer.updates == 16 and ops.size() == 7, "geometry-only overflow clearing cannot reuse retained placement eligibility")
+	var slot: Dictionary = tracer._slots[-1]
+	tracer._update_slot([], -1, batch.multimesh.mesh, -1, slot.look, -1, 0.0, material, tracer.rows[0][1])
+	tracer._trace_wind_batches([], [], {})
+	check(tracer.updates == 19, "an external generic slot update invalidates tracked eligibility")
+	batch.hide()
+	instances.clear()
+	tracer._trace_wind_batches([], instances, {})
+	tracer._clear_snapshot_slots()
+	batch.show()
+	ops.clear()
+	tracer._trace_wind_batches(ops, [], {})
+	check(instances.is_empty() and tracer.updates == 21 and ops.size() == 7, "hidden tracked batches disappear and rebuild exact poses after reentry")
+	batch.remove_meta(ELAdventureScene.PLACEMENT_REVISION)
+	tracer._trace_wind_batches([], [], {})
+	tracer._trace_wind_batches([], [], {})
+	check(tracer.updates == 25 and tracer._wind_placements.is_empty(), "unversioned batches always retain the generic update path")
+	batch.set_meta(ELAdventureScene.PLACEMENT_REVISION, 2)
+	tracer._trace_wind_batches([], [], {})
+	var rejected := tracer._update_slot([], -1, ArrayMesh.new(), -1, tracer._slots[-1].look)
+	check(not rejected and tracer._wind_placements[batch.get_instance_id()].group.is_empty(), "an empty-mesh generic rejection also removes tracked eligibility")
+	original.albedo_color = tint
+	batch.free()
+	tracer.free()
+
+## A full slot keeps phase A while fast batches advance the renderer to B.
+## Revalidating unchanged geometry after rewinding to A must still send A.
+func _rewound_batch(vertices: PackedVector3Array, source: ShaderMaterial) -> void:
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = MultiMesh.new()
+	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.mesh = _mesh(vertices)
+	batch.multimesh.instance_count = 2
+	batch.set_meta(ELAdventureScene.PLACEMENT_REVISION, 0)
+	var material := source.duplicate() as ShaderMaterial
+	material.set_shader_parameter("tree_phase", Vector3(1, 2, 3))
+	batch.material_override = material
+	root.add_child(batch)
+	var tracer := PlacementProbe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._wind_nodes.append(batch)
+	var render := ELPathTracing.Effect.new()
+	var ops := []
+	tracer._trace_wind_batches(ops, [], {})
+	for op: Array in ops:
+		if op[0] == "pose": render._slots[op[1]] = {"wind": op[3]}
+	var binding: Array = ops.back()
+	render._wind_members(binding[1], binding[2], binding[3])
+	material.set_shader_parameter("tree_phase", Vector3(4, 5, 6))
+	ops.clear()
+	tracer._trace_wind_batches(ops, [], {})
+	render._wind_phase(ops[0][1], ops[0][2], ops[0][3])
+	check(render._slots[-1].wind_phase == Vector3(4, 5, 6) and tracer._slots[-1].wind_pose[0] == Vector3(1, 2, 3), "phase rewind fixture advances renderer without changing main slot constants")
+	render._dirty.clear()
+	render._dirty_ids.clear()
+	material.set_shader_parameter("tree_phase", Vector3(1, 2, 3))
+	tracer.rows = [[-1, tracer.rows[0][1], 128], tracer.rows[1]]
+	batch.set_meta(ELAdventureScene.PLACEMENT_REVISION, 1)
+	ops.clear()
+	var groups := []
+	tracer._trace_wind_batches(ops, [], {}, groups, PackedInt64Array())
+	check(ops.size() == 1 and ops[0][0] == "wind_members" and ops[0][3] == Vector3(1, 2, 3) and groups[0][2][0][2] == 128, "same-placement fog revision binds authoritative rewound phase even when no generic pose changed")
+	render._wind_members(ops[0][1], ops[0][2], ops[0][3])
+	check(render._slots[-1].wind_phase == Vector3(1, 2, 3) and render._dirty == [-1, -2], "A to B to A membership rebuild restores both exact render poses")
+	render._dirty.clear()
+	render._dirty_ids.clear()
+	render._wind_members(ops[0][1], ops[0][2], ops[0][3])
+	render._wind_phase(binding[1], binding[2], Vector3(4, 5, 6))
+	check(render._dirty.is_empty() and render._slots[-1].wind_phase == Vector3(1, 2, 3), "unchanged rebinding adds no dirty work and the old generation remains rejected")
+	batch.material_override = null
+	var live := {}
+	tracer._trace_wind_batches([], [], live)
+	# The production snapshot removes every slot absent from its live set.
+	for id: int in tracer._slots.keys():
+		if not live.has(id): tracer._forget_snapshot_slot(id)
+	batch.material_override = material
+	ops.clear()
+	tracer._trace_wind_batches(ops, [], live)
+	check(ops.filter(func(op: Array): return op[0] == "define").size() == 2 and live.size() == 2 and ops.back()[3] == Vector3(1, 2, 3), "null material revival restores exact geometry and phase after normal snapshot retirement")
+	render._slots.clear()
+	batch.free()
+	tracer.free()
+
+func _parameter_cache(vertices: PackedVector3Array, source: ShaderMaterial, mirrored: Transform3D) -> void:
+	var material := source.duplicate() as ShaderMaterial
+	var tracer := ELPathTracing.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	var mesh := _mesh(vertices)
+	var look := {"texture": null, "flags": 0}
+	var transforms := [Transform3D.IDENTITY, mirrored,
+		Transform3D(Basis.from_scale(Vector3(2.0, 0.6, 1.7)), Vector3(-3.0, 4.0, 8.0)),
+		Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(2.0, 3.0, 4.0))]
+	for i in transforms.size():
+		var transform: Transform3D = transforms[i]
+		material.set_meta(ELTreeWind.ROOT, Vector3(0.2, -0.5, 0.1))
+		material.set_shader_parameter("tree_amount", 0.7)
+		material.set_shader_parameter("tree_phase", Vector3(0.1, 0.2, 0.3))
+		var ops := []
+		tracer._update_slot(ops, 71, mesh, -1, look, -1, 0.0, material, transform)
+		var first: PackedByteArray = ops.back()[3]
+		var first_copy := first.duplicate()
+		check(first == ELPathTracing._wind_parameters(material, transform), "wind cache: exact initial prefix for transform %d" % i)
+		material.set_shader_parameter("tree_phase", Vector3(1.7, -2.0, 0.8))
+		ops.clear()
+		tracer._update_slot(ops, 71, mesh, -1, look, -1, 0.0, material, transform)
+		var second: PackedByteArray = ops.back()[3]
+		var second_copy := second.duplicate()
+		check(second == ELPathTracing._wind_parameters(material, transform) and second.slice(0, 64) == first_copy.slice(0, 64), "wind cache: phase-only update matches full packing for transform %d" % i)
+		material.set_shader_parameter("tree_amount", 0.25)
+		ops.clear()
+		tracer._update_slot(ops, 71, mesh, -1, look, -1, 0.0, material, transform)
+		check(ops.back()[3] == ELPathTracing._wind_parameters(material, transform), "wind cache: changed amount invalidates the prefix for transform %d" % i)
+		material.set_meta(ELTreeWind.ROOT, Vector3(-0.3, 0.6, 0.9))
+		ops.clear()
+		tracer._update_slot(ops, 71, mesh, -1, look, -1, 0.0, material, transform)
+		check(ops.back()[3] == ELPathTracing._wind_parameters(material, transform), "wind cache: changed root invalidates the prefix for transform %d" % i)
+		check(first == first_copy and second == second_copy, "wind cache: both earlier queued byte arrays stay immutable for transform %d" % i)
+		var changed := transform.translated(Vector3(4.0, -1.0, 2.0))
+		ops.clear()
+		tracer._update_slot(ops, 71, mesh, -1, look, -1, 0.0, material, changed)
+		check(ops.back()[3] == ELPathTracing._wind_parameters(material, changed), "wind cache: placement change invalidates the prefix for transform %d" % i)
+	var expected := ELPathTracing._wind_parameters(material, mirrored)
+	var shared := [material.get_shader_parameter("tree_phase"), material.get_shader_parameter("tree_amount"), material.get_meta(ELTreeWind.ROOT)]
+	material.set_shader_parameter("tree_phase", Vector3(7.0, 8.0, 9.0))
+	material.set_shader_parameter("tree_amount", 0.1)
+	var ops := []
+	tracer._update_slot(ops, 72, mesh, -1, look, -1, 0.0, material, mirrored, shared)
+	check(ops.back()[3] == expected, "wind cache: one captured batch sample drives all constants without rereading later material values")
+	material.set_shader_parameter("tree_amount", 0.0)
+	ops.clear()
+	tracer._update_slot(ops, 72, mesh, -1, look, -1, 0.0, material, mirrored)
+	check(ops.back()[3] == ELPathTracing._wind_parameters(material, mirrored) and ops.back()[3].decode_float(60) == 0.0, "wind cache: zero amplitude invalidates the prior nonzero prefix")
+	ops.clear()
+	tracer._update_slot(ops, 72, mesh, -1, look)
+	check(ops.back()[3] == ELPathTracing._wind_parameters(null, Transform3D.IDENTITY) and ops.back()[2].is_empty(), "wind cache: removing a zero-amplitude material sends immutable no-wind constants without reuploading vertices")
 	tracer.free()
 
 ## Isolates placement-read CPU cost; headless timings are not whole-game FPS.
@@ -312,7 +533,7 @@ func _batches(vertices: PackedVector3Array, material: ShaderMaterial, transform:
 	check(ops.is_empty(), "unchanged wind samples do not re-upload geometry")
 	wind.step(0.1)
 	tracer._trace_wind_batches(ops, [], {})
-	check(ops.size() == 2 and ops.all(func(op: Array): return op[0] == "pose"), "moving trees update poses without rebuilding materials or mesh slots")
+	check(ops.size() == 1 and ops[0][0] == "wind_phase" and ops[0][1].size() == 2, "moving trees share one phase update without rebuilding materials or mesh slots")
 	var morph := vertices.duplicate()
 	morph[2].x += 0.4
 	batch.multimesh.mesh.set_meta("morph_positions", [vertices, morph])
@@ -380,7 +601,6 @@ func _gpu_corners(source: ShaderMaterial) -> void:
 		return
 	var shader := rd.shader_create_from_spirv(spirv)
 	var pipeline := rd.compute_pipeline_create(shader)
-	check(rd.limit_get(RenderingDevice.LIMIT_MAX_PUSH_CONSTANT_SIZE) >= 96, "the wind push fits the device's supported constant size")
 	var vertices := PackedVector3Array([Vector3(-1, 0, 0), Vector3(1, 0, 0), Vector3(0, 5, 0), Vector3(0.7, 2.4, -0.5), Vector3(-2, -0.5, 1), Vector3(0.3, 0.02, 0.7)])
 	var indices := PackedInt32Array([5, 2, 0, 1, 2, 3])
 	var padded_indices := PackedInt32Array([77, 88])
@@ -397,7 +617,8 @@ func _gpu_corners(source: ShaderMaterial) -> void:
 		rd.storage_buffer_create(padded_indices.size() * 4, padded_indices.to_byte_array()),
 		rd.storage_buffer_create(corners.size() * 12, corners.to_byte_array()),
 		rd.storage_buffer_create(uv.size() * 8, uv.to_byte_array()),
-		rd.storage_buffer_create(corner_uv.size() * 8, corner_uv.to_byte_array())]
+		rd.storage_buffer_create(corner_uv.size() * 8, corner_uv.to_byte_array()),
+		rd.storage_buffer_create(ELPathTracing.Effect.EXPAND_BATCH_BYTES)]
 	var uniforms: Array[RDUniform] = []
 	for i in buffers.size(): uniforms.append(ELPathTracing.Effect._storage(i, buffers[i]))
 	var set := rd.uniform_set_create(uniforms, shader, 0)
@@ -417,6 +638,9 @@ func _gpu_corners(source: ShaderMaterial) -> void:
 		["morph with wind removed", morph, nonuniform, Vector3.ZERO, Vector3.ONE, 1.0, false]]
 	var last_source := PackedByteArray()
 	var maximum_error := 0.0
+	var effect := ELPathTracing.Effect.new()
+	var slot := {"index": 0, "vertex": 2, "first_index": 2, "corner": 3, "corners": indices.size(), "uv": true, "wind": PackedByteArray()}
+	effect._slots[1] = slot
 	for test: Array in cases:
 		var positions: PackedVector3Array = test[1]
 		var transform: Transform3D = test[2]
@@ -431,13 +655,21 @@ func _gpu_corners(source: ShaderMaterial) -> void:
 		if bytes != last_source:
 			rd.buffer_update(buffers[0], 0, bytes.size(), bytes)
 			last_source = bytes
-		var push := PackedInt32Array([2, 2, 3, indices.size() | (0x80000000 if test == cases[0] else 0)]).to_byte_array()
-		push.append_array(ELPathTracing._wind_parameters(moving, transform))
+		slot.uv = test == cases[0]
+		effect._pose(1, PackedByteArray(), ELPathTracing._wind_parameters(moving, transform))
+		# Each independent numeric reference case uses the live one-slot layout.
+		# Warm-cache/first-UV ownership is covered by the separate global-RD
+		# path_tracing_expand_cache_check; this local RD tests shader math.
+		effect._invalidate_expand_layout()
+		var packet := effect._expand_cached_data()
+		var layout: Dictionary = packet.layout
+		check(layout.records == 1 and layout.workgroups == 1 and packet.phase_bytes.size() == 16, "live batch ABI contains one complete wind workgroup: " + test[0])
+		rd.buffer_update(buffers[5], 0, layout.bytes.size(), layout.bytes)
+		rd.buffer_update(buffers[5], layout.phase_at, packet.phase_bytes.size(), packet.phase_bytes)
 		var commands := rd.compute_list_begin()
 		rd.compute_list_bind_compute_pipeline(commands, pipeline)
 		rd.compute_list_bind_uniform_set(commands, set, 0)
-		rd.compute_list_set_push_constant(commands, push, push.size())
-		rd.compute_list_dispatch(commands, 1, 1, 1)
+		rd.compute_list_dispatch(commands, layout.workgroups, 1, 1)
 		rd.compute_list_end()
 		rd.submit()
 		rd.sync()
@@ -458,6 +690,8 @@ func _gpu_corners(source: ShaderMaterial) -> void:
 		correct_uv = correct_uv and Vector2(actual_uv[(3 + i) * 2], actual_uv[(3 + i) * 2 + 1]).is_equal_approx(uv[2 + indices[i]])
 	check(correct_uv and actual_uv[0] == -99.0, "wind expansion preserves indexed UVs and leaves other corner ranges untouched")
 	print("GPU WIND: maximum vertex error %.8f" % maximum_error)
+	effect._slots.clear()
+	effect._clear_scene()
 	for rid: RID in [set, pipeline, shader]: rd.free_rid(rid)
 	for rid in buffers: rd.free_rid(rid)
 	rd.free()

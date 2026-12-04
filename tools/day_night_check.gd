@@ -100,7 +100,9 @@ func _lighting() -> void:
 	check(shadow_length.call(morning.direction) > shadow_length.call(midday.direction) * 2.0, "low morning sun throws longer character shadows than noon")
 	check(not midday.moon and midnight.moon and midnight.strength < midday.strength and midnight.strength > 0.0, "night uses a weaker moon on its own sky arc")
 	check((midnight.direction as Vector3).y < noon.y and (midnight.direction as Vector3).angle_to(noon) > 0.4, "moonlight has a lower elevation and distinct bearing instead of copying noon shadows")
-	check(ELDayNight.NIGHT_AMBIENT < ELDayNight.MOON_ENERGY * 0.25, "night reduces ambient fill more than directional light so local sources and shadows retain contrast")
+	# Installed-map captures need more fill to read ordinary small heroes.
+	# Keep it below the moon while allowing that independently tuned floor.
+	check(ELDayNight.NIGHT_AMBIENT < ELDayNight.MOON_ENERGY, "night reduces ambient fill more than directional light so local sources and shadows retain contrast")
 	var overhead_moon := ELDayNight.celestial_light(0.0, Vector3.UP)
 	check((overhead_moon.direction as Vector3).is_finite() and (overhead_moon.direction as Vector3).is_normalized() and overhead_moon.direction.y < 0.9, "an overhead authored sun still gives a finite lower lunar path")
 	for edge: float in [0.25, 0.75]:

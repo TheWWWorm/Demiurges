@@ -5,6 +5,7 @@ Examples:
   python tools/arena_phase_report.py --input build/night-gradient/sky-style1 \
       --compare build/night-gradient/sky-style2 --out build/night-gradient/review
   python tools/arena_phase_report.py FOLDER --only el2-red-001 --strict
+  python tools/arena_phase_report.py FOLDER --modes raster --phases day,evening,night --battle-only --strict
 
 Pillow is the only dependency. Missing telemetry is reported as unreported,
 never counted as a pass. Thumbnail resampling and crops are layout operations;
@@ -127,6 +128,7 @@ class CaptureSet:
         self.path_warnings = []
         self.selected = set(args.only.split(",")) if args.only else None
         self.expected_phases = tuple(args.phases.split(","))
+        self.expected_modes = tuple(args.modes.split(","))
         self.expected_bearings = () if args.battle_only else BEARINGS
         configuration = self.manifest.get("capture_configuration", {})
         self.expected_fire_count = int(configuration.get("night_fire_count", args.expected_fire_count))
@@ -281,7 +283,7 @@ class CaptureSet:
                         check(f"{kind}_matches_raster_pt", f"{identifier}/{phase}", same_signature(sa, sb) if sa is not None and sb is not None else None)
 
     def summary(self):
-        expected = [(identifier, mode, "battle", phase) for identifier in self.expected_ids for mode in MODES for phase in self.expected_phases]
+        expected = [(identifier, mode, "battle", phase) for identifier in self.expected_ids for mode in self.expected_modes for phase in self.expected_phases]
         expected += [(identifier, "sky", bearing, phase) for identifier in self.expected_ids for bearing in self.expected_bearings for phase in self.expected_phases]
         missing = [list(key) for key in expected if key not in self.shots or not self.images[key]["readable"]]
         checks = self.checks.summary()
@@ -293,7 +295,8 @@ class CaptureSet:
                 "report_scope_expected_arenas": len(self.expected_ids), "captured_arenas": len(self.cases),
                 "outdoor_arenas": sum(bool(case.get("outdoor")) for case in self.cases.values()),
                 "control_arenas": sum(case.get("outdoor") is False for case in self.cases.values()),
-                "expected_phases": self.expected_phases, "expected_sky_bearings": self.expected_bearings,
+                "expected_phases": self.expected_phases, "expected_modes": self.expected_modes,
+                "expected_sky_bearings": self.expected_bearings,
                 "capture_records": len(self.shots), "readable_images": sum(image["readable"] for image in self.images.values()),
                 "expected_capture_slots": len(expected), "missing_capture_slots": missing,
                 "missing_arenas": sorted(set(self.expected_ids)-self.cases.keys()),
@@ -331,7 +334,7 @@ def save_battles(captures, output, width=320):
     files = []
     height = round(width*800/1280)
     phases = captures.expected_phases
-    case_height = 54 + 2*(height+27)
+    case_height = 54 + len(captures.expected_modes)*(height+27)
     cases = sorted(captures.cases)
     for page in range(math.ceil(len(cases)/3)):
         group = cases[page*3:page*3+3]
@@ -343,7 +346,7 @@ def save_battles(captures, output, width=320):
             draw.text((9,start+5), f"{identifier}  |  {captures.label}  |  {'OUTDOOR' if case.get('outdoor') else 'CONTROL'}", font=font(18), fill="white")
             for col, phase in enumerate(phases):
                 draw.text((col*width+9,start+29), phase.upper(), font=font(16), fill=MUTED)
-            for mode_index, mode in enumerate(MODES):
+            for mode_index, mode in enumerate(captures.expected_modes):
                 y = start+54+mode_index*(height+27)
                 for col, phase in enumerate(phases):
                     put_image(sheet, captures.path(identifier, mode, "battle", phase), (col*width,y,width,height))
@@ -401,7 +404,7 @@ def save_comparisons(a,b,output,width=360):
     files=[]
     height=round(width*800/1280)
     for identifier in sorted(a.cases.keys() | b.cases.keys()):
-        for mode in MODES:
+        for mode in dict.fromkeys((*a.expected_modes, *b.expected_modes)):
             sheet=Image.new("RGB",(len(a.expected_phases)*width,64+2*(height+30)),BACKGROUND)
             draw=ImageDraw.Draw(sheet)
             draw.text((9,6),f"{identifier}  |  {mode.upper()}  |  unchanged capture exposure",font=font(20),fill="white")
@@ -414,7 +417,7 @@ def save_comparisons(a,b,output,width=360):
             path=output/f"{identifier}-{mode}-styles.png"
             sheet.save(path)
             files.append(str(path))
-        for phase in a.expected_phases:
+        for phase in a.expected_phases if a.expected_bearings or b.expected_bearings else ():
             sheet=Image.new("RGB",(4*width,64+2*(height+30)),BACKGROUND)
             draw=ImageDraw.Draw(sheet)
             draw.text((9,6),f"{identifier}  |  {phase.upper()}  |  sky style comparison",font=font(20),fill="white")
@@ -434,7 +437,7 @@ def save_gallery(captures, output):
     rows = []
     for identifier, case in sorted(captures.cases.items()):
         frames = {}
-        for mode, bearing in [(mode, "battle") for mode in MODES] + [("sky", bearing) for bearing in BEARINGS]:
+        for mode, bearing in [(mode, "battle") for mode in captures.expected_modes] + [("sky", bearing) for bearing in captures.expected_bearings]:
             key = mode if bearing == "battle" else "sky-" + bearing
             frames[key] = {}
             for phase in captures.expected_phases:
@@ -442,16 +445,19 @@ def save_gallery(captures, output):
                 if path:
                     frames[key][phase] = Path(os.path.relpath(path, output)).as_posix()
         rows.append({"id": identifier, "outdoor": case.get("outdoor"), "frames": frames})
-    payload = json.dumps({"arenas": rows, "phases": captures.expected_phases}).replace("</", "<\\/")
+    views = {mode: ("Path traced battle" if mode == "pt" else "Raster battle") for mode in captures.expected_modes}
+    views.update({"sky-" + bearing: "Sky " + bearing + " degrees" for bearing in captures.expected_bearings})
+    payload = json.dumps({"arenas": rows, "phases": captures.expected_phases, "views": views}).replace("</", "<\\/")
     page = """<!doctype html><meta charset="utf-8"><title>Arena time-of-day review</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0;background:#13161c;color:#eee;font:16px system-ui}header{padding:22px;position:sticky;top:0;background:#13161cf5;z-index:1;border-bottom:1px solid #444}h1{font-size:23px;margin:0 0 8px}p{color:#bdc4d2;margin:7px 0}select{font:inherit;margin:8px 18px 0 0;padding:7px;background:#232934;color:white;border:1px solid #626c7d;border-radius:4px}main{padding:16px}article{margin:0 0 28px}h2{font-size:18px;margin:9px 0}.row{display:grid;grid-template-columns:repeat(var(--phase-count,4),minmax(0,1fr));gap:8px}figure{margin:0}img{width:100%;display:block}figcaption{padding:6px;color:#cdd4e0;text-transform:capitalize}a{color:inherit}@media(max-width:850px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
-<header><h1>Arena time-of-day review</h1><p>Actual game captures from day through golden hour, evening, mid evening and night. Heroes have no weapon lights. Click a frame to inspect its original size.</p>
+<header><h1>Arena time-of-day review</h1><p>Actual game captures across the selected times of day. Heroes have no weapon lights. Click a frame to inspect its original size.</p>
 <label>Arena <select id="arena"><option value="all">All arenas</option></select></label>
-<label>View <select id="mode"><option value="pt">Path traced battle</option><option value="raster">Raster battle</option><option value="sky-0">Sky 0 degrees</option><option value="sky-90">Sky 90 degrees</option><option value="sky-180">Sky 180 degrees</option><option value="sky-270">Sky 270 degrees</option></select></label>
+<label>View <select id="mode"></select></label>
 <p>Outdoor scenes use the cycle, with fires fading in from the start of evening. Dungeon, White Lord and Ether retain authored lighting. Image exposure and colours are unchanged.</p></header><main id="gallery"></main>
 <script>const data=PAYLOAD;const arena=document.querySelector('#arena'),mode=document.querySelector('#mode'),gallery=document.querySelector('#gallery');
 for(const row of data.arenas){const option=document.createElement('option');option.value=row.id;option.textContent=row.id;arena.append(option)}
+for(const [value,label] of Object.entries(data.views)){const option=document.createElement('option');option.value=value;option.textContent=label;mode.append(option)}if(data.views.pt)mode.value='pt';
 function render(){gallery.replaceChildren();for(const row of data.arenas){if(arena.value!=='all'&&arena.value!==row.id)continue;const article=document.createElement('article'),title=document.createElement('h2'),grid=document.createElement('div');title.textContent=row.id+(row.outdoor?' — outdoor':' — authored lighting control');grid.className='row';grid.style.setProperty('--phase-count',data.phases.length);article.append(title,grid);for(const phase of data.phases){const figure=document.createElement('figure'),caption=document.createElement('figcaption');caption.textContent=phase;const path=(row.frames[mode.value]||{})[phase];if(path){const link=document.createElement('a'),image=document.createElement('img');link.href=path;link.target='_blank';image.src=path;image.loading='lazy';image.alt=row.id+' '+mode.value+' '+phase;link.append(image);figure.append(link)}else{figure.append('Capture unavailable')}figure.append(caption);grid.append(figure)}gallery.append(article)}}arena.onchange=render;mode.onchange=render;render();</script>
 """.replace("PAYLOAD", payload)
     path = output / "index.html"
@@ -469,6 +475,7 @@ def main(argv=None):
     parser.add_argument("--compare-label",default="style2")
     parser.add_argument("--only",default="",help="Explicit comma-separated arena IDs; default audits the complete manifest catalog")
     parser.add_argument("--phases",default=",".join(PHASES))
+    parser.add_argument("--modes",default=",".join(MODES),help="Comma-separated battle modes: raster, pt, or both")
     parser.add_argument("--battle-only",action="store_true",help="Explicitly exclude sky-bearing slots from expected coverage")
     parser.add_argument("--expected-fire-count",type=int,default=2)
     parser.add_argument("--thumb-width",type=int,default=320)
@@ -479,6 +486,9 @@ def main(argv=None):
     source=args.input_folder or args.folder
     if source is None:
         parser.error("a capture folder is required")
+    selected_modes=args.modes.split(",")
+    if any(mode not in MODES for mode in selected_modes) or len(set(selected_modes))!=len(selected_modes):
+        parser.error("modes must contain raster, pt, or both without duplicates")
     if args.thumb_width<120 or args.expected_fire_count<0:
         parser.error("thumb-width must be >=120 and fire count >=0")
     output=(args.out or source/"phase-report").resolve()

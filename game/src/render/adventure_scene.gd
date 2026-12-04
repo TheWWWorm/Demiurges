@@ -302,8 +302,9 @@ func _art_key(definition: Dictionary) -> String:
 
 func _build_model(model: ELModel, definition: Dictionary) -> bool:
 	if definition.get("first_ship", false):
-		if _ship_profile != null: return model.build(_ship_profile, definition.model, definition.texture, definition.secondary)
-		return ELFirstNavalVisuals.build_boat(model, map.profile, int(definition.get("ship_owner", 1)), str(definition.get("ship_color", "")))
+		var built := model.build(_ship_profile, definition.model, definition.texture, definition.secondary) if _ship_profile != null else ELFirstNavalVisuals.build_boat(model, map.profile, int(definition.get("ship_owner", 1)), str(definition.get("ship_color", "")))
+		if built: baked_light.dress(model)
+		return built
 	var built := model.build(map.profile, definition.model, definition.texture, definition.secondary, definition.get("wave", ""))
 	if built and definition.get("unit", false) and ELAdventureObjectLights.SOURCE_REGISTRY.unit_source(map.profile.id, definition.model, definition.texture):
 		object_lights.dress(model, definition)
@@ -312,6 +313,10 @@ func _build_model(model: ELModel, definition: Dictionary) -> bool:
 		baked_light.dress(model)
 		if ELTreeWind.accepts(definition.get("row", {})): tree_wind.dress(model, true)
 		for part: MeshInstance3D in model.parts.values(): baked_light.remember(part.material_override)
+	elif built and definition.has("ship_owner"):
+		# Runtime boats and their wrecks use painted Magic sails and wood.
+		# They follow the map light while native clip particles stay separate.
+		baked_light.dress(model)
 	return built
 
 ## Resolves each object's art (the build loop's `definitions`, by index) and
@@ -1491,9 +1496,10 @@ func sync_sun_direction(strength := 1.0) -> void:
 func sync_time_of_day(gain: float) -> void:
 	_time_of_day_gain = clampf(gain, 0.0, 1.0)
 	baked_light.set_gain(_time_of_day_gain)
+	var traced := is_instance_valid(sun) and sun.has_meta("traced_shadow")
+	baked_light.set_traced(traced)
 	var material := _terrain_material()
 	if material != null:
-		var traced := is_instance_valid(sun) and sun.has_meta("traced_shadow")
 		material.set_shader_parameter("traced_lighting", traced)
 		material.set_shader_parameter("time_of_day_gain", 1.0 if traced else _time_of_day_gain)
 		# The reflected viewport is already lit even while PT consumes neutral
@@ -1512,7 +1518,7 @@ static func silhouette(edition: String, object: Dictionary, definition: Dictiona
 
 func _shade(node: GeometryInstance3D, casts: bool) -> void:
 	baked_light.remember(node.material_override)
-	var material := ELTreeWind.base(node.material_override) as BaseMaterial3D
+	var material := ELAdventureBakedLight.base(ELTreeWind.base(node.material_override)) as BaseMaterial3D
 	var wave := material != null and material.has_meta("water_surface")
 	if not wave: node.layers |= ELAdventureTerrain.REFLECTION_LAYER
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts and not wave else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

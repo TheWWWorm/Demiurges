@@ -18,10 +18,12 @@ func _run() -> void:
 	_fogged_painted_batch()
 	_lava_inputs()
 	_arena_receiver_inputs()
+	_map_context()
 	if ELPathTracing.available():
 		_compile_programs()
 		_lava_composite()
 		_arena_edge_gpu()
+		_map_night_gpu()
 	print("PATH TRACING NIGHT: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -48,6 +50,27 @@ func _arena_receiver_inputs() -> void:
 		"receiver fading uses an independent flag and preserves scenery sun shadows")
 	part.free()
 	tracer.free()
+
+func _map_context() -> void:
+	var tracer := ELPathTracing.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	var world := ELAdventureScene.new()
+	var arena := ELArena.new()
+	var environment := Environment.new()
+	environment.set_meta(ELDayNight.LIGHT_GAIN, ELDayNight.NIGHT_AMBIENT)
+	for sample: Array in [[world, null, false], [arena, arena, true], [arena, arena, false], [world, null, false]]:
+		arena.edge_parameters.w = 1.0 if sample[2] else 0.0
+		tracer._switch({"camera": null, "root": sample[0], "sun": null, "environment": environment, "effects": null, "arena": sample[1]})
+		tracer._snapshot(0.0)
+		var frame: Dictionary = tracer._effect._frame
+		check(frame.has("map_lighting") and bool(frame.map_lighting) == (sample[0] == world),
+			"actual scene handoff marks only adventure snapshots for map-night fill (%s)" % ("map" if sample[0] == world else ("outdoor arena" if sample[2] else "enclosed arena")))
+		check(frame.time_of_day == Vector4.ONE * ELDayNight.NIGHT_AMBIENT,
+			"map-night context selection preserves the frame's scene light gain")
+	tracer._effect = null
+	tracer.free()
+	arena.free()
+	world.free()
 
 func _arena_edge_gpu() -> void:
 	var rd := RenderingServer.create_local_rendering_device()
@@ -95,6 +118,94 @@ void main() {
 		check(correct, "GPU arena fade matches moved/reversed world coordinates" if enabled else "GPU map/indoor path bypasses arena fading exactly")
 	for rid: RID in [common, result_set, pipeline, shader, frame, output]: rd.free_rid(rid)
 	rd.free()
+
+## Execute the production lighting helpers, rather than a second copy of the
+## candidate formula. The tiny compute stage needs no geometry or ray scene.
+func _map_night_gpu() -> void:
+	var rd := RenderingServer.create_local_rendering_device()
+	check(rd != null, "a local GPU device is available for map-night fill checks")
+	if rd == null: return
+	var begin := ELPathTraceShaders.RAYGEN.find("const vec3 SKY_TINT")
+	var end := ELPathTraceShaders.RAYGEN.find("// The arena's vertex light", begin)
+	if begin < 0 or end <= begin:
+		check(false, "production sky and sunlight helpers are available to the GPU probe")
+		rd.free()
+		return
+	var source := RDShaderSource.new()
+	source.source_compute = ELPathTraceShaders.FRAME + ELPathTraceShaders.RAYGEN.substr(begin, end - begin) + '''
+layout(local_size_x=1) in;
+layout(set=1,binding=0,std430) buffer Results { vec4 shown; };
+void main() { shown = vec4(SKY_SHARE, sunlight(0.5, false)); }
+'''
+	var spirv := rd.shader_compile_spirv_from_source(source)
+	if not spirv.compile_error_compute.is_empty():
+		check(false, "production map-night lighting probe compiles: " + spirv.compile_error_compute)
+		rd.free()
+		return
+	var shader := rd.shader_create_from_spirv(spirv)
+	var pipeline := rd.compute_pipeline_create(shader)
+	var bytes := PackedByteArray()
+	bytes.resize(ELPathTracing.Effect.FRAME_BYTES)
+	# A tiny positive moon energy catches a negative remainder at sky strength2.
+	for item: Array in [[228,0.5],[240,0.000001],[244,0.000001],[248,0.000001],[252,1.0],[268,1000.0]]:
+		bytes.encode_float(item[0], item[1])
+	var frame := rd.storage_buffer_create(bytes.size(), bytes)
+	var output := rd.storage_buffer_create(16)
+	var common := rd.uniform_set_create([ELPathTracing.Effect._storage(0, frame)], shader, 0)
+	var result_set := rd.uniform_set_create([ELPathTracing.Effect._storage(0, output)], shader, 1)
+	var probe := {"rd": rd, "bytes": bytes, "frame": frame, "output": output, "pipeline": pipeline, "common": common, "result": result_set}
+	for sky: float in [0.0, 1.0, 2.0]:
+		var gains := [0.06, 0.09999, 0.1, 0.10001, 0.15, 0.23161533, 0.3, 0.4, 0.44999, 0.45, 0.45001, 0.6, 1.0]
+		var shares := PackedFloat32Array()
+		var bounded := true
+		var monotone := true
+		var previous := 1.0
+		for gain: float in gains:
+			var value := _night_sample(probe, 16, gain, sky, false).to_float32_array()
+			shares.append(value[0])
+			bounded = bounded and value[0] >= 0.0 and value[0] <= 1.0 and value[1] >= 0.0 and value[2] >= 0.0 and value[3] >= 0.0
+			monotone = monotone and value[0] <= previous + 0.000001
+			previous = value[0]
+		check(bounded and monotone, "GPU map-night share and moonlight stay bounded/nonnegative as daylight grows (sky %.1f)" % sky)
+		check(absf(shares[1] - shares[3]) < 0.0001 and absf(shares[8] - shares[10]) < 0.0001,
+			"GPU map-night fill is continuous at both twilight boundaries (sky %.1f)" % sky)
+		check(shares[0] == 0.0 if sky == 0.0 else shares[0] > 0.28 * sky,
+			"GPU map night retains extra sky fill while respecting the disabled-sky option (sky %.1f)" % sky)
+		var day := _night_sample(probe, 0, 1.0, sky, false)
+		check(_night_sample(probe, 16, 1.0, sky, false) == day,
+			"GPU map daylight is bit-identical to the original non-map path (sky %.1f)" % sky)
+		var arena_kept := true
+		for gain: float in [0.06, 0.275, 1.0]:
+			var indoor := _night_sample(probe, 0, gain, sky, false).to_float32_array()[0]
+			var outdoor := _night_sample(probe, 0, gain, sky, true).to_float32_array()[0]
+			# Fixed legacy contracts: indoor stays .28; outdoor .50/.39/.28.
+			var expected := 0.5 if gain < 0.1 else (0.28 if gain > 0.45 else 0.39)
+			arena_kept = arena_kept and absf(indoor - 0.28 * sky) < 0.000001 and absf(outdoor - expected * sky) < 0.000001
+		check(arena_kept, "GPU enclosed and outdoor arenas retain their existing sky response (sky %.1f)" % sky)
+		var cycle_kept := true
+		for phase: float in [0.0, 0.23, 0.25, 0.27, 0.5, 0.7, 0.74, 0.75, 0.765, 0.8, 0.99999]:
+			var value := _night_sample(probe, 16, ELDayNight.ambient_strength(phase), sky, false).to_float32_array()
+			for channel: float in value: cycle_kept = cycle_kept and is_finite(channel) and channel >= 0.0
+		check(cycle_kept, "GPU map fill remains finite/nonnegative through the real clock's phase curve (sky %.1f)" % sky)
+	for rid: RID in [common, result_set, pipeline, shader, frame, output]: rd.free_rid(rid)
+	rd.free()
+
+func _night_sample(probe: Dictionary, flags: int, gain: float, sky: float, outdoor: bool) -> PackedByteArray:
+	var rd: RenderingDevice = probe.rd
+	var bytes: PackedByteArray = probe.bytes
+	bytes.encode_u32(284, flags)
+	for item: Array in [[256,0.7 * gain],[260,0.7 * gain],[264,0.7 * gain],[304,sky],[332,gain],[380,1.0 if outdoor else 0.0]]:
+		bytes.encode_float(item[0], item[1])
+	rd.buffer_update(probe.frame, 0, bytes.size(), bytes)
+	var commands := rd.compute_list_begin()
+	rd.compute_list_bind_compute_pipeline(commands, probe.pipeline)
+	rd.compute_list_bind_uniform_set(commands, probe.common, 0)
+	rd.compute_list_bind_uniform_set(commands, probe.result, 1)
+	rd.compute_list_dispatch(commands, 1, 1, 1)
+	rd.compute_list_end()
+	rd.submit()
+	rd.sync()
+	return rd.buffer_get_data(probe.output)
 
 func _model(source: StandardMaterial3D) -> ELModel:
 	var model := ELModel.new()

@@ -200,6 +200,19 @@ The Godot export templates for 4.7 must be installed. See [the engine overview](
 
 For the Windows launcher, install Node.js 26 and run `./tools/build_launcher.ps1 -Test`. Use `tools/export_windows.py` and `tools/package_windows.ps1` to produce a complete distribution and signed update packages. Publish releases with `tools/publish_release.ps1`, which automatically includes and verifies the launcher update feed. See [Windows launcher building, packaging and publication](docs/windows_launcher.md).
 
+### Local threaded PT on Windows
+
+The optional [`tools/run_threaded_pt.ps1`](tools/run_threaded_pt.ps1) runs the live game with the verified local Godot 4.7.2 development engine and separate rendering, which improves PT throughput on the tested dense map. It checks the exact engine hash and the game's required submission/lifecycle interface. First inspect the launch without starting the game:
+
+```powershell
+./tools/run_threaded_pt.ps1 -ValidateOnly
+./tools/run_threaded_pt.ps1 -GpuIndex 1
+```
+
+The helper defaults to the verified executable under `build/engine-472-backport/clang-vm-experiment/supported-clang/bin/`; `-EnginePath` accepts another location of that same binary. Omit `-GpuIndex` for Godot's automatic choice; the number is Godot's Vulkan index, which can differ from `nvidia-smi`. Index 1 selected the RTX 3090 on the test machine.
+
+This development editor lacks NVIDIA DLSS and AMD FSR SDK features. Use the [SDK export path](docs/windows_launcher.md) for builds with those features. Enabling separate rendering in an export requires rebuilt SDK templates and validation of their SDK features and lifecycle.
+
 ## License
 
 The engine's code is licensed under the Apache License 2.0 (see [LICENSE.md](LICENSE.md)); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party components, including the movie decoder under the LGPL 2.1. Etherlords, Etherlords II and all of their content belong to their respective owners and are not part of this project. This project is not affiliated with Nival or the publishers of the games.

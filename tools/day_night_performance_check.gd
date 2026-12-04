@@ -30,6 +30,8 @@ var wall_soak := 0.0
 var only := PackedStringArray()
 var loaded_sources := {}
 var view_configuration := {}
+var startup := {}
+var scenario := {}
 var _wall_clock := false
 var _last_frame_usec := 0
 var centre := Vector3.ZERO
@@ -80,18 +82,22 @@ func _run() -> void:
 		printerr("Installed EL2 Blue campaign is required.")
 		await _finish(1)
 		return
-	await view._begin_campaign("el2", campaign.scenarios[0], 1)
+	scenario = campaign.scenarios[0].duplicate(true)
+	# The real chapter picker supplies this. It selects native Blue campaign
+	# progress/hero setup; the scenario file alone is an incomplete startup.
+	scenario.campaign = campaign.id
+	await view._begin_campaign("el2", scenario, 1)
 	adventure = view.campaign_view
 	if adventure == null:
 		printerr("Map did not open.")
 		await _finish(1)
 		return
-	for i in 240: await process_frame
-	for message in 12:
-		if adventure.director.dialogue.is_empty(): break
-		adventure.director.acknowledge()
-		for i in 45: await process_frame
-	for i in 120: await process_frame
+	startup = await _settle_startup()
+	if startup.status != "ready":
+		printerr("Snow benchmark startup did not reach gameplay: " + JSON.stringify(startup))
+		_save()
+		await _finish(1)
+		return
 	# Hold game decisions and hero movement; scenery, snow, fog, wind and PT
 	# retain their normal clocks. The same camera route repeats in every case.
 	view.set_process(false)
@@ -111,6 +117,9 @@ func _run() -> void:
 		"yaw": adventure.yaw, "pitch": adventure.pitch, "active_camera": root.get_camera_3d() == adventure.camera,
 		"own_environment": adventure.camera.environment == adventure.world.environment, "main_hero": adventure.state.main_hero,
 		"hero_cell": [hero.get("x", -1), hero.get("y", -1)], "dialogue_count": adventure.director.dialogue.size()}
+	view_configuration.hero_name = hero.get("name", "")
+	view_configuration.hero_figure = hero.get("figure", "")
+	view_configuration.script_name = adventure.state.script_name
 	if snow_workload:
 		# Original authored PFX on a controlled 6x4 grid, not a claim about
 		# this campaign's natural weather. Twelve seconds reaches steady state.
@@ -136,7 +145,8 @@ func _run() -> void:
 	for path: String in ["res://src/render/adventure_light_sources.gd", "res://src/render/path_trace_shaders.gd"]:
 		var script := load(path) as GDScript
 		loaded_sources[path] = script.source_code.sha256_text()
-	print("PERF_START " + JSON.stringify({"pid": OS.get_process_id(), "unix": Time.get_unix_time_from_system(), "map": adventure.state.map.id, "pt": traced, "unculled_weather": unculled_weather, "snow_workload": snow_workload, "samples": samples, "rounds": rounds, "loaded_sources": loaded_sources, "view_configuration": view_configuration}))
+	loaded_sources["res://src/render/adventure_terrain.gdshader"] = (load("res://src/render/adventure_terrain.gdshader") as Shader).code.sha256_text()
+	print("PERF_START " + JSON.stringify({"pid": OS.get_process_id(), "unix": Time.get_unix_time_from_system(), "map": adventure.state.map.id, "pt": traced, "unculled_weather": unculled_weather, "snow_workload": snow_workload, "samples": samples, "rounds": rounds, "loaded_sources": loaded_sources, "view_configuration": view_configuration, "startup": startup, "scenario": scenario}))
 	for round_index in rounds:
 		for sample: Dictionary in CASES:
 			if only.is_empty() or sample.name in only: await _measure(sample, round_index)
@@ -146,6 +156,58 @@ func _run() -> void:
 	if wall_soak > 0.0: await _wall_soak()
 	_save()
 	await _finish(0)
+
+## Same startup contract as world_map_lighting_capture: acknowledge authored
+## non-question intro lines only, then require initialized, movable gameplay
+## and a steady camera. Fixed frame delays can freeze a faster build mid-intro.
+func _settle_startup() -> Dictionary:
+	var started := Time.get_ticks_msec()
+	var steady_since := started
+	var previous := adventure.camera.global_transform
+	var result := {"status": "timeout", "frames": 0, "acknowledged_intro_lines": [], "elapsed_ms": 0}
+	adventure.paused = false
+	adventure.set_process(true)
+	while true:
+		view.ai_clock = -1000.0
+		await process_frame
+		result.frames += 1
+		var director := adventure.director
+		if not director.error.is_empty() or not adventure.error.is_empty():
+			result.status = "error"
+			result.error = director.error + " " + adventure.error
+			break
+		if director.encounter != null or not adventure.state.outcome.is_empty():
+			result.status = "encounter_or_outcome"
+			break
+		if not director.dialogue.is_empty():
+			if director.dialogue.get("question", false):
+				result.status = "question"
+				break
+			if result.acknowledged_intro_lines.size() >= 16:
+				result.status = "intro_limit"
+				break
+			result.acknowledged_intro_lines.append(director.dialogue.duplicate(true))
+			director.acknowledge()
+		var now := Time.get_ticks_msec()
+		if not adventure.camera.global_transform.is_equal_approx(previous): steady_since = now
+		previous = adventure.camera.global_transform
+		var initialized := int(adventure.state.ambience.get("tick", 0)) >= 2
+		var ready := initialized and director.can_move() and director.movement.is_empty() and not director.actions_running() and adventure.state.commands.is_empty() and not adventure.state.camera_locked and adventure._mission_fade == null
+		if ready and now - steady_since >= 250 and now - started >= 300:
+			result.status = "ready"
+			break
+		if now - started >= 30000: break
+	result.elapsed_ms = Time.get_ticks_msec() - started
+	result.ambience_tick = adventure.state.ambience.get("tick", 0)
+	result.current_player = adventure.state.current_player
+	result.pending_commands = adventure.state.commands.size()
+	result.camera_locked = adventure.state.camera_locked
+	result.visible_player_heroes = []
+	for item: Dictionary in adventure.state.objects.values():
+		if item.get("type", "") == "hero" and item.get("alive", true) and item.get("visible", true) and item.get("owner", -1) == adventure.state.current_player:
+			result.visible_player_heroes.append({"uid": item.uid, "name": item.name, "tile": [item.x, item.y], "figure": item.get("figure", "")})
+	print("PERF_STARTUP " + JSON.stringify(result))
+	return result
 
 func _frame(sample: Dictionary, frame: int) -> Dictionary:
 	await process_frame
@@ -258,6 +320,11 @@ func _counts() -> Dictionary:
 		model_caches[model.template] = {"meshes": model._mesh_cache.size(), "clips": model.clips.keys()}
 	var counts := {"static_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC)), "video_bytes": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)), "objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)), "resources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)), "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), "orphan_nodes": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), "baked_materials": adventure.world.baked_light._shown.size(), "fog_materials": adventure.world._look_materials.size(), "effects": fx.effects.size(), "visible_effects": visible, "optional_effects": optional, "frame_cache_bytes": fx._frame_bytes, "frame_cache_entries": fx._frame_cache.size(), "source_cached_frames": source_frames, "source_cached_bytes": source_bytes, "pt_slots": pt._slots.size(), "pt_held_models": pt._held_models.size(), "pt_meshes": pt._mesh_data.size(), "pt_static_cache": pt._static_cache.size(), "pt_wind_ids": pt._wind_ids.size(), "pt_wind_placements": pt._wind_placements.size(), "pt_layers": pt._layers.size(), "pt_averages": pt._averages.size(), "pt_static_entries": pt._static_entries.size(), "pt_static_objects": pt._static_objects.size(), "pt_wind_nodes": pt._wind_nodes.size(), "pt_models": pt._models.size(), "model_caches": model_caches, "pt_limits": pt.limits_report.duplicate(true)}
 	var lamps := adventure.world.object_lights
+	var receiver := adventure.world.baked_light
+	counts.receiver_material_updates = receiver.light_updates
+	counts.receiver_cached_lights = receiver._lights.size() / 2
+	counts.receiver_traced = receiver._traced
+	counts.receiver_uniform_lights = 0 if receiver._traced else receiver._lights.size() / 2
 	counts.object_lamps = lamps.lamps.size()
 	counts.object_source_materials = lamps._materials.size()
 	counts.object_source_objects = lamps.objects.size()
@@ -271,7 +338,7 @@ func _save() -> void:
 	if output.is_empty(): return
 	DirAccess.make_dir_recursive_absolute(output.get_base_dir())
 	var file := FileAccess.open(output, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"map": adventure.state.map.id, "path_tracing": traced, "unculled_weather": unculled_weather, "snow_workload": snow_workload, "resolution": [root.size.x, root.size.y], "samples": samples, "rounds": rounds, "soak_frames": soak, "wall_soak_seconds": wall_soak, "soak_cycle_seconds": 180 if wall_soak > 0.0 else 0, "loaded_sources": loaded_sources, "view_configuration": view_configuration, "records": records, "soak_records": soak_records}, "\t"))
+	file.store_string(JSON.stringify({"map": adventure.state.map.id, "path_tracing": traced, "unculled_weather": unculled_weather, "snow_workload": snow_workload, "resolution": [root.size.x, root.size.y], "samples": samples, "rounds": rounds, "soak_frames": soak, "wall_soak_seconds": wall_soak, "soak_cycle_seconds": 180 if wall_soak > 0.0 else 0, "loaded_sources": loaded_sources, "view_configuration": view_configuration, "startup": startup, "scenario": scenario, "records": records, "soak_records": soak_records}, "\t"))
 
 func _callback(_value: float) -> void: _callback_count += 1
 

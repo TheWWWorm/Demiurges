@@ -9,7 +9,9 @@ const AUTHORED_FULLBRIGHT := &"authored_fullbright"
 ## Drawn at full brightness they stood flat and could not shine; the remake
 ## shades their Magic parts like the colourless creatures' and dresses them
 ## in metal (shaded, their shapes stay smooth).
-const SHADED_MAGIC_HEROES := ["he701", "he702", "he703", "he704", "he705", "he706"]
+# The first two mounted Red Lord tiers carry the same ordinary rider
+# materials; their mount is already shaded and their weapon glow is a PFX.
+const SHADED_MAGIC_HEROES := ["he701", "he702", "he703", "he704", "he705", "he706", "he708", "he709"]
 const MorphNormals := preload("res://src/render/morph_normals.gd")
 ## The compiled readers (native/el_assets.c), where the platform has them.
 static var native := ClassDB.class_exists(&"ELNativeAssets")

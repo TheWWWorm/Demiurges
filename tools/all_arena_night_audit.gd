@@ -4,6 +4,14 @@ extends SceneTree
 ## --manifest-only, --only=el2-red-001, --out=<absolute folder>.
 ## --heroes=<fixture JSON> --pair=<id> verifies native nonemitting heroes;
 ## --battle-only skips the four sky-only bearings for focused comparisons.
+## --raster-only skips PT; --phases=day,evening,night selects settled times.
+const ALL_TIME_STAGES := [
+	{"name": "day", "phase": 0.5, "preview": 1},
+	{"name": "golden", "phase": 0.70, "preview": 0},
+	{"name": "evening", "phase": 0.75, "preview": 2},
+	{"name": "mid-evening", "phase": 0.78, "preview": 0},
+	{"name": "night", "phase": 0.0, "preview": 3},
+]
 var view: Node
 var folder := ProjectSettings.globalize_path("res://../build/night-lighting-full-arena")
 var only := PackedStringArray()
@@ -15,11 +23,9 @@ var hero_fixture := ""
 var hero_pairs: Dictionary = {}
 var pair_id := ""
 var battle_only := false
+var battle_modes: Array[String] = ["raster", "pt"]
 var sky_style := -1
-var time_stages := [
-	{"name": "day", "phase": 0.5, "preview": 1},
-	{"name": "night", "phase": 0.0, "preview": 3},
-]
+var time_stages := [ALL_TIME_STAGES[0], ALL_TIME_STAGES[4]]
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -63,7 +69,7 @@ func _catalog(profiles: Dictionary) -> void:
 			"moon_elevation_scale": ELDayNight.MOON_ELEVATION_SCALE,
 			"day_preview_phase": ELDayNight.PREVIEW_PHASES[1], "night_preview_phase": ELDayNight.PREVIEW_PHASES[3],
 			"sky_gain_curve": "scene_gain * pow(clamp(max(scene_gain), 0, 1), %s)" % ELArena.SKY_EXPOSURE_POWER},
-		"capture_configuration": {"renderer": "Forward+ Vulkan", "battle_modes": ["raster", "pt"],
+		"capture_configuration": {"renderer": "Forward+ Vulkan", "battle_modes": battle_modes,
 			"night_fire_count": ELArenaNightLights.COUNT,
 			"sky_style_override": sky_style,
 			"time_stages": time_stages,
@@ -76,10 +82,13 @@ func _catalog(profiles: Dictionary) -> void:
 		"sky_mask_manifest_sha256": FileAccess.get_sha256("res://assets/sky_masks/mask_manifest.json"),
 		"fire_source_sha256": FileAccess.get_sha256("res://src/render/arena_night_lights.gd"),
 		"fire_shader_sha256": FileAccess.get_sha256("res://src/render/arena_night_fire.gdshader"),
-		"day_night_source_sha256": FileAccess.get_sha256("res://src/render/day_night.gd")})
+		"day_night_source_sha256": FileAccess.get_sha256("res://src/render/day_night.gd"),
+		"audit_source_sha256": FileAccess.get_sha256("res://../tools/all_arena_night_audit.gd")})
 	print("MANIFEST: ", JSON.stringify(totals), " total=", catalog.size())
 
 func _run() -> void:
+	var phase_selection := ""
+	var phases_given := false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--manifest-only": manifest_only = true
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=").split(",", false)
@@ -87,13 +96,23 @@ func _run() -> void:
 		if arg.begins_with("--heroes="): hero_fixture = arg.trim_prefix("--heroes=")
 		if arg.begins_with("--pair="): pair_id = arg.trim_prefix("--pair=")
 		if arg == "--battle-only": battle_only = true
+		if arg == "--raster-only": battle_modes = ["raster"]
 		if arg.begins_with("--sky-style="): sky_style = int(arg.trim_prefix("--sky-style="))
-		if arg == "--time-stages":
-			time_stages = [{"name": "day", "phase": 0.5, "preview": 1},
-				{"name": "golden", "phase": 0.70, "preview": 0},
-				{"name": "evening", "phase": 0.75, "preview": 2},
-				{"name": "mid-evening", "phase": 0.78, "preview": 0},
-				{"name": "night", "phase": 0.0, "preview": 3}]
+		if arg == "--time-stages": time_stages = ALL_TIME_STAGES.duplicate(true)
+		if arg.begins_with("--phases="):
+			phases_given = true
+			phase_selection = arg.trim_prefix("--phases=")
+	if phases_given:
+		time_stages = []
+		var selected := []
+		for phase_name: String in phase_selection.split(",", true):
+			var matches := ALL_TIME_STAGES.filter(func(stage: Dictionary) -> bool: return stage.name == phase_name)
+			if matches.size() != 1 or phase_name in selected:
+				printerr("Unknown, empty or duplicate phase: ", phase_name)
+				quit(1)
+				return
+			selected.append(phase_name)
+			time_stages.append(matches[0])
 	DirAccess.make_dir_recursive_absolute(folder)
 	if not hero_fixture.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(hero_fixture))
@@ -112,7 +131,11 @@ func _run() -> void:
 		_catalog(profiles)
 		quit(0 if failures.is_empty() else 1)
 		return
-	if not ELPathTracing.available():
+	if DisplayServer.get_name() == "headless":
+		printerr("Image capture needs a rendering display; use --manifest-only for a headless catalog.")
+		quit(1)
+		return
+	if "pt" in battle_modes and not ELPathTracing.available():
 		printerr("Full audit needs Forward+ Vulkan and hardware path tracing.")
 		quit(1)
 		return
@@ -134,6 +157,7 @@ func _run() -> void:
 	view.settings.values.shadows = true
 	view.settings.values.soft_shadows = true
 	view.settings.values.enhanced_water = true
+	view.settings.values.path_tracing = false
 	for sample: Dictionary in catalog:
 		if not only.is_empty() and sample.id not in only: continue
 		print("BEGIN ARENA: ", sample.id)
@@ -177,7 +201,7 @@ func _run() -> void:
 		record.materials = _materials()
 		var camera: Camera3D = view.camera
 		var pose := camera.global_transform
-		for mode: String in ["raster", "pt"]:
+		for mode: String in battle_modes:
 			view.settings.values.path_tracing = mode == "pt"
 			view.path_tracing.set_enabled(mode == "pt")
 			if mode == "pt":
@@ -254,7 +278,9 @@ func _hero_state() -> Dictionary:
 		rows.append({"side": side, "hero": view.duel.heroes[side].template, "model": model.template,
 			"clip": model.clip, "frame": model.frame, "emissive_parts": emissive, "native_glow_patches": patches,
 			"screen_rect": [low.x, low.y, high.x - low.x, high.y - low.y] if low.is_finite() and high.is_finite() else null})
-	return {"no_hero_light": no_light, "figures": rows}
+	var viewport_size: Vector2 = view.camera.get_viewport().get_visible_rect().size
+	return {"no_hero_light": no_light, "figures": rows,
+		"viewport_size": [viewport_size.x, viewport_size.y]}
 
 func _night_lights_state() -> Dictionary:
 	var helper: ELArenaNightLights = view.arena.night_lights
@@ -373,6 +399,7 @@ func _capture(record: Dictionary, mode: String, bearing: String, preview: int, t
 	shown.camera_position = [view.camera.position.x, view.camera.position.y, view.camera.position.z]
 	shown.camera_rotation = [view.camera.rotation.x, view.camera.rotation.y, view.camera.rotation.z]
 	shown.camera_fov = view.camera.fov
+	shown.image_size = [image.get_width(), image.get_height()]
 	shown.heroes = _hero_state()
 	shown.fire_lights = _night_lights_state()
 	var expected_fires := ELArenaNightLights.COUNT if shown.fire_lights.expected_strength > 0.0001 else 0

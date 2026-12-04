@@ -115,8 +115,18 @@ func _keys() -> void:
 	model.apply_frame(41.75)
 	_reference_apply(reference, 41.75)
 	check((model.parts.part_0 as Node3D).transform.is_equal_approx((reference.parts.part_0 as Node3D).transform), "compressed constant channels preserve their complete transform")
+	var sampled := model.sample_count
+	for at in [42.0, 42.25, 59.0]: model.apply_frame(at, true)
+	check(model.sample_count == sampled and (model.parts.part_0 as Node3D).transform.is_equal_approx((reference.parts.part_0 as Node3D).transform), "constant moving-only samples preserve geometry and its held-pose revision")
+	model.apply_frame(43.0)
+	check(model.sample_count == sampled + 1, "an explicit constant pose still invalidates held geometry")
 	model.free()
 	reference.free()
+	model = _model(track, 2)
+	sampled = model.sample_count
+	model.apply_frame(1.25, true)
+	check(model.sample_count == sampled + 1 and model.parts.part_0.transform == model.parts.part_1.transform, "a moving multi-part sample advances the pose revision once and poses every part")
+	model.free()
 	var empty := ELFigure.track(_track_bytes(0, 0, 0))
 	model = _model(empty)
 	var part: MeshInstance3D = model.parts.part_0

@@ -14,8 +14,11 @@ const LENGTH_MINUTES := [3, 7, 10, 15]
 const DEFAULT_LENGTH := 2
 const CYCLE_SECONDS := 600.0 # The default length, used without settings.
 const PREVIEW_PHASES := [0.5, 0.5, 0.75, 0.0, 0.25]
-const MOON_ENERGY := 0.055
-const NIGHT_AMBIENT := 0.012
+## Ordinary map heroes must remain readable without a glowing weapon.
+## The painted landscape and shaded figures share this modest night floor;
+## local sources keep their own energy and the moon keeps directional shade.
+const MOON_ENERGY := 0.08
+const NIGHT_AMBIENT := 0.06
 ## Battles need enough reflected moonlight to read an ordinary, unlit hero.
 ## Their close camera and shaded figures use a separate night calibration
 ## from the adventure map's painted terrain and small actor presentation.

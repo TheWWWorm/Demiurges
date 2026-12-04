@@ -382,7 +382,7 @@ func _forced_failures() -> void:
 		check(switched[0] == (step == "resize"), "%s fails: the lighting switched over only %s" % [step, "after a ready set-up" if step == "resize" else "never"])
 		await _settle(view, 0.5)
 		effect._mutex.lock()
-		var queued: int = effect._ops.size() + effect._instances.size() + effect._frame.size()
+		var queued: int = effect._pending_ops.size() + effect._ops.size() + effect._instances.size() + effect._frame.size()
 		effect._mutex.unlock()
 		check(queued == 0, "%s fails: nothing more is queued for the render thread (%d left)" % [step, queued])
 		check(effect._images.is_empty() and not effect._albedo.is_valid() and not effect._source.is_valid() and not effect._trace_pipeline.is_valid(), "%s fails: the GPU resources made are freed" % step)

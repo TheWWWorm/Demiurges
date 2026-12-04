@@ -319,17 +319,18 @@ static func merged(sources: Array, spell_merge := MERGE) -> Array:
 		if weight <= 0.0 or maxf(colour.x, maxf(colour.y, colour.z)) <= 0.001: continue
 		var joined := false
 		var reach := MERGE if _steady(source) else spell_merge
-		for i in result.size():
-			var lamp: Array = result[i]
-			if lamp[0].distance_squared_to(source[0]) > reach * reach: continue
-			# A figure's lights stand where they are (its weapon, its wings).
-			if _attached(lamp) or _attached(source) or _steady(lamp) != _steady(source): continue
-			lamp[0] = (lamp[0] * weights[i] + source[0] * weight) / (weights[i] + weight)
-			lamp[1] = maxf(lamp[1], source[1])
-			lamp[2] += colour
-			weights[i] += weight
-			joined = true
-			break
+		# A figure's lights never merge, so no existing result can accept one.
+		if not _attached(source):
+			for i in result.size():
+				var lamp: Array = result[i]
+				if lamp[0].distance_squared_to(source[0]) > reach * reach: continue
+				if _attached(lamp) or _steady(lamp) != _steady(source): continue
+				lamp[0] = (lamp[0] * weights[i] + source[0] * weight) / (weights[i] + weight)
+				lamp[1] = maxf(lamp[1], source[1])
+				lamp[2] += colour
+				weights[i] += weight
+				joined = true
+				break
 		if not joined:
 			var lamp := [source[0], source[1], colour]
 			lamp.append_array(source.slice(3))

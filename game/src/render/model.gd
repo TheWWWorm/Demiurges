@@ -142,6 +142,9 @@ func build(data: ELProfile, model: String, texture_name: String, secondary_textu
 	if wave != null:
 		wave_material = ELFigure.material(wave, true)
 		wave_material.set_meta("water_surface", true)
+		# Painted foam is reflective water, so the map's day/night wrapper
+		# must dim it along with the shore instead of leaving a glowing rim.
+		wave_material.set_meta(ELFigure.AUTHORED_FULLBRIGHT, true)
 	# A map object's animated texture (AnimTexture, AnimatedTexture) dresses its
 	# parts outside slot 2, which wear the row's Texture: the second game's
 	# posts stand on the race pedestal sheet (S_VPedestal, C_KPedestal) and the
@@ -704,11 +707,19 @@ func _on_screen_changed(shown: bool) -> void:
 ## other callers pose everything, as they may have moved parts themselves.
 func apply_frame(at: float, moving_only := false) -> void:
 	_pose_stale = false
-	sample_count += 1
+	# A constant idle still advances its clock and cues, but writes no pose.
+	# Keep the tracer's held geometry valid through those no-op samples.
+	# Explicit poses still invalidate it, even for an empty clip, since a
+	# caller may have changed the parts before asking for a full refresh.
+	var sampled := not moving_only
+	if sampled: sample_count += 1
 	var tracks: Dictionary = clips.get(clip, {})
 	for name: String in tracks:
 		var track: Dictionary = tracks[name]
 		if moving_only and track.get("still", false): continue
+		if not sampled:
+			sample_count += 1
+			sampled = true
 		var node: MeshInstance3D = parts[name]
 		var rotations: Array[Quaternion] = track.rotation_keys
 		var rc := rotations.size()

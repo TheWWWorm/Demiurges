@@ -33,6 +33,8 @@ def main():
     parser.add_argument("--godot", required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("--script", default="../tools/day_night_performance_check.gd")
+    parser.add_argument("--project-root", type=Path, default=ROOT)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "build/night-cycle-performance")
     parser.add_argument("--profiles", type=Path, default=ROOT / "build/night-lighting-review/appdata/Godot/app_userdata/Etherlords Duel/profiles.json")
     parser.add_argument("args", nargs=argparse.REMAINDER)
     opts = parser.parse_args()
@@ -40,7 +42,10 @@ def main():
         parser.error("The process memory sampler currently requires Windows")
     if not opts.name.replace("-", "").replace("_", "").isalnum():
         parser.error("name must contain only letters, numbers, hyphens or underscores")
-    folder = ROOT / "build/night-cycle-performance"
+    project_root = opts.project_root.resolve()
+    if not (project_root / "game/project.godot").is_file():
+        parser.error("project-root must contain game/project.godot")
+    folder = opts.output_dir.resolve()
     folder.mkdir(parents=True, exist_ok=True)
     appdata = folder / "appdata" / opts.name
     profile_copy = appdata / "Godot/app_userdata/Etherlords Duel/profiles.json"
@@ -67,7 +72,10 @@ def main():
     with log_path.open("w", encoding="utf-8") as log, memory_path.open("w", newline="", encoding="utf-8") as memory:
         writer = csv.DictWriter(memory, fieldnames=["unix", "pid", "private_bytes", "working_set_bytes", "peak_working_set_bytes"])
         writer.writeheader()
-        process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+        launch = {"command": command, "project_root": str(project_root), "appdata": str(appdata),
+                  "profiles": str(opts.profiles.resolve()), "start_unix": time.time()}
+        (folder / f"{opts.name}-launch.json").write_text(json.dumps(launch, indent=2), encoding="utf-8")
+        process = subprocess.Popen(command, cwd=project_root, env=env, stdout=log, stderr=subprocess.STDOUT)
         print(json.dumps({"launcher_pid": process.pid, "log": str(log_path), "report": str(report_path)}), flush=True)
         try:
             while process.poll() is None:
