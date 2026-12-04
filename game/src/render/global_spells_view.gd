@@ -16,6 +16,9 @@ extends Control
 ## spell and GSOK (or Escape) closes. The right-hand column lists the living
 ## players' castles with their energy bar and ethereal defender/attacker marks;
 ## under Visions a castle's tooltip names the spell its player is creating.
+## Holding the right button on a castle shows the original's castle info, the
+## map's castle tooltip (name, picture, owner, energy, maximum energy, ether
+## income), until the button is released or the pointer leaves the castle (#404).
 ## A spell picture (any list, the production, the prompt header) has the
 ## original picture tooltip: the picture, the spell's name and its description.
 ##
@@ -105,6 +108,9 @@ var _symbols: Texture2D
 ## The spell picture tooltips of the screen and of the prompt.
 var picture_tip: SpellTip
 var prompt_picture_tip: SpellTip
+## The castle info under a held right button, and the castle cell it describes.
+var castle_tip: PanelContainer
+var _castle_tip_cell := Rect2()
 var _hover_point := Vector2(-INF, -INF)
 
 func build(session: ELAdventureSession, owner: int) -> void:
@@ -119,6 +125,8 @@ func build(session: ELAdventureSession, owner: int) -> void:
 	sheet.draw_call = _draw_sheet
 	sheet.press_call = _press
 	sheet.tip_call = _tooltip
+	sheet.right_call = _show_castle_tip
+	sheet.right_release_call = func(_point: Vector2): castle_tip.hide()
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(sheet)
 	_pieces = compose(hud, [PANEL])
@@ -142,6 +150,8 @@ func build(session: ELAdventureSession, owner: int) -> void:
 		_button(sheet, buttons, SCROLLS[list][1]).pressed.connect(_scroll.bind(list, 1))
 	for button: BaseButton in buttons.values(): button.focus_mode = Control.FOCUS_NONE
 	picture_tip = _spell_tip(sheet)
+	castle_tip = hud.new_tip_panel()
+	sheet.add_child(castle_tip)
 	sheet.hover_call = _hover
 	_build_prompt()
 	resized.connect(_layout)
@@ -309,6 +319,7 @@ func entry_at(point: Vector2) -> Array:
 	return [-1, -1]
 
 func _press(point: Vector2) -> void:
+	castle_tip.hide()
 	# The ready spell's picture opens its prompt again.
 	if Rect2(PRODUCTION, CELL).has_point(point) and int(production().get("state", 0)) == 2 and not _pending:
 		open_prompt()
@@ -427,6 +438,7 @@ func _value(center: Vector2, text: String, color: Color, canvas: Canvas = null) 
 	target.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
 
 func _tooltip(point: Vector2) -> String:
+	if castle_tip.visible: return ""
 	for name: String in TIPS:
 		if TIPS[name].has_point(point): return profile.text("CtrlTt" + name)
 	# The rune icons over the price row (and their numbers) name their rune.
@@ -455,6 +467,35 @@ func _vision(id: int) -> String:
 	if seen.is_empty(): return ""
 	return "
 %s: %d / %d" % [ELGlobalSpells.title(profile, str(seen.code)), int(seen.spent), int(seen.cost)]
+
+## The castle row under a point of the sheet, or {}.
+func castle_at(point: Vector2) -> Dictionary:
+	for entry: Dictionary in castles():
+		if Rect2(entry.at, CELL).has_point(point): return entry
+	return {}
+
+## The map's tooltip of a listed castle (the Ancient Tomb's own one for it),
+## with the owner and state the column already shows whatever the fog hides.
+func castle_info(entry: Dictionary) -> Dictionary:
+	var item: Dictionary = entry.get("tomb", ELFirstScenario.castle_object(state, int(entry.player)))
+	if item.is_empty(): return {}
+	return hud.describe(item, hud._art.resolve(item).get("row", {}), true)
+
+## A right press on a castle opens its info down and right of the pointer,
+## as the map's tooltip, kept on the screen.
+func _show_castle_tip(point: Vector2) -> void:
+	var entry := castle_at(point)
+	if entry.is_empty() or prompt.visible or not ELAdventureHud.fill_tip(castle_tip, castle_info(entry)):
+		castle_tip.hide()
+		return
+	_castle_tip_cell = Rect2(entry.at, CELL)
+	picture_tip.hide()
+	var bounds := _bounds(ORIGIN)
+	var extent := castle_tip.get_combined_minimum_size()
+	var at := point + Vector2(18, 18)
+	if at.x + extent.x > bounds.end.x: at.x = point.x - extent.x - 12
+	if at.y + extent.y > bounds.end.y: at.y = point.y - extent.y - 12
+	castle_tip.position = at.clamp(bounds.position, bounds.end - extent)
 
 func _castle_label(id: int) -> String:
 	if id == ELGlobalSpells.TOMB_TARGET:
@@ -500,6 +541,9 @@ func _bounds(origin: Vector2) -> Rect2:
 
 func _hover(point: Vector2) -> void:
 	_hover_point = point
+	if castle_tip.visible:
+		if not _castle_tip_cell.has_point(point): castle_tip.hide()
+		return
 	var content := spell_tip_at(point) if not prompt.visible else {}
 	if content.is_empty(): picture_tip.hide()
 	elif not picture_tip.visible or picture_tip.title != content.title or picture_tip.body != str(content.text).strip_edges() or not picture_tip.get_meta("cell", Rect2()).is_equal_approx(content.cell):
@@ -571,6 +615,7 @@ func open_prompt() -> void:
 	_refresh_prompt()
 	picture_tip.hide()
 	prompt_picture_tip.hide()
+	castle_tip.hide()
 	prompt.show()
 
 func _refresh_prompt() -> void:
@@ -746,6 +791,7 @@ class Canvas extends Control:
 	var draw_call: Callable
 	var press_call: Callable
 	var right_call: Callable
+	var right_release_call: Callable
 	var tip_call: Callable
 	var hover_call: Callable
 
@@ -758,6 +804,9 @@ class Canvas extends Control:
 			accept_event()
 		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and right_call.is_valid():
 			right_call.call(event.position)
+			accept_event()
+		elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and right_release_call.is_valid():
+			right_release_call.call(event.position)
 			accept_event()
 		elif event is InputEventMouseMotion and hover_call.is_valid():
 			hover_call.call(event.position)

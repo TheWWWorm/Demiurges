@@ -689,34 +689,70 @@ static func day_text(source: ELProfile, day: int) -> String:
 	return format % [(number - 1) % 7 + 1, (number - 1) / 7 + 1]
 
 func _build_tooltip() -> void:
-	tooltip = PanelContainer.new()
-	tooltip.add_theme_stylebox_override("panel", tooltip_style())
-	tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tooltip = new_tip_panel()
 	canvas.add_child(tooltip)
+	tooltip_title = tooltip.get_child(0).get_child(0)
+	tooltip_picture = tooltip.get_child(0).get_child(1).get_child(0)
+	tooltip_body = tooltip.get_child(0).get_child(1).get_child(1)
+
+## The map tooltip's panel (hidden): the title over the picture and the text
+## beside it. Other screens reuse it for the same content (fill_tip).
+func new_tip_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", tooltip_style())
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rows_box := VBoxContainer.new()
 	rows_box.add_theme_constant_override("separation", 3)
-	tooltip.add_child(rows_box)
-	tooltip_title = Label.new()
-	tooltip_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tooltip_title.add_theme_font_override("font", _italic)
-	tooltip_title.add_theme_font_size_override("font_size", TOOLTIP_SIZE)
-	tooltip_title.add_theme_color_override("font_color", Color("e2d29a"))
-	rows_box.add_child(tooltip_title)
+	panel.add_child(rows_box)
+	var title := Label.new()
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", _italic)
+	title.add_theme_font_size_override("font_size", TOOLTIP_SIZE)
+	title.add_theme_color_override("font_color", Color("e2d29a"))
+	rows_box.add_child(title)
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 12)
 	rows_box.add_child(columns)
-	tooltip_picture = TextureRect.new()
-	tooltip_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tooltip_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	columns.add_child(tooltip_picture)
-	tooltip_body = Label.new()
-	tooltip_body.add_theme_font_override("font", _italic)
-	tooltip_body.add_theme_font_size_override("font_size", TOOLTIP_SIZE)
-	tooltip_body.add_theme_color_override("font_color", Color("e2d29a"))
-	tooltip_body.add_theme_constant_override("line_spacing", -1)
-	tooltip_body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	columns.add_child(tooltip_body)
-	tooltip.hide()
+	var picture := TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	columns.add_child(picture)
+	var body := Label.new()
+	body.add_theme_font_override("font", _italic)
+	body.add_theme_font_size_override("font_size", TOOLTIP_SIZE)
+	body.add_theme_color_override("font_color", Color("e2d29a"))
+	body.add_theme_constant_override("line_spacing", -1)
+	body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	columns.add_child(body)
+	panel.hide()
+	return panel
+
+## Fills a new_tip_panel() with describe() content and shows it at its laid-out
+## size; false (and hidden) for content with nothing to show.
+static func fill_tip(panel: PanelContainer, content: Dictionary) -> bool:
+	if content.is_empty() or (content.get("picture") == null and ELTooltipWidth.blank(str(content.get("title", ""))) and ELTooltipWidth.blank(str(content.get("text", "")))):
+		panel.hide()
+		return false
+	var title: Label = panel.get_child(0).get_child(0)
+	var picture: TextureRect = panel.get_child(0).get_child(1).get_child(0)
+	var body: Label = panel.get_child(0).get_child(1).get_child(1)
+	title.text = content.title
+	title.visible = not str(content.title).is_empty()
+	body.text = content.text
+	ELTooltipWidth.fit(body)
+	picture.texture = content.picture
+	picture.custom_minimum_size = content.picture_size
+	# A wrapped text's height is measured at the label's own width, which the
+	# panel sets only later: still the width of the tooltip before (a
+	# monster's 90 px), a building's two lines measured as ten and the panel
+	# stretched below them (#168). The label takes its width first; its height
+	# is measured again at that width once it has it.
+	var width := body.get_minimum_size().x if body.autowrap_mode == TextServer.AUTOWRAP_OFF else body.custom_minimum_size.x
+	body.size = Vector2(width, 0)
+	body.update_minimum_size()
+	panel.reset_size()
+	panel.show()
+	return true
 
 static func tooltip_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -731,8 +767,10 @@ static func tooltip_style() -> StyleBoxFlat:
 	style.content_margin_bottom = 7
 	return style
 
-## Original tooltip content for a castle, hero or neutral creature.
-func describe(item: Dictionary, art_row: Dictionary) -> Dictionary:
+## Original tooltip content for a castle, hero or neutral creature. `known`
+## shows a castle's owner and state even where the fog hides them (the
+## GlobalSpells castle column, which lists every living castle).
+func describe(item: Dictionary, art_row: Dictionary, known := false) -> Dictionary:
 	if item.is_empty() or not item.get("alive", false): return {}
 	var lines: Array[String] = []
 	if ELFirstScenario.is_castle(item):
@@ -744,7 +782,7 @@ func describe(item: Dictionary, art_row: Dictionary) -> Dictionary:
 		if body == "T_CASTLE_TT_2": body = "Owner: %s\nEnergy: %d\nMaximum energy: %d\nEther income: %d"
 		var icon := int(art_row.get("Icon", -1))
 		# A castle only remembered tells nothing of its owner or its state (#390).
-		if not ELFog.seen(state, state.current_player, item):
+		if not known and not ELFog.seen(state, state.current_player, item):
 			return {"title": profile.text("T_CASTLE_TT_1").replace("%s", race), "text": "",
 				"picture": building_icon(icon) if icon >= 0 else null, "picture_size": Vector2(70, 50)}
 		var text := body % [ELFirstScenario.player_name(state, int(item.owner)), int(castle.get("health", 0)), int(castle.get("max", 0)), income]
@@ -868,27 +906,10 @@ func building_icon(index: int) -> Texture2D:
 
 ## Shows the tooltip near a window position; an empty description hides it.
 func show_tooltip(id: int, content: Dictionary, at: Vector2) -> void:
-	if content.is_empty() or (content.get("picture") == null and ELTooltipWidth.blank(str(content.get("title", ""))) and ELTooltipWidth.blank(str(content.get("text", "")))):
-		tooltip.hide()
+	if not fill_tip(tooltip, content):
 		tooltip_subject = -1
 		return
 	tooltip_subject = id
-	tooltip_title.text = content.title
-	tooltip_title.visible = not str(content.title).is_empty()
-	tooltip_body.text = content.text
-	ELTooltipWidth.fit(tooltip_body)
-	tooltip_picture.texture = content.picture
-	tooltip_picture.custom_minimum_size = content.picture_size
-	# A wrapped text's height is measured at the label's own width, which the
-	# panel sets only later: still the width of the tooltip before (a
-	# monster's 90 px), a building's two lines measured as ten and the panel
-	# stretched below them (#168). The label takes its width first; its height
-	# is measured again at that width once it has it.
-	var width := tooltip_body.get_minimum_size().x if tooltip_body.autowrap_mode == TextServer.AUTOWRAP_OFF else tooltip_body.custom_minimum_size.x
-	tooltip_body.size = Vector2(width, 0)
-	tooltip_body.update_minimum_size()
-	tooltip.reset_size()
-	tooltip.show()
 	var local := at / scale_factor + Vector2(18, 18)
 	var limit := Vector2(858 + right_shift, 740)
 	var extent := tooltip.get_combined_minimum_size()
