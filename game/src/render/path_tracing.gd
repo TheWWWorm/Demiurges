@@ -1032,18 +1032,23 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 		var positions := PackedByteArray()
 		if slot.get("pose") != pose:
 			var source: PackedVector3Array = vertices if frame < 0 else mesh.get_meta("morph_positions")[frame]
+			var blended := false
 			if next_frame >= 0 and weight > 0.0:
 				var blend_at := Time.get_ticks_usec() if _profile_snapshot else 0
 				# Match the raster mesh's normalized blend between the two frames.
 				var next: PackedVector3Array = mesh.get_meta("morph_positions")[next_frame]
-				source = source.duplicate()
-				for i in source.size(): source[i] = source[i].lerp(next[i], weight)
+				if NATIVE:
+					positions = blend_positions(source, next, weight)
+					blended = true
+				else:
+					source = source.duplicate()
+					for i in source.size(): source[i] = source[i].lerp(next[i], weight)
 				if _profile_snapshot:
 					snapshot_profile_us.morph_blend += Time.get_ticks_usec() - blend_at
 					snapshot_profile_counts.morph_vertices += source.size()
 					if _profile_model_stage:
 						_profile_model_blends.append([mesh.get_instance_id(), frame, next_frame, weight, source.size()])
-			positions = source.to_byte_array()
+			if not blended: positions = source.to_byte_array()
 		var wind_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		var parameters: PackedByteArray = slot.get("wind_parameters", PackedByteArray())
 		if parameters.size() == 80 and wind_pose.is_empty() and previous_wind.is_empty():
@@ -1071,6 +1076,17 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 		slot.wind_pose = wind_pose
 		slot.wind_parameters = parameters
 	return true
+
+## The compiled helpers (native/el_path_trace.c) where the library loads;
+## the GDScript beside each call is the reference and the fallback.
+static var NATIVE := ClassDB.class_exists(&"ELNativePathTrace")
+
+## Two morph frames blended as Vector3.lerp does, as float32 xyz bytes.
+static func blend_positions(from: PackedVector3Array, to: PackedVector3Array, weight: float) -> PackedByteArray:
+	if NATIVE: return ClassDB.class_call_static(&"ELNativePathTrace", &"blend", from.to_byte_array(), to.to_byte_array(), weight)
+	var result := from.duplicate()
+	for i in result.size(): result[i] = result[i].lerp(to[i], weight)
+	return result.to_byte_array()
 
 ## The trailing 80 bytes of EXPAND's 96-byte push constant: three model
 ## rows, world-space root/amount, phase/padding. No additional GPU buffer.

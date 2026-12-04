@@ -16,7 +16,7 @@ ALLOWED = re.compile(
     r"assets/arena/draft-arena\.webp(?:\.import)?|assets/blazon/el1_(?:extra|starter)_logos\.png(?:\.import)?|"
     r"assets/ui/gibberling-run\.webp(?:\.import)?|"
     r"assets/widescreen/etherlords(?:(?:-ii)?-main-menu-frame|-ii-(?:victory|defeat)|-(?:good|evil)-result)-overlay\.png(?:\.import)?|"
-    r"native/el_(?:lzma|discord|assets|lua|duel_brain)\.gdextension|native/models/realesr-general-x4v3\.bin|puzzles/el[12]\.json)$"
+    r"native/el_(?:lzma|discord|assets|lua|duel_brain|path_trace)\.gdextension|native/models/realesr-general-x4v3\.bin|puzzles/el[12]\.json)$"
 )
 GAME_DATA = re.compile(r"\.(res|mmp|fig|mod|anm|bon|reg|cpg|sobj|bik|wav|ogg|mp3|exe|dll|etherpack|eipack|elpack)$", re.I)
 # Godot's own binary copies of text resources (.tres) in an export.
