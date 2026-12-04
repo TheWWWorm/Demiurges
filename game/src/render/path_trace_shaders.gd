@@ -811,27 +811,35 @@ void main() {
 	// Feather and hair cards overlap closer than that depth tolerance: the
 	// first card in it may be cut away right here (the raster saw through
 	// it), so its normal and texture would light this pixel. Pass such cuts.
+	// Swaying trees are re-posed in the tracer a few per frame, so a traced
+	// tree can stand a few centimetres from the raster's. A miss in the
+	// tight window looks again in a wider one: left untraced, such pixels
+	// flickered on moving foliage and swept across it with the refresh.
 	float tolerance = max(0.005, 0.0008 * distance_to_eye);
-	float window = max(distance_to_eye - tolerance, 0.0);
 	Payload first;
-	first.found = 0u;
-	for (int i = 0; i < 8; i++) {
-		payload.shadow_ray = false;
-		payload.include_secondary = frame.counts.z > 0u;
-		traceRayEXT(scene, gl_RayFlagsCullBackFacingTrianglesEXT, RAY_SOLID, 0, 0, 0,
-			eye, window, view_direction, distance_to_eye + tolerance, 0);
-		if (payload.found == 0u) {
-			// All cut away at this texel's detail: the raster's filtered
-			// coverage kept it, so the first card stands.
-			payload = first;
-			break;
+	for (int attempt = 0; attempt < 2; attempt++) {
+		float window = max(distance_to_eye - tolerance, 0.0);
+		first.found = 0u;
+		for (int i = 0; i < 8; i++) {
+			payload.shadow_ray = false;
+			payload.include_secondary = frame.counts.z > 0u;
+			traceRayEXT(scene, gl_RayFlagsCullBackFacingTrianglesEXT, RAY_SOLID, 0, 0, 0,
+				eye, window, view_direction, distance_to_eye + tolerance, 0);
+			if (payload.found == 0u) {
+				// All cut away at this texel's detail: the raster's filtered
+				// coverage kept it, so the first card stands.
+				payload = first;
+				break;
+			}
+			resolve_coverage(payload);
+			if (first.found == 0u) first = payload;
+			Slot seen = slots[instance_slot(payload.instance)];
+			if ((seen.geometry.z & (SLOT_ALPHA | SLOT_SOFT_EMITTER)) != SLOT_ALPHA || surface_albedo(seen, payload.uv, 0.0).a >= seen.tint.a) break;
+			window = payload.distance + 0.0001;
+			if (i == 7) payload = first;
 		}
-		resolve_coverage(payload);
-		if (first.found == 0u) first = payload;
-		Slot seen = slots[instance_slot(payload.instance)];
-		if ((seen.geometry.z & (SLOT_ALPHA | SLOT_SOFT_EMITTER)) != SLOT_ALPHA || surface_albedo(seen, payload.uv, 0.0).a >= seen.tint.a) break;
-		window = payload.distance + 0.0001;
-		if (i == 7) payload = first;
+		if (payload.found != 0u) break;
+		tolerance = max(0.25, 0.005 * distance_to_eye);
 	}
 	// The first-card fallback must resolve the same surface as an accepted
 	// hit, after the depth-window loop has chosen which candidate to keep.
