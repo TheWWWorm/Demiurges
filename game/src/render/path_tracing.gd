@@ -268,6 +268,17 @@ var snapshot_profile_counts := {}
 ## A full geometry clear invalidates admitted batch membership without
 ## traversing its placements. Individual removals invalidate their owner.
 var _wind_epoch := 0
+## Tree sway costs most of a dense map's traced frame: re-posing ~1500 trees
+## and rebuilding their acceleration structures every frame. The traced sway
+## is updated every TRACED_WIND_EVERY frames; the trees drawn on screen still
+## sway every frame, and the trace's own temporal smoothing already spans
+## several frames. A rescan, region change or reset updates it at once.
+## (RTX 3090, dense map at night: 24 FPS when updated every frame, 35 FPS
+## every second frame.)
+const TRACED_WIND_EVERY := 2
+var _wind_rest := 0
+var _wind_rest_epoch := -1
+var _wind_reusable := false
 var _profile_snapshot := false
 ## Diagnostic samples contain scalar IDs/numbers only, cleared each snapshot.
 var _profile_model_stage := false
@@ -580,9 +591,11 @@ func _snapshot(delta: float) -> void:
 	var ops := []
 	var region := _trace_region()
 	var region_moved := region != _region
+	var rescanned := false
 	_region = region
 	if _scan <= 0.0:
 		_scan = SCAN_INTERVAL
+		rescanned = true
 		_models.clear()
 		_static_nodes.clear()
 		_wind_nodes.clear()
@@ -605,7 +618,20 @@ func _snapshot(delta: float) -> void:
 	if _profile_snapshot:
 		snapshot_profile_us.static_liveness = Time.get_ticks_usec() - stage_at
 		stage_at = Time.get_ticks_usec()
-	_trace_wind_batches(ops, instances, live, groups, held_key)
+	_wind_rest += 1
+	if _wind_rest < TRACED_WIND_EVERY and _wind_reusable and not rescanned and not region_moved and _wind_epoch == _wind_rest_epoch:
+		# The traced sway keeps last update's pose this frame (see TRACED_WIND_EVERY).
+		groups.append_array(_wind_groups)
+		held_key.append_array(_wind_group_key)
+		live.merge(_wind_group_live)
+	else:
+		_wind_rest = 0
+		_wind_rest_epoch = _wind_epoch
+		var before := instances.size()
+		_trace_wind_batches(ops, instances, live, groups, held_key)
+		# Placements outside a held group travel in `instances` and must be
+		# re-sent each frame, so only fully grouped sway may skip a frame.
+		_wind_reusable = instances.size() == before
 	if _profile_snapshot:
 		snapshot_profile_us.wind = Time.get_ticks_usec() - stage_at
 		stage_at = Time.get_ticks_usec()
