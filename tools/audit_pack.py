@@ -15,6 +15,7 @@ ALLOWED = re.compile(
     r"expedition-warden)\.png(?:\.import)?|icon\.ico|vendors/[a-z-]+\.png\.import|vendors/nvidia-geforce-rtx\.tres\.remap)|"
     r"assets/arena/draft-arena\.webp(?:\.import)?|assets/blazon/el1_(?:extra|starter)_logos\.png(?:\.import)?|"
     r"assets/ui/gibberling-run\.webp(?:\.import)?|"
+    r"assets/sky_masks/(?:mask_manifest\.json|masks/[a-z0-9_]+-sky-mask\.png\.import)|"
     r"assets/widescreen/etherlords(?:(?:-ii)?-main-menu-frame|-ii-(?:victory|defeat)|-(?:good|evil)-result)-overlay\.png(?:\.import)?|"
     r"native/el_(?:lzma|discord|assets|lua|duel_brain|path_trace)\.gdextension|native/models/realesr-general-x4v3\.bin|puzzles/el[12]\.json)$"
 )

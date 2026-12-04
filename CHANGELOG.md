@@ -2,6 +2,34 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.37.0
+
+### Day and night
+
+- Offer 3, 7, 10 or 15 minute day/night cycles; 10 minutes is the new default.
+- Light the day/night cycle in the scene itself instead of tinting the whole screen.
+
+### Path tracing performance and look
+
+- Much faster path tracing on dense adventure maps: traced tree sway is refreshed a few trees per frame (every tree within about two seconds) instead of all trees at once, small scenes such as duel arenas still sway every frame, a map effect's merged lights are reused while its glow is unchanged, and morphing models blend their frames in native code on Windows and Linux. On an RTX 3090 the densest night map went from about 24 FPS to about 55 FPS.
+- Steadier world-map shadows and less per-frame work while panning.
+- Set up the path tracer's GPU side before a battle starts and keep the loading screen over a traced battle's first frames; stalls no longer move the sun, and lighting stays smooth until DLSS Ray Reconstruction runs.
+- Light-emitting map objects fade their lights in and out instead of popping as the camera pans.
+
+### Interface
+
+- Name the week in astronomical event dates, as the map's date display does, repeat the week's event in the map date tooltip, and mark it with a star on the map bar.
+- Show long global spell history card texts whole: the card widens first, then wraps without a line limit.
+- Windows launcher 1.0.7 waits in the notification area while the game runs and comes back when the game closes.
+
+### Fixes
+
+- Stung bees die once they are home, as in both originals ([#396](https://github.com/TheWWWorm/Demiurges/issues/396)).
+- Show the current cost on battlefield and graveyard cards ([#397](https://github.com/TheWWWorm/Demiurges/issues/397)).
+- Etherlords I: hero marks join the history strip blow by blow ([#398](https://github.com/TheWWWorm/Demiurges/issues/398)).
+- Castle battle spells act in battles against neutrals too ([#399](https://github.com/TheWWWorm/Demiurges/issues/399)).
+- Show the lair creature's portrait in its encounter message ([#400](https://github.com/TheWWWorm/Demiurges/issues/400)).
+
 ## 0.36.1
 
 - Start NVIDIA DLSS sooner: Streamline's startup (seconds of NVIDIA NGX setup before the window appears) now runs beside the rest of engine setup, and a launcher start loads only the DLSS features the settings use, so plain DLSS skips Ray Reconstruction and Frame Generation setup. Turning one of them on in the game offers a restart. Needs the rebuilt Windows engine template (patches 0012 and 0013).

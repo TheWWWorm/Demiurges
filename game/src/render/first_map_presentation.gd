@@ -354,9 +354,8 @@ func _connect_model(uid: int) -> void:
 	model.animation_looped.connect(_idle_round.bind(uid))
 
 ## Both games' map actors carry their clip's particles. EL1 CHero creates a
-## CMobileObject3D whose idle callback loads CreaturesPFX/<model>/Idle.pfx
-## (006a2e91 -> 006bec40 -> 006bee40 -> 006bd910), as EL2 does for its Wall
-## of Lava. Keep the effect on the live figure for each idle round.
+## mobile figure whose idle callback loads CreaturesPFX/<model>/Idle.pfx, as
+## EL2 does for its Wall of Lava. Keep the effect on the live figure for each idle round.
 func _actor_idle_effect(clip: String, uid: int, model: ELModel, file: String) -> void:
 	if world.actors.get(uid) != model: return
 	var name := "actor_idle:%d" % uid

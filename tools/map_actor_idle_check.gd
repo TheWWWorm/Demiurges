@@ -1,8 +1,7 @@
 extends SceneTree
 ## Installed-asset regression for the first game's native map actor idle
-## particles. Does not load a campaign or advance gameplay. Native evidence:
-## EL1 CHero 006a29d0 creates a mobile figure and calls 006bec40 at006a2e91;
-## its callback006bebd0/006bee40 loads CreaturesPFX through006bd910.
+## particles. Does not load a campaign or advance gameplay. In the original,
+## a hero creates a mobile figure whose idle callback loads CreaturesPFX.
 const ROOT := "C:/Program Files (x86)/Steam/steamapps/common/Etherlords"
 var checks := 0
 var failures := 0
