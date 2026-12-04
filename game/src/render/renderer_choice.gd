@@ -75,9 +75,19 @@ static func owner_needs_vulkan(values: Dictionary, has_sdk: bool) -> bool:
 static func wants_vulkan(values: Dictionary, has_sdk: bool) -> bool:
 	return int(values.get("renderer", 0)) == 1 or owner_needs_vulkan(values, has_sdk)
 
-static func renderer_args(vulkan: bool, mobile := OS.has_feature("mobile")) -> PackedStringArray:
+static func renderer_args(vulkan: bool, mobile := OS.has_feature("mobile"), separate := separate_rendering()) -> PackedStringArray:
 	if not vulkan: return PackedStringArray(["--rendering-method", "gl_compatibility"])
-	return PackedStringArray(["--rendering-method", "mobile" if mobile else "forward_plus", "--rendering-driver", "vulkan"])
+	var args := PackedStringArray(["--rendering-method", "mobile" if mobile else "forward_plus", "--rendering-driver", "vulkan"])
+	if separate and not mobile: args.append_array(["--render-thread", "separate"])
+	return args
+
+## Forward+ draws on its own thread in the Windows SDK engine: the scene is
+## prepared for the next frame while the last one is drawn (on a dense map
+## with path tracing, an RTX 3090 went from about 44 to 76 frames a second).
+## That engine carries the fixes the separate thread needs (engine patches
+## 0014/0015); the stock engines (editor, Linux, macOS) keep rendering safe.
+static func separate_rendering() -> bool:
+	return OS.get_name() == "Windows" and OS.has_feature("template") and ELGraphicsSDK.engine_has_sdk()
 
 ## This game's command line with the renderer `vulkan` asks for in place of
 ## any named one, and `sdk_owner` as the presentation owner (null: an engine
@@ -91,7 +101,7 @@ static func relaunch_args(vulkan: bool, sdk_owner: Variant, marked: bool) -> Pac
 	for arg: String in OS.get_cmdline_args():
 		if skip:
 			skip = false
-		elif arg in ["--rendering-method", "--rendering-driver"]:
+		elif arg in ["--rendering-method", "--rendering-driver", "--render-thread"]:
 			skip = true
 		elif arg.begins_with("--graphics-sdk=") or arg.begins_with(SDK_FEATURES_ARG):
 			# The saved choice replaces any stale command-line owner; a start

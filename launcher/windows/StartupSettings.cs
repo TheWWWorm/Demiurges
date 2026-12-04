@@ -51,6 +51,9 @@ namespace Demiurges.Launcher
             bool forward = Data.Number(values, "renderer") == 1 || hasSdk && owner != "";
             var result = forward ? new List<string> { "--rendering-method", "forward_plus", "--rendering-driver", "vulkan", "--graphics-sdk=" + owner }
                 : new List<string> { "--rendering-method", "gl_compatibility", "--graphics-sdk=" + owner };
+            // Forward+ draws on its own thread in the SDK engine, which carries the
+            // fixes it needs (ELRendererChoice.separate_rendering).
+            if (forward && hasSdk) result.AddRange(new[] { "--render-thread", "separate" });
             if (play && owner == "nvidia")
             {
                 string features = "dlss";
