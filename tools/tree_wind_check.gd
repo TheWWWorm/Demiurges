@@ -275,6 +275,8 @@ func _tracked_fast_path(vertices: PackedVector3Array, source: ShaderMaterial) ->
 	var groups := []
 	var group_key := PackedInt64Array()
 	tracer._trace_wind_batches(ops, instances, live, groups, group_key)
+	# Grouped snapshots re-pose held groups through the spread refresh.
+	tracer._refresh_wind(ops, ELPathTracing.WIND_REFRESH_SECONDS)
 	check(tracer.updates == 2 and ops.size() == 1 and live.size() == 2 and instances.is_empty() and groups.size() == 1 and groups[0][2].size() == 2 and group_key.size() == 2, "tracked phase-only frames retain a versioned descriptor group without per-tree snapshot work")
 	check(ops[0][0] == "wind_phase" and ops[0][1] == PackedInt64Array([-1, -2]) and ops[0][2] == groups[0][1] and ops[0][3] == Vector3(3, 4, 5) and earlier == saved, "one shared phase retains exact membership/version and leaves earlier queued bytes immutable")
 	var group_version: int = groups[0][1]
@@ -285,6 +287,7 @@ func _tracked_fast_path(vertices: PackedVector3Array, source: ShaderMaterial) ->
 		groups.clear()
 		group_key.clear()
 		tracer._trace_wind_batches(ops, [], {}, groups, group_key)
+		tracer._refresh_wind(ops, ELPathTracing.WIND_REFRESH_SECONDS)
 		phase_only = phase_only and ops.size() == 1 and ops[0][0] == "wind_phase" and groups[0][1] == group_version
 	check(phase_only and tracer.updates == 2 and tracer.reads == 1 and earlier == saved, "300 changing phases retain admitted membership with no per-tree validation or main-thread parameter bytes")
 	ops.clear()

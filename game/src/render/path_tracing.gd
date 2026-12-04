@@ -162,6 +162,7 @@ class WindBatch extends RefCounted:
 	var vertices := 0
 	var appearance: WindSample
 	var appearance_revision := -1
+	var material: ShaderMaterial
 
 class WindSample extends RefCounted:
 	var frame := -1
@@ -268,15 +269,18 @@ var snapshot_profile_counts := {}
 ## A full geometry clear invalidates admitted batch membership without
 ## traversing its placements. Individual removals invalidate their owner.
 var _wind_epoch := 0
-## Tree sway costs most of a dense map's traced frame: re-posing ~1500 trees
-## and rebuilding their acceleration structures every frame. The traced sway
-## is updated every TRACED_WIND_EVERY frames; the trees drawn on screen still
-## sway every frame, and the trace's own temporal smoothing already spans
-## several frames. A rescan, region change or reset updates it at once.
-## (RTX 3090, dense map at night: 24 FPS when updated every frame, 35 FPS
-## every second frame.)
-const TRACED_WIND_EVERY := 2
-var _wind_rest := 0
+## Tree sway cost most of a dense map's traced frame: re-posing ~1500 trees
+## and rebuilding their acceleration structures every frame (RTX 3090, dense
+## map at night: 24 FPS, against 52-68 FPS with the traced trees still).
+## The trees drawn on screen still sway every frame. The traced copy, which
+## only casts their shadows and bounce light, is refreshed a few trees per
+## frame so every tree is re-posed once per WIND_REFRESH_SECONDS; no frame
+## pays for all of them. Between rescans the held tree groups are reused.
+const WIND_REFRESH_SECONDS := 2.0
+var _wind_cycle: Array = []
+var _wind_cycle_vertices := 0
+var _wind_cursor := 0
+var _wind_budget := 0.0
 var _wind_rest_epoch := -1
 var _wind_reusable := false
 var _profile_snapshot := false
@@ -618,20 +622,20 @@ func _snapshot(delta: float) -> void:
 	if _profile_snapshot:
 		snapshot_profile_us.static_liveness = Time.get_ticks_usec() - stage_at
 		stage_at = Time.get_ticks_usec()
-	_wind_rest += 1
-	if _wind_rest < TRACED_WIND_EVERY and _wind_reusable and not rescanned and not region_moved and _wind_epoch == _wind_rest_epoch:
-		# The traced sway keeps last update's pose this frame (see TRACED_WIND_EVERY).
+	if _wind_reusable and not rescanned and not region_moved and _wind_epoch == _wind_rest_epoch:
+		# Membership is re-read with each rescan (SCAN_INTERVAL) or region
+		# change; in between the held groups stand as they were.
 		groups.append_array(_wind_groups)
 		held_key.append_array(_wind_group_key)
 		live.merge(_wind_group_live)
 	else:
-		_wind_rest = 0
 		_wind_rest_epoch = _wind_epoch
 		var before := instances.size()
 		_trace_wind_batches(ops, instances, live, groups, held_key)
 		# Placements outside a held group travel in `instances` and must be
-		# re-sent each frame, so only fully grouped sway may skip a frame.
+		# re-read each frame, so only fully grouped sway may be reused.
 		_wind_reusable = instances.size() == before
+	_refresh_wind(ops, delta)
 	if _profile_snapshot:
 		snapshot_profile_us.wind = Time.get_ticks_usec() - stage_at
 		stage_at = Time.get_ticks_usec()
@@ -1088,6 +1092,7 @@ static func _wind_parameters(wind: ShaderMaterial, transform: Transform3D, sampl
 ## material records stay cached, and leaving the region releases the slots.
 func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups: Variant = null, group_key: Variant = null) -> void:
 	_wind_frame += 1
+	var cycle := []
 	var active_groups := 0
 	var membership_changed := false
 	for node: MultiMeshInstance3D in _wind_nodes:
@@ -1137,6 +1142,7 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 				same_appearance = true
 				held.appearance = sample
 				held.appearance_revision = sample.revision
+		if held != null: held.material = material
 		var cached := held != null and not held.group.is_empty() and held.epoch == _wind_epoch \
 			and held.mesh == multimesh.mesh and same_appearance
 		if _profile_snapshot: snapshot_profile_us.wind_validation += Time.get_ticks_usec() - validate_at
@@ -1144,7 +1150,8 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 			if _profile_snapshot:
 				snapshot_profile_counts.wind_cached_batches += 1
 				snapshot_profile_counts.wind_fast_slots += held.ids.size()
-			if held.phase != sample.phase:
+			# The snapshot's groups re-pose a slice per frame (_refresh_wind).
+			if groups == null and held.phase != sample.phase:
 				ops.append(["wind_phase", held.ids, held.group[1], sample.phase])
 				held.phase = sample.phase
 				if _profile_snapshot:
@@ -1192,6 +1199,7 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 			live.merge(held.live)
 			instances.append_array(held.group[2])
 		else:
+			cycle.append(held)
 			if active_groups == _wind_groups.size():
 				_wind_groups.append(held.group)
 				membership_changed = true
@@ -1205,6 +1213,9 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 		if active_groups != _wind_groups.size():
 			_wind_groups.resize(active_groups)
 			membership_changed = true
+		_wind_cycle = cycle
+		_wind_cycle_vertices = 0
+		for batch: WindBatch in cycle: _wind_cycle_vertices += batch.vertices * batch.ids.size()
 		if membership_changed:
 			if _profile_snapshot: snapshot_profile_counts["wind_aggregate_rebuilds"] = int(snapshot_profile_counts.get("wind_aggregate_rebuilds", 0)) + 1
 			# Do not mutate arrays/dictionaries held by prior snapshot consumers.
@@ -1218,6 +1229,28 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 		group_key.append_array(_wind_group_key)
 		live.merge(_wind_group_live)
 		if _profile_snapshot: snapshot_profile_us.wind_append += Time.get_ticks_usec() - append_at
+
+## Re-poses the next held tree groups whose share of the sway budget is due:
+## all of them once per WIND_REFRESH_SECONDS, a similar vertex count each frame.
+func _refresh_wind(ops: Array, delta: float) -> void:
+	if _wind_cycle.is_empty() or _wind_cycle_vertices <= 0: return
+	_wind_budget = minf(_wind_budget + _wind_cycle_vertices * delta / WIND_REFRESH_SECONDS, float(_wind_cycle_vertices))
+	var visited := 0
+	while _wind_budget > 0.0 and visited < _wind_cycle.size():
+		_wind_cursor %= _wind_cycle.size()
+		var held: WindBatch = _wind_cycle[_wind_cursor]
+		_wind_cursor += 1
+		visited += 1
+		_wind_budget -= held.vertices * held.ids.size()
+		if held.group.is_empty() or not is_instance_valid(held.material): continue
+		var phase: Variant = held.material.get_shader_parameter("tree_phase")
+		if not phase is Vector3 or phase == held.phase: continue
+		ops.append(["wind_phase", held.ids, held.group[1], phase])
+		held.phase = phase
+		if _profile_snapshot:
+			snapshot_profile_counts.wind_phase_ops += 1
+			snapshot_profile_counts.wind_fast_poses += held.ids.size()
+			snapshot_profile_counts.wind_vertices += held.vertices * held.ids.size()
 
 ## ShaderMaterial setters do not emit Resource.changed. Read each unique
 ## wrapper's current parameters on every snapshot, never on a change signal.
@@ -2121,6 +2154,8 @@ func _reset() -> void:
 	_wind_groups = []
 	_wind_group_key = PackedInt64Array()
 	_wind_group_live = {}
+	_wind_cycle = []
+	_wind_cycle_vertices = 0
 	_next_wind_id = -1
 	_held_models.clear()
 	_static_version += 1
