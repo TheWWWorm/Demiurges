@@ -10051,10 +10051,12 @@ func _fill_strip() -> void:
 	var entity := duel.entity(subject) if subject >= 0 else {}
 	var shown := -1 if entity.is_empty() or (inspect_graveyard and subject >= 2) or (_hot_seat() and hot_pending) else subject
 	if shown >= 0 and inspect_graveyard:
+		var tips := {}
 		for index in entity.grave.size():
 			var card: String = entity.grave[index]
 			var choice := _grave_choice(index)
-			list.append({"icon": profile.card_icon(card), "tooltip": _grave_tooltip(card),
+			if not tips.has(card): tips[card] = _grave_tooltip(card)
+			list.append({"icon": profile.card_icon(card), "tooltip": tips[card],
 				"enabled": choice.get("enabled", false), "meta": {"grave_index": index, "card": card}})
 	elif shown >= 0:
 		var pending := selection >= 0 or not ability_selection.is_empty()
@@ -10130,17 +10132,23 @@ func _fill_gap(concealed: bool) -> void:
 	for panel in gap_panels: panel.set_content("book", book)
 	var graves: Array = []
 	var auras: Array = []
+	# A long battle buries hundreds of copies of a few cards (a bee loop):
+	# each card's cell is made once per fill, not once per copy.
+	var grave_cells := {}
+	var aura_cells := {}
 	for side: int in [own, 1 - own]:
 		var h := shown_hero(side)
 		var buried: Array = []
 		for i in range(h.grave.size() - 1, -1, -1):
 			var card: String = h.grave[i]
-			buried.append({"icon": profile.card_icon(card), "tooltip": _grave_tooltip(card), "count": -1, "dim": false})
+			if not grave_cells.has(card): grave_cells[card] = {"icon": profile.card_icon(card), "tooltip": _grave_tooltip(card), "count": -1, "dim": false}
+			buried.append(grave_cells[card])
 		var worn: Array = []
 		var listed := _listed(h.enchantments)
 		for i in range(listed.size() - 1, -1, -1):
 			var card: String = listed[i].card
-			worn.append({"icon": _enchantment_icon(card), "tooltip": _enchantment_tip(card), "count": -1, "dim": false})
+			if not aura_cells.has(card): aura_cells[card] = {"icon": _enchantment_icon(card), "tooltip": _enchantment_tip(card), "count": -1, "dim": false}
+			worn.append(aura_cells[card])
 		var face: Texture2D = portraits[side].texture if side < portraits.size() else null
 		graves.append({"face": face, "name": _side_name(side), "cells": buried})
 		auras.append({"face": face, "name": _side_name(side), "cells": worn})

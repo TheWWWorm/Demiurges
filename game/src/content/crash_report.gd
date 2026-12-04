@@ -65,6 +65,9 @@ var graphics_diagnostics: Callable
 var battle_diagnostics: Callable
 var _marker := ""
 var _done := false
+var _write_due := false
+var _written_at := -1000000
+const NOTE_QUIET_MS := 250
 
 ## One line for the log at a step of the session; never per frame. The log
 ## is flushed at each line (application/run/flush_stdout_on_print).
@@ -418,11 +421,19 @@ static func tail(path: String, count: int) -> String:
 	if lines.size() > count: lines = lines.slice(lines.size() - count)
 	return "\n".join(lines)
 
-## The last step and where the player was go into the marker.
+## The last step and where the player was go into the marker. A step after
+## a quiet spell is written at once (a long load that follows may never
+## return); a burst of steps (a long battle's turn can discard twenty spells
+## and cast as many) is written once, at the end of the frame.
 static func note(what: String) -> void:
 	if instance == null or instance._marker.is_empty() or instance._done: return
 	instance.info.last = what
-	instance._write()
+	if instance._write_due: return
+	if Time.get_ticks_msec() - instance._written_at >= NOTE_QUIET_MS:
+		instance._write()
+		return
+	instance._write_due = true
+	instance._write.call_deferred()
 
 ## Where the player is (menu, battle, map …), kept in the marker.
 static func where(place: String) -> void:
@@ -432,7 +443,9 @@ static func where(place: String) -> void:
 	trace("now in " + place)
 
 func _write() -> void:
+	_write_due = false
 	if _marker.is_empty() or _done: return
+	_written_at = Time.get_ticks_msec()
 	info.updated = Time.get_datetime_string_from_system(false, true)
 	info.uptime_s = Time.get_ticks_msec() / 1000
 	_memory()
