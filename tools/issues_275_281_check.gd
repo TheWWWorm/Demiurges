@@ -40,7 +40,7 @@ func _run() -> void:
 		if id == "el1": _blinding_illusion(profile)
 		else: _colourless_plane(profile)
 		if profile.metal_masks != null: profile.metal_masks.stop()
-	print("ISSUES 275 281: %d failure(s)" % failures)
+	print("ISSUES 275 281 401: %d failure(s)" % failures)
 	quit(int(failures > 0))
 
 func _blinding_illusion(profile: ELProfile) -> void:
@@ -62,9 +62,14 @@ func _blinding_illusion(profile: ELProfile) -> void:
 	_check(mark.is_empty(), "Blinding Illusion leaves no mark of its own on the attacker")
 	_check(d.enfeebled(2) and bool(d.creatures[2].resting), "Blinding Illusion enfeebles the attacker, as the spell does (#401)")
 	# Back to the attacker's own turn: it stays down until its owner breaks the hold.
+	var seen := d.history.size()
 	played = d.end_phase() and d.end_phase()
 	while d.active_side() != 0 and d.phase != ELDuel.Phase.FINISHED and d.end_phase(): pass
 	_check(d.active_side() == 0 and bool(d.creatures[2].resting), "The held attacker does not rise on its hero's next turn")
+	var rune := false
+	for e: Dictionary in d.history.slice(seen):
+		rune = rune or (e.get("kind") == "turn_creature_neg_rune" and int(e.get("target", -1)) == 2)
+	_check(rune, "The mastery's hold still shows the negative rune at its hero's turn start")
 	var wake := {}
 	for ability: Dictionary in d.abilities(2):
 		if ability.key == "wake": wake = ability
@@ -77,7 +82,7 @@ func _blinding_illusion(profile: ELProfile) -> void:
 	_check(d.enfeebled(2) and bool(d.creatures[2].resting), "Cleanse leaves the attacker enfeebled")
 	d.heroes[0].mana = 5
 	var woke := d.can_use_ability(2, "wake") and d.use_ability(2, "wake")
-	_check(woke and not d.enfeebled(2) and not bool(d.creatures[2].resting) and int(d.heroes[0].mana) == 2, "Breaking it costs 3 ether and readies the attacker")
+	_check(woke and not d.enfeebled(2) and not d.creatures[2].has("witched") and not bool(d.creatures[2].resting) and int(d.heroes[0].mana) == 2, "Breaking it costs 3 ether and readies the attacker")
 	# What the strip shows: Enfeeblement's own icon and name, not the specialisation's (a die).
 	var icon := profile.card_icon("ENFL") as AtlasTexture
 	var die := profile.specialisation_icon() as AtlasTexture

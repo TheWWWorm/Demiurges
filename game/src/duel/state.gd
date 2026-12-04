@@ -64,8 +64,8 @@ const EL2_POS_RUNE_SOURCES := ["ANFR", "BASO", "BLKD", "BROT", "CMBN", "COPL", "
 	"VTLY", "WRBN"]
 ## Creature variable 0 / 1 writers (attach +1, detach -1), from the setter
 ## census. EL1: 22 / 11 classes plus the Wall
-## Illusion spec mark. EL2 adds its own cards and has no
-## spec-mark writer. Alien Lace is never instantiated.
+## Illusion spec mark (the `witched` hold, see _witch_wall). EL2 adds its own
+## cards and has no spec-mark writer. Alien Lace is never instantiated.
 const EL1_CREATURE_POS_RUNE_SOURCES := ["AILK", "CLFR", "DELS", "ETAM", "LSST", "MGHT", "PSBR", "REDR", "SCSK", "SGHT",
 	"SHCL", "SHFR", "SHSK", "SLRP", "SPBA", "SPWR", "STAT", "STRG", "TGSK", "THIF", "UPGD", "WTLK"]
 const EL1_CREATURE_NEG_RUNE_SOURCES := ["BWIT", "DISM", "DWND", "FAIL", "IMMB", "IRRT", "MDNS", "PALN", "RDIS", "TWEN",
@@ -2672,6 +2672,7 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 			if available_mana(side) < 3: return _fail("Breaking enfeeblement costs 3 ether.")
 			_spend_ether(side, 3)
 			c.erase("enfeebled")
+			c.erase("witched")
 			for ench: Dictionary in c.enchantments.duplicate():
 				if ench.card == "ENFL":
 					_remove_enchantment(id, ench.id)
@@ -3693,6 +3694,7 @@ func _begin_attack(draw_card: bool) -> void:
 				if not _enchantment_active(int(c.id), e.card): continue
 				positive = positive or String(e.card) in pos_sources
 				negative = negative or String(e.card) in neg_sources
+			if profile.id == "el1" and bool(c.get("witched", false)): negative = true
 			# A hero-held water link still marks its creature (creature variable 0).
 			positive = positive or not water_links(int(c.id)).is_empty()
 			if positive: _emit({"kind": "turn_creature_pos_rune", "target": int(c.id)})
@@ -4139,6 +4141,9 @@ func _witch_wall(blocker: int, id: int) -> bool:
 	if ELSpecs.roll(self, int(creatures[blocker].owner), "BWIT") == 0: return false
 	_enchant("ENFL", int(creatures[blocker].owner), id, ELCatalog.rule(profile, "ENFL"))
 	if profile.id == "el2": return true
+	# The mastery's hold also marks the creature for the turn's negative rune
+	# (see EL1_CREATURE_NEG_RUNE_SOURCES) until it is broken.
+	if enfeebled(id): creatures[id].witched = true
 	_combat_effect("BWIT", blocker, id)
 	return false
 
