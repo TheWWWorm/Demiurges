@@ -13,6 +13,13 @@ const LIGHT_PRIMARY := &"map_light_primary"
 const SOURCE_REGISTRY := preload("res://src/render/adventure_light_sources.gd")
 const LIMIT := 8
 const UPDATE_STEP := 0.1
+## Lights entering or leaving the pool fade over this many seconds. Switched
+## at full strength, panning the camera made lit objects pop on and off.
+const FADE := 0.35
+## A light already shown counts as this much nearer (squared distance) when
+## the pool is refilled, so two sources at a similar distance do not trade
+## places back and forth as the camera moves.
+const KEEP_RANK := 0.6
 var world: Node3D
 var enabled := true
 var lamps: Array[OmniLight3D] = []
@@ -24,6 +31,8 @@ var _clock := 0.0
 var _sent := PackedVector4Array()
 var _receivers: Array[Dictionary] = []
 var _receiver_buffer := PackedVector4Array()
+## Pool members by source key: {"source", "weight", "target", "slot"}.
+var _shown: Dictionary = {}
 
 ## The small luminous details have different atlas positions in each edition.
 ## These rectangles cover only the glass/furnace opening, never the walls.
@@ -256,11 +265,24 @@ static func _primary_source(sources: Array) -> int:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	if _clock < UPDATE_STEP: return
-	_clock = 0.0
-	sync()
+	var fading := false
+	for key: String in _shown.keys():
+		var entry: Dictionary = _shown[key]
+		if entry.weight == entry.target: continue
+		entry.weight = move_toward(entry.weight, entry.target, delta / FADE)
+		if entry.weight <= 0.0 and entry.target <= 0.0: _shown.erase(key)
+		fading = true
+	if _clock >= UPDATE_STEP:
+		_clock = 0.0
+		sync(false)
+	elif fading: _apply()
 
-func sync() -> void:
+static func _source_key(source: Dictionary) -> String:
+	return "%s|%s|%s" % [source.owner, source.get("piece", 0), source.order]
+
+## Chooses the pool's sources. `instant` (loading, scripted checks) shows the
+## choice at once; the per-frame update fades lights in and out instead.
+func sync(instant := true) -> void:
 	if not is_instance_valid(world) or not is_inside_tree(): return
 	var camera := get_viewport().get_camera_3d()
 	var frustum: Array[Plane] = []
@@ -321,8 +343,48 @@ func sync() -> void:
 						"energy": ELGlowLights.ENERGY_LIMIT * (1.0 - exp(-peak * ELGlowLights.ENERGY_RISE)),
 						"range": ELGlowLights.REACH + clampf(float(glow[1]), 0.1, 3.0) * 3.0,
 						"rank": eye.distance_squared_to(glow[0]), "inferred": true, "owner": glow[6], "piece": glow[8], "order": index})
+	for light: Dictionary in selected:
+		var held: Dictionary = _shown.get(_source_key(light), {})
+		if not held.is_empty() and held.target > 0.0: light.rank = float(light.rank) * KEEP_RANK
 	selected = _fair_selection(selected)
-	while lamps.size() < selected.size():
+	_retarget(selected, instant)
+	_apply()
+
+func _retarget(selected: Array[Dictionary], instant: bool) -> void:
+	var wanted := {}
+	for source: Dictionary in selected: wanted[_source_key(source)] = source
+	if instant:
+		_shown.clear()
+		for source: Dictionary in selected:
+			_shown[_source_key(source)] = {"source": source, "weight": 1.0, "target": 1.0, "slot": _shown.size()}
+		return
+	var used := {}
+	for key: String in _shown:
+		var entry: Dictionary = _shown[key]
+		entry.target = 1.0 if wanted.has(key) else 0.0
+		if wanted.has(key): entry.source = wanted[key]
+		used[int(entry.slot)] = true
+	# A newcomer takes a free lamp; with all eight still lit or fading out it
+	# waits for a later update, so the pool never exceeds its budget.
+	for source: Dictionary in selected:
+		var key := _source_key(source)
+		if _shown.has(key): continue
+		var slot := 0
+		while used.has(slot): slot += 1
+		if slot >= LIMIT: break
+		used[slot] = true
+		_shown[key] = {"source": source, "weight": 0.0, "target": 1.0, "slot": slot}
+
+func _apply() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var frustum: Array[Plane] = []
+	if camera != null: frustum = camera.get_frustum()
+	var eye := camera.global_position if camera != null else Vector3.ZERO
+	var by_slot := {}
+	for entry: Dictionary in _shown.values(): by_slot[int(entry.slot)] = entry
+	var count := 0
+	for slot: int in by_slot: count = maxi(count, slot + 1)
+	while lamps.size() < count:
 		var lamp := OmniLight3D.new()
 		lamp.shadow_enabled = false
 		lamp.omni_attenuation = 0.5
@@ -331,15 +393,16 @@ func sync() -> void:
 		lamps.append(lamp)
 	for i in lamps.size():
 		var lamp := lamps[i]
-		lamp.visible = i < selected.size()
+		var entry: Dictionary = by_slot.get(i, {})
+		lamp.visible = not entry.is_empty() and float(entry.weight) > 0.0
 		if not lamp.visible: continue
-		var source := selected[i]
+		var source: Dictionary = entry.source
 		lamp.set_meta(INFERRED_GLOW, bool(source.get("inferred", false)))
 		lamp.set_meta(LIGHT_OWNER, source.owner)
-		lamp.set_meta(LIGHT_PRIMARY, source.primary)
+		lamp.set_meta(LIGHT_PRIMARY, source.primary and float(entry.target) > 0.0)
 		lamp.position = source.at
 		lamp.light_color = (source.colour as Color).linear_to_srgb()
-		lamp.light_energy = source.energy
+		lamp.light_energy = float(source.energy) * smoothstep(0.0, 1.0, float(entry.weight))
 		lamp.omni_range = source.range
 	# Native actor particles already have their own bounded, smoothed raster
 	# lamp pool. The terrain and painted scenery bypass Godot's omni pass, so

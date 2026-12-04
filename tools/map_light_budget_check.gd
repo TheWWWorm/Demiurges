@@ -87,6 +87,7 @@ func _run() -> void:
 		world.object_lights.sync()
 		stable = stable and _primaries(world).size() == 5 and _mine_primary(world).position.is_equal_approx(primary.at)
 	check(stable and ids == world.object_lights.lamps.map(func(lamp: OmniLight3D) -> int: return lamp.get_instance_id()), "Moving the camera preserves the representative source point and reuses all eight nodes")
+	_fading(world, item)
 	_ring_budget(world, providers, camera)
 	# Native figure/script/spec lamps share a separate receiver budget. Even a
 	# far primary must precede the mine's nearer duplicate samples there.
@@ -118,6 +119,45 @@ func _run() -> void:
 	await process_frame
 	print("MAP LIGHT BUDGET: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+## Panning or a source leaving the view fades its light instead of
+## switching it, within the same eight lamps.
+func _fading(world: ELAdventureScene, item: Dictionary) -> void:
+	var lights := world.object_lights
+	var full := _owner_energy(lights, "object:1")
+	item.visible = false
+	var largest_step := 0.0
+	var previous := full
+	var bounded := true
+	var steps := 0
+	while _owner_energy(lights, "object:1") > 0.0 and steps < 40:
+		lights._process(0.05)
+		var now := _owner_energy(lights, "object:1")
+		largest_step = maxf(largest_step, previous - now)
+		previous = now
+		bounded = bounded and lights.lamps.size() <= ELAdventureObjectLights.LIMIT
+		steps += 1
+	check(full > 0.0 and steps >= 4 and steps <= 12 and largest_step < full * 0.5, "A hidden source fades out over several frames (%d steps, largest drop %.0f%%)" % [steps, largest_step / maxf(full, 0.001) * 100.0])
+	item.visible = true
+	steps = 0
+	previous = 0.0
+	var largest_rise := 0.0
+	while _owner_energy(lights, "object:1") < full - 0.001 and steps < 40:
+		lights._process(0.05)
+		var now := _owner_energy(lights, "object:1")
+		largest_rise = maxf(largest_rise, now - previous)
+		previous = now
+		bounded = bounded and lights.lamps.size() <= ELAdventureObjectLights.LIMIT
+		steps += 1
+	check(steps >= 4 and steps <= 16 and largest_rise < full * 0.5, "A returning source fades back in (%d steps)" % steps)
+	check(bounded, "Fading never grows the pool past eight lamps")
+	lights.sync()
+
+func _owner_energy(lights: ELAdventureObjectLights, owner: String) -> float:
+	var total := 0.0
+	for lamp: OmniLight3D in lights.lamps:
+		if lamp.visible and lamp.get_meta(ELAdventureObjectLights.LIGHT_OWNER, "") == owner: total += lamp.light_energy
+	return total
 
 func _ring_budget(world: ELAdventureScene, providers: Array[ELAdventureEffects], camera: Camera3D) -> void:
 	var sequel := ELProfile.new()
