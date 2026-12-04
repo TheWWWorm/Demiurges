@@ -137,6 +137,13 @@ var _merged_glows := {}
 var _map_glow_age := 0.0
 const MAP_GLOW_SECONDS := 1.0 / 15.0
 var _models: Array[ELModel] = []
+## Animated map figures (idle creatures, walking heroes) change pose every
+## frame and were read in full each time: about half the snapshot on a dense
+## map. Each is read on every other frame; between, its last read is placed
+## where its parts stand now (a pose one frame old, never a stale position).
+## model id -> [snapshot serial, part nodes, slot ids, live ids].
+var _animated_reads := {}
+var _snapshot_serial := 0
 var _static_nodes: Array[GeometryInstance3D] = []
 var _wind_nodes: Array[MultiMeshInstance3D] = []
 var _wind_ids := {}
@@ -379,6 +386,7 @@ func _switch(context: Dictionary) -> void:
 	_static_entries = []
 	_static_cache.clear()
 	_held_models.clear()
+	_animated_reads.clear()
 	_scan = 0.0
 	_reset()
 	if enabled: _activate()
@@ -566,6 +574,7 @@ func _resume_snapshot() -> void:
 	# operation mailbox alone would lose state the producer already knows.
 	_scan = 0.0
 	_held_models.clear()
+	_animated_reads.clear()
 	_static_cache.clear()
 	_wind_placements.clear()
 	_effect.reset_history()
@@ -599,6 +608,7 @@ func _snapshot(delta: float) -> void:
 		# (the textures stay), packed, in this frame's batch.
 		_clear_snapshot_slots()
 		_held_models.clear()
+		_animated_reads.clear()
 		_effect.queue_reset(false)
 		_scan = 0.0
 	_scan -= delta
@@ -655,6 +665,8 @@ func _snapshot(delta: float) -> void:
 		_profile_model_blends.clear()
 	var verify := _verify_next % maxi(_models.size(), 1)
 	_verify_next += 1
+	_snapshot_serial += 1
+	var animated_now := {}
 	var model_index := -1
 	for model: ELModel in _models:
 		model_index += 1
@@ -685,6 +697,22 @@ func _snapshot(delta: float) -> void:
 					snapshot_profile_counts.model_held_hits += 1
 				continue
 			if _profile_snapshot: snapshot_profile_counts.model_held_misses += 1
+			var read: Array = _animated_reads.get(model_id, [])
+			if not read.is_empty() and read[0] == _snapshot_serial - 1 and (model_index + _snapshot_serial) % 2 == 1:
+				var nodes: Array = read[1]
+				var ids: Array = read[2]
+				var placed := []
+				for i in nodes.size():
+					var part: MeshInstance3D = nodes[i]
+					if not is_instance_valid(part): break
+					placed.append([ids[i], part.global_transform])
+				if placed.size() == nodes.size():
+					live.merge(read[3])
+					instances.append_array(placed)
+					# Kept with its serial: the next frame reads it in full.
+					animated_now[model_id] = read
+					if _profile_snapshot: snapshot_profile_counts.model_pose_reuse = int(snapshot_profile_counts.get("model_pose_reuse", 0)) + 1
+					continue
 		if _profile_snapshot:
 			snapshot_profile_counts.model_full += 1
 			snapshot_profile_counts.model_parts_seen += model.parts.size()
@@ -715,6 +743,7 @@ func _snapshot(delta: float) -> void:
 			snapshot_profile_counts.model_parts_accepted += looks.size()
 		var parts_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		var entries := []
+		var entry_nodes := []
 		var entry_live := {}
 		for part_name: String in looks:
 			var node: MeshInstance3D = model.parts[part_name]
@@ -750,6 +779,7 @@ func _snapshot(delta: float) -> void:
 			if not updated: continue
 			entry_live[id] = true
 			entries.append([id, node.global_transform])
+			entry_nodes.append(node)
 		if _profile_snapshot: snapshot_profile_us.model_parts += Time.get_ticks_usec() - parts_at
 		var assembly_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		live.merge(entry_live)
@@ -776,8 +806,13 @@ func _snapshot(delta: float) -> void:
 			held_now[model_id] = [model.global_transform, model.sample_count, nodes, states, entry_live, [model_id, _held_version, entries]]
 		# Read anew this frame (likely to change again): traced as moving.
 		instances.append_array(entries)
+		if map_object:
+			var ids := []
+			for entry: Array in entries: ids.append(entry[0])
+			animated_now[model_id] = [_snapshot_serial, entry_nodes, ids, entry_live]
 		if _profile_snapshot: snapshot_profile_us.model_assembly += Time.get_ticks_usec() - assembly_at
 	_held_models = held_now
+	_animated_reads = animated_now
 	if held_key != _held_key:
 		_held_key = held_key
 		_held_list += 1
@@ -2216,6 +2251,7 @@ func _reset() -> void:
 	_wind_cycle_vertices = 0
 	_next_wind_id = -1
 	_held_models.clear()
+	_animated_reads.clear()
 	_static_version += 1
 	_effect.queue_reset()
 
