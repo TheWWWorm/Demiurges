@@ -8,7 +8,7 @@ Etherlords shipped with more than it uses. Its archives keep the models, texture
 
 The evidence for each item is that no table, map, campaign or text of the game refers to it, or that the program never reads it. Where only the names suggest what something was, the text says "probably". The names in quotes are the Russian edition's, translated; Etherlords II's English texts give some of them.
 
-See also [Cut content of Etherlords II](cut-content-el2) and [Unused astronomical events](astronomical-events): 20 surviving event definitions whose automatic selector always returns no event.
+See also [Cut content of Etherlords II](cut-content-el2) and [Astronomical events](astronomical-events): 20 surviving event definitions whose automatic selector always returns no event; Demiurges restores them.
 
 ## The gold economy
 

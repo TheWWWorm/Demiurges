@@ -491,7 +491,7 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 		global_spell_waiting = ELGlobalSpells.data(state, state.current_player).get("production", {}).get("state", 0) == 2
 	if not state.outcome.is_empty(): _show_result()
 	if solo_first and restored.is_empty() and settings != null:
-		ELAstronomicalEvents.configure(state, bool(scenario.get("astronomical_events", settings.values.get("astronomical_events", false))))
+		ELAstronomicalEvents.configure(state, bool(scenario.get("astronomical_events", settings.values.get("astronomical_events", true))))
 	_loading(1.0)
 	return true
 

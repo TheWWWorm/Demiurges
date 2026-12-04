@@ -1466,7 +1466,7 @@ func add_ai_choices(top := CHOICE_TOP) -> Control:
 func weekly_events_choice() -> bool:
 	if _weekly_events == null:
 		var preferences := option_settings()
-		_weekly_events = bool(chapter.get("astronomical_events", preferences.values.get("astronomical_events", false) if preferences != null else false))
+		_weekly_events = bool(chapter.get("astronomical_events", preferences.values.get("astronomical_events", true) if preferences != null else false))
 	return bool(_weekly_events)
 
 ## Text control rectangle from the Controls registry, in the 1024 layout.

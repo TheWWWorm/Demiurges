@@ -1,10 +1,12 @@
 ---
-title: Unused astronomical events
+title: Astronomical events (cut, restored)
 category: story
 order: 93
-summary: Twenty original combat events, the disabled selector, and their optional restoration with weekly announcements
+summary: Twenty combat events cut from the original game, the disabled selector, and their restoration in Demiurges with weekly announcements
 ---
 Etherlords retains an unfinished system of **astronomical events**: temporary conditions intended to change battles throughout the world. The game data contains **20 event definitions**, and some effects still have code. However, the examined release executable always selects **no automatic event**. They belong to the first game's [cut content](cut-content-el1).
+
+**The original game never used them; Demiurges restores them.** In Etherlords I solo adventures the events are on by default (see “In Demiurges” below); they can be turned off in Options or when setting up a mission.
 
 ## What the manual describes
 
@@ -65,7 +67,7 @@ Those resets use the elapsed-day counter modulo seven. They continue to work eve
 
 ## In Demiurges
 
-**Options → Gameplay → Etherlords I → Astronomical events** enables all 20 definitions in solo campaigns and single scenarios, including random maps. It is **off by default**. You can also enable it in an existing adventure. Network games, standalone duels, puzzles and tutorials do not acquire random events.
+**Options → Gameplay → Etherlords I → Astronomical events** enables all 20 definitions in solo campaigns and single scenarios, including random maps. It is **on by default**; turn it off there or in mission setup. You can also change it in an existing adventure. Network games, standalone duels, puzzles and tutorials do not acquire random events.
 
 The remake supplies the missing schedule, using **Heroes III's event frequency**: the first seven days are quiet; ordinary weeks have a **25%** chance of an event. The first week of each later four-week month (days 29, 57, and so on) has a **50%** chance. Heroes III divides that monthly chance into 40% growth and 10% plague; Demiurges uses its own 20 astronomical effects instead. This borrows the frequency, not Heroes III's creature-growth or plague mechanics. Sources: [VCMI's game configuration](https://github.com/vcmi/vcmi/blob/develop/config/gameConfig.json) and [week selection](https://github.com/vcmi/vcmi/blob/develop/server/processors/NewTurnProcessor.cpp).
 

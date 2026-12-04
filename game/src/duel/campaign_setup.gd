@@ -79,7 +79,7 @@ func build(available: Dictionary, initial: String) -> void:
 		_monster_row.add_child(_monster_help)
 		_weekly_checkbox = CheckBox.new()
 		_weekly_checkbox.name = "WeeklyEvents"
-		_weekly_checkbox.button_pressed = bool(settings.values.get("astronomical_events", false))
+		_weekly_checkbox.button_pressed = bool(settings.values.get("astronomical_events", true))
 		rows.add_child(_weekly_checkbox)
 	description = RichTextLabel.new()
 	description.custom_minimum_size = Vector2(510, 230)
@@ -112,7 +112,7 @@ func build(available: Dictionary, initial: String) -> void:
 	edition.item_selected.connect(func(_index: int):
 		saved.call()
 		ai_levels.clear()
-		if _weekly_checkbox != null: _weekly_checkbox.button_pressed = bool(settings.values.get("astronomical_events", false))
+		if _weekly_checkbox != null: _weekly_checkbox.button_pressed = bool(settings.values.get("astronomical_events", true))
 		_campaigns()
 		reset_ai())
 	campaign.item_selected.connect(func(_index: int): _chapters())

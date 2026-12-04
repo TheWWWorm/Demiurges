@@ -40,8 +40,10 @@ extends RefCounted
 ## from before them carry "smart_ai" and "living_world" switches instead.
 ## "second_balance": the first game plays the cards both games share by the
 ## second game's values and rules (ELSecondBalance; needs Etherlords II).
-## "astronomical_events": opt-in weekly events in solo EL1 adventures. New
-## games inherit this preference; saved games retain their own choice.
+## "astronomical_events": weekly events in solo EL1 adventures, on by default
+## ("astronomical_events_on": a file saved before they were on by default
+## lacks it and turns them on once). New games inherit this preference;
+## saved games retain their own choice.
 ## "battle_interface": the battle panel's size (0 automatic, the sharpest
 ## size near the panel's former one; 1..4 one, one and a half, two or three
 ## screen pixels per original pixel; ELHudFrame.SIZES).
@@ -101,7 +103,7 @@ const WORLD_AI_LEVELS := [
 	["Smarter", "Computer heroes choose skills, buy spells and runes, and cast global spells."],
 	["Living world", "Smarter, and idle computer heroes patrol their lands, raid weakly held sites, escort a weaker hero to a siege and go back for runes; each computer player keeps its own temperament."]]
 const SHARED := {"ambience": 0.55, "shadows": true, "soft_shadows": false, "contact_shading": false, "weather": true, "helper_overlay": false, "antialiasing": -1, "sharpening": 0, "terrain_detail": false, "enhanced_water": false, "bloom": false, "soft_particles": false, "spell_light": true, "discord_activity": true, "renderer": 0, "path_tracing": false, "sky_light": 1.0, "light_bounces": 2, "show_fps": false, "hardware_check": 0, "free_movement": true, "duel_ai": 2, "world_ai": 1, "battle_estimate": false, "cast_icons": true, "first_battle_dome": true, "first_battle_start_still": false, "first_shore_objects": true, "second_balance": false,
-	"astronomical_events": false,
+	"astronomical_events": true, "astronomical_events_on": true,
 	"day_night_cycle": true, "day_night_preview": 0, "day_night_length": 2,
 	"window_mode": 1, "window_width": 0, "window_height": 0, "frame_rate": 0,
 	"upscaler": 0, "upscale_quality": 1, "frame_generation": false, "ray_reconstruction": false, "battle_interface": 0, "battle_gap": 0, "battle_gap_2": 2, "battle_gap_3": 1, "battle_readouts": true, "battle_history": true, "camera_drag_lock": false, "edge_rotate": false,
@@ -361,6 +363,7 @@ func load_file(path := "user://settings.json") -> void:
 	var version: Variant = raw.get("version", 0)
 	if (version is int or version is float) and version < SETTINGS_VERSION: shared = migrate_upscaling(shared, int(version))
 	for key: String in SHARED: values[key] = _clean(key, shared.get(key), values[key])
+	if not shared.has("astronomical_events_on"): values.astronomical_events = true
 	# Before the AI choices: a "smarter computer players" switch and a
 	# "living world" switch.
 	if not shared.has("duel_ai") and shared.get("smart_ai") is bool: values.duel_ai = 2 if shared.smart_ai else 1

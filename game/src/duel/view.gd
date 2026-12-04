@@ -7585,7 +7585,7 @@ func remake_session(_owner: ELFrontMenu, phase: String) -> void:
 	match phase:
 		"open":
 			var adventure := _ai_game()
-			_astronomy_wanted = ELAstronomicalEvents.enabled(adventure) if adventure != null else bool(settings.values.get("astronomical_events", false))
+			_astronomy_wanted = ELAstronomicalEvents.enabled(adventure) if adventure != null else bool(settings.values.get("astronomical_events", true))
 			_settings_before = {"values": settings.values.duplicate(true), "light_view": is_instance_valid(path_tracing) and path_tracing.lighting_view, "ai": ELAIChoice.of(_ai_game()),
 				"hotkeys": {"el1": settings.hotkey_overrides("el1").duplicate(), "el2": settings.hotkey_overrides("el2").duplicate()}}
 		"apply":
@@ -8226,7 +8226,7 @@ func _gameplay_page(page: VBoxContainer) -> void:
 	var first := _settings_box(page, "Etherlords I")
 	var astronomy_toggle := CheckButton.new()
 	astronomy_toggle.name = "AstronomicalEvents"
-	astronomy_toggle.button_pressed = _astronomy_wanted if not _settings_before.is_empty() else (ELAstronomicalEvents.enabled(ai_game) if ai_game != null else bool(settings.values.get("astronomical_events", false)))
+	astronomy_toggle.button_pressed = _astronomy_wanted if not _settings_before.is_empty() else (ELAstronomicalEvents.enabled(ai_game) if ai_game != null else bool(settings.values.get("astronomical_events", true)))
 	astronomy_toggle.disabled = strategic_session != null or (ai_game != null and ai_game.tutorial)
 	astronomy_toggle.toggled.connect(func(enabled: bool):
 		_astronomy_wanted = enabled

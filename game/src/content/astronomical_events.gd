@@ -7,7 +7,7 @@ const CODES := ["CSI1", "CSI2", "CSR1", "CSR2", "SSI1", "SSI2", "SSR1", "SSR2", 
 const COSTS := {"CSI1": ["Creature", 1], "CSI2": ["Creature", 2], "CSR1": ["Creature", -1], "CSR2": ["Creature", -2],
 	"SSI1": ["Sorcery", 1], "SSI2": ["Sorcery", 2], "SSR1": ["Sorcery", -1], "SSR2": ["Sorcery", -2],
 	"ESI1": ["Enchantment", 1], "ESI2": ["Enchantment", 2], "ESR1": ["Enchantment", -1], "ESR2": ["Enchantment", -2]}
-const HELP := "Optional events for solo Etherlords I adventures. Heroes III frequency: 25% each week, 50% at the start of a later four-week month; the first week is quiet. Events last seven days and affect both sides in all battles. Announcements explain the effect. Saved with the game; existing battles keep their own rules. Off by default."
+const HELP := "Events cut from the original, restored for solo Etherlords I adventures. Heroes III frequency: 25% each week, 50% at the start of a later four-week month; the first week is quiet. Events last seven days and affect both sides in all battles. Announcements explain the effect. Saved with the game; existing battles keep their own rules. On by default."
 const WEEK_CHANCE := 25
 const TRIGGER_CHANCE := 15
 const MONTH_CHANCE := 50 # Heroes III: 40% growth + 10% plague, not two independent rolls.

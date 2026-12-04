@@ -18,8 +18,8 @@
   "translation_keys": 17,
   "files": {
     "data/en/index.json": {
-      "bytes": 416783,
-      "sha256": "b4fb857dda04923392a5b6d59d44aa3ca639aaed3506f078f44a2e69d6f13694"
+      "bytes": 417095,
+      "sha256": "93a061be1d0cd6ddcbf976c837e9b791715c3fa8a44c298b44470f5c07beb153"
     },
     "data/en/pages/abilities.json": {
       "bytes": 2238,
@@ -58,8 +58,8 @@
       "sha256": "df8b28270cd027d226b6b675593468fd1ec846b78512829047f5f695608d542a"
     },
     "data/en/pages/astronomical-events.json": {
-      "bytes": 10454,
-      "sha256": "edc7f1b9e068fb77db028f44c192988a41846a0f5a2f7c7175215f944f7d3596"
+      "bytes": 10750,
+      "sha256": "062e765874254676f4d93e57cb4f9285b33eefaef979d70930195887aa63106d"
     },
     "data/en/pages/attack-defence.json": {
       "bytes": 2298,
@@ -1542,8 +1542,8 @@
       "sha256": "6f8f745dbf571d0f217c7ac1489e1251b45f7c343eda19f213367726e18d8f73"
     },
     "data/en/pages/cut-content-el1.json": {
-      "bytes": 16023,
-      "sha256": "8fe01dd51098e38b5bf764cc386bacbe22c8ddf7df5250ac2d9467773bfd7747"
+      "bytes": 16041,
+      "sha256": "ff02425fd5c7850c46cab6a9a7b294454daa5b6d3b380f64b917cd12c41af911"
     },
     "data/en/pages/cut-content-el2.json": {
       "bytes": 17306,
@@ -1626,8 +1626,8 @@
       "sha256": "6d6da531b79bd94b4e6040dfcb505eef8fed3338544f9fe0f04981f231fa61da"
     },
     "data/en/pages/options.json": {
-      "bytes": 17224,
-      "sha256": "fa82fbf5613ff646ec2d40154fc7fd678aedbcfe59ea9030f2f9f9baaf4be85a"
+      "bytes": 17223,
+      "sha256": "f2f56bc598739e71fad9aea9222c5367d4f44ccc113c5e174f61474ffdc2a905"
     },
     "data/en/pages/pale.json": {
       "bytes": 4811,
@@ -1978,8 +1978,8 @@
       "sha256": "d18c0bf1a09af1788f0ca5427f86b6ecbb3cc60bc9a08d9da6d1b068de46ddaa"
     },
     "data/ru/index.json": {
-      "bytes": 735657,
-      "sha256": "d917c19ebdcc1cb0abb3f665de34d30f4f8b9030c398f23f129aaab2b8f84cbe"
+      "bytes": 736191,
+      "sha256": "43e136fc32f3812465e1f0886de7932a28596b4ec01c67b959ca55a6de21ad02"
     },
     "data/ru/pages/abilities.json": {
       "bytes": 3685,
@@ -2018,8 +2018,8 @@
       "sha256": "4d8b01ebff7f3c647fc24ef8af4788634fc07154af0ca86113ed98221270c20b"
     },
     "data/ru/pages/astronomical-events.json": {
-      "bytes": 17441,
-      "sha256": "9f30442c68789ecfd4f8dc1e9d20e0f88d6db0631396e0076f0f0714b5207d11"
+      "bytes": 17984,
+      "sha256": "98c01b60609363bfb441087c01299ae5ca223bba8df9dc18af59f3d0e7869b72"
     },
     "data/ru/pages/attack-defence.json": {
       "bytes": 3699,
@@ -3502,8 +3502,8 @@
       "sha256": "25c0f933fab4fad7450684b6d2b47eb0291bde73369edb1d97b370e9bcd69337"
     },
     "data/ru/pages/cut-content-el1.json": {
-      "bytes": 23854,
-      "sha256": "69a0a4f5fa6b522ba77c4141cff74b944663a7fa55c38b0ef07d96ca215c8271"
+      "bytes": 23872,
+      "sha256": "ecf492a6e0d49b55c11db9ce7b507b2deee02771698635b47437e1b7212a0fc9"
     },
     "data/ru/pages/cut-content-el2.json": {
       "bytes": 27947,
@@ -3586,8 +3586,8 @@
       "sha256": "a68bdd470412cfb62806a3e905db000f1055611136738f7110084f7f732a8589"
     },
     "data/ru/pages/options.json": {
-      "bytes": 29601,
-      "sha256": "7430ed30a973183b0943bdb5f82dbdbd0a86fc7294212c9137593266fab8ef43"
+      "bytes": 29599,
+      "sha256": "9cede495b98c90c84117de83eef279394e40aa175027a6c704dc162f2af9fd93"
     },
     "data/ru/pages/pale.json": {
       "bytes": 7741,
@@ -6886,5 +6886,5 @@
       "sha256": "14c1581525cfbcc1e4438ed1f725dc5396f6a4f7017967283b15f96cf119b659"
     }
   },
-  "bytes": 15373982
+  "bytes": 15375700
 }

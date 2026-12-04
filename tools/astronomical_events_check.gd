@@ -173,7 +173,19 @@ func _calendar_and_saves() -> void:
 		for roll in 100:
 			if not ELAstronomicalEvents.choose(week, roll, 0).is_empty(): count += 1
 		check(count == (0 if week == 1 else (50 if week in [5, 9] else 25)), "exact Heroes III event frequency for week " + str(week))
-	check(not ELSettings.new().values.astronomical_events and not ELAstronomicalEvents.enabled(state), "option defaults off")
+	check(ELSettings.new().values.astronomical_events and not ELAstronomicalEvents.enabled(state), "option defaults on; an unconfigured adventure has no events")
+	# A settings file from before the default changed turns the events on once;
+	# a later file keeps the player's choice.
+	var path := "user://astronomy_settings_check.json"
+	for case: Array in [[{"astronomical_events": false}, true, "an older settings file turns events on"],
+			[{"astronomical_events": false, "astronomical_events_on": true}, false, "a newer settings file keeps events off"]]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_string(JSON.stringify({"version": ELSettings.SETTINGS_VERSION, "shared": case[0]}))
+		file.close()
+		var loaded_settings := ELSettings.new()
+		loaded_settings.load_file(path)
+		check(loaded_settings.values.astronomical_events == case[1], case[2])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	ELAstronomicalEvents.configure(state, true)
 	check(state.astronomy.code == "" and not ELAstronomicalEvents.pending(state), "the opening week stays quiet")
 	var seen := {}
