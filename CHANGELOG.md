@@ -7,14 +7,18 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 ### Day and night
 
 - Offer 3, 7, 10 or 15 minute day/night cycles; 10 minutes is the new default.
-- Light the day/night cycle in the scene itself instead of tinting the whole screen.
+- Light the day/night cycle in the scene itself instead of tinting the whole screen: night lowers the sun and ambient light, the moon follows its own lower path with its own shadows, and with path tracing the sky and bounced light follow the clock. Battles have their own night calibration that keeps heroes readable.
+- On the adventure map, flames, lamps, energy and crystals in the original art light their surroundings at night, and full-bright scenery follows the daylight. These lights fade in and out instead of popping as the camera pans.
+- Duel backdrops tint only the sky at night; painted trees, terrain and buildings keep their colours.
+- Outdoor duels fade their arena edges at night and can show hovering fire at the sides, each flame lighting the scene.
+- Etherlords I map heroes keep their idle particle effects, as in Etherlords II.
 
 ### Path tracing performance and look
 
 - Much faster path tracing on dense adventure maps: traced tree sway is refreshed a few trees per frame (every tree within about two seconds) instead of all trees at once, small scenes such as duel arenas still sway every frame, a map effect's merged lights are reused while its glow is unchanged, and morphing models blend their frames in native code on Windows and Linux. On an RTX 3090 the densest night map went from about 24 FPS to about 55 FPS.
 - Steadier world-map shadows and less per-frame work while panning.
 - Set up the path tracer's GPU side before a battle starts and keep the loading screen over a traced battle's first frames; stalls no longer move the sun, and lighting stays smooth until DLSS Ray Reconstruction runs.
-- Light-emitting map objects fade their lights in and out instead of popping as the camera pans.
+- A hidden or minimized game window stops path-tracing work.
 
 ### Interface
 
