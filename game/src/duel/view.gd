@@ -2393,7 +2393,7 @@ func _opening_script_summons() -> void:
 func _script_arrival(id: int, wait: float) -> void:
 	_creature_arrival(duel.creatures.get(id, {}), wait)
 
-## Water Link also waits for the previous figure's death. Use its event's
+## Water Link also waits for the previous figure's death clip to start. Use its event's
 ## creature: the rules may already have moved past this queued arrival.
 func _creature_arrival(c: Dictionary, wait: float, after_death := -1) -> void:
 	if c.is_empty() or not models.has(int(c.id)): return
@@ -2457,10 +2457,13 @@ func _step_arrivals(instant := false) -> void:
 		var waited := elapsed - float(arrival.since)
 		if float(arrival.shown_at) < 0.0:
 			# The old figure can still be awaiting a spell's impact or a melee
-			# blow, so wait for its removal, not a guessed death-clip duration.
+			# blow. Both originals start the summon effect at the owner's side
+			# as its death clip starts, so the new figure appears while the
+			# old one is still falling (#393, #403).
 			var previous := int(arrival.get("after_death", -1))
-			if models.has(previous):
-				if not instant: continue
+			if models.has(previous) and not instant:
+				if not models[previous].get_meta("dying", false): continue
+			elif models.has(previous):
 				# Skipping this arrival also finishes its preceding death. If
 				# the impact was still held, play the death sound before removal.
 				if not models[previous].get_meta("dying", false): _show_hit({"kind": "death", "target": previous})

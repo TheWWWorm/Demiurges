@@ -3959,8 +3959,9 @@ func _summon(side: int, card: String, after_death := -1) -> void:
 	if not ELCatalog.creature_aura(profile, card).is_empty() or global_enchantment_count("WRBN") > 0: _refresh_armies()
 	else: _refresh_stats(creature)
 	var arrival := {"kind": "summon", "creature": creature.duplicate(true)}
-	# Water Link resolves immediately in the rules. Its new figure appears
-	# only after the previous one's death, even when both share a card (#393).
+	# Water Link resolves immediately in the rules. Its new figure's summon
+	# effect waits for the previous one's death clip to start, even when both
+	# share a card (#393, #403).
 	if after_death >= 2: arrival.after_death = after_death
 	_emit(arrival)
 	_aura_arrival_cues(creature)
