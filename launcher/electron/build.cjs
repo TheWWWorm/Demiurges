@@ -12,6 +12,7 @@ async function build() {
     await fs.cp(path.join(__dirname, name), path.join(staging, 'electron', name), { recursive: true });
   }
   await fs.cp(path.join(project, 'assets'), path.join(staging, 'assets'), { recursive: true });
+  await fs.copyFile(path.resolve(project, '../game/assets/branding/icon.ico'), path.join(staging, 'assets', 'icon.ico'));
   const metadata = require('../package.json');
   await fs.writeFile(path.join(staging, 'package.json'), JSON.stringify({ name: metadata.name, version: metadata.version, main: metadata.main, description: metadata.description, author: 'Demiurges contributors', license: 'Apache-2.0' }));
   for (const name of ['LICENSE.md', 'THIRD_PARTY_NOTICES.md']) await fs.copyFile(path.resolve(project, '..', name), path.join(staging, name));

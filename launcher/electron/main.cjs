@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, screen, Tray, Menu, nativeImage } = require('electron');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -18,7 +18,7 @@ const root = rootIndex >= 0 ? path.resolve(process.argv[rootIndex + 1]) : path.r
 const host = app.isPackaged ? path.join(process.resourcesPath, 'LauncherHost.exe') : path.resolve(__dirname, '../../build/launcher/LauncherHost.exe');
 const entry = path.join(__dirname, 'ui/index.html');
 const entryURL = pathToFileURL(entry).href;
-let window, active = null, capabilityJob = null, prepared = null, quitting = false, updates;
+let window, active = null, capabilityJob = null, prepared = null, quitting = false, updates, tray = null, language;
 const services = new Set();
 const validActions = new Set(['initialize', 'state', 'read', 'probe', 'save', 'play', 'safe', 'check', 'install', 'rollback', 'capabilities', 'gpu']);
 const keys = ['renderer', 'upscaler', 'upscale_quality', 'frame_generation', 'path_tracing', 'ray_reconstruction'];
@@ -33,6 +33,38 @@ function settings(value) {
     result[key] = value[key];
   }
   return result;
+}
+// While the game runs, the launcher waits in the notification area instead of
+// beside the game on the taskbar, where both carry the same icon.
+const trayText = {
+  en: { tip: 'Demiurges Launcher: the game is running', show: 'Show launcher' },
+  ru: { tip: 'Лаунчер Demiurges: игра запущена', show: 'Показать лаунчер' }
+};
+function trayIcon() {
+  for (const file of [path.join(__dirname, '../assets/icon.ico'), path.resolve(__dirname, '../../game/assets/branding/icon.ico')]) {
+    const image = nativeImage.createFromPath(file);
+    if (!image.isEmpty()) return image;
+  }
+  return nativeImage.createEmpty();
+}
+function showWindow() {
+  if (!window || window.isDestroyed()) return;
+  window.show(); window.restore(); window.focus();
+}
+function toTray() {
+  if (!window || window.isDestroyed()) return;
+  if (!tray) {
+    const text = trayText[language] || trayText.en;
+    tray = new Tray(trayIcon());
+    tray.setToolTip(text.tip);
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: text.show, click: showWindow }]));
+    tray.on('click', showWindow);
+  }
+  window.hide();
+}
+function leaveTray() {
+  tray?.destroy(); tray = null;
+  showWindow();
 }
 function emit(event) { if (window && !window.isDestroyed()) window.webContents.send('launcher:event', event); }
 function trusted(event) { if (event.senderFrame !== window?.webContents.mainFrame || event.senderFrame.url !== entryURL) throw Error('Untrusted launcher frame.'); }
@@ -57,7 +89,7 @@ function service(request, background = false) {
         else if (message.type === 'error') error = message.data;
         else {
           if (message.type === 'game-started') job.playing = true;
-          if (message.type === 'game-window' && window && !window.isDestroyed() && !process.argv.includes('--no-minimize')) window.minimize();
+          if (message.type === 'game-window' && !process.argv.includes('--no-minimize')) toTray();
           if (message.type === 'prepared') prepared = message.data;
           else if (!background || message.type === 'graphics-check') emit(message);
         }
@@ -68,7 +100,7 @@ function service(request, background = false) {
       const wasPlaying = job.playing;
       if (active === job) active = null;
       services.delete(job);
-      if (wasPlaying && window && !window.isDestroyed()) { window.restore(); window.show(); window.focus(); }
+      if (wasPlaying) leaveTray();
       if (code !== 0 || error || result === undefined) reject(Error(error || stderr || 'The launcher service ended unexpectedly.'));
       else {
         if (['read', 'save'].includes(request.action)) prepared = result;
@@ -110,9 +142,8 @@ async function run(action, choices) {
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (window) { window.restore(); window.focus(); } });
+  app.on('second-instance', showWindow);
   app.whenReady().then(() => {
-    let language;
     const preferenceFile = path.join(app.getPath('userData'), 'launcher-preferences.json');
     const readLanguage = async () => {
       if (language) return language;
@@ -169,6 +200,7 @@ else {
   });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
+    tray?.destroy(); tray = null;
     updates?.stop();
     for (const job of services) if (!job.playing) job.child.stdin.write('cancel\n');
   });
