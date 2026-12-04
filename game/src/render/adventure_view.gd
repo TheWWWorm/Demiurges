@@ -19,6 +19,11 @@ var director: ELAdventureDirector
 var world: ELAdventureScene
 ## Ground rings under the hovered object and the selected hero.
 var rings: ELSelectionRing
+## Hold Alt: every object the pointer could use glows (ELMapHighlight).
+var highlight: ELMapHighlight
+var _highlight_wait := 0.0
+## Holds the highlight as Alt does (checks and captures without a keyboard).
+var highlight_forced := false
 var camera: Camera3D
 ## First-person walk over the map (the "map_first_person" hotkey), made on
 ## first use.
@@ -344,6 +349,8 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 	rings.surface = map
 	world.add_child(rings)
 	if not rings.setup(profile): rings.textures.clear()
+	highlight = ELMapHighlight.new(world)
+	world.add_child(highlight)
 	camera = Camera3D.new()
 	# A hidden battle can still own the viewport's WorldEnvironment. Bind
 	# this map's illumination explicitly, including its water reflection.
@@ -609,6 +616,7 @@ func _process(delta: float) -> void:
 		_pending_speech = {}
 		_show_second_dialogue(speech)
 	_update_rings(delta)
+	_update_highlight(delta)
 	# The walker hears from where it stands.
 	var listener := camera.global_position if _free_looking() else target
 	if audio != null:
@@ -754,6 +762,38 @@ func _update_rings(delta: float) -> void:
 	var hover_place := _ring_place(hover)
 	var selected_place := _ring_place(selected)
 	rings.show_rings(delta, hover, hover_place[0], hover_place[1], selected, selected_place[0], selected_place[1], selected >= 0 and hero.get("danger_pulse", false))
+
+## While Alt is held over the map (and the window has focus, nothing modal
+## open), the objects the pointer could use glow; the set is rechecked a few
+## times a second, as fog lifts or objects come and go.
+func _update_highlight(delta: float) -> void:
+	if highlight == null: return
+	var held := (highlight_forced or Input.is_key_pressed(KEY_ALT) and DisplayServer.window_is_focused()) and visible and not paused and not console_open and hero_screen == null \
+		and not _cursor_modal() and not _free_looking()
+	if not held:
+		_highlight_wait = 0.0
+		highlight.clear()
+		return
+	_highlight_wait -= delta
+	if _highlight_wait > 0.0: return
+	_highlight_wait = 0.25
+	var ids := []
+	for id: int in state.objects:
+		if highlightable(state.objects[id]): ids.append(id)
+	highlight.show_objects(ids)
+
+## Whether the Alt highlight lights `item`: the objects a click can use.
+## Heroes and creatures; in the first game the buildings and pickups its
+## pointer picks (castles, sites, titled extra buildings), in the second any
+## drawn object but scenery.
+func highlightable(item: Dictionary) -> bool:
+	if item.is_empty() or not item.get("alive", false) or not item.get("visible", false) or not item.get("placed", true) or item.get("fortified", false): return false
+	var group := str(item.get("group", ""))
+	if group == "terrain_objects" or _fogged(item): return false
+	if item.get("type") in ["hero", "monster"]: return true
+	if state.map.profile.id != "el1": return ELSecondMapTooltips.pickable(state, item)
+	return ELFirstScenario.is_castle(item) or group in FIRST_SITE_GROUPS or ELMapPickups.is_pickup(item) \
+		or (group == "additional_buildings" and not ELAdditionalBuildings.title(state.map.profile, item).is_empty())
 
 ## Ground point and footprint (cells) of an object for its ring.
 func _ring_place(uid: int) -> Array:

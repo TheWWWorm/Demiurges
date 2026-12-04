@@ -24,6 +24,7 @@ The original controls work as in the games. These keys are the most useful.
 | Right drag, wheel | turn and zoom the camera | turn and zoom the camera |
 | R | reset the camera | — |
 | Page Up / Page Down | zoom in or out | zoom in or out |
+| Hold Alt | | every object you can use (heroes, creatures, castles, sites, pickups) glows gold |
 | Arrows | orbit or tilt the camera | EL1 pans, Ctrl+arrows rotate or tilt. EL2 Left/Right rotate and Up/Down zoom |
 | W A S D | — | move the camera |
 | H or Home | — | follow the selected hero |
