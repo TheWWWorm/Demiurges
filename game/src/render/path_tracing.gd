@@ -128,6 +128,8 @@ var _env: Environment
 var _arena: ELArena
 var _effects: ELCombatEffects
 var _adventure_effects: Array[ELAdventureEffects] = []
+## Each map effect provider's last glow list and its merged lights.
+var _merged_glows := {}
 var _models: Array[ELModel] = []
 var _static_nodes: Array[GeometryInstance3D] = []
 var _wind_nodes: Array[MultiMeshInstance3D] = []
@@ -1640,8 +1642,16 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 	var battle := glows.size()
 	# The map's glows light as lamps do, where they are (no battle ground to
 	# hang them over).
+	var merged_now := {}
 	for source: ELAdventureEffects in _adventure_effects:
-		if is_instance_valid(source): glows.append_array(ELGlowLights.merged(source.glow_sources()))
+		if not is_instance_valid(source): continue
+		# Merging is the costly part and most frames repeat the last glow.
+		var raw := source.glow_sources()
+		var cached: Array = _merged_glows.get(source, [])
+		if cached.is_empty() or cached[0] != raw: cached = [raw, ELGlowLights.merged(raw)]
+		merged_now[source] = cached
+		glows.append_array(cached[1])
+	_merged_glows = merged_now
 	var spells := []
 	for index in glows.size():
 		var glow: Array = glows[index]
