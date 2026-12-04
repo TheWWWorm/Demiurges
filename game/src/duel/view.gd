@@ -1694,12 +1694,9 @@ func _target(id: int) -> void:
 			elif duel.valid_grave_targets(card).is_empty(): _hint("No graveyard holds a creature to return.")
 			else:
 				exchange_target = id
+				# Either graveyard: the hero is clicked first, as in the
+				# original (player report #402).
 				_hint("Now click a hero portrait and choose a creature in that graveyard. Esc cancels.")
-				# The own graveyard opens when it holds a creature (#123).
-				var own := duel.active_side()
-				var opened := own if not duel.valid_grave_targets(card, own).is_empty() else 1 - own
-				selected_creature = opened
-				inspect_graveyard = true
 		elif effect in ["reanimate", "repair", "pale_revival"]:
 			if id >= 2: _hint("Click a hero portrait to open that graveyard.")
 			else:
@@ -1776,14 +1773,15 @@ func _cast_card(index: int) -> void:
 		selection = -1 if selection == index else index
 		var wanted := "hero portrait to open its graveyard" if duel.target_kind(card) == "grave" else duel.target_kind(card)
 		_hint("Select a %s for %s. Esc cancels." % [wanted, duel.card_name(card)])
-		# A spell that takes a creature straight from a graveyard opens the
-		# one it can use, the own first (player report #123).
-		var effect: String = ELCatalog.rule(profile, card).get("effect", "")
-		if selection == index and duel.target_kind(card) == "grave" and effect in ["reanimate", "repair"]:
+		# A spell that takes a creature from the own graveyard only opens it
+		# at once (player report #123); one that can use either graveyard
+		# (Quick Fix) waits for a hero portrait, as in the original (#402).
+		var rule := ELCatalog.rule(profile, card)
+		var own_only: bool = rule.get("effect", "") == "repair" or (rule.get("effect", "") == "reanimate" and rule.get("own_grave", false))
+		if selection == index and duel.target_kind(card) == "grave" and own_only:
 			var side := duel.active_side()
-			var opened := side if not duel.valid_grave_targets(card, side).is_empty() else (1 - side if not duel.valid_grave_targets(card, 1 - side).is_empty() else -1)
-			if opened >= 0:
-				selected_creature = opened
+			if not duel.valid_grave_targets(card, side).is_empty():
+				selected_creature = side
 				inspect_graveyard = true
 				_hint("Choose a creature in this graveyard. Esc cancels.")
 	else:
@@ -10273,6 +10271,10 @@ func _strip_pressed(index: int) -> void:
 	var ability := _enchantment_ability(enchantment, subject)
 	if not ability.is_empty() and _human_turn() and duel.can_use_ability(subject, ability.key): _select_ability(subject, ability)
 
+## Graveyard abilities that may take a creature from either hero's graveyard
+## (the rest use the own one only).
+const EITHER_GRAVE_ABILITIES := ["gnaw", "sinister", "necromancy"]
+
 func _select_ability(source: int, ability: Dictionary) -> void:
 	if not _human_turn() or not duel.can_use_ability(source, ability.key): return
 	selection = -1
@@ -10296,13 +10298,14 @@ func _select_ability(source: int, ability: Dictionary) -> void:
 		ability_selection = {"source": source, "key": ability.key, "target": ability.target, "second": ability.get("second", "")}
 		var wanted := "a creature or hero" if ability.target == "any" else ("a hero's graveyard" if ability.target == "grave" else "a " + str(ability.target))
 		_hint("%s: choose %s. Esc cancels." % [ability.name, wanted])
-		# A graveyard ability opens the graveyard it can use, the own first
-		# (player report #123).
-		if ability.target == "grave":
+		# An ability that takes a creature from the own graveyard only opens
+		# it at once (player report #123); one that can use either graveyard
+		# (Corpse Eater, the necromancers, the Pale samurai) waits for a hero
+		# portrait, as in the original (#402).
+		if ability.target == "grave" and String(ability.key) not in EITHER_GRAVE_ABILITIES:
 			var side := duel.active_side()
-			var opened := side if not duel.grave_ability_targets(source, ability.key, side).is_empty() else (1 - side if not duel.grave_ability_targets(source, ability.key, 1 - side).is_empty() else -1)
-			if opened >= 0:
-				selected_creature = opened
+			if not duel.grave_ability_targets(source, ability.key, side).is_empty():
+				selected_creature = side
 				inspect_graveyard = true
 				_hint("%s: choose a creature in this graveyard. Esc cancels." % ability.name)
 	_refresh()
