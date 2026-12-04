@@ -141,7 +141,8 @@ static func vertices(source: PackedVector3Array, transform: Transform3D, materia
 	var root: Vector3 = transform * (material.get_meta(ROOT) as Vector3)
 	var phases: Vector3 = material.get_shader_parameter("tree_phase")
 	var along := root.x * 0.8 + root.z * 0.6
-	var gust := (0.32 + 0.18 * sin(along * 0.78539816 - phases.x + root.x * 0.009) + 0.10 * sin(along * 0.36959914 - phases.y)) / 0.75
+	var own := 2.2 * sin(root.x * 1.731 + root.z * 2.377)
+	var gust := (0.32 + 0.18 * sin(along * 0.78539816 - phases.x + root.x * 0.009 - own) + 0.10 * sin(along * 0.36959914 - phases.y - 0.7 * own)) / 0.75
 	var inverse := transform.basis.inverse()
 	var result := source.duplicate()
 	for i in source.size():
@@ -149,6 +150,6 @@ static func vertices(source: PackedVector3Array, transform: Transform3D, materia
 		var height := maxf(world.y - root.y, 0.0)
 		if height <= 0.05: continue
 		var bend := (0.012 * height + 0.0006 * height * height) * gust * amount
-		var flutter := sin(phases.z + world.dot(Vector3(1.7, 2.3, 1.1))) * 0.018 * minf(height, 2.0) * amount
+		var flutter := (0.6 * sin(phases.z + world.dot(Vector3(1.7, 2.3, 1.1)) + own) + 0.4 * sin(-phases.z + world.dot(Vector3(-2.3, 1.3, 1.9)) - 1.3 * own)) * 0.018 * minf(height, 2.0) * amount
 		result[i] += inverse * Vector3(0.8 * bend + flutter * 0.6, -bend * bend * 0.3 + flutter * 0.5, 0.6 * bend - flutter * 0.6)
 	return result

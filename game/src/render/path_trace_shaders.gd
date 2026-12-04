@@ -278,10 +278,12 @@ vec3 wind_vertex(vec3 vertex) {
 	float height = max(world.y - root.y, 0.0);
 	if (height <= 0.05) return vertex;
 	float along = dot(root.xz, vec2(0.8, 0.6));
-	float gust = (0.32 + 0.18 * sin(along * 0.78539816 - push.phase.x + root.x * 0.009)
-		+ 0.10 * sin(along * 0.36959914 - push.phase.y)) / 0.75;
+	float own = 2.2 * sin(root.x * 1.731 + root.z * 2.377);
+	float gust = (0.32 + 0.18 * sin(along * 0.78539816 - push.phase.x + root.x * 0.009 - own)
+		+ 0.10 * sin(along * 0.36959914 - push.phase.y - 0.7 * own)) / 0.75;
 	float bend = (0.012 * height + 0.0006 * height * height) * gust * amount;
-	float flutter = sin(push.phase.z + dot(world, vec3(1.7, 2.3, 1.1))) * 0.018 * min(height, 2.0) * amount;
+	float flutter = (0.6 * sin(push.phase.z + dot(world, vec3(1.7, 2.3, 1.1)) + own)
+		+ 0.4 * sin(-push.phase.z + dot(world, vec3(-2.3, 1.3, 1.9)) - 1.3 * own)) * 0.018 * min(height, 2.0) * amount;
 	vec3 offset = vec3(0.8 * bend + flutter * 0.6, -bend * bend * 0.3 + flutter * 0.5, 0.6 * bend - flutter * 0.6);
 	return vertex + inverse(basis) * offset;
 }
