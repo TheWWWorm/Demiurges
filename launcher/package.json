@@ -1,7 +1,7 @@
 {
   "name": "demiurges-launcher",
   "productName": "Demiurges Launcher",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "private": true,
   "description": "Windows launcher for Demiurges",
   "main": "electron/main.cjs",

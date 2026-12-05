@@ -216,7 +216,7 @@ namespace Demiurges.Launcher
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             var client = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Demiurges-Launcher/1.0.7");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Demiurges-Launcher/1.0.8");
             return client;
         }
         public static async Task<Release> Check(CancellationToken token)

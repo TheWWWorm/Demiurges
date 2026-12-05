@@ -2,6 +2,37 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.38.0
+
+### Adventure map
+
+- Hold Alt on the adventure map and every object you can use glows gold.
+- Etherlords I astronomical events are on by default. The wiki notes they were cut from the original and that Demiurges restores them.
+- Etherlords I: holding the right button on a castle in the GlobalSpells castle column shows the original's castle info (name, picture, owner, energy and ether income) ([#404](https://github.com/TheWWWorm/Demiurges/issues/404)).
+
+### Performance
+
+- Windows: Forward+ draws on its own thread in the DLSS/FSR engine, about 70% faster on dense path-traced maps. Windows launcher 1.0.8 starts the game that way.
+- Path tracing reads animated map figures every other frame and map glows' patterns at most 15 times a second (on a dense map, models 4.5 to 3.3 ms and lights 2.3 to 0.4 ms a frame).
+- Long battles: a full graveyard no longer slows every refresh of the battle screen. With 1500 dead a refresh went from 74 ms to 4 ms; a streamed White Lord bee-loop battle had dropped to about ten frames a second.
+
+### Computer player
+
+- The Smarter computer player keeps attacking a hero of enormous health (80,000 or even two billion) instead of just ending its turn. The Original computer player keeps the originals' behaviour.
+- The Smarter computer player no longer ends its defence early after its safety check swaps the first block for a safer one: it thinks the rest of the defence over again and covers the next attacker too.
+
+### Fixes
+
+- Trees no longer show ripples marching through the forest when the map camera is turned, and a swaying tree's path-traced light no longer flickers.
+- Etherlords I: Blinding Illusion enfeebles its creature, its owner can break it, and its hold keeps its turn-start rune ([#401](https://github.com/TheWWWorm/Demiurges/issues/401)).
+- Spells and abilities that may take a creature from either graveyard ask for the hero first, as in both originals ([#402](https://github.com/TheWWWorm/Demiurges/issues/402)).
+- A Water Link return starts its summon effect as the old figure's death clip starts, and a killing spell plays at the creature it struck ([#403](https://github.com/TheWWWorm/Demiurges/issues/403)).
+- Etherlords I: global spell scrolls in the hero's items show the picture tooltip with the original's spacing ([#405](https://github.com/TheWWWorm/Demiurges/issues/405)).
+
+### Tools
+
+- Export tools for the standalone Etherlords II Discord duel app: duel data, hero portraits, combat icons, battle arenas, animated creature and hero sprite sheets, spell icons, the combat panel's and deck editor's art, and reference duel recordings.
+
 ## 0.37.0
 
 ### Day and night
