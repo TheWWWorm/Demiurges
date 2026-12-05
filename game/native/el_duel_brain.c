@@ -834,6 +834,9 @@ enum { PROOF_RUNNING, PROOF_FINISHED, PROOF_WON };
 
 typedef struct {
 	int ai, edition, health_worth, foe_worth, wide, width, leaf_turns, margin, fight_well;
+	/* What is taken off each hero's health before it is weighed (see
+	 * HEALTH_ANCHOR). */
+	int health_anchor[2];
 	int power_worth, guard_worth, tough_worth, leaf_attack, blend;
 	int64_t nodes, budget;
 	_Atomic int64_t *unassigned;
@@ -1370,8 +1373,27 @@ static int can_block(const State *s, const Unit *attacker, const Unit *blocker) 
 
 /* ---------------------------------------------------------------- evaluation */
 
+/* Health as the search counts it: point for point up to HEALTH_EASE, then
+ * HEALTH_EASE more for every doubling (straight between doublings), so that a
+ * hero of tens of thousands or more is still worth harming and no health,
+ * however large, weighs near a won battle. Whole numbers only: every
+ * platform reads the same. */
+#define HEALTH_EASE 1024
+/* A hero of more health than this at the question is weighed as if it had
+ * this much then (and what the lines take from it, point for point): a hero
+ * of tens of thousands is harmed as readily as any, where its whole health
+ * would outweigh a won battle and every line would look alike. Its real
+ * health still decides every death and the disturbance's race. */
+#define HEALTH_ANCHOR 300
+static int64_t health_points(const Search *x, int health) {
+	if (health <= HEALTH_EASE) return (int64_t)health * x->health_worth;
+	int64_t base = HEALTH_EASE, k = 0;
+	while (base * 2 <= health) { base *= 2; k++; }
+	return (int64_t)x->health_worth * (HEALTH_EASE + HEALTH_EASE * k) + (int64_t)x->health_worth * (health - base) / (base / HEALTH_EASE);
+}
+
 static int health_worth(const Search *x, int health) {
-	int v = health * x->health_worth;
+	int v = (int)health_points(x, health);
 	if (x->edition == 1) v += imin(health, 5) * 300 + imin(health, 8) * 200 + imin(health, 12) * 100;
 	return v;
 }
@@ -1528,9 +1550,10 @@ static int held_burn(const Search *x, const State *s, int side) {
 		const Card *card = &x->hand[side][slot];
 		if (channels < card->channels) continue;
 		int damage = imin(remaining, imax(0, ether - card_cost(x,s,card) - 3*s->he[foe][HE_ENBR]));
+		int64_t harm = health_points(x, remaining - x->health_anchor[foe]) - health_points(x, remaining - damage - x->health_anchor[foe]);
 		remaining -= damage;
-		int point = side == x->ai ? x->health_worth * x->foe_worth/100 : x->health_worth;
-		worth += imax(0, (int)imin64((int64_t)damage * point * 4 / 5, WIN/8) - x->card_worth);
+		if (side == x->ai) harm = harm * x->foe_worth / 100;
+		worth += imax(0, (int)imin64(harm * 4 / 5, WIN/8) - x->card_worth);
 	}
 	return worth;
 }
@@ -1541,7 +1564,7 @@ static int evaluate(const Search *x, const State *s, int turns) {
 	if (mine <= 0) return theirs <= 0 ? 0 : -(WIN + turns * 1000);
 	if (theirs <= 0) return WIN + turns * 1000;
 	int clock = clock_worth(x, s, &mine, &theirs);
-	int v = clock + health_worth(x, mine) - health_worth(x, theirs) / 100 * x->foe_worth;
+	int v = clock + health_worth(x, mine - x->health_anchor[x->ai]) - (int)((int64_t)health_worth(x, theirs - x->health_anchor[1 - x->ai]) * x->foe_worth / 100);
 	/* A card in hand, an ether channel and the hero's own enchantments count
 	 * as they do in the search this engine stands in for. */
 	v += (cards_held(s, x->ai) - cards_held(s, 1 - x->ai)) * x->card_worth;
@@ -1806,7 +1829,8 @@ static int evaluate_leaf(const Search *x, const State *s, int turns) {
 	if (v >= WIN || v <= -WIN) return v;
 	int through = incoming(s);
 	if (through > 0) {
-		int cost = through * x->health_worth / 2;
+		int target = s->health[1 - s->attacker] - x->health_anchor[1 - s->attacker];
+		int cost = (int)((health_points(x, target) - health_points(x, target - through)) / 2);
 		if (s->attacker == x->ai) cost = cost / 100 * x->foe_worth;
 		if (through >= s->health[1 - s->attacker]) cost += LETHAL;
 		v += s->attacker == x->ai ? cost : -cost;
@@ -9663,6 +9687,7 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 	const int32_t *at = in + HEADER;
 	for (int side = 0; side < 2; side++, at += HERO_FIELDS) {
 		s->health[side] = at[0];
+		x->health_anchor[side] = imax(0, at[0] - HEALTH_ANCHOR);
 		s->ether[side] = at[1];
 		s->channels[side] = at[2];
 		s->unknown[side] = imax(0, at[7]);

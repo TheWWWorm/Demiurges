@@ -520,6 +520,9 @@ class Line:
 	var without := -1
 
 class Context:
+	## The smarter player's reading of each hero's health: what is taken off
+	## it before it is weighed (see HEALTH_ANCHOR).
+	var health_anchor := PackedInt32Array([0, 0])
 	## Scores for identical positions within this decision. Script state is
 	## external to a board snapshot, so scripted positions are evaluated individually.
 	var leaf_scores := {}
@@ -771,6 +774,8 @@ static func _think(real: ELDuel, duel: ELDuel, stats: Dictionary, restricted: bo
 	ctx.second = ctx.edition == "el2"
 	var smart := bool(asked.get("smart", false))
 	ctx.smart = smart
+	if smart:
+		for side in 2: ctx.health_anchor[side] = maxi(0, int(duel.heroes[side].health) - HEALTH_ANCHOR)
 	ctx.budget = int(asked.get("budget", engine_budget()))
 	ctx.deadline_usec = int(asked.get("deadline_usec", 0))
 	ctx.cancel = asked.get("cancel")
@@ -2994,6 +2999,13 @@ static func study(position: ELDuel) -> Dictionary:
 	if start.scripts != null and start.scripts.search_only: start.scripts.close()
 	return {"side": ctx.ai, "value": root.value, "moves": ctx.trace}
 
+## The smarter player weighs a hero of more health than this as if it had
+## this much at the start of its think (and what the think's lines take from
+## it, point for point): a hero of tens of thousands of health is harmed as
+## readily as any, where the plain worth would sit at its top and every line
+## would look alike (the originals' computer then just ends its turn).
+const HEALTH_ANCHOR := 300
+
 static func side_value(ctx: Context, s: ELDuel, side: int) -> float:
 	if s.phase == ELDuel.Phase.FINISHED:
 		var lost := s.winner != side
@@ -3018,7 +3030,7 @@ static func side_value(ctx: Context, s: ELDuel, side: int) -> float:
 			value += float(worth)
 	else:
 		for c: Dictionary in s.army(side): value += creature_value(ctx, s, c)
-	var health := float(hero.health)
+	var health := float(int(hero.health) - ctx.health_anchor[side])
 	var channels := float(hero.channels)
 	value += health * w[2] * (1.0 if side == ctx.ai else ctx.foe_health) + float(hero.hand.size()) * w[4]
 	if ctx.second:
@@ -3032,7 +3044,14 @@ static func side_value(ctx: Context, s: ELDuel, side: int) -> float:
 		value += channels * w[3]
 	value += _hero_enchantments(ctx, hero)
 	if ctx.income > 0.0: value += ctx.income * _income(s, side, hero)
-	return clampf(value, 0.0, 20000.0 if ctx.second else 2000.0)
+	var top := 20000.0 if ctx.second else 2000.0
+	# The original player's worth stops at the top: past it (a hero of some
+	# 1,250 health in the first game) harming that hero is worth nothing, and
+	# it plays as if every line ends alike. The smarter player's keeps rising,
+	# ever more slowly, and stays below a won battle's even at the largest
+	# health, so a hero of tens of thousands is still worth harming.
+	if ctx.smart and value > top: return top + top * 0.2 * log(1.0 + (value - top) / (top * 0.2))
+	return clampf(value, 0.0, top)
 
 ## Remake option (`smart_income`): what the hero's ether storms, breezes and
 ## vortex will bring on later turns.
