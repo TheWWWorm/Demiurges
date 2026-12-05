@@ -9,7 +9,7 @@ extends SceneTree
 ##
 ## Needs rendering, so do not pass --headless. Writes, per creature:
 ##   <out>/<CODE>-front.webp and <out>/<CODE>-back.webp: one row per clip
-##     (idle, attack, hit, death), FRAMES cells per row, all cells the same size;
+##     (idle, attack, hit, death, and rest, tap, untap where the model has them), FRAMES cells per row, all cells the same size;
 ##   <out>/<CODE>.json: {cell: [w, h], anchor: [x, y] (the feet, in cell pixels),
 ##     density (cell pixels per world unit), clips: {idle: {row, frames, fps,
 ##     loop, impact (attack: the frame the blow lands, or -1)}}}.
@@ -29,7 +29,10 @@ const YAW_FRONT := 0.704
 const YAW_BACK := -2.438
 const FRAMES := 8
 ## Clip name in the model, and whether it loops.
-const CLIPS := [["idle", "cidle", true], ["attack", "uattack", false], ["hit", "uhit", false], ["death", "udeath", false]]
+## Resting creatures (tapped, or summoned this turn) stand in their resting
+## idle, reached by lying down and left by getting up (view.gd _turn_figure).
+const CLIPS := [["idle", "cidle", true], ["attack", "uattack", false], ["hit", "uhit", false], ["death", "udeath", false],
+	["rest", "ctapidle", true], ["tap", "utap", false], ["untap", "uuntap", false]]
 ## A hero's clips: its three cast gestures (view.gd _cast_gesture) besides.
 const HERO_CLIPS := [["idle", "cidle", true], ["summon", "usummon", false], ["enchant", "uenchantment", false], ["instant", "uinstant", false],
 	["attack", "uattack", false], ["hit", "uhit", false], ["death", "udeath", false]]
@@ -69,12 +72,9 @@ func _run() -> void:
 	var only := _arg("only")
 	if not only.is_empty(): codes.assign(only.split(","))
 	else:
-		var wanted := {}
-		for faction: String in ELCatalog.FACTIONS:
-			for code: String in ELCatalog.available_cards(profile, faction): wanted[code] = true
-		for preset: Dictionary in ELDuelPresets.shipped(profile):
-			for code: String in ELDuelPresets.choice(profile, preset).get("cards", []): wanted[code] = true
-		for code: String in wanted:
+		# Every creature a duel can bring out: deck cards, and the creatures
+		# spells summon (Maggot, Huntress, the Pale creatures...).
+		for code: String in profile.table("CombatSpells"):
 			if profile.table("CombatCreatures").has(code): codes.append(code)
 		codes.sort()
 	var heroes := _arg("heroes")
