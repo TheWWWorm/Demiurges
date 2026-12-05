@@ -10,6 +10,9 @@ extends SceneTree
 ##     with ui/combat_layout.json {controls: [...], parts: [...]}: the
 ##     combat screen's controls and the pieces drawn for them (CutParts);
 ##   <out>/ui/editor_layout.json  the same for the deck editor (EditPresetA6);
+##   <out>/ui/duel_layout.json  the same for the Duel screen, with
+##     ui/duels_panel_6.png (its deck list's race tiles) and
+##     ui/duel_backdrop.webp (the main-menu picture in the 16:9 frame);
 ##   <out>/ui/tooltip_frame.png  the battle tooltips' frame (Interface/black/ToolTip,
 ##     the square the map tooltips cut: a 5-pixel border round a fill);
 ##   <out>/ui/caption_oval.png  the 1024 panel's phase caption oval.
@@ -106,7 +109,7 @@ func _interface(profile: ELProfile, out: String) -> void:
 	var paths := {}
 	for definition: Dictionary in profile.table("InterfaceTextures").values():
 		paths[definition.get("Name", "")] = "Interface/" + str(definition.get("Path", ""))
-	for screen: Array in [["CombatScreen", "combat_layout.json"], ["EditPresetA6", "editor_layout.json"]]:
+	for screen: Array in [["CombatScreen", "combat_layout.json"], ["EditPresetA6", "editor_layout.json"], ["Duel", "duel_layout.json"]]:
 		_screen_layout(profile, paths, screen[0], out.path_join(screen[1]), out)
 	_save_region(profile.texture("Interface/black/ToolTip"), Rect2i(196, 196, 60, 60), out.path_join("tooltip_frame.png"))
 	_save_region(profile.texture(paths.get("COMBAT_PANEL_2", "")), Rect2i(0, 0, 241, 65), out.path_join("caption_oval.png"))
@@ -115,6 +118,9 @@ func _interface(profile: ELProfile, out: String) -> void:
 	_save_region(profile.texture(paths.get("SYMBOLS", "")), Rect2i(ELListLook.VEIL), out.path_join("list_veil.png"))
 	_save_region(profile.texture(paths.get("ADV_SCREEN_2", "")), Rect2i(ELListLook.HOVER), out.path_join("list_hover.png"))
 	_save_region(profile.texture(paths.get("ADV_SCREEN_2", "")), Rect2i(0, 246, 130, 10), out.path_join("list_digits.png"))
+	# The Duel screen's deck list race tiles and sort icons (ELDuelScreen.RACE_TILES).
+	_save(profile.texture(paths.get("DUELS_PANEL_6", "")), out.path_join("duels_panel_6.png"))
+	_duel_backdrop(profile, paths, out)
 
 ## Writes a screen's controls (the screen itself and everything under it) and
 ## the pieces drawn for them (CutParts, less the 1600 layout's), with the
@@ -151,6 +157,31 @@ func _screen_layout(profile: ELProfile, paths: Dictionary, screen: String, path:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"controls": controls, "parts": parts, "texts": texts}))
 	file.close()
+
+## The Duel screen's backdrop: the 1024 main-menu picture (the screen's Res2
+## pieces, placed round the 800 panel) inside the remake's 16:9 frame.
+func _duel_backdrop(profile: ELProfile, paths: Dictionary, out: String) -> void:
+	var frame_texture: Texture2D = load(ELFrontMenu.WIDE_FRAMES.el2)
+	if frame_texture == null: return
+	var frame := frame_texture.get_image()
+	if frame.is_compressed(): frame.decompress()
+	frame.convert(Image.FORMAT_RGBA8)
+	var image := Image.create(frame.get_width(), frame.get_height(), false, Image.FORMAT_RGBA8)
+	image.fill(Color.BLACK)
+	# The 800 layout's origin on the 1024 picture, and the picture's on the frame.
+	var origin := Vector2i((frame.get_width() - 1024) / 2 + 112, (frame.get_height() - 768) / 2 + 84)
+	for definition: Dictionary in profile.table("CutParts").values():
+		if definition.get("Ctrl", "") != "Duel" or str(definition.get("Msk", "")) != "Res2": continue
+		var texture := profile.texture(paths.get(definition.get("Txt", ""), ""))
+		if texture == null: continue
+		var sheet := texture.get_image()
+		if sheet.is_compressed(): sheet.decompress()
+		sheet.convert(Image.FORMAT_RGBA8)
+		var piece := sheet.get_region(Rect2i(int(definition.TxtL), int(definition.TxtT), int(definition.TxtW), int(definition.TxtH)))
+		if piece.get_size() != Vector2i(int(definition.ScrW), int(definition.ScrH)): piece.resize(int(definition.ScrW), int(definition.ScrH))
+		image.blend_rect(piece, Rect2i(Vector2i.ZERO, piece.get_size()), origin + Vector2i(int(definition.ScrL), int(definition.ScrT)))
+	image.blend_rect(frame, Rect2i(Vector2i.ZERO, frame.get_size()), Vector2i.ZERO)
+	image.save_webp(out.path_join("duel_backdrop.webp"), true, 0.85)
 
 func _save_region(texture: Texture2D, region: Rect2i, path: String) -> void:
 	if texture == null: return
