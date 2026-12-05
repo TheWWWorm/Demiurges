@@ -13,6 +13,8 @@ extends SceneTree
 ##   <out>/ui/tooltip_frame.png  the battle tooltips' frame (Interface/black/ToolTip,
 ##     the square the map tooltips cut: a 5-pixel border round a fill);
 ##   <out>/ui/caption_oval.png  the 1024 panel's phase caption oval.
+##   <out>/ui/list_veil.png, list_hover.png, list_digits.png  the combat
+##     lists' disabled veil, hover border and charge digits (ELListLook).
 ##
 ##   godot --headless --path game --script ../tools/export_duel_art.gd -- \
 ##       --out=<folder> [--el2=<game folder>]
@@ -108,6 +110,11 @@ func _interface(profile: ELProfile, out: String) -> void:
 		_screen_layout(profile, paths, screen[0], out.path_join(screen[1]), out)
 	_save_region(profile.texture("Interface/black/ToolTip"), Rect2i(196, 196, 60, 60), out.path_join("tooltip_frame.png"))
 	_save_region(profile.texture(paths.get("COMBAT_PANEL_2", "")), Rect2i(0, 0, 241, 65), out.path_join("caption_oval.png"))
+	# The combat lists' item look (ELListLook): the disabled veil, the hover
+	# border and the charge digits ("-./0123456789", 10 px cells).
+	_save_region(profile.texture(paths.get("SYMBOLS", "")), Rect2i(ELListLook.VEIL), out.path_join("list_veil.png"))
+	_save_region(profile.texture(paths.get("ADV_SCREEN_2", "")), Rect2i(ELListLook.HOVER), out.path_join("list_hover.png"))
+	_save_region(profile.texture(paths.get("ADV_SCREEN_2", "")), Rect2i(0, 246, 130, 10), out.path_join("list_digits.png"))
 
 ## Writes a screen's controls (the screen itself and everything under it) and
 ## the pieces drawn for them (CutParts, less the 1600 layout's), with the
