@@ -2,6 +2,22 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.38.1
+
+### Fixes
+
+Etherlords I, last step: the lab and the White Lord battles play as in the original.
+
+- The lab opens without a capture message first ([#406](https://github.com/TheWWWorm/Demiurges/issues/406)).
+- Neither White Lord battle shows the sphere or the "Accept battle?" panel. The battle starts with the usual camera move and fade ([#407](https://github.com/TheWWWorm/Demiurges/issues/407)).
+- White Lord II descends from his column as the battle opens ([#408](https://github.com/TheWWWorm/Demiurges/issues/408)).
+- White Lord II's armour falls away piece by piece as his health drops ([#409](https://github.com/TheWWWorm/Demiurges/issues/409)).
+- Restarting during the second battle goes back to the first one ([#410](https://github.com/TheWWWorm/Demiurges/issues/410)).
+- The lab's free exchange no longer shows 1,000,000 runes on cards ([#411](https://github.com/TheWWWorm/Demiurges/issues/411)).
+- The lab's cross is greyed out, and Escape doesn't close it ([#412](https://github.com/TheWWWorm/Demiurges/issues/412)).
+- Losing either battle, or beating White Lord II, ends the chapter as soon as the battle ends.
+- Between the two battles there's no experience box, level-up effect or skill pick.
+
 ## 0.38.0
 
 ### Adventure map
