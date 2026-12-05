@@ -5,6 +5,14 @@ extends RefCounted
 static func unlimited(profile: ELProfile, hero: Dictionary, card: String) -> bool:
 	return hero.get("type", hero.get("kind", "hero")) != "monster" and profile.table("CombatSpells").get(card, {}).get("Rarity") == "Cantrip"
 
+## Runes a spell takes from the last step's free exchange: in practice
+## endless, so no count is drawn for it, as the original shows none (#411).
+const FREE_EXCHANGE := 100000
+
+## Whether a slot's rune count is drawn on its spell.
+static func shown(count: int) -> bool:
+	return count >= 0 and count < FREE_EXCHANGE
+
 static func capacity(hero: Dictionary) -> int:
 	return [5, 7, 10, 15][int(hero.get("skills", {}).get("PRVD", -1)) + 1]
 

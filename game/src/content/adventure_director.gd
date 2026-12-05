@@ -1495,6 +1495,8 @@ func _step_out_of_zone(hero: Dictionary) -> void:
 ## Mid-duel chapter checks; the duel view leaves the battle once an outcome is set.
 func watch_encounter() -> String:
 	if encounter == null or encounter.battle == null: return ""
+	var white := ELFirstScenario.white_lord_check(self, encounter)
+	if not white.is_empty(): return white
 	return ELFirstScenario.duel_check(self, encounter.battle, encounter.watch_side)
 
 func _execute(command: Dictionary) -> void:

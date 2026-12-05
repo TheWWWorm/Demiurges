@@ -394,8 +394,10 @@ static func opening(director: ELAdventureDirector) -> bool:
 	director.strategy = {"phase": "combat", "actors": [], "index": 0, "combats": [[hero.uid, lords[0]], [hero.uid, lords[1]]], "legacy_orders": false}
 	for item: Dictionary in state.objects.values():
 		if item.get("type") == "el1_spell_shop" and item.alive:
+			# The original opens the laboratory straight away, without the
+			# visit that captures it, so no capture message comes first (#406).
 			var shop := ELFirstSpellShop.new()
-			if shop.open(state, hero.uid, item.uid):
+			if shop.open(state, hero.uid, item.uid, true):
 				director.first_shop = shop
 				director.presentation.emit({"kind": "el1_spell_shop", "hero": hero.uid, "shop": item.uid})
 			break
@@ -425,6 +427,20 @@ static func duel_watch(state: ELAdventureSession, hero_id: int, opponent_id: int
 		var actor := state.object(hero_id if side == 0 else opponent_id)
 		if actor.get("type") == "hero" and actor.get("name") == "Diamanda" and int(actor.owner) != state.current_player: return side
 	return -1
+
+## The last step: as a White Lord battle ends, the original checks the
+## chapter at once. A loss (or no winner) loses it and a win over White Lord
+## II wins it, before the battle's own results (experience, the loser's
+## removal) would be shown; a win over White Lord I goes on to the next battle.
+static func white_lord_check(director: ELAdventureDirector, encounter: ELAdventureEncounter) -> String:
+	var state := director.state
+	var battle := encounter.battle
+	if battle == null or battle.phase != ELDuel.Phase.FINISHED or not state.outcome.is_empty(): return ""
+	if not white_lord_battle(state, encounter.hero_id, encounter.opponent_id): return ""
+	if int(battle.winner) != encounter.player_side(): return finish(director, "lose")
+	for id: int in [encounter.hero_id, encounter.opponent_id]:
+		if state.object(id).get("name") == "White Lord II": return finish(director, "win")
+	return ""
 
 static func duel_check(director: ELAdventureDirector, battle: ELDuel, side: int) -> String:
 	if side < 0 or battle == null or not director.state.outcome.is_empty(): return ""
@@ -476,6 +492,15 @@ static func _update_tomb(state: ELAdventureSession) -> void:
 
 static func _temple(state: ELAdventureSession) -> bool:
 	return state.map.id in ["mission161", "mission162", "mission261", "mission262"]
+
+## One of the last step's two scripted battles with the White Lords, which
+## the original opens with none of the usual pre-battle and after-battle
+## presentation (#407).
+static func white_lord_battle(state: ELAdventureSession, hero: int, opponent: int) -> bool:
+	if not applies(state) or not _last_step(state) or not state.scenario.get("campaign", false): return false
+	for id: int in [hero, opponent]:
+		if state.object(id).get("name") in ["White Lord I", "White Lord II"]: return true
+	return false
 
 static func _last_step(state: ELAdventureSession) -> bool:
 	return state.map.id in ["mission171", "mission172", "mission271", "mission272"]

@@ -337,7 +337,7 @@ func _draw_sheet() -> void:
 			sheet.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, WHITE)
 
 func _spell_tip(card: String, uses: int) -> String:
-	var runes := _t("Unlimited cantrip.") if uses < 0 else (_t("Runes left: %d") % uses)
+	var runes := _t("Unlimited cantrip.") if uses < 0 else (_t("Runes left: %d") % uses if ELRunes.shown(uses) else "")
 	# Type, name, ether cost and description, as in the shop (#125).
 	return ELCombatTooltip.spell_text(profile, card) + "\n" + runes
 

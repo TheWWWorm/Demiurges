@@ -18,6 +18,8 @@ var duel: ELDuel
 var stage: Node3D
 var camera: Camera3D
 var models: Dictionary = {}
+## The first game's White Lord in his last battle: his shells and descent.
+var white_lord: ELWhiteLordArmour
 var labels: Dictionary = {}
 ## The last rules record of each creature shown, for rows during playback.
 var homes: Dictionary = {}
@@ -672,6 +674,8 @@ func _load_profiles() -> void:
 
 var _practice_restart_seed := -1
 var _encounter_start: Dictionary = {}
+## The checkpoint at the start of the first White Lord battle (#410).
+var _white_lord_start: Dictionary = {}
 ## The game in use with no battle built for it (the front end's choice): the
 ## battle of another game, if one stands, is put away.
 func _choose_game(edition: String) -> void:
@@ -767,6 +771,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 		remove_child(stage)
 		stage.queue_free()
 	models.clear()
+	white_lord = null
 	labels.clear()
 	homes.clear()
 	logs.clear()
@@ -879,6 +884,10 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 		model.animation_finished.connect(_animation_done.bind(side))
 		_hear_idle(model)
 		effects.attach(model)
+		if ELWhiteLordArmour.wears(profile, model):
+			white_lord = ELWhiteLordArmour.new()
+			stage.add_child(white_lord)
+			white_lord.setup(profile, model, side, directory + hero.Texture, int(combatant.get("maximum", combatant.health)), int(combatant.health))
 		if duel.phase == ELDuel.Phase.FINISHED:
 			model.play(victory_clip(model) if duel.winner == side else "udeath")
 		_add_label(side)
@@ -968,6 +977,9 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 		if not preview:
 			duel.set_meta("start_sound", true)
 			battle_audio.play(BATTLE_START_SOUND)
+			# The White Lord comes down out of his column (#408); a loaded
+			# battle finds him down already.
+			if is_instance_valid(white_lord): white_lord.enter()
 			if _notice_icons():
 				# The opening turn settles before the view subscribes to its events.
 				for entry: Dictionary in duel.history:
@@ -1046,7 +1058,9 @@ func _process(delta: float) -> void:
 	# not only the moments a full refresh runs: the original's controls are
 	# open whenever the player may act.
 	_refresh_buttons()
-	if _campaign_battle() != null and not campaign_view.director.watch_encounter().is_empty():
+	# A finished duel's outcome waits for its last clip (the fallen hero's
+	# death is always shown).
+	if _campaign_battle() != null and (_campaign_battle().phase != ELDuel.Phase.FINISHED or ending_over()) and not campaign_view.director.watch_encounter().is_empty():
 		# A chapter outcome reached during the duel ends the battle, through
 		# the same fade as any other map battle.
 		_close_campaign_battle()
@@ -1128,6 +1142,8 @@ func _process(delta: float) -> void:
 		var numbers := bool(settings.values.get("creature_numbers", true)) and not (auto_camera != null and auto_camera.active() and not bool(settings.values.get("numbers_on_camera", true)))
 		var attacks: Array = presentation.snapshot.attacks if _display_active() else duel.attacks
 		var blocks: Dictionary = presentation.snapshot.blocks if _display_active() else duel.blocks
+		# The White Lord's shells follow the health the screen shows (#409).
+		if is_instance_valid(white_lord): white_lord.show_health(shown_health(white_lord.side))
 		for id: int in labels:
 			if not models.has(id) or not is_instance_valid(models[id]):
 				continue
@@ -9479,6 +9495,14 @@ func _begin_encounter(_hero: int, _opponent: int, fresh := true) -> void:
 	if fresh and strategic_session == null and not campaign_view.state.tutorial:
 		var codec := ELAdventureSave.new()
 		_encounter_start = codec.encode(campaign_view.director, campaign_view.camera_state()).duplicate(true)
+	# The last step's White Lord battles restart together (#410): a restart in
+	# the second one goes back to the start of the first, as in the original.
+	if strategic_session == null and ELFirstScenario.white_lord_battle(campaign_view.state, _hero, _opponent):
+		# Copies: the map's return clears the battle's own checkpoint.
+		if int(campaign_view.director.strategy.get("index", 0)) <= 1:
+			if not _encounter_start.is_empty(): _white_lord_start = _encounter_start.duplicate(true)
+		elif not _white_lord_start.is_empty(): _encounter_start = _white_lord_start.duplicate(true)
+	else: _white_lord_start = {}
 	_start(battle.profile.id, battle.setup, battle)
 	ui.show()
 	_show_map_affects()

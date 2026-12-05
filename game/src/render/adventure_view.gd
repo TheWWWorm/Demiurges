@@ -1057,6 +1057,15 @@ func _open_first_battle() -> void:
 		if world_dim == dim: world_dim = null
 		dim.queue_free())
 
+## First game's last step (#407): the White Lord battles are already
+## accepted. The original shows no pre-battle panel or dome for them, but
+## still runs its usual start: the camera jumps to the two sides and closes
+## in while the map fades, and the battle opens after the 15-tick count.
+func _start_white_lord_battle(pair: Array) -> void:
+	pending_encounter = []
+	if battle_start_still: encounter_requested.emit(pair[0], pair[1])
+	else: _start_first_battle(pair)
+
 ## The black over the 3D map alone: the first child of the interface, so the
 ## HUD and the panels stay bright above it.
 func _world_dim() -> ColorRect:
@@ -2236,6 +2245,9 @@ func _present(data: Dictionary) -> void:
 				# The building's message is read before the battle it announces.
 				deferred_encounter = data
 				return
+			if ELFirstScenario.white_lord_battle(state,int(data.hero), int(data.opponent)):
+				_start_white_lord_battle([data.hero, data.opponent])
+				return
 			if hud != null and precombat_preview and strategic_session == null:
 				var number := 1
 				var total := 1
@@ -2526,6 +2538,10 @@ func _state_event(data: Dictionary) -> void:
 		"shop_captured":
 			_first_capture_box(data)
 		"experience_gained":
+			# The last step's White Lord battles: the level is gained, but the
+			# original shows no level-up cue and offers no skill pick before
+			# the next battle or the result.
+			if director.encounter != null and ELFirstScenario.white_lord_battle(state, director.encounter.hero_id, director.encounter.opponent_id): return
 			_note_first_level_up(data)
 			if int(state.object(data.id).get("owner", -1)) != state.current_player: return
 			if _finishing_battle and int(data.levels) > 0:

@@ -544,7 +544,7 @@ func _draw_sheet() -> void:
 				ELFirstSpellCells.draw_empty(sheet, profile, rect)
 				continue
 			ELFirstSpellCells.draw_spell(sheet, profile, str(cards[index]), rect)
-			if index < uses.size() and int(uses[index]) >= 0: _digits(rect, str(int(uses[index])), font)
+			if index < uses.size() and ELRunes.shown(int(uses[index])): _digits(rect, str(int(uses[index])), font)
 		# Skills: the icon in the box left of each name (the middle of the
 		# 50 px icon, cut to the box's shape), the rank as one to three stars.
 		var codes: Array = hero.get("skills", {}).keys()

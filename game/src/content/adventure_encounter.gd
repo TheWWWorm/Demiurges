@@ -420,7 +420,9 @@ func finish() -> bool:
 					var monster: bool = loser.get("type") == "monster"
 					ELSecondNotebook.add_battle(state, victor, loser, before, maxi(0, granted), trophies if monster else [])
 					report = {"hero": winner_id, "opponent": defeated[0], "experience": maxi(0, granted), "resources": trophies if monster else [], "monster": monster, "artifacts": []}
-			if state.map.profile.id == "el1" and victor.get("type") == "hero" and state.players.has(int(victor.get("owner", -1))):
+			# The last step's White Lord battles show no after-battle box: the
+			# experience is granted, and the next battle (or the result) follows.
+			if state.map.profile.id == "el1" and victor.get("type") == "hero" and state.players.has(int(victor.get("owner", -1))) and not ELFirstScenario.white_lord_battle(state, hero_id, opponent_id):
 				report = {"hero": winner_id, "opponent": defeated[0], "experience": maxi(0, granted), "resources": [], "monster": loser.get("type") == "monster", "artifacts": ELFirstAI.take_artifacts(victor, loser)}
 				if loser.get("type") == "monster": report.resources = loot(state, victor, loser)
 		# The kill runs Hook_OnHeroKill before the figure leaves the map.

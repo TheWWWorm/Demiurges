@@ -155,7 +155,7 @@ func _rebuild() -> void:
 		# A cantrip bought over a spell takes the slot itself.
 		if ELRunes.unlimited(state.map.profile, hero, card): unders[slot] = ""
 		cards[slot] = card
-		uses[slot] = -1 if ELRunes.unlimited(state.map.profile, hero, card) else (100000 if free_exchange() else 0)
+		uses[slot] = -1 if ELRunes.unlimited(state.map.profile, hero, card) else (ELRunes.FREE_EXCHANGE if free_exchange() else 0)
 
 func bill() -> Dictionary:
 	return _bill.duplicate()

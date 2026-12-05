@@ -286,13 +286,19 @@ func accept() -> void:
 	closed.emit()
 
 func cancel_trade() -> void:
-	if _purchase_pending: return
+	if _purchase_pending or _no_way_back(): return
 	if strategic_shop_visit: _manage_online(["visit_close", trade.hero_id, trade.shop_id], true)
 	elif trade.cancel(): closed.emit()
 
 ## Escape closes the screen without buying.
 func cancel() -> void:
 	cancel_trade()
+
+## The last step's free exchange before the White Lords: the original greys
+## out the cross, and the check mark (with or without changes) is the only
+## way on to the battles (#412).
+func _no_way_back() -> bool:
+	return trade.free_exchange() and not trade.preview and strategic_session == null
 
 func wallet() -> Dictionary:
 	return state.players[state.object(trade.hero_id).owner].resources
@@ -331,7 +337,7 @@ func refresh() -> void:
 	buttons.RetrieveSpell.disabled = slot >= trade.pending.size() or trade.pending[slot].is_empty()
 	buttons.AcceptBuy.disabled = not trade.problem().is_empty()
 	buttons.BuySpell.disabled = _purchase_pending or trade.preview
-	buttons.DeclineBuy.disabled = _purchase_pending
+	buttons.DeclineBuy.disabled = _purchase_pending or _no_way_back()
 	if _purchase_pending:
 		buttons.RetrieveSpell.disabled = true
 		buttons.AcceptBuy.disabled = true
