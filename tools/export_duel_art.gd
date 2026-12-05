@@ -8,7 +8,11 @@ extends SceneTree
 ##     column-major), with ui/icons.json {code: icon index} for every card;
 ##   <out>/ui/<sheet>.png  the sheets the combat screen's panel is cut from,
 ##     with ui/combat_layout.json {controls: [...], parts: [...]}: the
-##     combat screen's controls and the pieces drawn for them (CutParts).
+##     combat screen's controls and the pieces drawn for them (CutParts);
+##   <out>/ui/editor_layout.json  the same for the deck editor (EditPresetA6);
+##   <out>/ui/tooltip_frame.png  the battle tooltips' frame (Interface/black/ToolTip,
+##     the square the map tooltips cut: a 5-pixel border round a fill);
+##   <out>/ui/caption_oval.png  the 1024 panel's phase caption oval.
 ##
 ##   godot --headless --path game --script ../tools/export_duel_art.gd -- \
 ##       --out=<folder> [--el2=<game folder>]
@@ -100,12 +104,28 @@ func _interface(profile: ELProfile, out: String) -> void:
 	var paths := {}
 	for definition: Dictionary in profile.table("InterfaceTextures").values():
 		paths[definition.get("Name", "")] = "Interface/" + str(definition.get("Path", ""))
+	for screen: Array in [["CombatScreen", "combat_layout.json"], ["EditPresetA6", "editor_layout.json"]]:
+		_screen_layout(profile, paths, screen[0], out.path_join(screen[1]), out)
+	_save_region(profile.texture("Interface/black/ToolTip"), Rect2i(196, 196, 60, 60), out.path_join("tooltip_frame.png"))
+	_save_region(profile.texture(paths.get("COMBAT_PANEL_2", "")), Rect2i(0, 0, 241, 65), out.path_join("caption_oval.png"))
+
+## Writes a screen's controls (the screen itself and everything under it) and
+## the pieces drawn for them (CutParts, less the 1600 layout's), with the
+## sheets those pieces are cut from.
+func _screen_layout(profile: ELProfile, paths: Dictionary, screen: String, path: String, out: String) -> void:
 	var controls: Array = []
-	var names := {"CombatScreen": true}
+	var names := {screen: true}
+	var found := true
+	while found:
+		found = false
+		for definition: Dictionary in profile.table("Controls").values():
+			var name := String(definition.get("Name", ""))
+			if names.has(name) or not names.has(definition.get("Parent", "")): continue
+			controls.append(definition)
+			names[name] = true
+			found = true
 	for definition: Dictionary in profile.table("Controls").values():
-		if definition.get("Parent", "") != "CombatScreen": continue
-		controls.append(definition)
-		names[definition.get("Name", "")] = true
+		if definition.get("Name", "") == screen: controls.push_front(definition)
 	var parts: Array = []
 	var sheets := {}
 	for definition: Dictionary in profile.table("CutParts").values():
@@ -113,7 +133,21 @@ func _interface(profile: ELProfile, out: String) -> void:
 		parts.append(definition)
 		sheets[definition.get("Txt", "")] = true
 	for sheet: String in sheets:
-		_save(profile.texture(paths.get(sheet, "")), out.path_join(sheet.to_lower() + ".png"))
-	file = FileAccess.open(out.path_join("combat_layout.json"), FileAccess.WRITE)
-	file.store_string(JSON.stringify({"controls": controls, "parts": parts}))
+		if not FileAccess.file_exists(out.path_join(sheet.to_lower() + ".png")):
+			_save(profile.texture(paths.get(sheet, "")), out.path_join(sheet.to_lower() + ".png"))
+	# The captions in the mounted game's language, and its resource names.
+	var texts := {}
+	for definition: Dictionary in controls:
+		var key := String(definition.get("Text", ""))
+		if not key.is_empty() and key != "None": texts[key] = profile.text(key)
+	for index in 3: texts["T_RESOURCE_NAME_%d" % (index + 1)] = profile.text("T_RESOURCE_NAME_%d" % (index + 1))
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"controls": controls, "parts": parts, "texts": texts}))
 	file.close()
+
+func _save_region(texture: Texture2D, region: Rect2i, path: String) -> void:
+	if texture == null: return
+	var image := texture.get_image()
+	if image == null: return
+	if image.is_compressed(): image.decompress()
+	image.get_region(region).save_png(path)
