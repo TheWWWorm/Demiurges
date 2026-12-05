@@ -9,7 +9,8 @@ extends SceneTree
 ##
 ## Two things are reported apart: whether the engine won (a statement about
 ## the solver: it must have decided every command itself, with the compiled
-## engine, not the search it falls back to) and whether the puzzle is valid
+## engine, not the search it falls back to - save where the engine leaves a
+## Colourless Plane position to the search by design) and whether the puzzle is valid
 ## (its attempt opens, the result is shown, and doing nothing fails).
 ##
 ##   godot --headless --path game --script ../tools/puzzles_check.gd --
@@ -52,6 +53,9 @@ func _play(solve: bool) -> String:
 			asked = ELCombatSearch.request(duel)
 			command = ELCombatSearch.think(duel, stats, false, asked)
 			var engine := String(stats.get("engine", "?"))
+			# Positions the engine leaves to the search by design (see
+			# ELCombatSearch._engine) are told apart from a fallback.
+			if engine == "search" and stats.get("unsupported") == "plane": engine = "search_plane"
 			engines[engine] = int(engines.get(engine, 0)) + 1
 		# The solver's commands are sent as the computer opponent's are, and
 		# a pass ends the phase.
@@ -113,7 +117,7 @@ func _run() -> void:
 		await _frames(5)
 		var passed: String = await _play(false)
 		# The solver: the compiled engine decided every command and won in time.
-		var native := not used.is_empty() and used.keys().all(func(e: String) -> bool: return e in ["native", "proof", "beyond", "plan"])
+		var native := not used.is_empty() and used.keys().all(func(e: String) -> bool: return e in ["native", "proof", "beyond", "plan", "search_plane"])
 		var engine_won: bool = solved == "solved" and native
 		# The puzzle: a result is shown, and doing nothing does not solve it.
 		var sound: bool = shown and passed == "failed" and view.puzzle_mode._result.visible

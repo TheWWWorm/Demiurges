@@ -986,6 +986,13 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 		stats.unsupported = left_out
 		stats.crowding = [left_out]
 		return {}
+	# A coloured enchantment on a creature in the Colourless Plane (or one a
+	# Transfer Aspects can send there) is beyond the engine's model: the
+	# search below, on the duel's own rules, decides.
+	if ctx.second and ELCombatBrain._plane_sensitive(ctx, duel, 5):
+		stats.status = "unsupported"
+		stats.unsupported = "plane"
+		return {}
 	var follow := bool(asked.get("follow", false))
 	var proof_key := _proof_key(ctx, real, asked)
 	_plans_lock.lock()

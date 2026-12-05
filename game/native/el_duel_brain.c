@@ -10507,7 +10507,7 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 		 * board and to so many commands a line, and a loss can hide past
 		 * either - or a way out of one, where that reading sees none: then
 		 * the command that holds out longest is the one given. */
-		int guarded = 0;
+		int guarded = 0, rethink = 0;
 		if (x.guard > 0 && value < WIN && best.kind < 9) {
 			Search g = x;
 			g.ai = 1 - x.ai;
@@ -10580,8 +10580,13 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 						if (bad) continue;
 						best = found;
 						value = v;
-						kept_length = imin(line_length, MAX_LINE);
-						for (int k = 0; k < kept_length; k++) kept[k] = line[k];
+						/* Only the command itself: its line was read on a small
+						 * part of the budget, and the rest of the turn (a second
+						 * block, say) is better thought over again whole than
+						 * followed from that short reading. */
+						kept[0] = found;
+						kept_length = 1;
+						rethink = 1;
 						guarded = attempt + 1;
 					}
 					x.bans = 0;
@@ -10606,7 +10611,7 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 						value = v;
 						kept[0] = escape;
 						kept_length = 1;
-						for (int k = 0; k < below_length && kept_length < MAX_LINE; k++) kept[kept_length++] = below[k];
+						rethink = 1;
 						} else guarded = 15;
 					} else guarded = 15;
 					}
@@ -10620,7 +10625,7 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 		}
 		/* The line past its first command is read back out of the table,
 		 * where a position met again cut the reading short. */
-		if (x.table && kept_length >= 1 && kept_length < MAX_LINE) {
+		if (x.table && !rethink && kept_length >= 1 && kept_length < MAX_LINE) {
 			State t = s;
 			int whole = 1;
 			for (int k = 0; k < kept_length && whole; k++) whole = apply_command(&x, &t, (const int32_t *)&kept[k]);
