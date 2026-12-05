@@ -52,8 +52,10 @@ namespace Demiurges.Launcher
             var result = forward ? new List<string> { "--rendering-method", "forward_plus", "--rendering-driver", "vulkan", "--graphics-sdk=" + owner }
                 : new List<string> { "--rendering-method", "gl_compatibility", "--graphics-sdk=" + owner };
             // Forward+ draws on its own thread in the SDK engine, which carries the
-            // fixes it needs (ELRendererChoice.separate_rendering).
-            if (forward && hasSdk) result.AddRange(new[] { "--render-thread", "separate" });
+            // fixes it needs (ELRendererChoice.separate_rendering). Only to play:
+            // a graphics test on the hidden desktop never gets its frame back
+            // from a separate rendering thread, and times out.
+            if (play && forward && hasSdk) result.AddRange(new[] { "--render-thread", "separate" });
             if (play && owner == "nvidia")
             {
                 string features = "dlss";
