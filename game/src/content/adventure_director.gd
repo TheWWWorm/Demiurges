@@ -1380,6 +1380,17 @@ func finish_encounter() -> bool:
 			if report.get("monster", false):
 				message.text += "\n" + profile.text("T_MB_LOOT_MONSTER_2")
 				message.rows = report.resources
+			elif not hero_loot.is_empty():
+				# Player request #414: the artifacts taken from a defeated hero,
+				# named under the game's own (otherwise unused) loot caption and
+				# pictured under the text.
+				var names: PackedStringArray = []
+				var taken: Array[String] = []
+				for item: Dictionary in hero_loot:
+					names.append(ELMapPickups.artifact_title(profile, str(item.get("name", ""))))
+					taken.append(str(item.get("name", "")))
+				message.text = "\n".join(PackedStringArray([text.strip_edges(), profile.text("T_MB_LOOT_HERO_2").strip_edges()]) + names)
+				message.artifacts = taken
 		else:
 			message.key = "T_MB_LOOT_MONSTER_OR_HERO_1"
 			message.resources = []
