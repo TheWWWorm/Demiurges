@@ -448,10 +448,10 @@ static func plan_player(director: ELAdventureDirector, player: int, daily := tru
 		elif smart and not task.is_empty() and task.kind != "patrol" and (not free_movement or hero.strategy_order.is_empty()) and not can_start_order(director, hero, task, {"remaining": 3}):
 			retry[_key(task, int(hero.uid)) + "@" + str(hero.uid)] = int(state.day) + 1
 			drop = true
-		# Remake option: a siege that would not ruin the castle (its damage
-		# undone by the castle's regeneration) is reconsidered (other heroes
-		# may join it, or another goal is better).
-		elif smart and task.get("kind") == "tower" and ELFirstAIPlanner.siege_nights(director, hero, state.object(task.target)) < 0: drop = true
+		# Remake option: a siege that would not ruin the castle even with the
+		# player's other free heroes joining (its damage undone by the
+		# castle's regeneration) is reconsidered.
+		elif smart and task.get("kind") == "tower" and ELFirstAIPlanner.siege_nights(director, hero, state.object(task.target), true) < 0: drop = true
 		# Living world: a patrol is what an idle hero does; it looks for work every pass.
 		elif task.get("kind") == "patrol": drop = true
 		# Remake option: spells bought without runes draw only cantrips until

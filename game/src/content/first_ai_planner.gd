@@ -45,6 +45,10 @@ const RUNE_COUNT := 10
 const WIDEN_ROUNDS := 3
 ## Nights a siege is followed for its worth (siege_nights).
 const SIEGE_NIGHTS := 20
+## Lowest level at which the smarter planner's heroes besiege (siege_ready).
+const SMART_SIEGE_LEVEL := 4
+## Share of a siege's worth for a hero below level six (siege_gain).
+const LOW_SIEGE := 0.5
 ## An enemy hero this many days from a castle threatens it.
 const THREAT_DAYS := 2.0
 ## Where an enemy hero was seen is worth a look for this many days.
@@ -401,8 +405,12 @@ static func legal(director: ELAdventureDirector, hero: Dictionary, role: int, ta
 ## up to its maximum) and takes the damage of this hero and of the player's
 ## other heroes besieging it that have arrived by then: a partner further
 ## away joins only on the night its walk (a straight-line estimate, like this
-## hero's) brings it there.
-static func siege_nights(director: ELAdventureDirector, hero: Dictionary, castle: Dictionary) -> int:
+## hero's) brings it there. With `possible` the player's other heroes free to
+## besiege (not held, ready by level, not besieging another castle) count as
+## partners from their arrival too: a castle one hero cannot out-damage may
+## fall to two, and the first to go draws the others (its siege is theirs to
+## join).
+static func siege_nights(director: ELAdventureDirector, hero: Dictionary, castle: Dictionary, possible := false) -> int:
 	var state := director.state
 	var owner := int(castle.get("owner", -1))
 	var record: Dictionary = state.scenario.get("castles", {}).get(owner, {})
@@ -412,12 +420,23 @@ static func siege_nights(director: ELAdventureDirector, hero: Dictionary, castle
 	var joins := {}
 	if state.players.has(player_of(hero)):
 		var own := _arrival(director, hero, castle)
+		var counted := {int(hero.get("uid", -1)): true}
 		for pair: Array in ELFirstAI.data(state, player_of(hero)).assigned:
 			if int(pair[0]) == int(hero.get("uid", -1)) or pair[1].get("kind") != "tower" or int(pair[1].get("target", -1)) != int(castle.get("uid", -2)): continue
 			var other := state.object(pair[0])
 			if not other.get("alive", false): continue
 			var night := maxi(0, ceili(_arrival(director, other, castle) - own))
 			joins[night] = int(joins.get(night, 0)) + ELFirstScenario.hero_value(other)
+			counted[int(pair[0])] = true
+		if possible:
+			var leader := ELFirstAI.commander_id(state, player_of(hero))
+			for pair: Array in ELFirstAI.data(state, player_of(hero)).assigned:
+				if pair[1].get("kind") == "tower": counted[int(pair[0])] = true
+			for other: Dictionary in ELFirstAI.heroes_of(state, player_of(hero)):
+				if counted.has(int(other.uid)) or ELGlobalSpells.held(other): continue
+				if not siege_ready(other, 0 if int(other.uid) == leader else 1, state.map, true): continue
+				var night := maxi(0, ceili(_arrival(director, other, castle) - own))
+				joins[night] = int(joins.get(night, 0)) + ELFirstScenario.hero_value(other)
 	# The owner's ether does not change while a matching runs (each free_ether
 	# reads every object), so assign() keeps it for the pass.
 	var regen := 0
@@ -441,11 +460,14 @@ static func _arrival(director: ELAdventureDirector, hero: Dictionary, item: Dict
 ## it (siege_nights); one that cannot out-damage the castle's regeneration is
 ## barely worth holding. A supporter's second attack counts less.
 static func siege_gain(director: ELAdventureDirector, hero: Dictionary, role: int, castle: Dictionary) -> float:
-	var nights := siege_nights(director, hero, castle)
+	var nights := siege_nights(director, hero, castle, true)
 	var gain := 10.0 if nights < 0 else 100.0 + 400.0 / maxi(1, nights)
 	# The human player's castle is the computers' main objective, ahead of
 	# one another's.
 	if director.is_strategy_human(int(castle.get("owner", -1))): gain *= HUMAN_SIEGE
+	# Below level six a siege is worth less: such a hero still has levels,
+	# learning and sites ahead of it, and besieges when nothing better is near.
+	if int(hero.get("level", 1)) < 6: gain *= LOW_SIEGE
 	return gain * (0.6 if role == 1 else 1.0)
 
 ## Worth of taking a map pickup: a battle artifact, a full scroll of a global
@@ -571,8 +593,11 @@ static func utility(director: ELAdventureDirector, hero: Dictionary, role: int, 
 			# the castle's last chance.
 			if gain < 0.0 and not last: return -INF
 		"tower":
-			if not siege_ready(hero, role, state.map) or not ELFirstScenario.assault_problem(state, hero, item).is_empty(): return -INF
-			if level < 6 and siege_nights(director, hero, item) < 0: return -INF
+			if not siege_ready(hero, role, state.map, true) or not ELFirstScenario.assault_problem(state, hero, item).is_empty(): return -INF
+			# While the player's castle would fall to a raider, supporters
+			# stay to meet it rather than join a siege.
+			if role == 1 and not danger.is_empty(): return -INF
+			if level < 6 and siege_nights(director, hero, item, true) < 0: return -INF
 			if urgent and not ELStrategy.adjacent(director, hero, item): return -INF
 			gain = siege_gain(director, hero, role, item)
 			walk = _walk(director, hero, item, true, exact)
@@ -638,7 +663,7 @@ static func utility(director: ELAdventureDirector, hero: Dictionary, role: int, 
 			# has not found: a share of that siege's worth, the rest of the
 			# way (at least the straight line from the frontier) counted in.
 			var castle := state.object(int(task.get("toward", -1)))
-			if walk >= 0.0 and siege_ready(hero, role, state.map) and not castle.is_empty() and ELFirstScenario.assault_problem(state, hero, castle).is_empty():
+			if walk >= 0.0 and siege_ready(hero, role, state.map, true) and not castle.is_empty() and ELFirstScenario.assault_problem(state, hero, castle).is_empty():
 				var size: Vector2i = director.grid.footprints.get(int(castle.uid), {}).get("size", Vector2i.ONE)
 				var rest := _lower_bound({"x": tile.x, "y": tile.y}, Rect2i(int(castle.x), int(castle.y), size.x, size.y))
 				var toward := SCOUT_SHARE * siege_gain(director, hero, role, castle) - TURN * rest / day
@@ -1350,8 +1375,13 @@ static func _unfound_castles(state: ELAdventureSession, player: int) -> Array[Di
 	return result
 
 ## Whether `hero` in `role` would besiege a castle (the level rules of a siege).
-static func siege_ready(hero: Dictionary, role: int, map: ELAdventureMap = null) -> bool:
+## The smarter planner (`smart`) lets any hero from SMART_SIEGE_LEVEL try:
+## heroes on small maps seldom pass level five, and below level six a siege
+## is taken only when it would ruin the castle (siege_nights, counting the
+## heroes free to join).
+static func siege_ready(hero: Dictionary, role: int, map: ELAdventureMap = null, smart := false) -> bool:
 	var level := int(hero.get("level", 1))
+	if smart: return level >= SMART_SIEGE_LEVEL
 	if role != 0: return level >= 8
 	if level >= 6: return true
 	# Generated worlds offer a level-five recruit. It can lead the attack

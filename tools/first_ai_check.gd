@@ -609,7 +609,8 @@ func _case_m_roles() -> void:
 	var director := _world()
 	var home := _castle(director, 2)
 	_hero(director, 2, int(home.x) - 6, int(home.y), 9)
-	var side := _hero(director, 2, 30, 90, 7)
+	# Below the smarter planner's siege level (4): an enemy castle is no errand.
+	var side := _hero(director, 2, 30, 90, 3)
 	var weak := _place(director, "monster", 34, 90, {"owner": 0, "level": 1})
 	_pass(director)
 	var task := _task_of(director, side)
@@ -903,7 +904,8 @@ func _case_p_matchup_shop() -> void:
 func _q_world() -> Array:
 	var director := _world()
 	director.fight_neutral_monsters = smart
-	var lead := _hero(director, 2, 30, 60, 5)
+	# Below the smarter planner's siege level (4): an enemy castle is no errand.
+	var lead := _hero(director, 2, 30, 60, 3)
 	lead.health = 26
 	var mine := _place(director, "mine", 50, 60, {"owner": -1})
 	var gap := Vector2i(int(mine.x) - 2, int(mine.y))
@@ -1401,7 +1403,8 @@ func _case_w_promotion() -> void:
 	var director := _world()
 	var home := _castle(director, 2)
 	var lead := _hero(director, 2, int(home.x) - 6, int(home.y), 7)
-	var side := _hero(director, 2, 30, 90, 5)
+	# Below the smarter planner's siege level (4): an enemy castle is no errand.
+	var side := _hero(director, 2, 30, 90, 3)
 	var mine := _place(director, "mine", 56, 90, {"owner": -1})
 	_pass(director)
 	check(int(_task_of(director, side).get("target", -1)) == int(mine.uid), "W: the supporter is sent to the far mine (%s)" % str(_task_of(director, side)))
@@ -1658,7 +1661,8 @@ func _case_x_chase() -> void:
 	# route leads to where it was seen, not where it is.
 	var director := _world()
 	var state := director.state
-	var lead := _hero(director, 2, 30, 60, 5)
+	# Below the smarter planner's siege level (4): an enemy castle is no errand.
+	var lead := _hero(director, 2, 30, 60, 3)
 	var enemy := _hero(director, 3, 34, 60, 1)
 	ELFog.refresh(state)
 	_pass(director)
@@ -2137,7 +2141,8 @@ func _case_y_body() -> void:
 	# gap is open once the guard is beaten.
 	if not smart: return
 	var director := _world()
-	var lead := _hero(director, 2, 30, 60, 5)
+	# Below the smarter planner's siege level (4): an enemy castle is no errand.
+	var lead := _hero(director, 2, 30, 60, 3)
 	lead.health = 26
 	var mine := _place(director, "mine", 50, 60, {"owner": -1})
 	var gap := Vector2i(int(mine.x) - 2, int(mine.y))

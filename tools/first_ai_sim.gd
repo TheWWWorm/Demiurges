@@ -8,6 +8,7 @@ extends SceneTree
 ##         [--campaign=Good|Evil] [--smart=true] [--free=true] [--difficulty=1] [--seed=212]
 ##         [--opponent=still|active] [--estimate=false] [--fight-monsters=false] [--lookahead=true] [--living=false]
 ##         [--list] [--quiet] [--dump] [--balance] [--random=<preset>[,<preset>...] [--map-seed=212]]
+##         [--sieges] [--human-ether=<n>]
 ##
 ## `--list` prints the single map ids. Without `--map` the first catalogue map
 ## with a spell shop is played; `--campaign` plays that campaign's chapters
@@ -23,7 +24,10 @@ extends SceneTree
 ## first resource-site capture, planning counters and forecast versus duel
 ## outcome as one JSON line per faction or battle. `--random` plays a generated
 ## world from each named random-map preset (current generator, seed
-## `--map-seed`) instead of a stock map.
+## `--map-seed`) instead of a stock map. `--sieges` adds a census of why each
+## computer hero is or is not attacking the human castle, day by day (SIEGES
+## and HUMAN_CASTLE lines); `--human-ether` has the human leave that much
+## ether unused every day, so its castle regains floor(sqrt(n / 6)) a night.
 ##
 ## Each computer player's summary counts, per hero and day:
 ##   idle         no objective at the end of the day;
@@ -54,6 +58,10 @@ var explored_before := PackedByteArray()
 var threats := {}
 var recruits := {}
 var turn_number := 0
+## Siege census (--sieges): per computer player, hero-days by why the hero is or
+## is not attacking the human castle; also the castle's daily regeneration.
+var sieges := {}
+var castle_log: Array = []
 
 func _arg(name: String, fallback: String) -> String:
 	for arg in OS.get_cmdline_user_args():
@@ -167,6 +175,9 @@ func _play(profile: ELProfile, entry: Dictionary, days: int, need_shop: bool) ->
 	director.fast_mode = true
 	director.set_meta("first_ai_stats", {})
 	var balance := _arg("balance", "false") == "true"
+	var census := _arg("sieges", "false") == "true"
+	sieges = {}
+	castle_log = []
 	if balance: director.set_meta("first_ai_balance", true)
 	if _arg("confirm-replays", "false") == "true": director.set_meta("first_ai_replay", true)
 	var capture := {}
@@ -187,6 +198,12 @@ func _play(profile: ELProfile, entry: Dictionary, days: int, need_shop: bool) ->
 					capture[player] = int(timeline.turn)
 			"building_used", "castle_assaulted", "pickup_taken", "resources_collected":
 				timeline.acted[int(data.get("hero", -1))] = true
+				if data.get("kind") == "castle_assaulted" and census:
+					var attacker := state.object(int(data.get("hero", -1)))
+					var row: Dictionary = sieges.get_or_add(int(attacker.get("owner", -1)), {})
+					var key := "assaults_on_human" if int(data.player) == state.current_player else "assaults_on_other"
+					row[key] = int(row.get(key, 0)) + 1
+					row[key + "_damage"] = int(row.get(key + "_damage", 0)) + int(data.get("damage", 0))
 			"skill_learned":
 				var hero := state.object(data.id)
 				if int(hero.owner) != state.current_player: _stat(int(hero.owner)).skills += 1
@@ -257,10 +274,17 @@ func _play(profile: ELProfile, entry: Dictionary, days: int, need_shop: bool) ->
 		timeline.dawn = before
 		if not _settle(): break
 		if active and not _human_day(): break
+		# --human-ether=N: the human leaves N ether unused every day (a player
+		# saving ether, whose castle regains floor(sqrt(N / 6)) a night).
+		if _arg("human-ether", "").is_valid_int(): state.players[state.current_player].free_ether = int(_arg("human-ether", "0"))
+		if census and ELFirstScenario.alive(state, state.current_player):
+			var free := ELGlobalSpells.free_ether(state, state.current_player)
+			castle_log.append([int(state.day), int(state.scenario.get("castles", {}).get(state.current_player, {}).get("health", 0)), free, ELFirstScenario.regeneration(free)])
 		if not director.end_day():
 			print("day %d: the day cannot end: %s %s" % [state.day, director.notice, director.error])
 			break
 		if not _settle(): break
+		if _arg("human-ether", "").is_valid_int(): state.players[state.current_player].free_ether = int(_arg("human-ether", "0"))
 		for player: int in ELFirstAI.computer_players(state):
 			var record := ELGlobalSpells.data(state, player)
 			var actives: Array = []
@@ -286,6 +310,7 @@ func _play(profile: ELProfile, entry: Dictionary, days: int, need_shop: bool) ->
 				if not moved and not acted: s.no_progress += 1
 				if not task.is_empty() and not moved and not (not target.is_empty() and ELStrategy.adjacent(director, hero, target)): s.stalled += 1
 				lines.append("%s L%d (%d,%d) %s%s runes %d%%" % [hero.name, hero.level, hero.x, hero.y, task.get("kind", "idle"), (":" + str(target.get("name", ""))) if not target.is_empty() else "", int(ELFirstAIEconomy.rune_health(state, hero) * 100)])
+			if census: _sieges(player, tasks)
 			_stat(player).lost += _lost(player)
 			_stat(player).duplicates += _duplicates(player)
 			_threats(player)
@@ -326,6 +351,11 @@ func _play(profile: ELProfile, entry: Dictionary, days: int, need_shop: bool) ->
 		for outcome: Dictionary in timing.get("monster_outcomes", []):
 			print("MATCHUP " + JSON.stringify(outcome))
 		print("FORECAST " + JSON.stringify({"trials": int(timing.get("forecast_trials", 0)), "extended": int(timing.get("forecast_extended", 0)), "usec": int(timing.get("forecast_usec", 0))}))
+	if census:
+		for player: int in sieges: print("SIEGES P%d %s" % [player, JSON.stringify(sieges[player])])
+		var regen: Array = []
+		for row: Array in castle_log: regen.append(row[3])
+		print("HUMAN_CASTLE " + JSON.stringify({"days": castle_log.size(), "first": castle_log.front() if not castle_log.is_empty() else [], "last": castle_log.back() if not castle_log.is_empty() else [], "regen_by_day": regen}))
 	var passes := maxi(1, int(timing.get("passes", 0)))
 	print("RESULT: outcome %s day %d, castles fallen %s, duplicate assignments after passes %d, planning passes %d, %.1f ms per pass (objectives %.1f, matching %.1f of which lookahead %.1f, orders %.1f), slowest pass %.1f ms" % [state.outcome if not state.outcome.is_empty() else "-", outcome_day if outcome_day >= 0 else int(state.day), str(fallen), int(timing.get("duplicates", 0)), int(timing.get("passes", 0)), float(timing.get("usec", 0)) / 1000.0 / passes, float(timing.get("objectives", 0)) / 1000.0 / passes, float(timing.get("assign", 0)) / 1000.0 / passes, float(timing.get("lookahead", 0)) / 1000.0 / passes, float(timing.get("command", 0)) / 1000.0 / passes, float(timing.get("slowest", 0)) / 1000.0])
 	if not director.error.is_empty():
@@ -410,6 +440,48 @@ func _deeds(hero: Dictionary) -> String:
 		hero.get("artifacts", []), int(hero.health), int(hero.strategy_capacity)])
 
 ## Objectives a player could pursue that its plans have lost track of.
+## One day of the siege census for `player`: each free hero's standing
+## toward the human castle, and the castle's energy and regeneration.
+func _sieges(player: int, tasks: Dictionary) -> void:
+	var human := state.current_player
+	var castle := ELFirstScenario.castle_object(state, human)
+	if castle.is_empty() or not ELFirstScenario.alive(state, human): return
+	var row: Dictionary = sieges.get_or_add(player, {})
+	var at := Vector2i(int(castle.x), int(castle.y))
+	var leader := ELFirstAI.commander_id(state, player)
+	for hero: Dictionary in ELFirstAI.heroes_of(state, player):
+		if ELGlobalSpells.held(hero): continue
+		var task: Dictionary = tasks.get(int(hero.uid), {})
+		var role := 0 if int(hero.uid) == leader else 1
+		var why := ""
+		if not state.hostile(hero, castle): why = "at_peace"
+		elif task.get("kind") == "tower" and int(task.target) == int(castle.uid): why = "assaulting" if ELStrategy.adjacent(director, hero, castle) else "marching"
+		elif task.get("kind") == "tower": why = "besieging_other"
+		elif not ELFirstAIPlanner.siege_ready(hero, role, state.map, true): why = "under_level_%s_L%d" % ["leader" if role == 0 else "support", int(hero.level)]
+		elif ELFirstAIPlanner.siege_nights(director, hero, castle, true) < 0: why = "regen_blocks"
+		else: why = "eligible_%s_%s" % [_siege_refusal(player, hero, role, castle, task), str(task.get("kind", "idle"))]
+		row[why] = int(row.get(why, 0)) + 1
+		# Heroes roaming near the castle (within 12 tiles) are what a player sees.
+		if maxi(absi(int(hero.x) - at.x), absi(int(hero.y) - at.y)) <= 12:
+			var near: Dictionary = row.get_or_add("near", {})
+			near[why] = int(near.get(why, 0)) + 1
+
+## Why an eligible hero holds another objective than the human castle: the
+## planner refuses the siege (runes awaited, no route over explored ground, a
+## route through guards that costs more than it brings), or the siege scores
+## below the objective it holds ("outscored") or above it ("not_matched").
+func _siege_refusal(player: int, hero: Dictionary, role: int, castle: Dictionary, task: Dictionary) -> String:
+	ELFirstAIPlanner._urgent = {}
+	if ELFirstAIEconomy.urgent(director, hero) and not ELStrategy.adjacent(director, hero, castle): return "runes"
+	if not ELFog.explored(state, player, Vector2i(int(castle.x), int(castle.y))): return "unexplored"
+	var closed := ELFirstAI._close_unexplored(director, player)
+	var siege := ELFirstAIPlanner.utility(director, hero, role, {"kind": "tower", "target": int(castle.uid), "personal": true}, {}, true)
+	var held := -INF if task.is_empty() else ELFirstAIPlanner.utility(director, hero, role, task, {}, true)
+	director.grid.reopen(closed)
+	ELFirstAIPlanner._urgent = {}
+	if siege == -INF: return "refused"
+	return "outscored" if held >= siege else "not_matched"
+
 func _lost(player: int) -> int:
 	var ai := ELFirstAI.data(state, player)
 	var known := {}
