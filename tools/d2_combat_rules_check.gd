@@ -392,6 +392,11 @@ func _copied_paralysis(profile: ELProfile) -> void:
 		_check(int(duel.heroes[0].mana) == ether - 10 and duel.global_enchantment_count("EWLD") == lying + 1 \
 			and int(cast.back().owner) == 0 and duel.enchantment_price(cast.back()) == 10, label + "it costs 10 and paralyses its caster's side")
 		_check(duel.attacks.is_empty() and not duel.can_attack(ally), label + "the declared attacker withdraws and none may attack")
+		var restored := ELDuel.new()
+		var kept: Array = restored.heroes[0].enchantments.filter(func(e: Dictionary) -> bool: return e.card == "EWLD") \
+			if restored.restore(profile, {"format": "etherlords-duel", "version": 1, "state": duel.snapshot()}) else []
+		_check(kept.size() == cast.size() and int(kept.back().owner) == 0 and restored.enchantment_price(kept.back()) == 10 \
+			and not restored.can_attack(ally), label + "a saved game keeps the cast paralysis")
 		duel.end_phase()
 		if not _attack_phase(duel, 1, label): continue
 		_check(duel.global_enchantment_count("EWLD") > 0 and not duel.can_attack(enemy), label + "the enemy cannot attack on its turn")
@@ -422,8 +427,10 @@ func _copied_paralysis_model(profile: ELProfile) -> void:
 	if not _check(d.toggle_attack(bat) and d.cast(0) and d.attacks.is_empty() and d.end_phase(), "#422 (model): attack, then cast Paralysis " + d.error): return
 	var model := ELCombatBrain.fight(Fixtures.context(profile, 0), start, 4, [[1, 0, 0, 0], [3, 0, -99, 0], [0, 0, 0, 0]])
 	var health := [int(d.heroes[0].health), int(d.heroes[1].health)]
-	_check(int(model.get("played", 0)) == 3 and model.get("health", []) == health and int(model.get("attacker", -1)) == d.attacker,
-		"#422 (model): the AI's rules agree: health %s vs %s, attacker %s vs %d" % [model.get("health"), health, model.get("attacker"), d.attacker])
+	var ether := [int(d.heroes[0].mana), int(d.heroes[1].mana)]
+	_check(int(model.get("played", 0)) == 3 and model.get("health", []) == health and int(model.get("attacker", -1)) == d.attacker \
+		and model.get("ether", []) == ether,
+		"#422 (model): the AI's rules agree: health %s vs %s, attacker %s vs %d, ether %s vs %s" % [model.get("health"), health, model.get("attacker"), d.attacker, model.get("ether"), ether])
 	# Facing a lethal attack, the AI holding the copied card casts it.
 	var threatened := Fixtures.build(profile, {"heroes": [{"health": 6, "mana": 40, "hand": ["EWLD"]}, {"health": 20, "mana": 40}],
 		"creatures": [{"card": "GBAT", "owner": 1}, {"card": "GBAT", "owner": 1}, {"card": "GBAT", "owner": 1}]})
