@@ -1912,6 +1912,9 @@ static func _card(ctx: ELCombatSearch.Context, s: ELDuel, card: String, ruled: D
 	# hero or a creature alike (2): these the engine offers on its own side
 	# only, out of habit (bit 2) and not by the rules - a list of every
 	# command the rules allow holds the other side's hero and creatures too.
+	# A Tree Snake's venom cast from a hand is the Swamp Snake's.
+	if effect == EFFECTS.enchant and card == "ETRS" and String(rule.get("target", "")) == "none" and rule.get("opponent", false):
+		return [0, 0, 0, 0, 0, 0, 0, EFFECT_CHARM, 1, CHARMS.find(String(CHARM_TWINS[card])), 0, 0, 0, 0, 0, 0, 0]
 	if effect == EFFECTS.enchant and card in CHARMS:
 		var where := String(rule.get("target", ""))
 		var tells := 2 if card in ELDuel.DEFENCE_SPELLS.get("el2" if s.second_rules(card) else "el1", []) else 0
