@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_subjugated_pale(profile)
 	_ash_storm_dispels(profile)
 	_lake_snake_lifeguard(profile)
+	_copied_paralysis(profile)
 	print("D2 COMBAT RULES: %d failure(s)" % failures)
 	quit(0 if failures == 0 else 1)
 
@@ -350,3 +351,87 @@ func _lake_snake_lifeguard(profile: ELProfile) -> void:
 	_check(not blocker.is_empty() and blocker.damage == 0 and Vector2i(blocker.power, blocker.toughness) == printed \
 		and not blocker.enchantments.any(func(e: Dictionary) -> bool: return e.card in ["LASN", "LFGR"]), "#269: the guarded blocker keeps its stats and takes no venom")
 	_check(not duel.creatures.has(snake), "#269: the blocker's return blow kills the snake")
+
+## The Wall of Distortion's Paralysis copied into the hand by a Pale
+## Spellweaver or Spellshifter is an ordinary card: for 10 ether, in the attack
+## phase, it lays the same paralysis on its caster's hero, calls declared
+## attackers home and stops attacks until the end of the enemy's turn (the
+## original, #422).
+func _copied_paralysis(profile: ELProfile) -> void:
+	for copier: String in ["OUE2", "OUE3"]:
+		var key := String(ELCatalog.PALE_ABILITIES[copier].key)
+		var label := "#422 (%s): " % key
+		var duel := ELDuel.new()
+		if not _check(duel.start(profile, 11), label + "duel starts"): continue
+		if not _attack_phase(duel, 0, label): continue
+		duel.heroes[0].mana = 80
+		var wall := duel.next_id
+		duel._summon(0, "WLDT")
+		var pale := duel.next_id
+		duel._summon(0, copier)
+		var ally := duel.next_id
+		duel._summon(0, "GBAT")
+		var enemy := duel.next_id
+		duel._summon(1, "GBAT")
+		for id: int in [wall, pale, ally, enemy]:
+			duel.entity(id).sick = false
+			duel.entity(id).resting = false
+		if not _check(duel.use_ability(wall, "distortion") and duel.global_enchantment_count("EWLD") == 1, label + "the wall paralyses " + duel.error): continue
+		var mark: Dictionary = duel.heroes[0].enchantments.filter(func(e: Dictionary) -> bool: return e.card == "EWLD")[0]
+		if not _check(duel.use_ability(pale, key, 0, int(mark.id)) and duel.heroes[0].hand.back() == "EWLD", label + "Paralysis is copied into the hand " + duel.error): continue
+		var index: int = duel.heroes[0].hand.size() - 1
+		# The woven wall's paralysis still lies; lift it so an attack can be declared first.
+		if duel.global_enchantment_count("EWLD") > 0: duel._remove_enchantment(0, int(mark.id))
+		var lying := duel.global_enchantment_count("EWLD")
+		_check(duel.can_cast_from_hand(index), label + "the copied card can be cast")
+		_check(ELCombatBrain._card(Fixtures.context(profile, 0), duel, "EWLD").size() > 0, label + "the duel AI knows the card")
+		if not _check(duel.toggle_attack(ally) and duel.attacks.has(ally), label + "an ally attacks"): continue
+		var ether := int(duel.heroes[0].mana)
+		if not _check(duel.cast(index), label + "the copied Paralysis is cast " + duel.error): continue
+		var cast: Array = duel.heroes[0].enchantments.filter(func(e: Dictionary) -> bool: return e.card == "EWLD")
+		_check(int(duel.heroes[0].mana) == ether - 10 and duel.global_enchantment_count("EWLD") == lying + 1 \
+			and int(cast.back().owner) == 0 and duel.enchantment_price(cast.back()) == 10, label + "it costs 10 and paralyses its caster's side")
+		_check(duel.attacks.is_empty() and not duel.can_attack(ally), label + "the declared attacker withdraws and none may attack")
+		duel.end_phase()
+		if not _attack_phase(duel, 1, label): continue
+		_check(duel.global_enchantment_count("EWLD") > 0 and not duel.can_attack(enemy), label + "the enemy cannot attack on its turn")
+		if not _attack_phase(duel, 0, label): continue
+		_check(duel.global_enchantment_count("EWLD") == 0, label + "the paralysis is gone after the enemy's turn")
+	# Not a defence spell: the defender cannot cast it.
+	var duel := ELDuel.new()
+	if not _check(duel.start(profile, 11) and _attack_phase(duel, 0, "#422 (defence): "), "#422 (defence): duel starts"): return
+	var attacker := duel.next_id
+	duel._summon(0, "GBAT")
+	duel.entity(attacker).sick = false
+	duel.entity(attacker).resting = false
+	duel.heroes[1].mana = 80
+	if not _check(duel.toggle_attack(attacker) and duel.end_phase() and duel.phase == ELDuel.Phase.DEFENCE, "#422 (defence): an attack comes"): return
+	duel._give_card(1, "EWLD")
+	_check(not duel.can_cast_from_hand(duel.heroes[1].hand.size() - 1), "#422 (defence): Paralysis cannot be cast in defence")
+	_copied_paralysis_model(profile)
+
+## The duel AI's compiled rules play a cast Paralysis as the game does: the
+## declared attacker withdraws and the turn passes without a blow (#422).
+func _copied_paralysis_model(profile: ELProfile) -> void:
+	if not ELCombatBrain.available: return
+	var d := Fixtures.build(profile, {"heroes": [{"health": 20, "mana": 40, "hand": ["EWLD"]}, {"health": 20, "mana": 40}],
+		"creatures": [{"card": "GBAT", "owner": 0}, {"card": "GBAT", "owner": 1}]})
+	if not _check(d != null, "#422 (model): the board is built"): return
+	var start := d.search_copy()
+	var bat: int = d.army(0)[0].id
+	if not _check(d.toggle_attack(bat) and d.cast(0) and d.attacks.is_empty() and d.end_phase(), "#422 (model): attack, then cast Paralysis " + d.error): return
+	var model := ELCombatBrain.fight(Fixtures.context(profile, 0), start, 4, [[1, 0, 0, 0], [3, 0, -99, 0], [0, 0, 0, 0]])
+	var health := [int(d.heroes[0].health), int(d.heroes[1].health)]
+	_check(int(model.get("played", 0)) == 3 and model.get("health", []) == health and int(model.get("attacker", -1)) == d.attacker,
+		"#422 (model): the AI's rules agree: health %s vs %s, attacker %s vs %d" % [model.get("health"), health, model.get("attacker"), d.attacker])
+	# Facing a lethal attack, the AI holding the copied card casts it.
+	var threatened := Fixtures.build(profile, {"heroes": [{"health": 6, "mana": 40, "hand": ["EWLD"]}, {"health": 20, "mana": 40}],
+		"creatures": [{"card": "GBAT", "owner": 1}, {"card": "GBAT", "owner": 1}, {"card": "GBAT", "owner": 1}]})
+	var choice: Dictionary = ELCombatBrain.choose(Fixtures.context(profile, 0), threatened, 2, 200000, 1).get("command", {})
+	_check(String(choice.get("kind", "")) == "cast" and String(choice.get("card", "")) == "EWLD",
+		"#422 (model): the AI casts Paralysis against a lethal attack %s" % choice)
+	# The fallback AI (no compiled rules) values it too.
+	var allies: Array[Dictionary] = []
+	var enemies: Array[Dictionary] = []
+	enemies.assign(threatened.army(1))
+	_check(ELPracticeAI._score(threatened, "EWLD", 0, 0, allies, enemies) > 0.0, "#422 (model): the fallback AI values Paralysis against an attack")

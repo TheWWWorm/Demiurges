@@ -2964,8 +2964,8 @@ func _enchant(card: String, side: int, target: int, rule: Dictionary) -> void:
 			_settle_control(target)
 	elif _changes_armies(card):
 		for c: Dictionary in creatures.values(): _refresh_stats(c)
-	if target < 2 and card in ["FOGG", "ASST", "PCDU"]:
-		# Fog and ash withdraw every declared attacker; none can be declared while they last.
+	if target < 2 and card in ["FOGG", "ASST", "PCDU", "EWLD"]:
+		# Fog, ash and a cast paralysis withdraw every declared attacker; none can be declared while they last.
 		attacks.clear()
 		blocks.clear()
 	if target < 2 and card == "BLKD":

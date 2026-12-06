@@ -378,6 +378,10 @@ const SECOND_EFFECTS := {
 	# serpent's hit leaves, always on the caster's opponent (empty
 	# target-kind vector in its producer).
 	"ESWS": {"effect": "enchant", "target": "none", "opponent": true},
+	# The Wall of Distortion's paralysis, cast from a hand after a Pale
+	# Spellweaver or Spellshifter copies it (#422): no target, laid on its
+	# caster's hero like the wall's own.
+	"EWLD": {"effect": "enchant", "target": "none", "self": true},
 	"ELKS": {"effect": "enchant", "target": "creature", "power": -1, "toughness": -1, "fixed": true, "lethal": true},
 	"GRPL": {"effect": "reanimate", "target": "grave", "plain": true, "grave_owner_cap": true},
 }
