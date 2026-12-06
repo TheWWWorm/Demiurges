@@ -64,6 +64,22 @@ func player_side() -> int:
 	if state == null or state.map.profile.id != "el2": return 0
 	return 1 if int(state.object(hero_id).get("owner", -1)) != 1 and int(state.object(opponent_id).get("owner", -1)) == 1 else 0
 
+## Whether the battle view turns the authored battlefield around, so each
+## hero stands where the original places it. Second game: the local defender
+## took the left seat (`swapped`). First game, on the fort arena: the fort's
+## hero (a garrison or a Fortification holder) stands in the gates, which are
+## the authored first side's place. The original seats the fort's guard first
+## when it stops a passing hero; the remake keeps the local player in the
+## left seat, so the field turns when the fort's hero is the second (#413).
+func arena_reversed() -> bool:
+	if swapped: return true
+	if state == null or state.map.profile.id != "el1" or battle == null or str(battle.setup.get("arena", "")) != FIRST_ARENAS[7] or bool(battle.setup.get("ship_battle", false)): return false
+	return fort_holder(state, state.object(opponent_id)) and not fort_holder(state, state.object(hero_id))
+
+## A first-game hero fighting from inside a fort.
+static func fort_holder(session: ELAdventureSession, actor: Dictionary) -> bool:
+	return not ELForts.garrison_of(session, actor).is_empty() or ELGlobalSpells.held_in_fort(actor)
+
 ## `defender` is the second actor of the queued battle pair; its tile picks the arena.
 func prepare(session: ELAdventureSession, first: int, second: int, defender := -1) -> bool:
 	state = session
