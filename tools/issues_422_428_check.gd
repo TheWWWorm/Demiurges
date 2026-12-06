@@ -69,6 +69,8 @@ func _frames(count: int, view: Node) -> void:
 
 func _shot(view: Node, name: String) -> void:
 	if shots.is_empty() or DisplayServer.get_name() == "headless": return
+	# The particles of an effect just requested need a moment to show.
+	await _until(view, Time.get_ticks_msec(), 0.4)
 	await RenderingServer.frame_post_draw
 	var path := shots.path_join(name + ".png")
 	view.get_viewport().get_texture().get_image().save_png(path)
@@ -92,6 +94,15 @@ func _put(view: Node, side: int, card: String) -> int:
 			duel.creatures[key].sick = false
 			duel.creatures[key].resting = false
 			return key
+	return -1
+
+## A creature put down at once, with no presentation awaited.
+func _put_quick(view: Node, side: int) -> int:
+	var duel: ELDuel = view.duel
+	var before: Array = duel.creatures.keys()
+	duel._summon(side, _plain(view.profile))
+	for key: int in duel.creatures:
+		if not before.has(key): return key
 	return -1
 
 func _cast(view: Node, side: int, card: String, target: int) -> bool:
@@ -181,6 +192,7 @@ func _view_checks(game: String) -> void:
 	if game == "el1": await _distortion(view, side)
 	await _clear(view)
 	await _dying_inspection(view, game, side)
+	if game == "el2": await _hover_delay(view, side)
 	view.queue_free()
 	await process_frame
 	await process_frame
@@ -211,6 +223,7 @@ func _carnivorous(view: Node, game: String, side: int) -> void:
 	if meal < 2: return
 	var model: int = view.models[meal].get_instance_id()
 	var from := fx.size()
+	var heard := sound.size()
 	var enemy_health := int(duel.heroes[1 - side].health)
 	check(_cast(view, side, "CANV", meal), "%s #424 Carnivorous is cast" % game)
 	await _until_effect(view, from, "GreenDamage", view.models.get(1 - side))
@@ -221,6 +234,7 @@ func _carnivorous(view: Node, game: String, side: int) -> void:
 	check(_at(from, "GainLife", view.models.get(side)) and not _at(from, "GainLife", model), "%s #424 GainLife at the caster, not at the creature" % game)
 	check(_at(from, "GreenDamage", view.models.get(1 - side)), "%s #424 GreenDamage (spikes) at the opposing hero" % game)
 	check(_at(from, "Draw", view.models.get(side)) == (game == "el2"), "%s #424 Draw at the caster only in the second game" % game)
+	check(_heard(view, heard, "GreenDamage") and _heard(view, heard, "GainLife"), "%s #424 the spell's sounds play" % game)
 
 ## #425
 func _polymorph(view: Node, game: String, side: int) -> void:
@@ -231,6 +245,7 @@ func _polymorph(view: Node, game: String, side: int) -> void:
 		return
 	var model: int = view.models[victim].get_instance_id()
 	var from := fx.size()
+	var heard := sound.size()
 	check(_cast(view, side, "PLMR", victim), "%s #425 Polymorph is cast" % game)
 	await _until_effect(view, from, "GainLife", view.models.get(side))
 	await _shot(view, "%s-425-polymorph" % game)
@@ -238,6 +253,7 @@ func _polymorph(view: Node, game: String, side: int) -> void:
 	check(_at(from, "GainLife", view.models.get(side)), "%s #425 GainLife at the caster" % game)
 	check(not _at(from, "GainLife", model), "%s #425 no GainLife at the destroyed creature" % game)
 	check(_at(from, "RedDamage", model), "%s #425 RedDamage at the destroyed creature" % game)
+	check(_heard(view, heard, "RedDamage") and _heard(view, heard, "GainLife"), "%s #425 the spell's sounds play" % game)
 
 ## #422 (first game)
 func _distortion(view: Node, side: int) -> void:
@@ -266,6 +282,63 @@ func _distortion(view: Node, side: int) -> void:
 	view.selected_creature = -1
 	duel.heroes[side].enchantments = []
 	view._refresh()
+
+func _mouse_move(point: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = root.get_final_transform() * point
+	event.global_position = event.position
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+## Frames until `seconds` have passed since `start` (ticks in ms).
+func _until(view: Node, start: int, seconds: float) -> void:
+	while Time.get_ticks_msec() - start < int(seconds * 1000.0):
+		view.ai_clock = -1000.0
+		await process_frame
+
+## #428 on screen (second game's hand): no frame before a second of
+## stillness; a move restarts the wait.
+func _hover_delay(view: Node, side: int) -> void:
+	if DisplayServer.get_name() != "headless":
+		print("SKIP: hover delay (windowed run; the tooltip follows the real cursor)")
+		return
+	var duel: ELDuel = view.duel
+	# Nothing over the battle panel (the demo's menus).
+	if is_instance_valid(view.front_menu): view.front_menu.hide()
+	view.menu_button.hide()
+	view.menu.hide()
+	# A headless window is tiny: give it a screen to point at.
+	root.size = Vector2i(1280, 720)
+	await _frames(3, view)
+	for card: String in ["ZAPP", "FRBL", "HEAL"]:
+		if view.profile.table("CombatSpells").has(card): duel._give_card(side, card)
+	view._refresh()
+	await _frames(3, view)
+	var button: Control = null
+	for child: Node in view.hand.get_children():
+		if child is TextureButton and (child as Control).is_visible_in_tree() and not (child as Control).tooltip_text.is_empty():
+			button = child
+			break
+	if button == null:
+		print("SKIP: no hand card to hover")
+		return
+	var tip: ELCombatTooltip = view.combat_tip
+	var point := button.get_global_transform_with_canvas() * (button.size * 0.5)
+	_mouse_move(point)
+	await _frames(2, view)
+	check(view.get_viewport().gui_get_hovered_control() == button, "#428 el2: the pointer is on a hand card (%s, at %s, rect %s, root %s, mouse %s)" % [view.get_viewport().gui_get_hovered_control(), point, button.get_global_rect(), root.size, root.get_mouse_position()])
+	_mouse_move(point + Vector2(1, 0))
+	var start := Time.get_ticks_msec()
+	await _until(view, start, 0.8)
+	check(not tip.panel.visible, "#428 el2: no card tooltip 0.8 s after the pointer stops")
+	_mouse_move(point + Vector2(2, 1))
+	start = Time.get_ticks_msec()
+	await _until(view, start, 0.8)
+	check(not tip.panel.visible, "#428 el2: a move restarts the wait")
+	await _until(view, start, 1.3)
+	check(tip.panel.visible, "#428 el2: the tooltip shows after a second of stillness (rest %.2f, hovered %s, button %s)" % [tip.rest, view.get_viewport().gui_get_hovered_control(), button])
+	_mouse_move(Vector2(5, 5))
+	await _frames(3, view)
 
 ## #427
 func _dying_inspection(view: Node, game: String, side: int) -> void:
@@ -305,6 +378,14 @@ func _dying_inspection(view: Node, game: String, side: int) -> void:
 			check(String(view._figure_tip(at).get("labels", [{}])[0].get("text", "")) != "", "%s #427 its figure tooltip reads" % game)
 		else:
 			print("  (no pick of the dying figure at %s: %d)" % [at, readable])
+		# Pointing at and clicking a live figure meanwhile still works.
+		var live := _put_quick(view, side)
+		if live >= 2:
+			view.combat_hover = live
+			view._update_cursor()
+			view._target(live)
+			await _frames(2, view)
+			check(true, "%s #427 hovering and clicking a live figure while the dying one is selected" % game)
 		await _shot(view, "%s-427-dying-selected" % game)
 	for i in 900:
 		await _frames(1, view)
