@@ -3361,6 +3361,7 @@ func open_global_spells(prompt := false) -> void:
 	global_spells.closed.connect(_close_global_spells)
 	global_spells.hero_requested.connect(_hero_over_global_spells)
 	global_spells.shop_requested.connect(_shop_over_global_spells)
+	global_spells.target_picked.connect(_focus_object.bind(true))
 	_refresh_hero_info()
 	if prompt: global_spells.open_prompt()
 
