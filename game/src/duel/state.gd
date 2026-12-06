@@ -1267,10 +1267,10 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 	# healing at the second creature's controller. Save the second cue target
 	# before synchronous destruction; this does not change the combat rules.
 	if profile.id in ["el1", "el2"] and card == "TRAD": cast_event.second = grave_index
-	# EL2 Carnivorous@ only queues its second GreenDamage on the
+	# Both originals' Carnivorous only queue the second GreenDamage on the
 	# opposing hero if the sacrificed creature had positive power. Snapshot
 	# before synchronous destruction; this is presentation data, not rules.
-	if profile.id == "el2" and card == "CANV" and creatures.has(target):
+	if profile.id in ["el1", "el2"] and card == "CANV" and creatures.has(target):
 		cast_event.devour_power = maxi(0, int(creatures[target].power))
 	# EL2 Enlightenment@ exits before both original FX registrations
 	# when no other cards remain after paying/consuming the cast card.
@@ -1341,7 +1341,7 @@ func cast_free(side: int, card: String, args: Array, presented: bool) -> bool:
 		_spend_ether(side, upfront_payment)
 		_spell_paid = upfront_payment + power_price(card, extra_ether)
 		var shown := {"kind": "cast", "side": side, "card": card, "target": target, "cost": cost(card) + power_price(card, extra_ether), "power": extra_ether, "script": true}
-		if profile.id == "el2" and card == "CANV" and creatures.has(target):
+		if profile.id in ["el1", "el2"] and card == "CANV" and creatures.has(target):
 			shown.devour_power = maxi(0, int(creatures[target].power))
 		if profile.id == "el2" and card == "ENLH":
 			shown.enlightenment_count = heroes[side].hand.size()
@@ -4534,7 +4534,7 @@ func _death_listener(dead: Dictionary, entry: Dictionary, linked_stats: Vector2i
 			var side := int(entry.target)
 			var gain := 1 + ELSpecs.roll(self, side, "GSWS", 1, true)
 			heroes[side].health += gain
-			if profile.id == "el2": _emit({"kind": "spwb_gain_life_cue", "side": side})
+			_emit({"kind": "spwb_gain_life_cue", "side": side})
 			_emit({"kind": "heal", "target": side, "amount": gain, "card": "SPWB"})
 		"WTLK":
 			if int(entry.target) != int(dead.id) and int(e.get("link", -1)) != int(dead.id): return
