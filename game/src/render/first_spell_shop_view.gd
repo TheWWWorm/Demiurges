@@ -232,8 +232,8 @@ func right_press(point: Vector2) -> bool:
 		retrieve()
 		return true
 	var index := shop_at(point)
-	# The hero panel's specialisation plate holds its description up (#351).
-	if index < 0: return hold_tip(spec_tip_at(point), point)
+	# The hero panel: a skill (#421), the specialisation plate (#351) or an item holds its tooltip up.
+	if index < 0: return super.right_press(point)
 	pick = index
 	buy()
 	return true
