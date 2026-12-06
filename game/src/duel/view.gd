@@ -805,8 +805,9 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 		status.text = "Arena failed: " + "; ".join(arena.errors)
 		return
 	# The local defender uses the left battle seat. Keep both heroes on their
-	# original sides of the authored battlefield when the seats were swapped.
-	if kind == "campaign" and campaign_view.director.encounter.swapped:
+	# original sides of the authored battlefield when the seats were swapped
+	# (and a fort's hero in the gates, ELAdventureEncounter.arena_reversed).
+	if kind == "campaign" and campaign_view.director.encounter.arena_reversed():
 		arena.reverse_sides()
 	arena.light.shadow_enabled = settings.values.shadows
 	arena.light.shadow_blur = 2.0 if settings.values.soft_shadows else 1.0

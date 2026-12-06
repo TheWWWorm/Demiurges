@@ -32,6 +32,9 @@ extends Control
 signal closed
 signal hero_requested(id: int)
 signal shop_requested(hero: int, shop: int)
+## A hero or shop picked in the prompt: the map's camera goes to it, as in the
+## original (#415).
+signal target_picked(id: int)
 const PANEL := "GlobalSpells"
 ## Controls "GlobalSpells" ShiftX/ShiftY for 1024x768.
 const ORIGIN := Vector2(70, 84)
@@ -640,6 +643,8 @@ func _press_prompt(point: Vector2) -> void:
 			if index < _targets[list].size() and prompt_cell(list, slot).has_point(point):
 				prompt_picks[list] = index
 				_refresh_prompt()
+				# Castle lists hold players, not map objects.
+				if str(_params[list]) in ["Hero", "Shop"]: target_picked.emit(int(_targets[list][index]))
 				return
 
 ## A right click on a hero's portrait: that hero's screen; on a shop's
@@ -745,6 +750,8 @@ func _draw_prompt() -> void:
 			var rect := prompt_cell(list, slot)
 			var picture := target_icon(list, int(_targets[list][index]))
 			if picture != null: prompt.draw_texture_rect(picture, rect, false)
+			# A shop's upgrade dashes (#416).
+			if str(_params[list]) == "Shop": ELUpgradeMarks.draw(prompt, profile, ELUpgradeMarks.count(profile, state.object(int(_targets[list][index]))), rect)
 			if index == prompt_picks[list]: prompt.draw_rect(rect.grow(1), PICK, false, 2.0)
 
 func _prompt_tooltip(point: Vector2) -> String:
