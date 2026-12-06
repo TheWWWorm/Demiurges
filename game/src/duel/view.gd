@@ -712,6 +712,8 @@ func _drop_battle() -> void:
 	selection_ring = null
 	duel = null
 	models.clear()
+	_departed.clear()
+	_last_stamp = {}
 	labels.clear()
 	homes.clear()
 	logs.clear()
@@ -771,6 +773,8 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 		remove_child(stage)
 		stage.queue_free()
 	models.clear()
+	_departed.clear()
+	_last_stamp = {}
 	white_lord = null
 	labels.clear()
 	homes.clear()
@@ -1193,7 +1197,7 @@ func _process(delta: float) -> void:
 			# the pointer rests on another one, which gets the dimmer, smaller
 			# hover ring; a character both selected and hovered shows one ring.
 			var hovered := combat_hover if models.has(combat_hover) and not _overlay_open() and not duel.entity(combat_hover).is_empty() else -1
-			var chosen := selected_creature if models.has(selected_creature) and not duel.entity(selected_creature).is_empty() else -1
+			var chosen := selected_creature if models.has(selected_creature) and not _inspected_entity(selected_creature).is_empty() else -1
 			var lift := Vector3(0, 0.05, 0)
 			selection_ring.colour = ELSelectionRing.colour_index(String(duel.heroes[_ring_side()].get("faction", "")))
 			selection_ring.show_rings(delta, hovered, models[hovered].position + lift if hovered >= 0 else Vector3.ZERO, ELSelectionRing.NO_SIZE,
@@ -1394,6 +1398,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_camera()
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var nearest := _character_at(event.position)
+		# A dying creature's figure is selected to read it, nothing more (#427).
+		var dying := _character_at(event.position, true) if nearest < 0 and selection < 0 and ability_selection.is_empty() else -1
+		if dying >= 2 and not _departed_creature(dying).is_empty() and not (_hot_seat() and hot_pending):
+			selected_creature = dying
+			inspect_graveyard = false
+			_refresh()
+			return
 		if nearest < 0: _clear_inspection()
 		if nearest >= 0:
 			_target(nearest)
@@ -1408,7 +1419,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Actions, hover and inspection share the visible figure's posed part bounds.
 ## A small screen-space margin helps with narrow limbs at distant zooms;
 ## direct hits take precedence, and overlapping figures pick the nearer one.
-func _character_at(at: Vector2) -> int:
+## With `inspect`, a dying creature's figure counts too (it can be read,
+## never targeted, #427).
+func _character_at(at: Vector2, inspect := false) -> int:
 	var nearest := -1
 	var distance := INF
 	if duel == null or camera == null: return nearest
@@ -1419,7 +1432,7 @@ func _character_at(at: Vector2) -> int:
 	var view := camera.global_transform.affine_inverse()
 	var margin := camera.project_position(at + Vector2(6, 0), 1.0).distance_to(camera.project_position(at, 1.0))
 	for id: int in models:
-		if id >= 2 and not duel.creatures.has(id):
+		if id >= 2 and not duel.creatures.has(id) and not (inspect and _departed.has(id)):
 			continue
 		var model: ELModel = models[id]
 		if not model.is_visible_in_tree() or camera.is_position_behind(model.global_position): continue
@@ -2593,6 +2606,14 @@ var _skipping_presentation := false
 var presentation := ELDuelPresentation.new()
 ## A life drain's effect has just started: the next heal shows when it arrives.
 var _drain_started := false
+## The newest display stamp of a rules event.
+var _last_stamp: Dictionary = {}
+## Creatures the rules have removed whose figures are still on screen (a
+## death being shown): id -> the last shown record with its card, owner and
+## enchantments. As in both originals, such a creature can still be
+## inspected (selected, its strip and tooltip read) until its figure goes
+## (#427); nothing can target it.
+var _departed: Dictionary = {}
 ## The duel's result event while a loser's hit still waits for its cue.
 var _ending_waiting: Dictionary = {}
 
@@ -2695,8 +2716,19 @@ func _on_duel_event(data: Dictionary) -> void:
 		if _campaign_battle() == duel and strategic_session == null and kind in ["cast", "discard"]:
 			var source := " from " + str(data.source_card) if data.has("source_card") else ""
 			ELCrashReport.trace("battle %s: side %s, card %s%s, turn %d" % [kind, data.get("side", "?"), data.get("card", "?"), source, duel.turn_serial])
+		# A creature the rules remove keeps its figure through its death:
+		# its last shown record stays readable until the figure goes (#427).
+		if kind in ["death", "exile", "unsummon"] and int(data.get("target", -1)) >= 2 and models.has(int(data.target)):
+			var gone := int(data.target)
+			var record: Dictionary = _last_stamp.get("creatures", {}).get(gone, presentation.snapshot.get("creatures", {}).get(gone, {})).duplicate()
+			record.id = gone
+			record.card = String(data.get("target_card", ""))
+			record.owner = int(data.get("owner", record.get("owner", -1)))
+			record.origin = int(data.get("original_owner", record.owner))
+			_departed[gone] = record
 		if not (kind.ends_with("_cue") or kind in ["combat_ability", "camera_cue", "combat_event", "attack_tax_effect"]):
 			data.shown = presentation.stamp(duel, _ability_marks)
+			_last_stamp = data.shown
 		if kind == "strike" and is_instance_valid(melee): melee.stamp_strike(data)
 		# Blast's OuterBlast shows only on a Pale target; note it before the
 		# spell resolves, as its 3 damage can remove the creature.
@@ -2774,7 +2806,10 @@ func shown_creature(id: int) -> Dictionary:
 ## blow leaves on the hero (a snake's venom) joins the strip as that blow
 ## lands, not all of the combat's at once with the first one (#398).
 func _shown_enchantments(id: int) -> Array:
-	var worn: Array = (shown_hero(id) if id < 2 else shown_creature(id)).get("enchantments", [])
+	var record: Dictionary = shown_hero(id) if id < 2 else shown_creature(id)
+	# A dying creature still shows what it wore (#427).
+	if id >= 2 and record.is_empty(): record = _departed_creature(id)
+	var worn: Array = record.get("enchantments", [])
 	return _with_links(id, _listed(worn))
 
 ## The enchantments of `worn` that the enchantment strip shows: not those
@@ -3244,10 +3279,11 @@ func _show_event(data: Dictionary) -> void:
 				if is_instance_valid(effects):
 					effects.play("DrainLife", {"Start": [models[1 - bat_side]], "Finish": [models[bat_side]]})
 		"spwb_gain_life_cue":
-			# Original EL2 Spiritual Web graveyard callback
+			# Both originals' Spiritual Web graveyard callback
 			# queues one GainLife particle and authored sound at the owning
-			# hero per active copy, not at the dead creature or its controller.
-			if profile.id == "el2" and models.has(int(data.side)):
+			# hero per active copy, not at the dead creature or its controller
+			# (the first game's too, #423).
+			if profile.id in ["el1", "el2"] and models.has(int(data.side)):
 				battle_audio.effect("GainLife")
 				_figure_effect("GainLife", int(data.side))
 		"wtlk_el1_gain_life_cue":
@@ -3941,7 +3977,7 @@ func _pend_cast_effects(data: Dictionary, artifact: bool, gesture := 0.0) -> voi
 		var diseased := _army_at(data, 1 - int(data.side))
 		if duel.second_rules("FTDS"): diseased.append_array(_army_at(data, int(data.side)))
 		_effect_cast.disease_army = diseased
-	if profile.id == "el2" and card == "CANV":
+	if profile.id in ["el1", "el2"] and card == "CANV":
 		_effect_cast.devour_power = int(data.get("devour_power", 0))
 	if profile.id == "el2" and card == "ENLH":
 		_effect_cast.enlightenment_count = int(data.get("enlightenment_count", -1))
@@ -4824,6 +4860,15 @@ func _start_cast_effects() -> void:
 		if models.has(sacrificed): effects.play("RedDamage", {"Target": [models[sacrificed]]})
 		if models.has(caster): effects.play("GainLife", {"Target": [models[caster]]})
 		return
+	# Both originals' Polymorph casts bind RedDamage to the destroyed
+	# creature and GainLife to the hero whose health is set, the caster
+	# (#425). The generic target-only cast put the heal on the creature.
+	if profile.id in ["el1", "el2"] and pending.card == "PLMR":
+		var victim := int(pending.target)
+		var caster := int(pending.side)
+		if models.has(victim): effects.play("RedDamage", {"Target": [models[victim]]})
+		if models.has(caster): effects.play("GainLife", {"Target": [models[caster]]})
+		return
 	# Both original Reanimate callbacks bind PosSorcery to the caster and
 	# BlackDamage to the opposing hero.
 	if pending.card == "JRRG":
@@ -4865,17 +4910,18 @@ func _start_cast_effects() -> void:
 		var owner := int(pending.get("beneficiary", -1))
 		if models.has(owner): effects.play("GainLife", {"Target": [models[owner]]})
 		return
-	# Original EL2 Carnivorous@ binds GreenDamage to the eaten
-	# creature, GainLife then Draw to the caster, and another GreenDamage
-	# to the opposing hero only when the eaten creature's power was > 0
-	# . State destruction/heal/draw stay synchronous.
-	if profile.id == "el2" and pending.card == "CANV":
+	# Both originals' Carnivorous bind GreenDamage to the eaten
+	# creature, GainLife (then, in the second game, Draw) to the caster,
+	# and another GreenDamage to the opposing hero only when the eaten
+	# creature's power was > 0 (#424). State destruction/heal/draw stay
+	# synchronous.
+	if profile.id in ["el1", "el2"] and pending.card == "CANV":
 		var meal := int(pending.target)
 		var caster := int(pending.side)
 		if models.has(meal): effects.play("GreenDamage", {"Target": [models[meal]]})
 		if models.has(caster):
 			effects.play("GainLife", {"Target": [models[caster]]})
-			effects.play("Draw", {"Target": [models[caster]]})
+			if profile.id == "el2": effects.play("Draw", {"Target": [models[caster]]})
 		if int(pending.get("devour_power", 0)) > 0 and models.has(1 - caster):
 			effects.play("GreenDamage", {"Target": [models[1 - caster]]})
 		return
@@ -5880,6 +5926,29 @@ func _remove_model(id: int) -> void:
 	labels[id].queue_free()
 	labels.erase(id)
 	homes.erase(id)
+	# A dead creature's figure is gone: it can no longer be inspected (#427).
+	if _departed.has(id):
+		_departed.erase(id)
+		if duel != null and not duel.creatures.has(id):
+			var shown_here := selected_creature == id or strip_preview == id
+			if selected_creature == id:
+				selected_creature = -1
+				inspect_graveyard = false
+			if strip_preview == id: strip_preview = -1
+			if shown_here: call_deferred("_refresh")
+
+## A creature the rules have removed while its figure still shows its death
+## (see _departed): its last shown record, else {}.
+func _departed_creature(id: int) -> Dictionary:
+	if id < 2 or duel == null or duel.creatures.has(id) or not models.has(id): return {}
+	return _departed.get(id, {})
+
+## What inspection reads for a character: the rules' record, or a dying
+## figure's last shown one (#427).
+func _inspected_entity(id: int) -> Dictionary:
+	if duel == null or id < 0: return {}
+	var entity := duel.entity(id)
+	return entity if not entity.is_empty() else _departed_creature(id)
 
 func _add_label(id: int) -> void:
 	var label := Label3D.new()
@@ -6076,8 +6145,9 @@ func _refresh() -> void:
 	presentation.was_held = _shown_held()
 	if not presentation.was_held: _sync_shown()
 	refresh_count += 1
-	# A selected creature that left play is no longer selected.
-	if selected_creature >= 2 and not duel.creatures.has(selected_creature): selected_creature = -1
+	# A selected creature that left play is no longer selected, once its
+	# figure is gone (both originals keep it through its death, #427).
+	if selected_creature >= 2 and not duel.creatures.has(selected_creature) and _departed_creature(selected_creature).is_empty(): selected_creature = -1
 	_check_handover()
 	_step_front_line()
 	updating = true
@@ -6670,7 +6740,7 @@ func _figure_tip(at: Vector2) -> Dictionary:
 			tip.figure_id = 1000000 + int(icon.id) * 64 + int(icon.bit)
 			tip.icon_bit = int(icon.bit)
 			return tip
-	var id := _character_at(at)
+	var id := _character_at(at, true)
 	if id < 0: return {}
 	var content: Dictionary
 	if id < 2:
@@ -6681,7 +6751,7 @@ func _figure_tip(at: Vector2) -> Dictionary:
 
 ## A creature figure's tooltip text: name and stats, cost line, description.
 func _creature_tip_text(id: int) -> String:
-	var creature := duel.entity(id)
+	var creature := _inspected_entity(id)
 	var card := str(creature.card)
 	# Both games show the printed card (the second game's variable X/X
 	# included): neither the live stats nor the creature's enchantments.
@@ -6741,12 +6811,15 @@ func _enchantment_lines(entity: Dictionary) -> PackedStringArray:
 ## A first-game snake's venom on a hero is an enchantment of the snake's
 ## own card. That card's AbilityIcon and AbilityText describe the venom,
 ## and they are shown for it, not the snake's portrait and card text
-## (player report #271). "" for any other enchantment. (A grass snake's
-## growth and a lake snake's weakening are not listed at all, see
-## _listed; other creature cards' AbilityText is an activated
-## ability's, not a mark's.)
+## (player report #271). The first game's Distortion Wall paralysis is
+## likewise a mark of the wall's own card on the hero: the original shows
+## the wall's AbilityIcon and its "Paralysis" text, not the wall (#422; the
+## second game has its own EWLD card for it). "" for any other
+## enchantment. (A grass snake's growth and a lake snake's weakening are
+## not listed at all, see _listed; other creature cards' AbilityText is an
+## activated ability's, not a mark's.)
 func _mark_text(card: String) -> String:
-	if card not in ["TRSN", "SWSN"]: return ""
+	if card not in ["TRSN", "SWSN", "WLDT"]: return ""
 	var row: Dictionary = profile.table("CombatSpells").get(card, {})
 	if int(row.get("AbilityIcon", 0)) <= 0: return ""
 	var text := str(row.get("AbilityText", ""))
@@ -9947,10 +10020,10 @@ func _enchantment_ability(enchantment: Dictionary, subject := -2, listed: Varian
 ## pushing in before the other hero's. Only the current master's screen
 ## moves the abilities used this round to the right end.
 func _strip_enchantments(subject: int) -> Array[Dictionary]:
-	var entity := duel.entity(subject) if subject >= 0 else {}
+	var entity := _inspected_entity(subject) if subject >= 0 else {}
 	var result: Array[Dictionary] = []
 	if entity.is_empty(): return result
-	var holder := subject if subject < 2 else duel.origin(subject)
+	var holder := subject if subject < 2 else (duel.origin(subject) if duel.creatures.has(subject) else int(entity.get("origin", entity.get("owner", -1))))
 	var master := subject if subject < 2 else int(entity.get("owner", -1))
 	var ranked: Array = []
 	var enchantments := _shown_enchantments(subject)
@@ -10018,7 +10091,7 @@ func _ability_icon(card: String) -> Texture2D:
 ## button is held (without turning the camera) the character under the
 ## pointer; in Graveyard mode only a hero (EL2, EL1).
 func _strip_subject() -> int:
-	if strip_preview >= 0 and duel.entity(strip_preview).size() > 0 and (not inspect_graveyard or strip_preview < 2): return strip_preview
+	if strip_preview >= 0 and _inspected_entity(strip_preview).size() > 0 and (not inspect_graveyard or strip_preview < 2): return strip_preview
 	return selected_creature
 
 ## Right button: held still it previews the hovered character's strip
@@ -10059,7 +10132,7 @@ func _right_button(event: InputEvent) -> void:
 ## The character whose strip a held right button previews: none while the
 ## pointer is on a figure's icon, whose own tooltip shows instead.
 func _strip_preview_at(at: Vector2) -> int:
-	return -1 if not _icon_at(at).is_empty() else _character_at(at)
+	return -1 if not _icon_at(at).is_empty() else _character_at(at, true)
 
 func _set_strip_preview(id: int) -> void:
 	if id == strip_preview: return
@@ -10072,8 +10145,10 @@ func _fill_strip() -> void:
 	strip_fill_count += 1
 	rail.show_strip(inspect_graveyard)
 	var list: Array[Dictionary] = []
-	var entity := duel.entity(subject) if subject >= 0 else {}
+	var entity := _inspected_entity(subject) if subject >= 0 else {}
 	var shown := -1 if entity.is_empty() or (inspect_graveyard and subject >= 2) or (_hot_seat() and hot_pending) else subject
+	# A dying creature's list is read only (#427).
+	var departed := subject >= 2 and not duel.creatures.has(subject)
 	if shown >= 0 and inspect_graveyard:
 		var tips := {}
 		for index in entity.grave.size():
@@ -10083,7 +10158,7 @@ func _fill_strip() -> void:
 			list.append({"icon": profile.card_icon(card), "tooltip": tips[card],
 				"enabled": choice.get("enabled", false), "meta": {"grave_index": index, "card": card}})
 	elif shown >= 0:
-		var pending := selection >= 0 or not ability_selection.is_empty()
+		var pending := (selection >= 0 or not ability_selection.is_empty()) and not departed
 		# A creature's own abilities come first and its enchantments follow on
 		# their right, as in the original (player report #103).
 		var owned: bool = subject >= 2 and int(entity.get("owner", -1)) == duel.active_side()
@@ -10117,7 +10192,7 @@ func _fill_strip() -> void:
 			var own: bool = subject == duel.active_side() or (subject >= 2 and int(entity.get("owner", -1)) == duel.active_side())
 			var enabled: bool = _removal_allowed(enchantment) if pending else (not ability.is_empty() and own and _human_turn() and duel.can_use_ability(subject, ability.key, listed))
 			var rim: Variant = null
-			if subject >= 2 and enchantment.card in ELCatalog.CONTROL:
+			if subject >= 2 and enchantment.card in ELCatalog.CONTROL and not departed:
 				rim = ELBattleHistory.OWN_FRAME if int(enchantment.owner) == _history_side() else ELBattleHistory.RIVAL_FRAME
 				tip += "\n" + _control_note(subject, enchantment)
 			list.append({"icon": _enchantment_icon(enchantment.card), "tooltip": tip, "enabled": enabled, "meta": {"enchantment": int(enchantment.id), "card": enchantment.card, "rim": rim}})
