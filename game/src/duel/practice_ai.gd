@@ -971,6 +971,8 @@ static func _score(d: ELDuel, card: String, target: int, side: int, allies: Arra
 				for c: Dictionary in allies:
 					if d.attacks.has(c.id) or d.can_attack(c.id): given_up += float(maxi(0, int(c.power)))
 				return (threat - given_up) * 1.5 - 2.0
+			# Snake venom cast from a hand: a wound to the enemy hero every turn it lasts.
+			if card in ["ESWS", "ETRS"]: return 3.0 if target == 1 - side else 0.0
 			if card == "FURY": return float(allies.size() - enemies.size()) * 2.0 if d._enchantment_count(side, card) == 0 else 0.0
 			if card == "COPL":
 				var regenerating := 0

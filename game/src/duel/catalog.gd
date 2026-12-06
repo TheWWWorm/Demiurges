@@ -378,6 +378,9 @@ const SECOND_EFFECTS := {
 	# serpent's hit leaves, always on the caster's opponent (empty
 	# target-kind vector in its producer).
 	"ESWS": {"effect": "enchant", "target": "none", "opponent": true},
+	# A Tree Snake's venom, cast from a hand after a Pale Spellweaver or
+	# Spellshifter copies it: the same as the Swamp Snake's.
+	"ETRS": {"effect": "enchant", "target": "none", "opponent": true},
 	# The Wall of Distortion's paralysis, cast from a hand after a Pale
 	# Spellweaver or Spellshifter copies it (#422): no target, laid on its
 	# caster's hero like the wall's own.

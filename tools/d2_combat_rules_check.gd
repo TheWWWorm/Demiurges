@@ -442,3 +442,74 @@ func _copied_paralysis_model(profile: ELProfile) -> void:
 	var enemies: Array[Dictionary] = []
 	enemies.assign(threatened.army(1))
 	_check(ELPracticeAI._score(threatened, "EWLD", 0, 0, allies, enemies) > 0.0, "#422 (model): the fallback AI values Paralysis against an attack")
+	_copied_venom(profile)
+
+## A Tree Snake's venom copied the same way is cast like the Swamp Snake's:
+## 1 ether, no target, on the enemy hero, a wound at the end of each of that
+## hero's turns, for good (the original, #422).
+func _copied_venom(profile: ELProfile) -> void:
+	for copier: String in ["OUE2", "OUE3"]:
+		var key := String(ELCatalog.PALE_ABILITIES[copier].key)
+		var label := "#422 venom (%s): " % key
+		var duel := ELDuel.new()
+		if not _check(duel.start(profile, 11), label + "duel starts"): continue
+		if not _attack_phase(duel, 0, label): continue
+		var snake := duel.next_id
+		duel._summon(0, "TRSN")
+		var pale := duel.next_id
+		duel._summon(0, copier)
+		for id: int in [snake, pale]:
+			duel.entity(id).sick = false
+			duel.entity(id).resting = false
+		if not _check(duel.toggle_attack(snake) and duel.end_phase() and duel.end_phase() and duel._enchantment_count(1, "ETRS") == 1,
+			label + "the snake's bite leaves its venom " + duel.error): continue
+		if not _attack_phase(duel, 0, label): continue
+		duel.heroes[0].mana = 80
+		var venom: Dictionary = duel.heroes[1].enchantments.filter(func(e: Dictionary) -> bool: return e.card == "ETRS")[0]
+		if not _check(duel.use_ability(pale, key, 1, int(venom.id)) and duel.heroes[0].hand.back() == "ETRS", label + "the venom is copied into the hand " + duel.error): continue
+		var index: int = duel.heroes[0].hand.size() - 1
+		var lying := duel._enchantment_count(1, "ETRS")
+		_check(duel.can_cast_from_hand(index), label + "the copied card can be cast")
+		_check(ELCombatBrain._card(Fixtures.context(profile, 0), duel, "ETRS").size() > 0, label + "the duel AI knows the card")
+		var ether := int(duel.heroes[0].mana)
+		if not _check(duel.cast(index), label + "the copied venom is cast " + duel.error): continue
+		var cast: Array = duel.heroes[1].enchantments.filter(func(e: Dictionary) -> bool: return e.card == "ETRS")
+		_check(int(duel.heroes[0].mana) == ether - 1 and duel._enchantment_count(1, "ETRS") == lying + 1 and duel._enchantment_count(0, "ETRS") == 0 \
+			and int(cast.back().owner) == 0 and duel.enchantment_price(cast.back()) == 1, label + "it costs 1 and poisons the enemy hero")
+		var restored := ELDuel.new()
+		var kept: Array = restored.heroes[1].enchantments.filter(func(e: Dictionary) -> bool: return e.card == "ETRS") \
+			if restored.restore(profile, {"format": "etherlords-duel", "version": 1, "state": duel.snapshot()}) else []
+		_check(kept.size() == cast.size() and int(kept.back().owner) == 0 and restored.enchantment_price(kept.back()) == 1, label + "a saved game keeps the cast venom")
+		var health := int(duel.heroes[1].health)
+		duel.end_phase()
+		_attack_phase(duel, 0, label)
+		_check(int(duel.heroes[1].health) == health - cast.size() and duel._enchantment_count(1, "ETRS") == cast.size(),
+			label + "each venom wounds the enemy at the end of its turn and stays %d -> %d" % [health, duel.heroes[1].health])
+	# The defender cannot cast it.
+	var duel := ELDuel.new()
+	if not _check(duel.start(profile, 11) and _attack_phase(duel, 0, "#422 venom (defence): "), "#422 venom (defence): duel starts"): return
+	var attacker := duel.next_id
+	duel._summon(0, "GBAT")
+	duel.entity(attacker).sick = false
+	duel.entity(attacker).resting = false
+	duel.heroes[1].mana = 80
+	if not _check(duel.toggle_attack(attacker) and duel.end_phase() and duel.phase == ELDuel.Phase.DEFENCE, "#422 venom (defence): an attack comes"): return
+	duel._give_card(1, "ETRS")
+	_check(not duel.can_cast_from_hand(duel.heroes[1].hand.size() - 1), "#422 venom (defence): the venom cannot be cast in defence")
+	if not ELCombatBrain.available: return
+	# The duel AI's compiled rules: the cast, the enemy's turn and its wound.
+	var d := Fixtures.build(profile, {"heroes": [{"health": 20, "mana": 40, "hand": ["ETRS"]}, {"health": 20, "mana": 40}], "creatures": []})
+	if not _check(d != null, "#422 venom (model): the board is built"): return
+	var start := d.search_copy()
+	if not _check(d.cast(0) and d.end_phase() and d.end_phase(), "#422 venom (model): cast, then two turns end " + d.error): return
+	var model := ELCombatBrain.fight(Fixtures.context(profile, 0), start, 4, [[3, 0, -99, 0], [0, 0, 0, 0], [0, 0, 0, 0]])
+	var health := [int(d.heroes[0].health), int(d.heroes[1].health)]
+	var ether := [int(d.heroes[0].mana), int(d.heroes[1].mana)]
+	_check(int(model.get("played", 0)) == 3 and model.get("health", []) == health and int(model.get("attacker", -1)) == d.attacker \
+		and model.get("ether", []) == ether and health[1] == 19,
+		"#422 venom (model): the AI's rules agree: health %s vs %s, attacker %s vs %d, ether %s vs %s" % [model.get("health"), health, model.get("attacker"), d.attacker, model.get("ether"), ether])
+	var fresh := Fixtures.build(profile, {"heroes": [{"health": 20, "mana": 40, "hand": ["ETRS"]}, {"health": 20, "mana": 40}], "creatures": []})
+	var choice: Dictionary = ELCombatBrain.choose(Fixtures.context(profile, 0), fresh, 4, 200000, 1).get("command", {})
+	_check(String(choice.get("kind", "")) == "cast" and String(choice.get("card", "")) == "ETRS", "#422 venom (model): the AI casts the venom %s" % choice)
+	var none: Array[Dictionary] = []
+	_check(ELPracticeAI._score(fresh, "ETRS", 1, 0, none, none) > 0.0, "#422 venom (model): the fallback AI values the venom")
