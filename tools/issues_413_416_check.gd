@@ -60,9 +60,12 @@ func _open(file: String) -> Node:
 	if map != null and map.tutorial_panel != null and map.tutorial_panel.visible: map.tutorial_panel.close()
 	return view
 
-func _see(state: ELAdventureSession, item: Dictionary) -> void:
-	var index := ELFog._index(state, Vector2i(item.x, item.y))
-	if index >= 0 and index < state.explored.size(): state.explored[index] |= ELFog.bit(state.current_player)
+## Explores the tiles around `item` for the local player.
+func _see(state: ELAdventureSession, item: Dictionary, radius := 0) -> void:
+	for dy in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var index := ELFog._index(state, Vector2i(int(item.x) + dx, int(item.y) + dy))
+			if index >= 0 and index < state.explored.size(): state.explored[index] |= ELFog.bit(state.current_player)
 
 func _hero_of(state: ELAdventureSession, player: int, skip := -1) -> Dictionary:
 	for item: Dictionary in state.objects.values():
@@ -104,11 +107,16 @@ func _remote_use(map: ELAdventureView) -> void:
 	var state := map.state
 	var player := state.current_player
 	var shops: Array[int] = []
+	var known: Array[int] = []
 	for id: int in state.objects:
 		var item := state.object(id)
 		if item.get("alive", false) and item.get("type") in ["el1_spell_shop", "rune_shop"]:
 			shops.append(id)
-			_see(state, item)
+			if ELFog.seen(state, player, item) or ELFog.explored(state, player, Vector2i(item.x, item.y)): known.append(id)
+	# Shops the player has explored come first (the map around them is drawn).
+	shops.sort_custom(func(a: int, b: int) -> bool: return known.has(a) and not known.has(b))
+	print("#415: %d of %d shops explored at the start" % [known.size(), shops.size()])
+	for id: int in shops: _see(state, state.object(id), 8)
 	check(shops.size() >= 2, "#415: the map has shops (%d)" % shops.size())
 	if shops.size() < 2: return
 	# Tiers for the dashes: the first shop fully upgraded, the second as built.
@@ -139,7 +147,7 @@ func _remote_use(map: ELAdventureView) -> void:
 		if not spells._targets[shop_list].has(id): continue
 		await _press(spells, shop_list, id)
 		check(_near(map, state.object(id)), "#415: picking a shop moves the camera to that shop")
-	await shot("415-416-prompt")
+		await shot("415-416-shop-%d" % id)
 	check(ELUpgradeMarks.count(state.map.profile, state.object(shops[0])) == 3 and ELUpgradeMarks.count(state.map.profile, state.object(shops[1])) == 1, "#416: a shop's dashes follow its tier (3 when fully upgraded, 1 as built)")
 	spells.prompt.hide()
 	map._close_global_spells()
@@ -167,6 +175,10 @@ func _marks(map: ELAdventureView) -> void:
 		mine.level = 1
 		check(ELUpgradeMarks.count(profile, mine) == 2, "#416: a mine upgraded once has two dashes")
 	if not node.is_empty(): check(ELUpgradeMarks.count(profile, node) == 0, "#416: a mana node has none")
+	var flat: Array[String] = []
+	for row: Dictionary in profile.table("ResourceMine").values():
+		if int(row.get("Level", 0)) == 0 and not ELUpgradeMarks._mine_levels(profile, str(row.get("Name", ""))): flat.append(profile.text(str(row.get("ELKName", row.get("Name", "")))))
+	print("#416: mines without upgrades (no dashes): %s" % [flat])
 	if not fort.is_empty():
 		fort.fort_level = 2
 		check(ELUpgradeMarks.count(profile, fort) == 3, "#416: a fully upgraded fort has three dashes")
@@ -264,22 +276,33 @@ func _fort(view: Node, map: ELAdventureView) -> void:
 	var state := map.state
 	var player := state.current_player
 	var fort := {}
-	for item: Dictionary in state.objects.values():
-		if item.get("type") == "fort" and item.get("alive", false) and int(item.get("garrison", -1)) < 0: fort = item
 	var hero := _hero_of(state, player)
 	var enemy := {}
-	for other: int in state.players:
-		if other != player and other >= 1:
-			enemy = state.object(ELGlobalSpells.summon(state, other, 1))
-			if not enemy.is_empty(): break
+	# A hostile garrison already in a fort first, then an empty fort.
+	for item: Dictionary in state.objects.values():
+		if item.get("type") != "fort" or not item.get("alive", false): continue
+		var garrison := state.object(int(item.get("garrison", -1)))
+		if not garrison.is_empty() and garrison.get("alive", false) and state.hostile(hero, garrison): enemy = garrison
+		elif int(item.get("garrison", -1)) < 0 and fort.is_empty(): fort = item
+	if enemy.is_empty():
+		for other: int in state.players:
+			if other != player and other >= 1:
+				enemy = state.object(ELGlobalSpells.summon(state, other, 1))
+				if not enemy.is_empty(): break
 	if hero.is_empty() or enemy.is_empty():
 		check(false, "#413: a hero and an enemy hero")
 		return
 	# A garrison where the map has an empty fort; otherwise the enemy holds a
 	# fortification spell, which fights on the same fort arena.
-	if not fort.is_empty(): ELForts.occupy(state, enemy, fort)
-	else: enemy.spell_fort = 1
-	print("#413: the enemy fights from %s" % ("a fort" if not fort.is_empty() else "a fortification spell"))
+	var source := "a fort it holds (%s)" % enemy.get("name", "")
+	if ELForts.garrison_of(state, enemy).is_empty():
+		if not fort.is_empty():
+			ELForts.occupy(state, enemy, fort)
+			source = "an empty fort it entered"
+		else:
+			enemy.spell_fort = 1
+			source = "a fortification spell"
+	print("#413: the enemy fights from %s" % source)
 	var encounter := ELAdventureEncounter.new()
 	check(encounter.prepare(state, int(hero.uid), int(enemy.uid)), "#413: the assault prepares " + encounter.error)
 	check(str(encounter.battle.setup.get("arena", "")) == "Fort.001", "#413: it is fought on the fort arena")

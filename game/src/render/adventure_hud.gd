@@ -823,9 +823,9 @@ func describe(item: Dictionary, art_row: Dictionary, known := false) -> Dictiona
 	if profile.id == "el1":
 		var site := describe_site(item, art_row)
 		if not site.is_empty():
-			# Upgrade dashes on the picture; a building only remembered keeps
-			# its level to itself, as its owner (#390).
-			if ELFog.seen(state, state.current_player, item): site.marks = ELUpgradeMarks.count(profile, item)
+			# Upgrade dashes on the picture (its picture and model already
+			# follow the level, seen or only remembered).
+			site.marks = ELUpgradeMarks.count(profile, item)
 			return site
 	if item.get("group") == "artefacts" and profile.id == "el1":
 		return {"title": ELMapPickups.artifact_title(profile, str(item.name)), "text": "", "picture": null, "picture_size": Vector2.ZERO}
