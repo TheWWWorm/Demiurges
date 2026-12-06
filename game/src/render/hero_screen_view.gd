@@ -45,10 +45,11 @@ var offer_pick := -1
 var sheet: Sheet
 ## The skill tooltip held up by the right button (see right_press).
 var skill_tip: PanelContainer
-## The original's picture tooltip of a global spell scroll (or scroll part)
-## in the items row: its picture, name and description (#405). Only the hero
-## and exchange screens have it; it follows the pointer, or is held up by the
-## right button.
+## The original's picture tooltip: a global spell scroll (or scroll part) in
+## the items row or a global spell on the hero, with its picture, name and
+## description (#405, #417), or a skill with its icon, name, rank and
+## description (#421). On the hero and exchange screens it also follows the
+## pointer; everywhere the right button holds it up (picture_tip makes it).
 var scroll_tip: ELGlobalSpellsView.SpellTip
 ## True on the hero and exchange screens, whose picture tooltips also open
 ## under the pointer; the shops only hold them up with the right button.
@@ -646,11 +647,10 @@ func _draw_sheet() -> void:
 			if icon != null: sheet.draw_texture_rect(icon, rect, false)
 			sheet.draw_rect(rect, Color("e8e0cc"), false, 1.5)
 
-## A right click on the sheet; true when consumed. On a learned skill (icon
-## or name) it holds the skill's name and description up until the button is
-## let go, as the original's skill tooltip (type 7).
-## The skill tooltip shows the skill's picture, its name and rank and its
-## description, as the original's (on the shops' hero panel too, #421).
+## A right click on the sheet; true when consumed. It holds a tooltip up
+## until the button is let go: on a learned skill (icon or name) or a
+## level-up offer the original's skill tooltip with the skill's icon, name,
+## rank and description (on the shops' hero panel too, #421).
 func right_press(point: Vector2) -> bool:
 	# A learned skill or level-up offer, a global spell scroll or a global
 	# spell on the hero (#405, #417): the picture tooltip.
