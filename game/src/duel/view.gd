@@ -5199,7 +5199,12 @@ func _auto_cast(pending: Dictionary) -> void:
 	var card := String(pending.card)
 	var kind := "summon" if duel.is_summon(card) else ("enchantment" if ELCatalog.rule(profile, card).get("effect") == "enchant" else "sorcery")
 	kind = CAMERA_KIND.get(profile.id, {}).get(card, kind)
-	var targets := _camera_targets([pending.target] if int(pending.target) >= 0 else pending.affected, int(pending.side))
+	var figures: Array = [pending.target] if int(pending.target) >= 0 else pending.affected
+	# Carnivorous with a meal that had power also strikes the opposing hero
+	# (GreenDamage there, #424): the shots keep that hero in view as well.
+	if profile.id in ["el1", "el2"] and card == "CANV" and int(pending.get("devour_power", 0)) > 0:
+		figures = figures + [1 - int(pending.side)]
+	var targets := _camera_targets(figures, int(pending.side))
 	# Sorcery that hands the camera its effect's length (both games): the
 	# effect's frames at 33 ms each, plus a second effect for Fire Wave and
 	# Comet. Comet striking a hero it kills always shows that hero.
