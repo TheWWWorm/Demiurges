@@ -85,7 +85,7 @@ static func renderer_args(vulkan: bool, mobile := OS.has_feature("mobile"), sepa
 ## prepared for the next frame while the last one is drawn (on a dense map
 ## with path tracing, an RTX 3090 went from about 44 to 76 frames a second).
 ## That engine carries the fixes the separate thread needs (engine patches
-## 0014/0015); the stock engines (editor, Linux, macOS) keep rendering safe.
+## 0014-0016); the stock engines (editor, Linux, macOS) keep rendering safe.
 static func separate_rendering() -> bool:
 	return OS.get_name() == "Windows" and OS.has_feature("template") and ELGraphicsSDK.engine_has_sdk()
 

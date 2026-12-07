@@ -29,6 +29,12 @@ renderer on Vulkan. Other platforms use the stock templates.
       preserving their pixel data until the render worker consumes it
   15. `0015` returns the main rendering device to the main thread after the
       render worker exits, before the display server destroys the device
+  16. `0016` a freed material leaves the material update queue under the
+      queue's lock. With the separate render thread, the main thread creates
+      materials (and queues them) while the render thread frees others; the
+      unlocked unlink in the element's destructor could leave a freed
+      material at the head of the queue, and the next update looped on it
+      forever (a flood of `self_list.h` add/remove errors, then a hang)
 - SDK headers are not part of the series. `tools/engine/prepare_streamline_sdk.py`
   and `tools/engine/prepare_fsr_sdk.py` install them (and stage the signed
   runtime DLLs and licences) from the pinned, hash-checked SDK releases.
