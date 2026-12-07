@@ -27,7 +27,7 @@ SMOKE = (
     "path_tracing_residency_check.gd",
     "tree_wind_check.gd",
     "arena_presentation_check.gd",
-    "arena_night_lights_check.gd",
+    "arena_moonlight_check.gd",
     "adventure_presentation_check.gd",
     "map_object_lighting_check.gd",
     "map_actor_idle_check.gd",

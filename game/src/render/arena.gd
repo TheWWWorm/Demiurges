@@ -72,7 +72,6 @@ const EDGE_FADE_END := 27.5
 const SKY_EXPOSURE_POWER := 1.25
 var edge_parameters := Vector4(EDGE_FADE_START, EDGE_FADE_END, 1.0, 0.0)
 var edge_world_to_local := Transform3D.IDENTITY
-var night_lights: ELArenaNightLights
 ## Upper bound of ambient plus sun on scenery (1 = the originals' full brightness).
 var light_limit := 1.0
 ## The painted backdrop's average (linear) colour, its cloud and overlay
@@ -255,10 +254,6 @@ func build(profile: ELProfile, arena_id := "Green.001") -> bool:
 		_ground_fog.name = "GroundFog"
 		_ground_fog.build(GROUND_FOG_TINTS[arena_id], ground_height(0.0, 0.0))
 		add_child(_ground_fog)
-	night_lights = ELArenaNightLights.new()
-	night_lights.name = "NightFireLights"
-	add_child(night_lights)
-	night_lights.build(profile, arena_id, ground_height)
 	_sync_light()
 	return errors.is_empty()
 
@@ -869,10 +864,6 @@ func _background_layer(arrays: Array, texture: Texture2D, order: int) -> ShaderM
 func _process(delta: float) -> void:
 	if is_visible_in_tree(): tree_wind.step(delta)
 	_sync_light()
-	if is_instance_valid(night_lights):
-		night_lights.set_shadows(light != null and (light.shadow_enabled or bool(light.get_meta("traced_shadow", false))))
-		night_lights.set_cycle(environment_settings != null and environment_settings.has_meta(ELDayNight.LIGHT_PHASE),
-			float(environment_settings.get_meta(ELDayNight.LIGHT_PHASE, 0.5)) if environment_settings != null else 0.5)
 	for i in moving_layers.size():
 		var material := moving_layers[i]
 		var offset: Vector2 = material.get_shader_parameter("uv_offset")
