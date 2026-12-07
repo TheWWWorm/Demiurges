@@ -9,7 +9,7 @@ extends Control
 ##
 ## Placement (1024 panel units, pointer tip at `cursor`): below and right of
 ## the pointer when the frame fits, otherwise above it, pulled in from the
-## right edge.
+## right edge, and never over the cursor picture (see place).
 
 const INK := Color("d6bb88")
 const FONT_SIZE := 16
@@ -158,15 +158,41 @@ static func hero_content(edition: String, picture: Texture2D, title: String, lin
 		"flow": true, "max_label_width": HERO_TEXT_WIDTH}
 
 ## Top-left of a frame of `frame` size for the pointer at `cursor` on a panel
-## of `screen` size.
-static func place(edition: String, frame: Vector2, cursor: Vector2, screen: Vector2) -> Vector2:
+## of `screen` size. `pointer` is the area the cursor picture covers, from
+## its tip, in panel units (empty: a POINTER square below and right of the
+## tip). The frame never covers the pointer (#428): where the edition's place
+## would (a frame pulled in from the screen edge over the pointer, or a
+## pointer larger in panel units than the offsets allow for), it goes
+## under the pointer, beside it on the left or above it instead, the
+## first game trying under first, the second beside first.
+static func place(edition: String, frame: Vector2, cursor: Vector2, screen: Vector2, pointer := Rect2()) -> Vector2:
 	var rule: Dictionary = PLACEMENT.get(edition, PLACEMENT.el2)
+	if not pointer.has_area(): pointer = Rect2(0, 0, POINTER, POINTER)
 	var at: Vector2 = cursor + rule.below
 	if cursor.y + maxf(POINTER, rule.below.y) + frame.y > screen.y:
 		at = cursor + Vector2(rule.above.x, rule.above.y - frame.y)
+	at = _inside(rule, at, frame, screen)
+	var mark := Rect2(cursor + pointer.position, pointer.size).grow(POINTER_GAP)
+	if not Rect2(at, frame).intersects(mark): return at
+	var under := Vector2(at.x, mark.end.y)
+	var left := Vector2(mark.position.x - frame.x, at.y)
+	var above := Vector2(at.x, mark.position.y - frame.y)
+	var right := Vector2(mark.end.x, at.y)
+	var tries: Array = [under, above, left, right] if edition == "el1" else [left, under, above, right]
+	for wanted: Vector2 in tries:
+		var tried := _inside(rule, wanted, frame, screen)
+		if not Rect2(tried, frame).intersects(mark): return tried
+	return at
+
+## Clear of the pointer by this many panel units.
+const POINTER_GAP := 2.0
+
+## `at` pulled in from the screen's edges (the edition's side limits).
+static func _inside(rule: Dictionary, at: Vector2, frame: Vector2, screen: Vector2) -> Vector2:
 	at.x = minf(at.x, screen.x - float(rule.right) - frame.x)
 	at.x = maxf(at.x, float(rule.left))
-	at.y = maxf(at.y, 0.0)
+	at.x = clampf(at.x, 0.0, maxf(0.0, screen.x - frame.x))
+	at.y = clampf(at.y, 0.0, maxf(0.0, screen.y - frame.y))
 	return at
 
 func hide_tip() -> void:
@@ -258,8 +284,15 @@ func _layout_tip(cursor: Vector2) -> void:
 	fit = minf(fit, minf(screen.size.x / maxf(1.0, panel.size.x), screen.size.y / maxf(1.0, panel.size.y)))
 	panel.scale = Vector2.ONE * fit
 	var frame := panel.size * fit
-	var position_on_screen := place(profile.id if profile != null else "el2", frame, cursor - screen.position, screen.size)
+	var position_on_screen := place(profile.id if profile != null else "el2", frame, cursor - screen.position, screen.size, pointer_area(pixels_per_unit))
 	panel.position = screen.position + position_on_screen.clamp(Vector2.ZERO, (screen.size - frame).max(Vector2.ZERO))
+
+## The shown cursor's picture in panel units from its tip, for
+## `pixels_per_unit` window pixels per panel unit; empty for the system cursor.
+static func pointer_area(pixels_per_unit: float) -> Rect2:
+	var reach := ELCursorDriver.reach()
+	if not reach.has_area() or pixels_per_unit <= 0.0: return Rect2()
+	return Rect2(reach.position / pixels_per_unit, reach.size / pixels_per_unit)
 
 func _owns(control: Control) -> bool:
 	var owner_node := get_parent()

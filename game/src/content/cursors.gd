@@ -70,6 +70,19 @@ static func cursor(profile: ELProfile, name: String) -> Dictionary:
 	profile.cursor_cache[name] = entry
 	return entry
 
+## The area a cursor's frames draw on, in pixels from its hotspot: the
+## union of their opaque texels. Kept in the entry.
+static func reach(entry: Dictionary) -> Rect2:
+	if entry.has("reach"): return entry.reach
+	var area := Rect2()
+	for image: Image in entry.get("images", []):
+		var used := Rect2(image.get_used_rect())
+		if not used.has_area(): continue
+		area = used if not area.has_area() else area.merge(used)
+	area.position -= Vector2(entry.get("hotspot", Vector2i.ZERO))
+	entry.reach = area
+	return area
+
 ## Square frames of a strip with the colour-key transparency applied.
 static func frames(strip: Image) -> Array[Image]:
 	var result: Array[Image] = []

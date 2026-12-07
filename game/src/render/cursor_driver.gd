@@ -59,6 +59,15 @@ static func carry(owner_profile: ELProfile, icon: Texture2D) -> bool:
 static func current_name() -> String:
 	return _instance.current if is_instance_valid(_instance) else ""
 
+## The area the shown cursor draws on, in screen pixels from the pointer's
+## tip (all of its frames, or the carried icon); empty while the system
+## cursor is shown.
+static func reach() -> Rect2:
+	if not is_instance_valid(_instance) or _instance.shown.is_empty(): return Rect2()
+	if _instance.carry_image != null:
+		return Rect2(-Vector2(_instance.shown.get("point", Vector2.ZERO)), _instance.carry_image.get_size())
+	return ELCursors.reach(_instance._entry)
+
 func select(owner_profile: ELProfile, cursor_name: String) -> void:
 	var generation := owner_profile.generation if owner_profile != null else -1
 	if owner_profile == profile and cursor_name == current and generation == _source_generation: return

@@ -6,6 +6,8 @@ extends SceneTree
 ## - #424: Carnivorous shows GreenDamage at the eaten creature, GainLife at
 ##   the caster (never at the creature) and GreenDamage at the opposing hero
 ##   when the creature had power; Draw at the caster in the second game only.
+##   The spikes' model stands, shown, at that hero while solid, and the
+##   automatic camera keeps the hero in view meanwhile.
 ## - #425: Polymorph shows RedDamage at the creature and GainLife at the
 ##   caster, not at the creature.
 ## - #422: the first game's Distortion Wall paralysis on a hero shows the
@@ -15,7 +17,11 @@ extends SceneTree
 ##   pointed at for reading but not targeted; the selection goes with the
 ##   figure.
 ## - #428: hover tooltips wait a second; the first game's frame sits under
-##   the pointer, clear of it.
+##   the pointer; no frame covers the cursor picture in either game, for
+##   real card texts and cursors, across screen sizes and interface scales,
+##   hand cards at the bottom and the right edge included; on screen, the
+##   second game's hand-card tooltip stays clear of the cursor at several
+##   window sizes.
 ##
 ##   godot --headless --path game --script ../tools/issues_422_428_check.gd [-- --shots=<folder> [--overview]]
 ##
@@ -54,7 +60,52 @@ func _tooltip_rules() -> void:
 	check(first.y >= cursor.y + 45 and absf(first.x - cursor.x) <= 8, "#428 the first game's frame sits under the pointer, clear of it (%s)" % first)
 	var low := ELCombatTooltip.place("el1", frame, Vector2(300, 700), screen)
 	check(low.y + frame.y <= 700, "#428 near the bottom the first game's frame goes above the pointer (%s)" % low)
-	check(ELCombatTooltip.place("el2", frame, cursor, screen) == cursor + Vector2(45, -8), "#428 the second game's frame keeps its place beside the pointer")
+	check(ELCombatTooltip.place("el2", frame, cursor, screen) == cursor + Vector2(45, -8), "#428 the second game's frame keeps its place beside the pointer where it is clear")
+
+## #428: for the edition's real cursors and card texts, no placement covers
+## the cursor picture: hand cards along the bottom, the right edge, the
+## corners and the middle, on 4:3 and wide panels, at interface scales from
+## half to three window pixels per panel unit.
+func _tooltip_clear(view: Node, game: String) -> void:
+	var profile: ELProfile = view.profile
+	var frames: Array[Vector2] = []
+	var probe := ELSecondMapTooltip.new()
+	probe.setup(profile, ELCombatTooltip.face())
+	probe.font_size = ELCombatTooltip.FONT_SIZE
+	probe.margin = ELCombatTooltip.PLACEMENT[game].margin
+	root.add_child(probe)
+	for card: String in ["CANV", "ORWR", "SPWB", "FRBL", "HEAL", "PLMR"]:
+		if not profile.table("CombatSpells").has(card): continue
+		probe.set_content(card.hash(), ELCombatTooltip.text_content(ELCombatTooltip.spell_text(profile, card)))
+		await process_frame
+		frames.append(probe.size)
+	probe.queue_free()
+	var cursors: Array[Rect2] = []
+	for name: String in ["default", "spell", "attack"]:
+		var reach := ELCursors.reach(ELCursors.cursor(profile, name))
+		if reach.has_area(): cursors.append(reach)
+	if cursors.is_empty(): cursors.append(Rect2(0, 0, 48, 48))
+	var covered := 0
+	var tried := 0
+	var off_screen := 0
+	var example := ""
+	for screen: Vector2 in [Vector2(1024, 768), Vector2(1365, 768), Vector2(1024, 576)]:
+		var points: Array[Vector2] = [Vector2(screen.x - 5, screen.y * 0.5), Vector2(screen.x - 5, 5), Vector2(5, screen.y - 5), Vector2(screen.x * 0.5, screen.y * 0.5)]
+		for x in range(10, int(screen.x), 60):
+			for y: float in [screen.y - 70, screen.y - 40, screen.y - 12]: points.append(Vector2(x, y))
+		for pixels: float in [0.5, 0.75, 0.9375, 1.0, 1.5, 3.0]:
+			for reach: Rect2 in cursors:
+				var pointer := Rect2(reach.position / pixels, reach.size / pixels)
+				for frame: Vector2 in frames:
+					for cursor: Vector2 in points:
+						tried += 1
+						var at := ELCombatTooltip.place(game, frame, cursor, screen, pointer)
+						if Rect2(at, frame).intersects(Rect2(cursor + pointer.position, pointer.size)):
+							covered += 1
+							if example.is_empty(): example = "frame %s at %s, pointer %s at %s, screen %s" % [frame, at, pointer, cursor, screen]
+						if at.x < -0.01 or at.y < -0.01 or at.x + frame.x > screen.x + 0.01 or at.y + frame.y > screen.y + 0.01: off_screen += 1
+	check(tried > 0 and covered == 0, "#428 %s: no tooltip covers the cursor (%d of %d placements did%s)" % [game, covered, tried, "" if example.is_empty() else ": " + example])
+	check(off_screen == 0, "#428 %s: every tooltip stays on the panel (%d off)" % [game, off_screen])
 
 func _idle(view: Node) -> void:
 	for i in 1200:
@@ -176,6 +227,7 @@ func _view_checks(game: String) -> void:
 		fx.append({"effect": effect, "bindings": ids}))
 	view.battle_audio.sound_requested.connect(func(path: String) -> void: sound.append(path))
 	await _idle(view)
+	await _tooltip_clear(view, game)
 	var duel: ELDuel = view.duel
 	var side := duel.active_side()
 	for hero: Dictionary in duel.heroes:
@@ -235,6 +287,58 @@ func _carnivorous(view: Node, game: String, side: int) -> void:
 	check(_at(from, "GreenDamage", view.models.get(1 - side)), "%s #424 GreenDamage (spikes) at the opposing hero" % game)
 	check(_at(from, "Draw", view.models.get(side)) == (game == "el2"), "%s #424 Draw at the caster only in the second game" % game)
 	check(_heard(view, heard, "GreenDamage") and _heard(view, heard, "GainLife"), "%s #424 the spell's sounds play" % game)
+	await _clear(view)
+	await _carnivorous_on_screen(view, game, side)
+
+## #424 on screen: the spikes at the opposing hero exist, show and stand at
+## that hero while they are solid, and the automatic camera keeps that hero
+## in view meanwhile (its shots used to stay on the caster, the hero
+## behind the camera).
+func _carnivorous_on_screen(view: Node, game: String, side: int) -> void:
+	var duel: ELDuel = view.duel
+	var was_auto: bool = view.settings.values.get("auto_camera", true)
+	var was_dynamics: int = int(view.settings.values.get("auto_camera_dynamics", 50))
+	view.settings.values.auto_camera = true
+	view.settings.values.auto_camera_dynamics = 100
+	for kind: String in view.auto_camera.counts: view.auto_camera.counts[kind] = 0
+	var meal := await _put(view, side, _plain(view.profile))
+	if meal < 2:
+		check(false, "%s #424 a second meal stands" % game)
+		return
+	var hero: Node3D = view.models[1 - side]
+	var from := fx.size()
+	check(_cast(view, side, "CANV", meal), "%s #424 Carnivorous is cast again" % game)
+	await _until_effect(view, from, "GreenDamage", hero)
+	var spikes: Dictionary = {}
+	for item: Dictionary in view.effects.objects:
+		if item.active and item.get("bearer") == hero: spikes = item
+	check(not spikes.is_empty(), "%s #424 the spikes' effect model is started on the opposing hero" % game)
+	var solid := 0
+	var placed := 0
+	var shown := 0
+	var in_view := 0
+	var missed: Array[int] = []
+	var screen: Rect2 = view.get_viewport().get_visible_rect()
+	# The model is solid for its first 17 keys (0.57 s), then fades.
+	var start := Time.get_ticks_msec()
+	while not spikes.is_empty() and spikes.active and Time.get_ticks_msec() - start < 500:
+		var node: Node3D = spikes.node
+		solid += 1
+		var gap := Vector2(node.global_position.x - hero.global_position.x, node.global_position.z - hero.global_position.z).length()
+		if gap < 0.25: placed += 1
+		if node.is_visible_in_tree(): shown += 1
+		var top := hero.global_position + Vector3(0, 1.0, 0)
+		if not view.camera.is_position_behind(top) and screen.has_point(view.camera.unproject_position(top)): in_view += 1
+		else: missed.append(solid - 1)
+		await _frames(1, view)
+	check(solid > 3 and placed == solid and shown == solid, "%s #424 the spikes show at the opposing hero while solid (%d frames, %d placed, %d shown)" % [game, solid, placed, shown])
+	# The cut to the shot that shows the hero comes on the spell's release,
+	# the frame the spikes start on, so that one frame may still be the caster's.
+	check(solid > 3 and missed.filter(func(i: int) -> bool: return i > 0).is_empty(), "%s #424 the automatic camera keeps the opposing hero in view meanwhile (%d of %d frames; missed %s)" % [game, in_view, solid, missed])
+	await _shot(view, "%s-424-carnivorous-auto-camera" % game)
+	await _idle(view)
+	view.settings.values.auto_camera = was_auto
+	view.settings.values.auto_camera_dynamics = was_dynamics
 
 ## #425
 func _polymorph(view: Node, game: String, side: int) -> void:
@@ -339,6 +443,43 @@ func _hover_delay(view: Node, side: int) -> void:
 	check(tip.panel.visible, "#428 el2: the tooltip shows after a second of stillness (rest %.2f, hovered %s, button %s)" % [tip.rest, view.get_viewport().gui_get_hovered_control(), button])
 	_mouse_move(Vector2(5, 5))
 	await _frames(3, view)
+	await _hand_tip_clear(view)
+
+## #428 on screen: each hand card's tooltip, at several window sizes, keeps
+## clear of the cursor picture (the default gauntlet, drawn at its own
+## pixel size from the pointer's tip).
+func _hand_tip_clear(view: Node) -> void:
+	var tip: ELCombatTooltip = view.combat_tip
+	ELCursorDriver.request(view.profile, "default")
+	await _frames(3, view)
+	var reach := ELCursorDriver.reach()
+	check(reach.has_area(), "#428 el2: the default cursor's picture is known (%s)" % reach)
+	if not reach.has_area(): return
+	var covered: Array[String] = []
+	var shown := 0
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(800, 600), Vector2i(1920, 1080), Vector2i(2560, 1080)]:
+		root.size = size
+		view._refresh()
+		await _frames(4, view)
+		var buttons: Array[Control] = []
+		for child: Node in view.hand.get_children():
+			if child is TextureButton and (child as Control).is_visible_in_tree() and not (child as Control).tooltip_text.is_empty(): buttons.append(child)
+		for button: Control in buttons:
+			var point := button.get_global_transform_with_canvas() * (button.size * 0.5)
+			_mouse_move(point)
+			var start := Time.get_ticks_msec()
+			await _until(view, start, 1.15)
+			if not tip.panel.visible: continue
+			shown += 1
+			# Window pixels per viewport unit: the cursor is drawn in window pixels.
+			var window := root.get_final_transform().get_scale()
+			var frame := tip.panel.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, tip.panel.size)
+			var pointer := Rect2(point + reach.position / window, reach.size / window)
+			if frame.intersects(pointer): covered.append("%s: frame %s, cursor %s" % [size, frame, pointer])
+			_mouse_move(Vector2(5, 5))
+			await _frames(3, view)
+	root.size = Vector2i(1280, 720)
+	check(shown > 0 and covered.is_empty(), "#428 el2: hand-card tooltips keep clear of the cursor on screen (%d shown, covering: %s)" % [shown, covered])
 
 ## #427
 func _dying_inspection(view: Node, game: String, side: int) -> void:
