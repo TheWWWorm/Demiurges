@@ -137,6 +137,8 @@ var skills: ELHeroSkillsView
 var global_spells: ELGlobalSpellsView
 var global_history: ELGlobalSpellHistoryView
 var diplomacy: ELDiplomacyView
+var research_view: ELFirstResearchView
+var research_button: Button
 var global_spell_waiting := false
 var skill_button: Button
 var day_button: BaseButton
@@ -499,6 +501,8 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 	if not state.outcome.is_empty(): _show_result()
 	if solo_first and restored.is_empty() and settings != null:
 		ELAstronomicalEvents.configure(state, bool(scenario.get("astronomical_events", settings.values.get("astronomical_events", true))))
+		ELFirstResearch.configure(state, bool(scenario.get("research_rules", settings.values.get("research_rules", false))))
+	_refresh_research_button()
 	_loading(1.0)
 	return true
 
@@ -916,6 +920,7 @@ func _refresh_hero_info() -> void:
 	var hero := state.object(_hero_id())
 	if hud != null:
 		_refresh_first_hud(hero)
+		_refresh_research_button()
 		return
 	if second_hud != null:
 		_refresh_second_hud(hero)
@@ -2463,7 +2468,11 @@ func _state_event(data: Dictionary) -> void:
 	match data.kind:
 		"global_spell_history":
 			if global_history != null and int(data.player) == state.current_player: global_history.sync_history()
+		"research_changed":
+			if int(data.player) == state.current_player: _refresh_research_button()
 		"resources_changed", "day_changed":
+			# A shop's upgrade changes the day's research points.
+			_refresh_research_button()
 			if global_history != null: global_history.sync_history()
 			if hero_info != null: _refresh_hero_info()
 		"global_spells_changed":
@@ -2536,6 +2545,7 @@ func _state_event(data: Dictionary) -> void:
 			_first_pickup_box(data)
 			_second_pickup_line(data)
 		"shop_captured":
+			_refresh_research_button()
 			_first_capture_box(data)
 		"experience_gained":
 			# The last step's White Lord battles: the level is gained, but the
@@ -3364,6 +3374,63 @@ func open_global_spells(prompt := false) -> void:
 	_refresh_hero_info()
 	if prompt: global_spells.open_prompt()
 
+## Research rules (ELFirstResearch): the lord's research tree.
+func open_research() -> void:
+	if strategic_session != null: return
+	if research_view != null or paused or hud == null or not ELFirstResearch.enabled(state) or not state.players.has(state.current_player): return
+	paused = true
+	dragging = false
+	if world != null: world.process_mode = Node.PROCESS_MODE_DISABLED
+	var scrim := ColorRect.new()
+	scrim.color = Color(0, 0, 0, 0.55)
+	ui.add_child(scrim)
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	hud.show_tooltip(-1, {}, Vector2.ZERO)
+	research_view = ELFirstResearchView.new()
+	scrim.add_child(research_view)
+	research_view.build(state, state.current_player)
+	research_view.closed.connect(_close_research)
+
+func _close_research() -> void:
+	if research_view == null: return
+	research_view.get_parent().queue_free()
+	research_view = null
+	paused = false
+	if world != null: world.process_mode = Node.PROCESS_MODE_INHERIT
+	_refresh_research_button()
+	_refresh_hero_info()
+
+## The mark of research on the map: the picture of a spell shop (the
+## laboratory, where research points come from), the lord's own first; on a
+## map without one, the first spell of the lord's branch.
+func _research_icon() -> Texture2D:
+	var local := state.current_player
+	var shop := {}
+	for item: Dictionary in state.objects.values():
+		if item.get("type") == "el1_spell_shop" and item.get("alive", false) and (shop.is_empty() or (int(item.get("owner", -1)) == local and int(shop.get("owner", -1)) != local)): shop = item
+	var icon := ELBuildingMessageView.object_icon(state, hud, shop) if not shop.is_empty() and hud != null else -1
+	if icon >= 0: return hud.building_icon(icon)
+	for id: int in ELFirstResearch.branch(state, local):
+		for code: String in ELFirstResearch.node(state.map.profile, id).spells: return state.map.profile.card_icon(code)
+	return null
+
+func _refresh_research_button() -> void:
+	if research_button == null or not is_instance_valid(research_button): return
+	var on := ELFirstResearch.enabled(state)
+	if not on:
+		research_button.visible = false
+		if hud != null: hud.set_research(false)
+		return
+	if research_button.icon == null: research_button.icon = _research_icon()
+	var local := state.current_player
+	research_button.text = "%d  (+%d)" % [ELFirstResearch.points(state, local), ELFirstResearch.income(state, local)]
+	research_button.tooltip_text = ELRemakeText.t("Research: %d points, +%d a day. Open the Research screen to spend them (Research rules).", state.map.profile) % [ELFirstResearch.points(state, local), ELFirstResearch.income(state, local)]
+	# Research stands in the bar with the resources; the button above the map
+	# remains where the bar has no free place, and as the larger touch target.
+	if hud != null: hud.set_research(true, ELFirstResearch.points(state, local), ELFirstResearch.income(state, local), research_button.icon, research_button.tooltip_text)
+	research_button.visible = hud == null or not hud.research_fits() or ELTouchInput.wanted()
+
 ## First-game Diplomacy screen (DiplomacyMode).
 func open_diplomacy() -> void:
 	if strategic_session != null and not strategic_session.can_plan(): return
@@ -3559,6 +3626,9 @@ func _first_capture_box(data: Dictionary) -> void:
 	else:
 		message.key = "T_MB_TAKE_SHOP" if taken else "T_MB_LOSE_SHOP"
 		message.text = _fill(profile.text(message.key), [str(item.get("title", profile.text(str(_art.resolve(item).get("row", {}).get("ELKName", item.name)))))])
+		# Research rules: what the shop adds to (or takes from) the day's points.
+		if item.get("type") == "el1_spell_shop" and ELFirstResearch.enabled(state):
+			message.text += "\n" + ELRemakeText.t("Research: +%d a day." if taken else "Research: -%d a day.", profile) % ELFirstResearch.shop_income(item)
 	message.site_notice = true
 	building_messages.append(message)
 	_show_building_message()
@@ -3609,6 +3679,14 @@ func _show_astronomical_event() -> void:
 
 func configure_astronomy(enabled: bool) -> void:
 	if strategic_session == null: ELAstronomicalEvents.configure(state, enabled)
+
+## The Options screen's switch, in a game under way: research starts from
+## nothing, or stops (what the lords had researched is kept for its return).
+func configure_research(enabled: bool) -> void:
+	if strategic_session != null: return
+	if enabled != ELFirstResearch.enabled(state): ELFirstResearch.configure(state, enabled)
+	if research_view != null: _close_research()
+	_refresh_research_button()
 
 func _close_building_message() -> void:
 	if building_message == null: return
@@ -4166,6 +4244,21 @@ func _build_first_controls() -> void:
 		spells_button.tooltip_text = state.map.profile.text("CtrlTtGSMode").strip_edges()
 		spells_button.pressed.connect(open_global_spells)
 		row.add_child(spells_button)
+	# Research rules: the screen has no original button, so this one stays
+	# with the helper strip switched off.
+	research_button = _compact_button("Research", compact)
+	research_button.name = "Research"
+	research_button.expand_icon = true
+	research_button.add_theme_constant_override("icon_max_width", 56 if ELTouchInput.wanted() else 42)
+	research_button.add_theme_font_size_override("font_size", 17 if ELTouchInput.wanted() else 14)
+	research_button.custom_minimum_size = Vector2(120, 48) if ELTouchInput.wanted() else Vector2(96, 34)
+	research_button.add_theme_color_override("font_color", ELFirstResearch.FREE_INK)
+	research_button.pressed.connect(open_research)
+	hud.research_pressed.connect(open_research)
+	hud.resized.connect(_refresh_research_button)
+	research_button.visible = false
+	hud.remake_strip.add_child(research_button)
+	_refresh_research_button()
 	cancel_button = _compact_button("Clear order", compact)
 	cancel_button.tooltip_text = "Cancel the selected hero's planned order (Backspace)."
 	cancel_button.pressed.connect(_cancel_map_order)

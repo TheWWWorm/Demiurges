@@ -149,7 +149,9 @@ func _prepare_duel(state: ELAdventureSession, defender: int, seed_value := -1, f
 			# Restore normalizes the book in place. Forecasts only read the map.
 			if forecast_at.x >= 0: actor = actor.duplicate(true)
 			if not ELRunes.restore(profile, actor): return _fail("Invalid encounter rune inventory.")
-			options.players[-1].rune_uses = actor.rune_uses.duplicate()
+			options.players[-1].rune_uses = ELFirstResearch.battle_runes(state, actor, actor.rune_uses)
+			# The slots whose first cast is free, for the battle's spellbook list.
+			if ELFirstResearch.enabled(state): options.players[-1].free_casts = Array(ELFirstResearch.free_slots(state, actor, actor.cards))
 			# The cantrips waiting under bought spells (ELRunes.under).
 			if actor.has("rune_under"): options.players[-1].rune_under = ELRunes.under(actor)
 		elif actor.type == "hero":
@@ -410,6 +412,7 @@ func finish() -> bool:
 			var before := {"health": int(victor.get("health", 0)), "level": int(victor.get("level", 1))}
 			# First-game neutral heroes never gain experience.
 			var granted := 0 if state.map.profile.id == "el1" and int(victor.get("owner", 0)) <= 0 else state.add_experience(winner_id, maxi(0, reward))
+			ELFirstResearch.award_win(state, victor, loser)
 			if state.map.profile.id == "el2":
 				# Second game: a player-owned winner takes the loser's
 				# template trophies; the local winner's battle is journaled with
@@ -446,7 +449,7 @@ func write_back_runes() -> void:
 	for side in 2:
 		var actor := state.object(hero_id if side == 0 else opponent_id)
 		if actor.type != "hero": continue
-		actor.rune_uses = battle.heroes[side].spell_uses.duplicate()
+		actor.rune_uses = ELFirstResearch.runes_after(state, actor, actor.get("rune_uses", []), battle.heroes[side].spell_uses)
 
 ## Whether this prepared battle may be declined: in the second game every
 ## local battle (PreCombatCancel); in the first game, a remake addition, a

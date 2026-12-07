@@ -204,6 +204,10 @@ func start(data: ELProfile, seed_value := 212, options: Dictionary = {}) -> bool
 		# First game: cantrips waiting under bought spells (ELRunes.under).
 		var under: Variant = choice.get("rune_under", [])
 		if profile.id == "el1" and under is Array and under.size() == cards.size(): prepared[-1].rune_under = under.duplicate()
+		# First game, research rules: the slots that entered with a free cast
+		# (ELFirstResearch.free_slots); only shown, the cast is in spell_uses.
+		var free: Variant = choice.get("free_casts", [])
+		if profile.id == "el1" and free is Array and free.size() == cards.size() and free.has(true): prepared[-1].free_casts = free.duplicate()
 		if not ELSpellCharges.valid(profile, prepared[-1]): return _fail("Invalid starting spell charges.")
 		prepared[-1].artifacts = []
 		prepared[-1].artifact_uses = 0
@@ -1253,7 +1257,10 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 	# card that stays in hand (only while its charges cover the copies in hand),
 	# then a free cast (the base cost; extra ether is still paid).
 	if not (slot >= 0 and ELSpecs.roll(self, side, "RSFN") > 0):
-		if slot >= 0 and hero.spell_uses[slot] > 0: hero.spell_uses[slot] -= 1
+		if slot >= 0 and hero.spell_uses[slot] > 0:
+			hero.spell_uses[slot] -= 1
+			# Research rules: the free cast is the first one spent.
+			if hero.get("free_casts", []).size() > slot: hero.free_casts[slot] = false
 	var stays := false
 	if hero.get("spec") == "STHN":
 		var copies: int = hero.hand_slots.count(slot) if slot >= 0 else 0

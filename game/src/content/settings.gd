@@ -44,6 +44,9 @@ extends RefCounted
 ## ("astronomical_events_on": a file saved before they were on by default
 ## lacks it and turns them on once). New games inherit this preference;
 ## saved games retain their own choice.
+## "research_rules": the optional research ruleset (ELFirstResearch) in solo
+## EL1 missions outside the campaign, off by default; inherited and retained
+## as the weekly events are.
 ## "battle_interface": the battle panel's size (0 automatic, the sharpest
 ## size near the panel's former one; 1..4 one, one and a half, two or three
 ## screen pixels per original pixel; ELHudFrame.SIZES).
@@ -103,7 +106,7 @@ const WORLD_AI_LEVELS := [
 	["Smarter", "Computer heroes choose skills, buy spells and runes, and cast global spells."],
 	["Living world", "Smarter, and idle computer heroes patrol their lands, raid weakly held sites, escort a weaker hero to a siege and go back for runes; each computer player keeps its own temperament."]]
 const SHARED := {"ambience": 0.55, "shadows": true, "soft_shadows": false, "contact_shading": false, "weather": true, "helper_overlay": false, "antialiasing": -1, "sharpening": 0, "terrain_detail": false, "enhanced_water": false, "bloom": false, "soft_particles": false, "spell_light": true, "discord_activity": true, "renderer": 0, "path_tracing": false, "sky_light": 1.0, "light_bounces": 2, "show_fps": false, "hardware_check": 0, "free_movement": true, "duel_ai": 2, "world_ai": 1, "battle_estimate": false, "cast_icons": true, "first_battle_dome": true, "first_battle_start_still": false, "first_shore_objects": true, "second_balance": false,
-	"astronomical_events": true, "astronomical_events_on": true,
+	"astronomical_events": true, "astronomical_events_on": true, "research_rules": false,
 	"day_night_cycle": true, "day_night_preview": 0, "day_night_length": 2,
 	"window_mode": 1, "window_width": 0, "window_height": 0, "frame_rate": 0,
 	"upscaler": 0, "upscale_quality": 1, "frame_generation": false, "ray_reconstruction": false, "battle_interface": 0, "battle_gap": 0, "battle_gap_2": 2, "battle_gap_3": 1, "battle_readouts": true, "battle_history": true, "camera_drag_lock": false, "edge_rotate": false,

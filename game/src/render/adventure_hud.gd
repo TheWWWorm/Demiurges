@@ -68,6 +68,13 @@ var stock_labels: Array[Label] = []
 var day_label: Label
 ## A star after the resource cells while a week has an astronomical event.
 var event_icon: EventIcon
+## Research rules (ELFirstResearch): one more cell after the resources, the
+## day's research points above the points held, as a resource's income and
+## stock; a click asks for the Research screen. Set by set_research.
+var research_cell: ResearchCell
+const RESEARCH_GAP := 32
+signal research_pressed
+var _plate_row := {}
 var tooltip: PanelContainer
 var tooltip_title: Label
 var tooltip_picture: TextureRect
@@ -301,10 +308,7 @@ func _draw_digits() -> void:
 			var labels: Array[Label] = income_labels if line == 0 else stock_labels
 			if index >= labels.size(): continue
 			var at := _cell_rects[index].position + Vector2(35, 8 + 9 * line)
-			for character in labels[index].text:
-				var code := character.unicode_at(0) - 0x2d
-				if code >= 0 and code <= 12: art.draw_texture_rect_region(_view_sheet, Rect2(at, Vector2(DIGIT_CELL, DIGIT_CELL)), Rect2(code * DIGIT_CELL, DIGIT_ROW, DIGIT_CELL, DIGIT_CELL), HEADER_INK)
-				at.x += DIGIT_ADVANCE
+			draw_digits(art, at, labels[index].text)
 
 func _layout() -> void:
 	if size.y <= 0: return
@@ -335,10 +339,10 @@ func _layout() -> void:
 	# DayText control: Left 646 + 224, Top 585 + 168, 150 x 15.
 	day_label.size = Vector2(150, 15)
 	day_label.position = Vector2(870 + right_shift, 753)
-	# The first free bar tile after the resources; beside the date when the
-	# bar has none (narrow windows).
-	var bar_end: float = _cell_rects.back().end.x if not _cell_rects.is_empty() else 0.0
-	event_icon.position = Vector2(bar_end + 6, 743) if bar_end + 30 <= panel_x else Vector2(870 + right_shift, 751)
+	# One knot of the bar's own separator between the last resource and it.
+	if not _cell_rects.is_empty(): research_cell.position = Vector2(_cell_rects.back().end.x + RESEARCH_GAP, _cell_rects.back().position.y)
+	research_cell.visible = research_cell.shown and research_fits()
+	_place_event_icon()
 	_place_precombat()
 	remake_strip.position = Vector2(8, 8)
 	remake_strip.size.x = 0
@@ -658,6 +662,86 @@ func _build_bar() -> void:
 	event_icon.size = Vector2(22, 22)
 	event_icon.visible = false
 	canvas.add_child(event_icon)
+	if not cells.is_empty(): _plate_row = cells.back()
+	research_cell = ResearchCell.new()
+	research_cell.hud = self
+	# Three of the bar's 32 px separator tiles wide, so none is cut by it.
+	research_cell.size = Vector2(96, _cell_rects.back().size.y if not _cell_rects.is_empty() else 28.0)
+	research_cell.visible = false
+	research_cell.pressed.connect(func() -> void: research_pressed.emit())
+	canvas.add_child(research_cell)
+
+## Shows (or hides, with `shown` false) the research cell of the bar.
+func set_research(shown: bool, points := 0, income := 0, icon: Texture2D = null, tip := "") -> void:
+	research_cell.shown = shown
+	research_cell.points = points
+	research_cell.income = income
+	research_cell.icon = icon
+	research_cell.tooltip_text = tip
+	research_cell.visible = shown and research_fits()
+	research_cell.queue_redraw()
+	_place_event_icon()
+
+## Whether the bar has a free place for the research cell (wide windows).
+func research_fits() -> bool:
+	return not _cell_rects.is_empty() and _cell_rects.back().end.x + RESEARCH_GAP + research_cell.size.x <= 858.0 + right_shift
+
+## The first free bar tile after the resources (and the research cell);
+## beside the date when the bar has none (narrow windows).
+func _place_event_icon() -> void:
+	var bar_end: float = _cell_rects.back().end.x if not _cell_rects.is_empty() else 0.0
+	if research_cell != null and research_cell.visible: bar_end = research_cell.position.x + research_cell.size.x
+	event_icon.position = Vector2(bar_end + 6, 743) if bar_end + 30 <= 858.0 + right_shift else Vector2(870 + right_shift, 751)
+
+## Draws a number in the bar's own digits (the original's sheet has the
+## digits and a minus only).
+func draw_digits(target: CanvasItem, at: Vector2, text: String) -> void:
+	if _view_sheet == null: return
+	for character in text:
+		var code := character.unicode_at(0) - 0x2d
+		if code >= 0 and code <= 12: target.draw_texture_rect_region(_view_sheet, Rect2(at, Vector2(DIGIT_CELL, DIGIT_CELL)), Rect2(code * DIGIT_CELL, DIGIT_ROW, DIGIT_CELL, DIGIT_CELL), HEADER_INK)
+		at.x += DIGIT_ADVANCE
+
+class ResearchCell extends BaseButton:
+	var hud: ELAdventureHud
+	var shown := false
+	var points := 0
+	var income := 0
+	var icon: Texture2D
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+	func _draw() -> void:
+		# The digit plate of a resource's cell, without that resource's picture.
+		var piece := hud.cut(hud._plate_row)
+		if not piece.is_empty():
+			# Its ends as they are, its middle stretched to the cell's width.
+			var source := Rect2(piece.source.position + Vector2(30, 0), piece.source.size - Vector2(30, 0))
+			var cap := 14.0
+			draw_texture_rect_region(piece.texture, Rect2(30, 0, cap, size.y), Rect2(source.position, Vector2(cap, source.size.y)))
+			draw_texture_rect_region(piece.texture, Rect2(30 + cap, 0, size.x - 30 - cap * 2, size.y), Rect2(source.position + Vector2(cap, 0), Vector2(source.size.x - cap * 2, source.size.y)))
+			draw_texture_rect_region(piece.texture, Rect2(size.x - cap, 0, cap, size.y), Rect2(Vector2(source.end.x - cap, source.position.y), Vector2(cap, source.size.y)))
+		# The original has no picture for research: a flask, in the dark round
+		# frame the resources' pictures have.
+		var centre := Vector2(15, size.y / 2.0)
+		draw_circle(centre, 12.5, Color("3d3323"))
+		draw_circle(centre, 11.5, Color("0b0d0c"))
+		var at := centre - Vector2(8, 9)
+		var glass := PackedVector2Array([Vector2(6, 1), Vector2(10, 1), Vector2(10, 7), Vector2(15, 16), Vector2(1, 16), Vector2(6, 7)])
+		var liquid := PackedVector2Array([Vector2(4.3, 10), Vector2(11.7, 10), Vector2(15, 16), Vector2(1, 16)])
+		for index in glass.size(): glass[index] += at
+		for index in liquid.size(): liquid[index] += at
+		draw_colored_polygon(liquid, ELFirstResearch.FREE_INK)
+		glass.append(glass[0])
+		draw_polyline(glass, Color("d9f2e4"), 1.2, true)
+		draw_line(at + Vector2(4.5, 1), at + Vector2(11.5, 1), Color("d9f2e4"), 1.4, true)
+		hud.draw_digits(self, Vector2(35, 8), str(income))
+		hud.draw_digits(self, Vector2(35, 17), str(points))
+		if is_hovered(): draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.12))
+	func _make_custom_tooltip(for_text: String) -> Object:
+		return ELHeroScreenView.wrapped_tooltip(for_text)
 
 ## A gold star, as the battle and global spell histories mark these events.
 class EventIcon extends Control:
@@ -865,6 +949,9 @@ func describe_site(item: Dictionary, art_row: Dictionary) -> Dictionary:
 			if row.is_empty(): row = art_row
 			var description := profile.text(str(row.get("ELKDesc", "")))
 			if description == str(row.get("ELKDesc", "")): description = ""
+			# Research rules: the points a spell shop gives its owner each day.
+			if item.get("type") == "el1_spell_shop" and ELFirstResearch.enabled(state):
+				description += ("\n" if not description.is_empty() else "") + ELRemakeText.t("Research: +%d a day to its owner.", profile) % ELFirstResearch.shop_income(item)
 			return {"title": profile.text(str(row.get("ELKName", row.get("Name", "")))), "text": description, "picture": picture, "picture_size": picture_size}
 		"resource_cuts":
 			var amounts := ELResources.read_node(profile.id, ELXml.child(item.node, "resources"))

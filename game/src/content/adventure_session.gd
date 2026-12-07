@@ -24,6 +24,8 @@ var duel_ai := -1
 var world_ai := -1
 ## Saved optional EL1 weekly event; an empty dictionary means disabled.
 var astronomy := {}
+## The optional research ruleset (ELFirstResearch); empty when off.
+var research := {}
 var fight_neutral_monsters := false
 ## Effective solo rules set by the director after loading the game's options.
 var balance_map_guards := false
@@ -154,6 +156,7 @@ func start(source: ELAdventureMap, level := 0, seed_number := 212, scenario_scri
 	duel_ai = -1
 	world_ai = -1
 	astronomy = {}
+	research = {}
 	seed_value = seed_number
 	random_skill_offers = solo
 	script_name = scenario_script if not scenario_script.is_empty() else ELSingleScenario.map_path(map.id)
@@ -476,8 +479,14 @@ func move_spell(hero_id: int, card: String, index := -1, reserve_index := 0, com
 	var hero := object(hero_id)
 	var owner := current_player if commander < 0 else commander
 	if hero.is_empty() or not hero.alive or hero.owner != owner or hero.type != "hero": return _fail("This hero's spellbook is unavailable.")
-	var problem := ELSpellInventory.unequip(map.profile, hero, index) if index >= 0 else ELSpellInventory.equip(map.profile, hero, card, reserve_index, slot)
+	var problem := ""
+	if index >= 0: problem = ELSpellInventory.unequip(map.profile, hero, index)
+	# Research rules: a negative reserve index is the endless copy of a spell
+	# the lord knows.
+	elif reserve_index < 0: problem = ELFirstResearch.equip(self, hero, card, slot)
+	else: problem = ELSpellInventory.equip(map.profile, hero, card, reserve_index, slot)
 	if not problem.is_empty(): return _fail(problem)
+	ELFirstResearch.tidy(self, hero)
 	if not hook("Hook_OnInventorySpellMoved"): return false
 	event.emit({"kind": "inventory_changed", "id": hero_id})
 	return true

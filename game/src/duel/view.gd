@@ -7543,6 +7543,7 @@ var _settings_menu: ELFrontMenu
 ## The settings when the Options screen opened: Cancel puts them back.
 var _settings_before := {}
 var _astronomy_wanted := false
+var _research_wanted := false
 ## The page a restart or Game files leaves from: the Options screen is closed
 ## with OK first, so its original pages are kept too.
 func _leave_settings() -> void:
@@ -7607,12 +7608,15 @@ func remake_session(_owner: ELFrontMenu, phase: String) -> void:
 		"open":
 			var adventure := _ai_game()
 			_astronomy_wanted = ELAstronomicalEvents.enabled(adventure) if adventure != null else bool(settings.values.get("astronomical_events", true))
+			_research_wanted = ELFirstResearch.enabled(adventure) if adventure != null else bool(settings.values.get("research_rules", false))
 			_settings_before = {"values": settings.values.duplicate(true), "light_view": is_instance_valid(path_tracing) and path_tracing.lighting_view, "ai": ELAIChoice.of(_ai_game()),
 				"hotkeys": {"el1": settings.hotkey_overrides("el1").duplicate(), "el2": settings.hotkey_overrides("el2").duplicate()}}
 		"apply":
 			var adventure := _ai_game()
 			if adventure != null and ELAstronomicalEvents.enabled(adventure) != _astronomy_wanted:
 				campaign_view.configure_astronomy(_astronomy_wanted)
+			if adventure != null and ELFirstResearch.allowed(adventure) and ELFirstResearch.enabled(adventure) != _research_wanted:
+				campaign_view.configure_research(_research_wanted)
 			ELCrashReport.trace("settings: " + _options_summary())
 			ELGraphicsSDK.write_owner_file(settings.values)
 			if _settings_menu == null and not settings.save_file(): _notice(_t("Could not save preferences."))
@@ -8253,6 +8257,15 @@ func _gameplay_page(page: VBoxContainer) -> void:
 		_astronomy_wanted = enabled
 		settings.values.astronomical_events = enabled)
 	_settings_row(first, "Astronomical events", ELAstronomicalEvents.HELP, astronomy_toggle)
+	var research_toggle := CheckButton.new()
+	research_toggle.name = "ResearchRules"
+	research_toggle.button_pressed = _research_wanted if not _settings_before.is_empty() else (ELFirstResearch.enabled(ai_game) if ai_game != null else bool(settings.values.get("research_rules", false)))
+	# A campaign mission and the tutorial have no research.
+	research_toggle.disabled = strategic_session != null or (ai_game != null and not ELFirstResearch.allowed(ai_game))
+	research_toggle.toggled.connect(func(enabled: bool):
+		_research_wanted = enabled
+		settings.values.research_rules = enabled)
+	_settings_row(first, "Research rules", ELFirstResearch.HELP, research_toggle)
 	var free_toggle := CheckButton.new()
 	free_toggle.name = "FreeMovement"
 	free_toggle.button_pressed = bool(settings.values.get("free_movement", true))
@@ -10147,12 +10160,17 @@ func _fill_gap(concealed: bool) -> void:
 			var card: String = hero.deck[slot]
 			var uses := int(hero.spell_uses[slot])
 			var tip := card_tooltip(card)
-			if uses >= 0: tip += "\n" + ELRemakeText.t("Charges left: %d", profile) % uses
+			# Research rules: this slot still has its free cast, shown as the
+			# mark beside the runes and not counted among them.
+			var free: Array = duel.heroes[own].get("free_casts", [])
+			var marked: bool = slot < free.size() and free[slot] == true and uses > 0
+			if uses >= 0: tip += "\n" + ELRemakeText.t("Charges left: %d", profile) % (uses - 1 if marked else uses)
+			if marked: tip += "\n" + ELRemakeText.t(ELFirstResearch.FREE_TIP, profile)
 			var held: int = hero.hand_slots.count(slot)
 			if held > 0: tip += "\n" + ELRemakeText.t("In hand: %d", profile) % held
 			# The second game draws a slot as often as it has charges to give.
 			if profile.id == "el2" and total > 0 and left[slot] > 0: tip += "\n" + ELRemakeText.t("Chance to be drawn next: %d%%", profile) % roundi(100.0 * left[slot] / total)
-			book.append({"icon": profile.card_icon(card), "tooltip": tip, "count": left[slot] if uses >= 0 else -1, "dim": left[slot] == 0})
+			book.append({"icon": profile.card_icon(card), "tooltip": tip, "count": (maxi(0, left[slot] - 1) if marked else left[slot]) if uses >= 0 else -1, "dim": left[slot] == 0, "free": marked})
 	for panel in gap_panels: panel.set_content("book", book)
 	var graves: Array = []
 	var auras: Array = []

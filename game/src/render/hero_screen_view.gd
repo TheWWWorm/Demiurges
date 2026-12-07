@@ -311,6 +311,8 @@ func tooltip_at(point: Vector2) -> String:
 				var under := book_under(side)
 				if index < under.size() and not under[index].is_empty():
 					title += "\n" + ELRemakeText.t("Under it: %s (drawn in its place in battle once its runes are spent; returns to the slot when it is stored).", profile) % profile.text(str(profile.table("CombatSpells").get(under[index], {}).get("Name", under[index])))
+				var free := book_free(side)
+				if index < free.size() and free[index]: title += "\n" + ELRemakeText.t(ELFirstResearch.FREE_TIP, profile)
 				return title
 	if not exchange:
 		var spells := attached(heroes[0])
@@ -538,6 +540,7 @@ func _draw_sheet() -> void:
 			if entries[index].kind == "artifact": _digits(rect, str(int(entries[index].item.charges)), font)
 		var cards := book_cards(side)
 		var uses := book_uses(side)
+		var free := book_free(side)
 		for index in 15:
 			var rect := Rect2(Vector2(29 + 53 * (index % 5), 389 + 52 * (index / 5)) + at, ICON)
 			if index >= cards.size() or str(cards[index]).is_empty():
@@ -545,6 +548,7 @@ func _draw_sheet() -> void:
 				continue
 			ELFirstSpellCells.draw_spell(sheet, profile, str(cards[index]), rect)
 			if index < uses.size() and ELRunes.shown(int(uses[index])): _digits(rect, str(int(uses[index])), font)
+			if index < free.size() and free[index]: _free_mark(rect, font)
 		# Skills: the icon in the box left of each name (the middle of the
 		# 50 px icon, cut to the box's shape), the rank as one to three stars.
 		var codes: Array = hero.get("skills", {}).keys()
@@ -677,6 +681,19 @@ func book_cards(side: int) -> Array:
 ## The cantrip under each book slot ("" for none; ELRunes.under).
 func book_under(side: int) -> Array[String]:
 	return ELRunes.under(state.object(heroes[side])) if side < heroes.size() else ELRunes.under({})
+
+## Research rules: the slots that carry their spell's free cast.
+func book_free(side: int) -> Array[bool]:
+	return ELFirstResearch.free_slots(state, state.object(heroes[side]), book_cards(side)) if side < heroes.size() else ([] as Array[bool])
+
+func _free_mark(rect: Rect2, font: Font) -> void:
+	# A dark plate in the cell's top left corner, the mark on it in the rune
+	# digits' size, and the cell ringed in the same ink.
+	var width := font.get_string_size(ELFirstResearch.FREE_MARK, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var plate := Rect2(rect.position, Vector2(width + 6, 17))
+	sheet.draw_rect(plate, Color(0.02, 0.07, 0.02, 0.92))
+	sheet.draw_rect(rect.grow(-0.5), ELFirstResearch.FREE_INK, false, 1.0)
+	sheet.draw_string(font, plate.position + Vector2(3, 14), ELFirstResearch.FREE_MARK, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ELFirstResearch.FREE_INK)
 
 func book_uses(side: int) -> Array:
 	return state.object(heroes[side]).get("rune_uses", [])

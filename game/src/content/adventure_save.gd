@@ -37,6 +37,7 @@ func encode(director: ELAdventureDirector, camera: Dictionary = {}) -> Dictionar
 	for key: String in STATE_FIELDS: world[key] = state.get(key)
 	world.income_day = state.income_day
 	if not state.astronomy.is_empty(): world.astronomy = state.astronomy.duplicate(true)
+	if not state.research.is_empty(): world.research = state.research.duplicate(true)
 	# The game's own computer players' strength (ELAIChoice).
 	var levels := ELAIChoice.of(state)
 	if not levels.is_empty(): world.ai = levels
@@ -161,6 +162,8 @@ func decode(raw: Variant, profiles: Dictionary) -> Dictionary:
 		return {}
 	if not next.start(map, int(world.difficulty), int(world.seed_value), raw.script_name): return _reject(next, next.error)
 	next.astronomy = world.get("astronomy", {}).duplicate(true)
+	if not ELFirstResearch.valid(world.get("research", {}), map.profile.id): return _reject(next, "Invalid saved research rules.")
+	next.research = {} if world.get("research", {}).is_empty() else {"version": ELFirstResearch.VERSION, "enabled": bool(world.research.enabled)}
 	if not next.astronomy.is_empty():
 		for key: String in ["seed", "week", "announced"]: next.astronomy[key] = int(next.astronomy[key])
 	if not ELLuaSave._integer(world.get("income_day", 0), 0, 0xffffffff): return _reject(next, "Invalid saved income day.")
@@ -355,6 +358,8 @@ func decode(raw: Variant, profiles: Dictionary) -> Dictionary:
 		var problem := ELFirstScenario.restore(next, raw.get("scenario"))
 		if not problem.is_empty(): return _reject(next, problem)
 		problem = ELGlobalSpells.restore(next)
+		if not problem.is_empty(): return _reject(next, problem)
+		problem = ELFirstResearch.restore(next)
 		if not problem.is_empty(): return _reject(next, problem)
 		problem = ELFirstAI.restore(next)
 		if not problem.is_empty(): return _reject(next, problem)

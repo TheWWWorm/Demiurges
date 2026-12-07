@@ -277,6 +277,9 @@ var ai_levels: Dictionary = {}
 var _ai_picks: Dictionary = {}
 var _fight_monsters: CheckBox
 var _weekly_events: Variant = null
+## Research rules (ELFirstResearch) for the mission being set up: the global
+## preference until the box is touched, as the weekly events.
+var _research_rules: Variant = null
 var _weekly_checkbox: CheckBox
 ## Screens a game is set up on, which keep `ai_levels`.
 const AI_SCREENS := ["campaigns", "legend", "mission", "map", "branch", "blazon", "blazon_single", "single", "select_mission"]
@@ -616,6 +619,7 @@ func show_screen(target: String) -> void:
 	if not target in AI_SCREENS:
 		ai_levels.clear()
 		_weekly_events = null
+		_research_rules = null
 	_ai_picks.clear()
 	_fight_monsters = null
 	_weekly_checkbox = null
@@ -1376,7 +1380,7 @@ func _label(key: String, value: String, rect: Rect2, size_px: int, color := TITL
 ## leaving the original dialog as it is. Only the keys that matter in this
 ## game are shown (the second game has no map computer players to choose for).
 ## They show and change `ai_levels`.
-func add_ai_choices(top := CHOICE_TOP) -> Control:
+func add_ai_choices(top := CHOICE_TOP, research_choice := false) -> Control:
 	if option_settings() == null: return null
 	if not ELAIChoice.valid(ai_levels): reset_ai()
 	var strip := VBoxContainer.new()
@@ -1446,6 +1450,20 @@ func add_ai_choices(top := CHOICE_TOP) -> Control:
 		_weekly_checkbox.toggled.connect(func(on: bool): _weekly_events = on)
 		rules.add_child(_weekly_checkbox)
 		labels["weekly_events"] = _weekly_checkbox
+		# The single-mission screen only: a campaign mission has no research.
+		if research_choice:
+			var research := CheckBox.new()
+			research.name = "ResearchRules"
+			research.text = ELRemakeText.t("Research rules", profile)
+			research.tooltip_text = ELRemakeText.t(ELFirstResearch.HELP, profile)
+			research.custom_minimum_size.y = 30
+			research.add_theme_font_size_override("font_size", 16)
+			for state: String in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+				research.add_theme_color_override(state, ELGameChoice.INK)
+			research.button_pressed = research_rules_choice()
+			research.toggled.connect(func(on: bool): _research_rules = on)
+			rules.add_child(research)
+			labels["research_rules"] = research
 	_show_ai()
 	canvas.add_child(strip)
 	# Resolve the inherited original-game theme before measuring its arrow.
@@ -1460,6 +1478,12 @@ func add_ai_choices(top := CHOICE_TOP) -> Control:
 	strip.position = Vector2(roundf((DESIGN.x - drawn_size.x) * 0.5), top)
 	labels["ai_choices"] = strip
 	return strip
+
+func research_rules_choice() -> bool:
+	if _research_rules == null:
+		var preferences := option_settings()
+		_research_rules = bool(chapter.get("research_rules", preferences.values.get("research_rules", false) if preferences != null else false))
+	return bool(_research_rules)
 
 ## A new mission takes the global preference once; changing difficulty does
 ## not discard the mission's checkbox, and the global setting is untouched.
@@ -1751,6 +1775,7 @@ func _confirm_campaign() -> void:
 	difficulty = 1
 	ai_levels.clear()
 	_weekly_events = null
+	_research_rules = null
 	if edition == "el1": _open_legend("mission")
 	else:
 		second = ELSecondCampaign.new_game(difficulty)
@@ -2030,6 +2055,7 @@ func with_ai(row: Dictionary) -> Dictionary:
 	if edition == "el1":
 		if _weekly_events == null and row.has("astronomical_events"): _weekly_events = bool(row.astronomical_events)
 		result.astronomical_events = weekly_events_choice()
+		if not row.has("number"): result.research_rules = research_rules_choice()
 	return result
 
 # --- Second game: campaign map -------------------------------------------------

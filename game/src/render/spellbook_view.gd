@@ -110,21 +110,30 @@ func refresh() -> void:
 	reserve.clear()
 	_reserve_cards.clear()
 	_reserve_indices.clear()
+	var free := ELFirstResearch.free_slots(state, hero, hero.cards)
 	for index in hero.cards.size():
 		var card: String = hero.cards[index]
 		var runes := "  ·  " + _runes(hero.rune_uses[index]) if profile.id == "el1" else ""
+		if free[index]: runes += " " + ELFirstResearch.FREE_MARK
 		book.add_item(_name(card) + runes, profile.card_icon(card))
 	var cards: Array[String] = []
 	for card: String in hero.spell_stock:
 		if int(hero.spell_stock[card]) > 0: cards.append(card)
+	var stocked := ELFirstResearch.stocked(state, hero)
+	for card: String in stocked:
+		if not cards.has(card): cards.append(card)
 	cards.sort_custom(func(a: String, b: String): return _name(a).naturalnocasecmp_to(_name(b)) < 0)
 	for card: String in cards:
 		if profile.id == "el1":
-			var counts: Array = hero.rune_stock[card]
+			var counts: Array = hero.rune_stock.get(card, [])
 			var shown: Array[int] = []
+			if stocked.has(card):
+				_reserve_cards.append(card)
+				_reserve_indices.append(-1)
+				reserve.add_item("%s  ·  %s  %s" % [_name(card), _runes(0), ELFirstResearch.ENDLESS_MARK], profile.card_icon(card))
 			for index in counts.size():
 				var uses := int(counts[index])
-				if shown.has(uses): continue
+				if shown.has(uses) or (stocked.has(card) and uses == 0): continue
 				shown.append(uses)
 				_reserve_cards.append(card)
 				_reserve_indices.append(index)
@@ -165,7 +174,7 @@ func _select() -> void:
 	var row: Dictionary = state.map.profile.table("CombatSpells").get(card, {})
 	details.text = "%s · %s · %d ether\n%s" % [_name(card), row.get("Color", ""), int(row.get("Cost", 0)), state.map.profile.text(str(row.get("ToolTip", "")))]
 	if state.map.profile.id == "el1":
-		var count: int = hero.rune_uses[selected[0]] if not selected.is_empty() else hero.rune_stock[card][_reserve_indices[stored[0]]]
+		var count: int = hero.rune_uses[selected[0]] if not selected.is_empty() else (0 if _reserve_indices[stored[0]] < 0 else hero.rune_stock[card][_reserve_indices[stored[0]]])
 		details.text += "\n" + ("Unlimited cantrip." if count < 0 else "%s remaining. When this copy runs out, drawing it chooses a cantrip of the same color and spell class." % _runes(count))
 	if not stored.is_empty():
 		if hero.cards.size() >= ELSpellInventory.book_size(state.map.profile): message.text = "Move a spell to reserve to make room."
@@ -251,7 +260,7 @@ func _unequip() -> void:
 		return
 	refresh()
 	for index in _reserve_cards.size():
-		if _reserve_cards[index] == card and (state.map.profile.id != "el1" or state.object(hero_id).rune_stock[card][_reserve_indices[index]] == count):
+		if _reserve_cards[index] == card and (state.map.profile.id != "el1" or (count == 0 if _reserve_indices[index] < 0 else state.object(hero_id).rune_stock[card][_reserve_indices[index]] == count)):
 			reserve.select(index)
 			break
 	_select()

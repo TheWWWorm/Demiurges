@@ -90,21 +90,30 @@ func _collect() -> void:
 	var cards: Array[String] = []
 	for card: String in owner.get("spell_stock", {}):
 		if int(owner.spell_stock[card]) > 0: cards.append(card)
+	# Research rules: spells the lord knows are always here, without end.
+	var stocked := ELFirstResearch.stocked(state, owner)
+	for card: String in stocked:
+		if not cards.has(card): cards.append(card)
 	cards.sort_custom(func(a: String, b: String): return _name(a).naturalnocasecmp_to(_name(b)) < 0)
 	for card: String in cards:
 		var counts: Array = owner.get("rune_stock", {}).get(card, [])
+		var endless := stocked.has(card)
+		if endless: entries.append({"card": card, "index": -1, "uses": 0, "count": 1, "endless": true})
 		if counts.is_empty():
-			entries.append({"card": card, "index": 0, "uses": -1, "count": int(owner.spell_stock[card])})
+			if not endless: entries.append({"card": card, "index": 0, "uses": -1, "count": int(owner.spell_stock[card])})
 			continue
 		var shown: Array[int] = []
 		for index in counts.size():
 			var uses := int(counts[index])
-			if shown.has(uses): continue
+			if shown.has(uses) or (endless and uses == 0): continue
 			shown.append(uses)
 			entries.append({"card": card, "index": index, "uses": uses, "count": counts.count(uses)})
 
 func book_cards(_side: int) -> Array:
 	return hero().get("cards", [])
+
+func book_free(_side: int) -> Array[bool]:
+	return ELFirstResearch.free_slots(state, hero(), book_cards(0))
 
 func book_uses(_side: int) -> Array:
 	return hero().get("rune_uses", [])
@@ -318,7 +327,11 @@ func _draw_sheet() -> void:
 		var allowed := ELSpellInventory.allows(profile, hero(), str(entry.card))
 		ELFirstSpellCells.draw_spell(sheet, profile, str(entry.card), rect, WHITE if allowed else Color(0.45, 0.45, 0.45))
 		if int(entry.uses) >= 0: _digits(rect, str(int(entry.uses)), font)
-		if int(entry.count) > 1:
+		if entry.get("endless", false):
+			# Research rules: a spell the lord knows never runs out here.
+			sheet.draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - 17), Vector2(24, 17)), Color(0.02, 0.07, 0.02, 0.92))
+			sheet.draw_string(font, rect.position + Vector2(3, rect.size.y - 1), ELFirstResearch.ENDLESS_MARK, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ELFirstResearch.FREE_INK)
+		elif int(entry.count) > 1:
 			var text := "×%d" % int(entry.count)
 			sheet.draw_string(font, rect.position + Vector2(4, 15), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0, 0, 0, 0.9))
 			sheet.draw_string(font, rect.position + Vector2(3, 14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f6e7a8"))
@@ -350,12 +363,15 @@ func tooltip_at(point: Vector2) -> String:
 		var under := ELRunes.under(hero())
 		if book < under.size() and not under[book].is_empty():
 			tip += "\n" + _t("Under it: %s (drawn in its place in battle once its runes are spent; returns to the slot when it is stored).") % profile.text(str(profile.table("CombatSpells").get(under[book], {}).get("Name", under[book])))
+		var free := book_free(0)
+		if book < free.size() and free[book]: tip += "\n" + _t(ELFirstResearch.FREE_TIP)
 		return tip + "\n\n" + _t("Right click: move to the reserve.")
 	var index := reserve_at(point)
 	if index >= 0:
 		var entry := entries[index]
 		var tip := _spell_tip(str(entry.card), int(entry.uses))
 		if int(entry.count) > 1: tip += "\n" + (_t("Copies: %d") % int(entry.count))
+		if entry.get("endless", false): tip += "\n" + _t(ELFirstResearch.KNOWN_TIP)
 		var problem := ""
 		if book_cards(0).size() >= ELSpellInventory.book_size(profile) and not book_cards(0).any(func(card: String): return ELRunes.unlimited(profile, hero(), card)): problem = "Move a spell to reserve or drop it onto a book slot."
 		elif not ELSpellInventory.allows(profile, hero(), str(entry.card)): problem = "This hero cannot use that spell's magic color."

@@ -228,7 +228,7 @@ func _name_arrows() -> void:
 ## "chance" (0..1), "faces" and "names" (the local side first), "grade" (-1
 ## none), "loss", "pending", "tooltip"}; "watch": {"texture"}; "runner":
 ## {"texture", "score", "over" (GAME OVER lit: it blinks)}.
-## A cell is {"icon": Texture2D, "tooltip", "count" (-1 for none), "dim"}.
+## A cell is {"icon": Texture2D, "tooltip", "count" (-1 for none), "dim", "free" (the research rules' free cast)}.
 func set_content(key: String, value: Variant) -> void:
 	if content.has(key) and content[key] == value: return
 	if key == "advice" and content.has(key) and content[key].get("available", false) and value.get("available", false):
@@ -411,6 +411,11 @@ func _cell(cell: Dictionary, rect: Rect2) -> void:
 		elif _hovered == _spots.size() and look != null and look.hover != null: _canvas.draw_texture_rect(look.hover, rect, false)
 	var count := int(cell.get("count", -1))
 	if count >= 0: _glyphs(str(count), rect.end - Vector2(1, 1))
+	# Research rules: a spell whose first cast in this battle is free.
+	if cell.get("free", false) and _pass == 1:
+		_canvas.draw_rect(Rect2(rect.position, Vector2(minf(rect.size.x, 17), 11)), Color(0.02, 0.07, 0.02, 0.92))
+		_canvas.draw_rect(rect.grow(-0.5), ELFirstResearch.FREE_INK, false, 1.0)
+		_text(ELFirstResearch.FREE_MARK, Vector2(rect.position.x + 2, rect.position.y + 6), 11, ELFirstResearch.FREE_INK, -1)
 	_spots.append({"rect": rect, "tooltip": cell.get("tooltip", "")})
 
 ## A number in the rail's digit glyphs (ELListLook.GlyphNumber's sheet), its

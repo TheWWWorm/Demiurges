@@ -39,6 +39,7 @@ static func resolve(director: ELAdventureDirector, first: Dictionary, second: Di
 	if state.players.has(int(victor.owner)) and int(victor.owner) >= 1:
 		state.add_experience(victor.uid, ELHeroProgression.battle_reward(state.map.profile, int(loser.get("level", 1))))
 		if loser.type == "monster": ELAdventureEncounter.loot(state, victor, loser)
+		ELFirstResearch.award_win(state, victor, loser)
 	take_artifacts(victor, loser)
 	state._native([float(loser.uid)], "ExKillHero")
 	if not state.hook("Hook_OnHeroKill", [float(loser.uid)]): return director._fail(state.error)
@@ -396,6 +397,8 @@ static func plan_player(director: ELAdventureDirector, player: int, daily := tru
 	if daily:
 		if heroes.size() < 2: ELGlobalSpells.summon(state, player, 1, smart)
 		ELFirstAIEconomy.daily(director, player)
+		# Research rules: every computer lord researches, whatever its planner.
+		ELFirstResearch.ai_daily(state, player)
 		# Smarter planners can give new recruits orders on the day they arrive.
 		if smart: heroes = heroes_of(state, player)
 	# A champion held in a fort meets ethereal attacks. The strongest hero

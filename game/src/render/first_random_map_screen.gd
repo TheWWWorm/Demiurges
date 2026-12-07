@@ -23,6 +23,7 @@ var preview_map: ELAdventureMap
 var report: Dictionary = {}
 var ai: Dictionary = {}
 var weekly_events := false
+var research_rules := false
 var _fields := {}
 var _seed: LineEdit
 var _presets: OptionButton
@@ -39,9 +40,10 @@ var _syncing := false
 var _revision := 0
 var _layout_ticket := 0
 
-func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := false) -> void:
+func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := false, research_on := false) -> void:
 	profile = source
 	weekly_events = events
+	research_rules = research_on
 	title = _t("Random map")
 	ELNetworkLobby.style_dialog(self, profile, "StrategicScreen")
 	exclusive = true
@@ -156,6 +158,13 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := 
 	weekly.button_pressed = weekly_events
 	weekly.toggled.connect(func(on: bool): weekly_events = on)
 	rules.add_child(weekly)
+	var research := CheckBox.new()
+	research.name = "ResearchRules"
+	research.text = _t("Research rules")
+	research.tooltip_text = _t(ELFirstResearch.HELP)
+	research.button_pressed = research_rules
+	research.toggled.connect(func(on: bool): research_rules = on)
+	rules.add_child(research)
 	var ai_note := _label("Smarter or Living world is recommended, especially without neutral guards.")
 	ai_note.add_theme_font_size_override("font_size", 13)
 	rules.add_child(ai_note)

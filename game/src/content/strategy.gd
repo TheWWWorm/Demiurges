@@ -318,6 +318,7 @@ static func advance(director: ELAdventureDirector) -> void:
 				for player: int in state.players: mana_budget(state, player, true)
 				if ELGlobalSpells.applies(state):
 					for player: int in state.players: ELGlobalSpells.settle(state, player)
+				ELFirstResearch.new_day(state)
 				director.strategy = {}
 				# Accepted peace offers and broken alliances come into force.
 				ELDiplomacy.new_day(state)

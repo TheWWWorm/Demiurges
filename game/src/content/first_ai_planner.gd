@@ -1437,12 +1437,15 @@ static func estimate(state: ELAdventureSession, first: Dictionary, second: Dicti
 static func strength(state: ELAdventureSession, unit: Dictionary) -> float:
 	var cards: Array = unit.get("cards", [])
 	var uses: Array = unit.get("rune_uses", [])
-	var key := "%d|%d|%d|%d|%d|%d|%d|%s" % [int(unit.get("uid", -1)), state.combat_level(unit), state.combat_health(unit), hash(cards), hash(uses), hash(unit.get("skills", {})), unit.get("artifacts", []).size(), str(unit.get("specialization", "NONE"))]
+	# Research rules: a hero's researched spell out of runes is still cast
+	# once a battle.
+	var floor: Array[bool] = ELFirstResearch.free_slots(state, unit, cards)
+	var key := "%d|%d|%d|%d|%d|%d|%d|%s|%s" % [int(unit.get("uid", -1)), state.combat_level(unit), state.combat_health(unit), hash(cards), hash(uses), hash(unit.get("skills", {})), unit.get("artifacts", []).size(), str(unit.get("specialization", "NONE")), hash(floor)]
 	if _strengths.has(key): return _strengths[key]
 	var profile := state.map.profile
 	var book := 0.0
 	for slot in cards.size():
-		var live := slot >= uses.size() or int(uses[slot]) != 0
+		var live: bool = floor[slot] or slot >= uses.size() or int(uses[slot]) != 0
 		if live: book += maxf(0.0, ELFirstAIEconomy.spell_value(profile, str(cards[slot])))
 	var skills := 0
 	for code: Variant in unit.get("skills", {}): skills += int(unit.skills[code]) + 1

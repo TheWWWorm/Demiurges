@@ -179,6 +179,8 @@ func commit(order: Array = []) -> bool:
 	for entry: Dictionary in to_reserve:
 		if ELSpellInventory.add(state.map.profile, hero, entry.card): hero.rune_stock[entry.card][-1] = int(entry.uses)
 	finished = true
+	# Research rules: what a hero buys, its lord knows.
+	ELFirstResearch.learn(state, int(hero.owner), pending.filter(func(card: String) -> bool: return not card.is_empty()))
 	state.event.emit({"kind": "resources_changed", "player": hero.owner})
 	state.event.emit({"kind": "inventory_changed", "id": hero_id})
 	return true
