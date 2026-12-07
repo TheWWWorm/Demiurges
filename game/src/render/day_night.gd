@@ -197,17 +197,21 @@ func _update_light() -> void:
 	_last_strength = strength
 	_last_gain = gain
 
-## A scene may give the moon its own colour. It changes only at the
-## horizon handoff, where neither body lights the ground, and is never
-## rewritten per frame: spells that tint the scene light own the colour
-## while they play and restore what they found.
+## A scene may give the moon its own colour. It changes at the horizon
+## handoff, where neither body lights the ground. A spell that tints the
+## scene light ("colour_busy") owns the colour while it plays; the moon's
+## colour returns once it ends, and a handoff waits for it.
 func _update_colour(light: DirectionalLight3D, moon: bool, target: Dictionary) -> void:
 	if not target.has("moon_colour"):
 		if _colour_body == 1: light.light_color = _authored_colour
 		_colour_body = -1
 		return
+	var busy: Callable = target.get("colour_busy", Callable())
+	if busy.is_valid() and bool(busy.call()): return
 	var body := 1 if moon else 0
-	if body == _colour_body: return
+	if body == _colour_body:
+		if moon and light.light_color != _moon_colour: light.light_color = _moon_colour
+		return
 	# Keep a daytime change (e.g. a completed scene-light spell) as the sun's.
 	if _colour_body != 1: _authored_colour = light.light_color
 	_moon_colour = target.moon_colour

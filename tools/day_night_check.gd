@@ -228,11 +228,25 @@ func _moon_colour() -> void:
 	check(sun.light_color == ELDayNight.ARENA_MOON_COLOUR and is_equal_approx(sun.light_energy, 0.85 * ELDayNight.ARENA_MOON_ENERGY), "battle nights are lit by the cool moon")
 	var moon_luminance := ELDayNight.ARENA_MOON_COLOUR.srgb_to_linear().get_luminance() * ELDayNight.ARENA_MOON_ENERGY
 	check(moon_luminance > ELDayNight.MOON_ENERGY and moon_luminance > ELDayNight.ARENA_NIGHT_AMBIENT * 1.5, "battle moonlight is the key light, well above the night skylight")
+	var spell := {"active": false}
+	source.colour_busy = func() -> bool: return spell.active
 	var tint := Color(0.3, 0.1, 0.1)
+	spell.active = true
 	sun.light_color = tint
 	for i in 6: cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
 	check(sun.light_color == tint, "a scene-light spell keeps its tint while the moon is up")
-	sun.light_color = ELDayNight.ARENA_MOON_COLOUR
+	# The original completion squares the colour it saved; the moon returns.
+	var moon := ELDayNight.ARENA_MOON_COLOUR
+	spell.active = false
+	sun.light_color = Color(moon.r * moon.r, moon.g * moon.g, moon.b * moon.b)
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == moon, "a finished spell cannot leave the moon darker for the rest of the night")
+	spell.active = true
+	sun.light_color = tint
+	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == tint, "dawn waits for a playing scene-light spell")
+	spell.active = false
+	sun.light_color = moon
 	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
 	check(sun.light_color == authored, "dawn returns the exact authored sun colour")
 	var squared := Color(authored.r * authored.r, authored.g * authored.g, authored.b * authored.b)
