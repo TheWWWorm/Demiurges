@@ -113,8 +113,9 @@ var blink_lit := false
 ## picture, the day's points in its tooltip; a click asks for the Research
 ## screen. Set by set_research.
 var research_cell: ResearchCell
-## Its place in the 800x600 panel art, beside the Notebook button.
-const RESEARCH_RECT := Rect2(296, 546, 40, 50)
+## Its place in the 800x600 panel art, joined to the right of the Notebook
+## button's frame, level with the bag and Notebook buttons.
+const RESEARCH_RECT := Rect2(296, 541, 42, 53)
 var _blink_clock := 0.0
 
 ## Composes the panels; returns false when this edition has no matching art.
@@ -930,13 +931,18 @@ class EscButton extends BaseButton:
 			elif part.type == "Type7": x = size.x - (left + 140.0 - rect.position.x)
 			draw_texture_rect_region(part.texture, Rect2(Vector2(x, rect.position.y - design.position.y), Vector2(width, rect.size.y)), part.source, tint)
 
-## The research cell: no original art exists for research, so a flask in the
-## dark round frame of the resource pictures, and the points held below it in
-## the resources' ink and face.
+## The research cell: no original art exists for research, so it is drawn as
+## a plate joined to the panel's right edge, in the panel's dark fill and
+## bronze rim, holding a fourth resource: a flask in the dark round frame of
+## the resource pictures, and the points held in a digit box below it, in the
+## resources' face.
 class ResearchCell extends BaseButton:
 	var hud: ELSecondAdventureHud
 	var points := 0
 	var daily := 0
+	const FILL := Color("1a1714")
+	const RIM := Color("5b4a2e")
+	const BOX := Color("0b0c0b")
 
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
@@ -945,9 +951,13 @@ class ResearchCell extends BaseButton:
 		mouse_exited.connect(queue_redraw)
 
 	func _draw() -> void:
-		var centre := Vector2(size.x / 2.0, 16)
-		draw_circle(centre, 14.5, Color("3d3323"))
-		draw_circle(centre, 13.5, Color("0b0d0c"))
+		var plate := Rect2(Vector2.ZERO, size)
+		draw_rect(plate, FILL)
+		draw_rect(plate.grow(-0.5), RIM, false, 1.0)
+		draw_rect(plate.grow(-2.5), Color(0, 0, 0, 0.6), false, 1.0)
+		var centre := Vector2(size.x / 2.0, 17)
+		draw_circle(centre, 13.5, RIM)
+		draw_circle(centre, 12.5, Color("0b0d0c"))
 		var at := centre - Vector2(8, 9)
 		var glass := PackedVector2Array([Vector2(6, 1), Vector2(10, 1), Vector2(10, 7), Vector2(15, 16), Vector2(1, 16), Vector2(6, 7)])
 		var liquid := PackedVector2Array([Vector2(4.3, 10), Vector2(11.7, 10), Vector2(15, 16), Vector2(1, 16)])
@@ -957,14 +967,17 @@ class ResearchCell extends BaseButton:
 		glass.append(glass[0])
 		draw_polyline(glass, Color("d9f2e4"), 1.2, true)
 		draw_line(at + Vector2(4.5, 1), at + Vector2(11.5, 1), Color("d9f2e4"), 1.4, true)
+		var box := Rect2(4, 33, size.x - 8, 17)
+		draw_rect(box, BOX)
+		draw_rect(box.grow(-0.5), RIM, false, 1.0)
 		var font: Font = hud.face_bold if hud != null and hud.face_bold != null else ThemeDB.fallback_font
 		var text := str(points)
 		var font_size := 13
-		while font_size > 9 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > size.x: font_size -= 1
-		var baseline := Vector2(0, 45)
-		draw_string(font, baseline + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, Color(0, 0, 0, 0.85))
-		draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, ELFirstResearch.FREE_INK)
-		if is_hovered(): draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.1))
+		while font_size > 8 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > box.size.x - 2: font_size -= 1
+		var baseline := Vector2(box.position.x, box.position.y + 13)
+		draw_string(font, baseline + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, font_size, Color(0, 0, 0, 0.85))
+		draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, font_size, ELSecondAdventureHud.INK)
+		if is_hovered(): draw_rect(plate, Color(1, 1, 1, 0.08))
 
 	func _make_custom_tooltip(for_text: String) -> Object:
 		return ELHeroScreenView.wrapped_tooltip(for_text)

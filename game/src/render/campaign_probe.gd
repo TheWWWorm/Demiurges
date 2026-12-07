@@ -30,7 +30,8 @@ extends Node
 ##   research rules ticked (research-map.png), its first chapter started with
 ##   them (the solo map screen first: research-single.png), a few points and
 ##   a researched node with its spell first in the deck:
-##   the panel's research cell (research-hud.png), the Research screen
+##   the panel's research cell after the opening (research-hud.png, and its
+##   tooltip: research-hud-tip.png), the Research screen
 ##   (research-screen.png) and the hero's bag with the "+1" mark
 ##   (research-inventory.png).
 ## "--probe-size=WxH" sets a borderless window of that size first.
@@ -407,11 +408,13 @@ func _research(menu: ELFrontMenu) -> void:
 	var player := ELSecondResearch.local_player(state)
 	log_line("research: enabled %s branch %d nodes" % [str(ELFirstResearch.enabled(state)), ELFirstResearch.branch(state, player).size()])
 	var director: ELAdventureDirector = map_view.director
-	for step in 40:
+	# Past the opening: its dialogue, scenes and the tinted panels.
+	for step in 120:
 		await _stop_movies()
-		if director.dialogue.is_empty(): break
-		director.acknowledge("OK")
-		await wait(0.2)
+		_close_reports()
+		if not director.dialogue.is_empty(): director.acknowledge("OK")
+		elif step > 5 and director.can_move(): break
+		await wait(0.25)
 	ELFirstResearch.data(state, player).points = 400
 	var opened := ELFirstResearch.open(state, player)
 	if not opened.is_empty(): ELFirstResearch.research(state, player, opened[0])
@@ -420,12 +423,25 @@ func _research(menu: ELFrontMenu) -> void:
 	if not mastered.is_empty() and not hero.cards.is_empty(): hero.cards[0] = mastered[0]
 	map_view.call("_refresh_research_button")
 	await wait(0.5)
+	_close_reports()
 	await shot("research-hud")
+	var cell: Control = map_view.second_hud.research_cell
+	move_to(pointer_at(cell))
+	await wait(1.5)
+	await shot("research-hud-tip")
+	move_to(Vector2(4, 4))
 	map_view.open_research()
 	await wait(0.6)
+	_close_reports()
 	await shot("research-screen")
 	map_view.call("_close_research")
 	await wait(0.3)
 	map_view.call("_open_spellbook", state.main_hero)
 	await wait(0.8)
+	_close_reports()
 	await shot("research-inventory")
+
+## A report box about an earlier session (ELCrashReportBox) is closed so it
+## does not cover the screens.
+func _close_reports() -> void:
+	for box: Node in get_tree().root.find_children("*", "ELCrashReportBox", true, false): box.queue_free()

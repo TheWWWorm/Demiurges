@@ -37,15 +37,18 @@ const RARITY_ROWS := {"Common": 0, "Rare": 2, "Unique": 3}
 const RARITY_ORDER := ["Common", "Rare", "Unique"]
 ## A chapter started from the chapter list has no carried record: it gets the
 ## points a played-through campaign has earned by that chapter's start, by
-## chapter row. Measured with tools/second_research_pace.gd (middle
-## difficulty; three quarters of the creatures and heroes shown on each map
-## fought, every laboratory and menagerie visited, days from a walk through
-## all of them at eight steps a day, the chapter's win). Earned by the end of
+## chapter row. Estimated with tools/second_research_pace.gd from each map as
+## authored (middle difficulty; three quarters of the creatures and heroes
+## shown on the map fought, every laboratory and menagerie visited, the days
+## an estimate: a straight walk through all of them at eight tiles a day, not
+## a played count; the chapter's win). Earned by the end of
 ## chapters one to four: Green 395, 1610, 2665, 3310; Red 575, 1455, 2350,
 ## 3435; Black 1305, 2090, 3290, 4780; Blue 1305, 2390, 3365, 4855. The
 ## branches cost 3720 (Green), 3440 (Red), 3340 (Black) and 3285 (Blue), of
 ## which common nodes 130-325, rare ones 715-920 and unique ones 2300-2740:
-## a branch is finished in the fourth chapter, the last of a campaign. The
+## a branch is finished in the fourth chapter, the last of a campaign (Black
+## and Blue can buy their whole unique tier as the fourth chapter opens). In
+## the first two chapters the ladder, not the points, limits research. The
 ## allowance is the four campaigns' mean before each row.
 const ALLOWANCE := [0, 900, 1890, 2920]
 const PEOPLE := ["Green", "Red", "Black", "Blue"]
