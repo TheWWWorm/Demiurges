@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: WWWorm <noreply@localhost>
+Date: Mon, 7 Dec 2026 02:10:00 +0100
+Subject: [PATCH] Unlink a freed material from the update queue under its lock
+
+With a separate render thread, the main thread creates material RIDs and
+queues them for an update while the render thread frees others. A freed
+material that was still queued left the queue in the element's destructor
+without the queue's lock; racing a new material's insertion, it could stay
+linked at the head of the queue, and the next update spun on it forever
+(endless self_list.h add/remove errors, then a hang).
+---
+ servers/rendering/renderer_rd/storage_rd/material_storage.cpp | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/servers/rendering/renderer_rd/storage_rd/material_storage.cpp b/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
+--- a/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
++++ b/servers/rendering/renderer_rd/storage_rd/material_storage.cpp
+@@ -2475,6 +2475,16 @@
+ 	material_set_shader(p_rid, RID()); //clean up shader
+ 	material->dependency.deleted_notify(p_rid);
+ 
++	// A material still queued for an update must leave the queue under its
++	// lock. Rendering devices create materials on the calling thread, so with
++	// a separate render thread the main thread may be queueing a new one right
++	// now; the unlocked unlink in the element's destructor would race it and
++	// leave a freed element at the head of the queue.
++	{
++		MutexLock lock(material_update_list_mutex);
++		material->update_element.remove_from_list();
++	}
++
+ 	material_owner.free(p_rid);
+ }
+ 
+-- 
+2.43.0
+
