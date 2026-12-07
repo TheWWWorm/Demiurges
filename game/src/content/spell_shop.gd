@@ -36,6 +36,8 @@ func open(session: ELAdventureSession, actor: int, building: int) -> bool:
 	for card: String in hero.spell_stock:
 		_add("reserve", card, "hero", int(hero.spell_stock[card]))
 	for card: String in shop.shop_stock: _add("shop", card, "shop")
+	# Remake research rules: a laboratory's first visit pays.
+	ELSecondResearch.visit(state, hero, shop)
 	return true
 
 func _add(zone: String, card: String, origin: String, count := 1) -> void:

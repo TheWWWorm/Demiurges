@@ -7694,7 +7694,7 @@ func remake_session(_owner: ELFrontMenu, phase: String) -> void:
 			var adventure := _ai_game()
 			if adventure != null and ELAstronomicalEvents.enabled(adventure) != _astronomy_wanted:
 				campaign_view.configure_astronomy(_astronomy_wanted)
-			if adventure != null and ELFirstResearch.allowed(adventure) and ELFirstResearch.enabled(adventure) != _research_wanted:
+			if adventure != null and ELFirstResearch.switchable(adventure) and ELFirstResearch.enabled(adventure) != _research_wanted:
 				campaign_view.configure_research(_research_wanted)
 			ELCrashReport.trace("settings: " + _options_summary())
 			ELGraphicsSDK.write_owner_file(settings.values)
@@ -8339,12 +8339,14 @@ func _gameplay_page(page: VBoxContainer) -> void:
 	var research_toggle := CheckButton.new()
 	research_toggle.name = "ResearchRules"
 	research_toggle.button_pressed = _research_wanted if not _settings_before.is_empty() else (ELFirstResearch.enabled(ai_game) if ai_game != null else bool(settings.values.get("research_rules", false)))
-	# A campaign mission and the tutorial have no research.
-	research_toggle.disabled = strategic_session != null or (ai_game != null and not ELFirstResearch.allowed(ai_game))
+	# A first-game campaign mission and the tutorial have no research; a
+	# second-game campaign keeps the choice it started with.
+	research_toggle.disabled = strategic_session != null or (ai_game != null and not ELFirstResearch.switchable(ai_game))
 	research_toggle.toggled.connect(func(enabled: bool):
 		_research_wanted = enabled
 		settings.values.research_rules = enabled)
-	_settings_row(first, "Research rules", ELFirstResearch.HELP, research_toggle)
+	# Both games: the map box.
+	_settings_row(map_box, "Research rules", ELFirstResearch.HELP, research_toggle)
 	var free_toggle := CheckButton.new()
 	free_toggle.name = "FreeMovement"
 	free_toggle.button_pressed = bool(settings.values.get("free_movement", true))
@@ -9257,6 +9259,8 @@ func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, res
 		var progress := ELSecondCampaign.for_chapter(profiles[edition], str(scenario.campaign), scenario, difficulty)
 		if not progress.is_empty():
 			if ELAIChoice.valid(scenario.get("ai")): progress.ai = ELAIChoice.normalized(scenario.ai)
+			# The remake research rules by the Options switch (ELSecondResearch.ALLOWANCE).
+			progress.research_rules = bool(scenario.get("research_rules", settings.values.get("research_rules", false)))
 			scenario = scenario.duplicate()
 			scenario[ELSecondCampaign.KEY] = progress
 	var previous := campaign_view

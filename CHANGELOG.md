@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+### Research rules
+
+- Etherlords II: the optional Research rules now work in the Green, Red, Blue and Black campaigns and on solo maps (off by default; a tickbox on the campaign map before a campaign's first chapter, and on the solo map screen; the choice holds for the whole campaign). Your hero earns research points every day, for won battles, for the first visit to each laboratory and for every chapter won, and spends them in the Research screen, opened from a new cell beside the Notebook button. A researched node puts a copy of each of its spells in the hero's bag, and the first copy of a researched spell in the deck has one more use in every battle (marked "+1" in the bag screen). Rare spells open from a campaign's third chapter and unique ones from its fourth. Research carries from chapter to chapter, a chapter played again starts from what it started with, and each campaign starts at zero; a chapter started from the chapter list gets the points a campaign has usually earned by then. The White campaign has no research, and computer players never research. The research tree is an unused leftover in both games' data, so these are remake rules.
+- The Research rules switch in Options moved to the Map box, as it now covers both games.
+
 ## 0.39.0
 
 ### Research rules

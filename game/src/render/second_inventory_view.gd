@@ -412,9 +412,13 @@ func draw_surface(target: Control) -> void:
 		if model.picked_zone == "bag" and model.picked == index: continue
 		var rect := cell_rect("bag", index)
 		if rect.size != Vector2.ZERO: _draw_card(target, model.bag[index], rect, hero)
+	# Remake research rules: the first copy of a researched spell in the deck
+	# has one more use in every battle, marked "+1".
+	var extra := ELFirstResearch.free_slots(state, hero, model.deck)
 	for slot in ELSecondInventory.DECK_SLOTS:
 		if model.deck[slot].is_empty() or model.picked_zone == "deck" and model.picked == slot: continue
 		_draw_card(target, model.deck[slot], cell_rect("deck", slot), hero)
+		if slot < extra.size() and extra[slot]: _draw_extra_use(target, cell_rect("deck", slot))
 	var items: Array = hero.get("artifacts", [])
 	for index in mini(items.size(), 2 * ARTIFACT_COLUMNS):
 		var icon := profile.card_icon(ELSecondArtifacts.spell(profile, items[index]))
@@ -430,6 +434,14 @@ func _draw_card(target: Control, card: String, rect: Rect2, hero: Dictionary) ->
 	var icon := profile.card_icon(card)
 	if icon != null: target.draw_texture_rect(icon, rect, false)
 	if ELSecondInventory.banned(hero, card, profile): target.draw_rect(rect, BANNED_TINT)
+
+## "+1" in the research ink at the cell's top left, on a dark plate.
+func _draw_extra_use(target: Control, rect: Rect2) -> void:
+	var font := ThemeDB.fallback_font
+	var width := font.get_string_size(ELFirstResearch.FREE_MARK, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	target.draw_rect(Rect2(rect.position, Vector2(width + 5, 15)), Color(0, 0, 0, 0.75))
+	target.draw_rect(rect.grow(-0.5), ELFirstResearch.FREE_INK, false, 1.0)
+	target.draw_string(font, rect.position + Vector2(2.5, 12), ELFirstResearch.FREE_MARK, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ELFirstResearch.FREE_INK)
 
 func _draw_portrait(target: Control, hero: Dictionary) -> void:
 	var face := int(hud._art.portrait_row(hero).get("Face", -1))
@@ -477,7 +489,12 @@ func tooltip_at(at: Vector2) -> String:
 			var card := ""
 			if target[0] == "bag" and target[1] >= 0: card = model.bag[target[1]]
 			elif target[0] == "deck" and target[1] >= 0: card = model.deck[target[1]]
-			if not card.is_empty(): return card_tooltip(card)
+			if not card.is_empty():
+				var tip := card_tooltip(card)
+				if target[0] == "deck":
+					var extra := ELFirstResearch.free_slots(state, hero, model.deck)
+					if target[1] < extra.size() and extra[target[1]]: tip += "\n\n" + ELRemakeText.t(ELSecondResearch.FREE_TIP, profile)
+				return tip
 		"artifact":
 			var items: Array = hero.get("artifacts", [])
 			if target[1] < items.size(): return ELSecondArtifacts.tooltip(profile, items[target[1]])

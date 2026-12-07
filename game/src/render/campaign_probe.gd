@@ -26,6 +26,13 @@ extends Node
 ## - "ai": the screens with a difficulty choice and the computer players'
 ##   strength beside it (ELAIChoice), movies stopped: ai-mission.png (first
 ##   game) or ai-map.png (second game), then ai-single.png.
+## - "research" (second game): the campaign map of the first campaign with the
+##   research rules ticked (research-map.png), its first chapter started with
+##   them (the solo map screen first: research-single.png), a few points and
+##   a researched node with its spell first in the deck:
+##   the panel's research cell (research-hud.png), the Research screen
+##   (research-screen.png) and the hero's bag with the "+1" mark
+##   (research-inventory.png).
 ## "--probe-size=WxH" sets a borderless window of that size first.
 
 var view: Node
@@ -107,6 +114,7 @@ func _run() -> void:
 		"winlose": await _win_lose(menu)
 		"duel": await _duel(menu)
 		"ai": await _ai_choices(menu)
+		"research": await _research(menu)
 		_: log_line("unknown mode " + mode)
 	ELBriefingVoice.log_events = false
 	log_line("done")
@@ -367,3 +375,57 @@ func _duel(menu: ELFrontMenu) -> void:
 		duel.select_tab(tab)
 		await wait(0.4)
 		await shot("duel-editor-%d" % tab)
+
+func _research(menu: ELFrontMenu) -> void:
+	if menu.edition != "el2":
+		log_line("research: second game only")
+		return
+	menu.show_screen("select_mission")
+	await wait(1.0)
+	await _stop_movies()
+	await shot("research-single")
+	await _open_campaigns(menu)
+	menu.select_campaign(menu.cards[0].campaign if not menu.cards.is_empty() else "", true)
+	await wait(0.3)
+	menu._confirm_campaign()
+	await wait(1.5)
+	await _stop_movies()
+	var box: Variant = menu.labels.get("research_rules")
+	if not box is CheckBox:
+		log_line("research: no tickbox on the campaign map")
+		return
+	box.button_pressed = true
+	await wait(0.3)
+	await shot("research-map")
+	menu.start_campaign()
+	for frame in 900:
+		await get_tree().process_frame
+		if view.get_node_or_null("ChapterLoading") == null and view.get("campaign_view") != null: break
+	await wait(3.0)
+	var map_view: ELAdventureView = view.get("campaign_view")
+	var state := map_view.state
+	var player := ELSecondResearch.local_player(state)
+	log_line("research: enabled %s branch %d nodes" % [str(ELFirstResearch.enabled(state)), ELFirstResearch.branch(state, player).size()])
+	var director: ELAdventureDirector = map_view.director
+	for step in 40:
+		await _stop_movies()
+		if director.dialogue.is_empty(): break
+		director.acknowledge("OK")
+		await wait(0.2)
+	ELFirstResearch.data(state, player).points = 400
+	var opened := ELFirstResearch.open(state, player)
+	if not opened.is_empty(): ELFirstResearch.research(state, player, opened[0])
+	var hero := state.object(state.main_hero)
+	var mastered := ELFirstResearch.unlocked(state, player)
+	if not mastered.is_empty() and not hero.cards.is_empty(): hero.cards[0] = mastered[0]
+	map_view.call("_refresh_research_button")
+	await wait(0.5)
+	await shot("research-hud")
+	map_view.open_research()
+	await wait(0.6)
+	await shot("research-screen")
+	map_view.call("_close_research")
+	await wait(0.3)
+	map_view.call("_open_spellbook", state.main_hero)
+	await wait(0.8)
+	await shot("research-inventory")

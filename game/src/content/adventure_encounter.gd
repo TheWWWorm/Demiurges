@@ -183,6 +183,11 @@ func _prepare_duel(state: ELAdventureSession, defender: int, seed_value := -1, f
 				carried.append(entry)
 			if _second_garrison_rod(state, actor): carried.append({"name": "RodOfDefence"})
 			if not carried.is_empty(): options.players[-1].artifacts = carried
+			# Remake research rules: the deck slots with one more use
+			# (ELSpellCharges.initial).
+			if ELFirstResearch.enabled(state):
+				var extra := ELFirstResearch.free_slots(state, actor, actor.cards)
+				if extra.has(true): options.players[-1].research_charges = Array(extra)
 	if profile.id == "el1":
 		# Player battle spells (Lightning Wrath, Channel Warp, Gifts of the
 		# Forest, Hypnotism) act in every battle of the caster's heroes, against
