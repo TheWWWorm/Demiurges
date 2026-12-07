@@ -47,6 +47,7 @@ func _run() -> void:
 	cycle.free()
 	_lighting()
 	_arena_calibration()
+	_moon_colour()
 	_idle_lighting()
 	if "--render" in OS.get_cmdline_user_args():
 		await _render()
@@ -203,6 +204,73 @@ func _lighting() -> void:
 	world.sync_sun_direction(1.0)
 	check(is_zero_approx(float(world.terrain.material.get_shader_parameter("shadow_strength"))), "the cycle never re-enables shadows disabled in graphics settings")
 	world.free()
+
+## Battles are lit by a cool moon. Its colour changes only at the horizon
+## handoff and never overrides a scene-light spell that owns the colour.
+func _moon_colour() -> void:
+	var authored := Color(0.9, 0.8, 0.7)
+	var sun := DirectionalLight3D.new()
+	root.add_child(sun)
+	sun.light_energy = 0.85
+	sun.light_color = authored
+	var environment := Environment.new()
+	environment.ambient_light_energy = 0.38
+	var map_sun := DirectionalLight3D.new()
+	root.add_child(map_sun)
+	var map_env := Environment.new()
+	var source := {"light": sun, "environment": environment, "night_ambient": ELDayNight.ARENA_NIGHT_AMBIENT,
+		"moon_energy": ELDayNight.ARENA_MOON_ENERGY, "moon_colour": ELDayNight.ARENA_MOON_COLOUR}
+	var cycle := ELDayNight.new()
+	cycle.scene_light = func() -> Dictionary: return source
+	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == authored, "a battle's daylight keeps its authored sun colour")
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == ELDayNight.ARENA_MOON_COLOUR and is_equal_approx(sun.light_energy, 0.85 * ELDayNight.ARENA_MOON_ENERGY), "battle nights are lit by the cool moon")
+	var moon_luminance := ELDayNight.ARENA_MOON_COLOUR.srgb_to_linear().get_luminance() * ELDayNight.ARENA_MOON_ENERGY
+	check(moon_luminance > ELDayNight.MOON_ENERGY and moon_luminance > ELDayNight.ARENA_NIGHT_AMBIENT * 1.5, "battle moonlight is the key light, well above the night skylight")
+	var spell := {"active": false}
+	source.colour_busy = func() -> bool: return spell.active
+	var tint := Color(0.3, 0.1, 0.1)
+	spell.active = true
+	sun.light_color = tint
+	for i in 6: cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == tint, "a scene-light spell keeps its tint while the moon is up")
+	# The original completion squares the colour it saved; the moon returns.
+	var moon := ELDayNight.ARENA_MOON_COLOUR
+	spell.active = false
+	sun.light_color = Color(moon.r * moon.r, moon.g * moon.g, moon.b * moon.b)
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == moon, "a finished spell cannot leave the moon darker for the rest of the night")
+	spell.active = true
+	sun.light_color = tint
+	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == tint, "dawn waits for a playing scene-light spell")
+	spell.active = false
+	sun.light_color = moon
+	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == authored, "dawn returns the exact authored sun colour")
+	var squared := Color(authored.r * authored.r, authored.g * authored.g, authored.b * authored.b)
+	sun.light_color = squared
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == squared, "a daytime colour change survives a night")
+	sun.light_color = authored
+	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	cycle.apply(false, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == authored and is_equal_approx(sun.light_energy, 0.85), "disabling the cycle at night restores the authored sun")
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.HIDDEN)
+	check(sun.light_color == authored, "hiding the battle at night restores its authored colour")
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	source.clear()
+	source.light = map_sun
+	source.environment = map_env
+	cycle.apply(true, 3, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)
+	check(sun.light_color == authored and map_sun.light_color == Color.WHITE, "leaving for the map restores the battle colour and keeps the map moon's own colour")
+	cycle.free()
+	sun.free()
+	map_sun.free()
 
 ## The clock must not keep invalidating a frozen light, while scene switches
 ## and other systems changing it still take effect immediately.

@@ -19,11 +19,15 @@ const PREVIEW_PHASES := [0.5, 0.5, 0.75, 0.0, 0.25]
 ## local sources keep their own energy and the moon keeps directional shade.
 const MOON_ENERGY := 0.08
 const NIGHT_AMBIENT := 0.06
-## Battles need enough reflected moonlight to read an ordinary, unlit hero.
+## Battles are lit at night by the moon itself: a cool directional light,
+## the key light of the scene with its own shadows, over a low skylight.
 ## Their close camera and shaded figures use a separate night calibration
 ## from the adventure map's painted terrain and small actor presentation.
-const ARENA_MOON_ENERGY := 0.08
-const ARENA_NIGHT_AMBIENT := 0.08
+const ARENA_MOON_ENERGY := 0.25
+const ARENA_NIGHT_AMBIENT := 0.06
+## Display-encoded moonlight colour for battles. A cool tint loses luminance
+## when linearised, so ARENA_MOON_ENERGY is set with this colour in mind.
+const ARENA_MOON_COLOUR := Color(0.66, 0.76, 1.0)
 ## A lower, offset lunar path gives the night its own shadows. Reusing the
 ## noon bearing with nearly equal sun/ambient reductions made the painted
 ## scenery look like the daytime image behind a dimming filter.
@@ -62,6 +66,10 @@ var _environment: Environment
 var _authored_basis := Basis.IDENTITY
 var _authored_energy := 1.0
 var _authored_ambient := 1.0
+var _authored_colour := Color.WHITE
+## Which body's colour the light shows: -1 untouched, 0 sun, 1 moon.
+var _colour_body := -1
+var _moon_colour := Color.WHITE
 var _last_energy := -1.0
 var _last_ambient := -1.0
 var _last_strength := -1.0
@@ -153,6 +161,8 @@ func _update_light() -> void:
 		_last_gain = -1.0
 		_sync_light = target.get("sync", Callable())
 		_sync_time_of_day = target.get("time_of_day", Callable())
+		_authored_colour = light.light_color
+		_colour_body = -1
 		_environment = environment
 		if _environment != null: _authored_ambient = _environment.ambient_light_energy
 	# Options may change a map's base energy (e.g. toggling shadows). Keep
@@ -160,6 +170,7 @@ func _update_light() -> void:
 	if _last_energy >= 0.0 and not is_equal_approx(light.light_energy, _last_energy):
 		_authored_energy = light.light_energy
 	var sky := celestial_light(phase, _authored_basis.z, float(target.get("moon_energy", MOON_ENERGY)))
+	_update_colour(light, bool(sky.moon), target)
 	var toward: Vector3 = sky.direction
 	var basis := Basis.looking_at(-toward, Vector3.FORWARD if absf(toward.y) > 0.99 else Vector3.UP)
 	var moved := light.basis != basis
@@ -186,9 +197,31 @@ func _update_light() -> void:
 	_last_strength = strength
 	_last_gain = gain
 
+## A scene may give the moon its own colour. It changes at the horizon
+## handoff, where neither body lights the ground. A spell that tints the
+## scene light ("colour_busy") owns the colour while it plays; the moon's
+## colour returns once it ends, and a handoff waits for it.
+func _update_colour(light: DirectionalLight3D, moon: bool, target: Dictionary) -> void:
+	if not target.has("moon_colour"):
+		if _colour_body == 1: light.light_color = _authored_colour
+		_colour_body = -1
+		return
+	var busy: Callable = target.get("colour_busy", Callable())
+	if busy.is_valid() and bool(busy.call()): return
+	var body := 1 if moon else 0
+	if body == _colour_body:
+		if moon and light.light_color != _moon_colour: light.light_color = _moon_colour
+		return
+	# Keep a daytime change (e.g. a completed scene-light spell) as the sun's.
+	if _colour_body != 1: _authored_colour = light.light_color
+	_moon_colour = target.moon_colour
+	light.light_color = _moon_colour if moon else _authored_colour
+	_colour_body = body
+
 func _restore_light() -> void:
 	if is_instance_valid(_sun):
 		if _sun.basis != _authored_basis: _sun.basis = _authored_basis
+		if _colour_body == 1: _sun.light_color = _authored_colour
 		# Preserve another system's explicit energy change if no frame of the
 		# cycle has consumed it yet. Spell colours are never owned here.
 		if _last_energy < 0.0 or is_equal_approx(_sun.light_energy, _last_energy):
@@ -202,6 +235,7 @@ func _restore_light() -> void:
 	if _sync_light.is_valid(): _sync_light.call(1.0)
 	if _sync_time_of_day.is_valid(): _sync_time_of_day.call(1.0)
 	_sun = null
+	_colour_body = -1
 	_environment = null
 	_sync_light = Callable()
 	_sync_time_of_day = Callable()

@@ -65,12 +65,12 @@ func _catalog(profiles: Dictionary) -> void:
 	_write("manifest.json", {"totals": totals, "total": catalog.size(), "arenas": catalog, "skipped": skipped,
 		"lighting_settings": {"night_ambient_fraction": ELDayNight.ARENA_NIGHT_AMBIENT,
 			"moon_directional_energy_fraction": ELDayNight.ARENA_MOON_ENERGY,
+			"moon_colour": [ELDayNight.ARENA_MOON_COLOUR.r, ELDayNight.ARENA_MOON_COLOUR.g, ELDayNight.ARENA_MOON_COLOUR.b],
 			"moon_azimuth_offset_degrees": rad_to_deg(ELDayNight.MOON_AZIMUTH),
 			"moon_elevation_scale": ELDayNight.MOON_ELEVATION_SCALE,
 			"day_preview_phase": ELDayNight.PREVIEW_PHASES[1], "night_preview_phase": ELDayNight.PREVIEW_PHASES[3],
 			"sky_gain_curve": "scene_gain * pow(clamp(max(scene_gain), 0, 1), %s)" % ELArena.SKY_EXPOSURE_POWER},
 		"capture_configuration": {"renderer": "Forward+ Vulkan", "battle_modes": battle_modes,
-			"night_fire_count": ELArenaNightLights.COUNT,
 			"sky_style_override": sky_style,
 			"time_stages": time_stages,
 			"sky_bearings_degrees": [] if battle_only else [0, 90, 180, 270], "sharpening": 1, "gamma": 0.0,
@@ -80,8 +80,6 @@ func _catalog(profiles: Dictionary) -> void:
 		"sky_shader_sha256": FileAccess.get_sha256("res://src/render/arena_backdrop.gdshader"),
 		"sky_palette_shader_sha256": FileAccess.get_sha256("res://src/render/arena_sky_palette.gdshaderinc"),
 		"sky_mask_manifest_sha256": FileAccess.get_sha256("res://assets/sky_masks/mask_manifest.json"),
-		"fire_source_sha256": FileAccess.get_sha256("res://src/render/arena_night_lights.gd"),
-		"fire_shader_sha256": FileAccess.get_sha256("res://src/render/arena_night_fire.gdshader"),
 		"day_night_source_sha256": FileAccess.get_sha256("res://src/render/day_night.gd"),
 		"audit_source_sha256": FileAccess.get_sha256("res://../tools/all_arena_night_audit.gd")})
 	print("MANIFEST: ", JSON.stringify(totals), " total=", catalog.size())
@@ -242,12 +240,6 @@ func _set_time(sample_time: Dictionary) -> void:
 	cycle.phase = sample_time.phase
 	cycle.apply(true, 0, 0.0, view._day_night_context())
 	view.arena._process(0.0)
-	# These are settled stills. Step the real fade deterministically; the
-	# separate rendered fire probe checks its actual elapsed-time appearance.
-	var fires: ELArenaNightLights = view.arena.night_lights
-	for i in ceili(ELArenaNightLights.FADE_SECONDS / ELArenaNightLights.UPDATE_STEP) + 2:
-		if is_equal_approx(fires.strength, fires.target_strength): break
-		fires._process(ELArenaNightLights.UPDATE_STEP)
 
 ## Native weapon effects remain enabled. The fixture must supply real
 ## nonemitting appearances, rather than silently switching their lights off.
@@ -282,19 +274,18 @@ func _hero_state() -> Dictionary:
 	return {"no_hero_light": no_light, "figures": rows,
 		"viewport_size": [viewport_size.x, viewport_size.y]}
 
-func _night_lights_state() -> Dictionary:
-	var helper: ELArenaNightLights = view.arena.night_lights
-	var sources := []
-	for lamp: OmniLight3D in helper.lamps:
-		var pixel: Vector2 = view.camera.unproject_position(lamp.global_position)
-		sources.append({"visible": lamp.is_visible_in_tree(), "energy": lamp.light_energy,
-			"position": [lamp.global_position.x, lamp.global_position.y, lamp.global_position.z],
-			"screen": [pixel.x, pixel.y], "behind_camera": view.camera.is_position_behind(lamp.global_position),
-			"range": lamp.omni_range, "raster_mask": lamp.light_cull_mask, "shadows": lamp.shadow_enabled})
-	return {"strength": helper.strength, "target_strength": helper.target_strength,
-		"expected_strength": ELArenaNightLights.strength_at((view.get_node("DayNight") as ELDayNight).phase) if helper.outdoors and view.arena.environment_settings.has_meta(ELDayNight.LIGHT_PHASE) else 0.0,
-		"native_flame": helper.native_flame, "sources": sources,
-		"active": sources.filter(func(source: Dictionary) -> bool: return source.visible and source.energy > 0.0).size()}
+## The arena's one directional light: the sun by day, the moon by night.
+func _moon_state() -> Dictionary:
+	var light: DirectionalLight3D = view.arena.light
+	var toward := light.global_basis.z.normalized()
+	var omnis := []
+	_omni_lights(view.arena, omnis)
+	return {"colour": [light.light_color.r, light.light_color.g, light.light_color.b], "energy": light.light_energy,
+		"toward": [toward.x, toward.y, toward.z], "shadows": light.shadow_enabled, "arena_omni_lights": omnis.size()}
+
+func _omni_lights(node: Node, result: Array) -> void:
+	if node is OmniLight3D and node.is_visible_in_tree() and (node as OmniLight3D).light_energy > 0.0: result.append(node)
+	for child: Node in node.get_children(): _omni_lights(child, result)
 
 func _materials() -> Array:
 	var rows := []
@@ -401,11 +392,9 @@ func _capture(record: Dictionary, mode: String, bearing: String, preview: int, t
 	shown.camera_fov = view.camera.fov
 	shown.image_size = [image.get_width(), image.get_height()]
 	shown.heroes = _hero_state()
-	shown.fire_lights = _night_lights_state()
-	var expected_fires := ELArenaNightLights.COUNT if shown.fire_lights.expected_strength > 0.0001 else 0
-	if shown.fire_lights.active != expected_fires: failures.append(record.id + ": fire sources do not match the time of day")
-	if (not record.outdoor or phase in ["day", "golden"]) and shown.fire_lights.active != 0: failures.append(record.id + ": fire lights enabled before mid evening")
-	if not is_equal_approx(shown.fire_lights.strength, shown.fire_lights.target_strength): failures.append(record.id + ": fire still did not finish fading")
+	shown.moon = _moon_state()
+	if shown.moon.arena_omni_lights != 0: failures.append(record.id + ": the arena added its own local lamps")
+	if record.outdoor and preview == 3 and not Color(shown.moon.colour[0], shown.moon.colour[1], shown.moon.colour[2]).is_equal_approx(ELDayNight.ARENA_MOON_COLOUR): failures.append(record.id + ": night light is not moonlight")
 	if not hero_fixture.is_empty() and not shown.heroes.no_hero_light: failures.append(record.id + ": hero light appeared during capture")
 	record.captures.append(shown)
 	if not shown.sky_consistent or not shown.water_mist_consistent: failures.append(record.id + ": a sky, reflection, water or mist gain is inconsistent")

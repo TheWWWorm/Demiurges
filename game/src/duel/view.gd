@@ -8534,7 +8534,9 @@ func _day_night_light() -> Dictionary:
 		return {"light": campaign_view.world.sun, "environment": campaign_view.world.environment,
 			"sync": campaign_view.world.sync_sun_direction, "time_of_day": campaign_view.world.sync_time_of_day}
 	if is_instance_valid(arena): return {"light": arena.light, "environment": arena.environment_settings,
-		"night_ambient": ELDayNight.ARENA_NIGHT_AMBIENT, "moon_energy": ELDayNight.ARENA_MOON_ENERGY}
+		"night_ambient": ELDayNight.ARENA_NIGHT_AMBIENT, "moon_energy": ELDayNight.ARENA_MOON_ENERGY,
+		"moon_colour": ELDayNight.ARENA_MOON_COLOUR,
+		"colour_busy": func() -> bool: return is_instance_valid(effects) and bool(effects.scene_light.active)}
 	return {}
 
 ## DLSS Ray Reconstruction for the path tracer, under its other options. Only

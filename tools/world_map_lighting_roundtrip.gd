@@ -12,7 +12,7 @@ const SOURCE_PATHS := ["res://src/duel/view.gd", "res://src/render/day_night.gd"
 	"res://src/render/adventure_view.gd", "res://src/render/adventure_effects.gd",
 	"res://src/render/adventure_object_lights.gd", "res://src/render/adventure_baked_light.gd",
 	"res://src/render/adventure_terrain.gdshader", "res://src/render/arena.gd",
-	"res://src/render/arena_night_lights.gd", "res://../tools/world_map_lighting_roundtrip.gd"]
+	"res://../tools/world_map_lighting_roundtrip.gd"]
 class ErrorLog extends Logger:
 	var lock := Mutex.new()
 	var errors: Array[String] = []

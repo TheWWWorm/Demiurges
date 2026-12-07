@@ -131,7 +131,6 @@ class CaptureSet:
         self.expected_modes = tuple(args.modes.split(","))
         self.expected_bearings = () if args.battle_only else BEARINGS
         configuration = self.manifest.get("capture_configuration", {})
-        self.expected_fire_count = int(configuration.get("night_fire_count", args.expected_fire_count))
         for case in self.data["arenas"]:
             identifier = case.get("id")
             if not identifier or (self.selected and identifier not in self.selected):
@@ -230,38 +229,15 @@ class CaptureSet:
                       if "ambient" in shot and "sun" in shot else None)
                 gains = shot.get("sky_material_gains")
                 check("control_sky_gains_authored", subject, all(near(channel, 1) for gain in gains for channel in gain) if gains else None)
-            fire = shot.get("fire_lights")
-            if not isinstance(fire, dict):
-                check("fire_sources_reported", subject, None)
+            moon = shot.get("moon")
+            if not isinstance(moon, dict):
+                check("moon_reported", subject, None)
                 continue
-            check("fire_sources_reported", subject, True)
-            sources = fire.get("sources")
-            expected = self.expected_fire_count if outdoor else 0
-            check("fire_source_pool_bounded", subject, len(sources) == expected if isinstance(sources, list) else None,
-                  {"expected": expected, "count": len(sources) if isinstance(sources, list) else None})
-            if outdoor:
-                check("native_fire_art_available", subject, fire.get("native_flame"))
-            if "target_strength" in fire and "expected_strength" in fire:
-                check("fire_target_matches_time_of_day", subject, near(fire["target_strength"], fire["expected_strength"]))
-                check("fire_still_is_settled", subject, near(fire["strength"], fire["target_strength"]))
-            if isinstance(sources, list):
-                source_fields = all("visible" in s and "energy" in s for s in sources)
-                actual = sum(bool(s["visible"]) and isinstance(s["energy"], (int, float)) and s["energy"] > 0 for s in sources) if source_fields else None
-                check("fire_active_count_matches_sources", subject, actual == fire["active"] if actual is not None and "active" in fire else None)
-                check("fire_energy_finite_nonnegative", subject,
-                      all(isinstance(s.get("energy"), (int, float)) and math.isfinite(s["energy"]) and s["energy"] >= 0 for s in sources))
-                strength = fire.get("strength")
-                if isinstance(strength, (int, float)):
-                    check("fire_strength_bounded", subject, math.isfinite(strength) and 0 <= strength <= 1)
-                    check("fire_strength_matches_activation", subject,
-                          actual == (expected if outdoor and strength > .0001 else 0) if actual is not None else None)
-            if phase in ("day", "golden") or not outdoor:
-                check("fire_off_before_evening_and_in_controls", subject, fire["active"] == 0 if "active" in fire else None)
-            elif "expected_strength" in fire:
-                active_expected = expected if fire["expected_strength"] > .0001 else 0
-                check("fire_activation_matches_evening_stage", subject, fire["active"] == active_expected if "active" in fire else None)
-            elif phase == "night":
-                check("fire_on_at_night", subject, fire["active"] == expected if "active" in fire else None)
+            check("moon_reported", subject, True)
+            check("no_arena_local_lamps", subject, moon.get("arena_omni_lights") == 0 if "arena_omni_lights" in moon else None)
+            energy = moon.get("energy")
+            check("moon_energy_finite_nonnegative", subject,
+                  isinstance(energy, (int, float)) and math.isfinite(energy) and energy >= 0 if energy is not None else None)
         for identifier, case in self.cases.items():
             groups = defaultdict(list)
             for key, shot in self.shots.items():
@@ -309,9 +285,8 @@ class CaptureSet:
             "capture_provenance": self.manifest.get("capture_provenance", {}),
             "mask_provenance": {"recorded_resource_paths": mask_paths, "capture_time_sha256": captured_mask_hashes,
                 "hash_verification": "recorded" if captured_mask_hashes else "unreported: runtime loaded/coverage checks do not prove a capture-time asset hash"},
-            "fire_policy": {"expected_outdoor_pool": self.expected_fire_count,
-                "golden_hour": "off; fires reach full strength over 1.5 seconds from the start of evening",
-                "limits": "metadata verifies the bounded authored lamp pool and native sprite availability, not image-space brightness or absence of all possible PT duplicate emitters"},
+            "night_policy": {"light": "the arena's one directional light follows the moon at night in the moon colour; no added local lamps",
+                "limits": "metadata verifies the light state, not image-space brightness"},
             "unclassified_arena_materials": [{"arena": case["id"], **part} for case in self.cases.values() for part in case.get("materials", []) if part.get("route") in ("authored_fullbright", "standard", "other_shader")],
             "hero_templates": sorted({figure["hero"] for shot in self.shots.values() for figure in shot.get("heroes", {}).get("figures", []) if figure.get("hero")}),
             "path_warnings": self.path_warnings}
@@ -397,7 +372,7 @@ def comparison_summary(a, b):
         checks.add("capture_source_hash_matches_styles",key,hashes_a[key]==hashes_b[key] if key in hashes_a and key in hashes_b else None)
     return {"common_capture_keys":len(common),"only_first":[list(key) for key in sorted(a.shots.keys()-b.shots.keys())],
             "only_second":[list(key) for key in sorted(b.shots.keys()-a.shots.keys())],"checks":checks.summary(),
-            "comparison_note":"Matching is metadata-based. Clouds, tree wind, weather and fire animations may advance; exact pixel identity is not assumed."}
+            "comparison_note":"Matching is metadata-based. Clouds, tree wind and weather may advance; exact pixel identity is not assumed."}
 
 
 def save_comparisons(a,b,output,width=360):
@@ -454,7 +429,7 @@ def save_gallery(captures, output):
 <header><h1>Arena time-of-day review</h1><p>Actual game captures across the selected times of day. Heroes have no weapon lights. Click a frame to inspect its original size.</p>
 <label>Arena <select id="arena"><option value="all">All arenas</option></select></label>
 <label>View <select id="mode"></select></label>
-<p>Outdoor scenes use the cycle, with fires fading in from the start of evening. Dungeon, White Lord and Ether retain authored lighting. Image exposure and colours are unchanged.</p></header><main id="gallery"></main>
+<p>Outdoor scenes use the cycle, lit by the moon at night. Dungeon, White Lord and Ether retain authored lighting. Image exposure and colours are unchanged.</p></header><main id="gallery"></main>
 <script>const data=PAYLOAD;const arena=document.querySelector('#arena'),mode=document.querySelector('#mode'),gallery=document.querySelector('#gallery');
 for(const row of data.arenas){const option=document.createElement('option');option.value=row.id;option.textContent=row.id;arena.append(option)}
 for(const [value,label] of Object.entries(data.views)){const option=document.createElement('option');option.value=value;option.textContent=label;mode.append(option)}if(data.views.pt)mode.value='pt';
@@ -477,7 +452,6 @@ def main(argv=None):
     parser.add_argument("--phases",default=",".join(PHASES))
     parser.add_argument("--modes",default=",".join(MODES),help="Comma-separated battle modes: raster, pt, or both")
     parser.add_argument("--battle-only",action="store_true",help="Explicitly exclude sky-bearing slots from expected coverage")
-    parser.add_argument("--expected-fire-count",type=int,default=2)
     parser.add_argument("--thumb-width",type=int,default=320)
     parser.add_argument("--no-sheets",action="store_true")
     parser.add_argument("--allow-external-paths",action="store_true")
@@ -489,8 +463,8 @@ def main(argv=None):
     selected_modes=args.modes.split(",")
     if any(mode not in MODES for mode in selected_modes) or len(set(selected_modes))!=len(selected_modes):
         parser.error("modes must contain raster, pt, or both without duplicates")
-    if args.thumb_width<120 or args.expected_fire_count<0:
-        parser.error("thumb-width must be >=120 and fire count >=0")
+    if args.thumb_width<120:
+        parser.error("thumb-width must be >=120")
     output=(args.out or source/"phase-report").resolve()
     output.mkdir(parents=True,exist_ok=True)
     a=CaptureSet(source,args.label,args)

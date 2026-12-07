@@ -1788,8 +1788,6 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 		for omni: OmniLight3D in source.lights.values(): _authored_lamp(omni, authored, frustum)
 	if is_instance_valid(_root) and _root is ELAdventureScene:
 		for omni: OmniLight3D in _root.object_lights.lamps: _authored_lamp(omni, authored, frustum)
-	if is_instance_valid(_arena) and is_instance_valid(_arena.night_lights):
-		for omni: OmniLight3D in _arena.night_lights.lamps: _authored_lamp(omni, authored, frustum)
 	if _profile_snapshot:
 		snapshot_profile_us.lights_authored = Time.get_ticks_usec() - part_at
 		snapshot_profile_counts.lights_authored = authored.size()
