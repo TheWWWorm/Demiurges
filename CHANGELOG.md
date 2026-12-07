@@ -2,6 +2,37 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.39.0
+
+### Research rules
+
+- Etherlords I: optional Research rules for single missions and random maps (off by default; a switch in Options, Gameplay, and a tickbox on the single mission and random map screens; never in the campaign or the tutorial). Each lord earns research points from the castle, spell shops and won battles and spends them on a spell tree in the new Research screen, opened from an extra cell in the resource bar. Every spell the lord knows is in each hero's reserve without end and without runes, and a researched spell has one free cast in every battle. Computer lords research too.
+
+### Adventure map
+
+- Etherlords I: shops, portals, mines and forts show yellow dashes for their upgrade level, like card rarity, in the building list, the map tooltip picture and the Remote Use list ([#416](https://github.com/TheWWWorm/Demiurges/issues/416)).
+- Etherlords I: after you beat a hero, the victory box lists the artifacts taken from them, with their pictures ([#414](https://github.com/TheWWWorm/Demiurges/issues/414)).
+- Etherlords I: picking a hero or shop in Remote Use moves the camera to it, as in the original ([#415](https://github.com/TheWWWorm/Demiurges/issues/415)).
+- Etherlords I: holding the cursor over a global spell on a hero shows its picture, name and description, and the right button holds it ([#417](https://github.com/TheWWWorm/Demiurges/issues/417)).
+- Etherlords I: right-clicking a spellbook card on the hero screen shows the full spell text, with the line about the cantrip under it ([#418](https://github.com/TheWWWorm/Demiurges/issues/418)).
+- Etherlords I: right-clicking a skill in the laboratory, the component portal and the spellbook screen shows its icon, name, rank and description ([#421](https://github.com/TheWWWorm/Demiurges/issues/421)).
+
+### Computer player
+
+- Etherlords I: the Smarter computer player's heroes besiege castles from level 4. Below level 6 a siege counts half, so nearby sites, Teachers or enemy heroes still come first.
+
+### Fixes
+
+- Windows: the game no longer hangs in battle with an endless flood of errors. An engine fault let a freed material stay stuck in the render queue when the battle drew on its own thread; the Windows engine carries a fix ([#429](https://github.com/TheWWWorm/Demiurges/issues/429)).
+- Etherlords I fort battles: the fort's hero stands in the gates and the attacker in front ([#413](https://github.com/TheWWWorm/Demiurges/issues/413)).
+- Etherlords I hero screen: the bottom of the frame is closed, and the skill upgrade cells have the patterned background ([#419](https://github.com/TheWWWorm/Demiurges/issues/419), [#420](https://github.com/TheWWWorm/Demiurges/issues/420)).
+- Etherlords I: Distortion Wall's Paralysis shows its own icon and text in the hero's enchantments. Etherlords II: a Paralysis copied by the Colourless Trickster or Weaver can be cast, and so can a copied Tree Snake venom ([#422](https://github.com/TheWWWorm/Demiurges/issues/422)).
+- Etherlords I: Spiritual Web's heal plays on the hero ([#423](https://github.com/TheWWWorm/Demiurges/issues/423)).
+- Power of Sacrifice: in Etherlords I the heal plays on the hero and the spikes on the enemy hero ([#424](https://github.com/TheWWWorm/Demiurges/issues/424)).
+- Polymorph's heal plays on the hero, not the creature ([#425](https://github.com/TheWWWorm/Demiurges/issues/425)).
+- A creature's effects can be read while its death animation plays ([#427](https://github.com/TheWWWorm/Demiurges/issues/427)).
+- Card tooltips appear after a second of stillness, as in the originals; in Etherlords I they open below the pointer ([#428](https://github.com/TheWWWorm/Demiurges/issues/428)).
+
 ## 0.38.1
 
 ### Fixes
