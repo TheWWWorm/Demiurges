@@ -453,11 +453,45 @@ func _step_glow_lights(delta: float) -> void:
 		_glow_lights = ELGlowLights.new()
 		# The figures stand on the battle ground at height 0.
 		_glow_lights.floor_height = 0.0
+		_glow_lights.figure_shadows = true
 		add_child(_glow_lights)
-	# A battle night tones the figures' own lamps down (the cycle's gain is 1 by day).
-	var gain := float(sky.get_meta(ELDayNight.LIGHT_GAIN, 1.0)) if sky != null else 1.0
-	_glow_lights.figure_scale = ELGlowLights.night_figure_scale(gain, ELDayNight.ARENA_NIGHT_AMBIENT)
-	if on or _glow_lights.lit() > 0: _glow_lights.show_sources(glow_sources() if on else [], delta)
+	if not on and _glow_lights.lit() == 0: return
+	var sources := glow_sources() if on else []
+	if on: _mark_glowing_weapons(sources)
+	_glow_lights.show_sources(sources, delta)
+
+## Figures whose glowing weapon has been found (ELModel -> true).
+var _weapons_marked := {}
+
+## Moves the parts of a figure that carry its weapon light (the blade, the
+## staff, the orb's fist piece: the parts whose bounds hold that light) to
+## ELGlowLights.WEAPON_LAYER, which the figures' own lamps do not take
+## shadows from. The lamp stands on or inside that part, and as an occluder
+## it filled half the lamp's view: hard wedges ran out across the ground
+## from a blade's edge, and a Chaot's fist blacked the whole hero out. The
+## body, wings, shield and other figures still shadow it. The part stays
+## on every other light's layers, so the sun still casts its shadow.
+func _mark_glowing_weapons(sources: Array) -> void:
+	var weapons: Array[Vector3] = []
+	for source: Array in sources:
+		if source.size() > 4 and int(source[4]) == 1: weapons.append(source[0])
+	if weapons.is_empty(): return
+	for emitter: Dictionary in emitters:
+		if not emitter.active or not emitter.following or not is_instance_valid(emitter.follow): continue
+		var model: ELModel = emitter.follow
+		if _weapons_marked.has(model): continue
+		var found := false
+		for part: MeshInstance3D in model.parts.values():
+			if part.mesh == null: continue
+			var box := (part.global_transform * part.get_aabb()).grow(WEAPON_PART_MARGIN)
+			for at: Vector3 in weapons:
+				if box.has_point(at):
+					part.layers = (part.layers & ~1) | ELGlowLights.WEAPON_LAYER
+					found = true
+					break
+		if found: _weapons_marked[model] = true
+## How far outside a part's bounds its weapon light may stand.
+const WEAPON_PART_MARGIN := 0.05
 
 ## The arena's sun and ambient light that scene-light effects dim.
 func set_scene(light: DirectionalLight3D, environment: Environment) -> void:

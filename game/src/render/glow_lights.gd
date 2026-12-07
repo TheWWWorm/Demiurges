@@ -5,8 +5,9 @@ extends Node3D
 ## brightest glowing patches of the particle systems and effect models now
 ## showing each get a pooled lamp, so a fireball, an aura or a wall of fire
 ## lights the figures and scenery near it. The effects' own authored point
-## lights are untouched. One spell lamp may cast a shadow. Path tracing traces the same
-## glow itself, so these stay dark while it runs.
+## lights are untouched. One spell lamp may cast a shadow, and in a battle
+## every glowing weapon's lamp does. Path tracing traces the same glow
+## itself, so these stay dark while it runs.
 
 ## Most lamps lit at once (the Compatibility renderer lights a surface with
 ## at most eight lamps, authored ones included).
@@ -33,24 +34,26 @@ const REACH := 8.0
 ## A spell's own lamp reaches further: at REACH a lightning bolt lit the
 ## creature it struck and hardly the hero beside it.
 const SPELL_REACH := 14.0
-## The brightest lamp casts a shadow, so a figure standing in front of a wall
-## of fire throws one. The rest do not: a dozen shadow maps a frame would
-## cost more than the picture gains, and the light of a dense effect comes
+## The brightest spell lamp casts a shadow, so a figure standing in front of
+## a wall of fire throws one. The other spell and standing-fire lamps do not
+## (a glowing weapon's lamp casts its own, see FIGURE_SHADOW_BLUR): a dozen
+## shadow maps a frame would cost more than the picture gains, and the light of a dense effect comes
 ## from every side of it anyway. Measured on a 3090 Ti at 720p, through a
 ## fire wave in a dark arena, the one shadow costs about 0.05 ms a frame in
 ## Forward+; a device that cannot afford that has no spell light at all, as
 ## ELHardwareCheck turns the preference off below its full budget.
 const SHADOW_LAMPS := 1
 ## A figure's own glowing particles (a Kinet hero's blade, which glows the
-## whole battle) light only this share of what a spell would, and never cast
-## a shadow. At full strength and casting, the lamp stood inside the figure:
+## whole battle) light only this share of what a spell would. At full
+## strength and casting from one lamp at the chest, it stood inside the figure:
 ## it threw the wings' shadow across the hero's own body and the ground,
 ## jumping as the clip changed, and it lifted the snow of the Kinet arenas
 ## past the bloom threshold, so the hero stood in a white haze.
 ## Held to a quarter at half the reach, a Chaot hero's glowing axe lit
 ## nothing round it, and the hero stood black in a dark arena with a bright
 ## blue blade: the weapon's own light (kind 1) gives WEAPON_SHARE at
-## WEAPON_REACH, still without a shadow, and the spread glow keeps the rest.
+## WEAPON_REACH, with its own shadow (FIGURE_SHADOW_BLUR), and the spread
+## glow keeps the rest.
 const ATTACHED_SHARE := 0.25
 const ATTACHED_REACH := 0.5
 const WEAPON_SHARE := 1.0
@@ -58,20 +61,6 @@ const WEAPON_REACH := 1.0
 ## The highlight a weapon's lamp leaves on metal, and the energy it may reach
 ## (a spell's limit: at the standing fires' it still hardly showed on plate).
 const WEAPON_SPECULAR := 0.5
-
-## At night a battle's figures' own lamps give this share of their energy in
-## the raster picture. Without the ray-traced shadows and occlusion that keep
-## a weapon's light close in path tracing, a glowing blade at full strength
-## threw a bright pool round each hero under the moon, outshining it.
-const NIGHT_FIGURE_SHARE := 0.4
-## The factor on figures' lamps (1 by day, NIGHT_FIGURE_SHARE at night).
-var figure_scale := 1.0
-
-## The night factor for figures' lamps, from the cycle's ambient gain
-## (ELDayNight.LIGHT_GAIN: 1 in daylight, `night_ambient` at night).
-static func night_figure_scale(gain: float, night_ambient: float) -> float:
-	if gain >= 1.0: return 1.0
-	return lerpf(NIGHT_FIGURE_SHARE, 1.0, clampf(inverse_lerp(night_ambient, 1.0, gain), 0.0, 1.0))
 
 ## The share and reach factor of a figure's light of `kind` (1 its weapon,
 ## 2 the glow spread over it).
@@ -84,6 +73,37 @@ static func figure_reach(kind: int) -> float:
 ## soft light that keeps the wings lit from within, as the old lamp at the
 ## chest did, without its shadows or its hopping.
 const AURA_SHARE := 0.35
+
+## A glowing weapon's lamp casts a shadow, day and night alike, so the
+## hero's own body, wings and shield and the figures beside it keep its light
+## off the ground behind them, as the traced glow does; unshadowed, it lit a
+## bright pool all round each hero. The weapon itself does not shadow its
+## lamp (the parts that carry it are moved to WEAPON_LAYER, see
+## ELCombatEffects): the lamp stands on or in the blade, staff or fist, and
+## that part hid half its view, throwing hard wedges across the ground or
+## blacking a Chaot hero out. The aura lamp (kind 2) stays unshadowed: it
+## stands among the feathers of the wings it lights, and with a shadow the
+## wings darkened each other in patches.
+## Godot's own bias (0.1) and normal bias (1.0) show no acne on the figures
+## and keep the feet on their shadows; a blur of 3 softens the edges towards
+## the traced glow's, which comes from the whole blade, not one point. A
+## light size (soft shadows from an area light) softened little at 0.5 and
+## at 1.5 lifted the shadow and put a bright disc on every plate.
+## Measured on a 3090 Ti at 1280x800, Forward+, in a battle that plays
+## itself at night (two Kinet heroes, three lamps casting at most), the GPU
+## time went from 0.71 to 0.745 ms a frame.
+## Only the battle's lamps do this (figure_shadows); the map's do not.
+const FIGURE_SHADOW_BIAS := 0.1
+const FIGURE_SHADOW_NORMAL_BIAS := 1.0
+const FIGURE_SHADOW_BLUR := 3.0
+## The layer of the parts that carry a figure's weapon light, which its
+## lamps take no shadow from.
+const WEAPON_LAYER := 1 << 18
+const ALL_LAYERS := 0xFFFFFFFF
+## A spell lamp's shadow settings (Godot's own), restored when a figure's
+## lamp is recycled for a spell.
+const SPELL_SHADOW := [0.1, 1.0, 1.0]
+var figure_shadows := false
 
 ## Whether a lamp may cast one. The Compatibility renderer draws the glowing
 ## sprites beside a shadowing omni light as opaque white squares, and a
@@ -214,7 +234,7 @@ func show_sources(sources: Array, delta: float) -> void:
 		var energy := energy_limit(source) * (1.0 - exp(-peak * ENERGY_RISE))
 		var reach := (REACH if _steady(source) else SPELL_REACH) + clampf(float(source[1]), 0.1, 3.0) * 3.0
 		if attached:
-			energy *= figure_share(int(source[4])) * figure_scale
+			energy *= figure_share(int(source[4]))
 			reach *= figure_reach(int(source[4]))
 		# A weapon's light glints on the armour beside it. Armour is painted
 		# as metal, which takes little diffuse light: lit without a highlight,
@@ -239,6 +259,21 @@ func show_sources(sources: Array, delta: float) -> void:
 			lamp.light_color = lamp.light_color.lerp(wanted, blend)
 			lamp.light_energy = lerpf(lamp.light_energy, energy, blend)
 			lamp.omni_range = lerpf(lamp.omni_range, reach, blend)
+		var casting := weapon and figure_shadows and shadows_available()
+		if casting:
+			if lamp.shadow_caster_mask == ALL_LAYERS:
+				lamp.shadow_bias = FIGURE_SHADOW_BIAS
+				lamp.shadow_normal_bias = FIGURE_SHADOW_NORMAL_BIAS
+				lamp.shadow_blur = FIGURE_SHADOW_BLUR
+				lamp.shadow_caster_mask = ALL_LAYERS & ~WEAPON_LAYER
+			lamp.shadow_opacity = 1.0
+			lamp.shadow_enabled = true
+		elif lamp.shadow_caster_mask != ALL_LAYERS:
+			lamp.shadow_enabled = false
+			lamp.shadow_bias = SPELL_SHADOW[0]
+			lamp.shadow_normal_bias = SPELL_SHADOW[1]
+			lamp.shadow_blur = SPELL_SHADOW[2]
+			lamp.shadow_caster_mask = ALL_LAYERS
 		if spell: shadow_candidates.append(lamp)
 	for lamp: OmniLight3D in free:
 		if not lamp.visible: continue
@@ -246,6 +281,7 @@ func show_sources(sources: Array, delta: float) -> void:
 		lamp.light_energy = lerpf(lamp.light_energy, 0.0, slow if figure else blend)
 		if lamp.light_energy < 0.01:
 			lamp.visible = false
+			lamp.shadow_enabled = false
 			lamp.set_meta(&"figure", false)
 	_sync_shadows(shadow_candidates, delta)
 
@@ -268,7 +304,8 @@ static func _retire_before(a: OmniLight3D, b: OmniLight3D) -> bool:
 	if a_figure != b_figure: return not a_figure
 	return a.light_energy < b.light_energy
 
-## One lamp casts (SHADOW_LAMPS). A delta of 0 hands the shadow on at once.
+## One spell lamp casts (SHADOW_LAMPS); the weapons' lamps keep their own.
+## A delta of 0 hands the shadow on at once.
 func _sync_shadows(candidates: Array[OmniLight3D], delta := 0.0) -> void:
 	var best: OmniLight3D = null
 	if shadows_available() and SHADOW_LAMPS > 0:
@@ -301,7 +338,7 @@ func _sync_shadows(candidates: Array[OmniLight3D], delta := 0.0) -> void:
 			best.shadow_enabled = true
 			best.shadow_opacity = minf(best.shadow_opacity + step, 1.0)
 	for lamp: OmniLight3D in _pool:
-		if lamp != _shadow_lamp and lamp.shadow_enabled: lamp.shadow_enabled = false
+		if lamp != _shadow_lamp and lamp.shadow_enabled and lamp.shadow_caster_mask == ALL_LAYERS: lamp.shadow_enabled = false
 
 static func _rank(source: Array) -> int:
 	if _attached(source): return 1

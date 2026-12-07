@@ -21,7 +21,6 @@ func _run() -> void:
 	check(moon.b > moon.r and moon.b > moon.g, "battle moonlight is cool")
 	_path()
 	_handoff()
-	_figure_lamps()
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://profiles.json")) if FileAccess.file_exists("user://profiles.json") else null
 	var paths: Dictionary = saved if saved is Dictionary else {}
 	if paths.is_empty(): print("SKIP: actual arenas require installed games in user://profiles.json")
@@ -121,7 +120,3 @@ func _handoff() -> void:
 			check(false, "daytime at %.2f keeps the authored sun exactly" % time)
 			return
 	check(true, "daytime keeps the authored sun exactly")
-
-func _figure_lamps() -> void:
-	check(is_equal_approx(ELGlowLights.night_figure_scale(1.0, ELDayNight.ARENA_NIGHT_AMBIENT), 1.0), "figures' lamps keep full strength by day")
-	check(is_equal_approx(ELGlowLights.night_figure_scale(ELDayNight.ARENA_NIGHT_AMBIENT, ELDayNight.ARENA_NIGHT_AMBIENT), ELGlowLights.NIGHT_FIGURE_SHARE), "figures' lamps are toned down at night")

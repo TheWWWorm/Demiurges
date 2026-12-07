@@ -11,8 +11,9 @@ extends SceneTree
 ##   alone, and bloom does not change it;
 ## - spell light: close glowing patches share one lamp, at most
 ##   ELGlowLights.LIMIT lamps are lit, none stronger than its limit, only the
-##   brightest casts a shadow, they go out when the glow ends, and a
-##   path-traced scene gets none;
+##   brightest spell casts a shadow (and in a battle each glowing weapon,
+##   though not from the weapon itself), they go out when the glow ends, and
+##   a path-traced scene gets none;
 ## - glowing particles keep their authored strength where a scene adds
 ##   colours as light (ELParticleFile.ADD_KNEE), and a cyclic effect does not
 ##   draw the frame that closes its loop over the new cycle (which put twice
@@ -178,7 +179,26 @@ void fragment() { ALPHA = sprite_add(1.0); }
 		if not lamp.visible: continue
 		if lamp.shadow_enabled: cast += 1
 		if lamp.global_position.distance_to(figure[0]) < 0.1: faint = lamp.light_energy
-	check(cast == 0, "neither a figure's own glow nor the arena's fires cast a shadow")
+	check(cast == 0, "off the battlefield neither a figure's own glow nor the arena's fires cast a shadow")
+	# In a battle a glowing weapon's lamp casts, day or night alike, though
+	# not from the weapon itself; the aura and the fires still do not.
+	lights.figure_shadows = true
+	var aura := [Vector3(0, 4, 4), 0.5, Vector3(10, 10, 10), false, 2]
+	lights.show_sources([figure, aura, torch], 0.0)
+	var weapon_casts := false
+	cast = 0
+	for lamp: OmniLight3D in lights.get_children():
+		if not lamp.visible or not lamp.shadow_enabled: continue
+		cast += 1
+		weapon_casts = lamp.global_position.distance_to(figure[0]) < 0.1 and (lamp.shadow_caster_mask & ELGlowLights.WEAPON_LAYER) == 0 and (lamp.shadow_caster_mask & 1) != 0
+	var wanted_casts := 1 if ELGlowLights.shadows_available() else 0
+	check(cast == wanted_casts and (wanted_casts == 0 or weapon_casts), "in a battle a glowing weapon's lamp casts a shadow, not from its own weapon; the aura and fires do not")
+	lights.show_sources([spell], 0.0)
+	var reset := true
+	for lamp: OmniLight3D in lights.get_children():
+		if lamp.visible and lamp.shadow_caster_mask != ELGlowLights.ALL_LAYERS: reset = false
+	check(reset, "a weapon's lamp recycled for a spell takes shadows from every layer again")
+	lights.figure_shadows = false
 	for i in 120: lights.show_sources([], 1.0 / 60.0)
 	lights.show_sources([spell], 0.0)
 	var full := 0.0

@@ -69,7 +69,6 @@ func _catalog(profiles: Dictionary) -> void:
 			"moon_side_degrees": [rad_to_deg(ELDayNight.ARENA_MOON_SIDE.x), rad_to_deg(ELDayNight.ARENA_MOON_SIDE.y)],
 			"moon_elevation_degrees": [rad_to_deg(ELDayNight.ARENA_MOON_ELEVATION.x), rad_to_deg(ELDayNight.ARENA_MOON_ELEVATION.y)],
 			"dusk_window": [ELDayNight.ARENA_DUSK.x, ELDayNight.ARENA_DUSK.y], "dawn_window": [ELDayNight.ARENA_DAWN.x, ELDayNight.ARENA_DAWN.y],
-			"night_figure_lamp_share": ELGlowLights.NIGHT_FIGURE_SHARE,
 			"day_preview_phase": ELDayNight.PREVIEW_PHASES[1], "night_preview_phase": ELDayNight.PREVIEW_PHASES[3],
 			"sky_gain_curve": "scene_gain * pow(clamp(max(scene_gain), 0, 1), %s)" % ELArena.SKY_EXPOSURE_POWER},
 		"capture_configuration": {"renderer": "Forward+ Vulkan", "battle_modes": battle_modes,
