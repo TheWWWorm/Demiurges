@@ -457,14 +457,15 @@ func _step_glow_lights(delta: float) -> void:
 		add_child(_glow_lights)
 	if not on and _glow_lights.lit() == 0: return
 	var sources := glow_sources() if on else []
-	if on: _mark_glowing_weapons(sources)
+	if on and ELGlowLights.shadows_available(): _mark_glowing_weapons(sources)
 	_glow_lights.show_sources(sources, delta)
 
 ## Figures whose glowing weapon has been found (ELModel -> true).
 var _weapons_marked := {}
 
-## Moves the parts of a figure that carry its weapon light (the blade, the
-## staff, the orb's fist piece: the parts whose bounds hold that light) to
+## Moves the part of a figure that carries its weapon light (the blade, the
+## staff, the orb's fist piece: the smallest part whose bounds hold that
+## light, on the figure nearest it) to
 ## ELGlowLights.WEAPON_LAYER, which the figures' own lamps do not take
 ## shadows from. The lamp stands on or inside that part, and as an occluder
 ## it filled half the lamp's view: hard wedges ran out across the ground
@@ -472,24 +473,31 @@ var _weapons_marked := {}
 ## body, wings, shield and other figures still shadow it. The part stays
 ## on every other light's layers, so the sun still casts its shadow.
 func _mark_glowing_weapons(sources: Array) -> void:
-	var weapons: Array[Vector3] = []
-	for source: Array in sources:
-		if source.size() > 4 and int(source[4]) == 1: weapons.append(source[0])
-	if weapons.is_empty(): return
+	var carriers: Array[ELModel] = []
 	for emitter: Dictionary in emitters:
-		if not emitter.active or not emitter.following or not is_instance_valid(emitter.follow): continue
-		var model: ELModel = emitter.follow
-		if _weapons_marked.has(model): continue
-		var found := false
+		if emitter.active and emitter.following and is_instance_valid(emitter.follow) and not carriers.has(emitter.follow): carriers.append(emitter.follow)
+	for source: Array in sources:
+		if source.size() <= 4 or int(source[4]) != 1: continue
+		# Only the figure the light belongs to (the nearest carrier), so a
+		# creature standing in a hero's blade in melee keeps its parts.
+		var at: Vector3 = source[0]
+		var model: ELModel = null
+		for carrier: ELModel in carriers:
+			if model == null or carrier.global_position.distance_squared_to(at) < model.global_position.distance_squared_to(at): model = carrier
+		if model == null or _weapons_marked.has(model): continue
+		# The smallest part holding the light is the weapon: a figure whose
+		# body or throne also encloses it (the White Lord's) keeps those.
+		var weapon: MeshInstance3D = null
+		var smallest := INF
 		for part: MeshInstance3D in model.parts.values():
 			if part.mesh == null: continue
-			var box := (part.global_transform * part.get_aabb()).grow(WEAPON_PART_MARGIN)
-			for at: Vector3 in weapons:
-				if box.has_point(at):
-					part.layers = (part.layers & ~1) | ELGlowLights.WEAPON_LAYER
-					found = true
-					break
-		if found: _weapons_marked[model] = true
+			var box := part.global_transform * part.get_aabb()
+			if box.grow(WEAPON_PART_MARGIN).has_point(at) and box.get_volume() < smallest:
+				weapon = part
+				smallest = box.get_volume()
+		if weapon == null: continue
+		weapon.layers = (weapon.layers & ~1) | ELGlowLights.WEAPON_LAYER
+		_weapons_marked[model] = true
 ## How far outside a part's bounds its weapon light may stand.
 const WEAPON_PART_MARGIN := 0.05
 
