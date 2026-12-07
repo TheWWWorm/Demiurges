@@ -4684,6 +4684,7 @@ func _capture_save_preview() -> Image:
 	preview.size = Vector2i((dimensions * scale_factor).round()).max(Vector2i(2, 2))
 	preview.gui_disable_input = true
 	preview.world_3d = camera.get_world_3d()
+	preview.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(preview)
 
 	var capture_camera := Camera3D.new()
@@ -4697,13 +4698,26 @@ func _capture_save_preview() -> Image:
 	capture_camera.cull_mask = camera.cull_mask
 	capture_camera.environment = camera.environment
 	capture_camera.attributes = camera.attributes
+	capture_camera.transform = camera.get_camera_transform()
 	preview.add_child(capture_camera)
-	capture_camera.global_transform = camera.get_camera_transform()
 	capture_camera.make_current()
-	preview.render_target_update_mode = SubViewport.UPDATE_ONCE
 
-	await RenderingServer.frame_post_draw
-	var image := preview.get_texture().get_image() if viewport.get_camera_3d() == camera else null
+	# The viewport draws once, in a frame whose processing set it up, and is
+	# read only after that frame's draw (player report #430). When Forward+
+	# draws on its own thread, frame_post_draw can still report a frame queued
+	# earlier (the read then got whatever the new buffer held), and a save
+	# started just after a drawn frame can run after the frame's last
+	# transform update (the draw then used the camera's first placement).
+	var tree := get_tree()
+	await tree.process_frame
+	var image: Image = null
+	if is_inside_tree() and viewport.get_camera_3d() == camera:
+		capture_camera.transform = camera.get_camera_transform()
+		preview.render_target_update_mode = SubViewport.UPDATE_ONCE
+		# The next frame start comes after this frame's draw was queued; the
+		# read waits for that draw.
+		await tree.process_frame
+		if is_inside_tree() and viewport.get_camera_3d() == camera: image = preview.get_texture().get_image()
 	preview.queue_free()
 	paused = was_paused
 	_save_preview_pending = false
