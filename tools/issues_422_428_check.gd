@@ -295,28 +295,39 @@ func _carnivorous(view: Node, game: String, side: int) -> void:
 ## in view meanwhile (its shots used to stay on the caster, the hero
 ## behind the camera).
 func _carnivorous_on_screen(view: Node, game: String, side: int) -> void:
-	var duel: ELDuel = view.duel
 	var was_auto: bool = view.settings.values.get("auto_camera", true)
 	var was_dynamics: int = int(view.settings.values.get("auto_camera_dynamics", 50))
 	view.settings.values.auto_camera = true
 	view.settings.values.auto_camera_dynamics = 100
 	for kind: String in view.auto_camera.counts: view.auto_camera.counts[kind] = 0
+	# The first casts take fixed shots, later ones roll for theirs: several
+	# casts in a row cover both.
+	for round_index in 4:
+		await _carnivorous_round(view, game, side, round_index)
+		await _clear(view)
+	view.settings.values.auto_camera = was_auto
+	view.settings.values.auto_camera_dynamics = was_dynamics
+
+func _carnivorous_round(view: Node, game: String, side: int, round_index: int) -> void:
 	var meal := await _put(view, side, _plain(view.profile))
 	if meal < 2:
-		check(false, "%s #424 a second meal stands" % game)
+		check(false, "%s #424 a meal stands (cast %d)" % [game, round_index + 1])
 		return
 	var hero: Node3D = view.models[1 - side]
+	var eaten: Node3D = view.models[meal]
 	var from := fx.size()
-	check(_cast(view, side, "CANV", meal), "%s #424 Carnivorous is cast again" % game)
+	if not _cast(view, side, "CANV", meal):
+		check(false, "%s #424 Carnivorous is cast (cast %d)" % [game, round_index + 1])
+		return
 	await _until_effect(view, from, "GreenDamage", hero)
 	var spikes: Dictionary = {}
 	for item: Dictionary in view.effects.objects:
 		if item.active and item.get("bearer") == hero: spikes = item
-	check(not spikes.is_empty(), "%s #424 the spikes' effect model is started on the opposing hero" % game)
 	var solid := 0
 	var placed := 0
 	var shown := 0
 	var in_view := 0
+	var meal_seen := 0
 	var missed: Array[int] = []
 	var screen: Rect2 = view.get_viewport().get_visible_rect()
 	# The model is solid for its first 17 keys (0.57 s), then fades.
@@ -330,15 +341,18 @@ func _carnivorous_on_screen(view: Node, game: String, side: int) -> void:
 		var top := hero.global_position + Vector3(0, 1.0, 0)
 		if not view.camera.is_position_behind(top) and screen.has_point(view.camera.unproject_position(top)): in_view += 1
 		else: missed.append(solid - 1)
+		if is_instance_valid(eaten) and not view.camera.is_position_behind(eaten.global_position) and screen.has_point(view.camera.unproject_position(eaten.global_position)): meal_seen += 1
 		await _frames(1, view)
-	check(solid > 3 and placed == solid and shown == solid, "%s #424 the spikes show at the opposing hero while solid (%d frames, %d placed, %d shown)" % [game, solid, placed, shown])
+	var label := "%s #424 cast %d (shot %s)" % [game, round_index + 1, view.auto_camera.shots[0].get("name", "") if not view.auto_camera.shots.is_empty() else "standing view"]
+	check(not spikes.is_empty() and solid > 3 and placed == solid and shown == solid, "%s: the spikes' model shows at the opposing hero while solid (%d frames, %d placed, %d shown)" % [label, solid, placed, shown])
 	# The cut to the shot that shows the hero comes on the spell's release,
 	# the frame the spikes start on, so that one frame may still be the caster's.
-	check(solid > 3 and missed.filter(func(i: int) -> bool: return i > 0).is_empty(), "%s #424 the automatic camera keeps the opposing hero in view meanwhile (%d of %d frames; missed %s)" % [game, in_view, solid, missed])
-	await _shot(view, "%s-424-carnivorous-auto-camera" % game)
+	check(solid > 3 and missed.filter(func(i: int) -> bool: return i > 0).is_empty(), "%s: the automatic camera keeps the opposing hero in view meanwhile (%d of %d frames; missed %s)" % [label, in_view, solid, missed])
+	# The meal stands on the caster's side: a close-up on the struck hero
+	# leaves it out, the standing view keeps it.
+	print("  %s: the eaten creature in view %d of %d frames" % [label, meal_seen, solid])
+	if round_index == 0: await _shot(view, "%s-424-carnivorous-auto-camera" % game)
 	await _idle(view)
-	view.settings.values.auto_camera = was_auto
-	view.settings.values.auto_camera_dynamics = was_dynamics
 
 ## #425
 func _polymorph(view: Node, game: String, side: int) -> void:

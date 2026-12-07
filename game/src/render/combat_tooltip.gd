@@ -162,9 +162,10 @@ static func hero_content(edition: String, picture: Texture2D, title: String, lin
 ## its tip, in panel units (empty: a POINTER square below and right of the
 ## tip). The frame never covers the pointer (#428): where the edition's place
 ## would (a frame pulled in from the screen edge over the pointer, or a
-## pointer larger in panel units than the offsets allow for), it goes
-## under the pointer, beside it on the left or above it instead, the
-## first game trying under first, the second beside first.
+## pointer larger in panel units than the offsets allow for), it moves
+## clear: the first game's under the pointer first, then above or beside;
+## the second game's just right of the pointer first, then on its left,
+## under or above it.
 static func place(edition: String, frame: Vector2, cursor: Vector2, screen: Vector2, pointer := Rect2()) -> Vector2:
 	var rule: Dictionary = PLACEMENT.get(edition, PLACEMENT.el2)
 	if not pointer.has_area(): pointer = Rect2(0, 0, POINTER, POINTER)
@@ -178,7 +179,7 @@ static func place(edition: String, frame: Vector2, cursor: Vector2, screen: Vect
 	var left := Vector2(mark.position.x - frame.x, at.y)
 	var above := Vector2(at.x, mark.position.y - frame.y)
 	var right := Vector2(mark.end.x, at.y)
-	var tries: Array = [under, above, left, right] if edition == "el1" else [left, under, above, right]
+	var tries: Array = [under, above, left, right] if edition == "el1" else [right, left, under, above]
 	for wanted: Vector2 in tries:
 		var tried := _inside(rule, wanted, frame, screen)
 		if not Rect2(tried, frame).intersects(mark): return tried
