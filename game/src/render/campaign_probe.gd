@@ -34,6 +34,13 @@ extends Node
 ##   tooltip: research-hud-tip.png), the Research screen
 ##   (research-screen.png) and the hero's bag with the "+1" mark
 ##   (research-inventory.png).
+## - "save-picture": the first campaign's first chapter, then the save
+##   picture taken 18 times as a save takes it (in the frame's processing,
+##   from a deferred call, just after a drawn frame), each beside the window
+##   at the same moment: save-NN-<when>.png, reference-NN-<when>.png (the
+##   map drawn for several frames from the same camera) and screen-NN-<when>.png
+##   (the window), and a "[probe] save picture ... PASS|FAIL" line with the
+##   save picture's difference from the reference.
 ## "--probe-size=WxH" sets a borderless window of that size first.
 
 var view: Node
@@ -116,6 +123,7 @@ func _run() -> void:
 		"duel": await _duel(menu)
 		"ai": await _ai_choices(menu)
 		"research": await _research(menu)
+		"save-picture": await _save_pictures(menu)
 		_: log_line("unknown mode " + mode)
 	ELBriefingVoice.log_events = false
 	log_line("done")
@@ -359,6 +367,122 @@ func _loading(menu: ELFrontMenu) -> void:
 	var map_audio: Variant = view.get("campaign_view").get("audio")
 	log_line("music after: " + music_state(menu) + ", map theme '%s' playing %s" % [map_audio.theme if map_audio != null else "", str(map_audio != null and map_audio.background != null and map_audio.background.playing)])
 	await shot("loaded")
+
+## The first chapter's map, then its save picture as each kind of save takes
+## it, compared with the map drawn without hurry (player report #430).
+func _save_pictures(menu: ELFrontMenu) -> void:
+	await _open_campaigns(menu)
+	menu.select_campaign(menu.cards[0].campaign if not menu.cards.is_empty() else "", true)
+	await wait(0.3)
+	menu._confirm_campaign()
+	if menu.edition == "el1": menu.show_screen("mission")
+	await wait(1.0)
+	if menu._first_scenario().is_empty():
+		log_line("no first chapter")
+		return
+	menu.start_campaign()
+	for frame in 1200:
+		await get_tree().process_frame
+		if view.get_node_or_null("ChapterLoading") == null and view.get("campaign_view") != null: break
+	var map: ELAdventureView = view.get("campaign_view")
+	if map == null:
+		log_line("save picture FAIL: no map")
+		return
+	await wait(2.0)
+	await _stop_movies()
+	await wait(2.0)
+	if map.tutorial_panel != null and map.tutorial_panel.visible: map.tutorial_panel.close()
+	await wait(0.5)
+	var failed := 0
+	var attempt := 0
+	for round in 6:
+		for context: String in ["process", "deferred", "post-draw"]:
+			for frame in 1 + round % 3: await get_tree().process_frame
+			var picture := await save_picture(map, context)
+			var name := "%02d-%s" % [attempt, context]
+			attempt += 1
+			if picture == null:
+				failed += 1
+				log_line("save picture %s FAIL: none taken" % name)
+				continue
+			var reference := await reference_picture(map)
+			var screen := await screen_picture(get_viewport())
+			var difference := picture_difference(picture, reference)
+			var ok := difference < SAVE_PICTURE_LIMIT
+			if not ok: failed += 1
+			log_line("save picture %s %s: difference %.3f" % [name, "PASS" if ok else "FAIL", difference])
+			picture.save_png(folder.path_join("save-%s.png" % name))
+			reference.save_png(folder.path_join("reference-%s.png" % name))
+			screen.save_png(folder.path_join("screen-%s.png" % name))
+	log_line("save pictures: %d of %d differ from the map" % [failed, attempt])
+
+## Mean difference (0..1) above which a save picture is not the map: a
+## correct one differs by about 0.02 (the map moves), a stale buffer by 0.15+.
+const SAVE_PICTURE_LIMIT := 0.08
+
+## The map's save picture, asked for in the frame's processing ("process"),
+## from a deferred call ("deferred") or just after a frame was drawn
+## ("post-draw"), the places a save starts from.
+static func save_picture(map: ELAdventureView, context: String) -> Image:
+	var result := {}
+	var take := func() -> void:
+		result.image = await map._capture_save_preview()
+		result.done = true
+	match context:
+		"deferred": take.call_deferred()
+		"post-draw": RenderingServer.frame_post_draw.connect(take, CONNECT_ONE_SHOT)
+		_: take.call()
+	while not result.has("done"): await map.get_tree().process_frame
+	return result.image
+
+## The window's frame (with the HUD and any message over the map), cut and
+## scaled as the save picture is.
+static func screen_picture(viewport: Viewport) -> Image:
+	await RenderingServer.frame_post_draw
+	for frame in 2: await viewport.get_tree().process_frame
+	return _save_sized(viewport.get_texture().get_image())
+
+## The map from its camera without the HUD, drawn for several frames by a
+## viewport of the window's size before it is read: what the save picture
+## should show.
+static func reference_picture(map: ELAdventureView) -> Image:
+	var tree := map.get_tree()
+	var camera := map.get_viewport().get_camera_3d()
+	var stage := SubViewport.new()
+	stage.size = Vector2i(map.get_viewport().get_texture().get_size())
+	stage.world_3d = camera.get_world_3d()
+	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var look := camera.duplicate(0) as Camera3D
+	look.compositor = null
+	look.transform = camera.get_camera_transform()
+	stage.add_child(look)
+	map.add_child(stage)
+	look.make_current()
+	for frame in 8: await tree.process_frame
+	var image := stage.get_texture().get_image()
+	stage.queue_free()
+	return _save_sized(image)
+
+static func _save_sized(image: Image) -> Image:
+	var shape := float(ELSaveSlots.PREVIEW_SIZE.x) / ELSaveSlots.PREVIEW_SIZE.y
+	var full := image.get_size()
+	var cut := Vector2i(mini(full.x, roundi(full.y * shape)), mini(full.y, roundi(full.x / shape)))
+	image = image.get_region(Rect2i((full - cut) / 2, cut))
+	image.resize(ELSaveSlots.PREVIEW_SIZE.x, ELSaveSlots.PREVIEW_SIZE.y, Image.INTERPOLATE_LANCZOS)
+	image.convert(Image.FORMAT_RGB8)
+	return image
+
+## Mean difference of two save-sized pictures over their middle half.
+static func picture_difference(a: Image, b: Image) -> float:
+	var total := 0.0
+	var count := 0
+	for y in range(48, 144, 2):
+		for x in range(64, 192, 2):
+			var p := a.get_pixel(x, y)
+			var q := b.get_pixel(x, y)
+			total += (absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b)) / 3.0
+			count += 1
+	return total / count
 
 ## The Duel screen and the preset editor on each of its tabs.
 func _duel(menu: ELFrontMenu) -> void:
