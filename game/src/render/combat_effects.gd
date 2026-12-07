@@ -454,6 +454,9 @@ func _step_glow_lights(delta: float) -> void:
 		# The figures stand on the battle ground at height 0.
 		_glow_lights.floor_height = 0.0
 		add_child(_glow_lights)
+	# A battle night tones the figures' own lamps down (the cycle's gain is 1 by day).
+	var gain := float(sky.get_meta(ELDayNight.LIGHT_GAIN, 1.0)) if sky != null else 1.0
+	_glow_lights.figure_scale = ELGlowLights.night_figure_scale(gain, ELDayNight.ARENA_NIGHT_AMBIENT)
 	if on or _glow_lights.lit() > 0: _glow_lights.show_sources(glow_sources() if on else [], delta)
 
 ## The arena's sun and ambient light that scene-light effects dim.

@@ -23,16 +23,32 @@ const NIGHT_AMBIENT := 0.06
 ## the key light of the scene with its own shadows, over a low skylight.
 ## Their close camera and shaded figures use a separate night calibration
 ## from the adventure map's painted terrain and small actor presentation.
-const ARENA_MOON_ENERGY := 0.25
+## The battle moon stands high (ARENA_MOON_ELEVATION), so it lights level
+## ground nearly fully: at 0.25 the night read as an overcast day.
+const ARENA_MOON_ENERGY := 0.17
 const ARENA_NIGHT_AMBIENT := 0.06
 ## Display-encoded moonlight colour for battles. A cool tint loses luminance
 ## when linearised, so ARENA_MOON_ENERGY is set with this colour in mind.
 const ARENA_MOON_COLOUR := Color(0.66, 0.76, 1.0)
-## A lower, offset lunar path gives the night its own shadows. Reusing the
+## On the adventure map a lower, offset lunar path gives the night its own shadows. Reusing the
 ## noon bearing with nearly equal sun/ambient reductions made the painted
 ## scenery look like the daytime image behind a dimming filter.
 const MOON_AZIMUTH := deg_to_rad(55.0)
 const MOON_ELEVATION_SCALE := 0.65
+## A battle's moon has its own path, given by the scene as the direction the
+## player's standing view looks from ("moon_view"). It rides high on the
+## viewer's side of the field, off to one side, so the hero facing the camera
+## is lit from the front and the other from the side, not both backlit. It
+## drifts across that side during the night, and never sinks low enough for
+## walls, ship hulls or the horizon fade to put the whole field in shadow.
+const ARENA_MOON_SIDE := Vector2(deg_to_rad(25.0), deg_to_rad(60.0))
+const ARENA_MOON_ELEVATION := Vector2(deg_to_rad(52.0), deg_to_rad(64.0))
+## A battle's moon is already up before the sun sets and stays until after
+## sunrise. Across these windows of the clock the one directional light turns
+## from sun to moon (and back), mixing their energy, colour and direction by
+## each body's share, so twilight is never darker than the night after it.
+const ARENA_DUSK := Vector2(0.69, 0.745)
+const ARENA_DAWN := Vector2(0.26, 0.31)
 ## The tracer reads the same illumination factor for painted map scenery.
 const LIGHT_GAIN := &"day_night_gain"
 ## Explicit clock phase for sky presentation and dusk fixtures. Illumination
@@ -131,6 +147,39 @@ static func celestial_light(time: float, noon: Vector3, moon_energy := MOON_ENER
 	var strength := smoothstep(0.0, HORIZON_FADE, height) * (moon_energy if moon else 1.0)
 	return {"direction": (east * cos(arc) + noon * height).normalized(), "strength": strength, "moon": moon}
 
+## A battle's light at `time`: the sun on its usual arc, and the moon on the
+## battle's own high path (see ARENA_MOON_SIDE), blended where both are up.
+## `view` is the horizontal direction toward the standing camera, in the
+## light's parent frame. "mix" is the moon's share of the light (0 by day).
+static func arena_light(time: float, noon: Vector3, view: Vector3, moon_energy := ARENA_MOON_ENERGY) -> Dictionary:
+	var sun := celestial_light(time, noon, 0.0)
+	var sun_strength := float(sun.strength)
+	var t := fposmod(time, 1.0)
+	var moon_weight := smoothstep(ARENA_DUSK.x, ARENA_DUSK.y, t) if t >= 0.5 else 1.0 - smoothstep(ARENA_DAWN.x, ARENA_DAWN.y, t)
+	var moon_strength := moon_weight * moon_energy
+	var total := sun_strength + moon_strength
+	var mix := moon_strength / total if total > 0.0 else 1.0
+	var direction: Vector3 = sun.direction
+	if mix > 0.0:
+		var moon := arena_moon_direction(t, noon, view)
+		direction = moon if mix >= 1.0 else direction.slerp(moon, mix).normalized()
+	return {"direction": direction, "strength": total, "moon": mix >= 0.5, "mix": mix}
+
+## The battle moon's direction (toward the moon) at `time`.
+static func arena_moon_direction(time: float, noon: Vector3, view: Vector3) -> Vector3:
+	view = Vector3(view.x, 0.0, view.z)
+	if view.is_zero_approx(): view = Vector3.BACK
+	view = view.normalized()
+	# Stand on the same side of the view as the authored sun, so the painted
+	# backdrop's light and the figures' shading roughly agree.
+	var side := 1.0 if view.cross(Vector3(noon.x, 0.0, noon.z)).y >= 0.0 else -1.0
+	# The path runs from the start of dusk to the end of dawn.
+	var night := clampf(fposmod(time - ARENA_DUSK.x, 1.0) / (1.0 - ARENA_DUSK.x + ARENA_DAWN.y), 0.0, 1.0)
+	var bearing := side * lerpf(ARENA_MOON_SIDE.x, ARENA_MOON_SIDE.y, night)
+	var elevation := lerpf(ARENA_MOON_ELEVATION.x, ARENA_MOON_ELEVATION.y, sin(night * PI))
+	var horizontal := view.rotated(Vector3.UP, bearing)
+	return (horizontal * cos(elevation) + Vector3.UP * sin(elevation)).normalized()
+
 ## The sunset remains in the sun's sky direction after the physical lamp
 ## hands over to the moon. Continue that solar orbit below the horizon.
 static func solar_direction(time: float, noon: Vector3) -> Vector3:
@@ -169,8 +218,14 @@ func _update_light() -> void:
 	# that new setting instead of restoring an obsolete value on exit.
 	if _last_energy >= 0.0 and not is_equal_approx(light.light_energy, _last_energy):
 		_authored_energy = light.light_energy
-	var sky := celestial_light(phase, _authored_basis.z, float(target.get("moon_energy", MOON_ENERGY)))
-	_update_colour(light, bool(sky.moon), target)
+	var parent_basis := light.global_basis * light.basis.inverse() if light.is_inside_tree() else Basis.IDENTITY
+	var sky: Dictionary
+	if target.has("moon_view"):
+		var view: Vector3 = parent_basis.inverse() * (target.moon_view as Vector3)
+		sky = arena_light(phase, _authored_basis.z, view, float(target.get("moon_energy", ARENA_MOON_ENERGY)))
+	else:
+		sky = celestial_light(phase, _authored_basis.z, float(target.get("moon_energy", MOON_ENERGY)))
+	_update_colour(light, float(sky.get("mix", 1.0 if sky.moon else 0.0)), target)
 	var toward: Vector3 = sky.direction
 	var basis := Basis.looking_at(-toward, Vector3.FORWARD if absf(toward.y) > 0.99 else Vector3.UP)
 	var moved := light.basis != basis
@@ -186,7 +241,6 @@ func _update_light() -> void:
 		if not is_equal_approx(_environment.ambient_light_energy, _last_ambient): _environment.ambient_light_energy = _last_ambient
 		if float(_environment.get_meta(LIGHT_GAIN, -1.0)) != gain: _environment.set_meta(LIGHT_GAIN, gain)
 		if float(_environment.get_meta(LIGHT_PHASE, -1.0)) != phase: _environment.set_meta(LIGHT_PHASE, phase)
-		var parent_basis := light.global_basis * light.basis.inverse() if light.is_inside_tree() else Basis.IDENTITY
 		var solar := (parent_basis * solar_direction(phase, _authored_basis.z)).normalized()
 		if _environment.get_meta(SUN_DIRECTION, Vector3.ZERO) != solar: _environment.set_meta(SUN_DIRECTION, solar)
 	# Fixed previews and paused clocks keep the same light. Rewriting its
@@ -197,26 +251,31 @@ func _update_light() -> void:
 	_last_strength = strength
 	_last_gain = gain
 
-## A scene may give the moon its own colour. It changes at the horizon
-## handoff, where neither body lights the ground. A spell that tints the
-## scene light ("colour_busy") owns the colour while it plays; the moon's
-## colour returns once it ends, and a handoff waits for it.
-func _update_colour(light: DirectionalLight3D, moon: bool, target: Dictionary) -> void:
+## A scene may give the moon its own colour. Without a battle moon path it
+## changes at the horizon handoff, where neither body lights the ground; on
+## a battle's path it follows the moon's share of the light ("mix") through
+## twilight. A spell that tints the scene light ("colour_busy") owns the
+## colour while it plays; the moon's colour returns once it ends, and a
+## handoff waits for it.
+func _update_colour(light: DirectionalLight3D, mix: float, target: Dictionary) -> void:
 	if not target.has("moon_colour"):
 		if _colour_body == 1: light.light_color = _authored_colour
 		_colour_body = -1
 		return
 	var busy: Callable = target.get("colour_busy", Callable())
 	if busy.is_valid() and bool(busy.call()): return
-	var body := 1 if moon else 0
-	if body == _colour_body:
-		if moon and light.light_color != _moon_colour: light.light_color = _moon_colour
+	if mix <= 0.0:
+		if _colour_body == 1: light.light_color = _authored_colour
+		_colour_body = 0
 		return
-	# Keep a daytime change (e.g. a completed scene-light spell) as the sun's.
+	# The sun's colour is read only in full daylight, never mid-blend, so a
+	# daytime change (e.g. a completed scene-light spell) stays the sun's.
 	if _colour_body != 1: _authored_colour = light.light_color
 	_moon_colour = target.moon_colour
-	light.light_color = _moon_colour if moon else _authored_colour
-	_colour_body = body
+	_colour_body = 1
+	var wanted := _moon_colour
+	if mix < 1.0: wanted = _authored_colour.srgb_to_linear().lerp(_moon_colour.srgb_to_linear(), mix).linear_to_srgb()
+	if light.light_color != wanted: light.light_color = wanted
 
 func _restore_light() -> void:
 	if is_instance_valid(_sun):

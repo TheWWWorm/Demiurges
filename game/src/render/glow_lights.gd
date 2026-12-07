@@ -59,6 +59,20 @@ const WEAPON_REACH := 1.0
 ## (a spell's limit: at the standing fires' it still hardly showed on plate).
 const WEAPON_SPECULAR := 0.5
 
+## At night a battle's figures' own lamps give this share of their energy in
+## the raster picture. Without the ray-traced shadows and occlusion that keep
+## a weapon's light close in path tracing, a glowing blade at full strength
+## threw a bright pool round each hero under the moon, outshining it.
+const NIGHT_FIGURE_SHARE := 0.4
+## The factor on figures' lamps (1 by day, NIGHT_FIGURE_SHARE at night).
+var figure_scale := 1.0
+
+## The night factor for figures' lamps, from the cycle's ambient gain
+## (ELDayNight.LIGHT_GAIN: 1 in daylight, `night_ambient` at night).
+static func night_figure_scale(gain: float, night_ambient: float) -> float:
+	if gain >= 1.0: return 1.0
+	return lerpf(NIGHT_FIGURE_SHARE, 1.0, clampf(inverse_lerp(night_ambient, 1.0, gain), 0.0, 1.0))
+
 ## The share and reach factor of a figure's light of `kind` (1 its weapon,
 ## 2 the glow spread over it).
 static func figure_share(kind: int) -> float:
@@ -200,7 +214,7 @@ func show_sources(sources: Array, delta: float) -> void:
 		var energy := energy_limit(source) * (1.0 - exp(-peak * ENERGY_RISE))
 		var reach := (REACH if _steady(source) else SPELL_REACH) + clampf(float(source[1]), 0.1, 3.0) * 3.0
 		if attached:
-			energy *= figure_share(int(source[4]))
+			energy *= figure_share(int(source[4])) * figure_scale
 			reach *= figure_reach(int(source[4]))
 		# A weapon's light glints on the armour beside it. Armour is painted
 		# as metal, which takes little diffuse light: lit without a highlight,

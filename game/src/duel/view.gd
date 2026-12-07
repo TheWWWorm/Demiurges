@@ -8535,9 +8535,25 @@ func _day_night_light() -> Dictionary:
 			"sync": campaign_view.world.sync_sun_direction, "time_of_day": campaign_view.world.sync_time_of_day}
 	if is_instance_valid(arena): return {"light": arena.light, "environment": arena.environment_settings,
 		"night_ambient": ELDayNight.ARENA_NIGHT_AMBIENT, "moon_energy": ELDayNight.ARENA_MOON_ENERGY,
-		"moon_colour": ELDayNight.ARENA_MOON_COLOUR,
+		"moon_colour": ELDayNight.ARENA_MOON_COLOUR, "moon_view": _arena_moon_view(),
 		"colour_busy": func() -> bool: return is_instance_valid(effects) and bool(effects.scene_light.active)}
 	return {}
+
+## The horizontal direction (world space) the battle's standing view looks
+## from, which places the moon on the viewer's side of the field. It is the
+## first player's authored view, read once per arena, so the moon does not
+## turn with the orbiting camera or a hot-seat swap.
+var _moon_view_key := []
+var _moon_view := Vector3.BACK
+func _arena_moon_view() -> Vector3:
+	var key := [arena.get_instance_id(), auto_camera.get_instance_id() if auto_camera != null else 0]
+	if key != _moon_view_key:
+		_moon_view_key = key
+		var original: Dictionary = auto_camera.standing_view() if auto_camera != null else {}
+		var yaw := float(original.get("yaw", -0.38))
+		var frame := stage.global_basis if is_instance_valid(stage) and stage.is_inside_tree() else Basis.IDENTITY
+		_moon_view = (frame * Vector3(sin(yaw), 0.0, cos(yaw))).normalized()
+	return _moon_view
 
 ## DLSS Ray Reconstruction for the path tracer, under its other options. Only
 ## an engine with NVIDIA's SDK shows it; it is greyed out, with the reason,
