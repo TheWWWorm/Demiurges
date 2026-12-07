@@ -32,6 +32,9 @@ extends Control
 signal closed
 signal hero_requested(id: int)
 signal shop_requested(hero: int, shop: int)
+## A hero or shop picked in the prompt: the map's camera goes to it, as in the
+## original (#415).
+signal target_picked(id: int)
 const PANEL := "GlobalSpells"
 ## Controls "GlobalSpells" ShiftX/ShiftY for 1024x768.
 const ORIGIN := Vector2(70, 84)
@@ -640,6 +643,8 @@ func _press_prompt(point: Vector2) -> void:
 			if index < _targets[list].size() and prompt_cell(list, slot).has_point(point):
 				prompt_picks[list] = index
 				_refresh_prompt()
+				# Castle lists hold players, not map objects.
+				if str(_params[list]) in ["Hero", "Shop"]: target_picked.emit(int(_targets[list][index]))
 				return
 
 ## A right click on a hero's portrait: that hero's screen; on a shop's
@@ -745,6 +750,8 @@ func _draw_prompt() -> void:
 			var rect := prompt_cell(list, slot)
 			var picture := target_icon(list, int(_targets[list][index]))
 			if picture != null: prompt.draw_texture_rect(picture, rect, false)
+			# A shop's upgrade dashes (#416).
+			if str(_params[list]) == "Shop": ELUpgradeMarks.draw(prompt, profile, ELUpgradeMarks.count(profile, state.object(int(_targets[list][index]))), rect)
 			if index == prompt_picks[list]: prompt.draw_rect(rect.grow(1), PICK, false, 2.0)
 
 func _prompt_tooltip(point: Vector2) -> String:
@@ -851,6 +858,9 @@ class SpellTip extends Control:
 	var margin := MARGIN
 	var bottom := BOTTOM
 	var wrap := WRAP
+	## The framed picture's size: a global spell's 70 x 50, a skill's 50 x 50
+	## (the hero screen's skill tooltip uses the same window).
+	var picture_size := PICTURE
 	var _body_width := 0.0
 
 	func setup(tooltip_sheet: Texture2D, shade_sheet: Texture2D, text_font: Font, text_size: int) -> void:
@@ -872,13 +882,13 @@ class SpellTip extends Control:
 		picture = spell_picture
 		title = spell_title
 		body = spell_body.strip_edges()
-		var head := margin.x * 2 + PICTURE.x + GAP + font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var head := margin.x * 2 + picture_size.x + GAP + font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		_body_width = 0.0
 		var body_height := 0.0
 		if not body.is_empty():
 			_body_width = minf(ceilf(font.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x) + 1, wrap)
 			body_height = font.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, _body_width, font_size).y
-		size = Vector2(ceilf(maxf(head, margin.x * 2 + _body_width)), ceilf(margin.y + PICTURE.y + (BODY_GAP + body_height if body_height > 0 else 0.0) + bottom))
+		size = Vector2(ceilf(maxf(head, margin.x * 2 + _body_width)), ceilf(margin.y + picture_size.y + (BODY_GAP + body_height if body_height > 0 else 0.0) + bottom))
 		var at := Vector2(cell.end.x + OFFSET.x, cell.position.y + OFFSET.y)
 		if at.x + size.x > bounds.end.x: at.x = cell.position.x - OFFSET.x - size.x
 		at.x = clampf(at.x, bounds.position.x, maxf(bounds.position.x, bounds.end.x - size.x))
@@ -904,12 +914,16 @@ class SpellTip extends Control:
 					x += TILE.size.x
 				y += TILE.size.y
 			draw_style_box(frame, area)
-		var frame_rect := Rect2(margin, PICTURE)
+		var frame_rect := Rect2(margin, picture_size)
 		if picture != null: draw_texture_rect(picture, frame_rect, false)
 		draw_rect(frame_rect.grow(1), Color(0, 0, 0, 0.85), false, 1.0)
-		var baseline := margin.y + PICTURE.y * 0.5 + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
-		_text(Vector2(margin.x + PICTURE.x + GAP, baseline), title, -1)
-		if not body.is_empty(): _text(Vector2(margin.x, margin.y + PICTURE.y + BODY_GAP + font.get_ascent(font_size)), body, _body_width)
+		# The name (with a skill's rank under it) is centred on the picture.
+		var lines := title.count("
+")
+		var line_height := font.get_height(font_size)
+		var baseline := margin.y + picture_size.y * 0.5 + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5 - lines * line_height * 0.5
+		_text(Vector2(margin.x + picture_size.x + GAP, baseline), title, -1)
+		if not body.is_empty(): _text(Vector2(margin.x, margin.y + picture_size.y + BODY_GAP + font.get_ascent(font_size)), body, _body_width)
 
 	func _text(at: Vector2, text: String, width: float) -> void:
 		draw_multiline_string(font, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, -1, Color(0, 0, 0, 0.8))

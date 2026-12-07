@@ -1400,16 +1400,16 @@ func _first_map_reports() -> void:
 	if screen != null:
 		var point: Vector2 = ELHeroScreenView.SKILL_BOXES[0] + Vector2(30, 6)
 		var expected := screen.skill_tip_at(point)
-		check(screen.right_press(point) and screen.skill_tip != null and expected.contains(screen._skill_name("MOBL", 1)) and expected.contains("\n"), "el1: right-clicking a skill shows its name and description")
+		check(screen.right_press(point) and screen.held_tip_shown() and expected.contains(screen._skill_name("MOBL", 1)) and expected.contains("\n"), "el1: right-clicking a skill shows its name and description")
 		screen.right_release()
-		check(screen.skill_tip == null, "el1: letting the right button go closes the skill tooltip")
+		check(not screen.held_tip_shown(), "el1: letting the right button go closes the skill tooltip")
 		check(not screen.right_press(Vector2(200, 30)), "el1: a right click elsewhere on the hero screen shows no skill tooltip")
 		# #132: the level-up offers hold their description up too.
 		hero.skill_offers = ["HEAL", "BARG", "MSTR"]
 		hero.skill_points = 1
 		screen.refresh()
 		var offer_point := Vector2(362 + ELHeroScreenView.STEP * 1 + 25, 233 + 25)
-		check(screen.right_press(offer_point) and screen.skill_tip != null and screen.skill_tip_at(offer_point).contains(screen._skill_name("BARG", 0)), "el1: right-clicking a level-up offer shows its name and description (#132)")
+		check(screen.right_press(offer_point) and screen.held_tip_shown() and screen.skill_tip_at(offer_point).contains(screen._skill_name("BARG", 0)), "el1: right-clicking a level-up offer shows its name and description (#132)")
 		screen.right_release()
 		hero.erase("skill_offers")
 		hero.skill_points = 0

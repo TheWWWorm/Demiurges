@@ -801,6 +801,10 @@ func new_tip_panel() -> PanelContainer:
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	columns.add_child(picture)
+	# A building's upgrade dashes over its picture (content "marks", #416).
+	var marks := ELUpgradeMarks.Overlay.new()
+	marks.profile = profile
+	picture.add_child(marks)
 	var body := Label.new()
 	body.add_theme_font_override("font", _italic)
 	body.add_theme_font_size_override("font_size", TOOLTIP_SIZE)
@@ -826,6 +830,9 @@ static func fill_tip(panel: PanelContainer, content: Dictionary) -> bool:
 	ELTooltipWidth.fit(body)
 	picture.texture = content.picture
 	picture.custom_minimum_size = content.picture_size
+	if picture.get_child_count() > 0 and picture.get_child(0) is ELUpgradeMarks.Overlay:
+		var marks: ELUpgradeMarks.Overlay = picture.get_child(0)
+		marks.show_marks(marks.profile, int(content.get("marks", 0)) if content.picture != null else 0)
 	# A wrapped text's height is measured at the label's own width, which the
 	# panel sets only later: still the width of the tooltip before (a
 	# monster's 90 px), a building's two lines measured as ten and the panel
@@ -899,7 +906,11 @@ func describe(item: Dictionary, art_row: Dictionary, known := false) -> Dictiona
 		return {"title": ELAdditionalBuildings.title(profile, item), "text": body, "picture": building_icon(icon) if icon >= 0 else null, "picture_size": Vector2(70, 50) if icon >= 0 else Vector2.ZERO}
 	if profile.id == "el1":
 		var site := describe_site(item, art_row)
-		if not site.is_empty(): return site
+		if not site.is_empty():
+			# Upgrade dashes on the picture (its picture and model already
+			# follow the level, seen or only remembered).
+			site.marks = ELUpgradeMarks.count(profile, item)
+			return site
 	if item.get("group") == "artefacts" and profile.id == "el1":
 		return {"title": ELMapPickups.artifact_title(profile, str(item.name)), "text": "", "picture": null, "picture_size": Vector2.ZERO}
 	if item.get("group") == "global_spells" and profile.id == "el1":
@@ -1308,6 +1319,8 @@ func refresh(selected_hero: int, budget: Dictionary, can_act: bool) -> void:
 				slots[slot_index].set_hero(-1, null, false)
 				slots[slot_index].set_hero(building, building_icon(picture) if picture >= 0 else null, false)
 			slots[slot_index].icon_index = picture
+			# The building's upgrade dashes follow its level (#416).
+			slots[slot_index].set_marks(profile, ELUpgradeMarks.count(profile, state.object(building)) if building >= 0 else 0)
 			continue
 		# A slot that showed a building or spell picture is cleared first.
 		if slots[slot_index].icon_index >= 0: slots[slot_index].set_hero(-1, null, false)
@@ -1498,12 +1511,23 @@ class PortraitSlot extends BaseButton:
 	func _process(_delta: float) -> void:
 		if skill_mark: queue_redraw()
 
+	## Upgrade dashes of a listed building (ELUpgradeMarks).
+	var marks := 0
+	var marks_profile: ELProfile
+
+	func set_marks(source: ELProfile, value: int) -> void:
+		if value == marks and source == marks_profile: return
+		marks = value
+		marks_profile = source
+		queue_redraw()
+
 	func set_hero(id: int, texture: Texture2D, is_selected: bool) -> void:
 		if id != hero:
 			hero = id
 			picture = texture
 			tooltip_text = ""
 			states = []
+			marks = 0
 			if skill_mark: set_skill_mark(false)
 			queue_redraw()
 		if is_selected != current:
@@ -1516,6 +1540,7 @@ class PortraitSlot extends BaseButton:
 			return
 		if picture.get_size() == Vector2(100, 70): draw_texture_rect_region(picture, Rect2(Vector2.ZERO, size), Rect2(Vector2(15, 9), size))
 		else: draw_texture_rect(picture, Rect2(Vector2.ZERO, size), false)
+		if marks > 0: ELUpgradeMarks.draw(self, marks_profile, marks, Rect2(Vector2.ZERO, size))
 		if current:
 			for edge: Rect2 in [Rect2(0, 0, size.x, 3), Rect2(0, size.y - 3, size.x, 3), Rect2(0, 3, 3, size.y - 6), Rect2(size.x - 3, 3, 3, size.y - 6)]: draw_rect(edge, FRAME)
 		elif get_draw_mode() == DRAW_HOVER: draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), Color("a09880"), false, 1.0)

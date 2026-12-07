@@ -18,14 +18,18 @@ const SLANT := 0.21
 ## with the whole pointer clear of the bottom edge.
 const POINTER := 32.0
 const LINE := 17.0
-## Seconds the pointer rests before the second game shows a tooltip.
-const DELAY := 0.5
+## Seconds the pointer rests still before a hover tooltip shows: the second
+## game's TimeBeforeAppear (1000 ms), restarted by every move of the pointer
+## until the frame is up; the first game's deck editor waits as long (#428).
+const DELAY := 1.0
 ## Frame placement per edition: offset of the frame's top-left below the
 ## pointer, offset of its bottom-left when it goes above, inner margins
-## (across, down) and the right and left screen limits.
+## (across, down) and the right and left screen limits. The second game's
+## frame starts beside the pointer; the first game's starts under the
+## gauntlet pointer, clear of it, at the tip's left (#428).
 const PLACEMENT := {
 	"el2": {"below": Vector2(45, -8), "above": Vector2(-13, -13), "margin": Vector2(10, 10), "right": 33.0, "left": 0.0},
-	"el1": {"below": Vector2(45, -8), "above": Vector2(-35, -25), "margin": FIRST_MARGIN, "right": 24.0, "left": 12.0},
+	"el1": {"below": Vector2(-4, 49), "above": Vector2(-35, -25), "margin": FIRST_MARGIN, "right": 24.0, "left": 12.0},
 }
 ## The first game's inner margins: the text clear of its 5-unit frame strips
 ## by as much as the second game's text is of its frame (#135; they were 38
@@ -49,6 +53,8 @@ var panel: ELSecondMapTooltip
 var subject: Control
 var figure_subject := -1
 var rest := 0.0
+## Where the pointer was at the last update (a move restarts `rest`).
+var _rest_point := Vector2.INF
 ## Builds the content for a control: returns {} to fall back to its text.
 var describe: Callable
 var describe_figure: Callable
@@ -156,7 +162,7 @@ static func hero_content(edition: String, picture: Texture2D, title: String, lin
 static func place(edition: String, frame: Vector2, cursor: Vector2, screen: Vector2) -> Vector2:
 	var rule: Dictionary = PLACEMENT.get(edition, PLACEMENT.el2)
 	var at: Vector2 = cursor + rule.below
-	if cursor.y + POINTER + frame.y > screen.y:
+	if cursor.y + maxf(POINTER, rule.below.y) + frame.y > screen.y:
 		at = cursor + Vector2(rule.above.x, rule.above.y - frame.y)
 	at.x = minf(at.x, screen.x - float(rule.right) - frame.x)
 	at.x = maxf(at.x, float(rule.left))
@@ -214,6 +220,9 @@ func _process(delta: float) -> void:
 		hide_tip()
 		subject = hovered
 		figure_subject = id
+	# Until the frame shows, every move of the pointer starts the wait again.
+	if not panel.visible and point != _rest_point: rest = 0.0
+	_rest_point = point
 	rest += delta
 	if inspecting or right_clicked: rest = maxf(rest, DELAY)
 	if rest < DELAY: return

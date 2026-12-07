@@ -18,6 +18,8 @@ var data: Dictionary = {}
 var message_box: ELSecondDialogueBox
 ## First game: the MessageBox drawing a map notice (box "first").
 var first_box: ELFirstMessageBox
+## Most artifact pictures in one row of a loot notice (the names list them all).
+const LOOT_PICTURES := 8
 
 ## A first-game map notice shown in the original MessageBox. Building messages
 ## use it too whenever the original art is loaded.
@@ -67,6 +69,14 @@ static func first_extras(state: ELAdventureSession, hud: ELAdventureHud, message
 				if row.has("Icon"): extras.picture = profile.portrait(int(row.Icon))
 	if message.has("rows"): extras.rows = message.rows
 	if message.has("inline"): extras.inline = message.inline
+	# Artifacts taken from a defeated hero (#414): each one's spell picture, as
+	# the pickup notice shows it, in a row under the text.
+	var looted: Array = []
+	for name: Variant in message.get("artifacts", []):
+		var spell := str(profile.table("Artefacts").get(str(name), {}).get("SpellType", ""))
+		var icon: Texture2D = profile.card_icon(spell) if profile.table("CombatSpells").has(spell) else null
+		if icon != null and looted.size() < LOOT_PICTURES: looted.append(icon)
+	if not looted.is_empty(): extras.items = looted
 	# Resource rewards: one icon per "@n" marker, in the order drawn.
 	var resources: Array = message.get("resources", [])
 	if not resources.is_empty() and first_text(state, message).contains("@1"):
