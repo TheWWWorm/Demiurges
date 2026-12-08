@@ -1451,14 +1451,19 @@ func add_ai_choices(top := CHOICE_TOP, research_choice := false) -> Control:
 		rules.add_child(_weekly_checkbox)
 		labels["weekly_events"] = _weekly_checkbox
 		# The single-mission screen only: a campaign mission has no research.
-		if research_choice: rules.add_child(_research_checkbox())
-	elif research_choice:
-		# Second game: a solo map, or a campaign (not the White one) about to
-		# start its first chapter; the choice then holds for the campaign.
-		var rules := HBoxContainer.new()
-		rules.alignment = BoxContainer.ALIGNMENT_CENTER
-		strip.add_child(rules)
-		rules.add_child(_research_checkbox())
+		if research_choice:
+			var research := CheckBox.new()
+			research.name = "ResearchRules"
+			research.text = ELRemakeText.t("Research rules", profile)
+			research.tooltip_text = ELRemakeText.t(ELFirstResearch.HELP, profile)
+			research.custom_minimum_size.y = 30
+			research.add_theme_font_size_override("font_size", 16)
+			for state: String in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+				research.add_theme_color_override(state, ELGameChoice.INK)
+			research.button_pressed = research_rules_choice()
+			research.toggled.connect(func(on: bool): _research_rules = on)
+			rules.add_child(research)
+			labels["research_rules"] = research
 	_show_ai()
 	canvas.add_child(strip)
 	# Resolve the inherited original-game theme before measuring its arrow.
@@ -1474,33 +1479,10 @@ func add_ai_choices(top := CHOICE_TOP, research_choice := false) -> Control:
 	labels["ai_choices"] = strip
 	return strip
 
-func _research_checkbox() -> CheckBox:
-	var research := CheckBox.new()
-	research.name = "ResearchRules"
-	research.text = ELRemakeText.t("Research rules", profile)
-	research.tooltip_text = ELRemakeText.t(ELFirstResearch.HELP, profile)
-	research.custom_minimum_size.y = 30
-	research.add_theme_font_size_override("font_size", 16)
-	for state: String in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
-		research.add_theme_color_override(state, ELGameChoice.INK)
-	research.button_pressed = research_rules_choice()
-	research.toggled.connect(func(on: bool): _research_rules = on)
-	labels["research_rules"] = research
-	return research
-
-## Second game: whether the campaign map offers the research rules, at the
-## first chapter of a campaign that has a branch (not the White one).
-func second_research_offer() -> bool:
-	return edition == "el2" and not second.is_empty() and int(second.get("index", 0)) == 0 and Dictionary(second.get("intermission", {})).is_empty() \
-		and ELSecondResearch.PEOPLE.has(str(second.get("current", "")))
-
 func research_rules_choice() -> bool:
 	if _research_rules == null:
 		var preferences := option_settings()
-		var fallback := bool(preferences.values.get("research_rules", false)) if preferences != null else false
-		# Second game: the campaign's earlier choice, else the preference.
-		if edition == "el2" and second.get("research_rules") is bool: fallback = bool(second.research_rules)
-		_research_rules = bool(chapter.get("research_rules", fallback))
+		_research_rules = bool(chapter.get("research_rules", preferences.values.get("research_rules", false) if preferences != null else false))
 	return bool(_research_rules)
 
 ## A new mission takes the global preference once; changing difficulty does
@@ -1808,7 +1790,6 @@ func show_campaign_map(progress: Dictionary) -> bool:
 	var data := _campaign(str(progress.current))
 	if data == null or int(progress.row) >= data.scenarios.size(): return false
 	second = ELSecondCampaign.normalized(progress)
-	_research_rules = null
 	campaign_data = data
 	selected_campaign = data.id
 	difficulty = int(second.difficulty)
@@ -2075,15 +2056,6 @@ func with_ai(row: Dictionary) -> Dictionary:
 		if _weekly_events == null and row.has("astronomical_events"): _weekly_events = bool(row.astronomical_events)
 		result.astronomical_events = weekly_events_choice()
 		if not row.has("number"): result.research_rules = research_rules_choice()
-	elif edition == "el2" and not row.get("tutorial", false):
-		var progress: Variant = row.get(ELSecondCampaign.KEY)
-		if progress is Dictionary:
-			# A campaign's choice is made at its first chapter and kept.
-			if second_research_offer():
-				second.research_rules = research_rules_choice()
-				result[ELSecondCampaign.KEY] = progress.duplicate(true)
-				result[ELSecondCampaign.KEY].research_rules = second.research_rules
-		else: result.research_rules = research_rules_choice()
 	return result
 
 # --- Second game: campaign map -------------------------------------------------
@@ -2127,7 +2099,7 @@ func _build_map() -> void:
 		radio.active = index == difficulty
 		radio.pressed.connect(func(): set_difficulty(index))
 	# The campaign map's dialog reaches lower than the others.
-	add_ai_choices(CHOICE_TOP + 14.0, second_research_offer())
+	add_ai_choices(CHOICE_TOP + 14.0)
 	var briefing := _square("GMA6Briefing")
 	if briefing != null: briefing.pressed.connect(_open_briefing)
 	var start := _square("GMA6Start")

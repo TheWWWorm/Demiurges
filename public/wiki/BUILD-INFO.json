@@ -18,8 +18,8 @@
   "translation_keys": 17,
   "files": {
     "data/en/index.json": {
-      "bytes": 418492,
-      "sha256": "fc7d1b731532fd07d9d04c74cb0692c28c6278c102012ab953af4106f79fbe8d"
+      "bytes": 417186,
+      "sha256": "09ae324cb755c7a11cfcb3d3d6bef194140c472d9767e1b0e187e34d15ac5ecd"
     },
     "data/en/pages/abilities.json": {
       "bytes": 2238,
@@ -1642,8 +1642,8 @@
       "sha256": "2431da5ec06fcf31e720e4cf2b67f41b3267128c26975d63c0efe15fa34d1908"
     },
     "data/en/pages/research-tree.json": {
-      "bytes": 64571,
-      "sha256": "a8c5113ff7cd602d053837a92153a1603af99a53cfc2b2281308762f9d1d0079"
+      "bytes": 63169,
+      "sha256": "c6da9e02dcd2c0cbc2ef802bd3707563c8acf79b02bb765875d440ad100468d0"
     },
     "data/en/pages/runes-artifacts.json": {
       "bytes": 1550,
@@ -1978,8 +1978,8 @@
       "sha256": "d18c0bf1a09af1788f0ca5427f86b6ecbb3cc60bc9a08d9da6d1b068de46ddaa"
     },
     "data/ru/index.json": {
-      "bytes": 738870,
-      "sha256": "e8517d6901ec8b4ef480db5ac3cbb70c03a3f93d5912fff722b07c86be801b5a"
+      "bytes": 736405,
+      "sha256": "a9e276df6522f59f060a6eab7fb622aa0ef893f355061a7fed1a16b35d8bd0e7"
     },
     "data/ru/pages/abilities.json": {
       "bytes": 3685,
@@ -3602,8 +3602,8 @@
       "sha256": "26865e4348441f151949278ee3dc4b5fce1dfbe5547bc50676eecba86f3cd2ac"
     },
     "data/ru/pages/research-tree.json": {
-      "bytes": 72702,
-      "sha256": "bbaeba47cde58a9825d655a18748da77c8290ce1b251fee9c4723e2ebe6ef0e1"
+      "bytes": 70141,
+      "sha256": "c91b790b29fe4f4a6691e8987167d3dba193b549cc667dcf5b157f066ba9f94c"
     },
     "data/ru/pages/runes-artifacts.json": {
       "bytes": 2531,
@@ -3938,8 +3938,8 @@
       "sha256": "838d61a3a9f77583762672b49490d1ddd71bda24d0ee738023127e375400f687"
     },
     "i18n.json": {
-      "bytes": 2046,
-      "sha256": "497324de83bccddd369ac9358515bb1baa966191b4ad1fc152f4c06436a37510"
+      "bytes": 2006,
+      "sha256": "8a90ff6a71c6b0f23212fde492ed11b49b187b02bf9fd56fd7a8050244b189e4"
     },
     "images/el1/hero-diamanda.webp": {
       "bytes": 27950,
@@ -6866,25 +6866,25 @@
       "sha256": "a20e8238923d70e0d188200c41ebc83afcb1187f9f9bb1b4ed46c6014613a40d"
     },
     "index.html": {
-      "bytes": 2656,
-      "sha256": "d1b9724abe25db1bc5ca468fb7b6c5114bc45a72cffaa7b2dab6dd3135735056"
+      "bytes": 2611,
+      "sha256": "a3cc734eb06f97bbeb704a45b29b5fcbad5b79ac9b676621a4e208d1b1074d65"
     },
     "research-tree.css": {
-      "bytes": 6760,
-      "sha256": "807f2d8e9d2828fc768856ed1b388cd2618f7d8a02d86333c0776d0920ee6d6c"
+      "bytes": 6688,
+      "sha256": "ccacecb625849f0aee2b068d6cf6159b4678ccd441839c2507c7f3b3ce954481"
     },
     "research-tree.js": {
-      "bytes": 17710,
-      "sha256": "d7683f0e902ba05e38c992225480e912f5b5e704957738b1ec2fb973f572159f"
+      "bytes": 17352,
+      "sha256": "06ee4f175e6e80948e6dae1e5c3b581fa0f2319503933730d42276943358756a"
     },
     "wiki.css": {
-      "bytes": 8105,
-      "sha256": "ba641cf3d870549a285fe000866e26216b15169d8ec8e0e0614513bd21440243"
+      "bytes": 7988,
+      "sha256": "21092a92e825646100a27e99856cd60d7ef6f243bca9293d88b96807fe68b83a"
     },
     "wiki.js": {
-      "bytes": 9176,
-      "sha256": "3acfdcb1fd596aa1bca47b9daa01720fa0f2eba62ce5824d6a8a449247bb6992"
+      "bytes": 8951,
+      "sha256": "14c1581525cfbcc1e4438ed1f725dc5396f6a4f7017967283b15f96cf119b659"
     }
   },
-  "bytes": 15384967
+  "bytes": 15376376
 }

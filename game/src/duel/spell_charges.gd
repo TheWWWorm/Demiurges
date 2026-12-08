@@ -26,12 +26,6 @@ static func initial(profile: ELProfile, hero: Dictionary, adventure: bool, choic
 		# 1/2/4/7. Authored deck use counts never
 		# reach the battle.
 		uses.fill(providence(hero.skills))
-		# Remake research rules (ELSecondResearch): the first copy of each
-		# researched spell has one more use.
-		var extra: Variant = choice.get("research_charges", [])
-		if extra is Array and extra.size() == uses.size():
-			for index in uses.size():
-				if extra[index] == true: uses[index] += 1
 	return uses
 
 static func available(hero: Dictionary) -> Array[int]:

@@ -1,15 +1,9 @@
 class_name ELFirstResearch
 extends RefCounted
-## Optional remake ruleset built on the original's unused ResearchTree table
-## (74 nodes; the laboratory that made its research points was cut with the
-## first game's gold economy, and the second game carries the same table
-## untouched and never reads it either). This class is the shared core, the
-## tree, a player's record (points, finished nodes), opening, paying for and
-## saving research, and the first game's rules; the second game's rules live
-## in ELSecondResearch and are called from here where the games differ.
-##
-## First game, solo missions outside the campaign: a lord earns research
-## points each day and for won battles, spends them on the nodes of
+## Optional remake ruleset for solo Etherlords I missions outside the campaign:
+## the original's unused ResearchTree table (74 nodes; the laboratory that made
+## its research points was cut with the gold economy) put to work. A lord earns
+## research points each day and for won battles, spends them on the nodes of
 ## its colour's branch. The lord knows a spell once it is researched or once a
 ## hero of the lord buys it in a spell shop; a known spell is in the reserve
 ## of every hero of the lord, without runes and without end. Shops
@@ -42,27 +36,20 @@ const KNOWN_TIP := "Known to your lord: always in the reserve, without runes."
 const FREE_TIP := "Researched: its first cast in each battle spends no rune."
 ## The computer takes a spell over a book slot only for this much gain.
 const AI_GAIN := 0.5
-const HELP := "A remake ruleset built from the research tree cut from the original (both games ship the table and neither uses it). Etherlords I, solo missions outside the campaign: each lord earns research points every day (more for each spell shop held, by its level) and for won battles, and spends them in the Research screen. The lord knows every researched spell and every spell one of its heroes has bought in a spell shop, and those spells are always in the reserve of all its heroes' spellbooks, without runes. A researched spell in a hero's book can also be cast once in each battle without spending a rune; runes pay for every other cast. Computer lords research too. Etherlords II, the Green, Red, Blue and Black campaigns (not the White one) and solo maps: your hero earns points every day, for won battles and the first visit to each laboratory, and for every chapter won; research carries from chapter to chapter and starts again with each campaign. A researched node puts a copy of each of its spells in the hero's bag, and the first copy of a researched spell in the deck has one more use in every battle. Rare spells open from a campaign's third chapter, unique ones from its fourth. Computer players do not research there. The Kinets' branch is the remake's own: the original table has none. Off by default; chosen when a game or campaign starts and saved with it."
+const HELP := "A ruleset built from the research tree cut from the original, for solo Etherlords I missions outside the campaign. Each lord earns research points every day (more for each spell shop held, by its level) and for won battles, and spends them in the Research screen. The lord knows every researched spell and every spell one of its heroes has bought in a spell shop, and those spells are always in the reserve of all its heroes' spellbooks, without runes. A researched spell in a hero's book can also be cast once in each battle without spending a rune; runes pay for every other cast. Computer lords research too. The Kinets' branch is the remake's own: the original table has none. Off by default; saved with the game."
 ## Requirements that name no node: the likely intended one (as the wiki shows).
 const INFERRED := {"wings of caves": "wing of caves", "natures venm": "natures venom"}
 static var _trees := {}
 
 ## Whether the ruleset may be switched on for this game at all.
 static func allowed(state: ELAdventureSession) -> bool:
-	if state == null or state.map == null or state.tutorial: return false
-	if state.map.profile.id == "el2": return ELSecondResearch.allowed(state)
-	if state.map.profile.id != "el1": return false
+	if state == null or state.map == null or state.map.profile.id != "el1" or state.tutorial: return false
 	# A campaign's mission names its campaign (or, in tests, is flagged).
 	var campaign: Variant = state.scenario.get("campaign", false)
 	return not ((campaign is bool and campaign) or (campaign is String and not campaign.is_empty()) or state.scenario.has("number"))
 
 static func enabled(state: ELAdventureSession) -> bool:
 	return allowed(state) and bool(state.research.get("enabled", false))
-
-## Whether the Options switch may turn the ruleset on or off during a game:
-## a second-game campaign fixes its choice when it starts.
-static func switchable(state: ELAdventureSession) -> bool:
-	return allowed(state) and not ELSecondResearch.fixed(state)
 
 static func configure(state: ELAdventureSession, on: bool) -> void:
 	if not allowed(state): return
@@ -72,7 +59,7 @@ static func configure(state: ELAdventureSession, on: bool) -> void:
 ## A saved session flag: absent in saves from before the ruleset (off).
 static func valid(raw: Variant, edition: String) -> bool:
 	if raw is Dictionary and raw.is_empty(): return true
-	return edition in ["el1", "el2"] and raw is Dictionary and raw.get("version") == VERSION and raw.get("enabled") is bool
+	return edition == "el1" and raw is Dictionary and raw.get("version") == VERSION and raw.get("enabled") is bool
 
 # --- The tree ------------------------------------------------------------------
 
@@ -86,7 +73,7 @@ static func tree(profile: ELProfile) -> Dictionary:
 	var key := profile.get_instance_id()
 	if _trees.has(key): return _trees[key]
 	var nodes := {}
-	var table: Dictionary = profile.table("ResearchTree") if profile.id in ["el1", "el2"] else {}
+	var table: Dictionary = profile.table("ResearchTree") if profile.id == "el1" else {}
 	var by_name := {}
 	for name: Variant in table: by_name[str(name).to_lower()] = int(table[name].get("ID", -1))
 	for name: Variant in table:
@@ -136,7 +123,6 @@ static func _list(value: Variant) -> Array[String]:
 
 ## A spell a hero can hold in the reserve: a working card that is no cantrip.
 static func _takeable(profile: ELProfile, code: String) -> bool:
-	if profile.id == "el2": return ELSecondResearch.takeable(profile, code)
 	return ELSpellInventory.is_spell(profile, code) and ELFirstSpellShop.on_sale(profile, code) and profile.table("CombatSpells")[code].get("Rarity") != "Cantrip"
 
 static func _link(nodes: Dictionary) -> void:
@@ -210,9 +196,7 @@ static func node(profile: ELProfile, id: int) -> Dictionary:
 
 ## The branch a lord researches: its colour's.
 static func branch(state: ELAdventureSession, player: int) -> Array:
-	var people := str(state.players.get(player, {}).get("color", ""))
-	if state.map.profile.id == "el2": people = ELSecondResearch.people(state, player)
-	return tree(state.map.profile).colors.get(people, [])
+	return tree(state.map.profile).colors.get(str(state.players.get(player, {}).get("color", "")), [])
 
 ## Per-player record, created on first use.
 static func data(state: ELAdventureSession, player: int) -> Dictionary:
@@ -241,8 +225,6 @@ static func problem(state: ELAdventureSession, player: int, id: int) -> String:
 	if not branch(state, player).has(id): return "This research belongs to another people."
 	if done(state, player, id): return "Already researched."
 	if not open(state, player).has(id): return "Research what leads to it first."
-	# Second game: the campaign's rarity ladder.
-	if state.map.profile.id == "el2" and not ELSecondResearch.capped(state, id).is_empty(): return ELSecondResearch.capped(state, id)
 	if points(state, player) < int(node(state.map.profile, id).cost): return "Not enough research points."
 	return ""
 
@@ -252,7 +234,6 @@ static func research(state: ELAdventureSession, player: int, id: int) -> String:
 	var record := data(state, player)
 	record.points = int(record.points) - int(node(state.map.profile, id).cost)
 	record.done.append(id)
-	if state.map.profile.id == "el2": ELSecondResearch.grant(state, player, id)
 	_pass_free(state, player)
 	state.event.emit({"kind": "research_changed", "player": player, "node": id})
 	return ""
@@ -272,7 +253,6 @@ static func _pass_free(state: ELAdventureSession, player: int) -> void:
 ## Points a lord earns each day.
 static func income(state: ELAdventureSession, player: int) -> int:
 	if branch(state, player).is_empty(): return 0
-	if state.map.profile.id == "el2": return ELSecondResearch.DAY_POINTS
 	var total := BASE_POINTS
 	for item: Dictionary in state.objects.values():
 		if item.get("type") == "el1_spell_shop" and item.get("alive", false) and int(item.get("owner", -1)) == player:
@@ -300,9 +280,6 @@ static func new_day(state: ELAdventureSession) -> void:
 static func award_win(state: ELAdventureSession, victor: Dictionary, loser: Dictionary) -> void:
 	var owner := int(victor.get("owner", -1))
 	if owner < 1 or victor.get("type") != "hero": return
-	if state.map.profile.id == "el2":
-		earn(state, owner, ELSecondResearch.win_points(loser))
-		return
 	earn(state, owner, WIN_MONSTER if loser.get("type") == "monster" else WIN_HERO)
 
 # --- Taking spells ---------------------------------------------------------------
@@ -448,43 +425,26 @@ static func ai_take(state: ELAdventureSession, hero: Dictionary) -> int:
 # --- Saves -----------------------------------------------------------------------
 
 static func restore(state: ELAdventureSession) -> String:
+	var nodes: Dictionary = tree(state.map.profile).nodes
 	for player: int in state.players:
 		var raw: Variant = state.players[player].get("research")
 		if raw == null: continue
-		var clean: Variant = cleaned(state.map.profile, raw)
-		if clean == null: return "Invalid saved research."
-		state.players[player].research = clean
+		if not raw is Dictionary or raw.get("version") != VERSION or not raw.get("done") is Array or raw.done.size() > 10000: return "Invalid saved research."
+		for field: String in ["points", "earned"]:
+			if not ELLuaSave._integer(raw.get(field), 0, 100000000): return "Invalid saved research."
+			raw[field] = int(raw[field])
+		var finished: Array = []
+		for id: Variant in raw.done:
+			if not ELLuaSave._integer(id, 0, 1000000): return "Invalid saved research."
+			# A node a later version of the tree no longer has is dropped.
+			if nodes.has(int(id)) and not finished.has(int(id)): finished.append(int(id))
+		raw.done = finished
+		var learnt: Array = []
+		if raw.has("known"):
+			if not raw.known is Array or raw.known.size() > 10000: return "Invalid saved research."
+			for code: Variant in raw.known:
+				if not code is String: return "Invalid saved research."
+				if _takeable(state.map.profile, code) and not learnt.has(code): learnt.append(code)
+		raw.known = learnt
+		raw.version = VERSION
 	return ""
-
-## A saved or carried record checked and normalised: integers back from JSON,
-## nodes the tree no longer has dropped; null when it is not a record.
-static func cleaned(profile: ELProfile, raw: Variant) -> Variant:
-	var nodes: Dictionary = tree(profile).nodes
-	if not raw is Dictionary or raw.get("version") != VERSION or not raw.get("done") is Array or raw.done.size() > 10000: return null
-	raw = raw.duplicate(true)
-	for field: String in ["points", "earned"]:
-		if not ELLuaSave._integer(raw.get(field), 0, 100000000): return null
-		raw[field] = int(raw[field])
-	var finished: Array = []
-	for id: Variant in raw.done:
-		if not ELLuaSave._integer(id, 0, 1000000): return null
-		# A node a later version of the tree no longer has is dropped.
-		if nodes.has(int(id)) and not finished.has(int(id)): finished.append(int(id))
-	raw.done = finished
-	var learnt: Array = []
-	if raw.has("known"):
-		if not raw.known is Array or raw.known.size() > 10000: return null
-		for code: Variant in raw.known:
-			if not code is String: return null
-			if _takeable(profile, code) and not learnt.has(code): learnt.append(code)
-	raw.known = learnt
-	# Second game: the laboratories visited in this chapter (map object ids).
-	if raw.has("visited"):
-		if not raw.visited is Array or raw.visited.size() > 10000: return null
-		var visited: Array = []
-		for id: Variant in raw.visited:
-			if not ELLuaSave._integer(id, 0, 100000000): return null
-			if not visited.has(int(id)): visited.append(int(id))
-		raw.visited = visited
-	raw.version = VERSION
-	return raw

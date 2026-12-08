@@ -7,8 +7,6 @@ extends Control
 ## and stone, its column box and header strips, the lobby's button plate, and
 ## the combat lists' spell tiles (ELListLook) with their own marks, the dark
 ## veil on what cannot be used yet and the bright border on what is held.
-## The second game's screen is the same one in that game's menu look, with its
-## own rules' words (ELSecondResearch).
 signal closed
 ## The panel is laid out for this screen and enlarged on larger ones.
 const DESIGN := Vector2(1280, 720)
@@ -104,7 +102,7 @@ func build(session: ELAdventureSession, lord: int) -> void:
 	side.custom_minimum_size.x = SIDE_WIDTH
 	side.add_theme_constant_override("separation", 6)
 	side_box.add_child(side)
-	var where := _label(_t(WHERE_SECOND if _second() else "Every spell your lord knows is in the reserve of each hero's spellbook, without runes. Put it into the book there."), 12, ELMenuKit.NOTE_INK)
+	var where := _label(_t("Every spell your lord knows is in the reserve of each hero's spellbook, without runes. Put it into the book there."), 12, ELMenuKit.NOTE_INK)
 	where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	where.custom_minimum_size.x = SIDE_WIDTH
 	side.add_child(where)
@@ -123,13 +121,6 @@ func build(session: ELAdventureSession, lord: int) -> void:
 	var open := ELFirstResearch.open(state, player)
 	if not open.is_empty(): selected = open[0]
 	refresh()
-
-const WHERE_SECOND := "A researched node puts a copy of each of its spells in your hero's bag. Put them into the deck there."
-const RULE_SECOND_DONE := "Researched: the first copy of each in the deck has one more use in every battle."
-const RULE_SECOND := "Once researched, a copy of each goes into your hero's bag, and the first copy in the deck has one more use in every battle."
-
-func _second() -> bool:
-	return state.map.profile.id == "el2"
 
 func _t(text: String) -> String:
 	return ELRemakeText.t(text, state.map.profile)
@@ -174,8 +165,7 @@ func _caption(text: String, featured := false) -> Control:
 
 func refresh() -> void:
 	var record := ELFirstResearch.data(state, player)
-	var wins := [ELSecondResearch.WIN_CREATURE, ELSecondResearch.WIN_HERO] if _second() else [ELFirstResearch.WIN_MONSTER, ELFirstResearch.WIN_HERO]
-	_points.text = _t("Research points: %d   (+%d a day; battles won: +%d, against a hero +%d)") % [int(record.get("points", 0)), ELFirstResearch.income(state, player), wins[0], wins[1]]
+	_points.text = _t("Research points: %d   (+%d a day; battles won: +%d, against a hero +%d)") % [int(record.get("points", 0)), ELFirstResearch.income(state, player), ELFirstResearch.WIN_MONSTER, ELFirstResearch.WIN_HERO]
 	_points.tooltip_text = _income_tip()
 	_canvas.queue_redraw()
 	for child: Node in _detail.get_children(): child.queue_free()
@@ -204,7 +194,6 @@ func refresh() -> void:
 	var known := ELFirstResearch.known(state, player)
 	if not node.spells.is_empty():
 		var rule := _label(_t("Researched: each of these is cast once in every battle without a rune.") if done else _t("Once researched, each of these is cast once in every battle without a rune."), 11, ELMenuKit.NOTE_INK)
-		if _second(): rule.text = _t(RULE_SECOND_DONE if done else RULE_SECOND)
 		rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_detail.add_child(rule)
 	for code: String in node.spells:
@@ -244,12 +233,6 @@ func _research() -> void:
 
 ## Where the day's points come from: the castle and each held spell shop.
 func _income_tip() -> String:
-	if _second():
-		var lines: Array[String] = [_t("Each day: +%d") % ELSecondResearch.DAY_POINTS,
-			_t("A won battle: +%d, against a hero +%d.") % [ELSecondResearch.WIN_CREATURE, ELSecondResearch.WIN_HERO],
-			_t("The first visit to a laboratory or menagerie: +%d, +%d or +%d by its rarity.") % [ELSecondResearch.LAB_POINTS.Common, ELSecondResearch.LAB_POINTS.Rare, ELSecondResearch.LAB_POINTS.Unique],
-			_t("A chapter won: +%d, carried into the next chapter.") % ELSecondResearch.CHAPTER_POINTS]
-		return "\n".join(lines)
 	var lines: Array[String] = [_t("Each day: +%d") % ELFirstResearch.income(state, player), _t("Castle: +%d") % ELFirstResearch.BASE_POINTS]
 	for item: Dictionary in state.objects.values():
 		if item.get("type") == "el1_spell_shop" and item.get("alive", false) and int(item.get("owner", -1)) == player:
@@ -296,8 +279,7 @@ func _draw_tree() -> void:
 		var node: Dictionary = nodes[id]
 		var box := _box(node)
 		var done := ELFirstResearch.done(state, player, id)
-		# Second game: a node above the chapter's rarity is drawn as closed.
-		var ready := open.has(id) and (not _second() or ELSecondResearch.capped(state, id).is_empty())
+		var ready := open.has(id)
 		var affordable := ready and points >= int(node.cost)
 		var body := Rect2(box.position + Vector2(0, TITLE_HEIGHT - 1), Vector2(box.size.x, box.size.y - TITLE_HEIGHT + 1))
 		_canvas.draw_rect(body, Color("0a0a0ae8"))

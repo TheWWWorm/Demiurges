@@ -42,8 +42,6 @@ static func end_day(state: ELAdventureSession, hero: Dictionary) -> bool:
 			if (kind == "hero" or kind == "monster") and other.alive and other.uid != hero.uid: _refill_day(state, other)
 		ELBattlegrounds.new_day(state)
 		ELResourceSites.settle_income(state, true)
-		# Remake research rules: the day's points.
-		ELFirstResearch.new_day(state)
 		# CCloseBowls runs before the begin-of-turn fog recompute.
 		ELFog.close_eyes(state)
 		state.event.emit({"kind": "day_changed", "day": state.day})

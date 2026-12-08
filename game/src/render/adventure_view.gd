@@ -504,10 +504,6 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 	if solo_first and restored.is_empty() and settings != null:
 		ELAstronomicalEvents.configure(state, bool(scenario.get("astronomical_events", settings.values.get("astronomical_events", true))))
 		ELFirstResearch.configure(state, bool(scenario.get("research_rules", settings.values.get("research_rules", false))))
-	# Second game, a solo map: the research rules chosen when it started (a
-	# campaign's chapter takes them from its progress, ELSecondResearch).
-	elif profile.id == "el2" and solo and restored.is_empty() and settings != null and not scenario.has(ELSecondCampaign.KEY) and not state.tutorial:
-		ELFirstResearch.configure(state, bool(scenario.get("research_rules", settings.values.get("research_rules", false))))
 	_refresh_research_button()
 	_loading(1.0)
 	return true
@@ -929,7 +925,6 @@ func _refresh_hero_info() -> void:
 		return
 	if second_hud != null:
 		_refresh_second_hud(hero)
-		_refresh_research_button()
 		return
 	var level := int(hero.get("level", 1))
 	var experience := str(ELHeroProgression.effective(hero)) + (" / %d XP" % ELHeroProgression.threshold(state.map.profile, level + 1) if level < ELHeroProgression.MAX_LEVEL else " XP · Maximum level")
@@ -2516,7 +2511,7 @@ func _state_event(data: Dictionary) -> void:
 		"global_spell_history":
 			if global_history != null and int(data.player) == state.current_player: global_history.sync_history()
 		"research_changed":
-			if int(data.player) == _research_player(): _refresh_research_button()
+			if int(data.player) == state.current_player: _refresh_research_button()
 		"resources_changed", "day_changed":
 			# A shop's upgrade changes the day's research points.
 			_refresh_research_button()
@@ -3422,7 +3417,7 @@ func open_global_spells(prompt := false) -> void:
 ## Research rules (ELFirstResearch): the lord's research tree.
 func open_research() -> void:
 	if strategic_session != null: return
-	if research_view != null or paused or (hud == null and second_hud == null) or not ELFirstResearch.enabled(state) or not state.players.has(_research_player()): return
+	if research_view != null or paused or hud == null or not ELFirstResearch.enabled(state) or not state.players.has(state.current_player): return
 	paused = true
 	dragging = false
 	if world != null: world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -3431,10 +3426,9 @@ func open_research() -> void:
 	ui.add_child(scrim)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
-	if second_hud != null: second_hud.hide_map_tooltip()
 	research_view = ELFirstResearchView.new()
 	scrim.add_child(research_view)
-	research_view.build(state, _research_player())
+	research_view.build(state, state.current_player)
 	research_view.closed.connect(_close_research)
 
 func _close_research() -> void:
@@ -3460,19 +3454,7 @@ func _research_icon() -> Texture2D:
 		for code: String in ELFirstResearch.node(state.map.profile, id).spells: return state.map.profile.card_icon(code)
 	return null
 
-## Whose research the screen and the bar show: the second game's computer
-## players take turns as the current player, so there the local one.
-func _research_player() -> int:
-	return ELSecondResearch.local_player(state) if state.map.profile.id == "el2" else state.current_player
-
 func _refresh_research_button() -> void:
-	if second_hud != null:
-		var local := _research_player()
-		var shown := ELFirstResearch.enabled(state) and not ELFirstResearch.branch(state, local).is_empty()
-		var points := ELFirstResearch.points(state, local)
-		var daily := ELFirstResearch.income(state, local)
-		second_hud.set_research(shown, points, daily, ELRemakeText.t("Research: %d points, +%d a day. Open the Research screen to spend them (Research rules).", state.map.profile) % [points, daily])
-		return
 	if research_button == null or not is_instance_valid(research_button): return
 	var on := ELFirstResearch.enabled(state)
 	if not on:
@@ -4348,7 +4330,6 @@ func _build_second_controls() -> void:
 	second_hud.notebook_requested.connect(_second_panel_command.bind(open_notebook))
 	second_hud.options_requested.connect(_second_panel_command.bind(open_options))
 	second_hud.centre_requested.connect(_centre_hero)
-	second_hud.research_pressed.connect(_second_panel_command.bind(open_research))
 	second_hud.minimap_clicked.connect(func(cell: Vector2):
 		if state.camera_locked: return
 		following = -1

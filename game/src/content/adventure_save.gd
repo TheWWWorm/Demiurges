@@ -369,8 +369,6 @@ func decode(raw: Variant, profiles: Dictionary) -> Dictionary:
 		if not problem.is_empty(): return _reject(next, problem)
 	elif not ELSecondCampaign.restore(next, raw.get("scenario")):
 		return _reject(next, "Invalid saved campaign progress.")
-	elif not ELFirstResearch.restore(next).is_empty():
-		return _reject(next, "Invalid saved research.")
 	elif not ELSecondAmbience.restore(next, raw.get("ambience")):
 		return _reject(next, "Invalid saved weather and music.")
 	else:

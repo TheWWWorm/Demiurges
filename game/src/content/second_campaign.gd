@@ -127,9 +127,6 @@ static func capture(state: ELAdventureSession) -> Dictionary:
 	for key: Variant in variables:
 		var value: Variant = variables[key]
 		if key is String and (value is String or value is bool or value is int or value is float): result.variables[key] = value
-	# Remake research rules: the player's research and the chapter's points.
-	var research := ELSecondResearch.carry(state)
-	if not research.is_empty(): result.research = research
 	return result
 
 ## Chapter start: applies the carried block, then PrevCampaign (persistent),
@@ -147,9 +144,6 @@ static func start_chapter(state: ELAdventureSession, data: Dictionary) -> String
 		apply(state, block)
 	state.set_variable("PrevCampaign", str(data.prev), true)
 	state.scenario[KEY] = data.duplicate(true)
-	# Remake research rules (chosen when the campaign started): the carried
-	# research, or a chapter-list start's allowance.
-	ELSecondResearch.start_chapter(state, data, block)
 	return ""
 
 static func apply(state: ELAdventureSession, block: Dictionary) -> void:
@@ -214,10 +208,6 @@ static func valid(data: Variant) -> bool:
 	if data.has("ai") and not ELAIChoice.valid(data.ai): return false
 	# Optional (older saves lack it): the first-specialisation hint was shown.
 	if data.has("spec_hint") and not data.spec_hint is bool: return false
-	# Optional (older saves lack it): the remake research rules chosen for the
-	# campaign, and the research the intermission carries.
-	if data.has("research_rules") and not data.research_rules is bool: return false
-	if data.intermission.has("research") and not ELSecondResearch.valid_carried(data.intermission.research): return false
 	# Optional (older saves lack it): rows of the chapters already won.
 	if data.has("played"):
 		if not data.played is Array or data.played.size() > MAX_ROWS: return false
