@@ -16,6 +16,8 @@ const RIGHT := Vector2(317, 0)
 const SLOTS := 5
 const STEP := 53.0
 const ICON := Vector2(50, 50)
+## The ink of the counts drawn on icons (runes, artifact charges).
+const DIGIT_INK := Color("f6e7a8")
 const BAR := Rect2(5, 134, 306, 56)
 const TEXT := Color("f2eee4")
 const CAPTION := Color("d8c89a")
@@ -609,7 +611,7 @@ func _draw_sheet() -> void:
 				ELFirstSpellCells.draw_empty(sheet, profile, rect)
 				continue
 			ELFirstSpellCells.draw_spell(sheet, profile, str(cards[index]), rect)
-			if index < uses.size() and ELRunes.shown(int(uses[index])): _digits(rect, str(int(uses[index])), font)
+			if index < uses.size() and ELRunes.shown(int(uses[index])): _digits(rect, str(int(uses[index])), font, rune_ink(int(uses[index]), index < free.size() and free[index]))
 			if index < free.size() and free[index]: _free_mark(rect, font)
 		# Skills: the icon in the box left of each name (the middle of the
 		# 50 px icon, cut to the box's shape), the rank as one to three stars.
@@ -800,11 +802,16 @@ func book_uses(side: int) -> Array:
 func _portrait(hero: Dictionary) -> Texture2D:
 	return profile.portrait(int(hud._art.portrait_row(hero).get("Face", 0)))
 
-func _digits(rect: Rect2, text: String, font: Font) -> void:
+## The ink of a spell's rune count: red once its runes are spent (#433),
+## unless a free cast (research rules) is still on it.
+func rune_ink(count: int, free: bool) -> Color:
+	return ELRunes.SPENT_INK if count == 0 and not free else DIGIT_INK
+
+func _digits(rect: Rect2, text: String, font: Font, ink := DIGIT_INK) -> void:
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	var at := rect.end - Vector2(width + 3, 4)
 	sheet.draw_string(font, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0, 0, 0, 0.9))
-	sheet.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f6e7a8"))
+	sheet.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
 
 func _star(center: Vector2) -> void:
 	for pass_index in 2:

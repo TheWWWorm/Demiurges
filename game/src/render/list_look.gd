@@ -98,6 +98,8 @@ class GlyphNumber extends Control:
 	var sheet: Texture2D
 	var step := 8
 	var last := Vector2(39, 39)
+	## The glyphs' tint over their own colour (the black copy stays black).
+	var ink := Color.WHITE
 
 	func _draw() -> void:
 		if sheet == null: return
@@ -107,7 +109,7 @@ class GlyphNumber extends Control:
 			var source := Rect2(code * 10, 246, 10, 10)
 			var at := last - Vector2(k * step, 0)
 			draw_texture_rect_region(sheet, Rect2(at + Vector2.ONE, Vector2(10, 10)), source, Color.BLACK)
-			draw_texture_rect_region(sheet, Rect2(at, Vector2(10, 10)), source)
+			draw_texture_rect_region(sheet, Rect2(at, Vector2(10, 10)), source, ink)
 
 ## A charge number in the original glyphs on a 50 px rail item.
 func number(value: int, first_game: bool) -> GlyphNumber:

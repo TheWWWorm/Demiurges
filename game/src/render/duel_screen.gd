@@ -1352,6 +1352,11 @@ func _purchase_price(row: Dictionary) -> String:
 		if amount > 0: price.append("%s %d" % [resource_title(i), amount])
 	return ", ".join(price)
 
+## The ink of a first-game book spell's rune label in the hero editor: red
+## for a spell with no runes, which cannot be cast in the battle (#433).
+static func rune_label_ink(label: String) -> Color:
+	return ELRunes.SPENT_INK if label == "0" else Color("9de2d8")
+
 ## An artifact's charge count at the icon's lower right in the battle rail's
 ## glyph digits (ELListLook.number), scaled with the icon; nothing below 0.
 static func draw_charge_digits(canvas: CanvasItem, look: ELListLook, icon: Rect2, value: int, first: bool) -> void:
@@ -2884,7 +2889,7 @@ class BookView extends Control:
 			var label := "" if (reserve or not screen.el1()) else (str(count) if not (screen.el1() and screen._cantrip(list[index].card)) else "∞")
 			if not label.is_empty():
 				draw_string_outline(font, icon_rect.position + Vector2(3, icon_rect.size.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color.BLACK)
-				draw_string(font, icon_rect.position + Vector2(3, icon_rect.size.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("9de2d8"))
+				draw_string(font, icon_rect.position + Vector2(3, icon_rect.size.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ELDuelScreen.rune_label_ink(label))
 		if not reserve:
 			var count_text := "%d / %d" % [p.cards.size(), slots]
 			draw_string(font, Vector2(size.x - font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, -4), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ELFrontMenu.BODY_INK)

@@ -228,7 +228,8 @@ func _name_arrows() -> void:
 ## "chance" (0..1), "faces" and "names" (the local side first), "grade" (-1
 ## none), "loss", "pending", "tooltip"}; "watch": {"texture"}; "runner":
 ## {"texture", "score", "over" (GAME OVER lit: it blinks)}.
-## A cell is {"icon": Texture2D, "tooltip", "count" (-1 for none), "dim", "free" (the research rules' free cast)}.
+## A cell is {"icon": Texture2D, "tooltip", "count" (-1 for none), "dim", "spent" (a
+## spellbook slot with nothing left: its count is red), "free" (the research rules' free cast)}.
 func set_content(key: String, value: Variant) -> void:
 	if content.has(key) and content[key] == value: return
 	if key == "advice" and content.has(key) and content[key].get("available", false) and value.get("available", false):
@@ -410,7 +411,7 @@ func _cell(cell: Dictionary, rect: Rect2) -> void:
 		if cell.get("dim", false) and look != null and look.veil != null: _canvas.draw_texture_rect(look.veil, rect, false, ELListLook.VEIL_TINT)
 		elif _hovered == _spots.size() and look != null and look.hover != null: _canvas.draw_texture_rect(look.hover, rect, false)
 	var count := int(cell.get("count", -1))
-	if count >= 0: _glyphs(str(count), rect.end - Vector2(1, 1))
+	if count >= 0: _glyphs(str(count), rect.end - Vector2(1, 1), ELRunes.SPENT_INK if cell.get("spent", false) else Color.WHITE)
 	# Research rules: a spell whose first cast in this battle is free.
 	if cell.get("free", false) and _pass == 1:
 		_canvas.draw_rect(Rect2(rect.position, Vector2(minf(rect.size.x, 17), 11)), Color(0.02, 0.07, 0.02, 0.92))
@@ -419,12 +420,12 @@ func _cell(cell: Dictionary, rect: Rect2) -> void:
 	_spots.append({"rect": rect, "tooltip": cell.get("tooltip", "")})
 
 ## A number in the rail's digit glyphs (ELListLook.GlyphNumber's sheet), its
-## last digit's cell ending at `corner`.
-func _glyphs(text: String, corner: Vector2) -> void:
+## last digit's cell ending at `corner`, tinted by `ink`.
+func _glyphs(text: String, corner: Vector2, ink := Color.WHITE) -> void:
 	if _pass != 1: return
 	var sheet: Texture2D = look.hover.atlas if look != null and look.hover != null else null
 	if sheet == null:
-		_text(text, corner - Vector2(1, 0), 10, Color.WHITE, 1, true)
+		_text(text, corner - Vector2(1, 0), 10, ink, 1, true)
 		return
 	for k in text.length():
 		var code := text.unicode_at(text.length() - 1 - k) - 0x2d
@@ -432,7 +433,7 @@ func _glyphs(text: String, corner: Vector2) -> void:
 		var source := Rect2(code * 10, 246, 10, 10)
 		var at := corner - Vector2(10 + k * 8, 10)
 		_canvas.draw_texture_rect_region(sheet, Rect2(at + Vector2.ONE, Vector2(10, 10)), source, Color.BLACK)
-		_canvas.draw_texture_rect_region(sheet, Rect2(at, Vector2(10, 10)), source)
+		_canvas.draw_texture_rect_region(sheet, Rect2(at, Vector2(10, 10)), source, ink)
 
 ## The radio pair, then two rows, one per hero: the portrait and the newest
 ## items that fit; the last place counts the rest.

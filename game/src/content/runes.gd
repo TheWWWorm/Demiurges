@@ -9,6 +9,11 @@ static func unlimited(profile: ELProfile, hero: Dictionary, card: String) -> boo
 ## endless, so no count is drawn for it, as the original shows none (#411).
 const FREE_EXCHANGE := 100000
 
+## The ink of a rune count that has run out, so a copy that cannot be cast
+## stands out (#433): the red the original's shops give a price the player
+## cannot pay.
+const SPENT_INK := Color(1, 0, 0)
+
 ## Whether a slot's rune count is drawn on its spell.
 static func shown(count: int) -> bool:
 	return count >= 0 and count < FREE_EXCHANGE

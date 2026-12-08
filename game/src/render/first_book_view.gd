@@ -326,7 +326,7 @@ func _draw_sheet() -> void:
 		var entry := entries[index]
 		var allowed := ELSpellInventory.allows(profile, hero(), str(entry.card))
 		ELFirstSpellCells.draw_spell(sheet, profile, str(entry.card), rect, WHITE if allowed else Color(0.45, 0.45, 0.45))
-		if int(entry.uses) >= 0: _digits(rect, str(int(entry.uses)), font)
+		if int(entry.uses) >= 0: _digits(rect, str(int(entry.uses)), font, rune_ink(int(entry.uses), entry.get("endless", false)))
 		if entry.get("endless", false):
 			# Research rules: a spell the lord knows never runs out here.
 			sheet.draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - 17), Vector2(24, 17)), Color(0.02, 0.07, 0.02, 0.92))
@@ -334,7 +334,7 @@ func _draw_sheet() -> void:
 		elif int(entry.count) > 1:
 			var text := "×%d" % int(entry.count)
 			sheet.draw_string(font, rect.position + Vector2(4, 15), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0, 0, 0, 0.9))
-			sheet.draw_string(font, rect.position + Vector2(3, 14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("f6e7a8"))
+			sheet.draw_string(font, rect.position + Vector2(3, 14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, DIGIT_INK)
 		if index == reserve_pick: sheet.draw_rect(rect.grow(1), PICK, false, 2.0)
 	var kinds := ELResources.types("el1")
 	var wallet: Dictionary = state.players.get(int(hero().get("owner", 0)), {}).get("resources", {})

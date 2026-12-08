@@ -6251,6 +6251,8 @@ func _refresh() -> void:
 		# for a generated card (EL2 ``, EL1 ``; both step 8 px).
 		if uses >= 0 and uses <= 1000:
 			var charges := _list_look().number(uses, false)
+			# A copy with none left, which cannot be cast, counts in red (#433).
+			if uses == 0: charges.ink = ELRunes.SPENT_INK
 			charges.set_meta("charge_label", true)
 			button.add_child(charges)
 		# Both games' hand list: a card that can be picked plays the list's
@@ -10273,7 +10275,7 @@ func _fill_gap(concealed: bool) -> void:
 			if held > 0: tip += "\n" + ELRemakeText.t("In hand: %d", profile) % held
 			# The second game draws a slot as often as it has charges to give.
 			if profile.id == "el2" and total > 0 and left[slot] > 0: tip += "\n" + ELRemakeText.t("Chance to be drawn next: %d%%", profile) % roundi(100.0 * left[slot] / total)
-			book.append({"icon": profile.card_icon(card), "tooltip": tip, "count": (maxi(0, left[slot] - 1) if marked else left[slot]) if uses >= 0 else -1, "dim": left[slot] == 0, "free": marked})
+			book.append({"icon": profile.card_icon(card), "tooltip": tip, "count": (maxi(0, left[slot] - 1) if marked else left[slot]) if uses >= 0 else -1, "dim": left[slot] == 0, "spent": uses >= 0 and left[slot] == 0, "free": marked})
 	for panel in gap_panels: panel.set_content("book", book)
 	var graves: Array = []
 	var auras: Array = []
