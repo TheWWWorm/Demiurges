@@ -62,6 +62,11 @@ var blocked: Callable
 var touch: ELTouchInput
 ## The deck editor can show the first game's frame on hover as well.
 var hover_in_first_game := false
+## Picks the control under the pointer itself (first game's adventure
+## screens): Godot keeps the control a button was pressed on as the hovered
+## one while that button is held, so a held right button moved onto another
+## control would keep the first one's tooltip. Empty: Godot's hovered control.
+var pick: Callable
 ## The battle's status and affect icons sit outside the holder; tooltips
 ## of the map panels and boxes leave them to the battle's own tooltip.
 var battle_icons := true
@@ -220,7 +225,6 @@ func _process(delta: float) -> void:
 	if blocked.is_valid() and blocked.call():
 		hide_tip()
 		return
-	var hovered := get_viewport().gui_get_hovered_control()
 	var first := profile != null and profile.id == "el1"
 	var touch_hold := touch != null and touch.holding()
 	var inspecting := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or touch_hold
@@ -230,6 +234,7 @@ func _process(delta: float) -> void:
 	var point := get_viewport().get_mouse_position()
 	if touch_hold: point = touch.hold_position()
 	elif right_clicked: point = click_at
+	var hovered: Control = pick.call(point) if pick.is_valid() else get_viewport().gui_get_hovered_control()
 	if not inspecting and not right_clicked: _right_click_control = null
 	if is_instance_valid(_right_click_control) and _right_click_control.is_visible_in_tree():
 		var local := _right_click_control.get_global_transform_with_canvas().affine_inverse() * point
@@ -294,6 +299,56 @@ static func pointer_area(pixels_per_unit: float) -> Rect2:
 	var reach := ELCursorDriver.reach()
 	if not reach.has_area() or pixels_per_unit <= 0.0: return Rect2()
 	return Rect2(reach.position / pixels_per_unit, reach.size / pixels_per_unit)
+
+## The topmost visible control under `point` (viewport pixels) that takes
+## the mouse, in `node` and its children, as Godot's own picking finds it:
+## later children first, a control's children before itself, controls that
+## ignore the mouse passed through. Null over none.
+static func pick_control(node: Node, point: Vector2) -> Control:
+	if node is CanvasItem and not (node as CanvasItem).visible: return null
+	if node is Window or node is CanvasLayer: return null
+	for index in range(node.get_child_count() - 1, -1, -1):
+		var found := pick_control(node.get_child(index), point)
+		if found != null: return found
+	if not node is Control: return null
+	var control := node as Control
+	if control.mouse_filter == Control.MOUSE_FILTER_IGNORE: return null
+	var local := control.get_global_transform_with_canvas().affine_inverse() * point
+	if control.get_script() != null and control.has_method("_has_point"): return control if control._has_point(local) else null
+	return control if Rect2(Vector2.ZERO, control.size).has_point(local) else null
+
+## Content in the first game's picture tooltip layout: the picture, the
+## title beside it and the description under both (global spells, skills).
+static func picture_content(picture: Texture2D, picture_size: Vector2, title: String, body: String, wrap := 366.0) -> Dictionary:
+	var labels: Array = []
+	var left := picture_size.x + 10.0 if picture != null else 0.0
+	if not ELTooltipWidth.blank(title): labels.append({"text": title.strip_edges(), "at": Vector2(left, 0)})
+	var top := picture_size.y + 10.0 if picture != null else (LINE * title.strip_edges().split("\n").size() + 6.0 if not ELTooltipWidth.blank(title) else 0.0)
+	if not ELTooltipWidth.blank(body): labels.append({"text": body.strip_edges(), "at": Vector2(0, top)})
+	return {"labels": labels, "picture": {"texture": picture, "at": Vector2.ZERO, "size": picture_size, "framed": true} if picture != null else {},
+		"max_label_width": wrap}
+
+## Content in the first game's map tooltip layout from an ELAdventureHud
+## description ({title, text, picture, picture_size, marks}): the title
+## centred over the picture and the text beside it.
+static func map_content(description: Dictionary) -> Dictionary:
+	if description.is_empty(): return {}
+	var labels: Array = []
+	var title := str(description.get("title", "")).strip_edges()
+	var text := str(description.get("text", ""))
+	var picture: Texture2D = description.get("picture")
+	var picture_size: Vector2 = description.get("picture_size", Vector2.ZERO)
+	var top := 0.0
+	if not ELTooltipWidth.blank(title):
+		labels.append({"text": title, "at": Vector2.ZERO, "centre": true})
+		top = LINE + 6.0
+	var shown := {}
+	var left := 0.0
+	if picture != null and picture_size.x > 0.0 and picture_size.y > 0.0:
+		shown = {"texture": picture, "at": Vector2(0, top), "size": picture_size, "marks": int(description.get("marks", 0))}
+		left = picture_size.x + 12.0
+	if not ELTooltipWidth.blank(text): labels.append({"text": text.strip_edges(false, true), "at": Vector2(left, top)})
+	return {"labels": labels, "picture": shown, "flow": true}
 
 func _owns(control: Control) -> bool:
 	var owner_node := get_parent()

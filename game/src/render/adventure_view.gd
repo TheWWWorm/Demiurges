@@ -205,6 +205,8 @@ var movie_layer: CanvasLayer
 var movie: ELMoviePlayer
 var _ending_shown := false
 var hud: ELAdventureHud
+## First game: the one tooltip of the map and its windows (#432).
+var first_tips: ELCombatTooltip
 ## Second-game strategic panels (AdvPanelLB/RB) and Esc menu.
 var second_hud: ELSecondAdventureHud
 var notebook: ELSecondNotebookView
@@ -527,7 +529,6 @@ func _process(delta: float) -> void:
 			notice.text = remark if battle_note.is_empty() else battle_note
 	if _turn_clock != null:
 		_turn_clock.show_seconds(strategic_session.clock_remaining())
-	if hud != null and paused and hud.tooltip.visible: hud.tooltip.hide()
 	_tick_cursor(delta)
 	if second_hud != null: _tick_map_tooltip(delta)
 	# The black curtain over a mission's start or a battle's return is drawn
@@ -1529,13 +1530,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			dragging = event.pressed and not state.camera_locked
 			# First game: a right click on an own hero cancels its order
 			# (TUT_HERO_CLICK); a drag only turns the camera. The map info
-			# panel shows only while the right button is held (original
-			# capture), not on hover.
+			# panel shows only while the right button is held (first_tips).
 			if event.pressed:
 				_right_origin = event.position
-				if hud != null: hover(event.position)
 			else:
-				if hud != null: hud.show_tooltip(-1, {}, Vector2.ZERO)
 				if hud != null and event.position.distance_to(_right_origin) <= ELSecondMapTooltips.DRAG_THRESHOLD:
 					# Free movement: a right click stops the walking hero (#171).
 					if strategic_session == null and director.stop_free_walk(): _refresh_hero_info()
@@ -1582,11 +1580,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		yaw_goal = INF
 		view_goal = Vector2(-1, -1)
 		pitch = clampf(pitch + event.relative.y * 0.004, pitch_limits.x, pitch_limits.y)
-		# A held right button keeps the info panel at the cursor until it drags.
-		if hud != null:
-			if event.position.distance_to(_right_origin) <= ELSecondMapTooltips.DRAG_THRESHOLD: hover(event.position)
-			else: hud.show_tooltip(-1, {}, Vector2.ZERO)
-	elif event is InputEventMouseMotion and hud != null and hud.tooltip.visible: hud.show_tooltip(-1, {}, Vector2.ZERO)
 
 static func _enter(event: InputEvent) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER]
@@ -1663,7 +1656,6 @@ func _input(event: InputEvent) -> void:
 	# or the view would keep turning and the panel stay on screen.
 	if hud != null and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
 		dragging = false
-		hud.show_tooltip(-1, {}, Vector2.ZERO)
 	if second_hud == null: return
 	if event is InputEventMouseMotion:
 		_tip_point = event.position
@@ -1843,14 +1835,64 @@ func _cursor_modal() -> bool:
 		or (second_hud != null and second_hud.menu.visible) or result_shown \
 		or (hud != null and hud.precombat.visible) or (second_precombat != null and second_precombat.visible) or lose_battle != null
 
-## Original map tooltip for the castle, hero or creature under the cursor.
-func hover(at: Vector2) -> void:
-	var id := -1
-	if hud.map_rect().has_point(at):
-		var hit: Variant = _ground_hit(at)
-		if hit != null: id = _object_at(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL, at)
+## First game: the object under the cursor on the map, or -1.
+func map_object_at(at: Vector2) -> int:
+	if hud == null or not hud.map_rect().has_point(at) or hud.over_panel(at): return -1
+	var hit: Variant = _ground_hit(at)
+	if hit == null: return -1
+	return _object_at(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL, at)
+
+## First game: every tooltip of the map and its windows (HUD buttons and
+## readouts, the hero column, map objects, the hero, shop, spellbook, global
+## spells, building, diplomacy and research screens) is one: shown at once
+## while the right button is held, following the pointer onto whatever it
+## moves over, in the original's tooltip frame and bold italic face, clear
+## of the cursor (ELCombatTooltip's first-game placement; #432). Godot's own
+## hover tooltips are kept invisible.
+func _build_first_tips() -> void:
+	var hidden := ELCombatTooltip.hidden_theme()
+	ui.theme.set_stylebox("panel", "TooltipPanel", hidden.get_stylebox("panel", "TooltipPanel"))
+	for colour: String in ["font_color", "font_shadow_color", "font_outline_color"]:
+		ui.theme.set_color(colour, "TooltipLabel", Color.TRANSPARENT)
+	first_tips = ELCombatTooltip.new()
+	first_tips.name = "FirstTooltips"
+	first_tips.battle_icons = false
+	ui.add_child(first_tips)
+	first_tips.setup(state.map.profile)
+	first_tips.pick = func(point: Vector2) -> Control: return ELCombatTooltip.pick_control(ui, point)
+	first_tips.describe = _first_tip_content
+	first_tips.describe_figure = _first_tip_figure
+	first_tips.blocked = func() -> bool: return _mission_fade != null or extras_open() or console_open or result_shown or lose_battle != null
+	# A held finger shows it as the held right button does (the duel view's
+	# touch input, as the battle's tooltip has it).
+	var touch: Variant = get_parent().get("touch_input") if get_parent() != null else null
+	if touch is ELTouchInput: first_tips.touch = touch
+
+## Rich tooltip content of a control on the map's windows: the control's own
+## (tip_content), a listed hero's or building's map tooltip in the column;
+## {} for its plain tooltip text.
+func _first_tip_content(control: Control, at: Vector2) -> Dictionary:
+	if control.has_method("tip_content"): return control.tip_content(at)
+	if control is ELAdventureHud.PortraitSlot and hud.mode != "spells":
+		var slot := control as ELAdventureHud.PortraitSlot
+		if slot.hero >= 0: return _map_tip(slot.hero)
+	return {}
+
+## The map tooltip of the object under the pointer over the map (as
+## ELAdventureHud.describe tells it), with its id; {} over nothing.
+func _first_tip_figure(point: Vector2) -> Dictionary:
+	if paused or not director.dialogue.is_empty(): return {}
+	var id := map_object_at(point)
+	if id < 0: return {}
+	var content := _map_tip(id)
+	if content.is_empty(): return {}
+	content.figure_id = id
+	return content
+
+func _map_tip(id: int) -> Dictionary:
 	var item := state.object(id)
-	hud.show_tooltip(id, hud.describe(item, _art.resolve(item).get("row", {})) if not item.is_empty() else {}, at)
+	if item.is_empty(): return {}
+	return ELCombatTooltip.map_content(hud.describe(item, _art.resolve(item).get("row", {})))
 
 func _ground_hit(screen: Vector2) -> Variant:
 	return world.ground_intersection(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
@@ -2117,7 +2159,7 @@ func _hide_touch_tip() -> void:
 	if second_hud != null:
 		map_tip.clear()
 		second_hud.hide_map_tooltip()
-	elif hud != null: hud.show_tooltip(-1, {}, Vector2.ZERO)
+	elif first_tips != null: first_tips.hide_tip()
 
 func _update_camera() -> void:
 	# The first-person walk holds the camera until it is left.
@@ -2688,7 +2730,6 @@ func open_extras(target: String, over_game: bool, after := Callable(), kind := "
 	if not _extras_ready(): return false
 	_after_extras = after
 	dragging = false
-	if hud != null: hud.show_tooltip(-1, {}, Vector2.ZERO)
 	extras.open_hosted(target, over_game, kind)
 	extras_layer.show()
 	extras.show()
@@ -3180,7 +3221,6 @@ func _open_spellbook(scripted_hero := -1) -> void:
 	# First game: the book and reserve on the original laboratory panel.
 	if hud != null and state.map.profile.id == "el1":
 		scrim.color = Color(0, 0, 0, 0.55)
-		hud.show_tooltip(-1, {}, Vector2.ZERO)
 		var first := ELFirstBookView.new()
 		first.strategic_session = strategic_session
 		scrim.add_child(first)
@@ -3367,7 +3407,6 @@ func open_global_spells(prompt := false) -> void:
 	ui.add_child(scrim)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud.show_tooltip(-1, {}, Vector2.ZERO)
 	global_spells = ELGlobalSpellsView.new()
 	global_spells.hud = hud
 	global_spells.strategic_session = strategic_session
@@ -3392,7 +3431,6 @@ func open_research() -> void:
 	ui.add_child(scrim)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
-	if hud != null: hud.show_tooltip(-1, {}, Vector2.ZERO)
 	if second_hud != null: second_hud.hide_map_tooltip()
 	research_view = ELFirstResearchView.new()
 	scrim.add_child(research_view)
@@ -3462,7 +3500,6 @@ func open_diplomacy() -> void:
 	ui.add_child(scrim)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud.show_tooltip(-1, {}, Vector2.ZERO)
 	diplomacy = ELDiplomacyView.new()
 	diplomacy.hud = hud
 	diplomacy.strategic_session = strategic_session
@@ -3816,7 +3853,6 @@ func _open_hero_view(ids: Array[int], exchange: bool, over_global_spells := fals
 	if hero_screen != null or (paused and not over_global_spells) or hud == null: return
 	paused = true
 	dragging = false
-	hud.show_tooltip(-1, {}, Vector2.ZERO)
 	if world != null: world.process_mode = Node.PROCESS_MODE_DISABLED
 	var scrim := ColorRect.new()
 	scrim.color = Color(0, 0, 0, 0.55)
@@ -3842,7 +3878,6 @@ func open_building_screen(id: int) -> void:
 	_focus_object(id)
 	paused = true
 	dragging = false
-	hud.show_tooltip(-1, {}, Vector2.ZERO)
 	if world != null: world.process_mode = Node.PROCESS_MODE_DISABLED
 	var scrim := ColorRect.new()
 	scrim.color = Color(0, 0, 0, 0.55)
@@ -3919,7 +3954,6 @@ func _open_rune_shop(trade: ELRuneShop = null, strategic_visit := false) -> void
 	ui.add_child(scrim)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud.show_tooltip(-1, {}, Vector2.ZERO)
 	rune_shop = ELRuneShopView.new()
 	rune_shop.strategic_session = strategic_session
 	rune_shop.strategic_shop_visit = strategic_visit
@@ -3953,7 +3987,6 @@ func _open_first_shop(trade: ELFirstSpellShop = null, strategic_visit := false) 
 	ui.add_child(scrim)
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scrim.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud.show_tooltip(-1, {}, Vector2.ZERO)
 	first_shop = ELFirstSpellShopView.new()
 	first_shop.strategic_session = strategic_session
 	first_shop.strategic_shop_visit = strategic_visit
@@ -4064,6 +4097,7 @@ func _build_ui() -> void:
 		hud.resized.connect(_fit_first_layout)
 		_fit_first_layout()
 		_refresh_roster()
+		_build_first_tips()
 	_apply_helper_overlay()
 
 func _build_remake_menu() -> void:

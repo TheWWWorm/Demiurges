@@ -142,13 +142,12 @@ func _map_part() -> void:
 	check(tip.title == ELGlobalSpells.title(profile, "SVWR") and tip.text == description and not description.begins_with("GlSp"), "a spell's tooltip has its name and description texts")
 	if not screen.entries[0].is_empty():
 		var point := screen.cell(0, 0).get_center()
-		screen._hover(point)
 		var entry: Dictionary = screen.entries[0][0]
-		check(screen.picture_tip.visible and screen.picture_tip.title == ELGlobalSpells.title(profile, str(entry.code)) and screen.picture_tip.picture != null, "hovering an available spell opens its picture tooltip")
-		check(screen.picture_tip.size.x > 150 and screen.picture_tip.position.x >= screen.cell(0, 0).end.x, "the tooltip opens beside the cell")
+		# The map's one tooltip shows it while the right button is held (#432).
+		var labels: Array = screen.tip_content(point).get("labels", [])
+		var picture: Dictionary = screen.tip_content(point).get("picture", {})
+		check(labels.size() > 0 and str(labels[0].text) == ELGlobalSpells.title(profile, str(entry.code)).strip_edges() and picture.get("texture") != null, "an available spell has its picture tooltip")
 		check(screen._tooltip(point) == "", "the spell cell has no plain text tooltip")
-		screen._hover(Vector2(-INF, -INF))
-		check(not screen.picture_tip.visible, "leaving the cell hides it")
 	else:
 		print("NOTE: no spell is available on this map; the tooltip is checked on its content alone")
 	# Enter presses the screen's check button (GitHub #47).
@@ -309,44 +308,38 @@ func _artifact_tip_part(view: ELAdventureView, profile: ELProfile) -> void:
 		hero.artifacts = kept
 		return
 	var at := screen.slot_rect(0, 0).get_center()
-	var press := InputEventMouseButton.new()
-	press.button_index = MOUSE_BUTTON_RIGHT
-	press.pressed = true
-	press.position = at
-	screen.sheet._gui_input(press)
-	await frames(1)
-	var tip := screen.skill_tip
-	var text := (tip.get_child(0) as Label).text if tip != null and is_instance_valid(tip) else ""
-	check(text.begins_with(ELMapPickups.artifact_title(profile, name)) and text == screen.tooltip_at(at), "a right click on an artifact holds up its tooltip (%s)" % text.replace("
-", " / "))
-	if tip != null and is_instance_valid(tip): check(tip.size.y <= tip.get_combined_minimum_size().y + 0.5 and tip.get_rect().position.y >= 0, "the held tooltip fits its text (%.0f for %.0f)" % [tip.size.y, tip.get_combined_minimum_size().y])
-	var release := press.duplicate()
-	release.pressed = false
-	screen.sheet._gui_input(release)
-	await frames(1)
-	check(screen.skill_tip == null, "letting the button go closes it")
+	# The map's one tooltip shows it while the right button is held (#432).
+	var lines: Array[String] = []
+	for label: Dictionary in screen.tip_content(at).get("labels", []): lines.append(str(label.text))
+	var text := "\n".join(lines)
+	check(text.begins_with(ELMapPickups.artifact_title(profile, name)) and text == screen.tooltip_at(at), "a right click on an artifact holds up its tooltip (%s)" % text.replace("\n", " / "))
 	screen.closed.emit()
 	await frames(2)
 	hero.artifacts = kept
 
 ## #168: every map object's tooltip, one after another in a mixed order,
-## is as tall as its own content and no taller.
+## is as tall as its own content and no taller (in the map's one tooltip,
+## #432).
 func _tooltip_part(view: ELAdventureView) -> void:
 	var hud := view.hud
+	var panel := view.first_tips.panel
 	var contents: Array = []
 	for item: Dictionary in view.state.objects.values():
 		var content := hud.describe(item, view._art.resolve(item).get("row", {}))
 		if not content.is_empty(): contents.append(content)
-	var wrapped := contents.filter(func(c: Dictionary) -> bool: return hud.tooltip_body.get_theme_font("font").get_multiline_string_size(str(c.text), HORIZONTAL_ALIGNMENT_LEFT, -1, hud.tooltip_body.get_theme_font_size("font_size")).x > ELTooltipWidth.MAX_WIDTH)
+	var wrapped := contents.filter(func(c: Dictionary) -> bool: return panel.font.get_multiline_string_size(str(c.text), HORIZONTAL_ALIGNMENT_LEFT, -1, panel.font_size).x > ELSecondMapTooltip.MAX_LABEL_WIDTH)
 	check(not wrapped.is_empty() and contents.size() > wrapped.size(), "the map has tooltips with wrapped text (%d) and others (%d)" % [wrapped.size(), contents.size() - wrapped.size()])
 	var loose: Array[String] = []
 	for i in contents.size() * 3:
 		var content: Dictionary = contents[(i * 7) % contents.size()]
-		hud.show_tooltip(1, content, Vector2(300, 300))
+		panel.set_content(1, ELCombatTooltip.map_content(content))
 		await process_frame
-		var needed := hud.tooltip.get_combined_minimum_size()
-		if hud.tooltip.size.y > needed.y + 0.5 and loose.size() < 5: loose.append("%s %.0f for %.0f" % [content.title, hud.tooltip.size.y, needed.y])
-	hud.show_tooltip(-1, {}, Vector2.ZERO)
+		var bottom := 0.0
+		for label: Label in panel._labels: bottom = maxf(bottom, label.position.y + label.get_minimum_size().y)
+		if panel._picture.visible: bottom = maxf(bottom, panel._picture.position.y + panel._picture.size.y)
+		var needed := bottom + panel.margin.y
+		if panel.size.y > needed + 0.5 and loose.size() < 5: loose.append("%s %.0f for %.0f" % [content.title, panel.size.y, needed])
+	panel.hide()
 	check(loose.is_empty(), "each map tooltip is as tall as its text, whichever came before (%s)" % ", ".join(loose))
 
 ## Castle damage stage (GitHub #48): a saved and loaded castle keeps the model

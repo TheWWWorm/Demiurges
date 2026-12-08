@@ -23,6 +23,8 @@ var _frame: Texture2D
 var _picture: TextureRect
 ## The picture's black backdrop, one unit larger on every side.
 var _backdrop: ColorRect
+## A building's upgrade dashes over the picture (picture "marks", #416).
+var _marks: ELUpgradeMarks.Overlay
 var _labels: Array[Label] = []
 var _content := Vector2.ZERO
 
@@ -42,6 +44,8 @@ func setup(source: ELProfile, serif: Font) -> void:
 	# The frame repeats its pieces (tile_piece); the picture keeps to its own.
 	_picture.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
 	add_child(_picture)
+	_marks = ELUpgradeMarks.Overlay.new()
+	_picture.add_child(_marks)
 	hide()
 
 ## True when `content` has no picture and no label with anything to read.
@@ -94,6 +98,7 @@ func set_content(id: int, content: Dictionary) -> void:
 	if not picture.is_empty():
 		var texture: Texture2D = picture.get("texture") if picture.has("texture") else (building_icon(int(picture.index)) if picture.kind == "building" else profile.portrait(int(picture.index)))
 		_picture.texture = texture
+		_marks.show_marks(profile, int(picture.get("marks", 0)))
 		var at: Vector2 = picture.at
 		if picture.get("centre", false): at.x = maxf(0.0, (bounds.size.x - picture.size.x) * 0.5) if not first else 0.0
 		var rect := Rect2(at, picture.size)

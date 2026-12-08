@@ -8,19 +8,25 @@ extends SceneTree
 ##   and draws their icon all the same. Every creature of both games is
 ##   checked: each table ability with an icon gets that icon over the figure
 ##   and on the encyclopaedia/arena card readout.
-## - #351 first game: a right press on the specialisation plate of the
-##   HeroScreen holds the specialisation's name and description up until the
-##   button is let go, like the skill tooltip beside it. The second game shows
+## - #351 first game: the held right button on the specialisation plate of
+##   the HeroScreen shows the specialisation's name and description, like the
+##   skill tooltip beside it (the map's one tooltip, #432). The second game shows
 ##   its description as the inventory's hover tooltip already.
 ##
 ##   godot --headless --path game --script ../tools/issues_348_351_check.gd [-- --shots=<folder>]
 ##
 ## With --shots (and a window, not --headless) the battle figure of an Aviak
-## Assassin and the held specialisation tooltip are saved as PNGs. Needs the
+## Assassin is saved as a PNG. Needs the
 ## games' files (user://profiles.json); a game without them is skipped. The
 ## first-game save folder is restored afterwards.
 
 var failures := 0
+
+## The lines of a tooltip's content (ELCombatTooltip.text_content).
+static func text_of(content: Dictionary) -> String:
+	var lines: Array[String] = []
+	for label: Dictionary in content.get("labels", []): lines.append(str(label.text))
+	return "\n".join(lines)
 var shots := ""
 
 ## Ability icon bit (T_CREATURE_ICON_<bit+1>) of each table flag that has one.
@@ -218,23 +224,14 @@ func _spec_tooltip() -> void:
 	if screen != null:
 		var plate := screen.spec_rect(0)
 		var point := plate.get_center() + Vector2(60, 0)
-		check(screen.right_press(point) and screen.skill_tip != null, "el1 #351: a right press on the specialisation (%s) holds a tooltip up" % name)
-		var shown := ""
-		if screen.skill_tip != null: shown = (screen.skill_tip.get_child(0) as Label).text
+		var shown := text_of(screen.tip_content(point))
+		check(not shown.is_empty(), "el1 #351: the held right button on the specialisation (%s) shows a tooltip" % name)
 		check(shown.begins_with(name) and shown.contains("\n") and shown.contains(about), "el1 #351: it reads the name, then the description (%s)" % shown.replace("\n", " / "))
-		if _windowed() and screen.skill_tip != null:
-			var global := screen.sheet.get_global_transform() * point
-			Input.warp_mouse(global)
-			await frames(6)
-			_shot("el1_specialisation_tooltip")
-		screen.right_release()
-		check(screen.skill_tip == null, "el1 #351: letting the button go closes it")
 		check(screen.spec_tip_at(Vector2(point.x, plate.end.y + 2)).is_empty() and screen.spec_tip_at(Vector2(point.x, plate.position.y - 2)).is_empty(),
 			"el1 #351: just above or below the plate no specialisation tooltip shows")
 		hero.specialization = "NONE"
 		screen.refresh()
-		check(not screen.right_press(point), "el1 #351: a hero without a specialisation shows none")
-		screen.right_release()
+		check(screen.tip_content(point).is_empty() and screen.tooltip_at(point).is_empty(), "el1 #351: a hero without a specialisation shows none")
 		screen.cancel()
 		await frames(2)
 	# The same hero panel on the spellbook (laboratory art) screen.
@@ -245,9 +242,7 @@ func _spec_tooltip() -> void:
 	check(book != null, "el1 #351: the spellbook screen opens")
 	if book != null:
 		var point := book.spec_rect(0).get_center()
-		check(book.right_press(point) and book.skill_tip != null and (book.skill_tip.get_child(0) as Label).text.begins_with(name),
-			"el1 #351: a right press on the spellbook screen's specialisation plate shows it too")
-		book.right_release()
+		check(text_of(book.tip_content(point)).begins_with(name), "el1 #351: the spellbook screen's specialisation plate shows it too")
 		map._close_spellbook()
 		await frames(2)
 	hero.specialization = kept

@@ -202,14 +202,17 @@ func _marks(map: ELAdventureView) -> void:
 	map._focus_object(int(lab.uid), true)
 	var content := map.hud.describe(lab, map._art.resolve(lab).get("row", {}))
 	check(int(content.get("marks", 0)) == 3, "#416: the laboratory's tooltip carries its dashes")
-	map.hud.show_tooltip(int(lab.uid), content, Vector2(500, 300))
+	# The map's one tooltip (#432) draws the content it is given.
+	var panel := map.first_tips.panel
+	panel.set_content(-1, ELCombatTooltip.map_content(content))
+	panel.show()
 	await shot("416-list-tooltip")
-	var overlay: ELUpgradeMarks.Overlay = map.hud.tooltip.get_child(0).get_child(1).get_child(0).get_child(0)
+	var overlay: ELUpgradeMarks.Overlay = panel._marks
 	check(overlay.dashes == 3, "#416: the tooltip picture draws them")
 	var hero := _hero_of(state, player)
-	map.hud.show_tooltip(int(hero.uid), map.hud.describe(hero, map._art.resolve(hero).get("row", {})), Vector2(500, 300))
+	panel.set_content(-1, ELCombatTooltip.map_content(map.hud.describe(hero, map._art.resolve(hero).get("row", {}))))
 	check(overlay.dashes == 0, "#416: a hero's tooltip after it shows none")
-	map.hud.show_tooltip(-1, {}, Vector2.ZERO)
+	panel.hide()
 	map.hud.set_mode("heroes")
 	map._refresh_hero_info()
 	await frames(2)

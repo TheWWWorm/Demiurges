@@ -359,9 +359,10 @@ func _first_shop_reserve(profile: ELProfile) -> void:
 
 ## First game component portal (#78): runes are bought as the laboratory buys
 ## spells. The price table's rune is picked up with a click and put on a book
-## spell with a second click or a drag; a double click on a book spell or a
-## right click on the rune adds one to it, a right click on the spell gives
-## one back; the shop hotkeys (B, U, Enter) buy, give back and pay. The
+## spell with a second click or a drag; a double click on a book spell or on
+## the rune adds one to it; the right button buys and gives back nothing
+## (it shows tooltips, #432); the shop hotkeys (B, U, Enter) buy, give back
+## and pay. The
 ## prices and the rune limit stay those of ELRuneShop.
 func _first_rune_buying(profile: ELProfile) -> void:
 	var ids := ELCampaign.available(profile)
@@ -454,13 +455,14 @@ func _first_rune_buying(profile: ELProfile) -> void:
 	for step in 4: moving.call(rune.lerp(Vector2(200, 20), (step + 1) / 4.0))
 	mouse.call(Vector2(200, 20), MOUSE_BUTTON_LEFT, false)
 	check(not view.carry and trade.pending == [0, 2, 1], "el1 portal: a rune dropped away from the book is let go")
-	# Right button: gives one back on a spell, buys one on the rune.
+	# Right button: only tooltips (#432), no rune given back or bought.
 	mouse.call(spell_one, MOUSE_BUTTON_RIGHT, true)
 	mouse.call(spell_one, MOUSE_BUTTON_RIGHT, false)
-	check(view.slot == 1 and trade.pending == [0, 1, 1], "el1 portal: a right click on a book spell gives one rune back")
+	check(trade.pending == [0, 2, 1], "el1 portal: a right click on a book spell gives no rune back")
 	mouse.call(rune, MOUSE_BUTTON_RIGHT, true)
 	mouse.call(rune, MOUSE_BUTTON_RIGHT, false)
-	check(trade.pending == [0, 2, 1], "el1 portal: a right click on the rune buys one for the selected spell")
+	check(trade.pending == [0, 2, 1], "el1 portal: a right click on the rune buys none")
+	view.slot = 1
 	# The limits stay: a full spell and a cantrip take no rune.
 	mouse.call(spell_two, MOUSE_BUTTON_LEFT, true, true)
 	mouse.call(spell_two, MOUSE_BUTTON_LEFT, false)
@@ -468,7 +470,7 @@ func _first_rune_buying(profile: ELProfile) -> void:
 	mouse.call(cantrip_slot, MOUSE_BUTTON_LEFT, true, true)
 	mouse.call(cantrip_slot, MOUSE_BUTTON_LEFT, false)
 	check(trade.pending == [0, 2, 1], "el1 portal: a full spell or a cantrip takes no more runes (limit %d)" % ELRunes.capacity(hero))
-	check(view.tooltip_at(rune).contains(ELRemakeText.t("Click to pick a rune up, then click a spell in the book. Right click: buy one for the selected spell.", profile)), "el1 portal: the rune's tooltip says how to buy it")
+	check(view.tooltip_at(rune).contains(ELRemakeText.t("Click to pick a rune up, then click a spell in the book, or double click it to buy one for the selected spell.", profile)), "el1 portal: the rune's tooltip says how to buy it")
 	# Shop hotkeys on the map: B buys, U gives back, Enter pays.
 	var map := ELAdventureView.new()
 	root.add_child(map)
@@ -1392,7 +1394,8 @@ func _first_map_reports() -> void:
 			var at := map.camera.unproject_position(map.world.to_global(drawn.get_center()))
 			var ground: Variant = Plane(Vector3.UP, 0).intersects_ray(map.camera.project_ray_origin(at), map.camera.project_ray_normal(at))
 			check(ground != null and map._object_at(Vector2(ground.x, -ground.z) / ELAdventureTerrain.CELL, at) == int(pickup.uid), "el1: pointing at the object behind the hero picks it")
-	# #80: a right press on a learned skill holds its description up.
+	# #80: the held right button on a learned skill shows its description
+	# (the map's one tooltip, #432: the skill's picture tooltip).
 	hero.skills = {"MOBL": 1}
 	map.open_hero_screen(int(hero.uid))
 	await frames(3)
@@ -1400,17 +1403,16 @@ func _first_map_reports() -> void:
 	if screen != null:
 		var point: Vector2 = ELHeroScreenView.SKILL_BOXES[0] + Vector2(30, 6)
 		var expected := screen.skill_tip_at(point)
-		check(screen.right_press(point) and screen.held_tip_shown() and expected.contains(screen._skill_name("MOBL", 1)) and expected.contains("\n"), "el1: right-clicking a skill shows its name and description")
-		screen.right_release()
-		check(not screen.held_tip_shown(), "el1: letting the right button go closes the skill tooltip")
-		check(not screen.right_press(Vector2(200, 30)), "el1: a right click elsewhere on the hero screen shows no skill tooltip")
+		var shown: Array = screen.tip_content(point).get("labels", [])
+		check(shown.size() >= 2 and str(shown[0].text).begins_with(screen._skill_name("MOBL", 1)) and expected.contains(screen._skill_name("MOBL", 1)) and expected.contains("\n"), "el1: right-clicking a skill shows its name and description")
+		check(screen.skill_picture_at(Vector2(200, 30)).is_empty(), "el1: a right click elsewhere on the hero screen shows no skill tooltip")
 		# #132: the level-up offers hold their description up too.
 		hero.skill_offers = ["HEAL", "BARG", "MSTR"]
 		hero.skill_points = 1
 		screen.refresh()
 		var offer_point := Vector2(362 + ELHeroScreenView.STEP * 1 + 25, 233 + 25)
-		check(screen.right_press(offer_point) and screen.held_tip_shown() and screen.skill_tip_at(offer_point).contains(screen._skill_name("BARG", 0)), "el1: right-clicking a level-up offer shows its name and description (#132)")
-		screen.right_release()
+		var offer: Array = screen.tip_content(offer_point).get("labels", [])
+		check(offer.size() >= 2 and str(offer[0].text).begins_with(screen._skill_name("BARG", 0)) and screen.skill_tip_at(offer_point).contains(screen._skill_name("BARG", 0)), "el1: right-clicking a level-up offer shows its name and description (#132)")
 		hero.erase("skill_offers")
 		hero.skill_points = 0
 		screen.cancel()

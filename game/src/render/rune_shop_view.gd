@@ -17,9 +17,10 @@ extends ELHeroScreenView
 ## issue #78): the rune over the unit price column is the portal's stock. A
 ## click picks a rune up and a second click on a book spell, or a drag onto
 ## it, adds it there (the right button, or a click away from the book, lets
-## it go); a double or right click on that rune adds one to the selected
-## spell. A double click on a book spell adds one rune to it, a right click
-## gives one back. The shop hotkeys buy (shop_buy: one rune for the selected
+## it go); a double click on that rune adds one to the selected spell, and a
+## double click on a book spell adds one rune to it. The right button only
+## shows tooltips, as everywhere on the map (#432): it buys and gives back
+## nothing (CompBack1 gives a rune back). The shop hotkeys buy (shop_buy: one rune for the selected
 ## spell) and undo (shop_undo: give one back) as in the laboratory.
 ## A preview trade (#373, from the Remote Use prompt) shows the same screen
 ## with the portal's prices, and every purchase control stays disabled.
@@ -223,20 +224,12 @@ func drop_held(item: Dictionary, point: Vector2) -> void:
 		return
 	refresh()
 
-## Right button: lets a carried rune go, gives a rune of a book spell back,
-## or on the price table's rune buys one for the selected spell.
+## Right button: lets a carried rune go. It neither buys nor gives a rune
+## back (#432): held, it shows the tooltip under the pointer.
 func right_press(point: Vector2) -> bool:
 	if carry:
 		carry = false
 		refresh()
-		return true
-	var book := book_at(point)
-	if book >= 0:
-		slot = book
-		retrieve()
-		return true
-	if rune_rect().has_point(point):
-		buy()
 		return true
 	return super.right_press(point)
 
@@ -360,14 +353,21 @@ func _draw_sheet() -> void:
 func price_rect(column: int, row: int) -> Rect2:
 	return Rect2(Vector2(PRICE_COLUMNS[column], PRICE_TOP + PRICE_STEP * row), PRICE_BOX)
 
+## A book spell's full description, then how to buy it a rune.
+func tip_content(point: Vector2) -> Dictionary:
+	var book := book_at(point)
+	if book >= 0 and int(hero().get("rune_uses", [])[book]) >= 0:
+		return ELCombatTooltip.text_content(book_tip_at(point) + "\n" + ELRemakeText.t("Double click: buy a rune.", profile))
+	return super.tip_content(point)
+
 func tooltip_at(point: Vector2) -> String:
 	if rune_rect().has_point(point):
-		return profile.text("CtrlTtCompTt2") + "\n\n" + ELRemakeText.t("Click to pick a rune up, then click a spell in the book. Right click: buy one for the selected spell.", profile)
+		return profile.text("CtrlTtCompTt2") + "\n\n" + ELRemakeText.t("Click to pick a rune up, then click a spell in the book, or double click it to buy one for the selected spell.", profile)
 	for name: String in TIPS:
 		if Rect2(TIPS[name].position + SHIFT, TIPS[name].size).has_point(point): return profile.text("CtrlTt" + name)
 	var book := book_at(point)
 	if book >= 0 and int(hero().get("rune_uses", [])[book]) >= 0:
-		return super.tooltip_at(point) + "\n" + ELRemakeText.t("Double click: buy a rune. Right click: give one back.", profile)
+		return super.tooltip_at(point) + "\n" + ELRemakeText.t("Double click: buy a rune.", profile)
 	var kinds := ELResources.types("el1")
 	for row in kinds.size():
 		if Rect2(Vector2(415, PRICE_TOP + PRICE_STEP * row - 4), Vector2(26, 26)).has_point(point): return profile.text("T_RESOURCE_NAME_%d" % (row + 1))

@@ -148,7 +148,8 @@ func _laboratory_and_book(profile: ELProfile) -> void:
 	view.build_book(session.director, session.hud, session.hero)
 	await frames(3)
 	var input: Callable = view.sheet._gui_input
-	var ways := ["double click", "right click", "arrow"]
+	# The right button only shows tooltips on the map's windows (#432).
+	var ways := ["double click", "arrow"]
 	for way in ways.size():
 		var slot := 2 + way
 		check(_buy(state, session.hero, session.shop, slot, stock[0]), "laboratory: %s bought over the cantrip of slot %d" % [stock[0], slot])
@@ -160,8 +161,7 @@ func _laboratory_and_book(profile: ELProfile) -> void:
 			0:
 				item_click(input, view.book_rect(slot).get_center())
 				item_click(input, view.book_rect(slot).get_center(), true)
-			1: view.right_press(view.book_rect(slot).get_center())
-			2:
+			1:
 				item_click(input, view.book_rect(slot).get_center())
 				check(not view.buttons.RetrieveSpell.disabled, "book: the arrow to the reserve is offered for the bought spell")
 				view.unequip()
