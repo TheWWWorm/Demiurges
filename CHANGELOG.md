@@ -2,11 +2,26 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
-## Unreleased
+## 0.40.0
+
+### Battle lighting
+
+- Outdoor battle nights are lit by the moon instead of two hovering fires. The moon stands high on the viewer's side of the field, so the hero facing the camera is lit from the front and walls and ship hulls no longer shadow the whole field ([#431](https://github.com/TheWWWorm/Demiurges/issues/431)).
+- Dusk and dawn in battles are never darker than midnight: the light blends from sun to moon across both twilights, with no dark gap.
+- The moon's colour comes back after a scene-light spell ends at night.
+- Glowing weapons cast real shadows in battles, so the hero's body, wings and shield and the figures beside it keep their light off the ground behind them, instead of a bright pool round each hero. Their light has the same strength day and night. This is in the Forward+ and path tracing renderers; the Compatibility renderer has no lamp shadows.
 
 ### Interface
 
+- Etherlords I map: every tooltip of the adventure map and its windows shows the same way, at once while the right button is held and not when the pointer rests. Moved with the button held, it follows onto the next button, cell or map object. All of them use the original's tooltip frame and its bold italic face, kept clear of the cursor ([#432](https://github.com/TheWWWorm/Demiurges/issues/432)).
+- Etherlords I: the right button no longer buys a spell or rune, gives a purchase back or moves a spell between book and reserve in the laboratory, the component portal and the spellbook screen. Dragging, click-to-carry, a double click and the return buttons (and the U key) still do ([#432](https://github.com/TheWWWorm/Demiurges/issues/432)).
 - Etherlords I: a spell with no runes left shows its "0" in red on the hero screen, the spellbook screen (book and reserve), the laboratory and the component portal, and in the Duel mode hero editor ([#433](https://github.com/TheWWWorm/Demiurges/issues/433)). In battle, in both games, a card in hand with no runes or charges left, which cannot be cast, also shows a red 0, and so does a spellbook slot with nothing left in the readout panel.
+
+### Fixes
+
+- Save pictures show the map again when the game draws on its own render thread, instead of a mess of pixels, black or an old view. This covers both games' saves, quick saves, autosaves and the mission-start picture ([#430](https://github.com/TheWWWorm/Demiurges/issues/430)).
+- Carnivorous: the automatic camera keeps the struck opposing hero in view while its spikes play, in both games ([#424](https://github.com/TheWWWorm/Demiurges/issues/424)).
+- Tooltips never cover the cursor, at any window size or interface scale. In Etherlords II the frame first moves just right of the pointer ([#428](https://github.com/TheWWWorm/Demiurges/issues/428)).
 
 ## 0.39.0
 
