@@ -167,6 +167,7 @@ func _run() -> void:
 	# HUD buttons: rest, press, slide onto another button, let go.
 	var next_turn: Control = hud.dial.NextTurn
 	var first_mode: Control = hud.dial[hud.dial.keys()[0]]
+	check(next_turn.get_theme_color("font_color", "TooltipLabel") == Color.TRANSPARENT and next_turn.get_theme_stylebox("panel", "TooltipPanel") is StyleBoxEmpty, "a HUD button's own Godot tooltip would draw nothing")
 	await rest_then_press(screen_of(next_turn, next_turn.size * 0.5), next_turn.tooltip_text, "end-turn button")
 	await move(screen_of(first_mode, first_mode.size * 0.5))
 	check(shown() and shown_text() == first_mode.tooltip_text, "held, the tooltip follows onto the next button (%s)" % shown_text())
@@ -219,6 +220,7 @@ func _run() -> void:
 	check(screen != null, "the hero screen opens")
 	if screen != null:
 		var skill_point: Vector2 = ELHeroScreenView.SKILL_BOXES[0] + Vector2(30, 6)
+		check(screen.sheet.get_theme_color("font_color", "TooltipLabel") == Color.TRANSPARENT, "the hero screen's own Godot tooltip would draw nothing")
 		var skill_title := screen._skill_name("CONC", 1).strip_edges()
 		await rest_then_press(screen_of(screen.sheet, skill_point), skill_title, "hero screen skill", true)
 		check(tips.panel._picture.visible, "hero screen skill: its icon shows")

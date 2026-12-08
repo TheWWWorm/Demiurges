@@ -1863,6 +1863,10 @@ func _build_first_tips() -> void:
 	first_tips.describe = _first_tip_content
 	first_tips.describe_figure = _first_tip_figure
 	first_tips.blocked = func() -> bool: return _mission_fade != null or extras_open() or console_open or result_shown or lose_battle != null
+	# A held finger shows it as the held right button does (the duel view's
+	# touch input, as the battle's tooltip has it).
+	var touch: Variant = get_parent().get("touch_input") if get_parent() != null else null
+	if touch is ELTouchInput: first_tips.touch = touch
 
 ## Rich tooltip content of a control on the map's windows: the control's own
 ## (tip_content), a listed hero's or building's map tooltip in the column;
