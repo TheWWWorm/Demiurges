@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1c1712">
+  <title>Пользовательские карты · Вики по «Демиургам» · Demiurges</title>
+  <meta name="description" content="Карты «Демиургов II», сделанные в редакторе карт. Карты, сделанные в редакторе карт «Демиургов II», играются так же, как миссии игры. Они перечислены в…">
+  <link rel="canonical" href="https://demiurges.wwworm.com/wiki/ru/custom-maps">
+  <link rel="alternate" hreflang="en" href="https://demiurges.wwworm.com/wiki/en/custom-maps">
+  <link rel="alternate" hreflang="ru" href="https://demiurges.wwworm.com/wiki/ru/custom-maps">
+  <link rel="alternate" hreflang="x-default" href="https://demiurges.wwworm.com/wiki/en/custom-maps">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Вики по «Демиургам» · Demiurges">
+  <meta property="og:title" content="Пользовательские карты">
+  <meta property="og:description" content="Карты «Демиургов II», сделанные в редакторе карт. Карты, сделанные в редакторе карт «Демиургов II», играются так же, как миссии игры. Они перечислены в…">
+  <meta property="og:url" content="https://demiurges.wwworm.com/wiki/ru/custom-maps">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:image" content="https://demiurges.wwworm.com/icon-512.png">
+  <link rel="icon" href="/index.icon.png?v=269c806a4b1a">
+  <link rel="stylesheet" href="/wiki/wiki.css">
+  <link rel="stylesheet" href="/wiki/research-tree.css">
+  <script type="module" src="/wiki/wiki.js"></script>
+</head>
+<body data-page="custom-maps">
+  <a class="skip" href="#article" data-text="skip">Перейти к статье</a>
+  <header>
+    <a class="brand" href="/wiki/ru/" id="brand"><img class="crest" src="/icon-192.png?v=269c806a4b1a" width="44" height="44" alt=""><span>Demiurges<small data-text="tagline">Вики</small></span></a>
+    <nav aria-label="Language">
+      <label class="sr-only" for="language" data-text="language">Язык</label>
+      <select id="language"><option value="en">English</option><option value="ru" selected>Русский</option></select>
+      <a href="https://github.com/TheWWWorm/Demiurges" class="play" data-text="projectpage">Страница проекта</a>
+      <a href="/" class="play" data-text="play">Играть в браузере</a>
+    </nav>
+  </header>
+  <button id="browse-toggle" aria-controls="browse" aria-expanded="false" data-text="browse">Содержание и поиск</button>
+  <div class="layout">
+    <aside id="browse">
+      <label for="search" data-text="search">Поиск по вики</label>
+      <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Поиск по вики">
+      <p id="status" role="status" aria-live="polite"></p>
+      <nav id="results" aria-label="Pages"></nav>
+    </aside>
+    <main>
+      <p id="notice" role="status" hidden></p>
+      <nav id="toc" aria-label="On this page"><h2>На этой странице</h2><a href="#section-1">Как добавить карту</a><a href="#section-2">Из чего состоит карта</a><a href="#section-3">Скрипты</a><a href="#section-4">Сохранения</a></nav>
+      <article id="article" tabindex="-1"><h1>Пользовательские карты</h1><p>Карты, сделанные в редакторе карт «Демиургов II», играются так же, как миссии игры. Они перечислены в <strong>Одиночная игра → Миссия</strong> после карт самой игры. У выбранной карты над описанием показывается её картинка и играет её собственная музыка.</p><h2 id="section-1">Как добавить карту</h2><ul><li>На экране миссий <strong>Добавить карту…</strong> принимает архив карты <code>.zip</code> и копирует карту в папку карт ремейка. Карта сразу становится выбранной.</li><li><strong>Папка карт</strong> открывает эту папку. Скопируйте в неё файлы карты, прямо или в отдельную папку внутри, и снова откройте экран миссий.</li><li>Карты, которые редактор сохранил в папку игры <code>Maps\Custom</code>, тоже есть в списке.</li></ul><p>Папка карт — это <code>maps</code> в папке, где хранятся сохранения (см. <a href="/wiki/ru/main-menu">Главное меню, сохранения и настройки</a>).</p><h2 id="section-2">Из чего состоит карта</h2><p>Карта — это набор файлов с одним именем:</p><table data-columns="2"><tr><th>Файл</th><th>Содержимое</th></tr><tr><td><code>.sbm</code></td><td>карта в том виде, в каком её играет игра: название, описание, местность, объекты, игроки, герои и существа</td></tr><tr><td><code>.smp</code></td><td>копия той же карты для редактора (необязательна)</td></tr><tr><td><code>.scp</code></td><td>скрипты: сюжет карты и боевые скрипты её существ</td></tr><tr><td><code>.bm1</code></td><td>мини-карта</td></tr><tr><td><code>.png</code>, <code>.bmp</code>, <code>.bm2</code></td><td>картинки; на экране миссий показывается первая найденная</td></tr><tr><td><code>.mp3</code></td><td>музыка, которая играет, пока карта выбрана</td></tr></table><p>Карте нужен один из этих двух файлов. Большинство опубликованных карт содержат только <code>.sbm</code>, и этого достаточно: просто скопируйте папку карты в папку карт. Если есть оба, ремейк играет <code>.smp</code>; карта только с <code>.smp</code> берёт название из него. Если <code>.smp</code> и <code>.sbm</code> названы по-разному, но в папке они единственные, это одна карта.</p><p>Скрипты могут лежать во вложенных папках: карта, которая обращается к <code>Maps\Custom\CtT\Hero.scp</code>, найдёт <code>CtT\Hero.scp</code> рядом с собой. Имена общие для всех пользовательских карт, поэтому две карты со скриптом с одинаковым именем и папкой используют один и тот же файл.</p><p>При добавлении из архива копируются только эти файлы вместе с их вложенными папками, всё остальное пропускается.</p><h2 id="section-3">Скрипты</h2><p>Скрипты карты — это обычный текст на Lua, написанный для оригинальной игры. Ремейк компилирует их при запуске карты и выполняет теми же командами, что и миссии игры. Если скрипт остановился с ошибкой, в сообщении указаны скрипт и строка; пожалуйста, сообщите о такой карте и приложите её архив (см. <a href="/wiki/ru/troubleshooting">Проблемы и сообщения об ошибках</a>).</p><p>Скрипты могут пользоваться командами карт оригинальной игры, которые не вызывает ни одна миссия игры: анимациями героев, точечными источниками света, запросом наклона и положения камеры, чтением и удалением команд из очереди. Их аргументы не описаны, поэтому они устроены по образцу родственных команд; карта, которая использует их иначе, может выглядеть не так, как в оригинале.</p><h2 id="section-4">Сохранения</h2><p>Сохранение пользовательской карты помнит, к какой карте оно относится. Оно загружается, только пока эта карта на месте и не изменилась: если карты нет или её файлы изменились после сохранения (например, вышла новая версия), игра сообщает об этом вместо загрузки.</p></article>
+      <footer>
+        <p data-text="disclaimer">Demiurges — любительский движок. «Демиурги» и «Демиурги II», их названия, тексты и изображения принадлежат правообладателям.</p>
+        <p><span id="version">Вики для Demiurges 0.40.0</span> · <a href="https://github.com/TheWWWorm/Demiurges" data-text="project">Проект и исходный код</a></p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

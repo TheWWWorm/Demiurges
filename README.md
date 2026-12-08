@@ -4,7 +4,7 @@
 
 Play **Etherlords** («Демиурги», Nival, 2001) and **Etherlords II** («Демиурги II», 2003) on Windows, Linux, macOS, Android, or in your browser.
 
-**[Play in your browser](https://demiurges.wwworm.com/) · [Download](https://github.com/TheWWWorm/Demiurges/releases/latest) · [Wiki](https://demiurges.wwworm.com/wiki/) · [Вики](https://demiurges.wwworm.com/wiki/?lang=ru)**
+**[Play in your browser](https://demiurges.wwworm.com/) · [Download](https://github.com/TheWWWorm/Demiurges/releases/latest) · [Wiki](https://demiurges.wwworm.com/wiki/en/) · [Вики](https://demiurges.wwworm.com/wiki/ru/)**
 
 Demiurges is a fan-made Godot engine for the two games. It loads their campaigns, maps, creatures, spells, art, music, and dialogue from your own game files. The GOG editions are tested. Install either game or both and switch between them from the main menu.
 
@@ -92,7 +92,7 @@ In Etherlords II duels, resource level 4 has a larger budget and level 5 has unl
 
 ## Wiki
 
-The [**Demiurges wiki**](https://demiurges.wwworm.com/wiki/) is free to read without game files, an account or the engine. Its encyclopedia has a page for every creature (with a picture), sorcery, enchantment, artifact, skill and specialization of both games. Its guides explain installing, controls, combat rules and phases, spells and creatures, the campaigns, duels, options and the differences from the originals, in English and [Russian](https://demiurges.wwworm.com/wiki/?lang=ru). Good starting points: [installing the game files](https://demiurges.wwworm.com/wiki/?page=installing), [controls](https://demiurges.wwworm.com/wiki/?page=controls), [how a battle works](https://demiurges.wwworm.com/wiki/?page=combat) and [turn and phases](https://demiurges.wwworm.com/wiki/?page=combat-phases). The same articles open in the game: **Wiki** on the main menu or **F6** on any screen. See [the wiki guide](docs/wiki.md) to edit or rebuild it.
+The [**Demiurges wiki**](https://demiurges.wwworm.com/wiki/) is free to read without game files, an account or the engine. Its encyclopedia has a page for every creature (with a picture), sorcery, enchantment, artifact, skill and specialization of both games. Its guides explain installing, controls, combat rules and phases, spells and creatures, the campaigns, duels, options and the differences from the originals, in English and [Russian](https://demiurges.wwworm.com/wiki/ru/). Good starting points: [installing the game files](https://demiurges.wwworm.com/wiki/en/installing), [controls](https://demiurges.wwworm.com/wiki/en/controls), [how a battle works](https://demiurges.wwworm.com/wiki/en/combat) and [turn and phases](https://demiurges.wwworm.com/wiki/en/combat-phases). The same articles open in the game: **Wiki** on the main menu or **F6** on any screen. See [the wiki guide](docs/wiki.md) to edit or rebuild it.
 
 Creature pages in the in-game wiki can play the installed game's attack, death, and other available animations with their own sounds.
 
@@ -110,11 +110,11 @@ Spend a camp action rehearsing one spell from your active book, and it can occup
 
 ## Autochess
 
-With Etherlords II installed, select **Autochess** on the main menu. Nine heroes recruit Etherlords II creatures from one shared pool, evolve three copies into stronger forms, combine faction alliances and fight real-time battles on the game's battlefields; the last hero standing wins. Creature stats come from the originals' Power and Toughness, their abilities are adapted to real time, and rewards after neutral rounds are the game's own enchantments and artifacts. Play against eight computer heroes or online with a room code or by address. See [Autochess](https://demiurges.wwworm.com/wiki/?page=autochess) in the wiki.
+With Etherlords II installed, select **Autochess** on the main menu. Nine heroes recruit Etherlords II creatures from one shared pool, evolve three copies into stronger forms, combine faction alliances and fight real-time battles on the game's battlefields; the last hero standing wins. Creature stats come from the originals' Power and Toughness, their abilities are adapted to real time, and rewards after neutral rounds are the game's own enchantments and artifacts. Play against eight computer heroes or online with a room code or by address. See [Autochess](https://demiurges.wwworm.com/wiki/en/autochess) in the wiki.
 
 ## Multiplayer
 
-Duels in both games, the Etherlords I strategic preview for two human commanders and online autochess can be played through an online room code (no ports to open, also in the browser) or, in native builds, over LAN and direct IP. A duel or autochess player whose connection drops can join again and take their seat back. See the [multiplayer guide](https://demiurges.wwworm.com/wiki/?page=duel) for supported map actions and connection details.
+Duels in both games, the Etherlords I strategic preview for two human commanders and online autochess can be played through an online room code (no ports to open, also in the browser) or, in native builds, over LAN and direct IP. A duel or autochess player whose connection drops can join again and take their seat back. See the [multiplayer guide](https://demiurges.wwworm.com/wiki/en/duel) for supported map actions and connection details.
 
 ## Current limitations
 
@@ -128,11 +128,11 @@ The engine is still in development. Things you may notice:
 - Saves and replays of the original games cannot be loaded; the engine keeps its own.
 - Touch controls have not yet been tried on real phones and tablets, only in testing. The interface keeps the original layout, so on a small phone screen text and buttons are small.
 
-Please report problems on the [Issues](https://github.com/TheWWWorm/Demiurges/issues) page. The wiki lists [known gaps](https://demiurges.wwworm.com/wiki/?page=troubleshooting) and [differences from the originals](https://demiurges.wwworm.com/wiki/?page=differences).
+Please report problems on the [Issues](https://github.com/TheWWWorm/Demiurges/issues) page. The wiki lists [known gaps](https://demiurges.wwworm.com/wiki/en/troubleshooting) and [differences from the originals](https://demiurges.wwworm.com/wiki/en/differences).
 
 ## Controls
 
-The wiki has the [full controls](https://demiurges.wwworm.com/wiki/?page=controls) and [combat rules](https://demiurges.wwworm.com/wiki/?page=combat). **F6** opens the wiki in the game.
+The wiki has the [full controls](https://demiurges.wwworm.com/wiki/en/controls) and [combat rules](https://demiurges.wwworm.com/wiki/en/combat). **F6** opens the wiki in the game.
 
 The original controls work as in the games. A few useful keys:
 

@@ -13,7 +13,9 @@ see docs/wiki.md). This tool validates them and writes both readers' data:
 
 Both readers receive the same escaped HTML subset (h1-h3, p, ul/ol/li, table,
 strong, em, code, a). Internal links are `wiki://<page>`; the website rewrites
-them to `?page=<page>`. The encyclopedia comes from `wiki/catalog/` (exported by
+them to `/wiki/<lang>/<page>`. Every page is also written out whole as
+`<lang>/<page>.html` (from `web/wiki/page.html`) so search engines index it,
+with `sitemap.xml` listing them all. The encyclopedia comes from `wiki/catalog/` (exported by
 tools/export_wiki.gd); only its pictures that pages show are published. A guide
 line `!objects el1/<Table>/<row> = Caption | ...` shows map objects: the website
 the pictures export_wiki.gd rendered of them, the game their live models.
@@ -451,8 +453,101 @@ def interface_labels():
     return labels
 
 
+SITE = 'https://demiurges.wwworm.com'
+LOCALES = {'en': 'en_US', 'ru': 'ru_RU'}
+LANGUAGE_NAMES = {'en': 'English', 'ru': 'Русский'}
+TAG = re.compile(r'<[^>]+>')
+
+
+def page_path(lang, key):
+    """A page's address on the website: /wiki/<lang>/ for the contents,
+    /wiki/<lang>/<page> for every other page."""
+    return f'/wiki/{lang}/' + ('' if key == 'home' else key)
+
+
+def plain(fragment):
+    return ' '.join(html.unescape(TAG.sub(' ', fragment)).split())
+
+
+def description(row, body):
+    """The summary, then the article's first paragraph, cut to a search
+    snippet's length at a word."""
+    first = re.search(r'<p>(.*?)</p>', body, re.S)
+    text = row['summary'].rstrip('.') + '. ' + (plain(first[1]) if first else '')
+    text = text.strip()
+    if len(text) > 160:
+        text = text[:157].rsplit(' ', 1)[0].rstrip(',;:') + '…'
+    return text
+
+
+EXTERNAL = re.compile(r'<a href="(https://[^"]+)"')
+INTERNAL = re.compile(r'<a href="wiki://([a-z0-9-]+)"')
+TABLE = re.compile(r'<table>.*?</table>', re.S)
+HEADING = re.compile(r'<h2>(.*?)</h2>', re.S)
+
+
+def static_article(body, lang, labels):
+    """The article as wiki.js shows it (links to page addresses, tables in a
+    scrolling wrapper, numbered sections) and its list of sections."""
+    body = INTERNAL.sub(lambda m: f'<a href="{page_path(lang, m[1])}"', body)
+    body = EXTERNAL.sub(lambda m: f'<a href="{m[1]}" target="_blank" rel="noopener noreferrer"', body)
+    body = re.sub(r'<a href="(?!/wiki/|https://)[^"]*"', '<a', body)
+    body = TABLE.sub(lambda m: f'<div class="table">{m[0]}</div>', body)
+    headings = HEADING.findall(body)
+    if len(headings) < 3:
+        return body, ''
+    count = iter(range(1, len(headings) + 1))
+    body = HEADING.sub(lambda m: f'<h2 id="section-{next(count)}">{m[1]}</h2>', body)
+    toc = f'<h2>{html.escape(labels["contents"])}</h2>' + ''.join(
+        f'<a href="#section-{n}">{html.escape(plain(h), quote=False)}</a>' for n, h in enumerate(headings, 1))
+    return body, toc
+
+
+def static_page(template, lang, row, body, keys, labels, version):
+    """The page a search engine (and a first visit) receives: the whole article
+    in the HTML, its own title and description, and the address of the same
+    page in the other language. wiki.js takes it over once loaded."""
+    key = row['key']
+    article_html, toc = static_article(body, lang, labels)
+    url = SITE + page_path(lang, key)
+    alternates = [f'  <link rel="alternate" hreflang="{other}" href="{SITE}{page_path(other, key)}">'
+                  for other in LANGUAGES if key in keys[other]]
+    if key in keys['en']:
+        alternates.append(f'  <link rel="alternate" hreflang="x-default" href="{SITE}{page_path("en", key)}">')
+    page_title = row['title']
+    title = labels['title'] if key == 'home' else f'{page_title} · {labels["title"]}'
+    values = {
+        'lang': lang, 'key': key, 'site': SITE, 'url': url, 'version': html.escape(labels['version'].replace('{v}', version)),
+        'title': html.escape(title, quote=False), 'page_title': html.escape(page_title),
+        'description': html.escape(description(row, body)), 'site_name': html.escape(labels['title']),
+        'og_type': 'website' if key == 'home' else 'article', 'og_locale': LOCALES[lang],
+        'alternates': '\n'.join(alternates), 'toc': toc, 'article': article_html,
+        'languages': ''.join(f'<option value="{code}"{" selected" if code == lang else ""}>{LANGUAGE_NAMES[code]}</option>' for code in LANGUAGES),
+    }
+    values.update({f't_{name}': html.escape(text) for name, text in labels.items()})
+    return template.format(**values)
+
+
+def sitemap(keys):
+    """Every page in both languages, each naming its translation."""
+    rows = ['<?xml version="1.0" encoding="UTF-8"?>',
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+            f'  <url><loc>{SITE}/</loc></url>']
+    for lang in LANGUAGES:
+        for key in keys[lang]:
+            rows.append(f'  <url><loc>{SITE}{page_path(lang, key)}</loc>')
+            for other in LANGUAGES:
+                if key in keys[other]:
+                    rows.append(f'    <xhtml:link rel="alternate" hreflang="{other}" href="{SITE}{page_path(other, key)}"/>')
+            rows.append('  </url>')
+    rows.append('</urlset>')
+    return '\n'.join(rows) + '\n'
+
+
 def write_public(output, cats, pages):
-    interface_labels()
+    labels = interface_labels()
+    template = (FRONTEND / 'page.html').read_text(encoding='utf-8')
+    keys = {lang: [row['key'] for row in pages[lang]] for lang in LANGUAGES}
     source = CATALOG / 'images'
     images = {p.relative_to(source).as_posix() for p in source.rglob('*') if p.is_file()} if source.is_dir() else set()
     used = set()
@@ -468,7 +563,7 @@ def write_public(output, cats, pages):
         shutil.rmtree(output)
     output.mkdir(parents=True)
     for frontend_file in sorted(FRONTEND.iterdir()):
-        if frontend_file.is_file():
+        if frontend_file.is_file() and frontend_file.name != 'page.html':
             shutil.copyfile(frontend_file, output / frontend_file.name)
     version = game_version()
     report = {'version': version, 'languages': {}, 'requires_game_files': False, 'requires_account': False}
@@ -482,6 +577,12 @@ def write_public(output, cats, pages):
             if (lang, row['key']) in research:
                 page['research_tree'] = research[(lang, row['key'])]
             (folder / f'{row["key"]}.json').write_text(json.dumps(page, ensure_ascii=False, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
+            # /wiki/<lang>/<page> is served from <lang>/<page>.html, the
+            # contents from <lang>/index.html.
+            name = 'index' if row['key'] == 'home' else row['key']
+            (output / lang / f'{name}.html').parent.mkdir(exist_ok=True)
+            (output / lang / f'{name}.html').write_text(static_page(template, lang, row, page['html'], keys, labels[lang], version),
+                                                        encoding='utf-8', newline='\n')
             entry = {'key': row['key'], 'title': row['title'], 'category': row['category'],
                      'summary': row['summary'], 'search': row['search']}
             if row.get('catalog'):
@@ -493,6 +594,7 @@ def write_public(output, cats, pages):
         (output / 'data' / lang / 'index.json').write_text(json.dumps(index, ensure_ascii=False, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
         report['languages'][lang] = {'pages': len(entries), 'catalog_pages': sum(1 for r in pages[lang] if r.get('catalog')),
                                      'links': sum(len(r['links']) for r in pages[lang])}
+    (output / 'sitemap.xml').write_text(sitemap(keys), encoding='utf-8', newline='\n')
     # Only the pictures the pages show are published.
     for name in sorted(used):
         (output / 'images' / name).parent.mkdir(parents=True, exist_ok=True)

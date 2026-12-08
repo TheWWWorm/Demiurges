@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1c1712">
+  <title>Installing the game files · Etherlords wiki · Demiurges</title>
+  <meta name="description" content="Game folder, GOG installer or data pack. Demiurges reads the files of a game you own. It needs either game, or both: each game keeps its own rules, files…">
+  <link rel="canonical" href="https://demiurges.wwworm.com/wiki/en/installing">
+  <link rel="alternate" hreflang="en" href="https://demiurges.wwworm.com/wiki/en/installing">
+  <link rel="alternate" hreflang="ru" href="https://demiurges.wwworm.com/wiki/ru/installing">
+  <link rel="alternate" hreflang="x-default" href="https://demiurges.wwworm.com/wiki/en/installing">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Etherlords wiki · Demiurges">
+  <meta property="og:title" content="Installing the game files">
+  <meta property="og:description" content="Game folder, GOG installer or data pack. Demiurges reads the files of a game you own. It needs either game, or both: each game keeps its own rules, files…">
+  <meta property="og:url" content="https://demiurges.wwworm.com/wiki/en/installing">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image" content="https://demiurges.wwworm.com/icon-512.png">
+  <link rel="icon" href="/index.icon.png?v=269c806a4b1a">
+  <link rel="stylesheet" href="/wiki/wiki.css">
+  <link rel="stylesheet" href="/wiki/research-tree.css">
+  <script type="module" src="/wiki/wiki.js"></script>
+</head>
+<body data-page="installing">
+  <a class="skip" href="#article" data-text="skip">Skip to article</a>
+  <header>
+    <a class="brand" href="/wiki/en/" id="brand"><img class="crest" src="/icon-192.png?v=269c806a4b1a" width="44" height="44" alt=""><span>Demiurges<small data-text="tagline">Wiki</small></span></a>
+    <nav aria-label="Language">
+      <label class="sr-only" for="language" data-text="language">Language</label>
+      <select id="language"><option value="en" selected>English</option><option value="ru">Русский</option></select>
+      <a href="https://github.com/TheWWWorm/Demiurges" class="play" data-text="projectpage">Project page</a>
+      <a href="/" class="play" data-text="play">Play in the browser</a>
+    </nav>
+  </header>
+  <button id="browse-toggle" aria-controls="browse" aria-expanded="false" data-text="browse">Contents and search</button>
+  <div class="layout">
+    <aside id="browse">
+      <label for="search" data-text="search">Search the wiki</label>
+      <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search the wiki">
+      <p id="status" role="status" aria-live="polite"></p>
+      <nav id="results" aria-label="Pages"></nav>
+    </aside>
+    <main>
+      <p id="notice" role="status" hidden></p>
+      <nav id="toc" aria-label="On this page"><h2>On this page</h2><a href="#section-1">Download the engine</a><a href="#section-2">Add a game</a><a href="#section-3">Data packs</a><a href="#section-4">Adding, switching and removing games</a></nav>
+      <article id="article" tabindex="-1"><h1>Installing the game files</h1><p>Demiurges reads the files of a game you own. It needs either game, or both: each game keeps its own rules, files and saves. Nothing is downloaded for you and no game content comes with the engine.</p><h2 id="section-1">Download the engine</h2><p>Get the package for your system from the <a href="https://github.com/TheWWWorm/Demiurges/releases" target="_blank" rel="noopener noreferrer">releases page</a>, or <a href="/wiki/en/browser">play in the browser</a> without installing anything.</p><table data-columns="2"><tr><th>System</th><th>What to do</th></tr><tr><td>Windows (x86-64)</td><td>Extract the ZIP and run <code>Demiurges.exe</code>. SmartScreen may warn about an unrecognised app: choose <strong>More info → Run anyway</strong>.</td></tr><tr><td>Linux (x86-64)</td><td>Extract the archive and run <code>Demiurges.x86_64</code>. If needed, run <code>chmod +x Demiurges.x86_64</code> first.</td></tr><tr><td>macOS</td><td>Extract the ZIP and open <code>Demiurges.app</code>. The app is not signed: right-click it and choose <strong>Open</strong>, or allow it under <strong>System Settings → Privacy &amp; Security</strong>.</td></tr><tr><td>Android 7+</td><td>Install the APK and allow your browser or file manager to install apps when asked.</td></tr></table><h2 id="section-2">Add a game</h2><p>At the first start the game files screen opens. Choose <strong>Etherlords I</strong> or <strong>Etherlords II</strong> at its top, then one of:</p><ul><li><strong>the game folder</strong>: the folder of your installed game, the one containing <code>Resources</code> and <code>Campaigns</code>;</li><li><strong>the GOG offline installer</strong> (<code>setup_etherlords*.exe</code>). It is <strong>not run</strong>: the engine unpacks the game files from it once and keeps them in its own data folder, so you do not need the installer afterwards;</li><li><strong>a data pack</strong> (<code>.elpack</code>, see below).</li></ul><p><strong>Steam copies</strong> are found automatically on Windows, Linux and macOS: at the first start the engine uses any it finds, and the game files screen offers <strong>Use the Steam copy</strong> for a game not set up yet.</p><p>Your choice is remembered. The original start-up videos play and then the <a href="/wiki/en/main-menu">main menu</a> opens. Repeat this for the other game to keep both.</p><h2 id="section-3">Data packs</h2><p>A data pack holds the files of one game in a single file. It is useful on a phone that has neither the installer nor the game folder: make the pack on your computer with the <code>prepare_game_data.py</code> script from the project (it needs Python 3) and copy it to the phone:</p><p><code>python3 prepare_game_data.py "/path/to/Etherlords II" Etherlords2.elpack</code></p><p class="note">The installer and the data pack contain your own game files. Keep them to yourself.</p><h2 id="section-4">Adding, switching and removing games</h2><p><strong>Game files…</strong> on the remake pages of <strong>Options</strong> opens the same screen at any time to add a game, switch to another one or remove one. Removing a game keeps its saves and settings and never deletes an installed game folder.</p></article>
+      <footer>
+        <p data-text="disclaimer">Demiurges is a fan-made engine. Etherlords and Etherlords II, their names, texts and pictures belong to their owners.</p>
+        <p><span id="version">Wiki for Demiurges 0.40.0</span> · <a href="https://github.com/TheWWWorm/Demiurges" data-text="project">Project and source code</a></p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

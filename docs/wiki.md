@@ -19,7 +19,7 @@ In the in-game reader, choose an action below the creature model and press **Pla
 |---|---|
 | `wiki/categories.json` | Categories in their order, with English and Russian names; `"catalog": true` marks the encyclopedia's (their ids are the list pages `all-creatures`, `all-sorceries`, `all-enchantments`, `all-artifacts`, `all-skills`, `all-specializations`; the website sends the old address `all-spells` to the guide `spells`, which links both spell lists) |
 | `wiki/en/<page>.md`, `wiki/ru/<page>.md` | One article per language; the file name is the page name |
-| `web/wiki/` | The website: `index.html`, `wiki.js`, `wiki.css` and the interface texts `i18n.json` |
+| `web/wiki/` | The website: the page template `page.html`, `wiki.js`, `wiki.css` and the interface texts `i18n.json` |
 | `tools/build_wiki.py` | Validates the sources and writes both outputs |
 | `wiki/research-tree.json` | The 74 surviving research nodes, original names, costs, coordinates, prerequisites and spell codes |
 | `tools/wiki_research_tree.py` | Resolves the tree, marks inferred links and builds its localized reader data |
@@ -93,7 +93,7 @@ The build fails, without writing anything, when:
 
 It then replaces `public/wiki` (interface files, `images/`, `data/<lang>/index.json`, `data/<lang>/pages/<page>.json` and `BUILD-INFO.json` with every file's size and SHA-256) and `game/src/wiki/wiki_data.gd`. The game data holds only the guides; the encyclopedia is never shipped with the engine. On the website, a card page's `<figure data-card>` becomes its creature picture or card icon; the sidebar keeps the long encyclopedia lists closed unless one holds the open page or a search is typed. `--check` rebuilds into a temporary folder and fails if `public/wiki` or the game data differ from the sources; run it before committing. The version shown in both readers is `config/version` from `game/project.godot`, so rebuild the wiki when the version changes.
 
-Both readers get the same escaped HTML. Internal links are `wiki://<page>`: the website turns them into `/wiki/?lang=<lang>&page=<page>` addresses (Back, Forward, reload and shared links work), the game into page navigation. The game opens `https://` links in the system browser and never executes anything from an article.
+Both readers get the same escaped HTML. Internal links are `wiki://<page>`: the website turns them into `/wiki/<lang>/<page>` addresses (the contents are `/wiki/<lang>/`), the game into page navigation. Every website page is also written out whole as `public/wiki/<lang>/<page>.html` from `web/wiki/page.html`, with its own title, description, canonical address and the address of its translation, so search engines index each article; `public/wiki/sitemap.xml` lists them all and `worker.js` serves `robots.txt` pointing to it. `wiki.js` takes the page over once loaded. `/wiki/` sends the reader to their language, the first `/wiki/?lang=<lang>&page=<page>` addresses move permanently to the new ones, and an unknown page shows the contents with a 404 status. The site is registered in Google Search Console as `https://demiurges.wwworm.com/` (verified by the file `worker.js` serves). The game opens `https://` links in the system browser and never executes anything from an article.
 
 ## Hosting
 

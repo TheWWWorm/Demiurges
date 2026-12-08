@@ -3937,9 +3937,1965 @@
       "bytes": 4977,
       "sha256": "838d61a3a9f77583762672b49490d1ddd71bda24d0ee738023127e375400f687"
     },
+    "en/abilities.html": {
+      "bytes": 5553,
+      "sha256": "3175b897457051901dd0bc433ae25c43848002de66991a440e54e8f1014aeb2a"
+    },
+    "en/about-wiki.html": {
+      "bytes": 5579,
+      "sha256": "2e6702dc017093f3040fc0f87d021a56502b59e1ca38676e27e89de9cca56d97"
+    },
+    "en/adventure-map.html": {
+      "bytes": 5678,
+      "sha256": "9c31409fc32894ff5393f005281adcc6b42a28012e28941230e5bcd7cd974dd2"
+    },
+    "en/all-artifacts.html": {
+      "bytes": 6792,
+      "sha256": "ff7f2eb9115389e24129503e66dbec666d85732e3c7a7e1f49ec987ccdb34e95"
+    },
+    "en/all-creatures.html": {
+      "bytes": 22418,
+      "sha256": "61db8757348f33f60503409ef7ade5b45127620c75aa17863139487539d1c06c"
+    },
+    "en/all-enchantments.html": {
+      "bytes": 17914,
+      "sha256": "ebb2e0cf41358904edadb96d59a8289fbaa4baaf0bcc1760e17178d3be6c908d"
+    },
+    "en/all-skills.html": {
+      "bytes": 4867,
+      "sha256": "c29daeeef70153eef5bef71e475f452a4f9b36da8429d76c7899c24536012015"
+    },
+    "en/all-sorceries.html": {
+      "bytes": 16358,
+      "sha256": "b076f4512516d9c9e6b942dac118edb2c6fa90dc65e3879b59f319c62273c772"
+    },
+    "en/all-specializations.html": {
+      "bytes": 12546,
+      "sha256": "42d88c65d5e8697e73993f75bca7576274fa9c4100e78eedf27216be4fb16e25"
+    },
+    "en/astronomical-events.html": {
+      "bytes": 14637,
+      "sha256": "b7e53e2cae042ca0eee6274a6cc1b789fcdc5cab82004aced6693a4c59f7d8f5"
+    },
+    "en/attack-defence.html": {
+      "bytes": 5811,
+      "sha256": "4b412ab955a2b3097302cf7024f491da8210b16e273b221e35ca2d63ab8a45a7"
+    },
+    "en/autochess.html": {
+      "bytes": 9481,
+      "sha256": "720a5e595fa49e6d7b5384784bc08271796052c80f062616bdccf698fd10c419"
+    },
+    "en/automatic-combat.html": {
+      "bytes": 4975,
+      "sha256": "985b994aac69240217f742c5dca49c86f29a087ae2e8d5be6bfe2541155615cd"
+    },
+    "en/browser.html": {
+      "bytes": 5241,
+      "sha256": "d688691c784bd410e4f5021b4c5c5adb7f2105ad28a6a2cb776fb4864ffd9487"
+    },
+    "en/campaign-el1.html": {
+      "bytes": 4397,
+      "sha256": "2fcfc3b51430e0f10181701875260c80bfdd3623a63cca788b74a08b2077dafd"
+    },
+    "en/campaign-el2.html": {
+      "bytes": 4791,
+      "sha256": "d0623a97045f4e17a71951266106d30d44de09efd492e0482716d7c64fcdd659"
+    },
+    "en/card-ailk.html": {
+      "bytes": 5290,
+      "sha256": "d10f14c95d96b7bc2c5205860b77c3112a4c30cb2b3a1d404bc1623e1f48a60d"
+    },
+    "en/card-alns.html": {
+      "bytes": 4289,
+      "sha256": "267a3733c3168133729127d49009f7f15020fd8e9a1103df1249581fd0d9e67a"
+    },
+    "en/card-alst.html": {
+      "bytes": 6315,
+      "sha256": "bd4fcfe212c74f8cc6fe0220304e5e160f9ddcc4fa01dc98d8a9feafe8d5e2d7"
+    },
+    "en/card-amns.html": {
+      "bytes": 4356,
+      "sha256": "0c7861897c4f80467d2d875c9d50b618f181e9d47ba8dbe5e9087c40f3d8905c"
+    },
+    "en/card-anfr.html": {
+      "bytes": 5188,
+      "sha256": "e7a4d5d04d2d2a05cc08e79b9c48f541f16a6e241d89a3708eb0bcd7455f1bca"
+    },
+    "en/card-anhl.html": {
+      "bytes": 5135,
+      "sha256": "7933df37b30bba3b89866425fe6472f8ea5e99a1b83690625cc1e6df6ebbbbf0"
+    },
+    "en/card-antn.html": {
+      "bytes": 4662,
+      "sha256": "9fd8fba6cef952642fb0be11af9d3800edebab267668ccea9a8fc2eff9da7010"
+    },
+    "en/card-arel.html": {
+      "bytes": 4858,
+      "sha256": "cdad97ec81e866d0b6a89ad9c53778c4db29d7142d53c65aff643b5544b39fb3"
+    },
+    "en/card-aslt.html": {
+      "bytes": 5349,
+      "sha256": "897e86334092d101189e654aca7830d5a0637965d056e22d1a5be5de4bbb53d8"
+    },
+    "en/card-asst.html": {
+      "bytes": 5037,
+      "sha256": "6aa4a79d56e8ca0669436e7bb941cc93ef62069b3f062a220a0738c3701943c7"
+    },
+    "en/card-avas.html": {
+      "bytes": 4579,
+      "sha256": "6a2eaa7885030b16cf6638b527df2cea10af6725a9c1b4f8cf4b18d7aa811efa"
+    },
+    "en/card-avel.html": {
+      "bytes": 4842,
+      "sha256": "15c5144036901c2d935611f0b7a39702b4e8ed02643f914bbdea81f8d89e3b2e"
+    },
+    "en/card-avmk.html": {
+      "bytes": 5043,
+      "sha256": "f116aedb0aa10e2e44ab243c98b925ad3ab19e9b04402dc702dbbef4a14f7d1f"
+    },
+    "en/card-avsc.html": {
+      "bytes": 4022,
+      "sha256": "fd5333a171049150f0dae51cee8623f81b243ee6b88bded6e2eb1b3033634634"
+    },
+    "en/card-awak.html": {
+      "bytes": 4470,
+      "sha256": "bf2f95d2796ccfff5e81be2f45faceec903266b34ff5d52ba0931072409c2d56"
+    },
+    "en/card-bann.html": {
+      "bytes": 4379,
+      "sha256": "4e6c83fb1f6446261f67c3a4b00370a1b4aaea52c63d15d93a7ca08b33fe67fd"
+    },
+    "en/card-baso.html": {
+      "bytes": 4779,
+      "sha256": "e42e00b368069b8b7eaa391d64383554eb191f0f5fc4403f7784b9e8b5010243"
+    },
+    "en/card-batt.html": {
+      "bytes": 4655,
+      "sha256": "7761ba5bee4562a9e111944d403852a3343e2117a56cb18e8681dd59fad115f7"
+    },
+    "en/card-bdex.html": {
+      "bytes": 4525,
+      "sha256": "516539e29eff69ed1dc1beadaf5f34f15bec4f844a8b1f504b8b43fff6649f5b"
+    },
+    "en/card-behd.html": {
+      "bytes": 5477,
+      "sha256": "70ee8f021dc0420458cce94673cf17c39206e9929691851866d10589d83a89ce"
+    },
+    "en/card-beqn.html": {
+      "bytes": 5160,
+      "sha256": "f2f2bbdb183261b4e497c6070d7e5997e6128545a8248754110700403644b85f"
+    },
+    "en/card-bewk.html": {
+      "bytes": 5011,
+      "sha256": "126e1f009c7d401fc8ea181819ae6ea94143a12a46c23bbc9501e5e855c63a35"
+    },
+    "en/card-bewr.html": {
+      "bytes": 4472,
+      "sha256": "aecc34195d0d0b099f8bd320dd4f646f78180d433e40cdecd4c1cee54a3948f0"
+    },
+    "en/card-bgvl.html": {
+      "bytes": 4883,
+      "sha256": "0c113fb90fd7edc032367f8052a810e8a7f61337c8a0dba1e89a8076eadcb24e"
+    },
+    "en/card-bhmo.html": {
+      "bytes": 5337,
+      "sha256": "68708afe97ec2c477d1318d36b03cc80d66765e2a1eddd9c51d6a244e0bc15ee"
+    },
+    "en/card-bhwr.html": {
+      "bytes": 5315,
+      "sha256": "2eecf167caa78c3252f1fa092f74fd90d105e18cdf1df165acf89a9f457d6930"
+    },
+    "en/card-bldg.html": {
+      "bytes": 5239,
+      "sha256": "3315551b36217131de03561ada11f01b5d3d0fb9bf5d9140c440717ad3924cc0"
+    },
+    "en/card-blkd.html": {
+      "bytes": 4890,
+      "sha256": "463f1d4095988ad64fa5275ce8e8bd0cdfe09c014ae0b537c1b1083745320e95"
+    },
+    "en/card-blnc.html": {
+      "bytes": 4538,
+      "sha256": "0c69ac82d961a3a7e50499cc3dc1c5ad00b7f5e6938676a3489e18397cef5b32"
+    },
+    "en/card-blnk.html": {
+      "bytes": 3727,
+      "sha256": "a6648779355164803ca337693346c5d3f40d4e7eeb23d660db3571d228dcd09a"
+    },
+    "en/card-blss.html": {
+      "bytes": 4967,
+      "sha256": "690394b3b69dc74ea066317975c92f5397fe5a047a37e82cfbbe03ae30a72098"
+    },
+    "en/card-bnsh.html": {
+      "bytes": 3834,
+      "sha256": "360c720860661c9a36e9ecb1d77305c4afd0833039e4d3ee9e959af8d3a2f505"
+    },
+    "en/card-brab.html": {
+      "bytes": 4864,
+      "sha256": "4bfc3eecfe415459c807472d15c040351f7bc847f3c6912ab06d02520928cb6c"
+    },
+    "en/card-brgr.html": {
+      "bytes": 4544,
+      "sha256": "609462610f01fb2961bf3dbfd60d9a55457b9cb411dbb9dbce603669fed5a2b0"
+    },
+    "en/card-brmc.html": {
+      "bytes": 4576,
+      "sha256": "54af8ee2f5ab96d9df5fdc2d71a5e3ee2254f695ce35a429a330898072d947fb"
+    },
+    "en/card-brmz.html": {
+      "bytes": 4865,
+      "sha256": "4532626c345ef54afc789b9b1791e16815a8733310ccc38fc68a475b6608c233"
+    },
+    "en/card-brot.html": {
+      "bytes": 4820,
+      "sha256": "d843c74b8d338bfed374f44022acc77ee13a7f67842d8dc6f4cf4286f85705ef"
+    },
+    "en/card-brrd.html": {
+      "bytes": 4605,
+      "sha256": "2a36a6a8f277e8b90cedb77ba614ea1e6a65f2dbe61f865d58d69acc2971521b"
+    },
+    "en/card-brrl.html": {
+      "bytes": 4380,
+      "sha256": "017280f88de45b0f79ca2cdc2bad44b616a61876d2db0266ed7dce09186fc7cd"
+    },
+    "en/card-budg.html": {
+      "bytes": 5238,
+      "sha256": "a59fb763f910660d1c1179c9a9dd4393b2fa5042211475d7e91c2746a6ebbc56"
+    },
+    "en/card-cafg.html": {
+      "bytes": 5273,
+      "sha256": "ea9798b0d85e460b27dea93fedc55df5529396416268e8373fefd22cf9bf9414"
+    },
+    "en/card-canv.html": {
+      "bytes": 4664,
+      "sha256": "e590a328e06fe0765333d243e70d2a8d4f0b2e23eb01d206f646b81d80950928"
+    },
+    "en/card-cclp.html": {
+      "bytes": 5019,
+      "sha256": "c20a2751a5aab7d03b4004a641c0f7b58f8987fb27ee5bb4f77c7e3a88b84771"
+    },
+    "en/card-chcm.html": {
+      "bytes": 5118,
+      "sha256": "6368e0c1618c859f180a767a715ccbb8df4ebfb1655e9d5e0764e04254c70357"
+    },
+    "en/card-chnl.html": {
+      "bytes": 4552,
+      "sha256": "0c271314de627fb72dd2e15c3b79b20a428664eef958eeb3abe3810bde5d3251"
+    },
+    "en/card-clfr.html": {
+      "bytes": 4854,
+      "sha256": "39a865aba3d2023b8230dc20e383cadf3f797c9055c387d34391e4638aa07c4a"
+    },
+    "en/card-clig.html": {
+      "bytes": 4735,
+      "sha256": "1f9c811f4529ab816391268faddf1a3242c6fcf0be9529cb66e54939166eda92"
+    },
+    "en/card-clnp.html": {
+      "bytes": 4335,
+      "sha256": "e64ffabf54c2647d8374df4fc736b5673fc64bae6ee16a4304da91fd434b579b"
+    },
+    "en/card-clon.html": {
+      "bytes": 4664,
+      "sha256": "e156e80c8b21b09985357ec4a308293c1834dbb5938538da95327c6b231f2a69"
+    },
+    "en/card-clsn.html": {
+      "bytes": 4784,
+      "sha256": "a8718c46ddbabf38419eeb37a9c6233df248e1dd1efec3d93b13e17e5f52ce22"
+    },
+    "en/card-clsp.html": {
+      "bytes": 5301,
+      "sha256": "906f19ce26ce6efff93084bb263465b11b3b6bcaa7b3cb2bd9629ae323365708"
+    },
+    "en/card-cmbn.html": {
+      "bytes": 5855,
+      "sha256": "0c74a074ddea1fbd80a2b2d3c23b5abb5d7761933f0dbd4bc5e40f37b4f9ce7d"
+    },
+    "en/card-cnar.html": {
+      "bytes": 4830,
+      "sha256": "27dd6d443d9ae483312c2f29c3909d0fc1c3656295ba59874ef94e9bd330e7ce"
+    },
+    "en/card-cnbl.html": {
+      "bytes": 4572,
+      "sha256": "e9574626080dad06124f96aaeeb8e0e1a61709a4be6d6222c6137bb7e5ab95c2"
+    },
+    "en/card-comt.html": {
+      "bytes": 4521,
+      "sha256": "6e4ad274d2f05bdf8c36535b08e91a18ffda0e2cfc5a7d518670bf8783b346be"
+    },
+    "en/card-copl.html": {
+      "bytes": 4674,
+      "sha256": "41b29740eb765f4d64075c60d472077ab5c1fcdd6a93cc11e2d02431ab5a67d7"
+    },
+    "en/card-crbl.html": {
+      "bytes": 4668,
+      "sha256": "ddeeec7f517236330e6e0b88c2cc4d25c71d5bef178b87a2a398bc25b38fcb8c"
+    },
+    "en/card-crhg.html": {
+      "bytes": 4877,
+      "sha256": "49714e1487239595616aeb2af9ad4bf4140d7e1aa178b61b7d4c7e0b353a3cef"
+    },
+    "en/card-criv.html": {
+      "bytes": 4516,
+      "sha256": "d878834790ff216a0e9a1ab66b701d3404a2cf0b176322185159adf16934febd"
+    },
+    "en/card-ctmn.html": {
+      "bytes": 5201,
+      "sha256": "1e710e24f8a99e211a8b1b1d596d49556c5ba50f61b483c44d76b61c244e3cec"
+    },
+    "en/card-ctst.html": {
+      "bytes": 4727,
+      "sha256": "6427641b6fcd6bc25c50c6e6c605ae6cc27efff98695e4ccd60527e492c090ae"
+    },
+    "en/card-curs.html": {
+      "bytes": 4267,
+      "sha256": "b225442873874ea441c59cbb5ebc2b58695b9aeb2717dcc146c6dd0a03925bd9"
+    },
+    "en/card-decn.html": {
+      "bytes": 4726,
+      "sha256": "e2499a121416e1719e7043d8619799a352f72bfbfe96ce10948d308788d692b0"
+    },
+    "en/card-dels.html": {
+      "bytes": 5510,
+      "sha256": "9651495aa4d2377326d21288625f91754cd60ae148a37049ad26713b55972a20"
+    },
+    "en/card-dism.html": {
+      "bytes": 4702,
+      "sha256": "900d01dd7bcd5368a2ae5b09d2a535fa9f5064e5c8a19dd51806a0d698fc3553"
+    },
+    "en/card-dmrd.html": {
+      "bytes": 4948,
+      "sha256": "0aba64d1ad60c8dfb07f87e178b5d6dc0fc8e1e80ecc8a1b2b942ecdfbf53f64"
+    },
+    "en/card-dmrt.html": {
+      "bytes": 4982,
+      "sha256": "66fb2f556a00885c98e36b44c6970f32afc05d7c138d8333aee15310dbea90a2"
+    },
+    "en/card-dnfr.html": {
+      "bytes": 4016,
+      "sha256": "d39c7fa32263175c254a2afc03155ef9b52cde07d33385afdbb335239991cd64"
+    },
+    "en/card-domn.html": {
+      "bytes": 4957,
+      "sha256": "e08198022cfcf4361a569768fc6298636ee5d4e9853422dc678274304633847e"
+    },
+    "en/card-dpgs.html": {
+      "bytes": 4769,
+      "sha256": "98bf2374bcbcf25e16ac7859874b3bda96ffb0edcc4ec94cfe279a52fbea8cd8"
+    },
+    "en/card-drat.html": {
+      "bytes": 4807,
+      "sha256": "2499ce82a1fb33e3aa7ce6c2c97a32191e7f4299ea9f0b82ffae0b2d6b1cfc47"
+    },
+    "en/card-drfr.html": {
+      "bytes": 4847,
+      "sha256": "27a619edaf4e1c088f1dd372460b579129ca68526a7808f2729fd2eac5f5e18d"
+    },
+    "en/card-drgs.html": {
+      "bytes": 4645,
+      "sha256": "f3568fd12da817c20eeea6b356899f8bda777b3a33e08af4bf46425d98c867be"
+    },
+    "en/card-dsig.html": {
+      "bytes": 4811,
+      "sha256": "b14dba5704cd9ba20d152abdae5c0aef6e4d7449e58a8633c44e818d4577c8bb"
+    },
+    "en/card-dwnd.html": {
+      "bytes": 4988,
+      "sha256": "895c2818319a7b54def74923de55423755c507e1c2f1195f2b358502c7a141e9"
+    },
+    "en/card-ehun.html": {
+      "bytes": 3863,
+      "sha256": "5085c397f54d9f8d3abc3454e84107869bea0911dae4ab8c007eb746d429b547"
+    },
+    "en/card-ekon.html": {
+      "bytes": 3952,
+      "sha256": "ec35cc8549815f6e8f12fab92e79ed1b50312c033e575827418d54fe144c0a21"
+    },
+    "en/card-emag.html": {
+      "bytes": 3794,
+      "sha256": "fc550e77c0bc847b64d0c7aedbc51f0a6a3c6cf1d8765166ff3ab9a2803673e1"
+    },
+    "en/card-enal.html": {
+      "bytes": 4656,
+      "sha256": "033e42e4cac4624afd5e6aa66bdc2b6ef3a8b2728b80a867cbfd8257a64f3e6d"
+    },
+    "en/card-enbr.html": {
+      "bytes": 4042,
+      "sha256": "427d80ccfa598af16cdea6dba96a9a70eafe68c67d8045fcd20f358d7a07c8f3"
+    },
+    "en/card-enfl.html": {
+      "bytes": 4659,
+      "sha256": "622402282feceff28ec69717ae230e896a7f04a7d567e2c615f19250fe38b77e"
+    },
+    "en/card-enfr.html": {
+      "bytes": 4567,
+      "sha256": "d6918b0d17c7f751a77c277ca79accc2d5c1f8c61176126dfbd5aec3b5a30fca"
+    },
+    "en/card-enlh.html": {
+      "bytes": 4971,
+      "sha256": "20e71d7339bcc8bd9c3e4b045f161e65e47efa6a21bfc73f40ad2d999a4a856a"
+    },
+    "en/card-enrg.html": {
+      "bytes": 4655,
+      "sha256": "15a8148a1b6d0db4c54af1de57635cb4737f84899690fce9b3a21e246ee6c900"
+    },
+    "en/card-envm.html": {
+      "bytes": 4916,
+      "sha256": "296651d5c18385a1a914d74c0c2b818aab837de0c2611a957fd706671388c8bd"
+    },
+    "en/card-enwo.html": {
+      "bytes": 4991,
+      "sha256": "f8b901e83a40c358b131b5576665ebcb88428e4bcd3f1682a44b33f4461ca605"
+    },
+    "en/card-erbn.html": {
+      "bytes": 4869,
+      "sha256": "2d86a809e9715f6b627552f09408fe6547a39283bd49361b7c29dd459e0b51d3"
+    },
+    "en/card-erel.html": {
+      "bytes": 4876,
+      "sha256": "6a92daf3028300476e643897aafdaa040a70318a8e831029f4df33d32a21d716"
+    },
+    "en/card-erqa.html": {
+      "bytes": 4426,
+      "sha256": "393eb189fcda7795fa0666bb4a5cd22c2c615ff9a17980e8b1aec3c29fff03cc"
+    },
+    "en/card-esws.html": {
+      "bytes": 3710,
+      "sha256": "02635861c60f38c2cdc6c4adff236c3ca883e95e2c59411f66ca12d4e2822c56"
+    },
+    "en/card-etam.html": {
+      "bytes": 5050,
+      "sha256": "13290c5848329665ee8dfb89582b1b51a9d1adff9aa2c668c1fd89c8a126be78"
+    },
+    "en/card-etch.html": {
+      "bytes": 5462,
+      "sha256": "e3c680bb4d8ec72797d935b8bb30fcbce01309cf8c6d41a157b4b3c37779aaca"
+    },
+    "en/card-etrs.html": {
+      "bytes": 3710,
+      "sha256": "ab53736bdcdc4704585d81c4763fe5b51294ea3425d663aaf0b90d6527c004e8"
+    },
+    "en/card-ettd.html": {
+      "bytes": 4606,
+      "sha256": "e474185af6235f8b02aae4d5030a159d50efea7e4c9b371d61347c5edbc74003"
+    },
+    "en/card-ewld.html": {
+      "bytes": 3798,
+      "sha256": "b05418bb25fb62bc13cb643404a6d595230b7609a28459b4c2d346fa1258ceb5"
+    },
+    "en/card-exil.html": {
+      "bytes": 4559,
+      "sha256": "46c9138fcb1c0c81028cccb3bc0f0f620ad7677328e971f8de9784c5793994bf"
+    },
+    "en/card-fail.html": {
+      "bytes": 3940,
+      "sha256": "bc700487a8efdf2af17f40566bfbd5884c40594fb28d96c24f3935bdfb37813c"
+    },
+    "en/card-fdbk.html": {
+      "bytes": 5009,
+      "sha256": "0d991bcf6fb1df01e995acf14507890e3f445c1e3f501b179447e0a6c978cca2"
+    },
+    "en/card-flic.html": {
+      "bytes": 4509,
+      "sha256": "49b982b88c6db06a6ee3ded923e8e48487eed813117288963d66ea677cfbf391"
+    },
+    "en/card-flod.html": {
+      "bytes": 4805,
+      "sha256": "477bd8fe6d27e85739ce4ce33f873d12ef0b6254e875026d208fa2314c338554"
+    },
+    "en/card-fmfi.html": {
+      "bytes": 5295,
+      "sha256": "33d1f8aa89d7be927bce70390e473b2b38ec9ccfb59297ea7470022eed7a4d9c"
+    },
+    "en/card-fogg.html": {
+      "bytes": 4793,
+      "sha256": "87e35b4b3725d7a4e8ecd43a9efe2eeb588270df28d4daeec4bf5e5587333e4d"
+    },
+    "en/card-frbl.html": {
+      "bytes": 4838,
+      "sha256": "b25313384ca1fad64a0bbf76dede81cad326cbbdd9cc2248eb7e651f25219e71"
+    },
+    "en/card-frel.html": {
+      "bytes": 5025,
+      "sha256": "c798940362950ec4799b00aecebfd272787ed8cfef190ca135e693e0b0c41a4b"
+    },
+    "en/card-frgs.html": {
+      "bytes": 4933,
+      "sha256": "6dcc18fe6a39e2d31241c01c6e34e9e0a47c2610a7d50d02afa0225e190b12e6"
+    },
+    "en/card-frnt.html": {
+      "bytes": 5031,
+      "sha256": "a5f24b97681600bf156cf8bb55280fc454c35553c1dd3bd42d49214ca44be0c3"
+    },
+    "en/card-frst.html": {
+      "bytes": 4613,
+      "sha256": "0312644d15c2dd947642fcc094bd38c83c937e107b0c0d6c463087c1e82ea74c"
+    },
+    "en/card-frwa.html": {
+      "bytes": 3853,
+      "sha256": "3683bb5c80f0dbd694dd1172850705147b8d5f46d2bc4b16a43d5b93c05fa59d"
+    },
+    "en/card-frwn.html": {
+      "bytes": 4481,
+      "sha256": "b513465fe498c7b05de2afb56c1323fd8ed21748e1fc73967905508b88d385a5"
+    },
+    "en/card-ftch.html": {
+      "bytes": 3843,
+      "sha256": "0940bc398aad07ea85f86ffe9fb664385739e1d1c04da322024075f0686992ca"
+    },
+    "en/card-ftds.html": {
+      "bytes": 5410,
+      "sha256": "a978a8a9c3b0b79003d188df8c335b4e7c01cb353fbd8a3ab880a0bbb21c4ce3"
+    },
+    "en/card-fury.html": {
+      "bytes": 4998,
+      "sha256": "0ce446ff951a732bd71c33b655b66fa5651aea9b045ece5124eaae592c70861d"
+    },
+    "en/card-gbat.html": {
+      "bytes": 4710,
+      "sha256": "8acee919863e93cfe2760d0d50dfa37bd4fd2afd5a6eb48e110ed5d2586d1c48"
+    },
+    "en/card-gbbr.html": {
+      "bytes": 4826,
+      "sha256": "55ea5c9ea1ffacb0cc08ed9393bfff742134f1bf8fdd7dce57d09b465af522a7"
+    },
+    "en/card-gbgn.html": {
+      "bytes": 5192,
+      "sha256": "d8b454036442beb218f1e2d9156a0021f55b1f077f1a154a67bf7b8ca1d848d0"
+    },
+    "en/card-gbin.html": {
+      "bytes": 4859,
+      "sha256": "aa2a6c3abf64010f56a78252578f5f3e37f434edd96b71908745fbbed46af9c1"
+    },
+    "en/card-gbns.html": {
+      "bytes": 3844,
+      "sha256": "317544c5c7b1327cbb5615262c044a4a476e0f9d4391428edddf81b8ff8d0483"
+    },
+    "en/card-gcwr.html": {
+      "bytes": 4004,
+      "sha256": "8c8009ada649effabd82c2ff675e616319532173f55407bbec9ac1458a646c1a"
+    },
+    "en/card-gewr.html": {
+      "bytes": 4026,
+      "sha256": "a4ab54ddb5b23dcdf604aceba54dd6fb7dc4272a9903e82fceb2da813905bbff"
+    },
+    "en/card-geys.html": {
+      "bytes": 4386,
+      "sha256": "5eb866da18b07a5f9c50f263ccff4e458c2996cd86e133f7e6a0ea484a3be570"
+    },
+    "en/card-gifg.html": {
+      "bytes": 5082,
+      "sha256": "91f6511fd8189d33eb4334768be82d85fa3f60cdc65d17ae7958d9ecec27907e"
+    },
+    "en/card-gift.html": {
+      "bytes": 4092,
+      "sha256": "29b0fc5312865716f43803a42e49a53095190fdc7d39594140797aa0990eab50"
+    },
+    "en/card-gldt.html": {
+      "bytes": 4629,
+      "sha256": "a3d551d724e3440c1876e87c4e7bba894184bf7d073bba9a0df5ef8957ec09e1"
+    },
+    "en/card-grdg.html": {
+      "bytes": 5392,
+      "sha256": "9641e24ce1bae5e4077dad6226384249bf696001b39cae971c586b44b16273f7"
+    },
+    "en/card-grfg.html": {
+      "bytes": 5198,
+      "sha256": "ce692675082a8ca01c98cd82d7068da9bc37b4a89003d6aed5c7be3c0ab43801"
+    },
+    "en/card-grhe.html": {
+      "bytes": 4534,
+      "sha256": "e6a6cf03ce31c667d2f4314368e9afb40a29d7f342e8baa302eb1f88b005a82b"
+    },
+    "en/card-grog.html": {
+      "bytes": 4867,
+      "sha256": "3d10ba2b66cca52737f52e8008b9862c7656464489871875626c64149e966933"
+    },
+    "en/card-grsn.html": {
+      "bytes": 4998,
+      "sha256": "b38f6ddef970dcce387f9f84fb4569910724160d005b3090b90210eebc038b9e"
+    },
+    "en/card-grtn.html": {
+      "bytes": 4553,
+      "sha256": "2f49190dc70ea2f086717e311c760fce7b2e211a1b1236902ee3f2a3f95978ea"
+    },
+    "en/card-grun.html": {
+      "bytes": 4864,
+      "sha256": "419fd4588eef24e57334df0a04f73336834281b64f3e4367d2a11bb3bd2de549"
+    },
+    "en/card-gswr.html": {
+      "bytes": 4002,
+      "sha256": "90e5469d13f692e5d0f1072a99e64fde52a1737731c9925330d3176af4269d05"
+    },
+    "en/card-hast.html": {
+      "bytes": 4947,
+      "sha256": "b0620eb2846c34a43c4b9a719a6512de804a1b0caf60974644a349e7cc35f549"
+    },
+    "en/card-heal.html": {
+      "bytes": 4563,
+      "sha256": "2b2ac447a1d50af57952041e3b652f17c79abab3ac363aaade0b543e8c050734"
+    },
+    "en/card-hoam.html": {
+      "bytes": 4774,
+      "sha256": "7b8825163c33e304bf11d632bb0389892026e28796c5b76ac0c6306530472f76"
+    },
+    "en/card-hopr.html": {
+      "bytes": 5032,
+      "sha256": "e76fc474ac78182a19ba6fa533d058a80a0d236839b18d36c566a81ffbc67e16"
+    },
+    "en/card-hrcn.html": {
+      "bytes": 4567,
+      "sha256": "2c1831e93e61aab03aecebcbc2d15ec775c6fdab53b843a267466c867a8e3dd9"
+    },
+    "en/card-hung.html": {
+      "bytes": 4476,
+      "sha256": "af0db1312504b1c97eb4ac82fa25be6e90edc4d4e667bdf85a38c68a3fcc2d99"
+    },
+    "en/card-icst.html": {
+      "bytes": 4502,
+      "sha256": "59e82cbec7077c1f9fefe7eef6bdf0042021fe6d3e4d3741eecba622eea4ef5a"
+    },
+    "en/card-immb.html": {
+      "bytes": 5227,
+      "sha256": "bfecfedeb55d2af0e6fdaf6435f68ccc6fa9f3419642086d9377466fe60c4ef6"
+    },
+    "en/card-imml.html": {
+      "bytes": 5010,
+      "sha256": "fb4791051a196ce7b8e3e8468f2087b194c76ac8ce424e3639ca4619eae762e2"
+    },
+    "en/card-incr.html": {
+      "bytes": 4490,
+      "sha256": "e98a39da32d7fa5ab25d96b3ca3f7ad9f8eb544a2282d351338c528a146a4581"
+    },
+    "en/card-irab.html": {
+      "bytes": 4900,
+      "sha256": "c59cb2c43ac1643cbd7fb7ec20342702ab258b7c244514f998247b2510c12dba"
+    },
+    "en/card-irmc.html": {
+      "bytes": 4838,
+      "sha256": "f0e968c161f72f1b2388a6b2c439a67dd0cbac8165408ec715ccb47033fe4910"
+    },
+    "en/card-irmz.html": {
+      "bytes": 4859,
+      "sha256": "905957b45541fe87db4b29a2fa4d83ee72bd6450bae94ea676a03fa4d990fb6c"
+    },
+    "en/card-irrt.html": {
+      "bytes": 4979,
+      "sha256": "09af98090975a3c2aee7ace06a27e91bdacd72486800edf069284560a007b6f5"
+    },
+    "en/card-jrrg.html": {
+      "bytes": 3888,
+      "sha256": "9a10c0be7b45757f2f061bdecf9d9399c14b01476c281a99e984eb499d2af52e"
+    },
+    "en/card-just.html": {
+      "bytes": 4762,
+      "sha256": "e3874fec97bb7cb0fcdff78844a46f5c086985f54a6f98a61007a0359a5fa6b1"
+    },
+    "en/card-jyhd.html": {
+      "bytes": 4674,
+      "sha256": "7e071683a25db5433db71dc36fcbaa0637f39a7009047fb74fceeb45dd8e86f1"
+    },
+    "en/card-kbel.html": {
+      "bytes": 5139,
+      "sha256": "b4d5550d4d45763dbbc3f63edcaa9713c981b3cd196620f9d22e819c87967543"
+    },
+    "en/card-kbgd.html": {
+      "bytes": 4747,
+      "sha256": "ca7a40e84d7371698f9b6a07544fd6ec90fcda381690729ee83388d09f5ee610"
+    },
+    "en/card-kbsh.html": {
+      "bytes": 4882,
+      "sha256": "de2313f79cf492e5b4dee3588b1d772a02a61c8386c13f39e6ee05e51bd4e07e"
+    },
+    "en/card-kbwr.html": {
+      "bytes": 5087,
+      "sha256": "302a681a61ea3ee1d15e2f3ec751a2ab871e20d451d3276c047e939c49168dca"
+    },
+    "en/card-lasn.html": {
+      "bytes": 5116,
+      "sha256": "9db0b309724122616d19470c6b800f824c9e265e1fbd5d7a70266370a9c17574"
+    },
+    "en/card-lcwr.html": {
+      "bytes": 3973,
+      "sha256": "b76b938deaf4e0bf5c0ebd1b8792d75b1699b17b38e17af971dcd9413cdfb59b"
+    },
+    "en/card-lewr.html": {
+      "bytes": 4035,
+      "sha256": "ab6f3113bd5207043f017b52845f904a705f8f09383b3f736becfd7a3e1b03a9"
+    },
+    "en/card-lfgr.html": {
+      "bytes": 4076,
+      "sha256": "6bdf3bf50873ef0740615546cbe61e1bdf953438ea37c4d64f2a6c98a247030b"
+    },
+    "en/card-lgst.html": {
+      "bytes": 4657,
+      "sha256": "1a22b1a1468c5785dfc9c224c2c3e89392dc6ef007f278b65372c5aa45d96eb8"
+    },
+    "en/card-lmmn.html": {
+      "bytes": 4836,
+      "sha256": "8ee363ea6dc3496d3faf3b127dd924736dc778c793a3a3d254b9a1aaa78cfe6b"
+    },
+    "en/card-lmwa.html": {
+      "bytes": 4564,
+      "sha256": "3351a0d913f58df50babd3086681df720756e1f4dd45ae20b83fb45166ae087f"
+    },
+    "en/card-lmwd.html": {
+      "bytes": 4810,
+      "sha256": "bc81f83cc40f923bd460dd43017df37dad714d73cd5ed03443febea561b30400"
+    },
+    "en/card-lmwk.html": {
+      "bytes": 4864,
+      "sha256": "90a874c8f77198ef7611eab173f567651ffd5825d2ca9db41c468b2cb08f16fe"
+    },
+    "en/card-lnrd.html": {
+      "bytes": 5024,
+      "sha256": "e9fb205d3878c66fea59e8abdebac61e13fec7f34e9a6aa742b9aae9e9a05883"
+    },
+    "en/card-lqrl.html": {
+      "bytes": 4545,
+      "sha256": "09e58a61dc431c31ba8076bb3879efdf674c9e80c12f1e146a6e764c5317f06a"
+    },
+    "en/card-lsds.html": {
+      "bytes": 3975,
+      "sha256": "2aaa30fbf10cc0eb89b8414a953e7a9e30f247210b0b11fdda366b28f8327960"
+    },
+    "en/card-lshe.html": {
+      "bytes": 4610,
+      "sha256": "62d4dd6bdff52bbfdcd0fe9df20c21bc725b45141ec75e3255d84fd71ace6e5d"
+    },
+    "en/card-lspc.html": {
+      "bytes": 4463,
+      "sha256": "b290b496a6f8b435ff6078ab70d3dcac588b644b0734b9174d7876fb7c93d255"
+    },
+    "en/card-lsst.html": {
+      "bytes": 3984,
+      "sha256": "37634aca320bf482187702325eac036db84f4065bb3052248c1884aa8ebfc055"
+    },
+    "en/card-lsus.html": {
+      "bytes": 3906,
+      "sha256": "2ae6cbedcc272c028bd4c27118e171a0e689d1f053996ebc83cb2ad6cf0db829"
+    },
+    "en/card-lswr.html": {
+      "bytes": 3970,
+      "sha256": "3d97a276311818cecd9b6c543399a303a7ab682087a8352087aac5d0157f31b2"
+    },
+    "en/card-maho.html": {
+      "bytes": 4705,
+      "sha256": "0996cbb8411ee217779ab3ca9a4a418aeaf1d29986ee0bdeaacea373dfb90e79"
+    },
+    "en/card-mals.html": {
+      "bytes": 4319,
+      "sha256": "36d6ba8ddaef530d45647df7e20718f8a3a4458c28e61e57d1895db7dd426a5f"
+    },
+    "en/card-mcwo.html": {
+      "bytes": 4151,
+      "sha256": "ff0d51aeb2aa80d02e8aa31cdd99cdcdb542f78d9855c06272b60ad0861f55c1"
+    },
+    "en/card-mcwu.html": {
+      "bytes": 4675,
+      "sha256": "3b414d4af237f9ed3e874fa273165d2e813c0530d3dd4501a0e094320c70dee7"
+    },
+    "en/card-mcwy.html": {
+      "bytes": 4791,
+      "sha256": "e4aff0bd763e253b851c64caf13dbb8d06679669ed4e23f4fd51846754c7af6b"
+    },
+    "en/card-mdbl.html": {
+      "bytes": 4543,
+      "sha256": "7b3fe8b53be0155a19d872beba2e64e164a7ad15d33c81e81252d262bbced560"
+    },
+    "en/card-mdns.html": {
+      "bytes": 5089,
+      "sha256": "0409d52fa88a4450fb4c10ba1c62cfc195ca31d5516ba241a3402c2a33efdf0f"
+    },
+    "en/card-mdwp.html": {
+      "bytes": 4520,
+      "sha256": "e518670eac75d87f15b70e286a27e6ab0c98ad565eb4f824b33f7e97457082ca"
+    },
+    "en/card-mght.html": {
+      "bytes": 4748,
+      "sha256": "776339108d69bf1c1f79c901879cccafe740b15d535d62728bf867871c2e7473"
+    },
+    "en/card-mlfi.html": {
+      "bytes": 5291,
+      "sha256": "ddbc73e73031e666703e9bcc3339644ddedb66e64bf1b25c16ed90bf470bc579"
+    },
+    "en/card-mnbn.html": {
+      "bytes": 5070,
+      "sha256": "9e0a5d642213f403a708c0cbba220c7206ca0034d80b34188a24e6857a18203d"
+    },
+    "en/card-mnbr.html": {
+      "bytes": 4911,
+      "sha256": "e4eb028984fb20389633e3ee4303823f7528343fa6c6eea36f4f413bdfe5dc9c"
+    },
+    "en/card-mndp.html": {
+      "bytes": 3809,
+      "sha256": "6c024b715cd16556c796a4c9bf996a07cac0c862650c9972a75e444f2995b9ee"
+    },
+    "en/card-mndw.html": {
+      "bytes": 4502,
+      "sha256": "3f164e3df1da9f35ce09f2f3ce41f6925a04dafee21955633f328d008af77cfe"
+    },
+    "en/card-mnhp.html": {
+      "bytes": 5036,
+      "sha256": "670e2fac275224437d7429c6236da7baeb4a89f9bfa449a8d4f5b178e4a3db74"
+    },
+    "en/card-mnst.html": {
+      "bytes": 4964,
+      "sha256": "84dd807202cb43347c92b7e67c0386539d644c7ba4bb27fb3e06f335f5ff81cc"
+    },
+    "en/card-mnth.html": {
+      "bytes": 4972,
+      "sha256": "189880f110e197881412569f8f496c7482a3ac4d77e5ecca18bed316a90df346"
+    },
+    "en/card-mntp.html": {
+      "bytes": 4299,
+      "sha256": "3fbab556f5fb3b7fe3aa07ea3e5b1bfcbdc18b9b3ab0afc77ed08d20e0324f2a"
+    },
+    "en/card-mnts.html": {
+      "bytes": 5101,
+      "sha256": "6a78b78b056b63f7778dc68929d7a5ae592b2d6844088a005e1117502cf872b3"
+    },
+    "en/card-mntx.html": {
+      "bytes": 5036,
+      "sha256": "9a273f2caf75c23d3d242e57851f098c11a1b2027f4102bce9407ad04ba2aa55"
+    },
+    "en/card-mnvr.html": {
+      "bytes": 5302,
+      "sha256": "4f494223f764bfc78d0447174ae820b84a7e5704eed87d9c42a933a92898915d"
+    },
+    "en/card-mobe.html": {
+      "bytes": 5389,
+      "sha256": "cc6be5b8f444703f8c23b487b36197ad3c813aa8e59c1056364dec45bdbcebdf"
+    },
+    "en/card-moti.html": {
+      "bytes": 5315,
+      "sha256": "a3b3c9274ba790f6ccfe3c6382a1d191ac71fad31e4977cb515ebf39618ddea5"
+    },
+    "en/card-mtpt.html": {
+      "bytes": 5608,
+      "sha256": "1a42fd885b6e9b6f2b73c2d74b8da8573698c525a0c1f3b9f67096d643cf52cd"
+    },
+    "en/card-mtsc.html": {
+      "bytes": 5308,
+      "sha256": "e00a91c6a19406840c6577180c0241b8b4fa3c41c15e9281fff0fbc53e3c0ab9"
+    },
+    "en/card-mxhp.html": {
+      "bytes": 5247,
+      "sha256": "eafe7ed5c56a626abc0a31ebe5c21323c6945f3e095c5f59f9ae8b9d485cfdd5"
+    },
+    "en/card-myho.html": {
+      "bytes": 4751,
+      "sha256": "3e46919183d84c5db0f146b69efb7559331fb8532d78263914cb4a3b7ff55f55"
+    },
+    "en/card-nois.html": {
+      "bytes": 4279,
+      "sha256": "36428babcf811e8cf1ccc7fc64e62049790b63f72a53bc3e966a4734e9930bde"
+    },
+    "en/card-nwlf.html": {
+      "bytes": 4906,
+      "sha256": "ca6be021e0fbb150124cca24f65d983df7f726fb6e4e94f9332299eb535a953f"
+    },
+    "en/card-obls.html": {
+      "bytes": 3849,
+      "sha256": "7599a387cb67289b6b60223694ce9f81d963665e4c5f9a206b663d9db2230860"
+    },
+    "en/card-oclv.html": {
+      "bytes": 3847,
+      "sha256": "47c2efecac9f855cf077d527ccbef01a3b2a14fe9750c7700bd69d12a22f2ef3"
+    },
+    "en/card-ocrp.html": {
+      "bytes": 4205,
+      "sha256": "0ce212078f94adc70204a9ca333f8786b6c0427e6c6e6af66c4f94f0f74ab157"
+    },
+    "en/card-oexc.html": {
+      "bytes": 4079,
+      "sha256": "f9214e8cfba0e84454da749ac5528cea95b77fabf9368c85f4235584ed33dda7"
+    },
+    "en/card-oflx.html": {
+      "bytes": 3914,
+      "sha256": "695144ed8ef757d558a17969673294e4d370266c1a6b3ec10523a8ac61c8bae3"
+    },
+    "en/card-ogkn.html": {
+      "bytes": 5058,
+      "sha256": "a57bb4ca7df72bc4442ad3f6b0d5dfef219e7c51b35e48be0e9900977d721b30"
+    },
+    "en/card-omsw.html": {
+      "bytes": 4025,
+      "sha256": "72b34e0b94f04e3163a6c13035d3e9923a0cd9f31529c4225534078263f45332"
+    },
+    "en/card-omwp.html": {
+      "bytes": 3900,
+      "sha256": "ff286015bb13306b764292bf8dafb6211d9b0d693a6459576e41211324439538"
+    },
+    "en/card-orel.html": {
+      "bytes": 5107,
+      "sha256": "b02cf0440a75197933dee53632efeb21e44a08b7f11c6bd0543b61020a3fa720"
+    },
+    "en/card-orft.html": {
+      "bytes": 3900,
+      "sha256": "9463f8235a1f127b90b2249b08d616571fafbcdf642b8aad8eb2c42814208ef3"
+    },
+    "en/card-orgd.html": {
+      "bytes": 4826,
+      "sha256": "e1a98b705b5b08b582be777a4c4ba80a6c2f2753b209efec31a97871f92c7bac"
+    },
+    "en/card-orpl.html": {
+      "bytes": 3910,
+      "sha256": "77ae7b1eb8421589a463e186b06c246f6b897c74fca43639f1ecc7bbe10128f0"
+    },
+    "en/card-orsh.html": {
+      "bytes": 5106,
+      "sha256": "426790d1f1ad9e6ee3751a48bb42fad22b99c156fdf1f3b035ac022e5572cd5c"
+    },
+    "en/card-orwr.html": {
+      "bytes": 5388,
+      "sha256": "6978b2b729072bf5bc86c5e48a25b7705388b25d9cb4f7897d7de63f5dfe5d98"
+    },
+    "en/card-osj1.html": {
+      "bytes": 3907,
+      "sha256": "9194841a8f2f06ac74595658454c3fa477ee8b55e1949b5a5d4e08eff9a9b4a7"
+    },
+    "en/card-osj2.html": {
+      "bytes": 3916,
+      "sha256": "6724ecc1e4b4ce09e53325cf78dd531ab42bad0d04ca088ca69738024f435dcd"
+    },
+    "en/card-osj3.html": {
+      "bytes": 3916,
+      "sha256": "358027eaa3e8f9d6925fb76846d7b67e995167e35d56655df3ac328778267fd1"
+    },
+    "en/card-ost1.html": {
+      "bytes": 4239,
+      "sha256": "e21219b88793d846a8e63e6f6c46332c2ff8326037aaa45800b718aa325cdb10"
+    },
+    "en/card-ost2.html": {
+      "bytes": 4366,
+      "sha256": "90e802051918bb8b79a4302fa8c491f02d161b0d28610e77c5731716c37f37e5"
+    },
+    "en/card-ost3.html": {
+      "bytes": 4452,
+      "sha256": "34f4460babd905cef381c2a0e937efcc4f745751f473aea8ae5317d639af04a2"
+    },
+    "en/card-oud1.html": {
+      "bytes": 4696,
+      "sha256": "72edbbb3a6d1bf5819ab9ebb03c54fbefab59b49fc2018b0e99fab9f236532ab"
+    },
+    "en/card-oud2.html": {
+      "bytes": 4682,
+      "sha256": "0858c0d50dd7a7ba7b33dafd97c1720c83f3beeb47b8ada47f4d59ab46e2e941"
+    },
+    "en/card-oud3.html": {
+      "bytes": 4458,
+      "sha256": "00612695713673364882244b240ec43a122d32f6035e0b0f9163760aecdad385"
+    },
+    "en/card-oue1.html": {
+      "bytes": 4387,
+      "sha256": "aa3a8d8a533ca016f480ed3eee2a59965f1ad453ff52dec2accd29dadaa60580"
+    },
+    "en/card-oue2.html": {
+      "bytes": 4390,
+      "sha256": "7a91ab1975ada7960d315759e5d755017fa9360289de6e06802ec41191f15894"
+    },
+    "en/card-oue3.html": {
+      "bytes": 4413,
+      "sha256": "075eb39edc65c2a90b9ad48357320c6234b7c247bbc5319c9a229c03b2376924"
+    },
+    "en/card-ous1.html": {
+      "bytes": 4210,
+      "sha256": "9fa7ccf0cfbd1b2f810f0d0bd3c80c6af969b8c06787be9a8e5e05439314bd25"
+    },
+    "en/card-ous2.html": {
+      "bytes": 4365,
+      "sha256": "87e51c84b07c8329d1079327b8d9e1d1ec3bcfe05e4b77097a22b2bdfe27e4a8"
+    },
+    "en/card-ous3.html": {
+      "bytes": 4235,
+      "sha256": "ac9b0d636074538f54b51fc007d6112c523da9f6b9761be4331d19143181c066"
+    },
+    "en/card-ovrl.html": {
+      "bytes": 5045,
+      "sha256": "05b6d2f338fb3fc47f1ffc4e0deb620f4c7b253e172be26898974458ca5d7d0f"
+    },
+    "en/card-paln.html": {
+      "bytes": 4869,
+      "sha256": "a3c9fb184c1a2469392c5d2306788c927112022174023b4b0611a402a24dca9e"
+    },
+    "en/card-pcdu.html": {
+      "bytes": 4917,
+      "sha256": "244ff2be03d1b26f56dd1288a44551d61f3a1fddd51b4440dd5e4eabfe3e41be"
+    },
+    "en/card-phwl.html": {
+      "bytes": 5141,
+      "sha256": "9670065f8966c8ca751104cceb555232cd66ae15e6fcfd977fc62e277b509337"
+    },
+    "en/card-plmr.html": {
+      "bytes": 4690,
+      "sha256": "64f493334515e9e7db564e33afa1484c58bea6e458b70a76c16c4aefacdb8ec1"
+    },
+    "en/card-plsl.html": {
+      "bytes": 4023,
+      "sha256": "50d475e541fabe45960d484597cd9efed4bb27f7ac497d9ce9ae6fad7583ae97"
+    },
+    "en/card-plwp.html": {
+      "bytes": 4164,
+      "sha256": "34ddff857351db3b1dc4869d7e01353762deb5e3db2e47a1d6340bec37ba4753"
+    },
+    "en/card-prat.html": {
+      "bytes": 4815,
+      "sha256": "f537d4f18cc9a5530b3499ad6c97f530b24017e9a50b17885d5bb942971e50a1"
+    },
+    "en/card-prbn.html": {
+      "bytes": 4500,
+      "sha256": "333c7ac3614f9db337f3dc8e9c0079eeb91e9995a6e1eb3e2ed0b430c9c9e999"
+    },
+    "en/card-prfy.html": {
+      "bytes": 4464,
+      "sha256": "642233f13bf43f0a405352978a01b846454b0bd53d75f63de1fabf45f6933645"
+    },
+    "en/card-prgd.html": {
+      "bytes": 4162,
+      "sha256": "23fed8ad16680d675024629a68d393ee53d3019d9591ce2946b2a7ba92313b45"
+    },
+    "en/card-prwr.html": {
+      "bytes": 4099,
+      "sha256": "36be0a7dead02a2cd6c928830c0a4bd8f696f03b6e3941678c21341aed249c0b"
+    },
+    "en/card-prwt.html": {
+      "bytes": 3906,
+      "sha256": "469c1a8b5db5baae2c144598ac893efd1d315590777472ff2973e36b08eb74db"
+    },
+    "en/card-psbr.html": {
+      "bytes": 4980,
+      "sha256": "277598a537862aa7194bb73e33dc7cba88ae7d63640c45a410f839c901a45a71"
+    },
+    "en/card-ptrs.html": {
+      "bytes": 5075,
+      "sha256": "2a1854ce4b9fc36d1c141a3b0ba2ad65e591e8822898416273c830d1ce29c733"
+    },
+    "en/card-pwtp.html": {
+      "bytes": 4452,
+      "sha256": "380f44c152c345706d291db80c2ed4207561f1550cd9a672c58527b162705db9"
+    },
+    "en/card-qkfx.html": {
+      "bytes": 6008,
+      "sha256": "94cebaf4780071db83d9b8ee512c94dcae10a10222c3c35c7cbe68330d619811"
+    },
+    "en/card-rbrt.html": {
+      "bytes": 5283,
+      "sha256": "ef4762a03ea8106d728ff12f0c244eb68d293c4ba3e70b6ea65fcfbc9940ef5c"
+    },
+    "en/card-rdcl.html": {
+      "bytes": 4748,
+      "sha256": "f6335684eeb7e7b76dd4b6678de1b968c9e00bacd130914b28332df769a020ee"
+    },
+    "en/card-rdcm.html": {
+      "bytes": 5016,
+      "sha256": "f118a58ef7f9912b60f5615d51933bbf8e577d5d3bcc08972d4429576e4c10ea"
+    },
+    "en/card-rddf.html": {
+      "bytes": 5011,
+      "sha256": "9d429c45316dcfa0cd1b0587ee0f0edef387753ff18958875280b6f69c6485b4"
+    },
+    "en/card-rddg.html": {
+      "bytes": 5317,
+      "sha256": "1fc2ac643bf970366c4894b00c9ab62bb9dfe76b84333c0f4dd3a00f8d05f4d3"
+    },
+    "en/card-rdhl.html": {
+      "bytes": 4624,
+      "sha256": "0c5c5c66566550308c0e5b07891835a6d3404bb97f3954a70316a89612e59e44"
+    },
+    "en/card-rdis.html": {
+      "bytes": 5328,
+      "sha256": "a29f4ae860228a30640aa37b8dd5a06aa597f7b5d729e5a38510407be7106774"
+    },
+    "en/card-rdkn.html": {
+      "bytes": 5058,
+      "sha256": "d62f8cfee1b3e80680af9ecd94703d6f3706cdd1f4169fd4bda508584a2872ef"
+    },
+    "en/card-rdlg.html": {
+      "bytes": 4660,
+      "sha256": "2401a40ff0c663dc419a1564918e5a56b149be2f41bb05fa532d0c942f456ae1"
+    },
+    "en/card-rdrs.html": {
+      "bytes": 4681,
+      "sha256": "60cdd129d58dae041641417e11b92465786fda03427d9defd9bba26cd705ec69"
+    },
+    "en/card-recl.html": {
+      "bytes": 4432,
+      "sha256": "044f38b6ef3f0f5df44a0d8dbdc9099f99be059ea14eb558bb8ffeacb8968022"
+    },
+    "en/card-redr.html": {
+      "bytes": 5198,
+      "sha256": "d93af3061cb3d96f086a216a77127bb973bf6ff369b57ffd48380748cec79553"
+    },
+    "en/card-repr.html": {
+      "bytes": 4534,
+      "sha256": "1e0585e562b5a4e3e7f2140ef4b1567f547164451a0263bca1092e622278c539"
+    },
+    "en/card-rfpt.html": {
+      "bytes": 5197,
+      "sha256": "22a7ee543c1116c7e70021cb6466a9ed96ece5623c7cb7d84e6959ae44045e28"
+    },
+    "en/card-rift.html": {
+      "bytes": 4566,
+      "sha256": "a548dffd50dc493fa28eacb4a94879fa61808f0e3d2069634a2408a16ad906c8"
+    },
+    "en/card-riot.html": {
+      "bytes": 5157,
+      "sha256": "5077d839f0e48d2dffc62076059e42e2137f099472eb5b28cb790f6798e39d10"
+    },
+    "en/card-rkwl.html": {
+      "bytes": 4539,
+      "sha256": "c87a668336e4955e7140aced847ee0722feee53945856922a6d0fe2d020f267e"
+    },
+    "en/card-rnst.html": {
+      "bytes": 4853,
+      "sha256": "087c4594d8ccab2dec961ddd9dc03aa3606f2fea470449a94d3d8f076416fe20"
+    },
+    "en/card-rpst.html": {
+      "bytes": 5224,
+      "sha256": "8dad6e49bc371d09681f7f77020d68be9aec227f362ee12fadcf2c483670b8d9"
+    },
+    "en/card-rvhg.html": {
+      "bytes": 4679,
+      "sha256": "af5377d3248115f0a23a55dc83b193e6e2dfe604c6f635b1e3775eb2fa7caba6"
+    },
+    "en/card-rvhl.html": {
+      "bytes": 5048,
+      "sha256": "a95286a36ca6f8496f7ae0e2564bbd86ab850025ea6257978ffa1268711a0674"
+    },
+    "en/card-rzmn.html": {
+      "bytes": 5243,
+      "sha256": "aea115a73024eb03c6c741dc6829bb62d4ad5425afd762752b2412759416cb42"
+    },
+    "en/card-sacr.html": {
+      "bytes": 4995,
+      "sha256": "0a24b58b058ac7c78fb6cd4209eb1b8411d9025a803af8e84dbbebeea3e49672"
+    },
+    "en/card-scbr.html": {
+      "bytes": 4996,
+      "sha256": "31587e85213eee8c53abb9bfa298ac831dcd3fd41c8462f97cdb2018bb333477"
+    },
+    "en/card-scsk.html": {
+      "bytes": 4603,
+      "sha256": "36a90b1dfa1e2c14071f41bdedf39973302a52bf62985fa74b314c737e49afe4"
+    },
+    "en/card-sehl.html": {
+      "bytes": 5042,
+      "sha256": "cc290fe52aeb6c72bb6049c1176808e6cc99ab0c1735f5c03d6e8034cb8e9567"
+    },
+    "en/card-sfgs.html": {
+      "bytes": 4915,
+      "sha256": "e5bca1cff08acfe0368dad4b2abcb028416f7aa8dc79998db791c8513c0ec88e"
+    },
+    "en/card-sght.html": {
+      "bytes": 4578,
+      "sha256": "e560a144e3af2fafee34187b21872b066cfab5d906b4827db6ad18aaae3bf0c6"
+    },
+    "en/card-shcl.html": {
+      "bytes": 3946,
+      "sha256": "9347843e5c4f2013b1645b29a88744e136be8502290f8f31df49d3248e2c2bdb"
+    },
+    "en/card-shfr.html": {
+      "bytes": 4993,
+      "sha256": "9731e6dce7a32dc405962570027b217167e53f8f7d88e6def34a06e0936b1506"
+    },
+    "en/card-shsk.html": {
+      "bytes": 4757,
+      "sha256": "a608cc32f33ba09ace4cc628e65055d6832fccfb81e3b685da36f1c595764080"
+    },
+    "en/card-shsp.html": {
+      "bytes": 5315,
+      "sha256": "809b1f69caee90a2fe71c0ec920c1efc73b28634d4c9cb831073f4454ccfc466"
+    },
+    "en/card-shwl.html": {
+      "bytes": 4981,
+      "sha256": "d55961e51b6eda079371ec2643f8d70a2e88db55b3a4a4183d299b0bcfcda1dc"
+    },
+    "en/card-slrp.html": {
+      "bytes": 5103,
+      "sha256": "6535ae460218c9ab66f8fdc99c3b6d3a13599baa3d6972d66e5dfba7254ccf1c"
+    },
+    "en/card-slwl.html": {
+      "bytes": 5196,
+      "sha256": "3604dab1a2621c49816d7b9b9a648dba0ad080eb48b0eb0fde83dd88a22b7799"
+    },
+    "en/card-smfx.html": {
+      "bytes": 4157,
+      "sha256": "f0fe169af53e27ac5232fd8bf781bcfab8b490c4f34ba7f08c865e258086544c"
+    },
+    "en/card-smok.html": {
+      "bytes": 4965,
+      "sha256": "670e8bf37d196f41b67cf1be3a8fbdd77c3d59bb97e3ae5a195a394094d0b22f"
+    },
+    "en/card-smtg.html": {
+      "bytes": 4143,
+      "sha256": "c8a51c2502f5d916578a4ca41bb8caa0e1f03379a5160cda20902f455cfa9b8b"
+    },
+    "en/card-smvl.html": {
+      "bytes": 4859,
+      "sha256": "6683ce2c02cfdb79a1dd97fc8c416db8d2701a3e51e52a02f2d5a3d84e2e2c65"
+    },
+    "en/card-smwb.html": {
+      "bytes": 4115,
+      "sha256": "bad4ef4e1872725167196f718c90faad453e9467ae4c64cc7857cc33d1e1b542"
+    },
+    "en/card-sncr.html": {
+      "bytes": 4389,
+      "sha256": "10c56ae89368b13a91e21366843edba998837faee0e99b3ff4a2ec11a0b1b436"
+    },
+    "en/card-snhg.html": {
+      "bytes": 4514,
+      "sha256": "fbfcac545d90cb9e3c952c192260a1c94ccd014905e051730a3677ee79ef43c7"
+    },
+    "en/card-snov.html": {
+      "bytes": 4470,
+      "sha256": "25af3b11bf4ac202e4de3f8d5cc530b1f5d121a56daf3d6a48ee5035370a252c"
+    },
+    "en/card-snrg.html": {
+      "bytes": 4349,
+      "sha256": "9c661aafedc473a4da79617f960bf1134587328bc99443f1cc3da2b830d6a935"
+    },
+    "en/card-spba.html": {
+      "bytes": 4715,
+      "sha256": "fd7195ec6868f70cbd4b878d1be3cfafa468a4a6f970cafeade550dbe20233d1"
+    },
+    "en/card-spbr.html": {
+      "bytes": 4651,
+      "sha256": "d4e38bda80ffc336a30de7c5575a1fe29b71f897614e9bb813fd42faa3f1e551"
+    },
+    "en/card-spfg.html": {
+      "bytes": 4271,
+      "sha256": "226ef5867313994298cee260d68cb3226ae432e9eb8f90837647c40f27576f83"
+    },
+    "en/card-splk.html": {
+      "bytes": 4949,
+      "sha256": "236afe0da58f595a8d784cb9b35b4c5ff6181dc567c1b70b9e46b68fc8eb0e1a"
+    },
+    "en/card-sprg.html": {
+      "bytes": 4732,
+      "sha256": "e94ca3bdb611e37c692d4b49c38e745c8dd6f2b1cd31af916b16f7d2619d9449"
+    },
+    "en/card-sptr.html": {
+      "bytes": 5246,
+      "sha256": "7eea85330b53caaff606e0c7f6cb368628b8559e6f3529d001988d849b9ce2ae"
+    },
+    "en/card-spwb.html": {
+      "bytes": 4808,
+      "sha256": "5376505c167fff276067683886ec5020663b59a72b11807ebb58f3dfa5f5173e"
+    },
+    "en/card-spwr.html": {
+      "bytes": 5018,
+      "sha256": "3f55e402168245f38d512b803a4b8f4dfb82a8e0b86a82c7d641cef02487ce3b"
+    },
+    "en/card-stab.html": {
+      "bytes": 4979,
+      "sha256": "93e2c2d5923bb7cf11ae2dbedc75671eec7780a698eb9cb43d56458f5bb60186"
+    },
+    "en/card-stat.html": {
+      "bytes": 3958,
+      "sha256": "a0fd7c554e1d1abed6207695d282c646901e289a7f2dc48c60f8a79f686cead6"
+    },
+    "en/card-stmc.html": {
+      "bytes": 4922,
+      "sha256": "a6be15fd464c671e7ca114ae4295393736e0cbf0497dd78dc8414a1ac4e023d1"
+    },
+    "en/card-stmz.html": {
+      "bytes": 4946,
+      "sha256": "2f9a0c2cb457909bc141f82ae53e05ebf68838bfa7d66ecac3da9c8660627c3e"
+    },
+    "en/card-strg.html": {
+      "bytes": 4930,
+      "sha256": "214738bc6bd59af4c06bcd1cf0be0166d29a2ec638d6b862d41106a0c7dc83f3"
+    },
+    "en/card-strt.html": {
+      "bytes": 3993,
+      "sha256": "a654c0aed377efdf216cd236908535fedb2c10d24b2a655766d955215b0ac8fe"
+    },
+    "en/card-stsi.html": {
+      "bytes": 5763,
+      "sha256": "28ba9e24893a785f8890cfe22f86aeec2eade70c2e406cedcf88c9e484f8eeb1"
+    },
+    "en/card-stsk.html": {
+      "bytes": 4028,
+      "sha256": "189379d098c390ee01b44d5188e000e36627b86354ebf530f08109eabd130ff6"
+    },
+    "en/card-sttx.html": {
+      "bytes": 5015,
+      "sha256": "d4f44b594b783a647a3635a61723c06860870443e44789fc8062361089df35c9"
+    },
+    "en/card-stwo.html": {
+      "bytes": 4965,
+      "sha256": "38408bc6f3e1ca56ddf820b68336eac2895bb8d8f2aff4beded078b27126ef6d"
+    },
+    "en/card-swhl.html": {
+      "bytes": 5048,
+      "sha256": "011c7da975b7b5306c1a39540e9100b5fc242399fd12353e725e67bb64e5e5da"
+    },
+    "en/card-swmn.html": {
+      "bytes": 5206,
+      "sha256": "3b686c8699fd1b88e726dc4e28d91188a6f319424226bbd2214bbd05f4c09c10"
+    },
+    "en/card-swsn.html": {
+      "bytes": 5256,
+      "sha256": "811d9427d9e9c254a16996f48b66f5c14f5ea080063d4f66c014409d99fdcf46"
+    },
+    "en/card-symb.html": {
+      "bytes": 4386,
+      "sha256": "8ffa3e8dbc59b275708c1d09e8f6f61ed0544c25b00ae39c72ee91b47ac64f92"
+    },
+    "en/card-tant.html": {
+      "bytes": 4493,
+      "sha256": "a98663a356a4e5dd00418fec5234bedecd8a2002da26d3bebce4a852f812e116"
+    },
+    "en/card-tgsk.html": {
+      "bytes": 3954,
+      "sha256": "8fcfebec3e370bb1b15051980d7adab5d3a6d5d8c21d3c429a7a678a5814482a"
+    },
+    "en/card-thif.html": {
+      "bytes": 5066,
+      "sha256": "934d2da203a729d54e46f4f5ff3f30ed7eea4b3c30e4b4236204e6d426db6c32"
+    },
+    "en/card-tiqn.html": {
+      "bytes": 5135,
+      "sha256": "934ae0ace2641f0a02ca8879f9b14cfbfea34a2fef9d72d9758b7d04115cca93"
+    },
+    "en/card-tiwk.html": {
+      "bytes": 5055,
+      "sha256": "92ecf1fe0b0011b32b9070e94bbd9b6d019992b79050a7ae144733eae5e184e2"
+    },
+    "en/card-tiwr.html": {
+      "bytes": 4004,
+      "sha256": "4410ed88e25d1f26494347cf791a66e7faa9ff5dc99babf4696da182c9ba9c08"
+    },
+    "en/card-tnsa.html": {
+      "bytes": 4516,
+      "sha256": "b7245f5e8e2643423016baf537a8b9fe3590ba5fe0efb0e65a5e354ceab3113c"
+    },
+    "en/card-tplf.html": {
+      "bytes": 4636,
+      "sha256": "6336edc51d0644a725e60f2a7c9052b1f9b3889c90fdd0ca1bad7275df0ed642"
+    },
+    "en/card-trad.html": {
+      "bytes": 4404,
+      "sha256": "202bc88b4ca599555a0cf955fd1426e10c4532c3d24d30d201f42e7c20df0268"
+    },
+    "en/card-trem.html": {
+      "bytes": 4508,
+      "sha256": "217450c160038a6c4b331103bb9f2e69febc6ca35634967e8b0efb1f4dcf0db1"
+    },
+    "en/card-trlb.html": {
+      "bytes": 5280,
+      "sha256": "214a327728ca82c478ed79c033d0048f5b035c85a8ec7dad886c170e9a787e10"
+    },
+    "en/card-trsn.html": {
+      "bytes": 5252,
+      "sha256": "3e23b6b8f844f5783cfeb623a970f151a26704534d87861de5f5dbe88dab201d"
+    },
+    "en/card-twen.html": {
+      "bytes": 4194,
+      "sha256": "c07102e1433943a5876453801b3b2ce6e87d0723227990c462dbb8a24dd9395a"
+    },
+    "en/card-twst.html": {
+      "bytes": 4698,
+      "sha256": "8e600c53b8aeaf3b8f2e7cb919d74431a4058e9daa4dbaec48f1a27d99e4b88e"
+    },
+    "en/card-unsm.html": {
+      "bytes": 4493,
+      "sha256": "498356870bd8304080a3b5d757e99d089db2c16818d99bb69cabc480c0f54653"
+    },
+    "en/card-upgd.html": {
+      "bytes": 4764,
+      "sha256": "71848df22126b2ae1cd6215893a57aa98af887b4c529a844be15b64f065648ef"
+    },
+    "en/card-vbat.html": {
+      "bytes": 5148,
+      "sha256": "f85a42cae88d841c7728f1cf7909c421fefe80c868f20c388e52fd3475304cc4"
+    },
+    "en/card-volc.html": {
+      "bytes": 4450,
+      "sha256": "3eced447023a4c8b3d391b6721b97dc015f02c4fbe0dbb1c132b28dcec990bfc"
+    },
+    "en/card-vtly.html": {
+      "bytes": 5071,
+      "sha256": "7f244293cab3f83008f711d8c48e12b25915ba4d2c6664a0d0ea17054c17b921"
+    },
+    "en/card-weak.html": {
+      "bytes": 5063,
+      "sha256": "d3b40aa39482566da68ce56b8729e7cbc17c9cd5750c9ca8f019da0fda1ed13a"
+    },
+    "en/card-wetx.html": {
+      "bytes": 4984,
+      "sha256": "f51aa5a2258ea14164b03b490050d1fddc19de0cb776ce665cd1f6f41b80dc3f"
+    },
+    "en/card-whas.html": {
+      "bytes": 4303,
+      "sha256": "52b6acdeb9e14baace1580ca5cf8071ef9569eb46da966c0ddc75774f50c0557"
+    },
+    "en/card-wkhr.html": {
+      "bytes": 4969,
+      "sha256": "94f78f16512b0d8ee64662b9df6926e172afb044fa2a9fb5c7f70efae28b9f45"
+    },
+    "en/card-wlar.html": {
+      "bytes": 4635,
+      "sha256": "73240dc6b2cbfb7aab3c1935d6c2b4c642e0a1ba9642d8364ee2100d0655cddf"
+    },
+    "en/card-wlbl.html": {
+      "bytes": 4955,
+      "sha256": "4f5c5f13c309990bd7da02e710892ce53f5ea92c2fbee8873d23f0a1e7434b65"
+    },
+    "en/card-wlbr.html": {
+      "bytes": 4551,
+      "sha256": "99a2b8a9dc88df493a77fc8b519216670698a74b661fe61618ca8f95faefd25b"
+    },
+    "en/card-wlbz.html": {
+      "bytes": 4756,
+      "sha256": "1314e3bfe5022f77ba09b173136b1aff291f2a03717742ce1f56af7dc26e2cb2"
+    },
+    "en/card-wldg.html": {
+      "bytes": 5008,
+      "sha256": "f728fe566cde178303656c6896dbaae376a1369502ae820357e8d02a54750b1e"
+    },
+    "en/card-wldt.html": {
+      "bytes": 5384,
+      "sha256": "7f933b61b6d37d0daf82eb077f3dd9bf1958099c4f42942cfca8a48ae48ae261"
+    },
+    "en/card-wlfc.html": {
+      "bytes": 4762,
+      "sha256": "773f37d42882adf0c1935931b3111fe2d5c5462afc77cd0165ed589513614377"
+    },
+    "en/card-wlif.html": {
+      "bytes": 5413,
+      "sha256": "dd99716d00d73d5fe144747fd361381128f61397cd13110ddf69fe96fbe4b720"
+    },
+    "en/card-wlil.html": {
+      "bytes": 5241,
+      "sha256": "7a820a1357587cca61277cf9760ab736cd616c35cad379ecac899b2c548caff4"
+    },
+    "en/card-wllv.html": {
+      "bytes": 5111,
+      "sha256": "df546e70b8bfd914730424355ee651769f1a64d656540aa625ed33cc429d586f"
+    },
+    "en/card-wlmg.html": {
+      "bytes": 4718,
+      "sha256": "c8d855f40df280c78efb2f22dcce2171e343f9dcaee845fcf052e35ae373789e"
+    },
+    "en/card-wlwd.html": {
+      "bytes": 5198,
+      "sha256": "04e8a3e9070cd20ad2fb06cc04b980dee0ce93c587b57dc08932fde5982446e8"
+    },
+    "en/card-wnbl.html": {
+      "bytes": 4929,
+      "sha256": "668a7cc2b65327b644e38091cca77865a45fae406eea87e7eea1fa94b569ef13"
+    },
+    "en/card-wnfl.html": {
+      "bytes": 4321,
+      "sha256": "87caf075ec516eb0fe5861cb4c2915aca9d7626a7cec483c0b562b136b690faa"
+    },
+    "en/card-wnhr.html": {
+      "bytes": 5184,
+      "sha256": "ea7fcca767683968ebe0bcf940a8fb6b59ca1c9f90ce68ad46852d53d4db166d"
+    },
+    "en/card-wnmg.html": {
+      "bytes": 4797,
+      "sha256": "8b1b87e7d2784c561404d6d0472049d29cf196e9e0af26383ec4246b2d7ad37a"
+    },
+    "en/card-wnpz.html": {
+      "bytes": 5309,
+      "sha256": "6d09467f355f9f87092f14505b02f92ef36da765189f8023b5610e8c02c8a01d"
+    },
+    "en/card-wrbn.html": {
+      "bytes": 4975,
+      "sha256": "d1f6a0341273416bfe48783ca5222b12426ab2c7a10cbae77172c1bdeb2607d6"
+    },
+    "en/card-wrsp.html": {
+      "bytes": 4931,
+      "sha256": "b50810881de223d69113815abf37ac68341fcfa58e9617370ce227fbcda92d10"
+    },
+    "en/card-wtel.html": {
+      "bytes": 4779,
+      "sha256": "dcd78346ee08f58e9783c988a5c0ed44ea0561eb76bdac2b5ee38d4624e2e06c"
+    },
+    "en/card-wtlk.html": {
+      "bytes": 5256,
+      "sha256": "3d7125efe7602410ebf66db02b7c7ef51e9d435f816979151ffcc943d33c7012"
+    },
+    "en/card-wzsp.html": {
+      "bytes": 5535,
+      "sha256": "e3fe52a50ad4df7fea752144d093022930dc6b230deee78199ddcba8cb3436d2"
+    },
+    "en/card-zapp.html": {
+      "bytes": 3817,
+      "sha256": "2947c5865b40effb049f24be400f4d9d9fa99f3ad4be7e51f20e9d9e3d59aac8"
+    },
+    "en/castle-spells.html": {
+      "bytes": 26861,
+      "sha256": "c6037c62c7c10356d440e1e62203432c4b3017e50bcbf9a67e438db87caab9bf"
+    },
+    "en/chaots.html": {
+      "bytes": 8818,
+      "sha256": "1f21c8ff5592664529b7667335a6af5b7785513ce367bfb9294044758f4d73ac"
+    },
+    "en/combat-phases.html": {
+      "bytes": 6092,
+      "sha256": "a0f2364a269a69aa1c739f1be8ae33ca039497042e810f1d4efafe50a3081975"
+    },
+    "en/combat.html": {
+      "bytes": 6456,
+      "sha256": "40f4564a9c42fa25867c5c2e2febe24f5829312943da42fb320aa804ccd27b9b"
+    },
+    "en/controls.html": {
+      "bytes": 8990,
+      "sha256": "d32952c0aed2dbfd6b47c005ebb8e0e7167f435ac7b25629c30aea259ad4096b"
+    },
+    "en/creatures.html": {
+      "bytes": 5639,
+      "sha256": "856537ea1e6268fb2856fb99cbbdc5f62b5125a3a103b8ae71034038ede7631d"
+    },
+    "en/custom-maps.html": {
+      "bytes": 7046,
+      "sha256": "ca5227a007a56e3facdda1e5a38b5eb9321ea16a68d80106f71a7e03f6d2b1d1"
+    },
+    "en/cut-campaign-intrusion.html": {
+      "bytes": 5794,
+      "sha256": "42438268f7cda17402225161d3edf3f5092be2375716bfff6430adfdd7eb65f1"
+    },
+    "en/cut-content-el1.html": {
+      "bytes": 19747,
+      "sha256": "34acbae982fc58b433f469b1b51e0351d35e2594631e3020e6a80f0ea2b343fd"
+    },
+    "en/cut-content-el2.html": {
+      "bytes": 21013,
+      "sha256": "8e92d655279f8740518dcdd9daa85a6feaec00dc44b27705f7de4fb659b2e6fb"
+    },
+    "en/cut-mission-balance-of-terror.html": {
+      "bytes": 5349,
+      "sha256": "38f3579ec1d15b6aa734611ff5c0647cd49780aa25ef73ddca1b280c44e8d9f7"
+    },
+    "en/cut-mission-dragon-lake.html": {
+      "bytes": 5278,
+      "sha256": "083dd76c301a2a367ad519976876847780b3625b5798101456a64e67c993412d"
+    },
+    "en/cut-mission-evil-dale.html": {
+      "bytes": 15832,
+      "sha256": "ae7884af2752ca7f071bec97026a3ec388ddc1b2320abce73fd1ed2ce16b8321"
+    },
+    "en/cut-mission-first-strike.html": {
+      "bytes": 5331,
+      "sha256": "c1e6b3c5bad258230b4dba0acadea078537ae53a0217912d34b6f87ed1ee2e12"
+    },
+    "en/cut-mission-ice-trap.html": {
+      "bytes": 5283,
+      "sha256": "9700a6b5156cfc48cb3913b1824a904fe85a45c0d1c9df0f6f6b58d99df4b1ba"
+    },
+    "en/cut-mission-savage-desert.html": {
+      "bytes": 8021,
+      "sha256": "04d68f84fb34834019c691280691d6c994f2c9e747491ba103ca29ce23ae0335"
+    },
+    "en/cut-mission-snowflake-maze.html": {
+      "bytes": 9420,
+      "sha256": "dfee1cb27cf6320c451bf7e2b6e77be724247d22f6ae6bcfbcccb631805b8030"
+    },
+    "en/cut-mission-synthets-menace.html": {
+      "bytes": 5418,
+      "sha256": "17e363ab0b7c3b773600e512e27333dcd629a74a15dead45a1d73c81c004b330"
+    },
+    "en/cut-mission-three-lakes-valley.html": {
+      "bytes": 4899,
+      "sha256": "f9b27fc97d9bd145a99a9566a46cfee3f858b7f8a0d5d3d25181955b7546e213"
+    },
+    "en/diamanda.html": {
+      "bytes": 7699,
+      "sha256": "4589bd7f013c260c708214968a6fcd6d613409a1ed1d6168951cca4092ec89f9"
+    },
+    "en/differences.html": {
+      "bytes": 11037,
+      "sha256": "6e8f7a6addbdff5e318d140ff2c91744b616e62c5f84d9f7c84a8bd84e1a06c0"
+    },
+    "en/duel.html": {
+      "bytes": 19479,
+      "sha256": "2d97e574ec224c946030c37c8e5701d8d2faf6119c9cee16b23369cd88199473"
+    },
+    "en/forts.html": {
+      "bytes": 8263,
+      "sha256": "eaaaaadac857d4210661c6d1306a46b73dc15c6d539ae04b8f8c6755232ad1b4"
+    },
+    "en/heroes.html": {
+      "bytes": 5505,
+      "sha256": "345f77df5088200bf65d2ad563075f287dea64fa2b5c8424b4c1933fbd6f9575"
+    },
+    "en/index.html": {
+      "bytes": 7769,
+      "sha256": "fb3381e3ce1b86ca3f0bd1aefdc1250c0f865462eca50424d9a145be4367f640"
+    },
+    "en/installing.html": {
+      "bytes": 6830,
+      "sha256": "5f22d3dc6064d4737e612003fd86af45b6cd6444e1dddd0cdbb6089f642a39a1"
+    },
+    "en/kinets.html": {
+      "bytes": 8762,
+      "sha256": "095646fff1081ecd6310e70358b464e867523dc39531c17effae6a2a4695b82e"
+    },
+    "en/main-menu.html": {
+      "bytes": 5996,
+      "sha256": "35df08dda0f882a18e975512c271c15a1956edd1de5d05e2d30baa54ecc17254"
+    },
+    "en/map-objects.html": {
+      "bytes": 41305,
+      "sha256": "020038c0995c8aa4c4b2d55aa293f3525705452de2b50b0cba7232bd172962b5"
+    },
+    "en/options.html": {
+      "bytes": 20877,
+      "sha256": "a2fd80df48028e11ef39cfb5bdcede88358693b56aacca1d9df0c816ca640867"
+    },
+    "en/pale.html": {
+      "bytes": 8372,
+      "sha256": "fc46b666e78fb63edce722171e6f1d153894631ea40c6e84328fb54302e34d24"
+    },
+    "en/places.html": {
+      "bytes": 8532,
+      "sha256": "3dd80fd747149db8e33f91c2e34306c6421b72183e99836837734d27526398ec"
+    },
+    "en/races.html": {
+      "bytes": 4532,
+      "sha256": "f95d3ef5246d252b0c5527cb120d69d83ab8a06d78cb81227b9c4bb3ac13a65a"
+    },
+    "en/research-tree.html": {
+      "bytes": 21890,
+      "sha256": "5569990a53a1787f89441921dc3e659b5906a2c9f10466a4be471c15c4941ce7"
+    },
+    "en/runes-artifacts.html": {
+      "bytes": 5079,
+      "sha256": "b8c7b052bbd0e718c9d67b4a54d63bc00803bd96318bb3ff22f349f5ce645159"
+    },
+    "en/skill-adpt.html": {
+      "bytes": 3547,
+      "sha256": "f67ec7fb1804b3d42f0acb89b6d42879ab62c71a68a9d4165cc7b449256194ca"
+    },
+    "en/skill-artf.html": {
+      "bytes": 4472,
+      "sha256": "50259771d50b86bb4a18c8b703534071c4564f994de46eeb361696d28b8ef0bb"
+    },
+    "en/skill-barg.html": {
+      "bytes": 3576,
+      "sha256": "54191c3894644246a93b6b2393925b919bb4db00872ef1cb718a34a814897140"
+    },
+    "en/skill-cnlg.html": {
+      "bytes": 4799,
+      "sha256": "bac5c7d1d5d107c190ef8c140ce81d9a78fae995c0c37ed821cbc651839cd2cf"
+    },
+    "en/skill-conc.html": {
+      "bytes": 4550,
+      "sha256": "77e97b51f34ac937068af69cee164cfd21428aa8fb76aa342ae45289d13b4ea5"
+    },
+    "en/skill-etat.html": {
+      "bytes": 3630,
+      "sha256": "20b3e13f08af00fcc12de8d322fa6a82a4a7bed5796a3ccf3c165714c3672121"
+    },
+    "en/skill-etdf.html": {
+      "bytes": 3825,
+      "sha256": "1f5b8f04439ab8e7392312f295f458247b839ae46d626121cc41784980972968"
+    },
+    "en/skill-heal.html": {
+      "bytes": 4391,
+      "sha256": "7ec57bca640c711ebe135095be7927ef52333d47f25b78e480427b2c6bb87b0a"
+    },
+    "en/skill-lear.html": {
+      "bytes": 4025,
+      "sha256": "7dccb206d0c208f4b9ac27d8bbbdf6ca1b1ef65a7df742a6323c561591e84362"
+    },
+    "en/skill-mobl.html": {
+      "bytes": 3562,
+      "sha256": "b4a3936d5d5de69cf4eaf21dcc6f4464d5d9ce6992743adea12111d69a3b5b0a"
+    },
+    "en/skill-mstr.html": {
+      "bytes": 4511,
+      "sha256": "20b2b4e10b18debc371486d656403818c07600d5088163fb9cf9acb552a32182"
+    },
+    "en/skill-prvd.html": {
+      "bytes": 4397,
+      "sha256": "e5800d33ba8dd0183da9f1620c503efe4d6fa3c1265bdebb3f0ea7cb43172128"
+    },
+    "en/skill-regn.html": {
+      "bytes": 4551,
+      "sha256": "16230b10869228a45fae9f5084094a8e5ae54f176f472807661655a211ab3854"
+    },
+    "en/skill-srch.html": {
+      "bytes": 3557,
+      "sha256": "8d58339ef4c5751bffc59fc5a9c76947e87e326a2d0cbe871e55dd60dbf75677"
+    },
+    "en/skill-supr.html": {
+      "bytes": 4532,
+      "sha256": "d155ddab19522a7c3c8d751e8d14d11cb78991cbc55acd1555f7ab21c9593757"
+    },
+    "en/spec-artf.html": {
+      "bytes": 4110,
+      "sha256": "15be55bf4d895de48a3e23520177afae295fa4140b977f9a83618f81a4378ffb"
+    },
+    "en/spec-atmf.html": {
+      "bytes": 3988,
+      "sha256": "2111f819fbf2f8098fa058434920c8e86cbe0d9eb77148b7fe3c4a277c0af737"
+    },
+    "en/spec-bctr.html": {
+      "bytes": 3989,
+      "sha256": "82fb9bc3c89aa87db525b71a22f0821129584575861a2777b1c68dcbd7e3b25b"
+    },
+    "en/spec-beng.html": {
+      "bytes": 3979,
+      "sha256": "790490dc11a0900da0d35842a62c732e0210b6b4e2f3bf2cd549e2fae0babf90"
+    },
+    "en/spec-bfgl.html": {
+      "bytes": 4245,
+      "sha256": "f7d49ea67d922f9eda7d279414e58e7eba3eb03c13c41427e3aea3b263f65086"
+    },
+    "en/spec-bmwm.html": {
+      "bytes": 4234,
+      "sha256": "a697a090c2f9b3a414ed4ab4f11b7c27e9990980bf2c6fc9011033ccbf71f5fc"
+    },
+    "en/spec-bmzp.html": {
+      "bytes": 4053,
+      "sha256": "0d513c356f7f3d904830f3377fab10c236acf042877dfeaac2d8957b01d2584b"
+    },
+    "en/spec-bprc.html": {
+      "bytes": 4271,
+      "sha256": "e3efae21e4593eee62f3dc3c7d07157a25ef06d68eb4932606a4a1a05b68c2ee"
+    },
+    "en/spec-bptd.html": {
+      "bytes": 4039,
+      "sha256": "9ee527bb32315cc199df0904d364926e58528c0e7c4e0cf2a76b54a3acf37b73"
+    },
+    "en/spec-brst.html": {
+      "bytes": 3973,
+      "sha256": "7c461221e7db3d900a5e3467443c2e13acb991958c8217b9af507219a574f4f4"
+    },
+    "en/spec-bsgp.html": {
+      "bytes": 4067,
+      "sha256": "54017bd18b17179ce3fa0ce9c3c235b7650c460dbbcf70596ce1ec2623a427d3"
+    },
+    "en/spec-bvld.html": {
+      "bytes": 3944,
+      "sha256": "fb15a2ea5ea7b614450805fa2cbd8473f08e374a019dd5661406e27414e6810a"
+    },
+    "en/spec-bwit.html": {
+      "bytes": 4066,
+      "sha256": "fdeecf7b2d31071cc7ad3ad7baf41758b9049afad4b9581d63b23865dd93f8f8"
+    },
+    "en/spec-cexc.html": {
+      "bytes": 3992,
+      "sha256": "7473072e59f5aae8b27042c0d91e84e43524154b398a7400a914b4be6af37f54"
+    },
+    "en/spec-drsk.html": {
+      "bytes": 3918,
+      "sha256": "17c05222cefdf9c49d5cc0d01432b56435654f3dcee826429341553b66555cfd"
+    },
+    "en/spec-eten.html": {
+      "bytes": 3698,
+      "sha256": "edab1c766f7943a7e1966320193aa41d574a0bf664f94a7dbeb6ddc206adbe5a"
+    },
+    "en/spec-etti.html": {
+      "bytes": 4019,
+      "sha256": "9cd2dc17b60d3b77ffe921c836942428088f1182a610addae2ca09d1c6eac4e7"
+    },
+    "en/spec-frbd.html": {
+      "bytes": 3999,
+      "sha256": "562094656557ae788f509a43d53cdec5f3943151dca76f3801e402dd51f58bf2"
+    },
+    "en/spec-gbhd.html": {
+      "bytes": 4064,
+      "sha256": "666aa27adca1a73ac89ed93bb40181667be3427c08942819766784edccf2fa34"
+    },
+    "en/spec-gblp.html": {
+      "bytes": 3971,
+      "sha256": "a6e141ac8694c6f85898be49e8b061235bf5e95bb0248c65876f97f8fa943efa"
+    },
+    "en/spec-gfnr.html": {
+      "bytes": 4259,
+      "sha256": "af19b1005c0dc70a67b32c6602501d6580b8f02dcee3213c1db72309b0929861"
+    },
+    "en/spec-gfns.html": {
+      "bytes": 3996,
+      "sha256": "8674f97d03ec962d3e739f84dc4a1dd1bcddbf61bc66b5d278baae1d7d738378"
+    },
+    "en/spec-ghld.html": {
+      "bytes": 3931,
+      "sha256": "4409d28c36967fad76fe733488d7ede4e7c7af7ea26ff731c38a63fdcfc72182"
+    },
+    "en/spec-ghri.html": {
+      "bytes": 4042,
+      "sha256": "8b9f7c39c370bddf652aff148fcd3d2cdf3164479a94fb14394e9776fe4d035a"
+    },
+    "en/spec-gmtm.html": {
+      "bytes": 3966,
+      "sha256": "c8ae6bb3e20c6e9cca2486895d7ba7161860f37c255d176c8c15153557bc64ee"
+    },
+    "en/spec-gslo.html": {
+      "bytes": 4169,
+      "sha256": "6b66629d7a0dd88ff917fa66240f2913a652781d9f508e6da6333c2dd116f331"
+    },
+    "en/spec-gsnv.html": {
+      "bytes": 4036,
+      "sha256": "01b008c738c2b732c09f063fc628904a07a69ccca8855991f7356f02d65323c5"
+    },
+    "en/spec-gsws.html": {
+      "bytes": 3949,
+      "sha256": "607da6606a78cc48360bd876af931d9da55f9d97acb462816da5dbcdc48b0403"
+    },
+    "en/spec-gtrl.html": {
+      "bytes": 4230,
+      "sha256": "a61ca305735e9445746fe41c079ca0926745d5e606b997b8709678375574797f"
+    },
+    "en/spec-irsk.html": {
+      "bytes": 3971,
+      "sha256": "6199630925370551623373f2f8bfab79dc3195fcc8b9126ab6c350a4e333ae12"
+    },
+    "en/spec-mnch.html": {
+      "bytes": 4236,
+      "sha256": "da3a227c86e2cbe7b71c1c54a9060a0bbeaad463dfb3512237704244f4a638bb"
+    },
+    "en/spec-msen.html": {
+      "bytes": 3561,
+      "sha256": "a587fbc81d349e29d37d4c9857c9850dfeb00a2bf7830901a1ec2289113a38f7"
+    },
+    "en/spec-none.html": {
+      "bytes": 3756,
+      "sha256": "0718ee9ec71259f99bc628896c72dda2d817e36a482158152e5e48ac13426554"
+    },
+    "en/spec-qihn.html": {
+      "bytes": 3942,
+      "sha256": "fe1ad7af3ea4821634c9a94d619457517e4256f236019b8980ba03cb26b5f9b9"
+    },
+    "en/spec-rbno.html": {
+      "bytes": 4152,
+      "sha256": "ecd12e1fcf70352a6f81fdf59521a941f5d338b2a297cdd9222673e207761c88"
+    },
+    "en/spec-rbtd.html": {
+      "bytes": 4211,
+      "sha256": "78490587a579d4de25998f06b5561152a51dde30d2f5287e3ad9faa377b772a4"
+    },
+    "en/spec-rkbc.html": {
+      "bytes": 3979,
+      "sha256": "2b31afca0dce781b3de7755e13243f80505e38e5ee43dc29a63ad3fda66415ba"
+    },
+    "en/spec-rlss.html": {
+      "bytes": 4090,
+      "sha256": "26ccf7eeeda47cdb89fa4292ab4da367958eeb2a889e849b84ff576d1150c00b"
+    },
+    "en/spec-rmbd.html": {
+      "bytes": 3945,
+      "sha256": "cd5c5e8a63d64552e69be836b55b06122654710e230595777a0deef2b835492d"
+    },
+    "en/spec-rort.html": {
+      "bytes": 4007,
+      "sha256": "1ee230c8aa9c85e397229d73271033376813593f14d75b728cc8ef88f57e77d1"
+    },
+    "en/spec-rplo.html": {
+      "bytes": 4166,
+      "sha256": "a13cb5d5837bd1baae8c3702032d2a29023233dadb624d30fbcbea857a5db8f2"
+    },
+    "en/spec-rrtr.html": {
+      "bytes": 4192,
+      "sha256": "7c3b187beb94e914405dc23d9d63dee845836ac4eda856f1101114a704d010e0"
+    },
+    "en/spec-rsfn.html": {
+      "bytes": 4097,
+      "sha256": "027d39b69a8417d7561975359239db6109a7d9b2298961d767d7ff794b419b0f"
+    },
+    "en/spec-rsmp.html": {
+      "bytes": 4002,
+      "sha256": "77a2e2949526d8079fcb5e6d55a2a61e57d94ec8e61ca62da8a534d84345ae33"
+    },
+    "en/spec-rvve.html": {
+      "bytes": 4219,
+      "sha256": "c21411b6e1def5b8d88c7110f68818a2bd9841791795aebd497c3763c3f1e809"
+    },
+    "en/spec-rwsw.html": {
+      "bytes": 3996,
+      "sha256": "6fd3fc1a4b64bfcee372cdafe34db3044e1cf11296400f87ca07ddb3a748e6dd"
+    },
+    "en/spec-sthn.html": {
+      "bytes": 4237,
+      "sha256": "73c69e3c1f5316670ecca7de7151e6c3f34bc58e3b73af2c93d3af3ef337805f"
+    },
+    "en/spec-uavc.html": {
+      "bytes": 3975,
+      "sha256": "5f27494d9d1245ed169f9d392f522d1b41d4a905dd6cc1b512a9c55ab5fa108d"
+    },
+    "en/spec-uflp.html": {
+      "bytes": 4003,
+      "sha256": "7c6b0e24c01dd096d6cbcddc1ece4a3f07c26b13145ee6f30031a04624e9877b"
+    },
+    "en/spec-ugus.html": {
+      "bytes": 4026,
+      "sha256": "3f28bd56637a13aa5c6abfc84e51b97aec938d06803125572fc1f398067fb1af"
+    },
+    "en/spec-uhgw.html": {
+      "bytes": 4013,
+      "sha256": "753ba0b6cd455a9c334838fd868918ca65e6fdd7538060de75e76c1d32f51f7d"
+    },
+    "en/spec-umbd.html": {
+      "bytes": 3999,
+      "sha256": "b2b43dc46c378d07b3e2f244bb3c64814c37fced77ab9003b71368512fecd63b"
+    },
+    "en/spec-umtd.html": {
+      "bytes": 4026,
+      "sha256": "0e2fb216285f73d3dd1add9447c794713ec2ae4fe60ba501b855eab559780b67"
+    },
+    "en/spec-uocr.html": {
+      "bytes": 4109,
+      "sha256": "ce570f84081f3e79ce003e56c5fe9a7aa22188d80574fdd9f09fb03720baf6df"
+    },
+    "en/spec-uwaw.html": {
+      "bytes": 4003,
+      "sha256": "dc624bab648abe1965dc163a7ea87ba41065b0a12c0991564273fc09b11ab7d3"
+    },
+    "en/spec-uwls.html": {
+      "bytes": 4116,
+      "sha256": "5795a1e3d6f4122ff2e69519685408e893b70e569c1298464273315b976e7040"
+    },
+    "en/spec-wrbd.html": {
+      "bytes": 4000,
+      "sha256": "e64f8b2a3bd2627fbdcebd013e8ac674197ac9292793ce13b1c0b6492de6c167"
+    },
+    "en/spells.html": {
+      "bytes": 5215,
+      "sha256": "4d4bde89848d73b22d5d85b849ffa265d4080b3aaec8825bd6a39374676392e3"
+    },
+    "en/story-characters.html": {
+      "bytes": 9124,
+      "sha256": "9a6ecca8b39e7ed19aeebad98d2d7d47f945a265ca0ac37a256cc29e159668b8"
+    },
+    "en/story-el1.html": {
+      "bytes": 10429,
+      "sha256": "1aefdac1eb6caa04a6ba915ed1378a07a67ec5c655ecfb68a557c791755a403d"
+    },
+    "en/story-el2.html": {
+      "bytes": 12923,
+      "sha256": "bf4c148c647f4dfe2130ba6e5adfe97a59f44d50ea33b04c1f626365f42cabec"
+    },
+    "en/story-peoples.html": {
+      "bytes": 9630,
+      "sha256": "d514782fd46a98fe4bdbf3ef63774849c632abc859ccefd321425db8c47ae33c"
+    },
+    "en/story-world.html": {
+      "bytes": 7649,
+      "sha256": "491ec9e974c043e89a0f37cbdced6d6be53f3b44b0191a4193d3d770943c857a"
+    },
+    "en/synthets.html": {
+      "bytes": 8819,
+      "sha256": "aae5adea6d489963865afa47583167e58ed67bc6826bc8f741020f7e0da719f0"
+    },
+    "en/troubleshooting.html": {
+      "bytes": 5182,
+      "sha256": "8dab1872eeea413f314fc3fdfa750c98d28f92b06ec036b489529ee8aad7cb50"
+    },
+    "en/vitals.html": {
+      "bytes": 8617,
+      "sha256": "06654b028765072f27d2af232103b6e61e89f01f92a651a0e82b7d9aac440392"
+    },
+    "en/white-lord.html": {
+      "bytes": 6730,
+      "sha256": "ef5c87048f0bbdfacbec36a560a2bec050f494f2cf996d8958255988c717bf6b"
+    },
     "i18n.json": {
-      "bytes": 2006,
-      "sha256": "8a90ff6a71c6b0f23212fde492ed11b49b187b02bf9fd56fd7a8050244b189e4"
+      "bytes": 2045,
+      "sha256": "bf6f9cfd22e39478320cd33ec9c25319886bef89e632435be859a32e2eac4450"
     },
     "images/el1/hero-diamanda.webp": {
       "bytes": 27950,
@@ -6865,10 +8821,6 @@
       "bytes": 30022,
       "sha256": "a20e8238923d70e0d188200c41ebc83afcb1187f9f9bb1b4ed46c6014613a40d"
     },
-    "index.html": {
-      "bytes": 2611,
-      "sha256": "a3cc734eb06f97bbeb704a45b29b5fcbad5b79ac9b676621a4e208d1b1074d65"
-    },
     "research-tree.css": {
       "bytes": 6688,
       "sha256": "ccacecb625849f0aee2b068d6cf6159b4678ccd441839c2507c7f3b3ce954481"
@@ -6877,14 +8829,1974 @@
       "bytes": 17352,
       "sha256": "06ee4f175e6e80948e6dae1e5c3b581fa0f2319503933730d42276943358756a"
     },
+    "ru/abilities.html": {
+      "bytes": 7513,
+      "sha256": "1ed2a836e62d7de201457022415c5373ce83f0074901bfb142251308c2460abf"
+    },
+    "ru/about-wiki.html": {
+      "bytes": 7341,
+      "sha256": "f43f60709ee2fa4645a58745389619d91289634b4e19f72cb42399ae9c9b5c53"
+    },
+    "ru/adventure-map.html": {
+      "bytes": 7383,
+      "sha256": "6a76bac72a9c0e554c73dc1ac7f0c23a620e9e46b3d5cb7248637e91dab9be20"
+    },
+    "ru/all-artifacts.html": {
+      "bytes": 8204,
+      "sha256": "c913ca4e07ca98b4fb6be8de440a365a93e17b495a4003b97a37198c08784436"
+    },
+    "ru/all-creatures.html": {
+      "bytes": 29441,
+      "sha256": "6ed4e081c435fc464c02b21205af40287ecb0106d10f5ffb1555546d2cd7edb5"
+    },
+    "ru/all-enchantments.html": {
+      "bytes": 20920,
+      "sha256": "88bc44f6e1f53de0d7be8bbe42fb8c0b1d663e6ba2ff2806dbd025bccfe514ac"
+    },
+    "ru/all-skills.html": {
+      "bytes": 5837,
+      "sha256": "cb51a2b2fb635d5eb3a0767f9896c385a07cb7bbb90a20fa4c4ba78361f6d53d"
+    },
+    "ru/all-sorceries.html": {
+      "bytes": 20826,
+      "sha256": "3684f83a2bd3f6df6cc72b5623fb8d915dfce55e448947e64fe8e5caa4a767fe"
+    },
+    "ru/all-specializations.html": {
+      "bytes": 15994,
+      "sha256": "6374d8d6bce0ce6401232997f4c1785fee97d8c8504705412a8b626be7059760"
+    },
+    "ru/astronomical-events.html": {
+      "bytes": 22564,
+      "sha256": "2324e73be794c3c78cd417c0b997b48560c5cba439de55401429f9dd7943bff5"
+    },
+    "ru/attack-defence.html": {
+      "bytes": 7788,
+      "sha256": "5254e766fcb6e67dc480059dde9adcb46f8598f77621e9f9188d24e73a7c2fe7"
+    },
+    "ru/autochess.html": {
+      "bytes": 13852,
+      "sha256": "1fc07c2e154f713c33fa7912bbf0d64fdd81c4d8356977d3882c0418bce9fc82"
+    },
+    "ru/automatic-combat.html": {
+      "bytes": 6686,
+      "sha256": "b03e3db78d91382199a2cb80ab8351a7e367191abee37b1b52dfcc389ed48017"
+    },
+    "ru/browser.html": {
+      "bytes": 6727,
+      "sha256": "73fe2085f20286812ce6a47761e42b7fa5a243eb3f8f82f42b9dd90504ac3c13"
+    },
+    "ru/campaign-el1.html": {
+      "bytes": 5388,
+      "sha256": "72a1ab6758ed4f287a4e1075a32657c17d4876441c60aab8d747bba052402a83"
+    },
+    "ru/campaign-el2.html": {
+      "bytes": 6143,
+      "sha256": "3c7657f9f7fe3ea074b4d35117135bd69507c67ad24be1fa8f7a134140924499"
+    },
+    "ru/card-ailk.html": {
+      "bytes": 6459,
+      "sha256": "60f2a9a5280938c824edb6d4a834f92e17265c043acac40676b61f5f1083e2a6"
+    },
+    "ru/card-alns.html": {
+      "bytes": 5222,
+      "sha256": "1dd3f5c07dae01c3ab534219ae6a42a5c92a786be72c21511be3913334c94184"
+    },
+    "ru/card-alst.html": {
+      "bytes": 8729,
+      "sha256": "99e4e1a649232db39f77c27404f93d5b414303e5ff9c4ed62757b9b93282997c"
+    },
+    "ru/card-amns.html": {
+      "bytes": 5162,
+      "sha256": "2f8de93a82a36a2f0852a2fec1cd085c6c395b7bfc1e280f23d3c30368ba2fc7"
+    },
+    "ru/card-anfr.html": {
+      "bytes": 6146,
+      "sha256": "218c7bcfdad28c943a0f986830f8d522518e35799e17122adaf6a486733993eb"
+    },
+    "ru/card-anhl.html": {
+      "bytes": 6156,
+      "sha256": "efbfc5f240e84c0e7487a93b08a1eec394b68ee0bdf4e7d7a00ab0c13e9dd4fc"
+    },
+    "ru/card-antn.html": {
+      "bytes": 5466,
+      "sha256": "78d2cb339818b8ec798ae8549e35a4dbbd4bc831dc4dbf5b53cff190bd69573e"
+    },
+    "ru/card-arel.html": {
+      "bytes": 5772,
+      "sha256": "b87b51a10cd91753c788ee688da84f950f40efbc9a4b580829d1b63ebef395c4"
+    },
+    "ru/card-aslt.html": {
+      "bytes": 6356,
+      "sha256": "ee5f6d725f5e79580aa0f559c5a0db66cc30147421119ffa7cda91b0041ddb9a"
+    },
+    "ru/card-asst.html": {
+      "bytes": 5969,
+      "sha256": "7812994109766d1d4d724041b75caeb38e74fa11d558028d1db0950e9820281b"
+    },
+    "ru/card-avas.html": {
+      "bytes": 5369,
+      "sha256": "4c02345d7c350e829ef50652f62216535c1f636756198e6c53d493f05c512608"
+    },
+    "ru/card-avel.html": {
+      "bytes": 5794,
+      "sha256": "26d4e15479c93a8e96ec29eba8722785a55081d753ba824c217ebfa745a4fffd"
+    },
+    "ru/card-avmk.html": {
+      "bytes": 6266,
+      "sha256": "59e047845be883f5a0b41a5cfadbd6e3b5fb54b57b158ffe5e5d8149389b007e"
+    },
+    "ru/card-avsc.html": {
+      "bytes": 4626,
+      "sha256": "43b0ae62e9f14998fb91d194cee97b6e80837b0a44f57a1f7f7ba57a7c715700"
+    },
+    "ru/card-awak.html": {
+      "bytes": 5274,
+      "sha256": "11391ce9695c975256bc5092d3fd6f448c87f09a1c1193140e3af3adda34accb"
+    },
+    "ru/card-bann.html": {
+      "bytes": 5199,
+      "sha256": "39bc115bead4377d7ad8d4a0efe6c2c35748a208e852de109bc3968a30feac9e"
+    },
+    "ru/card-baso.html": {
+      "bytes": 5712,
+      "sha256": "abda4836a0770723c0c42cf3a6bd668a0cade6304e2cd7fb7ec31b1852372dd6"
+    },
+    "ru/card-batt.html": {
+      "bytes": 5527,
+      "sha256": "10686d7ff1aea8ed35c4f1672d3fa385ba26ff82fe44beaa38862aaa060782d8"
+    },
+    "ru/card-bdex.html": {
+      "bytes": 5230,
+      "sha256": "f00ba1cfa44f16149258c66db19397d1299db6dbb19b2221897d85c86a078a84"
+    },
+    "ru/card-behd.html": {
+      "bytes": 6653,
+      "sha256": "485940ac4e66be1f200f5e4575423058f1fc0500d3cb5012120154d1ba40d8ff"
+    },
+    "ru/card-beqn.html": {
+      "bytes": 6290,
+      "sha256": "37b7191f24fb890470e0bfdbba6fcfbdadc9fbb022633ba080d2b5cbceab7ffe"
+    },
+    "ru/card-bewk.html": {
+      "bytes": 6065,
+      "sha256": "b118c88ebcfd822907045f913ec3b9af843df3d5aefd91b5df81615ec24771b2"
+    },
+    "ru/card-bewr.html": {
+      "bytes": 5165,
+      "sha256": "1fe467b76331a0ea01bc86b7d9e6f9a09044b420947e2cf639151dba733c26ce"
+    },
+    "ru/card-bgvl.html": {
+      "bytes": 5959,
+      "sha256": "b39041362637d168a48adeef8d4846a5d5ee2d5b8371813c71c21e078688010a"
+    },
+    "ru/card-bhmo.html": {
+      "bytes": 6323,
+      "sha256": "97dc5273c0f2fd36e0cc42c377b9d4149f0ebb1d2b07ed4c45102ecc2259baaf"
+    },
+    "ru/card-bhwr.html": {
+      "bytes": 6705,
+      "sha256": "0729053938016857a27e44e1b3dca16effda87286e7540cca6075396872157f7"
+    },
+    "ru/card-bldg.html": {
+      "bytes": 6641,
+      "sha256": "d9d40e7f48e0fb229d5fe08fa7f3577355fd0e490728728e31f3069e5548ec37"
+    },
+    "ru/card-blkd.html": {
+      "bytes": 5777,
+      "sha256": "88c5f7af9e0fcad8e87bb33349b81484292cf8ecbf02d0c277a713773fb30659"
+    },
+    "ru/card-blnc.html": {
+      "bytes": 5268,
+      "sha256": "e0369cc384b019967755a7eb2ee43d63e0a7025ce843bc84549b3f822bdf250d"
+    },
+    "ru/card-blnk.html": {
+      "bytes": 4278,
+      "sha256": "58d63935f14acac65535daee6a3e688ec91547305b17a9a3d9520375fba60b6a"
+    },
+    "ru/card-blss.html": {
+      "bytes": 5911,
+      "sha256": "88d22aa76777a0d7f7e9876a23a7234c5cef948e9ee06fd4fb81f7497f0674fa"
+    },
+    "ru/card-bnsh.html": {
+      "bytes": 4449,
+      "sha256": "e76618cd29cfde90c3a248032e5f94e961a535fcdea019436abe0257b476cbb2"
+    },
+    "ru/card-brab.html": {
+      "bytes": 5682,
+      "sha256": "4a14ea88bc49238101a884ebdfcb4a2d420d95485f65358e862399890565a8e4"
+    },
+    "ru/card-brgr.html": {
+      "bytes": 5383,
+      "sha256": "24ec73b893b49d39583852c64730f53096af7791ff671b7a49a3b03896e78291"
+    },
+    "ru/card-brmc.html": {
+      "bytes": 5377,
+      "sha256": "f61048a55def53edce90fe67ec2574c253f67f07bad28cf43ca77ab29400ff37"
+    },
+    "ru/card-brmz.html": {
+      "bytes": 5909,
+      "sha256": "4b14b4cd067bd1ef2c6afedfb562492a753f07d0564a57153bd4624095adf132"
+    },
+    "ru/card-brot.html": {
+      "bytes": 5632,
+      "sha256": "f61b192099f30ffe5da195a23892beb4d61170075105d800447728de090a35f0"
+    },
+    "ru/card-brrd.html": {
+      "bytes": 5399,
+      "sha256": "41b1ae89d3087907ec6d72a5326331bad77d49437c2669c3f0181c42d6458814"
+    },
+    "ru/card-brrl.html": {
+      "bytes": 5153,
+      "sha256": "557119c7e33b0f484ddf6a3ae5bdd4bf0eebd21edf593d267e5a8865805c88bd"
+    },
+    "ru/card-budg.html": {
+      "bytes": 6546,
+      "sha256": "9a0f8d3316666b386c6850cfb8d6c2477341f5c81341716555da861dc083be8a"
+    },
+    "ru/card-cafg.html": {
+      "bytes": 6411,
+      "sha256": "615ef0f03c12602f5b7fdae67bc1316ce97c2fdffff18f9b0e055bcd4b82dc64"
+    },
+    "ru/card-canv.html": {
+      "bytes": 5706,
+      "sha256": "03c33c9d71ce585e7b2ee370ee8eb4a99efa2bf3df543fb13d43b62dcab9f13e"
+    },
+    "ru/card-cclp.html": {
+      "bytes": 6094,
+      "sha256": "611c57288b0850b91cc3c42642aefcf5ffeb36c80709a482b1476b6e14265b4c"
+    },
+    "ru/card-chcm.html": {
+      "bytes": 6054,
+      "sha256": "e6a35e09ab9d7a0411a327669b3675a4f5e42d5f2b6c9ab4c3cabe7509bf7faa"
+    },
+    "ru/card-chnl.html": {
+      "bytes": 5498,
+      "sha256": "1f312a80029dc9cc9a2b9342928f385c988a79a39e64b643274f4802516e7d6e"
+    },
+    "ru/card-clfr.html": {
+      "bytes": 5807,
+      "sha256": "e527cef43a4d4ad6250a70a794f69c6483bad85368d9e439539958ead063c4a8"
+    },
+    "ru/card-clig.html": {
+      "bytes": 5593,
+      "sha256": "778ba6a7c0f662b02b3220e3377928ff79ede5902b87f8342075a82f9371322c"
+    },
+    "ru/card-clnp.html": {
+      "bytes": 4996,
+      "sha256": "eb009f2ae4c5e65d911c422dfcafefaa0c89fc2e88d28639c22a227549f03725"
+    },
+    "ru/card-clon.html": {
+      "bytes": 5584,
+      "sha256": "d81bc593433a91cd5a2d67ee6da1cd4e5d0b2bf97a27fd80ef657638d04c7902"
+    },
+    "ru/card-clsn.html": {
+      "bytes": 5619,
+      "sha256": "bb2238f2f017424e85d1001face9c6e9de46bcd04a9baee026f83c0baec6e39e"
+    },
+    "ru/card-clsp.html": {
+      "bytes": 6718,
+      "sha256": "80fd9348b97233ea6acb69ae0a58d84fbbda7b889941e983b7a9327f5f56eaf4"
+    },
+    "ru/card-cmbn.html": {
+      "bytes": 7520,
+      "sha256": "6d51c1f84a121c72736f7a6bc6e56b847d5a7154ac41af062e7cd59f1cc7e173"
+    },
+    "ru/card-cnar.html": {
+      "bytes": 6047,
+      "sha256": "26d39f8b344e4126109fa712b7dfa02b095a37f61882e3ac269a807b5cc0c008"
+    },
+    "ru/card-cnbl.html": {
+      "bytes": 5406,
+      "sha256": "d07588c7575e302bc031845eeb7c07479d3f3db2a00a671fbf9220353c933a68"
+    },
+    "ru/card-comt.html": {
+      "bytes": 5309,
+      "sha256": "2ed2685de235923d57e5105a5d9dc447d89fc2666fb29bd1f1ab845a342b1584"
+    },
+    "ru/card-copl.html": {
+      "bytes": 5760,
+      "sha256": "466e1cd616a62f3f074ca992d7c176702b4cd2b79ab7c6e4c5b7e54ddfa9c66c"
+    },
+    "ru/card-crbl.html": {
+      "bytes": 5624,
+      "sha256": "56720fc5c821c1afa90f8dd562bc55da563085802e5304ae666d5bb6c0e38dc1"
+    },
+    "ru/card-crhg.html": {
+      "bytes": 5726,
+      "sha256": "dc8c55e04a289f319c023e7d57d2f659b2432a808621f48ae9de2f14e85e43bd"
+    },
+    "ru/card-criv.html": {
+      "bytes": 5308,
+      "sha256": "b2a4c1d7db28a8823457f9355eda7f602bb2959befc58da72ce472980ead4c67"
+    },
+    "ru/card-ctmn.html": {
+      "bytes": 6299,
+      "sha256": "3f6df424f2aa757d1e4883e8f5b18b8e58791dab9b09f9bac62fe599b087be15"
+    },
+    "ru/card-ctst.html": {
+      "bytes": 5597,
+      "sha256": "f3ef67a92af2c213be37f0c7f4ebd704e9fa113b6108e243a2773348f522cff6"
+    },
+    "ru/card-curs.html": {
+      "bytes": 5085,
+      "sha256": "8f4622bd2faa297ca75b7871091855e319c2f2ed92a301ccb441a6d4f9898dbc"
+    },
+    "ru/card-decn.html": {
+      "bytes": 5511,
+      "sha256": "0b40b6e3982436e31617f1bd0c0c0e78a1769445c52adb045dd9a872f67964bd"
+    },
+    "ru/card-dels.html": {
+      "bytes": 6971,
+      "sha256": "48b2cd8485fd10b26d6cf3499c224ef594efd3b5eaf6a518af8b13d2d1eaf555"
+    },
+    "ru/card-dism.html": {
+      "bytes": 5588,
+      "sha256": "9239d321354bc98b2f267e57cef68652620d54794e05aefdac489bb5e97abd7e"
+    },
+    "ru/card-dmrd.html": {
+      "bytes": 5857,
+      "sha256": "e5ed4b122161a359f097082e1e9d457dc37babf01e8ba31d35f83e7c3c8febff"
+    },
+    "ru/card-dmrt.html": {
+      "bytes": 6030,
+      "sha256": "1d146a6076efd17fc6ff1f15bd3053d63404b8ebccb235834e4b3ef0686e518f"
+    },
+    "ru/card-dnfr.html": {
+      "bytes": 4716,
+      "sha256": "90a0ba543b595163edefbfade572cbf58adff60689ed50e6283132a8041426e5"
+    },
+    "ru/card-domn.html": {
+      "bytes": 5866,
+      "sha256": "97d71c2894bbf4fdde64d9b43f7f051d11e78f26364df3c73c9ba9932c1fc917"
+    },
+    "ru/card-dpgs.html": {
+      "bytes": 5655,
+      "sha256": "414ba14d9fe4bca63690d40fe63cd3796d540426999f0570f38e6f48ed8382a6"
+    },
+    "ru/card-drat.html": {
+      "bytes": 5777,
+      "sha256": "9abe9ad9ce4a983f009fb33305cfe879748bb68373b73140801cd03bd7b467dc"
+    },
+    "ru/card-drfr.html": {
+      "bytes": 5689,
+      "sha256": "1be6b6ba0ec42e4b264adb584113f4a153397006b885bf0a7b62768b056e6648"
+    },
+    "ru/card-drgs.html": {
+      "bytes": 5507,
+      "sha256": "5cd4d7829f428d27af7bbc47360cf39e38fb9f46c9b4a21091ed40104ab1feb4"
+    },
+    "ru/card-dsig.html": {
+      "bytes": 5943,
+      "sha256": "8a87666edb757d4f3c686f4c51277e7dbc8bd596bad28bb329783345b47a8523"
+    },
+    "ru/card-dwnd.html": {
+      "bytes": 5936,
+      "sha256": "99af67511999021e153bbf285a51299a338b9e658767990db5ef2dc70ba360ef"
+    },
+    "ru/card-ehun.html": {
+      "bytes": 4462,
+      "sha256": "381c675a4b856eb78e153e7d49e1d6607cbe9fb8e82da1f77823af9c5859ac1c"
+    },
+    "ru/card-ekon.html": {
+      "bytes": 4671,
+      "sha256": "38fa64f2093da25a33213b8fbbd9c1f6da7c16e8c1d0fd332c2f81864a70fdeb"
+    },
+    "ru/card-emag.html": {
+      "bytes": 4271,
+      "sha256": "a743ee36814b2c3ac6332788dbd195a356f693949e3a6068c023c94600cf33d6"
+    },
+    "ru/card-enal.html": {
+      "bytes": 5538,
+      "sha256": "3d03c4c3fcd254829029ff5722c41188930a563e029f530b7138547cd13087b2"
+    },
+    "ru/card-enbr.html": {
+      "bytes": 4756,
+      "sha256": "8e68cb80f820aab7bd508025117e44bb27e41a6a53d6a5aea731ff6617b1e653"
+    },
+    "ru/card-enfl.html": {
+      "bytes": 5015,
+      "sha256": "d07198ea8e6c466adf651c21710bebe61b031368f3b15b61b8458003cf669b91"
+    },
+    "ru/card-enfr.html": {
+      "bytes": 5420,
+      "sha256": "4c507cb5eff5826347996cf9aee5a5e8808bbc19212b9940b8ce1a7643e25788"
+    },
+    "ru/card-enlh.html": {
+      "bytes": 6230,
+      "sha256": "503859bdcfbd097d58c32b36b1b0c1fc8239b022c3ed3445b21da23b4509a1e6"
+    },
+    "ru/card-enrg.html": {
+      "bytes": 5488,
+      "sha256": "feac7b756c3768ce93e4fb15255919086e75a6d4127bf39e32623ce72aaeb089"
+    },
+    "ru/card-envm.html": {
+      "bytes": 5793,
+      "sha256": "b41ddf5ec7fe886c7dd6b9a4be947fc94dacf126e34edd94f3ead5f4c8678d58"
+    },
+    "ru/card-enwo.html": {
+      "bytes": 5872,
+      "sha256": "c940d20c883b263bb565eeed9944c06ba52c2c5c4e4ac5e2bbe2ccbae353f2e3"
+    },
+    "ru/card-erbn.html": {
+      "bytes": 6179,
+      "sha256": "ee8719d0a06b8a34adb450df3911347716f51a80aea25322e0802c8f8c3e3211"
+    },
+    "ru/card-erel.html": {
+      "bytes": 5767,
+      "sha256": "ab2a2b01b3e990c4001df5fb89c4523b95d1c07c3d9a2694b8b5399cddadc7c5"
+    },
+    "ru/card-erqa.html": {
+      "bytes": 5177,
+      "sha256": "ef522f4a219c1d7a71c06079310c194835653320473fba4dce99eeb4a83857bb"
+    },
+    "ru/card-esws.html": {
+      "bytes": 4250,
+      "sha256": "d1068c5667d42e6a8b4d2d8c00e9219edde783b878cbd15888c6674e3a3e07fd"
+    },
+    "ru/card-etam.html": {
+      "bytes": 6120,
+      "sha256": "7abc1f585e7255f8fa45c71dde95886d0be26c8420d0f9776da42cf7a039e0e8"
+    },
+    "ru/card-etch.html": {
+      "bytes": 6936,
+      "sha256": "26817d0e17871b80107a1088825a30fc11cd845e54af92b40b449fdbf43261d9"
+    },
+    "ru/card-etrs.html": {
+      "bytes": 4250,
+      "sha256": "37cd72e68a2d38a79aa30f28bd09d4740f9668837ba0f8963c458569caa47013"
+    },
+    "ru/card-ettd.html": {
+      "bytes": 5401,
+      "sha256": "910217c17d22672eb7a0be3fc8532f1709f6681343a2d1b13ea8192810e94885"
+    },
+    "ru/card-ewld.html": {
+      "bytes": 4264,
+      "sha256": "b70614fd2da8e8afa0cdd2a01b86e3623372c148f819d61732479c6e64d6d84a"
+    },
+    "ru/card-exil.html": {
+      "bytes": 5403,
+      "sha256": "04d658589aa36edec6e396b17aabe8b48cbed475b97c8209efa065c5817817e1"
+    },
+    "ru/card-fail.html": {
+      "bytes": 4483,
+      "sha256": "18ebed6f4c8e623dc41f72f4bc80f77daacd88e25286ab8e5b69427ebba5802c"
+    },
+    "ru/card-fdbk.html": {
+      "bytes": 6013,
+      "sha256": "95a2db0bcc11e5fb055781ff5e7e2e851ad24962a69d29cd780a28e0176dd5c4"
+    },
+    "ru/card-flic.html": {
+      "bytes": 5335,
+      "sha256": "06ac31c4289aa4c118f911001429c7b4bbf3f8d604e41e9c01e92e0f52bcc581"
+    },
+    "ru/card-flod.html": {
+      "bytes": 5814,
+      "sha256": "e459deb169dc842b422a74d92c0b3132ecea620606396d400bbbb047fc0b54a3"
+    },
+    "ru/card-fmfi.html": {
+      "bytes": 6585,
+      "sha256": "a9aa4d5230bcca6aeafa5588b97873b16e4df53fdb300935c4c2d39bf42a8430"
+    },
+    "ru/card-fogg.html": {
+      "bytes": 6327,
+      "sha256": "e35404e2269534bdb41bd1bc0cbc80ca57f5041b49089279979914de44c2c4e6"
+    },
+    "ru/card-frbl.html": {
+      "bytes": 5923,
+      "sha256": "63f0feaa4dfa3f9ebb4de705edf9631c8f6ac378dd697681fac758f8c9906be2"
+    },
+    "ru/card-frel.html": {
+      "bytes": 6007,
+      "sha256": "a2a5d529f419bb5c02249e44c6280cd17755469d585e6eaadab6cb96512f154a"
+    },
+    "ru/card-frgs.html": {
+      "bytes": 5847,
+      "sha256": "59faceb80b5de1d94a7f1b8c11c5a2d4e0560be5dd7c90060863173f16b77a96"
+    },
+    "ru/card-frnt.html": {
+      "bytes": 6144,
+      "sha256": "4ea50702a12298069961ef2ffcb5818950732b80aa61d544a8dc59d871f8776e"
+    },
+    "ru/card-frst.html": {
+      "bytes": 5514,
+      "sha256": "c5d7e57e80153e24b45098c88c3ea68e2018da085c2b51b313b9be861a3c4c64"
+    },
+    "ru/card-frwa.html": {
+      "bytes": 4440,
+      "sha256": "1b2d492c570c4fbcccca9472d5b400e67c81d15b456bf45f88bd8045d33dd0d0"
+    },
+    "ru/card-frwn.html": {
+      "bytes": 5289,
+      "sha256": "ba46ce2a1abeb58c74691587e84effa286346bb530dc59ae58994c4e3e017aab"
+    },
+    "ru/card-ftch.html": {
+      "bytes": 4451,
+      "sha256": "f8d5dbc2433bd583827eaddac8e0150fc5f2d48d4deefc9d184b7a5c2cf00e24"
+    },
+    "ru/card-ftds.html": {
+      "bytes": 6675,
+      "sha256": "ccedb49e6af859a0603290412670412d08bf79a1f7ae113afab771f3cc95396e"
+    },
+    "ru/card-fury.html": {
+      "bytes": 6144,
+      "sha256": "31c559179c374c0e96df0b7743a8e8416ac44d1801bfccc5896a5bf27af88b8e"
+    },
+    "ru/card-gbat.html": {
+      "bytes": 5671,
+      "sha256": "8289929ef965201f48a9ba8a409df0076d9d666a4e8865463b86adca37705a91"
+    },
+    "ru/card-gbbr.html": {
+      "bytes": 5593,
+      "sha256": "55aaa618189a05dccb662cae9ad17f8eebd3448557b84fd43e1be53762a08de6"
+    },
+    "ru/card-gbgn.html": {
+      "bytes": 6148,
+      "sha256": "644f3768e4243c0a6f77f5e566737554926bd4ecdf18724d65c698fc3cd06b2c"
+    },
+    "ru/card-gbin.html": {
+      "bytes": 5674,
+      "sha256": "80c4305d3b373830ba952fcdc0c377f9eff8f19524f73ed25d146bfc88b16a49"
+    },
+    "ru/card-gbns.html": {
+      "bytes": 4471,
+      "sha256": "0fb4e1c45fc6b21c796c158fcc4e6c54d34ad7090f96f57ea4c2517aedfb4df8"
+    },
+    "ru/card-gcwr.html": {
+      "bytes": 4680,
+      "sha256": "6ea59ece8bbc44ee441a4d8cc2534d9a526598ab3870b39805341b686b64acf9"
+    },
+    "ru/card-gewr.html": {
+      "bytes": 4640,
+      "sha256": "fa1f754ef0639c7770486ac19f9be9709c4ea20a7139f4d361a2f35ba9a7209b"
+    },
+    "ru/card-geys.html": {
+      "bytes": 5057,
+      "sha256": "4a222a90e29802aac3ae3348ad2e0a74d2678a8aa4357525223a23a46f8712c1"
+    },
+    "ru/card-gifg.html": {
+      "bytes": 6272,
+      "sha256": "d5922c9ddbb8802f43c010b4b49aa32724f90ac26a9a70fb9642650474944960"
+    },
+    "ru/card-gift.html": {
+      "bytes": 4939,
+      "sha256": "92d6b8ae88dbbb917c104afca5cbb74c73a812f30d9b25e4bbc1242bac3e86a4"
+    },
+    "ru/card-gldt.html": {
+      "bytes": 5504,
+      "sha256": "b1ebc1e064162ef3050c6e2d1a41e3a5994bbf9ee0bde177141478c0ad2d9db2"
+    },
+    "ru/card-grdg.html": {
+      "bytes": 7063,
+      "sha256": "a4d43eda4429c7a1863988194c081e101e3a39c0a1ffae42de25ad7a9b1762fc"
+    },
+    "ru/card-grfg.html": {
+      "bytes": 6469,
+      "sha256": "e9befbf0db4d592772257b6edd3ac919a264c2a765d931405a5b39c7937b29e3"
+    },
+    "ru/card-grhe.html": {
+      "bytes": 5314,
+      "sha256": "42c695be3eb90c80fcb80bb065ddd07dfdff51d454e2d72aca730c52ea99d422"
+    },
+    "ru/card-grog.html": {
+      "bytes": 5746,
+      "sha256": "915ee6f1ee08cdf205fe04f38339e6c38fe42a83b19bb2ecb8b8d9682ea57d86"
+    },
+    "ru/card-grsn.html": {
+      "bytes": 6012,
+      "sha256": "d4f6735527682ef1634ece52de1fb73904c5c1e4393cd5375789918ccf3c921b"
+    },
+    "ru/card-grtn.html": {
+      "bytes": 5289,
+      "sha256": "b3c49f259b8fd15efb0b5efddc08e2178d9702c5932440224b8781c2b267ac16"
+    },
+    "ru/card-grun.html": {
+      "bytes": 5811,
+      "sha256": "6b3dd0ff78abc1d0d6cb1d23506a591a10e9f2d8ceee09331ac85f5a276e84a1"
+    },
+    "ru/card-gswr.html": {
+      "bytes": 4699,
+      "sha256": "5dff011ee91f1c56adf01a902eb3e0306f4c66f69ef94aa30c02a63138f917ab"
+    },
+    "ru/card-hast.html": {
+      "bytes": 5880,
+      "sha256": "e622131f7d99d2a3d2cd9538f0225ceef28c13a2af7a503368f2492c1d02fcf0"
+    },
+    "ru/card-heal.html": {
+      "bytes": 5404,
+      "sha256": "6776e8a2e624717ff3c28898b0228eae02a8844f0b67944b32f81645701966c9"
+    },
+    "ru/card-hoam.html": {
+      "bytes": 5790,
+      "sha256": "ebd0d66d73dcb049c20c573f559d442279068290c16ea01e5ba7b1998fe4d5b2"
+    },
+    "ru/card-hopr.html": {
+      "bytes": 5928,
+      "sha256": "9464427a46acfa2b716636941ff2006f3662bb659b8ac21e3ae2acd22e6e0b7a"
+    },
+    "ru/card-hrcn.html": {
+      "bytes": 5332,
+      "sha256": "d514ad309f678aa852285d07c093efdea460ceeb4c96341fabbed7bb692ac586"
+    },
+    "ru/card-hung.html": {
+      "bytes": 5154,
+      "sha256": "632c7171dc4d55335849669f27d1679bb67e2500535c7a02423d5941f5faf147"
+    },
+    "ru/card-icst.html": {
+      "bytes": 5307,
+      "sha256": "ee8a67231319839895565f20ee1606ba832fc655b3a9068c193895a9cf137458"
+    },
+    "ru/card-immb.html": {
+      "bytes": 6357,
+      "sha256": "7aeab3a2a1c682de5cb1717f64822f1bef319329c629b8913ddf6989d74c8167"
+    },
+    "ru/card-imml.html": {
+      "bytes": 5947,
+      "sha256": "f0fd0916fe315a61d474d31cda30d6d3c621fd65cd888c7e71eb52ac726fb3a0"
+    },
+    "ru/card-incr.html": {
+      "bytes": 5247,
+      "sha256": "d25fd95168a5b0968dcecac36e6d27c85d25d73e691a7caa3f4c4630caa1d653"
+    },
+    "ru/card-irab.html": {
+      "bytes": 5734,
+      "sha256": "263ec433092aedc242e1b290956ef56d06e1611dc9778fabec3a3ce0a7f3c48e"
+    },
+    "ru/card-irmc.html": {
+      "bytes": 5965,
+      "sha256": "080324d3071b5509db5b1a82629ff350117a9fd97b639c70f80997fa71eb98ff"
+    },
+    "ru/card-irmz.html": {
+      "bytes": 5899,
+      "sha256": "66963c12a745ec4cc29bcf054a757837e7ee7914d088d16e9fd54be4493c48b4"
+    },
+    "ru/card-irrt.html": {
+      "bytes": 5985,
+      "sha256": "e669d5a49368ae188e3f256f502a78e5d665a632fed0725fce55e4409b6a129f"
+    },
+    "ru/card-jrrg.html": {
+      "bytes": 4543,
+      "sha256": "10828870fa1d77917c3bfbabecbf7d08f3f89ae991272980efd77b0101f26166"
+    },
+    "ru/card-just.html": {
+      "bytes": 5569,
+      "sha256": "19570291e37715720524240f620e5da0340b411b58808d447258b59350a26800"
+    },
+    "ru/card-jyhd.html": {
+      "bytes": 5457,
+      "sha256": "68aadfaa1f3604f87b1502dabe2201603e28a305709bb585f8af656a10c3b691"
+    },
+    "ru/card-kbel.html": {
+      "bytes": 6201,
+      "sha256": "10f1a1755a935b2533432b8fb4a80b4180aaf9afb634b0c8dc7e61d4e9d7c3f7"
+    },
+    "ru/card-kbgd.html": {
+      "bytes": 5797,
+      "sha256": "c80e5687bf398cb0ddaa2c7aecd69c799f57e1cabd39fcfa7b7cc5bb14310475"
+    },
+    "ru/card-kbsh.html": {
+      "bytes": 5983,
+      "sha256": "71e757a7fa25adecf9c3a8542188b610173a56bf1e48373a4efda0c829b3db78"
+    },
+    "ru/card-kbwr.html": {
+      "bytes": 6042,
+      "sha256": "b0820924baafe7b8946b4fbb500f09dbb5fb12f6755a9572f0dfd5a547458f14"
+    },
+    "ru/card-lasn.html": {
+      "bytes": 5941,
+      "sha256": "72dc911ff77fe7cb724df33a26ca2e11231423b25e5fe51297b04611f91bd418"
+    },
+    "ru/card-lcwr.html": {
+      "bytes": 4641,
+      "sha256": "ff09e5fba6ac8b21b5b195b21bc3f37cc1fbda99d3d5aff90f497c69e6f863ce"
+    },
+    "ru/card-lewr.html": {
+      "bytes": 4657,
+      "sha256": "cedabc8a01a2805f6376bed374c496f5405c2a621dc8191609a9e9939a1ce088"
+    },
+    "ru/card-lfgr.html": {
+      "bytes": 4840,
+      "sha256": "561caaafa017d91b5611ceec2c495fe6b4fb7ffffd057916d72a2542be2bdda9"
+    },
+    "ru/card-lgst.html": {
+      "bytes": 5502,
+      "sha256": "7173041f5225c9a150fc64ee41ee90cb7c638415c4af4051fc7353cc67ee270e"
+    },
+    "ru/card-lmmn.html": {
+      "bytes": 5817,
+      "sha256": "7ce8856a7a5541977eb748f2919e61fdf196f643961ef9ff93b9291f0fe37939"
+    },
+    "ru/card-lmwa.html": {
+      "bytes": 5332,
+      "sha256": "db9c573fddbf76a34ce187e8f0a20ff5cc9bb852a09a6075ed37b919b48c7de1"
+    },
+    "ru/card-lmwd.html": {
+      "bytes": 5654,
+      "sha256": "e6803b6e06680e93d95a0959f49c15a401d138cb36157d67350051b97ce493e1"
+    },
+    "ru/card-lmwk.html": {
+      "bytes": 5849,
+      "sha256": "b5e18187c9e69751e5fd64e600ce458da3e1ca75461ad0cce2fe8f33ec6b9098"
+    },
+    "ru/card-lnrd.html": {
+      "bytes": 6078,
+      "sha256": "43a598cb13deec26b97ebfea16614f9e8b32ad9c7374a3c280c33bea43d9fc37"
+    },
+    "ru/card-lqrl.html": {
+      "bytes": 5333,
+      "sha256": "e2c0a8cada0fdc59cbfdb914ea7147638bc8ebc3953a89eeee38d92b9f9de056"
+    },
+    "ru/card-lsds.html": {
+      "bytes": 4721,
+      "sha256": "3179d1e3127c16623ab7b40c71e7af6dccb6efc98400697a348c7ede81648058"
+    },
+    "ru/card-lshe.html": {
+      "bytes": 5399,
+      "sha256": "22c2d7efea4d0b33d2d08d5a10aaa88dbe716d4fb2bc9d2f9b2732de23a1aca1"
+    },
+    "ru/card-lspc.html": {
+      "bytes": 5204,
+      "sha256": "a0e311e4041b918caa8b389fbaecb264ed0593a203b8692a750b050de637b333"
+    },
+    "ru/card-lsst.html": {
+      "bytes": 4660,
+      "sha256": "40fd6087a370c890a9c49567681553206e5f0c2e84182b80f41e3bbd22154627"
+    },
+    "ru/card-lsus.html": {
+      "bytes": 4543,
+      "sha256": "0c48bf2db432e2cf6e4c4bcb0bedc53ae2d12f5a78078382537d56616a5dee86"
+    },
+    "ru/card-lswr.html": {
+      "bytes": 4680,
+      "sha256": "8ad209e6ac11ba40f5e116ac558d2e86e76615524993b6d7af0736240810fbd8"
+    },
+    "ru/card-maho.html": {
+      "bytes": 5585,
+      "sha256": "64b914d57d89e5cf2e763da38091f40d7a74d95ba178233c1818b4c5f997664f"
+    },
+    "ru/card-mals.html": {
+      "bytes": 5078,
+      "sha256": "6864735b4e97077d918e38129115e92f3b41e2a96c4de87b1c4073f382c680ab"
+    },
+    "ru/card-mcwo.html": {
+      "bytes": 5025,
+      "sha256": "f057b75710ff145d67a134ba0ef2f45ba24047e0bc3f289afe7de1e16d3e5d79"
+    },
+    "ru/card-mcwu.html": {
+      "bytes": 5585,
+      "sha256": "1ebec9a43cbd8939979cccbe445f4775d68656f069f233ee55f052e8d3696741"
+    },
+    "ru/card-mcwy.html": {
+      "bytes": 5686,
+      "sha256": "53c39233a9736e311b2cfbf2893b4a71cd6a9cd0eb22df3cf94ce43a74b83123"
+    },
+    "ru/card-mdbl.html": {
+      "bytes": 5427,
+      "sha256": "d74a69f55fb7584ec846f1483532f21e5f265692e68f64dbc89a63d101ecb36e"
+    },
+    "ru/card-mdns.html": {
+      "bytes": 6125,
+      "sha256": "9fab61901096b626ced67b597b0ec788f1f0ad62b3b9052c760a870a795d7e3b"
+    },
+    "ru/card-mdwp.html": {
+      "bytes": 5340,
+      "sha256": "2a4fe7e90d9349e05eefbebb507041225f2222eb385e5494960ace169f1038fa"
+    },
+    "ru/card-mght.html": {
+      "bytes": 5519,
+      "sha256": "49847ca7b4878e9f7b1e6c7542e5f5b5ed1c9ae0ef3d998d08e1835ea96cbc8a"
+    },
+    "ru/card-mlfi.html": {
+      "bytes": 6596,
+      "sha256": "f96ba7abdf4742d89f3184b6bca6209bcaa6eecb04c8fa7eaf9debfbdf7f2183"
+    },
+    "ru/card-mnbn.html": {
+      "bytes": 5895,
+      "sha256": "04227b778636d573339192a5e28c2c31bbcea2d74bd16526847180b102edd9d4"
+    },
+    "ru/card-mnbr.html": {
+      "bytes": 5774,
+      "sha256": "0eeaecfd5f692501917211ba16ec8ccffb4449616fb65afcd0c8bde43709922a"
+    },
+    "ru/card-mndp.html": {
+      "bytes": 4366,
+      "sha256": "156ec49b211125915c7fabb3367777a1af7f67a4a81e3b054f6cf41a587073be"
+    },
+    "ru/card-mndw.html": {
+      "bytes": 5270,
+      "sha256": "06d5f2aab72148e5b81b2d8b68ca1420b0bf9f22f48aae0013593beda4d32eca"
+    },
+    "ru/card-mnhp.html": {
+      "bytes": 5904,
+      "sha256": "4f8a6d41d36b836dc522eb53c38656e09adcc362dd034c10cb2967a661d2ea6e"
+    },
+    "ru/card-mnst.html": {
+      "bytes": 5873,
+      "sha256": "fef6526badaf2deea15d18469d089dd9f0b6530282f701e8417e067addfa2b77"
+    },
+    "ru/card-mnth.html": {
+      "bytes": 6010,
+      "sha256": "01ab7d9983069b4c3516bf5ef60ae8ae661a146b58357e12ec22a151f2505e19"
+    },
+    "ru/card-mntp.html": {
+      "bytes": 5003,
+      "sha256": "28d4cbc366f487f6b67aa832fa04b5aaa9c963698c8be1c95dd680feaddf344e"
+    },
+    "ru/card-mnts.html": {
+      "bytes": 6158,
+      "sha256": "52a493bf55aadc594550e2f6ef0e0a51ef0b69c8be20d28183e6ef33f14a079e"
+    },
+    "ru/card-mntx.html": {
+      "bytes": 5763,
+      "sha256": "2da02a6e11f5932dfe976ae1fee1216eb1d79dfccea1bab58fe28a2684a4b430"
+    },
+    "ru/card-mnvr.html": {
+      "bytes": 6457,
+      "sha256": "e0ec66a3815d2b401941f5a99785bf1c4f942884c1a25dc43618330c182854a4"
+    },
+    "ru/card-mobe.html": {
+      "bytes": 6892,
+      "sha256": "61e3bbe88cde866b117252a9498735dd997be0ba07903e281f7ce9d3f5b483c6"
+    },
+    "ru/card-moti.html": {
+      "bytes": 6851,
+      "sha256": "7864d8b52c594fb8db2eb541a0e3d324195bf34c1a622f20c068427f897d358d"
+    },
+    "ru/card-mtpt.html": {
+      "bytes": 6811,
+      "sha256": "bfc7c847d83227532a1ba617767a4333443b3d6235368b5f505194e5477d9141"
+    },
+    "ru/card-mtsc.html": {
+      "bytes": 6572,
+      "sha256": "5e6d6c2c24e9c170a36e199809814467d21d31848621971679bd4e8f943a2227"
+    },
+    "ru/card-mxhp.html": {
+      "bytes": 6301,
+      "sha256": "d8e4ce85ee6afc9d690c836c12f9a7a6edc0938695b3e4668a9a2f9dd25b5721"
+    },
+    "ru/card-myho.html": {
+      "bytes": 5654,
+      "sha256": "052e2f16f705a818c024006e170629e9fe4e6a95d2c012c169f67217d3e7414f"
+    },
+    "ru/card-nois.html": {
+      "bytes": 4981,
+      "sha256": "d649038ca59909042aec5b8f1f39bad6446dc8aebaff54f48c2364b813f9fa70"
+    },
+    "ru/card-nwlf.html": {
+      "bytes": 5697,
+      "sha256": "901cb04dd652df6b06a4b1994e8e10adfc997b252e218fe68bda76928af20993"
+    },
+    "ru/card-obls.html": {
+      "bytes": 4467,
+      "sha256": "c71e43f781a8a57214e20c18a84dad00dce3dd5e1f8c8704127e15f14403c620"
+    },
+    "ru/card-oclv.html": {
+      "bytes": 4474,
+      "sha256": "a6951b6a914646e98930360d7719e2e3dd6795b284a62f4466e498032bbf7c4f"
+    },
+    "ru/card-ocrp.html": {
+      "bytes": 4810,
+      "sha256": "b259668bec73764b0a785dba31535bcee44b6ada7beb5c971a8be64c4a6c9421"
+    },
+    "ru/card-oexc.html": {
+      "bytes": 4788,
+      "sha256": "b19a2af87b1c0a0c4cc75035d35a4b160a962b84c2e42b948da1153aebffa9dd"
+    },
+    "ru/card-oflx.html": {
+      "bytes": 4589,
+      "sha256": "b872eafce878995b202a5dd8584fe8ddecec84c86a94fb288f719c5ee266af32"
+    },
+    "ru/card-ogkn.html": {
+      "bytes": 6042,
+      "sha256": "73465f150966c265956c56f619a2a66202ef67a763476d442bc81d1935516f43"
+    },
+    "ru/card-omsw.html": {
+      "bytes": 4744,
+      "sha256": "d20dec2513eb80d0208a2cb88cea9059fad844eb43626e2a761bd1a7c9a7d05a"
+    },
+    "ru/card-omwp.html": {
+      "bytes": 4577,
+      "sha256": "50d5a4f1cfff899aa6c1a75dfcaff1e4c124790d8db0382331c9ad9dbb8963a3"
+    },
+    "ru/card-orel.html": {
+      "bytes": 6138,
+      "sha256": "f3e8682ed595b7943713f683acfe9180d9aa319986e38d711fbdfefbddb5f6a1"
+    },
+    "ru/card-orft.html": {
+      "bytes": 4546,
+      "sha256": "99264732a78db272a817b70761696903f7149b41038e48660ed69e810c0e1b4e"
+    },
+    "ru/card-orgd.html": {
+      "bytes": 5879,
+      "sha256": "6e37c6f8301963377118aa4b0f1d9dd006e6d6d7458e3bda203daefd6cc341ef"
+    },
+    "ru/card-orpl.html": {
+      "bytes": 4585,
+      "sha256": "9fe2548a4d6991d76c3d775865a7df155abc8175b1981c129f7209f3e97dcadd"
+    },
+    "ru/card-orsh.html": {
+      "bytes": 5848,
+      "sha256": "d0aaea9d9a1e47636762d7e95ebee87c7aaadba5e11f3b0867674262a63b5a87"
+    },
+    "ru/card-orwr.html": {
+      "bytes": 6535,
+      "sha256": "a441a94f6a81a035671865f0e5274ed09a912d2ccf2b247f81f4871aa267ddfc"
+    },
+    "ru/card-osj1.html": {
+      "bytes": 4715,
+      "sha256": "0ca251e7e8e7484c3b9cb28e2a4741a30936c75636664decfb2c1915d63c0ad2"
+    },
+    "ru/card-osj2.html": {
+      "bytes": 4721,
+      "sha256": "f08662ccaf48de55b9d80a5d72a244ce0c74f8d6d65466e1e0bc4ff2df7cbbea"
+    },
+    "ru/card-osj3.html": {
+      "bytes": 4733,
+      "sha256": "11e130e7bae1b7717628a7ac53bf12ea5712c7b6b36c97d4e003881b9bdbe578"
+    },
+    "ru/card-ost1.html": {
+      "bytes": 4987,
+      "sha256": "2935cd35231cdc4fa19a4a4da18b9fc6cadf707e34e84cf7e7af566836d5fd76"
+    },
+    "ru/card-ost2.html": {
+      "bytes": 5179,
+      "sha256": "b1d5cce4799bb66fb0bdf01ffd1ddeaf1f1a828abf32704ce75184271852d960"
+    },
+    "ru/card-ost3.html": {
+      "bytes": 5211,
+      "sha256": "2c31de5ff41548be7d5cdb949efefe7bfa81c41bef8598219c4ec904cdcf4eb4"
+    },
+    "ru/card-oud1.html": {
+      "bytes": 5926,
+      "sha256": "8d9d21f336902cbcbd63d3fc0a7398873bf2beeeb73900a1388444ff39270ef7"
+    },
+    "ru/card-oud2.html": {
+      "bytes": 5840,
+      "sha256": "372cb8ddb21a41ecb154dfa44b476793bc62db5277e2ea3d9fae304c4a4ffcae"
+    },
+    "ru/card-oud3.html": {
+      "bytes": 5479,
+      "sha256": "13cc6f4ec43b662146ffbcd6aec9f6fc5d1fe7610560be609216fcc6e9d015ba"
+    },
+    "ru/card-oue1.html": {
+      "bytes": 5344,
+      "sha256": "f1350b8bf3bcf2de98b654b8a34a262a16f39da95d8939fcc096ddb80837b4a6"
+    },
+    "ru/card-oue2.html": {
+      "bytes": 5294,
+      "sha256": "ea2407ff2d6817ad83762884296e057ee60984b95f92ca5933cf32989774383a"
+    },
+    "ru/card-oue3.html": {
+      "bytes": 5402,
+      "sha256": "752bbdc1e3edb03568a66bd4ddd7b3df47c18902b3716486ec8af05f7386d206"
+    },
+    "ru/card-ous1.html": {
+      "bytes": 5071,
+      "sha256": "0312acebb54d4e8db04023ea516788de6f893b75988935d486ab48b131178e37"
+    },
+    "ru/card-ous2.html": {
+      "bytes": 5376,
+      "sha256": "6bb5dfddae84fb32830231f42603685e2d0b8eff648728d84bc22727cb591e55"
+    },
+    "ru/card-ous3.html": {
+      "bytes": 5242,
+      "sha256": "92e1589064384e49e78615ba2c70c5681739e064d5740fa880c5dd087510fa13"
+    },
+    "ru/card-ovrl.html": {
+      "bytes": 6114,
+      "sha256": "d1eddb90ed1ad8e74371ba45237ea90a8e0ee61c8abf8eda1d59830ac1ee206c"
+    },
+    "ru/card-paln.html": {
+      "bytes": 5952,
+      "sha256": "89f3909cbfa35aa86eceec4055b83cb7a70382573b30c54dc2f685c1a6fb1f06"
+    },
+    "ru/card-pcdu.html": {
+      "bytes": 5948,
+      "sha256": "67a9c771491451a5339e5b59e54b0c2f4822a08fe0ab9e29ccbbaaed89eb9f12"
+    },
+    "ru/card-phwl.html": {
+      "bytes": 6281,
+      "sha256": "ae61cef395e68f34cb04d7e9ae892deb50324c9df5df20e7aa441d149715f21c"
+    },
+    "ru/card-plmr.html": {
+      "bytes": 5678,
+      "sha256": "6edc0a38bea716c6f88ec9b2abca082dc7d2fc97fe94d9654809fb44e2368b03"
+    },
+    "ru/card-plsl.html": {
+      "bytes": 4729,
+      "sha256": "036144668d58183c784e3fdf7879547b944999f73b6be1d2700ab866c40768fe"
+    },
+    "ru/card-plwp.html": {
+      "bytes": 4912,
+      "sha256": "10f3210d19386874f756d088aa21f654e13faca7612680604763c84886fef287"
+    },
+    "ru/card-prat.html": {
+      "bytes": 5809,
+      "sha256": "4de9232fe0329625b50214da5663c6d9edc581ae1ecf12a21f0ce5eae2e9b6fd"
+    },
+    "ru/card-prbn.html": {
+      "bytes": 5042,
+      "sha256": "0a788d2a28bbc57d76cca8fcaf19bc2422ea526d1998a94f5e549a2131ffb886"
+    },
+    "ru/card-prfy.html": {
+      "bytes": 5193,
+      "sha256": "f5437bfdfc766c4545b8ab34237e9b572e3f7ce6602cb4a940422d2e9ce39233"
+    },
+    "ru/card-prgd.html": {
+      "bytes": 4848,
+      "sha256": "bd0f0c66b9c8de5be7745f8c18519926148b4a62116876484edc5c6c447742ae"
+    },
+    "ru/card-prwr.html": {
+      "bytes": 4808,
+      "sha256": "0fe5ce619cba09011966e3f9492f74b0f237c049d167d45da06f1c25f2b79fdd"
+    },
+    "ru/card-prwt.html": {
+      "bytes": 4484,
+      "sha256": "b9500155a6b94ce6ee2a1db077b43e6b2108bc06b4c4a830536cdc73da739550"
+    },
+    "ru/card-psbr.html": {
+      "bytes": 6175,
+      "sha256": "3491a5054a7618dbf51e21afc4cd1de861c88489131e95136f5aa746c54f41c4"
+    },
+    "ru/card-ptrs.html": {
+      "bytes": 6461,
+      "sha256": "e4645b0cd6c054b8e8b115d370a5d765e58925b197d58aea6fbd4d0dade429aa"
+    },
+    "ru/card-pwtp.html": {
+      "bytes": 5245,
+      "sha256": "94c5eb906de143e9cc9fabc64ee075a307c99aa1525f92930e36eded62cac643"
+    },
+    "ru/card-qkfx.html": {
+      "bytes": 7614,
+      "sha256": "0c7c0b89e737798f4bf1bd38f4fc498081012ec1e53e9c33d67b7a94ec0f07b8"
+    },
+    "ru/card-rbrt.html": {
+      "bytes": 6089,
+      "sha256": "555b10ef26d4ace57a88d89c5d66e02494d8b469996d47ecfceff0da95a9176d"
+    },
+    "ru/card-rdcl.html": {
+      "bytes": 5645,
+      "sha256": "6b1db22599e9e5ba4a286fd77da51be5ffc3e77aebef33fb2572946c29d258a4"
+    },
+    "ru/card-rdcm.html": {
+      "bytes": 5912,
+      "sha256": "170ce734f575db962f6238ac4a98e751ef2d6c1598728d2eab884338b199818b"
+    },
+    "ru/card-rddf.html": {
+      "bytes": 6037,
+      "sha256": "fc201ab47478ba7a571f7b936c96724197ad8c2b4564396a8cb5a1906078147b"
+    },
+    "ru/card-rddg.html": {
+      "bytes": 6689,
+      "sha256": "be8865f4745bf67c49a46e920c64e8b39f6edf2af752be2d61dee5f8564ef382"
+    },
+    "ru/card-rdhl.html": {
+      "bytes": 5418,
+      "sha256": "8bdb92640a416a4ba94e22b809e8f6130acff861288de15f9c6741b4439f26d9"
+    },
+    "ru/card-rdis.html": {
+      "bytes": 6002,
+      "sha256": "a5381afabe5f4a0df59f4cb4acedac68c7063685e7cf9728c4c19d2401eff008"
+    },
+    "ru/card-rdkn.html": {
+      "bytes": 6170,
+      "sha256": "ad63dc4b9a5f222b8cc14f428e9915a698b7f723177f2eded0fe3c5f3b9ff17a"
+    },
+    "ru/card-rdlg.html": {
+      "bytes": 5460,
+      "sha256": "fb29dc20fc8bf7e630a55383c627d13332b79173d0a498ffc907b0e36d5badd4"
+    },
+    "ru/card-rdrs.html": {
+      "bytes": 5503,
+      "sha256": "2880d374acbd8c0e67dcbcb55cde5cb37c7eddc48df3f7c564e841a84324b723"
+    },
+    "ru/card-recl.html": {
+      "bytes": 5165,
+      "sha256": "051bb6a614848b9015b35c9872fe5a83e7743c22b5092d871289a0f2e0076d79"
+    },
+    "ru/card-redr.html": {
+      "bytes": 6412,
+      "sha256": "b88d7e477d0a83042983e008e6a0bd92ecc5a52067e9de5d68cc67ef87693b22"
+    },
+    "ru/card-repr.html": {
+      "bytes": 5439,
+      "sha256": "b8284bc7faeffca4ac5721e83190d9bbc40b7fd52a48cb3dc4672d4b4385766d"
+    },
+    "ru/card-rfpt.html": {
+      "bytes": 6709,
+      "sha256": "bed961357b319b4d74136ccb8271b524b43db252431d70b40a5a1bfcf294fd6b"
+    },
+    "ru/card-rift.html": {
+      "bytes": 5357,
+      "sha256": "088f9cf4c5e4cb19d5f67219fb1f9d8ec79edebe082b69e50f313203e57aab73"
+    },
+    "ru/card-riot.html": {
+      "bytes": 6524,
+      "sha256": "ba76dbddd7d44a6d893059e0780825fe957dce1676859f016f92003f9fde3003"
+    },
+    "ru/card-rkwl.html": {
+      "bytes": 5363,
+      "sha256": "52a71b914eb1bf36e000c2b527d169dfc7db93e3d0afa72b60b93ce3a264ad7b"
+    },
+    "ru/card-rnst.html": {
+      "bytes": 5921,
+      "sha256": "6c830190a0ef2171ef0c3c7dad2543595bfe0b14a77de349eb8f161c6822070f"
+    },
+    "ru/card-rpst.html": {
+      "bytes": 6276,
+      "sha256": "bb86c3c02a97811d7cce66f16baa899bea2f97a31f8cd9a87c0337e3a80f099d"
+    },
+    "ru/card-rvhg.html": {
+      "bytes": 5540,
+      "sha256": "53c87f67b3f93d0ad87f33bc51158d7576cc01d423c1c229ad6759d8f0a2ee32"
+    },
+    "ru/card-rvhl.html": {
+      "bytes": 6029,
+      "sha256": "751357f67128818eb64500f3dc6fd2ea6c7c1b0ec051cf2b3bac66c48e48a2d3"
+    },
+    "ru/card-rzmn.html": {
+      "bytes": 6366,
+      "sha256": "69209e554d9cc1f0353ba370001be38866d5245466bad9fae01162c89193aec7"
+    },
+    "ru/card-sacr.html": {
+      "bytes": 6111,
+      "sha256": "14eb7d3d46d76478549b86a456c6588e7f3fd85f836f52eb4bb3697549402dc1"
+    },
+    "ru/card-scbr.html": {
+      "bytes": 6100,
+      "sha256": "39d7b1f655c9eda1e3f2be38bb87dd954279a73bc1988ddb38a48eaf09877a7c"
+    },
+    "ru/card-scsk.html": {
+      "bytes": 5533,
+      "sha256": "b08da8fc09b66a2fbddabd3c3c7a84616a56a1c7f5be82976de2503e1781eedc"
+    },
+    "ru/card-sehl.html": {
+      "bytes": 6035,
+      "sha256": "ec056f88a5c2622fb5d7a5a7f75ba94361bac99882da4439eb90c027cc496b44"
+    },
+    "ru/card-sfgs.html": {
+      "bytes": 5895,
+      "sha256": "5642000276aa547fb4426179cf1bb7b737b253ecd2863050cd0b6e8dc148af2d"
+    },
+    "ru/card-sght.html": {
+      "bytes": 5513,
+      "sha256": "4b0173ff58eebde858ac6a959c5f6d5bf5d9de0b7ee4d308020d2b58c0a9e5bf"
+    },
+    "ru/card-shcl.html": {
+      "bytes": 4628,
+      "sha256": "092d6eca0c4e57a0a0227105fe75daf6aa166c65c4a3cf2c761d4ca4fc29712b"
+    },
+    "ru/card-shfr.html": {
+      "bytes": 6159,
+      "sha256": "ed7c6f28e5f5905a11d682fc17961019ee121472e97dda5a9f745476fa6a5ad4"
+    },
+    "ru/card-shsk.html": {
+      "bytes": 5765,
+      "sha256": "8530eebe61dd782616b67226f05be7a745d748ea032c29f7479c9fb366e8720c"
+    },
+    "ru/card-shsp.html": {
+      "bytes": 6641,
+      "sha256": "77ac338c1a4ad6304c093e74091bff34a29aa189b1fd18e5f6f304f943e862bc"
+    },
+    "ru/card-shwl.html": {
+      "bytes": 5942,
+      "sha256": "5472a03b545354a98f4a3eb8aea1418e48364448d92bd6eb848b85e6a5c91f33"
+    },
+    "ru/card-slrp.html": {
+      "bytes": 5932,
+      "sha256": "9aedeb974363df49b482f3892941d54777a0c17bbcad3c41f6fedaf9dedaedc6"
+    },
+    "ru/card-slwl.html": {
+      "bytes": 6274,
+      "sha256": "48e1a2c1569a0ca47764c11780f80c262764471999eb9322bdd2f128a4f9d9db"
+    },
+    "ru/card-smfx.html": {
+      "bytes": 4928,
+      "sha256": "759046f0c8484f6438f20253a71df7564f2a1fdb1519303152bda6769607b13a"
+    },
+    "ru/card-smok.html": {
+      "bytes": 5994,
+      "sha256": "7cc4e252aa81050f84f44d35641b2ca48e7cef8b7fa4ab05c9d9c054b38966b5"
+    },
+    "ru/card-smtg.html": {
+      "bytes": 4900,
+      "sha256": "1aad288223b9159bbe5ad2bdc7650483ba85ee16e2ed3a291a931518d62f91b8"
+    },
+    "ru/card-smvl.html": {
+      "bytes": 5525,
+      "sha256": "555368a8dcaaf37b23b42aac7f9751adede47b926c8201a51fef5a023d82ab3f"
+    },
+    "ru/card-smwb.html": {
+      "bytes": 4886,
+      "sha256": "96459b52d710f3ec6d95d84fd4b331c285847a2c734b70f69b11dd2229e3b444"
+    },
+    "ru/card-sncr.html": {
+      "bytes": 5091,
+      "sha256": "7d237ec81530731fd6efdbfd24cf31a9de63f6900e86a2f9abc300c7bd63b591"
+    },
+    "ru/card-snhg.html": {
+      "bytes": 5257,
+      "sha256": "421913edfaf209e0c7198b403bab55afb2d4125a9ebd612f42fb489a7566ba22"
+    },
+    "ru/card-snov.html": {
+      "bytes": 5300,
+      "sha256": "972a14e717cafd8b8a781b8f3d9a60d6ef58aa6422298f69532d318922c6a184"
+    },
+    "ru/card-snrg.html": {
+      "bytes": 5062,
+      "sha256": "66015b4ef34d51e1977dbcbb6f4db81c0805f9907637724f83e34b1f8346b825"
+    },
+    "ru/card-spba.html": {
+      "bytes": 5715,
+      "sha256": "2c76d262f0958aab3a149718c7227fa7ccf8fde6b334424146e78c74a6298bde"
+    },
+    "ru/card-spbr.html": {
+      "bytes": 5423,
+      "sha256": "92d67a37ae2c1181565d62f90dec6cb25741201f1c53a9950619cb2678217e68"
+    },
+    "ru/card-spfg.html": {
+      "bytes": 5065,
+      "sha256": "6d53a26d6266592f83515d8a2ab7f385fad57ad9c8753a3714280b25fa637eb5"
+    },
+    "ru/card-splk.html": {
+      "bytes": 6004,
+      "sha256": "7c15a26cd1c53a47d31b9d4b9189e4b14d1901ed01091d87f27b6030874441e0"
+    },
+    "ru/card-sprg.html": {
+      "bytes": 5642,
+      "sha256": "175d9037a3c0b52167ba3800588faa8177a20193883fe1d701baaff821e34909"
+    },
+    "ru/card-sptr.html": {
+      "bytes": 6137,
+      "sha256": "db45ad20a26624c699a43f8361a9119521acd681eea8b85b8cb6bf87077ed082"
+    },
+    "ru/card-spwb.html": {
+      "bytes": 5954,
+      "sha256": "82a4a5fccd3fc75fa6ca982632bfa897902fd08df7db92113fcad85a06bc73bb"
+    },
+    "ru/card-spwr.html": {
+      "bytes": 6132,
+      "sha256": "781ef1f6802626dba9cc3d3811658cf57936d9e8434e8aea4cb3de4d71fb10c7"
+    },
+    "ru/card-stab.html": {
+      "bytes": 5956,
+      "sha256": "89686869ecf08185a0077f42e608542646f8b4e4405de05631a7382503a29c99"
+    },
+    "ru/card-stat.html": {
+      "bytes": 4644,
+      "sha256": "b89f8f6eaff89bcb3544270045e7607762f2afbc2dd3587456532df6ee308c4c"
+    },
+    "ru/card-stmc.html": {
+      "bytes": 6074,
+      "sha256": "e415577661a2895e6050383e165c145f62a5d63ef2ef52aaba70a18668af422d"
+    },
+    "ru/card-stmz.html": {
+      "bytes": 6013,
+      "sha256": "ff80e20b48af14f996e763be7253b8ceebbac02b3536f8bdf09001cbd426547e"
+    },
+    "ru/card-strg.html": {
+      "bytes": 5779,
+      "sha256": "3c3875b6d76f7a2ee77956a8483577f632a854de65fc99bf7a504daddd7bfa60"
+    },
+    "ru/card-strt.html": {
+      "bytes": 4557,
+      "sha256": "0f7881392fc7aaa7dc28dacb0fef0374b8ce56d5c22a66d1cb68616da605c8bc"
+    },
+    "ru/card-stsi.html": {
+      "bytes": 7050,
+      "sha256": "e234b8b122ac5f9350ac2aa67746a8ea529553fbefdcbe5ff8d3878b64598c90"
+    },
+    "ru/card-stsk.html": {
+      "bytes": 4692,
+      "sha256": "05ca2dcc9ce553e768c6dcff35311b8232baba4c0312a45f25a052975c5e6b62"
+    },
+    "ru/card-sttx.html": {
+      "bytes": 6071,
+      "sha256": "e70b61ed69aceb53aebd0526948fd0585398b7f66acc58be757cd894dab20ea0"
+    },
+    "ru/card-stwo.html": {
+      "bytes": 5814,
+      "sha256": "a32297310409a392d66df6b7d6cc7c1f38d3882e70ff5a4f8f9fd94e58b3cc13"
+    },
+    "ru/card-swhl.html": {
+      "bytes": 6041,
+      "sha256": "c4738c510d6a0428c99449f92c55e0fff6d4cddca32e680262584b8a06641b31"
+    },
+    "ru/card-swmn.html": {
+      "bytes": 6291,
+      "sha256": "7824ee8567dae8fc7fd67654b5b6bc447a2d64fd0c34ce61a45f069d3ee8d0fe"
+    },
+    "ru/card-swsn.html": {
+      "bytes": 6434,
+      "sha256": "e34c4b5e0a8442b57cf7d2e8cf65f051705210e32b770d1f35387cdea374e68f"
+    },
+    "ru/card-symb.html": {
+      "bytes": 5094,
+      "sha256": "97f31f238d7a6200e3a56ff73abe51d3248e605cce25dca8ea1de5fe888c16c9"
+    },
+    "ru/card-tant.html": {
+      "bytes": 5188,
+      "sha256": "a0f6d87dab6597ebfed70d19607ada4daaccca22123d3c9e9444f9d3ad5463f0"
+    },
+    "ru/card-tgsk.html": {
+      "bytes": 4638,
+      "sha256": "818285e6d0d8f49b19d8dbb33e5cc18d4177e8cdf3e59110bf2fa8d3cfd57654"
+    },
+    "ru/card-thif.html": {
+      "bytes": 6493,
+      "sha256": "6360b33adf08771001968e1a8721ab2e916a4adf2933d318bfd30f9826ddfbd2"
+    },
+    "ru/card-tiqn.html": {
+      "bytes": 6194,
+      "sha256": "6422f18184366c094e701cd3dcdf303aa7456ef9f484f043612ef44f36566df1"
+    },
+    "ru/card-tiwk.html": {
+      "bytes": 6100,
+      "sha256": "e0c13e47e2ad5bad2cc2c2ce85ea5de0f78e2833c6bdcd801c3bac6322a75159"
+    },
+    "ru/card-tiwr.html": {
+      "bytes": 4541,
+      "sha256": "456ed141ae2445a09efcb1c5c6a1fb306aae1cb43cba48b64bb8babcf934e025"
+    },
+    "ru/card-tnsa.html": {
+      "bytes": 5232,
+      "sha256": "bfe14b3fe8f9108f926737c57b78c15ceb96ccb8d406695d42ebb1bfea83f3ed"
+    },
+    "ru/card-tplf.html": {
+      "bytes": 5480,
+      "sha256": "f50cb668746c677c463713e4b2d253808f277268df19ee9f9cb8684ea70f12a6"
+    },
+    "ru/card-trad.html": {
+      "bytes": 5209,
+      "sha256": "8385e8c51202bc0125f4b9519e8bee09c5dd9b32230172646783ebe7c5b8c1ab"
+    },
+    "ru/card-trem.html": {
+      "bytes": 5257,
+      "sha256": "3100525e7e67e6cc4aff8bacc4f0d2c97d69d273fe54087157a5c43401efaafd"
+    },
+    "ru/card-trlb.html": {
+      "bytes": 6696,
+      "sha256": "544e6adc1e511de80e2a85f323d20d2ba1d32906dbe12abe950d3402df815438"
+    },
+    "ru/card-trsn.html": {
+      "bytes": 6442,
+      "sha256": "6644dc4db44154d1a0dfa2aa9abdd14ddb752515c0ea75fe6a2d40bbecfd0680"
+    },
+    "ru/card-twen.html": {
+      "bytes": 5217,
+      "sha256": "bb2b02257bf586cbeb147dc5013e2e2bbf6a88e084f0563259fd18aa29b179c5"
+    },
+    "ru/card-twst.html": {
+      "bytes": 5550,
+      "sha256": "980766585ebdd8574dd02602181af3c35ac2b9a438e32df64847e2f1fa1c4464"
+    },
+    "ru/card-unsm.html": {
+      "bytes": 5277,
+      "sha256": "c227186fc41086d2112404ed94d1b384c5590bf2f3b030e856820124e30af0eb"
+    },
+    "ru/card-upgd.html": {
+      "bytes": 5584,
+      "sha256": "ac8bffa423ae108b39e6a0f0a7b24bdb19b67523a54599f77c38446e342cf013"
+    },
+    "ru/card-vbat.html": {
+      "bytes": 6444,
+      "sha256": "6e7e002ef931120ef8a19b284b60a00e263eae49b2766ccb22e82dee4d022c4d"
+    },
+    "ru/card-volc.html": {
+      "bytes": 5162,
+      "sha256": "b25a3d94a92692100c1c579cb513f6781e6423efbcb65fe444c3fd1c8bf65c57"
+    },
+    "ru/card-vtly.html": {
+      "bytes": 5815,
+      "sha256": "dc62b5a02df144827a1adbbf8fa8b2289422fff1a77e23de72a5a4cdbb38fbc9"
+    },
+    "ru/card-weak.html": {
+      "bytes": 6012,
+      "sha256": "59e2f8c764f6383cbe829d1d02ba476f44259a45a2254f829bd75a02cbda875e"
+    },
+    "ru/card-wetx.html": {
+      "bytes": 6009,
+      "sha256": "db4f359a23a9961a6e29293dbf69d30216be94e7f50bbb50daff8b5690c7c917"
+    },
+    "ru/card-whas.html": {
+      "bytes": 4998,
+      "sha256": "ada2bec90ec0ba62c83d58617808e2980a29d790ca4f57aaa1de670df16c02a8"
+    },
+    "ru/card-wkhr.html": {
+      "bytes": 5927,
+      "sha256": "35ce58f1c8cfb037e009ed1ce3d010f3a1a64b5911ca8bd9973db478dee78861"
+    },
+    "ru/card-wlar.html": {
+      "bytes": 5456,
+      "sha256": "99dee8fb1cf52f9e5f6d5eeb8ce4c09c284051e07068ef17ed01cefd81bf5498"
+    },
+    "ru/card-wlbl.html": {
+      "bytes": 5921,
+      "sha256": "fa44ee8a055aad494ccf8d8b01a903ff113c191e22a0849b682bbe47bffe7dee"
+    },
+    "ru/card-wlbr.html": {
+      "bytes": 5334,
+      "sha256": "29006d4bbe8f5ad16c3655a6312f16fd92dbc9f14b525717a967a0b7b607769c"
+    },
+    "ru/card-wlbz.html": {
+      "bytes": 5596,
+      "sha256": "d5d7aaf2430b2fb977f40fc8c557296b498f3b84830d2243929ab97bd4dfc02d"
+    },
+    "ru/card-wldg.html": {
+      "bytes": 5933,
+      "sha256": "abd807997452e51b2c9d34190c74199bdb4b8e39e3129e5f7b3d0794abdb48ce"
+    },
+    "ru/card-wldt.html": {
+      "bytes": 6513,
+      "sha256": "58c5885ca1cfbeb811248d231fc256785111bd36a16381bd6d1fb717c09c7c52"
+    },
+    "ru/card-wlfc.html": {
+      "bytes": 5599,
+      "sha256": "2a03e6f92f87ac8a20002bf868d2189a967c0bca461d40cc5aab6399cef54cb4"
+    },
+    "ru/card-wlif.html": {
+      "bytes": 6703,
+      "sha256": "27502ae3f1ad05d93cd101706e4b4bc4e526f9be8dca4c3ddac276efbbb89d00"
+    },
+    "ru/card-wlil.html": {
+      "bytes": 6298,
+      "sha256": "b05f088a8eef0c65adbe86258085466a99283d49550400e33712f97e9e24f96d"
+    },
+    "ru/card-wllv.html": {
+      "bytes": 6183,
+      "sha256": "ca13d1609f83f01c9904f1ad6a3dd54ddf38ab395d3c0a6148a2020aba19411a"
+    },
+    "ru/card-wlmg.html": {
+      "bytes": 5584,
+      "sha256": "155b6749ff6f292932b6e26156e2ea6d6ba71ed60a127db598215e67465af03e"
+    },
+    "ru/card-wlwd.html": {
+      "bytes": 6319,
+      "sha256": "e35dc155bcacd4bd5a22efbb8fe8ebfc1b0471abf8c6552b18c97f12b1396742"
+    },
+    "ru/card-wnbl.html": {
+      "bytes": 5919,
+      "sha256": "e762cfe33f91179e4b2ff1a7e6cb13675fc251a4b78f2998a3d48d5be40f4365"
+    },
+    "ru/card-wnfl.html": {
+      "bytes": 5022,
+      "sha256": "f410cbb8ebd838e4e908f880d2f0f8c357fd6039e87f6eb51c4687bf020c164c"
+    },
+    "ru/card-wnhr.html": {
+      "bytes": 6273,
+      "sha256": "cb94db5b5df4b345547c2787bba0f88fa3b0fc47ab30212a66fef88fdb332ce1"
+    },
+    "ru/card-wnmg.html": {
+      "bytes": 5588,
+      "sha256": "790ac5ac65575be5821fe0093b4e4ca995b0672200ba1ea6ea11ef98839a343f"
+    },
+    "ru/card-wnpz.html": {
+      "bytes": 6464,
+      "sha256": "82ad98f48dc3cd1cd6fd1998d127e3aad04d2c28e02d799d431d1637df76163e"
+    },
+    "ru/card-wrbn.html": {
+      "bytes": 5994,
+      "sha256": "c08970823c8770fabb07418fd95a1c261ee59b9d32a0ddea28d0b3bfe2d39ad7"
+    },
+    "ru/card-wrsp.html": {
+      "bytes": 5878,
+      "sha256": "3d94ce0bfe1ca73331748591ca298d1982fc3613bfd0894ac6f27eeda2b83e40"
+    },
+    "ru/card-wtel.html": {
+      "bytes": 5643,
+      "sha256": "cc5b974a84effd1cf9643b25c7db5821ade3030a466e07591d4c603ddd4bcf8e"
+    },
+    "ru/card-wtlk.html": {
+      "bytes": 7294,
+      "sha256": "8d0ed71aedc17438c57abcbbeb178e22c1bcc39d87b4852ed3246c1dfe8bbbf2"
+    },
+    "ru/card-wzsp.html": {
+      "bytes": 6931,
+      "sha256": "c3ba6c43a3daf5e0a6832393b6e5ef2ccf4be7d19fd8c0e6c0e2b72d503db43c"
+    },
+    "ru/card-zapp.html": {
+      "bytes": 4417,
+      "sha256": "3632918afb79edb648628396c49f98c0502a6300fd036aac00756bf5abd7cf90"
+    },
+    "ru/castle-spells.html": {
+      "bytes": 42527,
+      "sha256": "bf18e86e38748948d4f79b30a47b041417f023f6c041a41a1d2cd3ad58e27cea"
+    },
+    "ru/chaots.html": {
+      "bytes": 12286,
+      "sha256": "10aa9c3c0c0779250a15729624ac24c3804c99469449d8779a4c37a656e2bdc7"
+    },
+    "ru/combat-phases.html": {
+      "bytes": 8243,
+      "sha256": "291784ab9059ce5b03d8fcfab447365e0d2bcd54f103dabb69b06d78a344e479"
+    },
+    "ru/combat.html": {
+      "bytes": 9047,
+      "sha256": "e2176caf72093d2e99d95f69436087829f87a96b74d8430fc7f3ec8c58738ddd"
+    },
+    "ru/controls.html": {
+      "bytes": 13094,
+      "sha256": "a5ef7dc6c03e528dce2f4baacb311eea4f128b169433a8145ab38fb1f9529999"
+    },
+    "ru/creatures.html": {
+      "bytes": 7585,
+      "sha256": "088d0b6c61a4152e5ea9a844fc2a6d389629df14783b1e87991a54a6de389d69"
+    },
+    "ru/custom-maps.html": {
+      "bytes": 10010,
+      "sha256": "c9cd452e74825cdb57283bf4536b00fdc3f350028ea2945b1d44404c582c6b62"
+    },
+    "ru/cut-campaign-intrusion.html": {
+      "bytes": 7804,
+      "sha256": "6ac12d5c07ddc8aaa64b3ce61da8f0a3528dac6de762012487c9dff635507976"
+    },
+    "ru/cut-content-el1.html": {
+      "bytes": 28352,
+      "sha256": "29bb8a0f7cc9802f652cec1faba1173ae447e509e89fe914c0873ad94ca18ad5"
+    },
+    "ru/cut-content-el2.html": {
+      "bytes": 32324,
+      "sha256": "b5f8f8578df1cc7c3dfce7f6cc8dd57f25d4934924f460b0015b0264b3fa9cf8"
+    },
+    "ru/cut-mission-balance-of-terror.html": {
+      "bytes": 6788,
+      "sha256": "484035564e1c0a5068bb6a0d31224f0cba2faf16508a15890f5c334d39b4268c"
+    },
+    "ru/cut-mission-dragon-lake.html": {
+      "bytes": 6714,
+      "sha256": "5acd13d3787e7f93c9432c8d3c14a0a63c82016e4e6b0d45e2abf50be2ce49f5"
+    },
+    "ru/cut-mission-evil-dale.html": {
+      "bytes": 21426,
+      "sha256": "07d207d7b7d968c77f19695135baebaa1a56a0c2706a2455557dba2a431ac806"
+    },
+    "ru/cut-mission-first-strike.html": {
+      "bytes": 6743,
+      "sha256": "97452f1ba1163270471945831f9354485dd25ecede0c1c8cf50320cceb890601"
+    },
+    "ru/cut-mission-ice-trap.html": {
+      "bytes": 6719,
+      "sha256": "79799cc852d449721485d2a9c355045499c9a2904011284e5824e23ab6eafd2a"
+    },
+    "ru/cut-mission-savage-desert.html": {
+      "bytes": 11103,
+      "sha256": "e25df73e8b50cdbc41164a500b84842f48eb6a82258fe8004cabc728472f88a0"
+    },
+    "ru/cut-mission-snowflake-maze.html": {
+      "bytes": 12577,
+      "sha256": "7e799cf9aed557e01cd78f98bc55499b498c2c16d7da24940bb809fda56acd65"
+    },
+    "ru/cut-mission-synthets-menace.html": {
+      "bytes": 6788,
+      "sha256": "5f50bd8efa45aa7d8cae9fe1efcd710695b844df3aa6ce5623296fbf2989beee"
+    },
+    "ru/cut-mission-three-lakes-valley.html": {
+      "bytes": 6315,
+      "sha256": "ab4be5dce298a53deca7cb19fbbcc88a236450485776570ace86b84dbb28e900"
+    },
+    "ru/diamanda.html": {
+      "bytes": 10586,
+      "sha256": "fc4fc26b27d4e8a29b34ec11a424e245c00ef94c7f72dd747129e5dad4c9ae44"
+    },
+    "ru/differences.html": {
+      "bytes": 16815,
+      "sha256": "a57580f18b7e45e850933e54a65cc0933b804bb2b96ef540a21b4baa8c580923"
+    },
+    "ru/duel.html": {
+      "bytes": 33733,
+      "sha256": "0d88c37fb709936453d01d7c99d4fec2afa1b5fa16b788e55eb8e1fef5b006e9"
+    },
+    "ru/forts.html": {
+      "bytes": 11844,
+      "sha256": "bf49721cba4b2cdbb7ec671f7ca00136c3b23e79e3f4f27fabc0bdb2037fc031"
+    },
+    "ru/heroes.html": {
+      "bytes": 7109,
+      "sha256": "1e2cee0966108a1e2d928e7de39c55fae80487a7513bfbf37a9f9c3509e11666"
+    },
+    "ru/index.html": {
+      "bytes": 9982,
+      "sha256": "3abf463560453700fbbe784e798f2b70ac7e642e64a7571dc5850bd56a97bf60"
+    },
+    "ru/installing.html": {
+      "bytes": 9206,
+      "sha256": "353e3dc2bdd9f621512e5f4b3c8d6eb423846b315e84c639556fbccfead20289"
+    },
+    "ru/kinets.html": {
+      "bytes": 12201,
+      "sha256": "77cb5335c6ee42936a2ac98ce07ce4edd6b9bc1f46a6fa606385be832c52b260"
+    },
+    "ru/main-menu.html": {
+      "bytes": 7745,
+      "sha256": "6bcc3d6d9244ec00bf20b893644a939cc41c5a5966dd788b532edcf1484f2872"
+    },
+    "ru/map-objects.html": {
+      "bytes": 56648,
+      "sha256": "d686cc3ec84c4886826112d496e1468444c8d831f34202b44e7b77a8ae78f299"
+    },
+    "ru/options.html": {
+      "bytes": 33876,
+      "sha256": "148b11a54363dc95c1d34e0d5a862f564854513a2f2f4db727127913b1e09ac9"
+    },
+    "ru/pale.html": {
+      "bytes": 11935,
+      "sha256": "bb6b7ed6793797b5f6934bf145ad5f4d7a6d8aa6a9f312ec094d1d289812d590"
+    },
+    "ru/places.html": {
+      "bytes": 11394,
+      "sha256": "cf99fac53d2ebd584507c97890e8c98ddcea97a745a547b2d558fa133594263a"
+    },
+    "ru/races.html": {
+      "bytes": 5798,
+      "sha256": "e73894292b5e1c1c7970f84e0be8b31906a411c5a00649d99a00f7ee4f30e616"
+    },
+    "ru/research-tree.html": {
+      "bytes": 26925,
+      "sha256": "d3f87b389c2b872e0464d981be2f59bb68c568a3dd6760c7b9ed9199ffd9529e"
+    },
+    "ru/runes-artifacts.html": {
+      "bytes": 6659,
+      "sha256": "d4820461afb9b42ec60aee3e67bcdcf900d24e285fb74d23cf7fa4ad83dd4858"
+    },
+    "ru/skill-adpt.html": {
+      "bytes": 4060,
+      "sha256": "dd6287adb3eada02684704d01ae6c8e407a9560cc1c7b42bfa755920a80901fd"
+    },
+    "ru/skill-artf.html": {
+      "bytes": 5547,
+      "sha256": "ab8b8a09c382edfb729158f71ad3b668bc8cb21b5acfd6b26487a2c5a654414d"
+    },
+    "ru/skill-barg.html": {
+      "bytes": 4130,
+      "sha256": "da5eba8703359cc1eef9f4cef7d7f0378121e9799c972244df11eddb27277429"
+    },
+    "ru/skill-cnlg.html": {
+      "bytes": 6106,
+      "sha256": "83d6d03a6eb27881bea4c0ff57b783a63b5120ac1b25c0d2f0927936ecfe1ed3"
+    },
+    "ru/skill-conc.html": {
+      "bytes": 5795,
+      "sha256": "ac969d6ea7b85c991d63ee2281e408f7b77a04ee99f750215d87dd5c7144d715"
+    },
+    "ru/skill-etat.html": {
+      "bytes": 4205,
+      "sha256": "70c8d2d1bc596f64c302d2f40a1dbc6e0c34d6350f2b5ef276dc9b11baf27665"
+    },
+    "ru/skill-etdf.html": {
+      "bytes": 4433,
+      "sha256": "a66793b5cd06ed244305cb33054f24d17ba7ced9dee83e32012ab78cb2767ecb"
+    },
+    "ru/skill-heal.html": {
+      "bytes": 5442,
+      "sha256": "929a803054889bd79ceee1a341f1bf63eb7fe524ee2abc2823bdc58b39180fb4"
+    },
+    "ru/skill-lear.html": {
+      "bytes": 4649,
+      "sha256": "a862fc97cb48941e170b7fed4229b1f1690c17980cb4e3c83f28eb71ac8d8ae4"
+    },
+    "ru/skill-mobl.html": {
+      "bytes": 4137,
+      "sha256": "3c41f1020dd655d09e9a83fc39bcdca07dc4a6624112a2fa756c6512572932c3"
+    },
+    "ru/skill-mstr.html": {
+      "bytes": 5726,
+      "sha256": "d871ab8f91be31353f8d7f3dae650e910129a929a28ef44c9187e0bfc9220026"
+    },
+    "ru/skill-prvd.html": {
+      "bytes": 5574,
+      "sha256": "dc3960555bb19802d5f431b136d9c2e5308c8b0f43e3e42a2d0136c8bb64fbd3"
+    },
+    "ru/skill-regn.html": {
+      "bytes": 5791,
+      "sha256": "d85204767a1420f20fb4742bed8c1dd5ced252e1454c1744ed6c31da4e7ab298"
+    },
+    "ru/skill-srch.html": {
+      "bytes": 4180,
+      "sha256": "6a1841d1ccf8e22d39a77cfb5e282ae138ce6fe0b84323e9a7979ac4cc57fd0f"
+    },
+    "ru/skill-supr.html": {
+      "bytes": 5782,
+      "sha256": "d2b67cb8c9f115a009a229f67adae4d848f3892f58e0812b71793d16e1edb424"
+    },
+    "ru/spec-artf.html": {
+      "bytes": 4894,
+      "sha256": "4725904c5fe0fe2b5c343cb12e8df359b77243c2ec073c040c065c697c6d55d5"
+    },
+    "ru/spec-atmf.html": {
+      "bytes": 4685,
+      "sha256": "a4ea16e7ae8c4f8fd1ae687ae6105c045478a1a92037857106d38eb3be22d53b"
+    },
+    "ru/spec-bctr.html": {
+      "bytes": 4757,
+      "sha256": "6e9c0878b4864fa402856a1f0235489572f9afaa53c6c5575ba141b600ab1cc5"
+    },
+    "ru/spec-beng.html": {
+      "bytes": 4757,
+      "sha256": "7cc23041b6d91f81960d89c1b52bda357cb153e657f0ed1f4622396c549336bd"
+    },
+    "ru/spec-bfgl.html": {
+      "bytes": 5043,
+      "sha256": "2be50d54a05adafdadd3cc08ea67007f29cfd9f08b41c39f70262d2127449cda"
+    },
+    "ru/spec-bmwm.html": {
+      "bytes": 4875,
+      "sha256": "7d3617ff982983cdc4d61878ade11eb6d99e38dc2ffd1ccba3d19756bd413d4b"
+    },
+    "ru/spec-bmzp.html": {
+      "bytes": 4868,
+      "sha256": "c9e99029743a0b53bd1917d2e45bbf03ed7e490cc8f3ef3a354e675d9cca4acf"
+    },
+    "ru/spec-bprc.html": {
+      "bytes": 4944,
+      "sha256": "80b2dd6ba7d86a9dc1f7aac328aa2da37fbae5bb7c2a02a1d673d9a150c7b69b"
+    },
+    "ru/spec-bptd.html": {
+      "bytes": 5053,
+      "sha256": "224fc762a3677cbb9e772d679d5acff0e5d0ff75ac512cf1bb84d8e81e393f75"
+    },
+    "ru/spec-brst.html": {
+      "bytes": 4752,
+      "sha256": "428b3ea20622e5107f191044df64924c7a0d9d68303dd744d0c8451549b7532e"
+    },
+    "ru/spec-bsgp.html": {
+      "bytes": 4759,
+      "sha256": "933818cc94d6e014ac3d4783a63fb1351cfbcd1156ebcffd21b263a29b479991"
+    },
+    "ru/spec-bvld.html": {
+      "bytes": 4632,
+      "sha256": "ff0c2e55fb895726a2222df0f71494e308a7e57427ba2d0242f590671fea16ff"
+    },
+    "ru/spec-bwit.html": {
+      "bytes": 5131,
+      "sha256": "601ce3edd295e7059eed5dacd1381774d2f97c71d8ac51fafc05690e26fec9f9"
+    },
+    "ru/spec-cexc.html": {
+      "bytes": 4727,
+      "sha256": "10415b2cdd9b57cc6b49f3dc90ab642bbe0480026ede7d24578e349577ac6abb"
+    },
+    "ru/spec-drsk.html": {
+      "bytes": 4594,
+      "sha256": "fd44a488a11d2018fe73f76ebb5b678057d935c9a9130d028718365af29ccde7"
+    },
+    "ru/spec-eten.html": {
+      "bytes": 4177,
+      "sha256": "d90dd5104990aca9386e72bee4af662c91130795724dfe4e7900c28e5a672b1a"
+    },
+    "ru/spec-etti.html": {
+      "bytes": 4775,
+      "sha256": "58ad94eabcac4f7239237877a4da4396a929abd62479212ca2db6beaa2097ea1"
+    },
+    "ru/spec-frbd.html": {
+      "bytes": 4716,
+      "sha256": "67c519d4bb7515422a6bc47ec8f077d5e5082b0fcb4c6e8c15a4db010375956d"
+    },
+    "ru/spec-gbhd.html": {
+      "bytes": 4727,
+      "sha256": "52f321976985226195b2742d965139df6dd51f9bc58d9da7fa84e0916b75a83e"
+    },
+    "ru/spec-gblp.html": {
+      "bytes": 4711,
+      "sha256": "b34433f2b84f48f95ad1a9e89f89d64c9ecf3b24c64b1179f828fe65073e123e"
+    },
+    "ru/spec-gfnr.html": {
+      "bytes": 4783,
+      "sha256": "812b7ea5d63ce61566ccb3de315d71ac9bdcb13c63543fff133f7dc5eb074081"
+    },
+    "ru/spec-gfns.html": {
+      "bytes": 4659,
+      "sha256": "c7fad620cf252cb0c00a0b33296a10ea1bf7bfc696b7e47b83b4f55fe936db94"
+    },
+    "ru/spec-ghld.html": {
+      "bytes": 4582,
+      "sha256": "09cb5de72e5221b73d0656c6632a008d85c7ed8fb11db025c66d442a48cad45b"
+    },
+    "ru/spec-ghri.html": {
+      "bytes": 4763,
+      "sha256": "25eeb79607ebcf27141f5ad5f49be15f5f533758b6812cdc41ab6ccb02ba3fb6"
+    },
+    "ru/spec-gmtm.html": {
+      "bytes": 4888,
+      "sha256": "08aefec4e62909908e501fec9ac942f54b7bdbdd47068842b31f70f5bd45ec98"
+    },
+    "ru/spec-gslo.html": {
+      "bytes": 5012,
+      "sha256": "b21a6290b22f000266d505aa4d093577ead431dff8fb7bff0058bf1cefadd0d6"
+    },
+    "ru/spec-gsnv.html": {
+      "bytes": 4925,
+      "sha256": "e5c69c4207c888595cc9fb875b681e2fd392d3480a04712421ff8220d4399ee1"
+    },
+    "ru/spec-gsws.html": {
+      "bytes": 4645,
+      "sha256": "2b7effb959db7c783ba96de4eb7fcf67bb1a847fc18c57f4fd710a572f0b5c2a"
+    },
+    "ru/spec-gtrl.html": {
+      "bytes": 4999,
+      "sha256": "9f522c7109d411e3d5884f183a329fe90a758d7bf78e0fef723c02161694fd68"
+    },
+    "ru/spec-irsk.html": {
+      "bytes": 4688,
+      "sha256": "749dfef1e9e5f9ab93e9e41faf36bab0125ff7078c15ab40132f8e952fc324d5"
+    },
+    "ru/spec-mnch.html": {
+      "bytes": 4862,
+      "sha256": "b67c8e2770f492c140cb154f7261682d15de0602ba5f53389e482889880311fa"
+    },
+    "ru/spec-msen.html": {
+      "bytes": 4076,
+      "sha256": "91d4bc714d740d6611d9cdc7785c167fa707bc2ee88bb7fd4150bf0c847470cc"
+    },
+    "ru/spec-none.html": {
+      "bytes": 4307,
+      "sha256": "827e0216345c50f8eab83ae58580cb26d49555e3afd42e212195dcc369e364da"
+    },
+    "ru/spec-qihn.html": {
+      "bytes": 4579,
+      "sha256": "b00268d7a1b0097494bc2f3009bb5293db3ede55a95351487d3ee16a5ccea3ec"
+    },
+    "ru/spec-rbno.html": {
+      "bytes": 4681,
+      "sha256": "afce85ffe8f2627e06a1ee4d3ce1d1d7d3187f2d32cb2438277bd273db5af4f3"
+    },
+    "ru/spec-rbtd.html": {
+      "bytes": 5038,
+      "sha256": "ef3e167433375ee65b4135360d7ce417a498fa62f4183cefd160a5fb82fad77c"
+    },
+    "ru/spec-rkbc.html": {
+      "bytes": 4685,
+      "sha256": "8205d902be7dc5a1a9c4a75d0fe1a396fd13be9905a35013b61747a7ce59647e"
+    },
+    "ru/spec-rlss.html": {
+      "bytes": 4757,
+      "sha256": "61f477c8dba27f75d926c6de073b3f27f432af19e65c02cca84168b17ac3d601"
+    },
+    "ru/spec-rmbd.html": {
+      "bytes": 4885,
+      "sha256": "bb92fd5212afe871b5bf96245e0ea9d7510b1ab4921cce6fd666a96cc5ed0964"
+    },
+    "ru/spec-rort.html": {
+      "bytes": 4677,
+      "sha256": "5e93cf038dccbe51241b69c7e7ef22d1a5bb9a2808f4cc901ed2ac7b3c6343da"
+    },
+    "ru/spec-rplo.html": {
+      "bytes": 4705,
+      "sha256": "e30a8481028d4ecebfb66a0fbbba08ef9d085b40861ca0567678b141f03cac2a"
+    },
+    "ru/spec-rrtr.html": {
+      "bytes": 4719,
+      "sha256": "33a92111c9204e6ddac74e12dce09ff3000866cb1d2279dbbb4bd646e3f419d4"
+    },
+    "ru/spec-rsfn.html": {
+      "bytes": 4833,
+      "sha256": "fb30478ee5f3426a11bdc76700965fa77e7e7f64df063ec26d0bea1fdfef2f7f"
+    },
+    "ru/spec-rsmp.html": {
+      "bytes": 4683,
+      "sha256": "67ef3679ded744c343a471b0331360dc7df8a6fe3c7775383eb097421caaee3d"
+    },
+    "ru/spec-rvve.html": {
+      "bytes": 4829,
+      "sha256": "8a24c2cde7fbbf08fd31e3e4171ba2240ce30987adb3b961cf5b568266283b9f"
+    },
+    "ru/spec-rwsw.html": {
+      "bytes": 4676,
+      "sha256": "ef5e0be64708200628120904baeae683bfc6048834674e05efec9547dd520733"
+    },
+    "ru/spec-sthn.html": {
+      "bytes": 5061,
+      "sha256": "599c74bb3ce4b78198b759d8ea2d3ce68da9f8e1ddf5241cdac8f770aa409ba3"
+    },
+    "ru/spec-uavc.html": {
+      "bytes": 4681,
+      "sha256": "5fede170d62306fb57268708d8949791528dc5d7b7132048abf7fce54cb4533b"
+    },
+    "ru/spec-uflp.html": {
+      "bytes": 4709,
+      "sha256": "a88e86b11cb139aaf9ceb732d4883dd8c9cc65d72e8ea56d7b6755b711e963e7"
+    },
+    "ru/spec-ugus.html": {
+      "bytes": 4715,
+      "sha256": "2cbea3b059ba87b1f26255ca291e54afe775bf5591869be620f0a8bb3cee4145"
+    },
+    "ru/spec-uhgw.html": {
+      "bytes": 4743,
+      "sha256": "e90b46fd5e2768ac94e6710b2e3f9ef70d91e1b99c153c89eb10339a50acb39b"
+    },
+    "ru/spec-umbd.html": {
+      "bytes": 4658,
+      "sha256": "4d60e32b899d9aaff423831a9f086a2610537fe1c1249caee754c622fc255431"
+    },
+    "ru/spec-umtd.html": {
+      "bytes": 4699,
+      "sha256": "bed757777413f50239f25f6a5c7205ea5b75faddae750bcdb13e49e18f2a0b61"
+    },
+    "ru/spec-uocr.html": {
+      "bytes": 4693,
+      "sha256": "9659b39c8df9d43567e7288f87f0493af1caefdd1219652bb8924e242da1b293"
+    },
+    "ru/spec-uwaw.html": {
+      "bytes": 4690,
+      "sha256": "148da25473273450837b3607c9701c4462e04baf952dd347d59c4f668be21fea"
+    },
+    "ru/spec-uwls.html": {
+      "bytes": 4873,
+      "sha256": "09f9130cf38a952e75b71ff34af3c590247559c84918e8033ae0a2347a6af614"
+    },
+    "ru/spec-wrbd.html": {
+      "bytes": 4728,
+      "sha256": "7e1dc286eb9cd61ce5d6e0c0b20011c2bfe8c523aec5d2c2879ce6531eb08985"
+    },
+    "ru/spells.html": {
+      "bytes": 6802,
+      "sha256": "ab98b487c154c0c1c2220d901f49bf2de7948cbe027921eee62797dac7882ba3"
+    },
+    "ru/story-characters.html": {
+      "bytes": 12565,
+      "sha256": "c2c4e3a6c4150e4c8d7e59f9a018d7bf1f4f73c6beb8c1d9cdb10cbaecc04693"
+    },
+    "ru/story-el1.html": {
+      "bytes": 15132,
+      "sha256": "ac5a593777e3c66a1cdfdeaa310a4dc066d047b93d71c203eda0e4256acdaef0"
+    },
+    "ru/story-el2.html": {
+      "bytes": 19886,
+      "sha256": "a9d9868e4563a92be30977eaf2875667b1fc8e0ea171398b7e9d8aff47e289e2"
+    },
+    "ru/story-peoples.html": {
+      "bytes": 13633,
+      "sha256": "c8d7e6a16dda9419180f552b9d3e2231e2d1b05477c98edab6a0d74b6893899d"
+    },
+    "ru/story-world.html": {
+      "bytes": 10445,
+      "sha256": "727068b1c90338bf9b64452ceaad74584befad6061d61b9f7aef987a7e2a9dad"
+    },
+    "ru/synthets.html": {
+      "bytes": 12276,
+      "sha256": "f2ebf17305e05f9e2b3dc391abdcafd85ff7bf22e4bc30e6cf54c641d536dce1"
+    },
+    "ru/troubleshooting.html": {
+      "bytes": 6842,
+      "sha256": "1bb9132bf0c54f5ed2aca20fb268251435605363ff192a5dddcd84ee13192f89"
+    },
+    "ru/vitals.html": {
+      "bytes": 11787,
+      "sha256": "f4df65903215b286538c9db275e55fe322bbb8e066ce9779843ff57a47d6eef4"
+    },
+    "ru/white-lord.html": {
+      "bytes": 9077,
+      "sha256": "d6d48f7cbf99620555a1a0c84ee026c7520f8b3ff6e7a5c2e977e2964705b9a3"
+    },
+    "sitemap.xml": {
+      "bytes": 273513,
+      "sha256": "6080d71de9b6e7c89e8d5e7cbbb19645d582602e0cc3dba88e97c5081b23cdae"
+    },
     "wiki.css": {
       "bytes": 7988,
       "sha256": "21092a92e825646100a27e99856cd60d7ef6f243bca9293d88b96807fe68b83a"
     },
     "wiki.js": {
-      "bytes": 8951,
-      "sha256": "14c1581525cfbcc1e4438ed1f725dc5396f6a4f7017967283b15f96cf119b659"
+      "bytes": 9085,
+      "sha256": "5c9e96a170ae1196d302c0a7af34d12f3f7dc4f9395ff4d54a69be498eaedb2e"
     }
   },
-  "bytes": 15376376
+  "bytes": 21420175
 }

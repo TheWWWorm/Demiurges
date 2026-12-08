@@ -132,6 +132,38 @@ const CONTENT_TYPES = {
 
 const WIKI_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
+const SITE = 'https://demiurges.wwworm.com';
+const SEARCH_CONSOLE = 'google99442065777977ba';
+const ROBOTS = `User-agent: *
+Allow: /
+
+Sitemap: ${SITE}/wiki/sitemap.xml
+`;
+
+function text(body, type = 'text/plain; charset=utf-8') {
+  const headers = isolate(new Headers({ 'Content-Type': type, 'Cache-Control': 'no-cache' }));
+  return new Response(body, { headers });
+}
+
+// Where /wiki/ sends a reader: the page and language of a first-style address
+// (?lang=<lang>&page=<page>, including the pages that later moved), otherwise
+// the contents in the browser's language.
+function wikiAddress(url, request) {
+  let lang = url.searchParams.get('lang');
+  if (lang !== 'en' && lang !== 'ru') {
+    lang = /^\s*ru\b/i.test(request.headers.get('Accept-Language') || '') ? 'ru' : 'en';
+  }
+  let page = url.searchParams.get('page') || '';
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(page) || page === 'home') page = '';
+  const old = page === 'all-spells' ? 'spells' : /^el[12]-(.+)$/.exec(page)?.[1];
+  if (old) {
+    page = old === 'spells' ? 'spells'
+      : ['creatures', 'artifacts', 'skills', 'specializations'].includes(old) ? 'all-' + old
+      : /^(skill|spec)-/.test(old) ? old : 'card-' + old;
+  }
+  return `${url.origin}/wiki/${lang}/${page}${url.hash}`;
+}
+
 function isolate(headers) {
   headers.set('Cross-Origin-Opener-Policy', 'same-origin');
   headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -156,20 +188,30 @@ export default {
       url.protocol = 'https:';
       return Response.redirect(url.href, 308);
     }
+    if (url.pathname === '/robots.txt') return text(ROBOTS);
+    // Google Search Console's proof that this site is the owner's.
+    if (url.pathname === `/${SEARCH_CONSOLE}.html`) return text(`google-site-verification: ${SEARCH_CONSOLE}.html`, 'text/html; charset=utf-8');
     // The wiki (public/wiki, built by tools/build_wiki.py) is a static site of
     // its own: it never needs the engine and allows nothing but its own files.
-    if (url.pathname === '/wiki') {
-      url.pathname = '/wiki/';
-      return Response.redirect(url.href, 308);
+    // Its pages are /wiki/<lang>/<page>; /wiki/ picks the reader's language,
+    // and the first addresses, /wiki/?lang=<lang>&page=<page>, move for good.
+    if (url.pathname === '/wiki' || url.pathname === '/wiki/' || url.pathname === '/wiki/index.html') {
+      return Response.redirect(wikiAddress(url, request), url.searchParams.has('page') || url.searchParams.has('lang') ? 301 : 302);
     }
     const entry = parts[url.pathname];
     if (!entry) {
-      const response = await env.ASSETS.fetch(request);
+      let response = await env.ASSETS.fetch(request);
+      // An unknown wiki page shows the contents (wiki.js says the page does
+      // not exist), answered as a 404 so search engines drop it.
+      const language = /^\/wiki\/(en|ru)\//.exec(url.pathname)?.[1];
+      const missing = response.status === 404 && Boolean(language);
+      if (missing) response = await env.ASSETS.fetch(new URL(`/wiki/${language}/`, url.origin));
       const headers = isolate(new Headers(response.headers));
       if (url.pathname.startsWith('/wiki/')) {
         headers.set('Cache-Control', 'no-cache');
         headers.set('Content-Security-Policy', WIKI_POLICY);
       }
+      if (missing) return new Response(response.body, { status: 404, headers });
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
