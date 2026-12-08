@@ -6,9 +6,10 @@ extends ELHeroScreenView
 ## one cell per spell and rune count ("×n" for several copies). The price
 ## table shows the selected spell's rune price and the owner's resources.
 ##
-## A click selects a spell; a double or right click, or dragging it onto the
-## other side, moves it at once between the book and the reserve, as do the
-## two arrow buttons. OK, Cancel and
+## A click selects a spell; a double click, or dragging it onto the other
+## side, moves it at once between the book and the reserve, as do the two
+## arrow buttons. The right button only shows tooltips, as everywhere on the
+## map (#432). OK, Cancel and
 ## Escape close the screen. The moves go through ELAdventureSession.move_spell
 ## (or the network order in a strategic session).
 ## The laboratory panel's places (as in ELFirstSpellShopView).
@@ -53,8 +54,8 @@ func build_book(owner: ELAdventureDirector, panel: ELAdventureHud, id: int) -> v
 	_build_side(0)
 	_header(Rect2(53, 0, 220, 23), _t("Spellbook"), 20)
 	_header(Rect2(373, 0, 220, 23), _t("Spell reserve"), 20)
-	_header(Rect2(342, 41, 278, 18), _t("Click selects a spell; a double or"), 15)
-	_header(Rect2(342, 59, 278, 18), _t("right click moves it to the other side."), 15)
+	_header(Rect2(342, 41, 278, 18), _t("Click selects a spell; a double"), 15)
+	_header(Rect2(342, 59, 278, 18), _t("click moves it to the other side."), 15)
 	var into_book := _button("BuySpell", Vector2.ZERO)
 	into_book.pressed.connect(equip)
 	into_book.tooltip_text = _t("Add the selected reserve spell to the book")
@@ -184,21 +185,6 @@ func drop_held(item: Dictionary, point: Vector2) -> void:
 		else:
 			_say(problem)
 			refresh()
-
-func right_press(point: Vector2) -> bool:
-	var book := book_at(point)
-	if book >= 0:
-		book_pick = book
-		reserve_pick = -1
-		unequip()
-		return true
-	var index := reserve_at(point)
-	# The hero panel: a skill (#421), the specialisation plate (#351) or an item holds its tooltip up.
-	if index < 0: return super.right_press(point)
-	reserve_pick = index
-	book_pick = -1
-	equip()
-	return true
 
 func wheel(point: Vector2, direction: int) -> bool:
 	if not Rect2(RESERVE_CELL, Vector2(STEP * RESERVE_COLUMNS, 52 * RESERVE_ROWS)).has_point(point): return false
@@ -354,6 +340,12 @@ func _spell_tip(card: String, uses: int) -> String:
 	# Type, name, ether cost and description, as in the shop (#125).
 	return ELCombatTooltip.spell_text(profile, card) + "\n" + runes
 
+## The book and reserve cells keep their own text (runes left, copies,
+## why a spell cannot go into the book).
+func tip_content(point: Vector2) -> Dictionary:
+	if book_at(point) >= 0 or reserve_at(point) >= 0: return ELCombatTooltip.text_content(tooltip_at(point))
+	return super.tip_content(point)
+
 func tooltip_at(point: Vector2) -> String:
 	var book := book_at(point)
 	if book >= 0:
@@ -365,7 +357,7 @@ func tooltip_at(point: Vector2) -> String:
 			tip += "\n" + _t("Under it: %s (drawn in its place in battle once its runes are spent; returns to the slot when it is stored).") % profile.text(str(profile.table("CombatSpells").get(under[book], {}).get("Name", under[book])))
 		var free := book_free(0)
 		if book < free.size() and free[book]: tip += "\n" + _t(ELFirstResearch.FREE_TIP)
-		return tip + "\n\n" + _t("Right click: move to the reserve.")
+		return tip + "\n\n" + _t("Double click: move to the reserve.")
 	var index := reserve_at(point)
 	if index >= 0:
 		var entry := entries[index]
@@ -375,7 +367,7 @@ func tooltip_at(point: Vector2) -> String:
 		var problem := ""
 		if book_cards(0).size() >= ELSpellInventory.book_size(profile) and not book_cards(0).any(func(card: String): return ELRunes.unlimited(profile, hero(), card)): problem = "Move a spell to reserve or drop it onto a book slot."
 		elif not ELSpellInventory.allows(profile, hero(), str(entry.card)): problem = "This hero cannot use that spell's magic color."
-		return tip + "\n\n" + (_t(problem) if not problem.is_empty() else _t("Right click: add to the book."))
+		return tip + "\n\n" + (_t(problem) if not problem.is_empty() else _t("Double click: add to the book."))
 	if TIPS.SpellTt2.has_point(point): return _t("Price of one rune of the selected spell")
 	if TIPS.SpellTt3.has_point(point) or TIPS.SpellTt4.has_point(point): return _t("Your resources")
 	if TIPS.SpellTt1.has_point(point): return profile.text("CtrlTtSpellTt1")

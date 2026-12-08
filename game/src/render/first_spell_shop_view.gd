@@ -10,10 +10,11 @@ extends ELHeroScreenView
 ##
 ## As in the second game's shop, a shop spell is picked up with a click and
 ## put on a book slot with a second click or dragged onto it (the right
-## button, or a drop away from the book, lets it go); a
-## right click on a shop spell buys it into the selected slot, one on a bought
-## slot gives it back. A book click alone selects the slot to replace, a
-## double click on a shop spell buys it. Each purchase moves the selection on
+## button, or a drop away from the book, lets it go). A book click alone
+## selects the slot to replace, a double click on a shop spell buys it. The
+## right button otherwise only shows tooltips, as everywhere on the map
+## (#432): it buys nothing and gives nothing back (RetrieveSpell does).
+## Each purchase moves the selection on
 ## to the next slot. BuySpell stages the replacement, RetrieveSpell undoes the
 ## selected slot, AcceptBuy pays and closes, DeclineBuy or Escape closes
 ## without buying. ELFirstSpellShop keeps the pricing and draft rules.
@@ -219,24 +220,14 @@ func drop_held(item: Dictionary, point: Vector2) -> void:
 		_stage(book, card)
 	refresh()
 
-## Right button: lets a carried spell go, gives back a bought slot, or buys
-## the shop spell under the cursor into the selected slot.
+## Right button: lets a carried spell go. It neither buys nor gives a
+## purchase back (#432): held, it shows the tooltip under the pointer.
 func right_press(point: Vector2) -> bool:
 	if not carry.is_empty():
 		carry = ""
 		refresh()
 		return true
-	var book := book_at(point)
-	if book >= 0:
-		slot = book
-		retrieve()
-		return true
-	var index := shop_at(point)
-	# The hero panel: a skill (#421), the specialisation plate (#351) or an item holds its tooltip up.
-	if index < 0: return super.right_press(point)
-	pick = index
-	buy()
-	return true
+	return super.right_press(point)
 
 func pointer(point: Vector2) -> void:
 	carry_at = point
@@ -386,10 +377,7 @@ func tooltip_at(point: Vector2) -> String:
 		# Type, name, ether cost and description as the original shows them,
 		# then the price in resources (player report #125).
 		return ELCombatTooltip.spell_text(profile, card) + "\n" + ELResources.price_tooltip(profile, trade.quote(card, slot)) \
-			+ "\n\n" + ELRemakeText.t("Click to pick it up, then click a book slot. Right click: buy into the selected slot.", profile)
-	var book := book_at(point)
-	if book >= 0 and book < trade.pending.size() and not trade.pending[book].is_empty():
-		return super.tooltip_at(point) + "\n" + ELRemakeText.t("Right click: give this purchase back.", profile)
+			+ "\n\n" + ELRemakeText.t("Click to pick it up, then click a book slot, or double click it to buy it into the selected slot.", profile)
 	for name: String in TIPS:
 		if name == ("SpellTt3" if rune_price else "SpellTt4"): continue
 		if TIPS[name].has_point(point): return profile.text("CtrlTt" + name)

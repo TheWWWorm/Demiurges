@@ -21,6 +21,8 @@ extends Control
 ## income), until the button is released or the pointer leaves the castle (#404).
 ## A spell picture (any list, the production, the prompt header) has the
 ## original picture tooltip: the picture, the spell's name and its description.
+## Both show, as every tooltip here, while the right button is held, in the
+## map's one tooltip (tip_content, #432).
 ##
 ## The prompt's cross closes it and keeps the created spell ready: a click on
 ## the production picture (or the next settlement) asks again, and
@@ -35,6 +37,8 @@ signal shop_requested(hero: int, shop: int)
 ## A hero or shop picked in the prompt: the map's camera goes to it, as in the
 ## original (#415).
 signal target_picked(id: int)
+## A global spell picture's size in its picture tooltip.
+const SPELL_PICTURE := Vector2(70, 50)
 const PANEL := "GlobalSpells"
 ## Controls "GlobalSpells" ShiftX/ShiftY for 1024x768.
 const ORIGIN := Vector2(70, 84)
@@ -108,13 +112,6 @@ var _pieces: Array[Dictionary] = []
 var _prompt_pieces: Array[Dictionary] = []
 var _states: Texture2D
 var _symbols: Texture2D
-## The spell picture tooltips of the screen and of the prompt.
-var picture_tip: SpellTip
-var prompt_picture_tip: SpellTip
-## The castle info under a held right button, and the castle cell it describes.
-var castle_tip: PanelContainer
-var _castle_tip_cell := Rect2()
-var _hover_point := Vector2(-INF, -INF)
 
 func build(session: ELAdventureSession, owner: int) -> void:
 	state = session
@@ -128,8 +125,7 @@ func build(session: ELAdventureSession, owner: int) -> void:
 	sheet.draw_call = _draw_sheet
 	sheet.press_call = _press
 	sheet.tip_call = _tooltip
-	sheet.right_call = _show_castle_tip
-	sheet.right_release_call = func(_point: Vector2): castle_tip.hide()
+	sheet.content_call = tip_content
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(sheet)
 	_pieces = compose(hud, [PANEL])
@@ -152,10 +148,6 @@ func build(session: ELAdventureSession, owner: int) -> void:
 		_button(sheet, buttons, SCROLLS[list][0]).pressed.connect(_scroll.bind(list, -1))
 		_button(sheet, buttons, SCROLLS[list][1]).pressed.connect(_scroll.bind(list, 1))
 	for button: BaseButton in buttons.values(): button.focus_mode = Control.FOCUS_NONE
-	picture_tip = _spell_tip(sheet)
-	castle_tip = hud.new_tip_panel()
-	sheet.add_child(castle_tip)
-	sheet.hover_call = _hover
 	_build_prompt()
 	resized.connect(_layout)
 	_layout()
@@ -226,7 +218,6 @@ func refresh() -> void:
 	buttons.GSDispell.disabled = entries[1].is_empty() or _pending
 	buttons.GSOK.disabled = _pending
 	sheet.queue_redraw()
-	if picture_tip != null and picture_tip.visible: _hover(_hover_point)
 
 func selected_code() -> String:
 	return str(entries[0][picks[0]].code) if picks[0] >= 0 else ""
@@ -322,7 +313,6 @@ func entry_at(point: Vector2) -> Array:
 	return [-1, -1]
 
 func _press(point: Vector2) -> void:
-	castle_tip.hide()
 	# The ready spell's picture opens its prompt again.
 	if Rect2(PRODUCTION, CELL).has_point(point) and int(production().get("state", 0)) == 2 and not _pending:
 		open_prompt()
@@ -441,15 +431,12 @@ func _value(center: Vector2, text: String, color: Color, canvas: Canvas = null) 
 	target.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
 
 func _tooltip(point: Vector2) -> String:
-	if castle_tip.visible: return ""
 	for name: String in TIPS:
 		if TIPS[name].has_point(point): return profile.text("CtrlTt" + name)
 	# The rune icons over the price row (and their numbers) name their rune.
 	for row in ELResources.types("el1").size():
 		var center := COST_ROW + Vector2(COST_STEP * row, 0)
 		if Rect2(center - Vector2(17, 40), Vector2(34, 52)).has_point(point): return profile.text("T_RESOURCE_NAME_%d" % (row + 1))
-	# Spell pictures have their own picture tooltip (spell_tip_at).
-	if not spell_tip_at(point).is_empty(): return ""
 	for entry: Dictionary in castles():
 		var at: Vector2 = entry.at
 		if Rect2(at, CELL).has_point(point): return _castle_label(int(entry.player)) + _vision(int(entry.player))
@@ -484,21 +471,24 @@ func castle_info(entry: Dictionary) -> Dictionary:
 	if item.is_empty(): return {}
 	return hud.describe(item, hud._art.resolve(item).get("row", {}), true)
 
-## A right press on a castle opens its info down and right of the pointer,
-## as the map's tooltip, kept on the screen.
-func _show_castle_tip(point: Vector2) -> void:
+## The tooltip the held right button shows over the screen (the map's one
+## tooltip, ELAdventureView first_tips; #432): a spell picture's picture
+## tooltip (name, picture, description and its list's line), a castle's map
+## tooltip (#404); {} for the plain _tooltip text.
+func tip_content(point: Vector2) -> Dictionary:
+	if prompt.visible: return {}
+	var spell := spell_tip_at(point)
+	if not spell.is_empty(): return ELCombatTooltip.picture_content(spell.picture, SPELL_PICTURE, str(spell.title), str(spell.text))
 	var entry := castle_at(point)
-	if entry.is_empty() or prompt.visible or not ELAdventureHud.fill_tip(castle_tip, castle_info(entry)):
-		castle_tip.hide()
-		return
-	_castle_tip_cell = Rect2(entry.at, CELL)
-	picture_tip.hide()
-	var bounds := _bounds(ORIGIN)
-	var extent := castle_tip.get_combined_minimum_size()
-	var at := point + Vector2(18, 18)
-	if at.x + extent.x > bounds.end.x: at.x = point.x - extent.x - 12
-	if at.y + extent.y > bounds.end.y: at.y = point.y - extent.y - 12
-	castle_tip.position = at.clamp(bounds.position, bounds.end - extent)
+	if not entry.is_empty(): return ELCombatTooltip.map_content(castle_info(entry))
+	return {}
+
+## The prompt's created spell picture: its picture tooltip.
+func prompt_tip_content(point: Vector2) -> Dictionary:
+	var current := production()
+	if not Rect2(PROMPT_ICON, CELL).has_point(point) or current.is_empty(): return {}
+	var content := spell_tip(str(current.code), Rect2(PROMPT_ICON, CELL), icon(profile, int(ELGlobalSpells.row(profile, str(current.code)).get("Icon", -1))))
+	return ELCombatTooltip.picture_content(content.picture, SPELL_PICTURE, str(content.title), str(content.text))
 
 func _castle_label(id: int) -> String:
 	if id == ELGlobalSpells.TOMB_TARGET:
@@ -532,35 +522,9 @@ func spell_tip(code: String, rect: Rect2, picture: Texture2D, extra := "") -> Di
 	if not extra.strip_edges().is_empty(): text = (text + "\n" + extra.strip_edges()).strip_edges()
 	return {"cell": rect, "picture": picture, "title": ELGlobalSpells.title(profile, code), "text": text}
 
-func _spell_tip(canvas: Canvas) -> SpellTip:
-	var made := SpellTip.new()
-	made.setup(profile.texture(str(hud._paths.get("TOOLTIP", ""))), _symbols, hud._italic, ELAdventureHud.TOOLTIP_SIZE)
-	canvas.add_child(made)
-	return made
-
 ## The screen in a canvas's own units, which keeps a tip on screen.
 func _bounds(origin: Vector2) -> Rect2:
 	return Rect2(-(origin + Vector2(hud.right_shift * 0.5, 0)), Vector2(1024 + hud.right_shift, 768))
-
-func _hover(point: Vector2) -> void:
-	_hover_point = point
-	if castle_tip.visible:
-		if not _castle_tip_cell.has_point(point): castle_tip.hide()
-		return
-	var content := spell_tip_at(point) if not prompt.visible else {}
-	if content.is_empty(): picture_tip.hide()
-	elif not picture_tip.visible or picture_tip.title != content.title or picture_tip.body != str(content.text).strip_edges() or not picture_tip.get_meta("cell", Rect2()).is_equal_approx(content.cell):
-		picture_tip.set_meta("cell", content.cell)
-		picture_tip.open(content.cell, _bounds(ORIGIN), content.picture, content.title, content.text)
-
-func _prompt_hover(point: Vector2) -> void:
-	var current := production()
-	if not Rect2(PROMPT_ICON, CELL).has_point(point) or current.is_empty():
-		prompt_picture_tip.hide()
-		return
-	if prompt_picture_tip.visible: return
-	var content := spell_tip(str(current.code), Rect2(PROMPT_ICON, CELL), icon(profile, int(ELGlobalSpells.row(profile, str(current.code)).get("Icon", -1))))
-	prompt_picture_tip.open(content.cell, _bounds(PROMPT_ORIGIN), content.picture, content.title, content.text)
 
 ## Escape answers the prompt first (as SelectCancel), then closes the screen.
 func cancel() -> void:
@@ -576,6 +540,7 @@ func _build_prompt() -> void:
 	prompt.press_call = _press_prompt
 	prompt.right_call = _right_prompt
 	prompt.tip_call = _prompt_tooltip
+	prompt.content_call = prompt_tip_content
 	prompt.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(prompt)
 	for index in 2:
@@ -588,8 +553,6 @@ func _build_prompt() -> void:
 		_button(prompt, prompt_buttons, PROMPT_SCROLLS[list][0]).pressed.connect(_scroll_prompt.bind(list, -1))
 		_button(prompt, prompt_buttons, PROMPT_SCROLLS[list][1]).pressed.connect(_scroll_prompt.bind(list, 1))
 	for button: BaseButton in prompt_buttons.values(): button.focus_mode = Control.FOCUS_NONE
-	prompt_picture_tip = _spell_tip(prompt)
-	prompt.hover_call = _prompt_hover
 	prompt.hide()
 
 ## The original "«%s» created" prompt with one choice list per parameter.
@@ -616,9 +579,6 @@ func open_prompt() -> void:
 	for list in 2:
 		for name: String in PROMPT_SCROLLS[list]: prompt_buttons[name].visible = list < _targets.size()
 	_refresh_prompt()
-	picture_tip.hide()
-	prompt_picture_tip.hide()
-	castle_tip.hide()
 	prompt.show()
 
 func _refresh_prompt() -> void:
@@ -708,7 +668,6 @@ func _open_remote_shop() -> void:
 func _dismiss_prompt() -> void:
 	if _pending: return
 	prompt.hide()
-	prompt_picture_tip.hide()
 	refresh()
 
 func target_icon(list: int, id: int) -> Texture2D:
@@ -792,15 +751,14 @@ func _button(canvas: Canvas, into: Dictionary, control: String) -> ELAdventureHu
 	into[control] = button
 	return button
 
-## Drawing, clicks and tooltips of a composed panel. The pointer's moves go
-## to hover_call (a point off the panel when it leaves) for the spell tips.
+## Drawing, clicks and tooltips of a composed panel; content_call gives the
+## held right button's picture tooltips (tip_content).
 class Canvas extends Control:
 	var draw_call: Callable
 	var press_call: Callable
 	var right_call: Callable
-	var right_release_call: Callable
 	var tip_call: Callable
-	var hover_call: Callable
+	var content_call: Callable
 
 	func _draw() -> void:
 		draw_call.call()
@@ -812,119 +770,9 @@ class Canvas extends Control:
 		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and right_call.is_valid():
 			right_call.call(event.position)
 			accept_event()
-		elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and right_release_call.is_valid():
-			right_release_call.call(event.position)
-			accept_event()
-		elif event is InputEventMouseMotion and hover_call.is_valid():
-			hover_call.call(event.position)
-
-	func _notification(what: int) -> void:
-		if what == NOTIFICATION_MOUSE_EXIT_SELF and hover_call.is_valid(): hover_call.call(Vector2(-INF, -INF))
 
 	func _get_tooltip(at_position: Vector2) -> String:
 		return tip_call.call(at_position)
 
-## The original's picture tooltip of a global spell: the window frame of the
-## TOOLTIP sheet with its shade, the spell's picture with its name beside it,
-## and its description under them (matched against an original capture:
-## 40 px side margins, the picture 13 px from the top, the name 10 px right of
-## it, the description 14 px under it). It opens beside the cell it describes.
-class SpellTip extends Control:
-	const MARGIN := Vector2(40, 13)
-	const PICTURE := Vector2(70, 50)
-	const GAP := 10.0
-	const BODY_GAP := 14.0
-	const BOTTOM := 12.0
-	const WRAP := 360.0
-	## TOOLTIP: the window background tile, the edges of the framed square
-	## (4 px) and the SYMBOLS shade swatch.
-	const TILE := Rect2(150, 50, 50, 50)
-	const FRAME := Rect2(200, 50, 56, 55)
-	const EDGE := 4.0
-	const SHADE := Rect2(225, 45, 10, 10)
-	const SHADE_OFFSET := 5.0
-	const OFFSET := Vector2(14, 13)
-	var font: Font
-	var font_size := 15
-	var color := Color("d8c89a")
-	var picture: Texture2D
-	var title := ""
-	var body := ""
-	var sheet: Texture2D
-	var frame: StyleBoxTexture
-	var shade: Texture2D
-	## Side and top margins, the space under the description and its wrap
-	## width; the hero screen's tip is roomier (ELHeroScreenView).
-	var margin := MARGIN
-	var bottom := BOTTOM
-	var wrap := WRAP
-	## The framed picture's size: a global spell's 70 x 50, a skill's 50 x 50
-	## (the hero screen's skill tooltip uses the same window).
-	var picture_size := PICTURE
-	var _body_width := 0.0
-
-	func setup(tooltip_sheet: Texture2D, shade_sheet: Texture2D, text_font: Font, text_size: int) -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		font = text_font
-		font_size = text_size
-		shade = shade_sheet
-		sheet = tooltip_sheet
-		if sheet != null:
-			frame = StyleBoxTexture.new()
-			frame.texture = sheet
-			frame.region_rect = FRAME
-			frame.set_texture_margin_all(EDGE)
-			frame.draw_center = false
-		hide()
-
-	## Shows the tip beside `cell`, kept inside `bounds` (both in the parent's units).
-	func open(cell: Rect2, bounds: Rect2, spell_picture: Texture2D, spell_title: String, spell_body: String) -> void:
-		picture = spell_picture
-		title = spell_title
-		body = spell_body.strip_edges()
-		var head := margin.x * 2 + picture_size.x + GAP + font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		_body_width = 0.0
-		var body_height := 0.0
-		if not body.is_empty():
-			_body_width = minf(ceilf(font.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x) + 1, wrap)
-			body_height = font.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, _body_width, font_size).y
-		size = Vector2(ceilf(maxf(head, margin.x * 2 + _body_width)), ceilf(margin.y + picture_size.y + (BODY_GAP + body_height if body_height > 0 else 0.0) + bottom))
-		var at := Vector2(cell.end.x + OFFSET.x, cell.position.y + OFFSET.y)
-		if at.x + size.x > bounds.end.x: at.x = cell.position.x - OFFSET.x - size.x
-		at.x = clampf(at.x, bounds.position.x, maxf(bounds.position.x, bounds.end.x - size.x))
-		at.y = clampf(at.y, bounds.position.y, maxf(bounds.position.y, bounds.end.y - size.y))
-		position = at
-		show()
-		queue_redraw()
-
-	func _draw() -> void:
-		var area := Rect2(Vector2.ZERO, size)
-		if shade != null: draw_texture_rect_region(shade, Rect2(area.position + Vector2(SHADE_OFFSET, SHADE_OFFSET), area.size), SHADE, Color(0, 0, 0, 0xbf / 255.0))
-		if sheet == null: draw_rect(area, Color(0.14, 0.15, 0.14))
-		else:
-			# The background tile repeats inside the edges, cut at the far ones.
-			var inner := area.grow(-EDGE)
-			var y := inner.position.y
-			while y < inner.end.y:
-				var x := inner.position.x
-				var high := minf(TILE.size.y, inner.end.y - y)
-				while x < inner.end.x:
-					var wide := minf(TILE.size.x, inner.end.x - x)
-					draw_texture_rect_region(sheet, Rect2(x, y, wide, high), Rect2(TILE.position, Vector2(wide, high)))
-					x += TILE.size.x
-				y += TILE.size.y
-			draw_style_box(frame, area)
-		var frame_rect := Rect2(margin, picture_size)
-		if picture != null: draw_texture_rect(picture, frame_rect, false)
-		draw_rect(frame_rect.grow(1), Color(0, 0, 0, 0.85), false, 1.0)
-		# The name (with a skill's rank under it) is centred on the picture.
-		var lines := title.count("
-")
-		var line_height := font.get_height(font_size)
-		var baseline := margin.y + picture_size.y * 0.5 + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5 - lines * line_height * 0.5
-		_text(Vector2(margin.x + picture_size.x + GAP, baseline), title, -1)
-		if not body.is_empty(): _text(Vector2(margin.x, margin.y + picture_size.y + BODY_GAP + font.get_ascent(font_size)), body, _body_width)
-
-	func _text(at: Vector2, text: String, width: float) -> void:
-		draw_multiline_string(font, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, -1, Color(0, 0, 0, 0.8))
-		draw_multiline_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, -1, color)
+	func tip_content(at_position: Vector2) -> Dictionary:
+		return content_call.call(at_position) if content_call.is_valid() else {}

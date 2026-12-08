@@ -75,13 +75,6 @@ var research_cell: ResearchCell
 const RESEARCH_GAP := 32
 signal research_pressed
 var _plate_row := {}
-var tooltip: PanelContainer
-var tooltip_title: Label
-var tooltip_picture: TextureRect
-var tooltip_body: Label
-var tooltip_subject := -1
-## A hero slot whose map tooltip the held right button shows (#286), or null.
-var _slot_tip: PortraitSlot
 var precombat: Control
 var begin_button: CutButton
 var cancel_button: CutButton
@@ -254,7 +247,6 @@ func build(source: ELAdventureSession) -> bool:
 	_build_slots()
 	_build_buttons()
 	_build_bar()
-	_build_tooltip()
 	_build_precombat()
 	resized.connect(_layout)
 	_layout()
@@ -570,13 +562,9 @@ func _build_slots() -> void:
 			if event is InputEventMouseButton and event.double_click and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and slot.hero >= 0 and not slot.disabled:
 				if mode == "buildings": building_opened.emit(slot.hero)
 				elif mode != "spells": hero_opened.emit(slot.hero)
-			_column_wheel(event)
-			# The held right button shows a listed hero's map tooltip, as it does
-			# over the hero on the map (remake convenience, #286).
-			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-				if event.pressed and mode == "heroes" and slot.hero >= 0: _show_slot_tip(slot)
-				elif not event.pressed and _slot_tip != null: _hide_slot_tip())
-		slot.mouse_exited.connect(func(): if _slot_tip == slot: _hide_slot_tip())
+			# The held right button shows a listed hero's or building's map
+			# tooltip, as over it on the map (#286; ELAdventureView first_tips).
+			_column_wheel(event))
 		slots.append(slot)
 
 func _build_buttons() -> void:
@@ -772,79 +760,6 @@ static func day_text(source: ELProfile, day: int) -> String:
 	if format == "CtrlDayText": format = "%d Day, %d Week"
 	return format % [(number - 1) % 7 + 1, (number - 1) / 7 + 1]
 
-func _build_tooltip() -> void:
-	tooltip = new_tip_panel()
-	canvas.add_child(tooltip)
-	tooltip_title = tooltip.get_child(0).get_child(0)
-	tooltip_picture = tooltip.get_child(0).get_child(1).get_child(0)
-	tooltip_body = tooltip.get_child(0).get_child(1).get_child(1)
-
-## The map tooltip's panel (hidden): the title over the picture and the text
-## beside it. Other screens reuse it for the same content (fill_tip).
-func new_tip_panel() -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", tooltip_style())
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rows_box := VBoxContainer.new()
-	rows_box.add_theme_constant_override("separation", 3)
-	panel.add_child(rows_box)
-	var title := Label.new()
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_override("font", _italic)
-	title.add_theme_font_size_override("font_size", TOOLTIP_SIZE)
-	title.add_theme_color_override("font_color", Color("e2d29a"))
-	rows_box.add_child(title)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 12)
-	rows_box.add_child(columns)
-	var picture := TextureRect.new()
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	columns.add_child(picture)
-	# A building's upgrade dashes over its picture (content "marks", #416).
-	var marks := ELUpgradeMarks.Overlay.new()
-	marks.profile = profile
-	picture.add_child(marks)
-	var body := Label.new()
-	body.add_theme_font_override("font", _italic)
-	body.add_theme_font_size_override("font_size", TOOLTIP_SIZE)
-	body.add_theme_color_override("font_color", Color("e2d29a"))
-	body.add_theme_constant_override("line_spacing", -1)
-	body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	columns.add_child(body)
-	panel.hide()
-	return panel
-
-## Fills a new_tip_panel() with describe() content and shows it at its laid-out
-## size; false (and hidden) for content with nothing to show.
-static func fill_tip(panel: PanelContainer, content: Dictionary) -> bool:
-	if content.is_empty() or (content.get("picture") == null and ELTooltipWidth.blank(str(content.get("title", ""))) and ELTooltipWidth.blank(str(content.get("text", "")))):
-		panel.hide()
-		return false
-	var title: Label = panel.get_child(0).get_child(0)
-	var picture: TextureRect = panel.get_child(0).get_child(1).get_child(0)
-	var body: Label = panel.get_child(0).get_child(1).get_child(1)
-	title.text = content.title
-	title.visible = not str(content.title).is_empty()
-	body.text = content.text
-	ELTooltipWidth.fit(body)
-	picture.texture = content.picture
-	picture.custom_minimum_size = content.picture_size
-	if picture.get_child_count() > 0 and picture.get_child(0) is ELUpgradeMarks.Overlay:
-		var marks: ELUpgradeMarks.Overlay = picture.get_child(0)
-		marks.show_marks(marks.profile, int(content.get("marks", 0)) if content.picture != null else 0)
-	# A wrapped text's height is measured at the label's own width, which the
-	# panel sets only later: still the width of the tooltip before (a
-	# monster's 90 px), a building's two lines measured as ten and the panel
-	# stretched below them (#168). The label takes its width first; its height
-	# is measured again at that width once it has it.
-	var width := body.get_minimum_size().x if body.autowrap_mode == TextServer.AUTOWRAP_OFF else body.custom_minimum_size.x
-	body.size = Vector2(width, 0)
-	body.update_minimum_size()
-	panel.reset_size()
-	panel.show()
-	return true
-
 static func tooltip_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.13, 0.145, 0.13, 0.94)
@@ -1002,19 +917,6 @@ func building_icon(index: int) -> Texture2D:
 	atlas.filter_clip = true
 	return atlas
 
-## Shows the tooltip near a window position; an empty description hides it.
-func show_tooltip(id: int, content: Dictionary, at: Vector2) -> void:
-	if not fill_tip(tooltip, content):
-		tooltip_subject = -1
-		return
-	tooltip_subject = id
-	var local := at / scale_factor + Vector2(18, 18)
-	var limit := Vector2(858 + right_shift, 740)
-	var extent := tooltip.get_combined_minimum_size()
-	if local.x + extent.x > limit.x: local.x = maxf(0, at.x / scale_factor - extent.x - 12)
-	if local.y + extent.y > limit.y: local.y = maxf(0, at.y / scale_factor - extent.y - 12)
-	tooltip.position = local
-
 ## The second game's pre-battle sizes (ELSecondPrecombatView): the question
 ## and names, and the values and captions (#134).
 const PRECOMBAT_NAME_SIZE := 20
@@ -1130,7 +1032,6 @@ const ACCEPT_AT := Vector2(40, 136)
 ## `choice`: the check mark (and the cross when `declinable`) instead of the
 ## original wide strip, for the remake's free movement.
 func show_precombat(hero_id: int, opponent_id: int, number: int, total: int, declinable := false, choice := false) -> void:
-	tooltip.hide()
 	if begin_button != null: begin_button.visible = not choice
 	if accept_button != null: accept_button.visible = choice
 	if cancel_button != null: cancel_button.visible = choice and declinable
@@ -1188,12 +1089,11 @@ func lower_precombat() -> void:
 	precombat_low = true
 	_place_precombat()
 
-## The map tooltip belongs to the world: leaving the map area hides it.
-func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and tooltip.visible and _slot_tip == null:
-		var local: Vector2 = event.position / scale_factor
-		var strip := Rect2(remake_strip.position, remake_strip.size)
-		if not map_rect().has_point(event.position) or strip.has_point(local) or (precombat.visible and Rect2(precombat.position, precombat.size).has_point(local)): show_tooltip(-1, {}, event.position)
+## True over the HUD's own strips drawn over the map area (the remake
+## strip, the pre-battle panel), where the map shows no tooltip.
+func over_panel(at: Vector2) -> bool:
+	var local := at / scale_factor
+	return Rect2(remake_strip.position, remake_strip.size).has_point(local) or (precombat.visible and Rect2(precombat.position, precombat.size).has_point(local))
 
 ## The mouse wheel over the column's slots or arrows scrolls it an entry a
 ## notch, as its arrows do (remake convenience, #278): heroes, buildings by
@@ -1201,27 +1101,7 @@ func _input(event: InputEvent) -> void:
 func _column_wheel(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]): return
 	get_viewport().set_input_as_handled()
-	if _slot_tip != null: _hide_slot_tip()
 	scroll(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
-
-func _show_slot_tip(slot: PortraitSlot) -> void:
-	var item := state.object(slot.hero)
-	if item.is_empty(): return
-	_slot_tip = slot
-	show_tooltip(slot.hero, describe(item, _art.resolve(item).get("row", {})), get_viewport().get_mouse_position())
-	_place_slot_tip.call_deferred(slot)
-
-## The column's tooltip opens to the left of the slot, level with it (the
-## map's placement would run off the screen's right edge); placed once the
-## panel has its laid-out size.
-func _place_slot_tip(slot: PortraitSlot) -> void:
-	if _slot_tip != slot or not tooltip.visible: return
-	var extent := tooltip.size
-	tooltip.position = Vector2(maxf(0.0, slot.position.x - extent.x - 6.0), clampf(slot.position.y, 0.0, maxf(0.0, 740.0 - extent.y)))
-
-func _hide_slot_tip() -> void:
-	_slot_tip = null
-	show_tooltip(-1, {}, Vector2.ZERO)
 
 ## Moves the column by one entry (-1 up, +1 down) within the listed entries.
 func scroll(step: int) -> void:
@@ -1333,7 +1213,6 @@ func refresh(selected_hero: int, budget: Dictionary, can_act: bool) -> void:
 		slots[slot_index].set_states(_states_sheet, hero_states(state, walker))
 		slots[slot_index].set_skill_mark(not walker.is_empty() and walker.get("type") == "hero" and walker.get("alive", false) and int(walker.get("skill_points", 0)) > 0)
 	_sync_minimap_fog()
-	if tooltip.visible and tooltip_subject >= 0 and not state.object(tooltip_subject).get("alive", false): tooltip.hide()
 
 ## One pass replaces the separate hero, income, five building-category and
 ## minimap scans. Read current dictionaries every refresh, so script changes

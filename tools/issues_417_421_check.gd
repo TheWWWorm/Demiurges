@@ -2,17 +2,19 @@ extends SceneTree
 ## Player reports #417-#421 (first game, hero screen and shops):
 ## - #417: every global spell cast on a hero (each GlobalSpells row aimed at a
 ##   hero that stays on it) shows its picture, name and description in the
-##   hero screen's "Global spells" row, under the pointer and held up by the
-##   right button.
-## - #418: a right click on a spellbook card holds its full description up
-##   (type, name, cost, text), still followed by the cantrip under it.
+##   hero screen's "Global spells" row while the right button is held.
+## - #418: the held right button on a spellbook card shows its full
+##   description (type, name, cost, text), still followed by the cantrip
+##   under it.
 ## - #419: the hero screen's 1024 frame pieces lie over the shared ones, so
 ##   the bottom strip under the spellbook has no gap.
 ## - #420: the "Skill upgrade" cells without an offer show the patterned
 ##   empty cell.
-## - #421: a right click on a skill on the shops' hero panel (laboratory,
-##   component portal, spellbook) holds the skill's tooltip up: its icon, name,
-##   rank and description, as on the hero screen.
+## - #421: the held right button on a skill on the shops' hero panel
+##   (laboratory, component portal, spellbook) shows the skill's tooltip: its
+##   icon, name, rank and description, as on the hero screen.
+## All of them show in the map's one tooltip (#432; ELCombatTooltip
+## picture_content / text_content); issue_432_check drives it with the button.
 ## Set ISSUES_417_421_OUT to a folder to save captures (run windowed).
 ##
 ##   godot --path game --script ../tools/issues_417_421_check.gd
@@ -31,10 +33,16 @@ func capture(name: String) -> void:
 	await frames(4)
 	root.get_texture().get_image().save_png(out + "/issues417-421-%s.png" % name)
 
-func motion(screen: ELHeroScreenView, at: Vector2) -> void:
-	var event := InputEventMouseMotion.new()
-	event.position = at
-	screen.sheet._gui_input(event)
+## A picture tooltip's parts: the picture, the title and the text.
+static func picture_parts(content: Dictionary) -> Dictionary:
+	var labels: Array = content.get("labels", [])
+	return {"picture": Dictionary(content.get("picture", {})).get("texture"), "title": str(labels[0].text) if labels.size() > 0 else "", "body": str(labels[1].text) if labels.size() > 1 else ""}
+
+## The lines of a text tooltip's content.
+static func text_of(content: Dictionary) -> String:
+	var lines: Array[String] = []
+	for label: Dictionary in content.get("labels", []): lines.append(str(label.text))
+	return "\n".join(lines)
 
 func description(profile: ELProfile, code: String) -> String:
 	var key := str(ELGlobalSpells.row(profile, code).get("Description", ""))
@@ -54,10 +62,9 @@ func skill_checks(screen: ELHeroScreenView, profile: ELProfile, code: String, ra
 	var point: Vector2 = ELHeroScreenView.SKILL_BOXES[0] + Vector2(30, 6)
 	var rank_title := profile.text(["T_BASIC", "T_ADVANCED", "T_EXPERT"][rank]).strip_edges()
 	var about := profile.text(str(ELHeroSkills.definition(profile, code, rank).get("Description", ""))).strip_edges()
-	check(screen.right_press(point) and screen.held_tip_shown(), "%s: a right press on a skill holds its tooltip up" % where)
-	var tip := screen.scroll_tip
-	check(tip != null and tip.visible and tip.picture != null and tip.title == screen._skill_name(code, rank).strip_edges() + "\n" + rank_title and tip.body == about,
-		"%s: the tooltip shows the skill's icon, name, rank and description (%s / %s)" % [where, tip.title.replace("\n", " / ") if tip != null else "", tip.body if tip != null else ""])
+	var tip := picture_parts(screen.tip_content(point))
+	check(tip.picture != null and tip.title == screen._skill_name(code, rank).strip_edges() + "\n" + rank_title and tip.body == about,
+		"%s: the held right button on a skill shows its icon, name, rank and description (%s / %s)" % [where, tip.title.replace("\n", " / "), tip.body])
 
 func _run() -> void:
 	var view: Node = load("res://scenes/duel.tscn").instantiate()
@@ -95,7 +102,7 @@ func _run() -> void:
 	map.open_hero_screen(int(hero.uid))
 	await frames(3)
 	var screen: ELHeroScreenView = map.hero_screen
-	check(screen != null and screen.scroll_tip != null, "the hero screen opens with its picture tooltip")
+	check(screen != null, "the hero screen opens")
 	if screen == null:
 		quit(1)
 		return
@@ -114,18 +121,12 @@ func _run() -> void:
 		record.active = [{"serial": 900, "code": code, "hero": int(hero.uid), "castle": -1, "protection": 0}]
 		screen.gs_scroll = 0
 		screen.refresh()
-		motion(screen, Vector2(5, 5))
-		motion(screen, cell)
-		var tip := screen.scroll_tip
-		if not (tip.visible and tip.picture != null and tip.title == ELGlobalSpells.title(profile, code).strip_edges() and tip.body == description(profile, code) and not tip.body.is_empty() and screen.tooltip_at(cell).is_empty()):
+		var tip := picture_parts(screen.tip_content(cell))
+		if not (tip.picture != null and tip.title == ELGlobalSpells.title(profile, code).strip_edges() and tip.body == description(profile, code) and not tip.body.is_empty() and screen.tooltip_at(cell).is_empty()):
 			wrong.append(code)
 		if code == "DFRL": await capture("global-spell-on-hero")
-	check(wrong.is_empty(), "#417: each of them shows its picture, name and description under the pointer (wrong: %s)" % ", ".join(wrong))
-	motion(screen, Vector2(5, 5))
-	check(not screen.scroll_tip.visible, "#417: the tooltip closes away from the spell")
-	check(screen.right_press(cell) and screen.scroll_tip.visible and screen.scroll_tip.title == ELGlobalSpells.title(profile, codes[-1]).strip_edges(), "#417: a right press holds it up")
-	screen.right_release()
-	check(not screen.scroll_tip.visible, "#417: letting the button go closes it")
+	check(wrong.is_empty(), "#417: each of them shows its picture, name and description (wrong: %s)" % ", ".join(wrong))
+	check(screen.tip_content(Vector2(5, 5)).is_empty(), "#417: away from the spell there is none")
 	record.active = kept
 	screen.refresh()
 
@@ -150,22 +151,18 @@ func _run() -> void:
 	var book_point := Vector2(29 + 53 * (slot % 5), 389 + 52 * (slot / 5)) + Vector2(25, 25)
 	var card := str(cards[slot])
 	var hint := ELRemakeText.t("Under it: %s (drawn in its place in battle once its runes are spent; returns to the slot when it is stored).", profile) % profile.text(str(profile.table("CombatSpells").get(cantrip, {}).get("Name", cantrip)))
-	check(screen.right_press(book_point) and screen.skill_tip != null, "#418: a right press on a book spell holds a tooltip up")
-	var shown := (screen.skill_tip.get_child(0) as Label).text if screen.skill_tip != null else ""
+	var shown := text_of(screen.tip_content(book_point))
+	check(not shown.is_empty(), "#418: the held right button on a book spell shows a tooltip")
 	check(shown.begins_with(ELCombatTooltip.spell_text(profile, card)) and shown.contains(profile.text("T_COST")), "#418: it gives the spell's type, name, cost and description (%s)" % shown.replace("\n", " / "))
 	check(shown.ends_with(hint), "#418: the cantrip under the spell is still named")
 	check(screen.tooltip_at(book_point).contains(hint), "#418: the hover tooltip keeps the cantrip line")
 	await capture("book-spell")
-	screen.right_release()
-	check(screen.skill_tip == null, "#418: letting the button go closes it")
 	if kept_under == null: hero.erase("rune_under")
 	else: hero.rune_under = kept_under
 
 	# Skills on the hero screen (the same tooltip the shops now show).
 	skill_checks(screen, profile, "CONC", 1, "hero screen")
 	await capture("hero-skill")
-	screen.right_release()
-	check(not screen.held_tip_shown(), "letting the button go closes the skill tooltip")
 	# #420 with offers: the cells past the offers stay patterned.
 	hero.skill_offers = ["HEAL"]
 	hero.skill_points = 1
@@ -198,10 +195,8 @@ func _run() -> void:
 		if map.first_shop != null:
 			skill_checks(map.first_shop, profile, "CONC", 1, "#421 laboratory")
 			await capture("laboratory-skill")
-			map.first_shop.right_release()
-			check(not map.first_shop.held_tip_shown(), "#421 laboratory: letting the button go closes it")
-			check(map.first_shop.right_press(map.first_shop.spec_rect(0).get_center()) == not map.first_shop.spec_tip_at(map.first_shop.spec_rect(0).get_center()).is_empty(), "#421 laboratory: the specialisation plate still answers as before")
-			map.first_shop.right_release()
+			var plate := map.first_shop.spec_rect(0).get_center()
+			check(text_of(map.first_shop.tip_content(plate)) == map.first_shop.spec_tip_at(plate).strip_edges() or map.first_shop.spec_tip_at(plate).is_empty(), "#421 laboratory: the specialisation plate still answers as before")
 			map._close_first_shop()
 			await frames(2)
 		break
@@ -214,7 +209,6 @@ func _run() -> void:
 		if map.rune_shop != null:
 			skill_checks(map.rune_shop, profile, "CONC", 1, "#421 component portal")
 			await capture("portal-skill")
-			map.rune_shop.right_release()
 			map._close_rune_shop()
 			await frames(2)
 		break
@@ -224,7 +218,6 @@ func _run() -> void:
 	if book != null:
 		skill_checks(book, profile, "CONC", 1, "#421 spellbook")
 		await capture("spellbook-skill")
-		book.right_release()
 		map._close_spellbook()
 		await frames(2)
 	print("FAILURES: %d" % fails)
