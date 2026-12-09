@@ -3436,11 +3436,11 @@ func _show_event(data: Dictionary) -> void:
 				battle_audio.effect("GainMana")
 				_figure_effect("GainMana", int(data.side))
 		"sptr_upkeep_cue":
-			# Original EL1 SPTR uses GreenDamage for each turn-start
-			# enchantment callback at the current paying hero, not its caster.
-			if profile.id == "el1" and models.has(int(data.side)):
-				battle_audio.effect("GreenDamage")
-				_figure_effect("GreenDamage", int(data.side))
+			# Thirsty Creatures shows LoseMana (effect and sound) at the
+			# paying hero each turn start in both originals, not its caster.
+			if profile.id in ["el1", "el2"] and models.has(int(data.side)):
+				battle_audio.effect("LoseMana")
+				_figure_effect("LoseMana", int(data.side))
 		"stsi_upkeep_draw_cue":
 			# Original EL1 STSI registers a separate Target/Draw
 			# during its own owner's turn-start upkeep callback.

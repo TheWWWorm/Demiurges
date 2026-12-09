@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 - Etherlords I: the end of a mission now dissolves from the map into the victory or defeat picture over half a second, as in the original, instead of cutting to it ([#450](https://github.com/TheWWWorm/Demiurges/issues/450)).
 - Etherlords I map: ether sources, volcanoes and buildings such as springs and shrines keep their particle effects in explored fog, where they stay drawn, instead of losing them as soon as they leave sight. At night such a source looked lit but bare ([#451](https://github.com/TheWWWorm/Demiurges/issues/451)).
 - Etherlords I: the component portal's buy and return buttons are enabled only when they can act, and drawn dimmed when they cannot, as in the original; "buy all runes for all spells" always stays enabled ([#452](https://github.com/TheWWWorm/Demiurges/issues/452)).
+- Thirsty Creatures plays its own effect and sound in both games, as in the originals: at each turn start the paying hero shows the ether-loss effect, instead of the snake-venom damage in the first game and nothing in the second ([#453](https://github.com/TheWWWorm/Demiurges/issues/453)).
 
 ## 0.40.2
 

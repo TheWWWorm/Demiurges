@@ -3468,10 +3468,10 @@ func _turn_enchantments(at_start: bool) -> void:
 			# The earlier global BlueStasis turn cue is independent.
 			if profile.id == "el1" and e.card == "STSI":
 				_emit({"kind": "stsi_upkeep_draw_cue", "side": attacker})
-			# EL1 SPTR slot 2 invokes original
-			# GreenDamage for a nonempty current army at its active hero;
-			# the callback is independent of the already-accounted ether.
-			if profile.id == "el1" and e.card == "SPTR" and not army(attacker).is_empty():
+			# In both originals each Thirsty Creatures copy shows LoseMana at
+			# the paying hero whenever that hero has creatures, even when no
+			# ether is left to pay.
+			if profile.id in ["el1", "el2"] and e.card == "SPTR" and not army(attacker).is_empty():
 				_emit({"kind": "sptr_upkeep_cue", "side": attacker, "amount": price})
 		else:
 			# The artifact tracker's gas and venom recipes use these two hooks;
