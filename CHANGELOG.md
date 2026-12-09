@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+- Thirsty Creatures plays its own effect and sound in both games, as in the originals: at each turn start the paying hero shows the ether-loss effect, instead of the snake-venom damage in the first game and nothing in the second ([#453](https://github.com/TheWWWorm/Demiurges/issues/453)).
+
 ## 0.40.2
 
 ### Battle lighting
