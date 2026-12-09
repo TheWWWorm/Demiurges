@@ -2,6 +2,33 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.40.1
+
+### Battle lighting
+
+- Glowing weapons keep their light but cast short, soft shadows, as with path tracing: the long hard wedges thrown across the ground by a hero's legs, body or wings are gone, and the shadows no longer jump as the glow flickers. Armour glints stay as they were, without white blots on the blade.
+
+### Etherlords II map
+
+- The map is brighter at night: the moon gives more light.
+- Weapon glow stays lit while a hero gestures or walks on the map ([#438](https://github.com/TheWWWorm/Demiurges/issues/438)).
+- Rain rings on water are sparse instead of a regular grid ([#444](https://github.com/TheWWWorm/Demiurges/issues/444)).
+- Teleporters in colourless (Pale Rust) zones keep their glowing disc instead of turning black ([#445](https://github.com/TheWWWorm/Demiurges/issues/445)).
+- Tooltips appear over a figure's drawn body, not a large box of ground around it, so a figure in front no longer shows its neighbour ([#446](https://github.com/TheWWWorm/Demiurges/issues/446)).
+- The event log shows each entry's icon ([#437](https://github.com/TheWWWorm/Demiurges/issues/437)).
+- The "nothing useful found" message after searching a corpse stays inside its frame ([#447](https://github.com/TheWWWorm/Demiurges/issues/447)).
+- The save/load list sorts by race, name, date or time when you click a column header, as in the original's update 1.03 ([#440](https://github.com/TheWWWorm/Demiurges/issues/440)).
+- Using the Artifact Reconstructor plays the recharge stars ([#435](https://github.com/TheWWWorm/Demiurges/issues/435)).
+- After a dialogue, the view no longer keeps turning with the pointer ([#434](https://github.com/TheWWWorm/Demiurges/issues/434)).
+- Kinet campaign mission 2: killing either Chaot on the boat no longer stalls the mission.
+- With path tracing, entering a battle from the map keeps the loading screen up until the picture is ready.
+
+### Battles
+
+- F9 asks before loading the quick save, so a stray key no longer throws a battle away ([#442](https://github.com/TheWWWorm/Demiurges/issues/442)).
+- A fallen hero's death glow no longer replays over the body ([#439](https://github.com/TheWWWorm/Demiurges/issues/439)).
+- The cursor of a creature's own ability lights only targets the ability accepts, e.g. the Aviak Marksman's shot only an attacking enemy ([#443](https://github.com/TheWWWorm/Demiurges/issues/443)).
+
 ## 0.40.0
 
 ### Battle lighting
