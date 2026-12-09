@@ -1550,11 +1550,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				# castle tower or figure drawn over the ground behind it.
 				var shown := _object_at(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL, event.position, event.device == InputEvent.DEVICE_ID_EMULATION) if hud != null else -1
 				# Second game: the click uses the figure the cursor shows (its
-				# reach around the figure, ELSecondMapTooltips.object_at), not
+				# drawn body, else its reach, ELSecondMapTooltips.object_at), not
 				# the ground tile under the pointer: a click off a creature's
 				# middle walked to that tile instead of attacking, by a route
 				# that depended on the side clicked (#155).
-				if second_hud != null and corpse < 0: shown = second_click_figure(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL)
+				if second_hud != null and corpse < 0: shown = second_click_figure(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL, event.position)
 				var picked := state.object(shown)
 				if body.get("enabled", false):
 					_click_ground(Vector2i(body.x, body.y), corpse)
@@ -1568,6 +1568,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			map_tip.release()
 			second_hud.hide_map_tooltip()
 	elif event is InputEventMouseMotion and dragging:
+		# The right button is up though its release never reached the map (a
+		# window over it took the release, or the game lost focus): the drag
+		# is over, and the view does not follow the pointer (#434).
+		if (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) == 0:
+			dragging = false
+			return
 		# Options: mouse rotation speed and (second game) inverted rotation.
 		var turn := float(settings.values.get("mouse_rotation", 1.0)) if settings != null else 1.0
 		if settings != null and bool(settings.values.get("invert_rotation", false)): turn = -turn
@@ -1614,6 +1620,20 @@ func _shop_hotkey(key: InputEventKey) -> void:
 ## _unhandled_input marks the moves that reached the map. A right release
 ## anywhere ends the press.
 func _input(event: InputEvent) -> void:
+	# Both games: a right release ends the camera drag (and the second game's
+	# press and its tooltip) wherever it lands, over a window, menu or script
+	# box (Esc or a speaking character opened one while the button was held),
+	# during a fade or the first-person walk. A box that opens drops the
+	# second game's press (_right_down) but not the drag, so ending the drag
+	# cannot wait for that press either; otherwise once the box closes the
+	# view keeps turning with the pointer (#434).
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
+		dragging = false
+		if second_hud != null and _right_down:
+			_right_down = false
+			_cursor_moved = true
+			map_tip.release()
+			second_hud.hide_map_tooltip()
 	var blocked := _mission_fade != null or (not paused and _reward_transition())
 	var key := event as InputEventKey
 	if key != null:
@@ -1646,22 +1666,11 @@ func _input(event: InputEvent) -> void:
 		_pointer = event.position
 		_pointer_on_map = false
 		_cursor_moved = true
-	# First game: a right release over a window or menu (Esc opened one while
-	# the button was held) still ends the camera drag and the info panel,
-	# or the view would keep turning and the panel stay on screen.
-	if hud != null and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
-		dragging = false
 	if second_hud == null: return
 	if event is InputEventMouseMotion:
 		_tip_point = event.position
 		_tip_on_map = false
 		_tip_moved = true
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed and _right_down:
-		_right_down = false
-		_cursor_moved = true
-		dragging = false
-		map_tip.release()
-		second_hud.hide_map_tooltip()
 
 func _second_right_press(at: Vector2) -> void:
 	_right_down = true
@@ -1717,14 +1726,57 @@ func _map_tooltip_blocked() -> bool:
 		or first_shop != null or rune_shop != null or shop != null or skills != null or spellbook != null or notebook != null \
 		or second_hud.menu.visible or result_shown
 
-## The object under the last map cursor position, or -1.
+## The object under the last map cursor position, or -1. As in the original
+## (a render pick), only an object's drawn figure shows its tooltip: the
+## ground around it shows nothing, and of two figures drawn over each other
+## the nearer one wins (#446).
 func _map_tip_pick() -> int:
 	if not _tip_on_map or _tip_point.x < 0: return -1
 	var corpse := _corpse_under_pointer(_tip_point)
 	if corpse >= 0: return corpse
+	var drawn := _drawn_pick(_tip_point)
+	if drawn >= 0: return drawn
+	# An object the map draws nothing of its own for keeps its footprint.
 	var hit: Variant = _ground_hit(_tip_point)
 	if hit == null: return -1
-	return ELSecondMapTooltips.object_at(state, Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL)
+	var ground := ELSecondMapTooltips.object_at(state, Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL)
+	return ground if ground >= 0 and not world.drawn(ground) else -1
+
+## Second game: the pickable object (corpses aside) whose drawn figure is
+## under a screen point, or -1. The cursor and the tooltip ask for the same
+## point in one frame, so the last answer is kept for that frame.
+var _drawn_last := {}
+func _drawn_pick(screen: Vector2) -> int:
+	if world == null or camera == null or state == null or screen.x < 0: return -1
+	var frame := Engine.get_process_frames()
+	if _drawn_last.get("frame", -1) == frame and _drawn_last.get("at") == screen: return int(_drawn_last.id)
+	var origin := camera.project_ray_origin(screen)
+	# Nothing beyond the ground under the pointer (a cell's slack for feet
+	# set into it) is drawn there.
+	var ground: Variant = _ground_hit(screen)
+	var reach := origin.distance_to(world.to_global(ground)) + ELAdventureTerrain.CELL if ground != null else 1000.0
+	var picked := world.drawn_object_at(origin, camera.project_ray_normal(screen), _pick_candidates(), func(id: int) -> bool:
+		return ELSecondMapTooltips.pickable(state, state.object(id)), reach)
+	_drawn_last = {"frame": frame, "at": screen, "id": picked}
+	return picked
+
+## Objects with a figure that can ever show a tooltip (terrain decoration and
+## corpses left out), listed again when objects come or go.
+var _pick_ids: Array = []
+var _pick_ids_count := -1
+func _pick_candidates() -> Array:
+	if _pick_ids_count != state.objects.size():
+		_pick_ids_count = state.objects.size()
+		_pick_ids.clear()
+		for id: int in state.objects:
+			var item: Dictionary = state.objects[id]
+			if item.get("group") != "terrain_objects" and item.get("type") != "corpse": _pick_ids.append(id)
+	return _pick_ids
+
+## Second game: the hero or creature drawn under a screen point, or -1.
+func _drawn_figure(screen: Vector2) -> int:
+	var drawn := _drawn_pick(screen)
+	return drawn if state.object(drawn).get("type") in ["hero", "monster"] else -1
 
 ## Updates come from cursor moves (at most ten a second) and, while the
 ## camera moves, five times a second; between them the timers run.
@@ -1808,7 +1860,16 @@ func update_cursor() -> void:
 					var corpse := state.object(context.picked)
 					context.tile = Vector2i(corpse.x, corpse.y)
 					context.in_bounds = true
-				elif context.in_bounds: context.picked = ELSecondMapTooltips.object_at(state, point, true)
+				else:
+					# A figure drawn under the pointer is the one acted on (the
+					# tooltip's pick); off any figure, the reach around one on
+					# the ground (#155).
+					context.picked = _drawn_figure(_pointer)
+					if context.picked >= 0:
+						var figure := state.object(context.picked)
+						context.tile = Vector2i(figure.x, figure.y)
+						context.in_bounds = true
+					elif context.in_bounds: context.picked = ELSecondMapTooltips.object_at(state, point, true)
 			else:
 				# A tall figure near the map edge is drawn over ground
 				# beyond it: the pick then gives the cursor its tile.
@@ -1978,10 +2039,12 @@ func _object_at(point: Vector2, screen := Vector2(-1, -1), touch := false) -> in
 	return best if best >= 0 else building
 
 ## Second game: the hero or creature a left click at `point` (map cells)
-## acts on, the one the cursor shows (ELSecondMapTooltips.object_at, the
-## figure's reach); -1 for none or the hero giving the order (#155).
-func second_click_figure(point: Vector2) -> int:
-	var figure := ELSecondMapTooltips.object_at(state, point, true)
+## acts on, the one the cursor shows: the figure drawn at `screen` when
+## given, else the figure's reach (ELSecondMapTooltips.object_at); -1 for
+## none or the hero giving the order (#155, #446).
+func second_click_figure(point: Vector2, screen := Vector2(-1, -1)) -> int:
+	var figure := _drawn_figure(screen)
+	if figure < 0: figure = ELSecondMapTooltips.object_at(state, point, true)
 	return figure if state.object(figure).get("type") in ["hero", "monster"] and figure != _hero_id() else -1
 
 ## Slack (world units) around a figure's drawn body for picking it with the
@@ -2431,8 +2494,8 @@ func colorless_drain(uid: int) -> void:
 	if effects != null: effects.start(name, entry, 0.0)
 	if audio != null: audio.start_sound(name, entry.merged({"file": "Adventure/whitezonehb.wav", "near": 8.0, "far": 16.0, "loop": false}, true))
 
-## Second game, after a specialization
-## shrine or a beacon: Bereserk.pfx once where the hero stands and
+## Second game, after a specialization shrine, a beacon or the Artifact
+## Reconstructor: Bereserk.pfx once where the hero stands and
 ## Adventure\stars1.wav placed there (near 1, far 32). Not saved.
 func hero_change_effect(uid: int) -> void:
 	var hero := state.object(uid)

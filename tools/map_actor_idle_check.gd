@@ -30,8 +30,79 @@ func _run() -> void:
 		["Fire Elemental", "ad417", "Creatures/SmBlueElemental01", ""],
 		["Chaot warrior", "he204", "Heroes/SmRedHeroMaleWarrior00", "Heroes/SmRedWarriorTransport00"]]:
 		await _actor(profile, fixture)
+	var second := ELProfile.new()
+	if second.mount("el2", ROOT + " II"):
+		await _gesture_glow(second, ["Konnar", "he204", "Heroes/Alpha\\smRedHeroMaleWarrior00", "Heroes/RedWarriorTransport00"])
+	else: print("SKIP: EL2 installed assets unavailable: " + second.error)
 	print("MAP ACTOR IDLE: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+## #438: a hero's weapon glow went out while the hero gestured on the map
+## (an idle variant, cspecial<n>), because only the idle clip had particles.
+## The original loads CreaturesPFX/<model>/Special<n>.pfx for the variant,
+## and each of them carries the glow.
+func _gesture_glow(profile: ELProfile, fixture: Array) -> void:
+	await _actor(profile, fixture)
+	var label := str(fixture[0])
+	var session := ELAdventureSession.new()
+	var uid := 12
+	session.objects[uid] = {"uid": uid, "alive": true, "type": "hero", "name": label, "visible": true}
+	var world := ELAdventureScene.new()
+	root.add_child(world)
+	world.set_process(false)
+	world.object_lights.set_process(false)
+	var presentation := ELFirstMapPresentation.new()
+	world.add_child(presentation)
+	presentation.set_process(false)
+	presentation.profile = profile
+	presentation.state = session
+	presentation.world = world
+	presentation.second = true
+	var effects := ELAdventureEffects.new()
+	world.add_child(effects)
+	presentation.effects = effects
+	effects.profile = profile
+	effects.weather_layer = Node3D.new()
+	effects.add_child(effects.weather_layer)
+	effects.set_process(false)
+	var model := ELModel.new()
+	world.add_child(model)
+	check(model.build(profile, str(fixture[1]), str(fixture[2]), str(fixture[3])) and model.special_count() > 0, label + " has idle variants on the map")
+	model.play("cidle")
+	model.set_process(false)
+	world.actors[uid] = model
+	world.object_models[uid] = model
+	presentation._connect_model(uid)
+	var name := "actor_idle:%d" % uid
+	for index in model.special_count():
+		var clip := "cspecial%d" % (index + 1)
+		check(model.play(clip), label + " plays " + clip)
+		model.set_process(false)
+		var effect: Dictionary = effects.effects.get(name, {})
+		check(not effect.is_empty() and ELArchive.key(str(effect.entry.file)) == "creaturespfx/he204/special%d.pfx" % (index + 1), label + " " + clip + " runs its own particles")
+		check(_glows(effects, name), label + "'s weapon still glows during " + clip)
+	# The clip the map actually walks with, whatever its own name.
+	var walk := ELAdventureScene.walk_clip(model)
+	check(model.play(walk), label + " walks with " + walk)
+	model.set_process(false)
+	var moving: Dictionary = effects.effects.get(name, {})
+	check(not moving.is_empty() and ELArchive.key(str(moving.entry.file)) == "creaturespfx/he204/walk.pfx" and _glows(effects, name), label + "'s weapon glows while walking (" + walk + ")")
+	model.play("cidle")
+	check(_glows(effects, name), label + "'s weapon glows again at rest")
+	world.free()
+	await process_frame
+
+## Some frame of the effect lights the map.
+func _glows(effects: ELAdventureEffects, name: String) -> bool:
+	var effect: Dictionary = effects.effects.get(name, {})
+	if effect.is_empty(): return false
+	for frame in (effect.file as ELParticleFile).frames:
+		effect.elapsed = float(frame) / ELParticleFile.FPS + 0.0001
+		effect.frame = -1
+		effects._advance(name, 0.0)
+		for glow: Array in effects.glow_sources(true):
+			if (glow[2] as Vector3).length_squared() > 0.000001: return true
+	return false
 
 func _catalog(edition: String) -> void:
 	var folder := ProjectSettings.globalize_path("res://../build/map-light-source-audit")
@@ -150,10 +221,20 @@ func _actor(profile: ELProfile, fixture: Array, require_glow := true) -> void:
 	presentation._connect_model(uid)
 	check(model.animation_started.get_connections().size() == 1 and model.animation_looped.get_connections().size() == 1,
 		label + " reconnecting does not duplicate animation callbacks")
-	model.animation_started.emit("cwalk")
-	check(not effects.effects.has(name), label + " leaving idle stops its particles")
+	model.animation_started.emit("udeath")
+	check(not effects.effects.has(name), label + " a clip without map particles stops them")
 	model.animation_looped.emit("cidle")
 	check(effects.effects.has(name), label + " the next idle round restarts its particles")
+	# Each state loads its own file in place of the last (#438).
+	for clip: String in ["cspecial1", "cwalk"]:
+		var wanted := ELFirstMapPresentation.actor_clip_file(profile, str(fixture[1]), clip)
+		model.animation_started.emit(clip)
+		var running: Dictionary = effects.effects.get(name, {})
+		if wanted.is_empty(): check(running.is_empty(), label + " %s without its own file stops the particles" % clip)
+		else: check(not running.is_empty() and ELArchive.key(str(running.entry.file)) == ELArchive.key(wanted) and running.get("anchor") == model,
+			label + " %s plays its own native particles on the figure" % clip)
+	model.animation_started.emit("cidle")
+	check(effects.effects.has(name) and ELArchive.key(str(effects.effects[name].entry.file)) == expected, label + " the idle clip brings the idle particles back")
 	model.visible = false
 	model.animation_looped.emit("cidle")
 	check(not effects.effects.has(name), label + " a hidden figure cannot light the map")

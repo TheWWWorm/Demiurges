@@ -379,7 +379,32 @@ func attach(model: ELModel) -> void:
 		model.animation_started.connect(_figure_animation.bind(model))
 	if not model.animation_looped.is_connected(_figure_animation):
 		model.animation_looped.connect(_figure_animation.bind(model))
+	if not model.animation_finished.is_connected(_figure_clip_ended):
+		model.animation_finished.connect(_figure_clip_ended.bind(model))
 	if not model.clip.is_empty(): _figure_animation(model.clip, model)
+
+## A one-shot clip has ended (a death, a victory, a hit) and no next clip
+## replaced it: its cyclic particles start no further cycle, and the cycles
+## already running play out (player report #439). The second game sets a
+## figure's particle frame from its clip frame each tick (release 1.01; the
+## particle system's own clock skips figure particles), so
+## nothing cycles past a clip that has stopped. The cyclic death files of
+## most heroes (he201 / he205 death.pfx, loop end at the clip's last frame)
+## otherwise replayed their swirl over the fallen figure for the rest of the
+## battle.
+func _figure_clip_ended(clip: String, model: ELModel) -> void:
+	# The view may already have started the next clip (a hit back to idle),
+	# whose particles are new and keep cycling.
+	if not is_instance_valid(model) or model.playing or model.clip != clip: return
+	var emitter: Variant = _figure_emitters.get(model.get_instance_id())
+	if emitter == null or not emitter.active or not emitter.loop or not is_same(emitter.follow, model): return
+	var file: ELParticleFile = emitter.entry.file
+	# The cycle the clip's last frame belongs to is the last one; a cycle
+	# starting exactly as the clip ends is not begun.
+	var last := maxi(0, int(float(emitter.elapsed) * ELParticleFile.FPS) - 1) / file.loop_end
+	emitter.loop = false
+	emitter.last_cycle = last
+	emitter.life = last * file.loop_end + (file.loop_end if file.closing_frame else file.frames)
 
 ## Path of a figure's particles for a clip ("cidle" -> CreaturesPFX/<model>/idle.pfx), or "".
 func animation_file(model: ELModel, clip: String) -> String:
@@ -457,25 +482,40 @@ func _step_glow_lights(delta: float) -> void:
 		add_child(_glow_lights)
 	if not on and _glow_lights.lit() == 0: return
 	var sources := glow_sources() if on else []
-	if on and ELGlowLights.shadows_available(): _mark_glowing_weapons(sources)
+	if on and ELGlowLights.shadows_available(): _anchor_glowing_weapons(sources, delta)
 	_glow_lights.show_sources(sources, delta)
 
-## Figures whose glowing weapon has been found (ELModel -> true).
-var _weapons_marked := {}
+## Each figure's glowing weapon, once found (ELModel -> {"part": the
+## MeshInstance3D its lamp rides on, "local": the lamp's place in that
+## part's own space, "layer": the figure's ELGlowLights.FIGURE_LAYERS bit}).
+var _weapon_anchors := {}
 
-## Moves the part of a figure that carries its weapon light (the blade, the
+## Finds the part of a figure that carries its weapon light (the blade, the
 ## staff, the orb's fist piece: the smallest part whose bounds hold that
-## light, on the figure nearest it) to
-## ELGlowLights.WEAPON_LAYER, which the figures' own lamps do not take
-## shadows from. The lamp stands on or inside that part, and as an occluder
-## it filled half the lamp's view: hard wedges ran out across the ground
-## from a blade's edge, and a Chaot's fist blacked the whole hero out. The
-## body, wings, shield and other figures still shadow it. The part stays
-## on every other light's layers, so the sun still casts its shadow.
-func _mark_glowing_weapons(sources: Array) -> void:
+## light, on the figure nearest it), takes it off its own lamp's shadow, and
+## pins the lamp to it.
+##
+## The lamp stands on or inside that part, and as an occluder it filled half
+## the lamp's view: hard wedges ran out across the ground from a blade's
+## edge, and a Chaot's fist blacked the whole hero out. The part moves to a
+## layer of its own (ELGlowLights.FIGURE_LAYERS), which its own lamp takes
+## no shadow from and every other lamp still does; the body, wings and
+## shield still shadow it, softly (ELGlowLights.FIGURE_LIGHT_SIZE). The part
+## stays on every other light's layers, so the sun still casts its shadow.
+##
+## The lamp then rides on the weapon part. Its light is the figure's
+## brightest glowing patch, which hops between particle clusters every frame
+## (Mirabel's by up to 13 cm a frame); thrown across metres of ground from
+## a light that close to the figures, that made their shadows swim and
+## jump. Pinned to the part, the lamp moves with the weapon as it swings,
+## and its place on the part follows the glow only over WEAPON_ANCHOR_SETTLE.
+## The light's energy, colour and reach are unchanged.
+func _anchor_glowing_weapons(sources: Array, delta: float) -> void:
 	var carriers: Array[ELModel] = []
 	for emitter: Dictionary in emitters:
 		if emitter.active and emitter.following and is_instance_valid(emitter.follow) and not carriers.has(emitter.follow): carriers.append(emitter.follow)
+	for model: Variant in _weapon_anchors.keys():
+		if not is_instance_valid(model) or not is_instance_valid(_weapon_anchors[model].part): _weapon_anchors.erase(model)
 	for source: Array in sources:
 		if source.size() <= 4 or int(source[4]) != 1: continue
 		# Only the figure the light belongs to (the nearest carrier), so a
@@ -484,22 +524,54 @@ func _mark_glowing_weapons(sources: Array) -> void:
 		var model: ELModel = null
 		for carrier: ELModel in carriers:
 			if model == null or carrier.global_position.distance_squared_to(at) < model.global_position.distance_squared_to(at): model = carrier
-		if model == null or _weapons_marked.has(model): continue
-		# The smallest part holding the light is the weapon: a figure whose
-		# body or throne also encloses it (the White Lord's) keeps those.
-		var weapon: MeshInstance3D = null
-		var smallest := INF
-		for part: MeshInstance3D in model.parts.values():
-			if part.mesh == null: continue
-			var box := part.global_transform * part.get_aabb()
-			if box.grow(WEAPON_PART_MARGIN).has_point(at) and box.get_volume() < smallest:
-				weapon = part
-				smallest = box.get_volume()
-		if weapon == null: continue
-		weapon.layers = (weapon.layers & ~1) | ELGlowLights.WEAPON_LAYER
-		_weapons_marked[model] = true
+		if model == null: continue
+		if not _weapon_anchors.has(model):
+			var weapon := _glow_carrier_part(model, at)
+			if weapon == null: continue
+			var layer := _free_figure_layer()
+			weapon.layers = (weapon.layers & ~1) | layer
+			_weapon_anchors[model] = {"part": weapon, "local": weapon.global_transform.affine_inverse() * at, "layer": layer}
+		var anchor: Dictionary = _weapon_anchors[model]
+		var part: MeshInstance3D = anchor.part
+		var follow := 1.0 - exp(-delta / WEAPON_ANCHOR_SETTLE) if delta > 0.0 else 0.0
+		anchor.local = (anchor.local as Vector3).lerp(part.global_transform.affine_inverse() * at, follow)
+		source[0] = part.global_transform * (anchor.local as Vector3)
+		# ELGlowLights reads the figure's layer from the seventh entry.
+		source.resize(7)
+		source[5] = false
+		source[6] = anchor.layer
+
+## The first of ELGlowLights.FIGURE_LAYERS no glowing figure holds (with
+## more glowing figures than layers, the least used: those figures do not
+## shadow each other's lamps).
+func _free_figure_layer() -> int:
+	var counts := {}
+	for layer: int in ELGlowLights.FIGURE_LAYERS: counts[layer] = 0
+	for anchor: Dictionary in _weapon_anchors.values(): counts[anchor.layer] = int(counts.get(anchor.layer, 0)) + 1
+	var best: int = ELGlowLights.FIGURE_LAYERS[0]
+	for layer: int in ELGlowLights.FIGURE_LAYERS:
+		if counts[layer] < counts[best]: best = layer
+	return best
+
+## The smallest part of `model` whose bounds hold `at`: a figure whose body or
+## throne also encloses it (the White Lord's) keeps those.
+static func _glow_carrier_part(model: ELModel, at: Vector3) -> MeshInstance3D:
+	var weapon: MeshInstance3D = null
+	var smallest := INF
+	for part: MeshInstance3D in model.parts.values():
+		if part.mesh == null: continue
+		var box := part.global_transform * part.get_aabb()
+		if box.grow(WEAPON_PART_MARGIN).has_point(at) and box.get_volume() < smallest:
+			weapon = part
+			smallest = box.get_volume()
+	return weapon
+
 ## How far outside a part's bounds its weapon light may stand.
 const WEAPON_PART_MARGIN := 0.05
+## How long (seconds) a weapon lamp takes to follow its glow's brightest
+## patch along the weapon. Within a frame or two the patch hops a few
+## centimetres; over a clip the glow's place on a blade stays put.
+const WEAPON_ANCHOR_SETTLE := 0.5
 
 ## The arena's sun and ambient light that scene-light effects dim.
 func set_scene(light: DirectionalLight3D, environment: Environment) -> void:
@@ -835,13 +907,15 @@ func _spawn(path: String, reverse: bool, effect_frames: int, where: Transform3D,
 	emitter.bearer = null
 	emitter.visibility_link = null
 	emitter.loop = false
+	emitter.last_cycle = -1
 	emitter.weather = ambient and scene_lit_particle(path)
 	emitter.life = file.frames
 	if file.loop_end > 0 and follow == null: emitter.life = maxi(effect_frames, 1)
 	# A figure's own particles keep their own clock, starting in step with
 	# the clip (a figure revealed mid-clip joins it there): a one-shot file
 	# plays to its last frame even past the clip's end, a cyclic one cycles
-	# until the figure's next clip replaces it.
+	# until the figure's next clip replaces it or its one-shot clip ends
+	# (_figure_clip_ended).
 	if follow != null:
 		emitter.loop = file.loop_end > 0
 		emitter.elapsed = maxf(follow.frame, 0.0) / maxf(follow.fps, 1.0)
@@ -1394,14 +1468,19 @@ func _draw(emitter: Dictionary, frame: int) -> void:
 	if file.loop_end > 0:
 		# Every running cycle shows at once. Past the first pass the set of
 		# frames depends only on the phase, so combined buffers are cached.
-		var key := frame if frame < file.frames else file.frames + (frame - file.frames) % file.loop_end
+		var key: Variant = frame if frame < file.frames else file.frames + (frame - file.frames) % file.loop_end
+		# Cycles stopped at a clip's end (_figure_clip_ended) leave only the
+		# running ones, which depend on the frame and the last cycle.
+		var last_cycle := int(emitter.get("last_cycle", -1))
+		var limited := last_cycle >= 0 and frame >= (last_cycle + 1) * file.loop_end
+		if limited: key = "%d/%d" % [frame, last_cycle]
 		var combined: Dictionary = cached.get("cycles", {})
 		cached.cycles = combined
 		var stored: Variant = combined.get(key)
 		if stored == null:
 			var joined := PackedFloat32Array()
 			var total := 0
-			for at: int in file.visible_frames(key):
+			for at: int in (file.visible_frames(frame, last_cycle) if limited else file.visible_frames(key)):
 				joined.append_array(_frame(cached, at).slice(0, _count(file, at) * 16))
 				total += _count(file, at)
 			joined.resize(_bucket(total) * 16)
@@ -1411,7 +1490,7 @@ func _draw(emitter: Dictionary, frame: int) -> void:
 			_cached_bytes += joined.size() * 4
 		buffer = stored[0]
 		count = stored[1]
-		emitter.glow = _glow(cached, "c%d" % key, buffer, count)
+		emitter.glow = _glow(cached, "c%s" % str(key), buffer, count)
 	else:
 		var at := (file.frames - 1 - frame) if emitter.reverse else frame
 		at = clampi(at, 0, file.frames - 1)

@@ -15,6 +15,20 @@ extends RefCounted
 ## blank. The originals' forbidden file-name characters are allowed (#114). Approximations: rows follow name order (the original
 ## lists its folder order), the date is dd.mm.yyyy and the time hh:mm (the
 ## original uses the Windows short date).
+## The second game (update 1.03) sorts the list by a click on a column
+## header (#440): SMSortRace (the four-colour button), SMSortName,
+## SMSortDate and SMSortTime. The list opens unsorted. Each column keeps its
+## own direction, which starts ascending and flips on every click of that
+## column before it sorts, so the first click of a column sorts descending
+## and the next ascending. No header shows the sort or its direction. Rows
+## of equal key keep the unsorted order, reversed when descending. The race
+## key is the row's marks (Red 1, Green 2, Blue 4, Black 8, White all four);
+## names compare as CP1251 bytes, the time by hour and minute. The chosen
+## row stays chosen and is scrolled into sight. The sort lasts while the
+## game runs and applies whenever the list is filled again. Deviation: the
+## original compares the date as its dd.MM.yy text (day of the month
+## first); the remake sorts the date by calendar day. The first game's
+## columns are plain captions without sorting.
 
 ## Rows follow the 26 px grid of the SaveMissionScreen list art.
 const ROW := 26.0
@@ -23,6 +37,12 @@ const ROW := 26.0
 const GRID := Rect2(60, 83, 387, 416)
 const COLUMNS := [Rect2(93, 58, 200, 24), Rect2(296, 58, 79, 24), Rect2(378, 58, 64, 24)]
 const SORT_HEADERS := ["CtrlSMSortName", "CtrlSMSortDate", "CtrlSMSortTime"]
+## Second-game sort buttons in column order (update 1.03 ids 0x512..0x515).
+const SORT_CONTROLS := ["SMSortRace", "SMSortName", "SMSortDate", "SMSortTime"]
+const SORT_RACE := 0
+const SORT_NAME := 1
+const SORT_DATE := 2
+const SORT_TIME := 3
 const EN_HEADERS := ["Name", "Date", "Time"]
 const RU_HEADERS := ["Имя", "Дата", "Время"]
 ## SaveMissionScreen draws a 2x2 grid of 15x11 cuts from SAVE_PANEL_6 beside
@@ -52,6 +72,12 @@ var saver := Callable()
 ## Save mode: the running game's row (information box before a row is chosen).
 var current: Dictionary = {}
 var name_edit: LineEdit
+## Second game: the sorted column (-1 unsorted) and each column's direction
+## (true ascending).
+var sort_column := -1
+var sort_up: Array[bool] = [true, true, true, true]
+## The rows as listed, before the sort.
+var _listed: Array[Dictionary] = []
 var _preview: TextureRect
 var _previews := {}
 
@@ -96,6 +122,55 @@ static func row_marks(entry: Dictionary) -> Array[int]:
 	marks.sort()
 	return marks
 
+## The second game's sort key of a row under one column.
+static func sort_key(entry: Dictionary, column: int) -> Variant:
+	match column:
+		SORT_RACE:
+			var bits := 0
+			for mark: int in row_marks(entry): bits |= 1 << mark
+			return bits
+		SORT_NAME: return ELEncyclopaedia.byte_order(str(entry.get("name", "")))
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var at := Time.get_datetime_dict_from_unix_time(int(entry.get("modified", 0)) + bias)
+	if column == SORT_DATE: return int(at.year) * 10000 + int(at.month) * 100 + int(at.day)
+	return int(at.hour) * 60 + int(at.minute)
+
+## Rows in list order sorted by a column (rows of equal key keep list order,
+## reversed when descending); -1 leaves them as they are.
+static func sorted(rows: Array[Dictionary], column: int, ascending: bool) -> Array[Dictionary]:
+	if column < 0 or column >= SORT_CONTROLS.size(): return rows
+	var keyed: Array = []
+	for index in rows.size(): keyed.append([sort_key(rows[index], column), index])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[0] != b[0]: return (a[0] < b[0]) == ascending
+		return (a[1] < b[1]) == ascending)
+	var result: Array[Dictionary] = []
+	for pair: Array in keyed: result.append(rows[pair[1]])
+	return result
+
+## The list of this screen's kind, read again unless only the sort changed,
+## in the chosen sort (second game).
+func _fill(reload := true) -> void:
+	if reload: _listed = saves(profile(), kind)
+	entries = sorted(_listed, sort_column, sort_up[sort_column]) if menu.edition == "el2" and sort_column >= 0 else _listed.duplicate()
+
+## A sort button: the column's direction flips, the list is sorted again
+## and the chosen row stays chosen, scrolled into sight.
+func sort_by(column: int) -> void:
+	if menu.edition != "el2" or column < 0 or column >= SORT_CONTROLS.size(): return
+	sort_up[column] = not sort_up[column]
+	sort_column = column
+	var chosen := str(entries[selected].get("path", "")) if selected >= 0 and selected < entries.size() else ""
+	_fill(false)
+	selected = -1
+	for index in entries.size():
+		if not chosen.is_empty() and str(entries[index].get("path", "")) == chosen: selected = index
+	if list != null and selected >= 0:
+		if selected < list.offset: list.offset = selected
+		elif selected >= list.offset + list.visible_rows(): list.offset = selected - list.visible_rows() + 1
+		list.scroll(0)
+	refresh()
+
 func _rect(control: String) -> Rect2:
 	var found := menu.control_rect(control)
 	if found.size.x > 0 or not FALLBACK.has(control): return found
@@ -117,10 +192,11 @@ func build_screen() -> void:
 	list.size = GRID.size
 	if menu.edition in ["el1", "el2"]:
 		list.race_sheet = menu.texture_named("SAVE_PANEL_6")
-	if menu.edition == "el2": _build_race_header(origin)
+	if menu.edition == "el2": _button(SORT_CONTROLS[SORT_RACE], sort_by.bind(SORT_RACE))
 	for index in COLUMNS.size():
 		var column: Rect2 = COLUMNS[index]
-		menu._label("column%d" % index, _column_caption(index), Rect2(origin + column.position, column.size), 17)
+		var label := menu._label("column%d" % index, _column_caption(index), Rect2(origin + column.position, column.size), 17)
+		if menu.edition == "el2": _sort_header(index + 1, label, Rect2(origin + column.position, column.size))
 		list.columns.append(Vector2(column.position.x - GRID.position.x, column.size.x))
 	menu.canvas.add_child(list)
 	menu.labels["list"] = list
@@ -149,7 +225,7 @@ func build_screen() -> void:
 	else: _button("LoadButton", load_chosen)
 	_button("SMDelete", ask_delete)
 	_button("SaveMissionBack", close)
-	entries = saves(profile(), kind)
+	_fill()
 	selected = _first_selection()
 	# The chosen row is scrolled into sight.
 	if selected >= list.visible_rows(): list.scroll(selected - list.visible_rows() + 1)
@@ -157,21 +233,26 @@ func build_screen() -> void:
 	if mode == "save" and name_edit != null:
 		_focus_name.call_deferred(name_edit.get_instance_id())
 
-func _build_race_header(origin: Vector2) -> void:
-	for row: Dictionary in menu.rows("SMSortRace", ["Free"]):
-		var piece := menu.cut(row, origin)
-		if piece.is_empty(): continue
-		var region := AtlasTexture.new()
-		region.atlas = piece.texture
-		region.region = piece.source
-		region.filter_clip = true
-		var icon := TextureRect.new()
-		icon.name = "SaveRaceHeader_%d_%d" % [row.ScrL, row.ScrT]
-		icon.texture = region
-		icon.position = piece.rect.position
-		icon.size = piece.rect.size
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		menu.canvas.add_child(icon)
+## A text sort button over its column caption (Controls PushButton with
+## FontType Header): the caption lights under the pointer; the tooltip is the
+## control's own.
+func _sort_header(column: int, label: Label, rect: Rect2) -> void:
+	var control: String = SORT_CONTROLS[column]
+	var header := Button.new()
+	header.name = control
+	header.flat = true
+	header.focus_mode = Control.FOCUS_NONE
+	var clear := StyleBoxEmpty.new()
+	for style in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]: header.add_theme_stylebox_override(style, clear)
+	header.position = rect.position
+	header.size = rect.size
+	var tip := menu.text("CtrlTT" + control)
+	if tip != "CtrlTT" + control: header.tooltip_text = tip.strip_edges()
+	header.mouse_entered.connect(func(): label.add_theme_color_override("font_color", ELFrontMenu.INK_HOVER))
+	header.mouse_exited.connect(func(): label.add_theme_color_override("font_color", ELFrontMenu.TITLE_INK))
+	header.pressed.connect(sort_by.bind(column))
+	menu.canvas.add_child(header)
+	menu.buttons[control] = header
 
 func _column_caption(index: int) -> String:
 	var plain := "CtrlSMCaption%d" % (index + 1)
@@ -291,7 +372,7 @@ func _save(cleaned: String) -> void:
 	var error: String = saver.call(cleaned) if saver.is_valid() else "Saving is not available here."
 	if not error.is_empty():
 		menu.refuse(error, 300.0)
-		entries = saves(profile(), kind)
+		_fill()
 		refresh()
 		return
 	menu.leave_screen()
@@ -311,7 +392,7 @@ func ask_delete() -> void:
 	var row := entries[selected]
 	menu.duel_ui.show_message(menu.text("T_MB_DELETE_SAVE").strip_edges(), func():
 		ELSaveSlots.remove(row)
-		entries = saves(profile(), kind)
+		_fill()
 		selected = _first_selection()
 		refresh(), true)
 

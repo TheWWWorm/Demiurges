@@ -19,6 +19,15 @@ const PREVIEW_PHASES := [0.5, 0.5, 0.75, 0.0, 0.25]
 ## local sources keep their own energy and the moon keeps directional shade.
 const MOON_ENERGY := 0.08
 const NIGHT_AMBIENT := 0.06
+## The second game's map is lit brighter at night: at MOON_ENERGY and
+## NIGHT_AMBIENT its villages, roads and forests sank into near black. The raster map's
+## ground and scenery are painted and take the night level as their gain
+## (the moon gives only their silhouette shadows), so both rise together;
+## traced, the moon then gives the same picture. On e2mission11, 13 and 21
+## the mean brightness at night rose by about half, raster and traced alike.
+## The moon matches a battle's (ARENA_MOON_ENERGY).
+const SECOND_MAP_MOON_ENERGY := 0.16
+const SECOND_MAP_NIGHT_AMBIENT := 0.12
 ## Battles are lit at night by the moon itself: a cool directional light,
 ## the key light of the scene with its own shadows, over a low skylight.
 ## Their close camera and shaded figures use a separate night calibration

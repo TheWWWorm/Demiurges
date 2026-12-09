@@ -392,10 +392,20 @@ func _text(target: CanvasItem, at: Vector2, value: String, color := TAN, bold :=
 	target.draw_string(font, baseline + Vector2(1, 1), value, align, width, font_size, Color(0, 0, 0, 0.85))
 	target.draw_string(font, baseline, value, align, width, font_size, color)
 
+## Each row starts with its kind's mark from TOOLTIP (the filter's phrase or
+## battle mark) at (7, 6) of the row; the name follows at x 36 (original
+## capture, #437).
+const ROW_ICON := Vector2(7, 6)
+const ROW_TITLE_X := 36.0
+
+static func row_icon(kind: String) -> Rect2:
+	return FILTER_ICONS[ELSecondNotebook.FILTER_BATTLE if kind == ELSecondNotebook.BATTLE else ELSecondNotebook.FILTER_PHRASE]
+
 func _draw_list() -> void:
 	var day_rect := design("NotebookHdrDay")
 	var bounds := design("NotebookLeftBounds")
 	var day_x := day_rect.position.x - bounds.position.x
+	var icons: Texture2D = hud.profile.texture(hud._paths["TOOLTIP"]) if hud._paths.has("TOOLTIP") else null
 	for row in ROWS:
 		var index := top + row
 		if index >= entries.size(): break
@@ -403,7 +413,10 @@ func _draw_list() -> void:
 		var color := WHITE if index == selected else TAN
 		var y := row * ROW_HEIGHT + 4
 		var title := str(entry.get("speaker", "")) if entry.kind == ELSecondNotebook.PHRASE else str(entry.get("opponent", ""))
-		_text(list, Vector2(8, y), title, color, false, 15, day_x - 12)
+		if icons != null:
+			var source := row_icon(str(entry.kind))
+			list.draw_texture_rect_region(icons, Rect2(Vector2(0, row * ROW_HEIGHT) + ROW_ICON, source.size), source)
+		_text(list, Vector2(ROW_TITLE_X, y), title, color, false, 15, day_x - ROW_TITLE_X - 4)
 		_text(list, Vector2(day_x, y), str(int(entry.day) + 1), color, false, 15, day_rect.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw_details() -> void:

@@ -298,7 +298,17 @@ static func _valid_target(duel: ELDuel, hovered: int, pending: Dictionary) -> bo
 	if sacrifice >= 2 and ability.get("effect") == "burnout":
 		return hovered != sacrifice and not duel.entity(hovered).is_empty() and duel.targetable(hovered)
 	match str(ability.get("target", "")):
-		"creature": return duel.creatures.has(hovered)
+		"creature":
+			if not duel.creatures.has(hovered): return false
+			# A creature's own ability names only the creatures its use accepts
+			# (the Aviak Marksman's shot an attacking enemy, player report
+			# #443), by the rules that light it up (_creature_ability_available).
+			var source := int(pending.get("source", 0))
+			if source < 2 or not duel.creatures.has(source): return true
+			if ability.get("pale", false): return duel._pale_creature_target_error(source, ability, hovered).is_empty()
+			if ELCatalog.first_ability(duel.profile, duel.creatures[source].card).get("key", "") != ability.get("key"): return true
+			if not duel._first_creature_target_error(source, ability, hovered).is_empty(): return false
+			return ability.get("key") != "tap_race" or duel._tap_race_price(1 - int(duel.creatures[source].owner), hovered) <= duel.available_mana(int(duel.creatures[source].owner))
 		"hero": return hovered < 2
 		"any", "enchantment": return true
 		"grave": return hovered < 2

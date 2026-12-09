@@ -346,6 +346,10 @@ func _layout_message(design_width: float) -> void:
 	body.add_theme_font_override("normal_font", font)
 	var natural := font.get_multiline_string_size(body.text, HORIZONTAL_ALIGNMENT_CENTER, MESSAGE_WIDTH, MESSAGE_SIZE)
 	var text_width := clampf(ceilf(natural.x) + 2.0, 60.0, MESSAGE_WIDTH)
+	# The box is shared with character lines, whose text column would
+	# otherwise keep the body wide and push the centred text past the
+	# frame (#447).
+	body.custom_minimum_size = Vector2.ZERO
 	body.add_theme_font_size_override("normal_font_size", MESSAGE_SIZE)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.size = Vector2(text_width, 0)
@@ -371,6 +375,7 @@ func _layout_loot(design_width: float) -> void:
 	body.add_theme_font_override("normal_font", font)
 	body.add_theme_font_size_override("normal_font_size", MESSAGE_SIZE)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	body.custom_minimum_size = Vector2.ZERO
 	# The original title has its own line break; nothing else wraps.
 	var title_size := font.get_multiline_string_size(body.text, HORIZONTAL_ALIGNMENT_LEFT, -1, MESSAGE_SIZE)
 	body.position = LOOT_TITLE

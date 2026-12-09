@@ -219,8 +219,9 @@ func _race_screen() -> void:
 		ui.prepare(mode, ELSaveSlots.KIND_CAMPAIGN, mode == "save")
 		menu.show_screen("load_campaign" if mode == "load" else "save_game")
 		await frames(1)
-		var headers := menu.canvas.get_children().filter(func(node: Node) -> bool: return node.name.begins_with("SaveRaceHeader_"))
-		check(headers.size() == 4 and ui.list.race_sheet == menu.texture_named("SAVE_PANEL_6") and ui.list.race_sheet != null,
+		# The header is the SMSortRace button (#440), its four quarters one control.
+		var header: Variant = menu.buttons.get("SMSortRace")
+		check(header is ELFrontMenu.CutButton and 1 + header.parts.normal.get("extra", []).size() == 4 and ui.list.race_sheet == menu.texture_named("SAVE_PANEL_6") and ui.list.race_sheet != null,
 			"EL2 %s shows the original four-color header and uses the save marks from the original sheet" % mode)
 		ui.entries.assign([old.merged({"modified": 0, "path": path}), {"name": "White", "modified": 0, "race": "White", "type": ELSaveSlots.PROGRESS}])
 		ui.list.queue_redraw()

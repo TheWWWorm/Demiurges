@@ -1282,7 +1282,7 @@ func _input(event: InputEvent) -> void:
 					_toggle_auto()
 				"skip": _skip_battle_step(event.echo)
 				"battle_save": _save_duel()
-				"battle_load": _load_duel()
+				"battle_load": _ask_load_duel()
 				"battle_remake_menu":
 					if (not demo and network_duel == null and strategic_session == null
 							and not (duel.phase == ELDuel.Phase.FINISHED and _campaign_battle() != null)):
@@ -8531,8 +8531,12 @@ func _day_night_context() -> int:
 ## authored light when entering an enclosed arena or hiding its scene.
 func _day_night_light() -> Dictionary:
 	if campaign_view != null and campaign_view.is_visible_in_tree() and is_instance_valid(campaign_view.world):
-		return {"light": campaign_view.world.sun, "environment": campaign_view.world.environment,
+		var map_light := {"light": campaign_view.world.sun, "environment": campaign_view.world.environment,
 			"sync": campaign_view.world.sync_sun_direction, "time_of_day": campaign_view.world.sync_time_of_day}
+		if campaign_view.state != null and campaign_view.state.map.profile.id == "el2":
+			map_light.moon_energy = ELDayNight.SECOND_MAP_MOON_ENERGY
+			map_light.night_ambient = ELDayNight.SECOND_MAP_NIGHT_AMBIENT
+		return map_light
 	if is_instance_valid(arena): return {"light": arena.light, "environment": arena.environment_settings,
 		"night_ambient": ELDayNight.ARENA_NIGHT_AMBIENT, "moon_energy": ELDayNight.ARENA_MOON_ENERGY,
 		"moon_colour": ELDayNight.ARENA_MOON_COLOUR, "moon_view": _arena_moon_view(),
@@ -9143,7 +9147,7 @@ func _battle_host() -> ELFrontMenu:
 		options_layer.layer = 6
 		add_child(options_layer)
 		options_host = ELFrontMenu.new()
-		options_host.console_captures = game_console.reserves_key
+		options_host.console_captures = _battle_host_keys
 		options_host.settings = settings
 		options_layer.add_child(options_host)
 		if not options_host.build({profile.id: profile}, profile.id):
@@ -9328,7 +9332,7 @@ func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, res
 	campaign_view.campaigns_requested.connect(_open_campaigns.bind(true))
 	campaign_view.resume_requested.connect(func(): _resume_campaign(false, ELSaveSlots.quick_load_path(campaign_view.state), edition))
 	campaign_view.slot_requested.connect(_load_slot)
-	campaign_view.encounter_requested.connect(_begin_encounter)
+	campaign_view.encounter_requested.connect(_begin_map_encounter)
 	campaign_view.chapter_requested.connect(func(next: Dictionary):
 		if edition == "el1": _show_chapter_info(next, campaign_view.state.difficulty)
 		else: _begin_campaign(edition, next, campaign_view.state.difficulty))
@@ -9361,9 +9365,13 @@ const OPENING_STEADY_FRAMES := 6
 const OPENING_FRAME_USEC := 50000
 
 func _cover_opening() -> void:
-	if _opening_cover != null or path_tracing == null or not path_tracing.enabled or DisplayServer.get_name() == "headless": return
-	var cover := _loading_cover(profile)
+	if path_tracing == null or not path_tracing.enabled or DisplayServer.get_name() == "headless": return
+	# A cover raised before the battle was built (_begin_map_encounter) is
+	# kept and waited on here; one already waiting is left to it.
+	if is_instance_valid(_opening_cover) and _opening_cover.has_meta(&"waiting"): return
+	var cover := _opening_cover if is_instance_valid(_opening_cover) else _loading_cover(profile)
 	_opening_cover = cover
+	cover.set_meta(&"waiting", true)
 	var started := Time.get_ticks_msec()
 	var last := Time.get_ticks_usec()
 	var steady := 0
@@ -9377,6 +9385,27 @@ func _cover_opening() -> void:
 		print_verbose("Battle opening: loading screen kept %d ms" % (Time.get_ticks_msec() - started))
 		cover.queue_free()
 	if _opening_cover == cover: _opening_cover = null
+
+## A map battle the player opens (the pre-battle panel's Begin) with path
+## tracing on: the loading screen goes up and is drawn first, and the
+## battle is built behind it. Building it takes most of a second in one call
+## (725 ms for chapter 11's first guard on a 3090 Ti); with the cover raised
+## only at the end of _start, the pre-battle panel stood frozen through the
+## build and the loading screen then flashed up for a few frames before the
+## battle. A battle restored from a save opens at once, under the chapter's
+## own loading screen.
+func _begin_map_encounter(hero: int, opponent: int) -> void:
+	if strategic_session == null and _campaign_battle() != null and path_tracing != null and path_tracing.enabled \
+			and DisplayServer.get_name() != "headless" and not is_instance_valid(_opening_cover):
+		_opening_cover = _loading_cover(_campaign_battle().profile)
+		# The map's clock stands still under the cover; the battle then
+		# suspends the map as usual (a second set_suspended would record its
+		# paused sounds as the map's own and keep them paused after it).
+		campaign_view.paused = true
+		await RenderingServer.frame_post_draw
+	_begin_encounter(hero, opponent)
+	# A battle that did not open leaves no cover waiting on it.
+	if is_instance_valid(_opening_cover) and not _opening_cover.has_meta(&"waiting"): _cover_opening()
 
 ## The loading screen with the original progress-panel artwork. The original
 ## shows it on black; the remake puts the edition's main-menu picture behind
@@ -9830,6 +9859,48 @@ func _save_duel() -> void:
 	ELMatchSave.migrate_quick_save()
 	_notice("Duel saved. Press F9 to resume." if duel.save_file(ELMatchSave.quick_save_path(duel.profile.id), session) else duel.error)
 	_refresh()
+
+## The open quick-load question (a second F9 answers it).
+var _quick_load_box: Control
+
+## F9 in a battle asks T_MB_LOAD_GAME first, as F8 / F9 do on the map
+## (ELAdventureView.ask_quick_load), so a stray key no longer throws the
+## battle away (player report #442): OK loads the quick save, Cancel or Esc
+## keeps playing. A refused load or a missing quick save says so without the
+## question; without the original question box the load runs at once.
+func _ask_load_duel() -> void:
+	if _arena_battle != null or strategic_session != null or _expedition_battle != null or network_duel != null:
+		_load_duel()
+		return
+	var path := ""
+	if _campaign_battle() != null:
+		path = ELSaveSlots.quick_load_path(campaign_view.state)
+	else:
+		ELMatchSave.migrate_quick_save()
+		path = ELMatchSave.quick_save_path(duel.profile.id if duel != null and duel.profile != null else (profile.id if profile != null else launch_profile))
+	if path.is_empty() or not FileAccess.file_exists(path) or profile == null or not ELFrontMenu.supports(profile):
+		_load_duel()
+		return
+	_ask_battle("T_MB_LOAD_GAME", _load_duel)
+	if options_host == null:
+		_load_duel()
+		return
+	_quick_load_box = options_host.duel_ui.message
+
+## Keys reaching the battle's original screens: a second F9 confirms the
+## quick-load question, as the original's T_MB_LOAD_GAME box does on the map;
+## the console keeps its own key.
+func _battle_host_keys(event: InputEventKey) -> bool:
+	if (event.pressed and not event.echo and _quick_load_box != null and options_host != null and options_host.duel_ui != null
+			and options_host.duel_ui.message_open() and options_host.duel_ui.message == _quick_load_box
+			and ELSettings.hotkey_action(settings, profile.id, "Battle", event) == "battle_load"):
+		var ok: BaseButton = options_host.buttons.get("MBOK")
+		if ok != null and is_instance_valid(ok):
+			_quick_load_box = null
+			get_viewport().set_input_as_handled()
+			ok.pressed.emit()
+			return true
+	return game_console.reserves_key(event)
 
 ## Loads the quick save of `wanted`, or of the edition being played.
 func _load_duel(wanted := "") -> void:

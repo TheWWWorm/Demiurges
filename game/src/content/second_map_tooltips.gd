@@ -4,8 +4,12 @@ extends RefCounted
 ## shows, when the panel appears and where it goes.
 ##
 ## Contract:
-## - Only drawn objects can be picked. Fogged, hidden, removed and garrisoned
-##   objects, terrain decoration and empty ground show nothing.
+## - Only drawn objects can be picked, on their drawn figure (the original's
+##   render pick: the nearest one under the cursor; ELAdventureScene
+##   drawn_object_at). Fogged, hidden, removed and garrisoned objects, terrain
+##   decoration and empty ground show nothing. object_at, the reach of a
+##   figure on the ground, is the cursor's and the click's fallback off any
+##   figure (#155) and the footprint of an object without a figure.
 ## - With hover tooltips on, the panel appears once the cursor (and the camera)
 ##   have rested over one object for a second, follows the cursor, and closes
 ##   after ten seconds; it then stays closed until the cursor reaches another

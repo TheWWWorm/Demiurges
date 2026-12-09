@@ -880,6 +880,18 @@ func _look_material(base: Material, dim: float, grey: bool, alpha := 1.0) -> Mat
 	var key := [lit, dim, grey, alpha]
 	if not _look_materials.has(key):
 		var copy: StandardMaterial3D = lit.duplicate()
+		# A duplicate drops the emission: the split-out glow of a painted
+		# source (ELAdventureObjectLights), such as the teleporter's disc, went
+		# black in fog and colourless zones (#445). Grey takes its colour too.
+		if lit.emission_enabled:
+			copy.emission_enabled = true
+			var glow := lit.emission
+			var mean := (glow.r + glow.g + glow.b) / 3.0
+			if grey: glow = Color(mean, mean, mean, glow.a)
+			copy.emission = Color(glow.r * dim, glow.g * dim, glow.b * dim, glow.a)
+			copy.emission_operator = lit.emission_operator
+			copy.emission_energy_multiplier = lit.emission_energy_multiplier
+			copy.emission_texture = _grey_texture(lit.emission_texture) if grey and lit.emission_texture != null else lit.emission_texture
 		if dim < 1.0: copy.albedo_color = Color(lit.albedo_color.r * dim, lit.albedo_color.g * dim, lit.albedo_color.b * dim, lit.albedo_color.a)
 		if alpha < 1.0:
 			copy.albedo_color.a = lit.albedo_color.a * alpha
@@ -1178,6 +1190,150 @@ func _pick_opaque(material: BaseMaterial3D, point: Vector3, a: Vector3, b: Vecto
 			var pixel := Vector2i(uv * Vector2(size)).clamp(Vector2i.ZERO, size - Vector2i.ONE)
 			opacity *= image.get_pixelv(pixel).a
 	return opacity >= material.alpha_scissor_threshold
+
+## Second game: the object whose drawn figure a camera ray (global space)
+## meets first, as the original's render pick does it: each candidate is
+## tested on its own triangles at its current pose and the one nearest the
+## camera wins, so only the drawn body takes the pointer, never the ground
+## around it (#446). `ids` are the candidates (objects without a figure are
+## skipped) and `accept` (uid -> bool) says which of them take part now;
+## `reach` bounds the ray (world units; the ground the pointer is over hides
+## what lies beyond it). -1 when the ray meets none of them.
+func drawn_object_at(origin: Vector3, direction: Vector3, ids: Array, accept: Callable, reach := 1000.0) -> int:
+	var end := origin + direction.normalized() * reach
+	# Pieces whose box the ray enters, nearest box first: their triangles are
+	# tested in that order until the boxes lie beyond the nearest hit.
+	var pieces: Array = []
+	for uid: int in ids:
+		if object_models.has(uid):
+			var model: ELModel = object_models[uid]
+			if not model.is_visible_in_tree(): continue
+			# The figure's reach around its origin first (half as much again
+			# as measured, for its poses), then its parts.
+			var centre := model.global_position
+			if not _pick_reach.has(uid):
+				var box := global_transform * object_bounds(uid)
+				_pick_reach[uid] = 1.5 * maxf(box.position.distance_to(centre), box.end.distance_to(centre)) + 0.5
+			var along := clampf((centre - origin).dot(end - origin) / maxf(origin.distance_squared_to(end), 0.0001), 0.0, 1.0)
+			if centre.distance_to(origin.lerp(end, along)) > float(_pick_reach[uid]) or not accept.call(uid): continue
+			for name: String in model.parts:
+				var part: MeshInstance3D = model.parts[name]
+				if part.mesh == null or not part.visible or not model.figures.has(name): continue
+				var placed := part.global_transform
+				var enter: Variant = (placed * model.posed_part_bounds(name)).intersects_segment(origin, end)
+				if enter != null: pieces.append([origin.distance_squared_to(enter), uid, placed, model, name])
+		elif _instances.has(uid):
+			# Instanced pieces stay where they were placed: one box for all
+			# of them first.
+			if not _pick_bounds.has(uid): _pick_bounds[uid] = global_transform * object_bounds(uid)
+			if (_pick_bounds[uid] as AABB).intersects_segment(origin, end) == null or not accept.call(uid): continue
+			for entry: Dictionary in _instances[uid]:
+				var node: MultiMeshInstance3D = entry.node
+				# Hidden instances are collapsed to nothing; the placement is
+				# the entry's own (as _corpse_blocked has it).
+				if is_zero_approx(node.multimesh.get_instance_transform(entry.index).basis.determinant()) or not node.is_visible_in_tree(): continue
+				var placed: Transform3D = node.global_transform * entry.transform
+				var enter: Variant = (placed * node.multimesh.mesh.get_aabb()).intersects_segment(origin, end)
+				if enter != null: pieces.append([origin.distance_squared_to(enter), uid, placed, node, ""])
+	pieces.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# A hit past the reach (a part sunk below the ground) is not drawn there.
+	var closest := reach * reach
+	var picked := -1
+	for piece: Array in pieces:
+		if piece[0] >= closest: break
+		var uid: int = piece[1]
+		var placed: Transform3D = piece[2]
+		var inverse := placed.affine_inverse()
+		var start := inverse * origin
+		var ray := inverse.basis * direction
+		var hit: Variant = null
+		if piece[3] is ELModel:
+			var model: ELModel = piece[3]
+			var part: MeshInstance3D = model.parts[piece[4]]
+			var arrays: Array = model.figures[piece[4]].arrays
+			var frame := _posed_frame(model, piece[4], part)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] if frame < 0 else part.mesh.get_meta("morph_positions")[frame]
+			hit = _ray_surface(start, ray, vertices, arrays[Mesh.ARRAY_INDEX], arrays[Mesh.ARRAY_TEX_UV], part.material_override, "%d/%d" % [part.mesh.get_instance_id(), frame])
+		else:
+			var node: MultiMeshInstance3D = piece[3]
+			var mesh := node.multimesh.mesh
+			var nearest := INF
+			for surface in mesh.get_surface_count():
+				var arrays := _pick_arrays(mesh, surface)
+				var point: Variant = _ray_surface(start, ray, arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX], arrays[Mesh.ARRAY_TEX_UV], node.material_override, "%d/s%d" % [mesh.get_instance_id(), surface])
+				if point != null and start.distance_squared_to(point) < nearest:
+					nearest = start.distance_squared_to(point)
+					hit = point
+		if hit == null: continue
+		var distance := origin.distance_squared_to(placed * hit)
+		if distance < closest:
+			closest = distance
+			picked = uid
+	return picked
+
+## World bounds of an object's instanced pieces, and the reach of a figure
+## around its origin, kept once measured.
+var _pick_bounds: Dictionary = {}
+var _pick_reach: Dictionary = {}
+
+## Whether the object has a figure or instanced pieces of its own on the map.
+func drawn(uid: int) -> bool:
+	return object_models.has(uid) or _instances.has(uid)
+
+## The morph frame a part shows most of at its current pose, or -1 for the
+## figure's own vertices.
+func _posed_frame(model: ELModel, name: String, part: MeshInstance3D) -> int:
+	var frames: Array = model._previous_morphs.get(name, [])
+	if frames.is_empty() or int(frames[0]) < 0 or not part.mesh.has_meta("morph_positions"): return -1
+	var frame := int(frames[0])
+	if int(frames[1]) >= 0 and frames[1] != frames[0] and part.get_blend_shape_value(frames[1]) > 0.5: frame = int(frames[1])
+	return frame if frame < part.mesh.get_meta("morph_positions").size() else -1
+
+## Vertex, index and UV arrays of an instanced mesh's surface, kept once read.
+var _pick_meshes: Dictionary = {}
+func _pick_arrays(mesh: Mesh, surface: int) -> Array:
+	var key := "%d/%d" % [mesh.get_instance_id(), surface]
+	if not _pick_meshes.has(key): _pick_meshes[key] = mesh.surface_get_arrays(surface)
+	return _pick_meshes[key]
+
+## Triangles per box of a surface's pick boxes.
+const PICK_CHUNK := 32
+
+## The nearest point (mesh space) where a ray meets a surface's triangles, an
+## alpha-cut texel's hole letting it through; null for a miss. The triangles
+## go in runs of PICK_CHUNK, each with its box (kept under `key`), so a ray
+## past a run's box skips it.
+var _pick_chunks: Dictionary = {}
+func _ray_surface(start: Vector3, ray: Vector3, vertices: PackedVector3Array, indices: PackedInt32Array, uv: PackedVector2Array, override: Material, key: String) -> Variant:
+	if vertices.is_empty(): return null
+	var indexed := not indices.is_empty()
+	var count := indices.size() if indexed else vertices.size()
+	if not _pick_chunks.has(key):
+		var chunks: Array = []
+		for from in range(0, count - 2, PICK_CHUNK * 3):
+			var to := mini(from + PICK_CHUNK * 3, count - count % 3)
+			var box := AABB(vertices[indices[from] if indexed else from], Vector3.ZERO)
+			for i in range(from, to): box = box.expand(vertices[indices[i] if indexed else i])
+			chunks.append([box.grow(0.001), from, to])
+		_pick_chunks[key] = chunks
+	var material := ELAdventureBakedLight.base(ELTreeWind.base(override)) as BaseMaterial3D
+	var cut := material != null and material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and uv.size() == vertices.size()
+	var best: Variant = null
+	var nearest := INF
+	for chunk: Array in _pick_chunks[key]:
+		if (chunk[0] as AABB).intersects_ray(start, ray) == null: continue
+		for i in range(chunk[1], chunk[2], 3):
+			var a := indices[i] if indexed else i
+			var b := indices[i + 1] if indexed else i + 1
+			var c := indices[i + 2] if indexed else i + 2
+			var hit: Variant = Geometry3D.ray_intersects_triangle(start, ray, vertices[a], vertices[b], vertices[c])
+			if hit == null: continue
+			var depth := start.distance_squared_to(hit)
+			if depth >= nearest: continue
+			if cut and not _pick_opaque(material, hit, vertices[a], vertices[b], vertices[c], uv[a], uv[b], uv[c]): continue
+			nearest = depth
+			best = hit
+	return best
 
 func _corpse_surfaces(model: ELModel) -> Array:
 	if model.has_meta(&"corpse_surfaces"): return model.get_meta(&"corpse_surfaces")

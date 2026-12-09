@@ -1550,7 +1550,8 @@ func _execute(command: Dictionary) -> void:
 			_begin_move(actor, Vector2i(goal.x, goal.y), true, int(goal.uid), false)
 		"Moving", "MoveAndUseObject":
 			var actor := state.object(first)
-			if actor.is_empty():
+			# Second game: a killed unit is no longer on the map either.
+			if actor.is_empty() or (state.map.profile.id == "el2" and not actor.get("alive", true)):
 				# Second game: "Hero not found" is only logged; the command finishes.
 				if state.map.profile.id == "el2":
 					push_warning("Scenario move for a missing hero: " + str(first))

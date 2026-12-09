@@ -343,24 +343,49 @@ func _connect_model(uid: int) -> void:
 	_connected[uid] = model
 	if world.actors.has(uid):
 		if effects == null: return
-		var file := "CreaturesPFX/%s/Idle.pfx" % model.template
-		var archive: ELArchive = profile.archives.get("pfx")
-		if archive == null or not archive.has(file): return
-		var idle := _actor_idle_effect.bind(uid, model, file)
-		model.animation_started.connect(idle)
-		model.animation_looped.connect(idle)
-		_actor_idle_effect(model.clip, uid, model, file)
+		if ["cidle", "cspecial1", "cwalk"].all(func(clip: String) -> bool: return actor_clip_file(profile, model.template, clip).is_empty()): return
+		var clip_effect := _actor_idle_effect.bind(uid, model)
+		model.animation_started.connect(clip_effect)
+		model.animation_looped.connect(clip_effect)
+		_actor_idle_effect(model.clip, uid, model)
 		return
 	model.animation_looped.connect(_idle_round.bind(uid))
 
+## The clips a map figure's state names its particles by (the second game's
+## mobile figure: Idle, Special<n> for an idle variant, Walk, Run, TapIdle,
+## Instant, Attack); a death or hit on the map has none.
+const ACTOR_CLIP_EFFECTS := ["idle", "walk", "run", "tapidle", "instant", "attack"]
+
+## CreaturesPFX/<model>/<clip>.pfx for a map figure's clip ("cspecial2" ->
+## Special2.pfx), or "" when the clip has none.
+static func actor_clip_file(data: ELProfile, template: String, clip: String) -> String:
+	var archive: ELArchive = data.archives.get("pfx") if data != null else null
+	if archive == null or clip.length() < 2 or not clip[0] in ["c", "u"]: return ""
+	var stem := clip.substr(1)
+	if not stem in ACTOR_CLIP_EFFECTS and not (stem.begins_with("special") and stem.substr(7).is_valid_int()): return ""
+	var file := "CreaturesPFX/%s/%s.pfx" % [template, stem[0].to_upper() + stem.substr(1)]
+	return file if archive.has(file) else ""
+
 ## Both games' map actors carry their clip's particles. EL1 CHero creates a
 ## mobile figure whose idle callback loads CreaturesPFX/<model>/Idle.pfx, as
-## EL2 does for its Wall of Lava. Keep the effect on the live figure for each idle round.
-func _actor_idle_effect(clip: String, uid: int, model: ELModel, file: String) -> void:
+## EL2 does for its Wall of Lava. In EL2 each new state loads its own file in
+## place of the last: an idle variant Special<n>.pfx, a walk Walk.pfx (EL1's
+## executable names the same files; read from its strings only). A hero's
+## weapon glow is in all of them, so it stays on through the gestures (#438).
+## Keep the effect on the live figure for each round.
+func _actor_idle_effect(clip: String, uid: int, model: ELModel) -> void:
 	if world.actors.get(uid) != model: return
 	var name := "actor_idle:%d" % uid
 	var item := state.object(uid)
-	if clip != "cidle" or item.get("type") == "corpse" or not item.get("alive", false) or not _near_view(model.position) or not _in_sight(uid):
+	# A move names its file by the state, not by the clip the model keeps
+	# under its code (many second-game models store their run clip as walk);
+	# a model with the one file has it for both.
+	var file := actor_clip_file(profile, model.template, clip)
+	if _moving_clip(model, clip):
+		var run := _run_clip(model, clip) and clip != ELAdventureScene.walk_clip(model)
+		file = actor_clip_file(profile, model.template, "crun" if run else "cwalk")
+		if file.is_empty(): file = actor_clip_file(profile, model.template, "cwalk" if run else "crun")
+	if file.is_empty() or item.get("type") == "corpse" or not item.get("alive", false) or not _near_view(model.position) or not _in_sight(uid):
 		effects.finish(name)
 		return
 	effects.start(name, {"file": file, "x": 0.0, "y": 0.0, "z": 0.0, "loops": 1, "story": true}, 0.0, false, null, model)

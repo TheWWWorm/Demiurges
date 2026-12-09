@@ -5,7 +5,8 @@ extends SceneTree
 ## A figure's own particles (CreaturesPFX/<model>/<clip>.pfx) are a particle
 ## system of their own in both originals: the clip start creates it, the
 ## figure only carries it (place, facing, scale), and it runs on its own clock
-## until its last frame (a cyclic one until the next clip replaces it). The
+## until its last frame (a cyclic one until the next clip replaces it or its
+## one-shot clip ends, see issue_439_check). The
 ## remake drew them at the figure's animation frame, so a file longer than its
 ## clip stood still on the clip's last frame once the clip ended: the White
 ## Lord's death sparks outlast his death clip and hung in the air for the rest

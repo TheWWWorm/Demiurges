@@ -180,24 +180,51 @@ void fragment() { ALPHA = sprite_add(1.0); }
 		if lamp.shadow_enabled: cast += 1
 		if lamp.global_position.distance_to(figure[0]) < 0.1: faint = lamp.light_energy
 	check(cast == 0, "off the battlefield neither a figure's own glow nor the arena's fires cast a shadow")
-	# In a battle a glowing weapon's lamp casts, day or night alike, though
-	# not from the weapon itself; the aura and the fires still do not.
+	# In a battle a glowing weapon's lamp casts, day or night alike, once its
+	# figure has a layer of its own, and not from that figure; the aura and
+	# the fires still do not.
 	lights.figure_shadows = true
 	var aura := [Vector3(0, 4, 4), 0.5, Vector3(10, 10, 10), false, 2]
+	lights.show_sources([figure, aura, torch], 0.0)
+	var unplaced := 0
+	for lamp: OmniLight3D in lights.get_children():
+		if lamp.visible and lamp.shadow_enabled: unplaced += 1
+	check(unplaced == 0, "a glowing weapon's lamp does not cast before its figure has a layer of its own")
+	var own: int = ELGlowLights.FIGURE_LAYERS[2]
+	figure = [figure[0], figure[1], figure[2], figure[3], figure[4], false, own]
 	lights.show_sources([figure, aura, torch], 0.0)
 	var weapon_casts := false
 	cast = 0
 	for lamp: OmniLight3D in lights.get_children():
 		if not lamp.visible or not lamp.shadow_enabled: continue
 		cast += 1
-		weapon_casts = lamp.global_position.distance_to(figure[0]) < 0.1 and (lamp.shadow_caster_mask & ELGlowLights.WEAPON_LAYER) == 0 and (lamp.shadow_caster_mask & 1) != 0
+		weapon_casts = lamp.global_position.distance_to(figure[0]) < 0.1 and lamp.shadow_caster_mask == ELGlowLights.ALL_LAYERS & ~own
 	var wanted_casts := 1 if ELGlowLights.shadows_available() else 0
-	check(cast == wanted_casts and (wanted_casts == 0 or weapon_casts), "in a battle a glowing weapon's lamp casts a shadow, not from its own weapon; the aura and fires do not")
+	check(cast == wanted_casts and (wanted_casts == 0 or weapon_casts), "in a battle a glowing weapon's lamp casts a shadow, from everything but its own weapon; the aura and fires do not")
+	# A casting weapon lamp is wide and gives no highlight; its point twin
+	# keeps the glints, and together they light as the one lamp did.
+	if wanted_casts > 0:
+		var split_ok := false
+		for lamp: OmniLight3D in lights.get_children():
+			if not lamp.visible or not lamp.shadow_enabled: continue
+			var twin: OmniLight3D = lamp.get_meta(&"twin") if lamp.has_meta(&"twin") else null
+			var whole := ELGlowLights.energy_limit(figure) * (1.0 - exp(-20.0 * ELGlowLights.ENERGY_RISE)) * ELGlowLights.figure_share(1)
+			split_ok = (twin != null and twin.visible and not twin.shadow_enabled and twin.light_size == 0.0
+				and is_equal_approx(lamp.light_size, ELGlowLights.FIGURE_LIGHT_SIZE) and lamp.light_specular == 0.0
+				and is_equal_approx(lamp.light_energy + twin.light_energy, whole)
+				and is_equal_approx(twin.light_energy * twin.light_specular, whole * ELGlowLights.WEAPON_SPECULAR))
+		check(split_ok, "a casting weapon lamp is FIGURE_LIGHT_SIZE wide without a highlight; its point twin keeps the glint, and both light as the single lamp did")
 	lights.show_sources([spell], 0.0)
 	var reset := true
 	for lamp: OmniLight3D in lights.get_children():
 		if lamp.visible and lamp.shadow_caster_mask != ELGlowLights.ALL_LAYERS: reset = false
 	check(reset, "a weapon's lamp recycled for a spell takes shadows from every layer again")
+	var joined := true
+	for lamp: OmniLight3D in lights.get_children():
+		if not lamp.visible: continue
+		var twin: OmniLight3D = lamp.get_meta(&"twin") if lamp.has_meta(&"twin") else null
+		if lamp.light_size != 0.0 or (twin != null and twin.visible): joined = false
+	check(joined, "and is a point lamp again, its glint twin out")
 	lights.figure_shadows = false
 	for i in 120: lights.show_sources([], 1.0 / 60.0)
 	lights.show_sources([spell], 0.0)

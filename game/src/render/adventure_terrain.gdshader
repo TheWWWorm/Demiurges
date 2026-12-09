@@ -105,15 +105,26 @@ vec2 rain_ring_slope(vec2 point) {
 	if (rain <= 0.0) return vec2(0.0);
 	// The rings stay in world space as the original tile frames and UVs change.
 	// A ring fits within reach of the four surrounding lattice points.
-	vec2 grid = point * 1.18;
+	// The original's rings are only the rain particles' own splashes, a few
+	// scattered over the view (#444). A ring at every lattice point each cycle
+	// covered the water in a regular grid, two to a cell: here a point of a
+	// coarser lattice rings in RING_SHARE of its cycles, at a new place each time.
+	const float RING_GRID = 0.55;
+	const float RING_SHARE = 0.15;
+	vec2 grid = point * RING_GRID;
 	vec2 base = floor(grid);
 	vec2 slope = vec2(0.0);
 	for (int i = 0; i < 4; i++) {
 		vec2 site = base + vec2(float(i % 2), float(i / 2));
-		vec3 hash = fract(sin(vec3(dot(site, vec2(91.31, 57.61)), dot(site, vec2(74.17, 113.9)), dot(site, vec2(19.71, 81.7)))) * 27417.37);
-		vec2 offset = grid - site - (hash.xy - 0.5) * 0.30;
+		float phase = fract(sin(dot(site, vec2(19.71, 81.7))) * 27417.37);
+		float cycle = floor(TIME * 1.23 + phase);
+		vec3 key = vec3(site, mod(cycle, 997.0));
+		vec3 hash = fract(sin(vec3(dot(key, vec3(91.31, 57.61, 12.97)), dot(key, vec3(74.17, 113.9, 47.53)), dot(key, vec3(37.19, 23.11, 71.3)))) * 27417.37);
+		if (hash.z >= RING_SHARE) continue;
+		// Measured on the former 1.18-per-unit lattice, so the rings keep their size.
+		vec2 offset = (grid - site - (hash.xy - 0.5) * 0.70) / RING_GRID * 1.18;
 		float distance = length(offset);
-		float age = fract(TIME * 1.23 + hash.z);
+		float age = fract(TIME * 1.23 + phase);
 		float radius = mix(0.03, 0.43, age);
 		float band = (distance - radius) * 13.0;
 		float envelope = (1.0 - smoothstep(0.5, 1.0, abs(band))) * smoothstep(0.0, 0.15, age) * (1.0 - age);

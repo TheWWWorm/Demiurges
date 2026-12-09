@@ -664,7 +664,14 @@ func _native(args: Array, name: String) -> Array:
 		"ExSetDay":
 			day = maxi(0, int(first))
 			if map.profile.id == "el2" and not object(main_hero).is_empty(): object(main_hero).travel_day = day
-		"ExGetPos": return [float(item.get("x", -1)), float(item.get("y", -1))]
+		# A unit not on the map gives -1, -1, as the original's "Object not
+		# found" path does. Second game: a killed hero or creature counts as
+		# gone (its corpse is a separate object and keeps its place); scripts
+		# that measure distance to a unit, as chapter 32's ambushing Chaots,
+		# otherwise trigger again on the dead one every step.
+		"ExGetPos":
+			if map.profile.id == "el2" and item.get("type") in ["hero", "monster"] and not item.get("alive", true): return [-1.0, -1.0]
+			return [float(item.get("x", -1)), float(item.get("y", -1))]
 		"ExGetTilePoint": return [(float(args[0]) + 0.5) * 2.0, (float(args[1]) + 0.5) * 2.0, 0.0] if args.size() > 1 else []
 		"ExGetObjectPoint": return _object_point(item)
 		"ExGetMapSize": return [float(map.width), float(map.height)]

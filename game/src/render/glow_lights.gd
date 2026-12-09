@@ -78,27 +78,42 @@ const AURA_SHARE := 0.35
 ## hero's own body, wings and shield and the figures beside it keep its light
 ## off the ground behind them, as the traced glow does; unshadowed, it lit a
 ## bright pool all round each hero. The weapon itself does not shadow its
-## lamp (the parts that carry it are moved to WEAPON_LAYER, see
-## ELCombatEffects): the lamp stands on or in the blade, staff or fist, and
-## that part hid half its view, throwing hard wedges across the ground or
-## blacking a Chaot hero out. The aura lamp (kind 2) stays unshadowed: it
+## lamp (its part stands on one of FIGURE_LAYERS, which only its own lamp
+## leaves out, see ELCombatEffects._anchor_glowing_weapons): the lamp stands
+## on or in the blade, staff or fist, and that part hid half its view. The
+## lamp is FIGURE_LIGHT_SIZE across (_split), so what does shadow it fades
+## out a short way off. The aura lamp (kind 2) stays unshadowed: it
 ## stands among the feathers of the wings it lights, and with a shadow the
 ## wings darkened each other in patches.
 ## Godot's own bias (0.1) and normal bias (1.0) show no acne on the figures
-## and keep the feet on their shadows; a blur of 3 softens the edges towards
-## the traced glow's, which comes from the whole blade, not one point. A
-## light size (soft shadows from an area light) softened little at 0.5 and
-## at 1.5 lifted the shadow and put a bright disc on every plate.
-## Measured on a 3090 Ti at 1280x800, Forward+, in a battle that plays
-## itself at night (two Kinet heroes, three lamps casting at most), the GPU
-## time went from 0.71 to 0.745 ms a frame.
+## and keep the feet on their shadows. The softening comes from the lamp's
+## size (FIGURE_LIGHT_SIZE), which a blur multiplies: a blur of 3 with it
+## left no shadow at all and cost about 0.5 ms a lamp; at 1 the shadows show
+## and, on a 3090 Ti at 1280x800 with two Chaot heroes' lamps casting, the
+## frame costs about 0.2 ms more than point lamps with the old blur of 3.
+## The bright disc a sized light put on every plate is its highlight, which
+## the point twin carries instead (_split).
 ## Only the battle's lamps do this (figure_shadows); the map's do not.
 const FIGURE_SHADOW_BIAS := 0.1
 const FIGURE_SHADOW_NORMAL_BIAS := 1.0
-const FIGURE_SHADOW_BLUR := 3.0
-## The layer of the parts that carry a figure's weapon light, which its
-## lamps take no shadow from.
-const WEAPON_LAYER := 1 << 18
+const FIGURE_SHADOW_BLUR := 1.0
+## How wide a glowing weapon's lamp is (two units are a metre). A point
+## standing for the glow threw every part beside it out across the ground as
+## a hard wedge to the end of the lamp's reach (a Kinet hero's legs, the
+## body in front of Mirabel's orb); the traced glow, being wider than those
+## parts are near, passes round them, and their shadows go soft and pale a
+## short way out. A lamp this size does the same: the shadow stays dark
+## only right behind the part that casts it, a short shadow at the feet.
+## At 0.6 those shadows were gone altogether, and FIGURE_SHADOW_BLUR
+## widens the softening again (at a blur of 3 even 0.15 left none).
+const FIGURE_LIGHT_SIZE := 0.3
+## The share of a weapon lamp's energy its point twin gives (_split).
+const GLINT_SHARE := 0.05
+## The render layers of glowing weapons (9 to 16), one each: a figure's own
+## weapon lamp takes no shadow from its layer, every other lamp does. The
+## battle's other layers: 1 the scene, 2 hidden labels, 17 the map's
+## reflections, 20 lit additive effects.
+const FIGURE_LAYERS: Array[int] = [1 << 8, 1 << 9, 1 << 10, 1 << 11, 1 << 12, 1 << 13, 1 << 14, 1 << 15]
 const ALL_LAYERS := 0xFFFFFFFF
 ## A spell lamp's shadow settings (Godot's own), restored when a figure's
 ## lamp is recycled for a spell.
@@ -251,24 +266,29 @@ func show_sources(sources: Array, delta: float) -> void:
 				if lamp == _shadow_next: _shadow_next = null
 			lamp.global_position = centre
 			lamp.light_color = wanted
-			lamp.light_energy = energy * blend
+			_set_energy(lamp, energy * blend)
 			lamp.omni_range = reach
 			lamp.visible = true
 		else:
 			lamp.global_position = lamp.global_position.lerp(centre, settle if spell else blend)
 			lamp.light_color = lamp.light_color.lerp(wanted, blend)
-			lamp.light_energy = lerpf(lamp.light_energy, energy, blend)
+			_set_energy(lamp, lerpf(_energy(lamp), energy, blend))
 			lamp.omni_range = lerpf(lamp.omni_range, reach, blend)
-		var casting := weapon and figure_shadows and shadows_available()
+		# A weapon lamp casts once its figure has a layer of its own (the
+		# seventh entry, see ELCombatEffects._anchor_glowing_weapons).
+		var own_layer := int(source[6]) if source.size() > 6 else 0
+		var casting := weapon and own_layer != 0 and figure_shadows and shadows_available()
 		if casting:
-			if lamp.shadow_caster_mask == ALL_LAYERS:
+			if lamp.shadow_caster_mask != ALL_LAYERS & ~own_layer:
 				lamp.shadow_bias = FIGURE_SHADOW_BIAS
 				lamp.shadow_normal_bias = FIGURE_SHADOW_NORMAL_BIAS
 				lamp.shadow_blur = FIGURE_SHADOW_BLUR
-				lamp.shadow_caster_mask = ALL_LAYERS & ~WEAPON_LAYER
+				lamp.shadow_caster_mask = ALL_LAYERS & ~own_layer
 			lamp.shadow_opacity = 1.0
 			lamp.shadow_enabled = true
+			_split(lamp, true)
 		elif lamp.shadow_caster_mask != ALL_LAYERS:
+			_split(lamp, false)
 			lamp.shadow_enabled = false
 			lamp.shadow_bias = SPELL_SHADOW[0]
 			lamp.shadow_normal_bias = SPELL_SHADOW[1]
@@ -278,10 +298,11 @@ func show_sources(sources: Array, delta: float) -> void:
 	for lamp: OmniLight3D in free:
 		if not lamp.visible: continue
 		var figure: bool = lamp.get_meta(&"figure", false)
-		lamp.light_energy = lerpf(lamp.light_energy, 0.0, slow if figure else blend)
-		if lamp.light_energy < 0.01:
+		_set_energy(lamp, lerpf(_energy(lamp), 0.0, slow if figure else blend))
+		if _energy(lamp) < 0.01:
 			lamp.visible = false
 			lamp.shadow_enabled = false
+			_split(lamp, false)
 			lamp.set_meta(&"figure", false)
 	_sync_shadows(shadow_candidates, delta)
 
@@ -291,6 +312,46 @@ static func energy_limit(source: Array) -> float:
 	if not _steady(source): return CAST_ENERGY_LIMIT
 	return SPELL_ENERGY_LIMIT if _attached(source) and int(source[4]) == 1 else ENERGY_LIMIT
 
+
+## A lamp's energy as the fading and matching see it: a split weapon lamp
+## (_split) shares it with its glint twin.
+static func _energy(lamp: OmniLight3D) -> float:
+	return float(lamp.get_meta(&"energy", lamp.light_energy))
+
+static func _set_energy(lamp: OmniLight3D, energy: float) -> void:
+	lamp.set_meta(&"energy", energy)
+	var twin: OmniLight3D = lamp.get_meta(&"twin") if lamp.has_meta(&"twin") else null
+	var split := twin != null and twin.visible
+	lamp.light_energy = energy * (1.0 - GLINT_SHARE) if split else energy
+	if split: twin.light_energy = energy * GLINT_SHARE
+
+## Splits a casting weapon lamp in two (or joins it back, `on` false). The
+## lamp itself becomes the glow's broad light: FIGURE_LIGHT_SIZE across, so
+## its shadows soften with distance as the traced glow's do, and without a
+## highlight, which a light that size spreads into a white blot over the
+## blade it stands in. A point twin at the same place keeps the weapon's
+## glints on metal exactly as before: GLINT_SHARE of the energy, with the
+## specular raised so its highlight is the whole lamp's at WEAPON_SPECULAR.
+## Their light on the ground adds up to the single lamp's.
+func _split(lamp: OmniLight3D, on: bool) -> void:
+	var twin: OmniLight3D = lamp.get_meta(&"twin") if lamp.has_meta(&"twin") else null
+	if on and twin == null:
+		twin = OmniLight3D.new()
+		twin.shadow_enabled = false
+		twin.light_size = 0.0
+		lamp.add_child(twin)
+		lamp.set_meta(&"twin", twin)
+	if twin == null: return
+	var energy := _energy(lamp)
+	twin.visible = on
+	lamp.light_size = FIGURE_LIGHT_SIZE if on else 0.0
+	if on:
+		lamp.light_specular = 0.0
+		twin.light_color = lamp.light_color
+		twin.omni_range = lamp.omni_range
+		twin.omni_attenuation = lamp.omni_attenuation
+		twin.light_specular = WEAPON_SPECULAR / GLINT_SHARE
+	_set_energy(lamp, energy)
 
 ## Where a source's lamp hangs: a spell's no lower than SPELL_LAMP_HEIGHT.
 func _hung(source: Array) -> Vector3:
@@ -302,7 +363,7 @@ static func _retire_before(a: OmniLight3D, b: OmniLight3D) -> bool:
 	var a_figure: bool = a.get_meta(&"figure", false)
 	var b_figure: bool = b.get_meta(&"figure", false)
 	if a_figure != b_figure: return not a_figure
-	return a.light_energy < b.light_energy
+	return _energy(a) < _energy(b)
 
 ## One spell lamp casts (SHADOW_LAMPS); the weapons' lamps keep their own.
 ## A delta of 0 hands the shadow on at once.

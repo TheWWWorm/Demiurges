@@ -166,6 +166,10 @@ static func visit(director: ELAdventureDirector, hero: Dictionary, item: Diction
 		recharge(profile, hero)
 		state.event.emit({"kind": "artifacts_recharged", "id": int(hero.uid), "building": int(item.uid)})
 		state.event.emit({"kind": "inventory_changed", "id": int(hero.uid)})
+		# The original's recharge building recharges, then plays the hero's
+		# change effect (Bereserk.pfx and Adventure\stars1.wav on the hero)
+		# before queueing its message, as the shrine and beacon do (#435).
+		state.event.emit({"kind": "hero_change_effect", "id": int(hero.uid)})
 	else:
 		key = str(ELXml.value(item.get("node", {}), "params")).strip_edges()
 		text = profile.text(key) if not key.is_empty() else text
