@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+- Etherlords I: the component portal's buy and return buttons are enabled only when they can act, and drawn dimmed when they cannot, as in the original; "buy all runes for all spells" always stays enabled ([#452](https://github.com/TheWWWorm/Demiurges/issues/452)).
+
 ## 0.40.2
 
 ### Battle lighting
