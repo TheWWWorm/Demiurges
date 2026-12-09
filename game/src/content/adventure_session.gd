@@ -808,7 +808,15 @@ func _native(args: Array, name: String) -> Array:
 			return [float(item.get("monster", item.get("guard", -1)))]
 		# Message boxes are modal but the script runs on; the answer reaches
 		# Hook_OnCloseMessageBox, except for the action box and screen lines.
-		"ExMessageToScreen": event.emit({"kind": "script_notice", "text": str(first)})
+		"ExMessageToScreen":
+			# (text[, r, g, b]): a line in the screen message list, white
+			# unless all three colour bytes are given.
+			if first == null:
+				vm._fail("Empty string.")
+				return []
+			var notice := {"kind": "script_notice", "text": str(first)}
+			if args.size() >= 4: notice.colour = Color8(int(args[1]) & 0xff, int(args[2]) & 0xff, int(args[3]) & 0xff)
+			event.emit(notice)
 		"ExMessageBoxStandard", "ExMessageBoxStandardAction", "ExMessageBoxDialog", "ExMessageBoxOkCancel":
 			# Notebook: a standard box with a
 			# hero is journaled with that speaker; OkCancel when its

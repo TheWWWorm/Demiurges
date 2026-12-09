@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.40.2
+
+### Battle lighting
+
+- A spell's light no longer throws the caster's own shadow across the whole arena: the casting glow around a hero (or the glow of a spell on a creature) leaves that figure unshadowed, as with path tracing, so the long hard wedges from a hero's wings and body are gone. The other figures still cast their shadows from it, and the lighting is unchanged.
+
+### Etherlords II scripts
+
+- A script's on-screen messages (ExMessageToScreen) now show, as in the original: in battle they appear at the top left below the notice icons, and on the map in the message list, white unless the script gives a colour. Mods use them to tell the player about an enemy's special rules.
+
 ## 0.40.1
 
 ### Battle lighting

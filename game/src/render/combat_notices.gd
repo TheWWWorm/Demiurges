@@ -11,6 +11,9 @@ extends Control
 ## - first game: the cast message list (option CastMessages, also ShowChat),
 ##   top left. Each line holds 3 s, then fades over 0.5 s while the list
 ##   slides up.
+## - second game: a battle script's ExMessageToScreen lines (option
+##   ShowChatMessages), white or in the script's colour, below the icons;
+##   each holds 5 s like the map's message list, then fades the same way.
 ## - second game: the opponent's casts, abilities and artifact uses as icons,
 ##   plus ether disturbance and specialisation icons of both sides. The
 ##   first game's original has no such list; the remake's (setting
@@ -145,11 +148,12 @@ func show_banner(band: int) -> void:
 	set_process(true)
 	queue_redraw()
 
-func add_line(text: String, colour: Color, chat := false) -> void:
+## `hold`: the seconds the line stays before it fades.
+func add_line(text: String, colour: Color, chat := false, hold := HOLD_LINE) -> void:
 	if text.strip_edges().is_empty(): return
 	if chat and lines.filter(func(line: Dictionary) -> bool: return line.chat).size() >= MAX_CHAT_LINES:
 		lines.remove_at(lines.find_custom(func(line: Dictionary) -> bool: return line.chat))
-	lines.append({"text": text.strip_edges(), "colour": colour, "age": 0.0, "chat": chat})
+	lines.append({"text": text.strip_edges(), "colour": colour, "age": 0.0, "chat": chat, "hold": hold})
 	set_process(true)
 	queue_redraw()
 
@@ -204,8 +208,9 @@ func _process(delta: float) -> void:
 	var count := 0
 	for line: Dictionary in lines:
 		line.age = float(line.age) + delta
-		if float(line.age) >= HOLD_LINE: changed = true
-		if float(line.age) < HOLD_LINE + FADE_LINE:
+		var hold := float(line.get("hold", HOLD_LINE))
+		if float(line.age) >= hold: changed = true
+		if float(line.age) < hold + FADE_LINE:
 			lines[count] = line
 			count += 1
 	if count != lines.size(): lines.resize(count)
@@ -238,7 +243,7 @@ func _draw() -> void:
 	if not icons.is_empty() and not icons_hidden: y = icon_rect(icons.size() - 1).end.y + (ICON_STEP - ICON) * k
 	for line: Dictionary in lines:
 		var age := float(line.age)
-		var fade := clampf((age - HOLD_LINE) / FADE_LINE, 0.0, 1.0)
+		var fade := clampf((age - float(line.get("hold", HOLD_LINE))) / FADE_LINE, 0.0, 1.0)
 		var colour: Color = line.colour
 		colour.a = 1.0 - fade
 		var at := Vector2(ORIGIN.x * k, y + (14.0 - fade * LINE_HEIGHT) * k)

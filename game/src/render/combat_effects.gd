@@ -41,6 +41,9 @@ const FADER_POOL := 16
 const FADER_LAYER := -11
 ## Authored lamps still light these late transparent draws during path tracing.
 const LIT_ADDITIVE_LAYER := 1 << 19
+## How far past a figure's bounds (seen from above) a spell lamp still counts
+## as standing in that figure (_figure_under).
+const SPELL_SOURCE_MARGIN := 0.25
 ## Authored ambient water spray, snow and rain reflect scene light. Their native
 ## particle blend does not make them flames or spell emitters.
 const SCENE_LIT_PARTICLES := ["bluewater.pfx", "bluesnow.pfx", "blackrain.pfx"]
@@ -131,6 +134,11 @@ var lights_enabled := true:
 		lights_enabled = value
 		_sync_arena_secondary()
 var _glow_lights: ELGlowLights
+## The figures attached for their clip particles (attach), and the one whose
+## parts stand on ELGlowLights.SPELL_SOURCE_LAYER: {model, parts: [[part,
+## its layers before]]}.
+var _attached_figures: Array[ELModel] = []
+var _spell_source := {}
 var _fader_shaders: Dictionary = {}
 var _fader_layer: CanvasLayer
 ## Figure (instance id) -> its running animation emitter.
@@ -375,6 +383,7 @@ func definition(effect: String) -> Dictionary:
 ## originals restart them with each cycle of a looping clip too (the idle
 ## cycle callback starts the idle clip again, particles included).
 func attach(model: ELModel) -> void:
+	if not _attached_figures.has(model): _attached_figures.append(model)
 	if not model.animation_started.is_connected(_figure_animation):
 		model.animation_started.connect(_figure_animation.bind(model))
 	if not model.animation_looped.is_connected(_figure_animation):
@@ -480,10 +489,87 @@ func _step_glow_lights(delta: float) -> void:
 		_glow_lights.floor_height = 0.0
 		_glow_lights.figure_shadows = true
 		add_child(_glow_lights)
-	if not on and _glow_lights.lit() == 0: return
+	if not on and _glow_lights.lit() == 0:
+		if not _spell_source.is_empty(): _release_spell_source()
+		return
 	var sources := glow_sources() if on else []
 	if on and ELGlowLights.shadows_available(): _anchor_glowing_weapons(sources, delta)
 	_glow_lights.show_sources(sources, delta)
+	_mark_spell_source()
+
+## The figure the shadowing spell lamp stands over (ELGlowLights.
+## SPELL_SOURCE_LAYER): the caster inside its own casting light, a creature
+## inside the glow cast on it. Its parts leave the scene layer for that
+## layer, and its weapon's layer joins the lamp's exclusions, so it takes no
+## shadow from the light it stands in; every other lamp and the sun still
+## see it. Moved back as the shadow passes to another lamp or ends.
+func _mark_spell_source() -> void:
+	var lamp := _glow_lights.spell_shadow_lamp()
+	var owner: ELModel = _figure_under(lamp.global_position) if lamp != null else null
+	var current: Variant = _spell_source.get("model")
+	if owner != current or (owner != null and not is_instance_valid(current)):
+		_release_spell_source()
+		if owner != null:
+			var parts: Array = []
+			for node: Node in owner.find_children("*", "GeometryInstance3D", true, false):
+				var part := node as GeometryInstance3D
+				if part.layers & 1 == 0: continue
+				parts.append([part, part.layers])
+				part.layers = (part.layers & ~1) | ELGlowLights.SPELL_SOURCE_LAYER
+			_spell_source = {"model": owner, "parts": parts}
+	_glow_lights.spell_source_layers = int(_weapon_anchors[owner].layer) if owner != null and _weapon_anchors.has(owner) else 0
+
+static func _figure_layer_bits() -> int:
+	var bits := 0
+	for layer: int in ELGlowLights.FIGURE_LAYERS: bits |= layer
+	return bits
+
+func _release_spell_source() -> void:
+	for entry: Array in _spell_source.get("parts", []):
+		var part: GeometryInstance3D = entry[0]
+		if not is_instance_valid(part): continue
+		part.layers &= ~ELGlowLights.SPELL_SOURCE_LAYER
+		# A weapon part anchored meanwhile keeps its figure layer instead.
+		if part.layers & _figure_layer_bits() == 0: part.layers |= int(entry[1]) & 1
+	_spell_source = {}
+
+## The figure whose ground footprint holds `at` (its bounds seen from above,
+## SPELL_SOURCE_MARGIN wider), the nearest if several do.
+func _figure_under(at: Vector3) -> ELModel:
+	var best: ELModel = null
+	var best_distance := INF
+	for index in range(_attached_figures.size() - 1, -1, -1):
+		var model := _attached_figures[index]
+		if not is_instance_valid(model):
+			_attached_figures.remove_at(index)
+			continue
+		if not model.is_visible_in_tree(): continue
+		var bounds := _footprint(model)
+		if bounds.size == Vector3.ZERO: continue
+		var grown := bounds.grow(SPELL_SOURCE_MARGIN)
+		if at.x < grown.position.x or at.x > grown.end.x or at.z < grown.position.z or at.z > grown.end.z: continue
+		var centre := bounds.get_center()
+		var distance := Vector2(at.x - centre.x, at.z - centre.z).length()
+		if distance < best_distance:
+			best = model
+			best_distance = distance
+	return best
+
+## A figure's bounds in the world, from its parts' bounds in its own space
+## taken once (the figure's stance, not each animated frame).
+static func _footprint(model: ELModel) -> AABB:
+	if not model.has_meta(&"glow_footprint"):
+		var local := AABB()
+		var first := true
+		var to_model := model.global_transform.affine_inverse()
+		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+			var part := node as MeshInstance3D
+			if part.mesh == null or not part.is_visible_in_tree(): continue
+			var box: AABB = to_model * part.global_transform * part.get_aabb()
+			local = box if first else local.merge(box)
+			first = false
+		model.set_meta(&"glow_footprint", local)
+	return model.global_transform * (model.get_meta(&"glow_footprint") as AABB)
 
 ## Each figure's glowing weapon, once found (ELModel -> {"part": the
 ## MeshInstance3D its lamp rides on, "local": the lamp's place in that

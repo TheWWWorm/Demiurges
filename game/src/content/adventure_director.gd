@@ -179,7 +179,7 @@ func _world_changed(data: Dictionary) -> void:
 		_run_actions()
 		return
 	if data.kind == "script_notice":
-		presentation.emit({"kind": "notice", "text": str(data.text)})
+		presentation.emit({"kind": "notice", "text": str(data.text), "script": true, "colour": data.get("colour", Color.WHITE)})
 		return
 	if data.kind == "script_wait":
 		# Waits run on the mission's action list at 15 ticks per second.

@@ -329,7 +329,12 @@ func _native(args: Array, name: String) -> Array:
 	match name:
 		"ExClearVariables", "ExGetVariable", "ExSetVariable": return _variables(args, name)
 		"ExMessageToScreen":
-			d._emit({"kind": "script_notice", "text": str(first)})
+			# (text[, r, g, b]): a line in the screen message list, white
+			# unless all three colour bytes are given.
+			if first == null: return _error("Empty string.")
+			var notice := {"kind": "script_notice", "text": str(first)}
+			if args.size() >= 4: notice.colour = Color8(_integer(args[1]) & 0xff, _integer(args[2]) & 0xff, _integer(args[3]) & 0xff)
+			d._emit(notice)
 			return []
 		"ExGetTextByID": return [d.profile.text(str(first))]
 		"ExGetDifficultyLevel":

@@ -2423,6 +2423,10 @@ func _present(data: Dictionary) -> void:
 		"notice":
 			if data.text == ELAdventureDirector.BATTLE_REFUSED: notice.text = data.text
 			else: _remark(data.text)
+			# A script's ExMessageToScreen joins the second game's message
+			# list (option ShowChatMessages, on by default).
+			if data.get("script", false) and second_hud != null and bool(settings.values.get("show_chat", true)):
+				second_hud.add_message(str(data.text), "", data.get("colour", Color.WHITE))
 		"building_message":
 			_remark(data.text)
 			_queue_building_message(data)

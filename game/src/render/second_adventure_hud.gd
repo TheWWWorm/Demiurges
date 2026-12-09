@@ -627,7 +627,8 @@ func _apply_blink() -> void:
 ## line at (10, 5), each next one 3 px below the one before. A collected
 ## resource pile adds T_TAKE_PLUHA with the amount and the resource icon (a
 ## 23 px cell of BUILDING_SCREEN_1, row 233, column 3 x the resource, on the
-## TOOLTIP frame (9, 20) 27 px, 7 px right of the text). Lines are white; the
+## TOOLTIP frame (9, 20) 27 px, 7 px right of the text). Lines are white
+## (a script's ExMessageToScreen may give a colour); the
 ## oldest stays 5 s, then fades out over 0.5 s while the lines below rise by
 ## its height, and goes. The next one ages only once it is the oldest.
 const MESSAGE_ORIGIN := Vector2(10, 5)
@@ -650,9 +651,11 @@ func _build_messages() -> void:
 	canvas.add_child(message_layer)
 	message_layer.draw.connect(_draw_messages)
 
-## Adds a line; `resource` (an ELResources.SEQUEL kind) draws its icon after it.
-func add_message(line: String, resource := "") -> void:
-	messages.append({"text": line.strip_edges(), "resource": resource, "age": 0.0, "fade": -1.0})
+## Adds a line; `resource` (an ELResources.SEQUEL kind) draws its icon after
+## it. A script's line may have a colour of its own.
+func add_message(line: String, resource := "", colour := Color.WHITE) -> void:
+	if line.strip_edges().is_empty(): return
+	messages.append({"text": line.strip_edges(), "resource": resource, "age": 0.0, "fade": -1.0, "colour": colour})
 	message_layer.queue_redraw()
 
 func message_texts() -> Array[String]:
@@ -690,7 +693,9 @@ func _draw_messages() -> void:
 		var line := str(message.text)
 		var at := Vector2(MESSAGE_ORIGIN.x, top + font.get_ascent(MESSAGE_FONT_SIZE))
 		message_layer.draw_string_outline(font, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, MESSAGE_FONT_SIZE, 3, Color(0, 0, 0, alpha))
-		message_layer.draw_string(font, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, MESSAGE_FONT_SIZE, Color(1, 1, 1, alpha))
+		var ink: Color = message.get("colour", Color.WHITE)
+		ink.a = alpha
+		message_layer.draw_string(font, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, MESSAGE_FONT_SIZE, ink)
 		var kind := ELResources.SEQUEL.find(str(message.resource))
 		if kind >= 0 and sheet != null:
 			var icon := Vector2(MESSAGE_ORIGIN.x + font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, MESSAGE_FONT_SIZE).x + MESSAGE_ICON_GAP, top)

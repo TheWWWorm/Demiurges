@@ -112,13 +112,27 @@ const GLINT_SHARE := 0.05
 ## The render layers of glowing weapons (9 to 16), one each: a figure's own
 ## weapon lamp takes no shadow from its layer, every other lamp does. The
 ## battle's other layers: 1 the scene, 2 hidden labels, 17 the map's
-## reflections, 20 lit additive effects.
+## reflections, 18 the spell's own figure (SPELL_SOURCE_LAYER), 20 lit
+## additive effects.
 const FIGURE_LAYERS: Array[int] = [1 << 8, 1 << 9, 1 << 10, 1 << 11, 1 << 12, 1 << 13, 1 << 14, 1 << 15]
 const ALL_LAYERS := 0xFFFFFFFF
+## The figure a spell's glow stands in (the caster wrapped in its casting
+## light, a creature in its blessing) takes no shadow from the spell's
+## shadowing lamp: ELCombatEffects moves that figure's parts to this layer,
+## which the lamp leaves out. The lamp hangs SPELL_LAMP_HEIGHT up, and a
+## second-game hero reaches higher than that: its own wings and body, right
+## at the lamp, threw hard wedges across the whole arena, as long as the
+## lamp's reach, where the traced glow, all round the figure, casts none.
+## The other figures still shadow it, and the figure still shadows every
+## other light.
+const SPELL_SOURCE_LAYER := 1 << 17
 ## A spell lamp's shadow settings (Godot's own), restored when a figure's
 ## lamp is recycled for a spell.
 const SPELL_SHADOW := [0.1, 1.0, 1.0]
 var figure_shadows := false
+## Further layers the shadowing spell lamp leaves out: the weapon layer
+## (FIGURE_LAYERS) of the figure its glow stands in, set by ELCombatEffects.
+var spell_source_layers := 0
 
 ## Whether a lamp may cast one. The Compatibility renderer draws the glowing
 ## sprites beside a shadowing omni light as opaque white squares, and a
@@ -286,14 +300,16 @@ func show_sources(sources: Array, delta: float) -> void:
 				lamp.shadow_caster_mask = ALL_LAYERS & ~own_layer
 			lamp.shadow_opacity = 1.0
 			lamp.shadow_enabled = true
+			lamp.set_meta(&"weapon_shadow", true)
 			_split(lamp, true)
-		elif lamp.shadow_caster_mask != ALL_LAYERS:
+		elif lamp.get_meta(&"weapon_shadow", false):
 			_split(lamp, false)
+			lamp.set_meta(&"weapon_shadow", false)
 			lamp.shadow_enabled = false
 			lamp.shadow_bias = SPELL_SHADOW[0]
 			lamp.shadow_normal_bias = SPELL_SHADOW[1]
 			lamp.shadow_blur = SPELL_SHADOW[2]
-			lamp.shadow_caster_mask = ALL_LAYERS
+		if not casting: lamp.shadow_caster_mask = spell_mask()
 		if spell: shadow_candidates.append(lamp)
 	for lamp: OmniLight3D in free:
 		if not lamp.visible: continue
@@ -399,7 +415,7 @@ func _sync_shadows(candidates: Array[OmniLight3D], delta := 0.0) -> void:
 			best.shadow_enabled = true
 			best.shadow_opacity = minf(best.shadow_opacity + step, 1.0)
 	for lamp: OmniLight3D in _pool:
-		if lamp != _shadow_lamp and lamp.shadow_enabled and lamp.shadow_caster_mask == ALL_LAYERS: lamp.shadow_enabled = false
+		if lamp != _shadow_lamp and lamp.shadow_enabled and not lamp.get_meta(&"weapon_shadow", false): lamp.shadow_enabled = false
 
 static func _rank(source: Array) -> int:
 	if _attached(source): return 1
@@ -452,6 +468,16 @@ static func merged(sources: Array, spell_merge := MERGE) -> Array:
 	return result
 
 ## Lamps lit now, for checks.
+## The shadow mask of a spell lamp: every layer but the spell's own figure's.
+func spell_mask() -> int:
+	return ALL_LAYERS & ~SPELL_SOURCE_LAYER & ~spell_source_layers
+
+## The spell lamp whose shadow now shows (fading in or out), or null.
+func spell_shadow_lamp() -> OmniLight3D:
+	for lamp: OmniLight3D in [_shadow_lamp, _shadow_next]:
+		if lamp != null and lamp.visible and lamp.shadow_enabled: return lamp
+	return null
+
 func lit() -> int:
 	var count := 0
 	for lamp: OmniLight3D in _pool:

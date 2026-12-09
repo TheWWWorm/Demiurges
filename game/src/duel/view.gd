@@ -3002,6 +3002,7 @@ func _event(data: Dictionary) -> void:
 ## together with the values it changes; anything else at once.
 func _show_event(data: Dictionary) -> void:
 	match data.kind:
+		"script_notice": _script_notice(data)
 		"discard":
 			if data.get("source_card") == "BATT" and data.get("reason") == "death" and not _hot_seat() and _local_side(int(data.side)):
 				_notice(_t("The dying Bat made you discard %s.") % duel.card_name(data.card))
@@ -3899,6 +3900,17 @@ func _announce(key: String, args: Array, side: int) -> void:
 	if not bool(settings.values.get("heroes_casting", true)) or not bool(settings.values.get("show_chat", true)): return
 	var colour := Color8(0xff, 0xda, 0x45) if side < 0 else (Color8(0x00, 0xde, 0xc6) if _local_side(side) else Color8(0xff, 0x00, 0x00))
 	notices.add_line(text, colour)
+
+## A battle script's ExMessageToScreen: the second game's screen message list
+## (option ShowChatMessages, on by default), the same list as on the map; in
+## battle it runs below the notice icons. White unless the script gives a
+## colour. Mods use it to tell the player about an enemy's special rules.
+func _script_notice(data: Dictionary) -> void:
+	var text := String(data.get("text", "")).strip_edges()
+	if text.is_empty(): return
+	_log(text)
+	if not is_instance_valid(notices) or not bool(settings.values.get("show_chat", true)): return
+	notices.add_line(text, data.get("colour", Color.WHITE), false, ELSecondAdventureHud.MESSAGE_LIFE)
 
 ## Starts the pending cast's particles. Start = the casting hero; the target
 ## point = the chosen target, else the figures the cast touched, else the

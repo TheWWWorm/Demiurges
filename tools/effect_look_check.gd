@@ -217,8 +217,8 @@ void fragment() { ALPHA = sprite_add(1.0); }
 	lights.show_sources([spell], 0.0)
 	var reset := true
 	for lamp: OmniLight3D in lights.get_children():
-		if lamp.visible and lamp.shadow_caster_mask != ELGlowLights.ALL_LAYERS: reset = false
-	check(reset, "a weapon's lamp recycled for a spell takes shadows from every layer again")
+		if lamp.visible and lamp.shadow_caster_mask != lights.spell_mask(): reset = false
+	check(reset, "a weapon's lamp recycled for a spell takes shadows from every layer but the spell's own figure's again")
 	var joined := true
 	for lamp: OmniLight3D in lights.get_children():
 		if not lamp.visible: continue
