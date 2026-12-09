@@ -2696,6 +2696,10 @@ func _show_result() -> void:
 	# The second game's win/lose screen silences the map theme (music mode 1);
 	# the first game keeps it playing.
 	if state.map.profile.id == "el2" and audio != null: audio.cut_music()
+	# The first game dissolves the last frame of the map into the picture.
+	var last_frame: Image = null
+	if state.map.profile.id != "el2" and DisplayServer.get_name() != "headless":
+		last_frame = get_viewport().get_texture().get_image()
 	win_lose_layer = CanvasLayer.new()
 	win_lose_layer.layer = 19
 	add_child(win_lose_layer)
@@ -2704,6 +2708,7 @@ func _show_result() -> void:
 	win_lose_layer.add_child(win_lose)
 	var local: Dictionary = state.players.get(state.current_player, {})
 	win_lose.setup(state.map.profile, state.outcome == "win", str(local.get("color", "")))
+	win_lose.cross_fade_from(last_frame)
 	win_lose.closed.connect(_close_result, CONNECT_ONE_SHOT)
 	win_lose.grab_focus()
 
