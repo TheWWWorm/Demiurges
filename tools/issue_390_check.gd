@@ -41,7 +41,7 @@ func _run() -> void:
 		var fort := {}
 		var mine := {}
 		for item: Dictionary in state.objects.values():
-			if fort.is_empty() and ELFog.dynamic(item) and (item.get("group") == "forts" or item.get("type") == "fort"): fort = item
+			if fort.is_empty() and ELFog.garrisoned(item) and (item.get("group") == "forts" or item.get("type") == "fort"): fort = item
 			if mine.is_empty() and item.get("type") == "resource_mine": mine = item
 		check(not fort.is_empty() and not mine.is_empty(), "The map has a fort and a mine")
 		if not fort.is_empty() and not mine.is_empty():

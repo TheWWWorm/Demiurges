@@ -11,6 +11,7 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 ### Etherlords II map
 
 - The map is brighter at night: the moon gives more light.
+- Forts stay on the map in remembered fog, dimmed like other buildings, instead of vanishing. As in the first game, a fort out of sight tells nothing of who holds it: its flag is lowered, even over your own fort, and its tooltip names no defender ([#441](https://github.com/TheWWWorm/Demiurges/issues/441)).
 - Weapon glow stays lit while a hero gestures or walks on the map ([#438](https://github.com/TheWWWorm/Demiurges/issues/438)).
 - Rain rings on water are sparse instead of a regular grid ([#444](https://github.com/TheWWWorm/Demiurges/issues/444)).
 - Teleporters in colourless (Pale Rust) zones keep their glowing disc instead of turning black ([#445](https://github.com/TheWWWorm/Demiurges/issues/445)).

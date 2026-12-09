@@ -211,7 +211,7 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 			if gate: _second_gate_pose(model, bool(object.get("opened", false)), false)
 			# A garrison hero is inside its fort; its own figure is not drawn.
 			if object.get("fortified", false): model.hide()
-			if object.get("type") == "fort": fort_flag(model, int(object.get("owner", -1)) >= 1)
+			if object.get("type") == "fort": fort_flag(model, _fort_flown(object))
 			object_models[uid] = model
 			if definition.unit:
 				units[index] = model
@@ -697,8 +697,8 @@ func _update_fog_tiles(scenery: Dictionary) -> Rect2i:
 	_fog_active = active
 	return Rect2i() if high.x < 0 else Rect2i(low, high - low + Vector2i.ONE)
 
-## Unexplored objects and remembered heroes, monsters, castles and forts are
-## hidden; other remembered objects are dimmed. A moving actor also counts the
+## Unexplored objects and remembered heroes and monsters are hidden; other
+## remembered objects, forts and castles too, are dimmed. A moving actor also counts the
 ## tile it is passing through. Brightening fades (see `_fog_level`) unless
 ## `instant`.
 func fog_object(item: Dictionary, passing := Vector2i(-1, -1), instant := false) -> void:
@@ -709,7 +709,7 @@ func fog_object(item: Dictionary, passing := Vector2i(-1, -1), instant := false)
 	if passing.x < 0: passing = _actor_render_cell(uid)
 	var mode := ELFog.object_state(fog_session, fog_player, item)
 	if passing.x >= 0 and mode != ELFog.VISIBLE: mode = maxi(mode, ELFog.object_state(fog_session, fog_player, item, passing))
-	var present := _game_visible(item) and (mode == ELFog.VISIBLE or (mode == ELFog.REMEMBERED and not ELFog.dynamic(item, map.profile.id)))
+	var present := _game_visible(item) and (mode == ELFog.VISIBLE or (mode == ELFog.REMEMBERED and not ELFog.dynamic(item)))
 	# A fort or castle coming into sight or leaving it may change its look.
 	if map.profile.id == "el1" and ELFog.garrisoned(item):
 		var known := _known_look(item)
@@ -719,6 +719,10 @@ func fog_object(item: Dictionary, passing := Vector2i(-1, -1), instant := false)
 			var built: Array = _shown_looks.get(uid, [item.get("fort_level"), item.get("castle_stage")])
 			_shown_looks[uid] = look
 			if built != look: update_object(item)
+	# A second-game fort's flag shows who holds it only while it is seen; it
+	# is lowered, or raised, at once as the fort leaves or comes into sight
+	# (#441).
+	if item.get("type") == "fort" and object_models.has(uid): fort_flag(object_models[uid], _fort_flown(item), false)
 	var target := 0.0 if not present else (1.0 if mode == ELFog.VISIBLE else FOG_DIM)
 	var level: float = _fog_level.get(uid, 0.0)
 	if map.profile.id == "el2":
@@ -1008,7 +1012,7 @@ func update_object(item: Dictionary, apply_facing := false) -> void:
 		if item.get("type") == "corpse" or not item.get("alive", true): _corpse_pose(model, item)
 		if first_barrier(item): barrier_pose(model, bool(item.get("opened", false)), true)
 		if gate: _second_gate_pose(model, bool(item.get("opened", false)), true)
-		if item.get("type") == "fort": fort_flag(model, int(item.get("owner", -1)) >= 1)
+		if item.get("type") == "fort": fort_flag(model, _fort_flown(item))
 		grey_object(uid)
 		_sync_blob(uid, visible)
 		return
@@ -1502,21 +1506,29 @@ func _surface_at(at: Vector3) -> float:
 ## Second-game forts carry a flag their own clips raise ("utap"), wave
 ## ("cidleintap") and lower ("uuntap"). An owned fort flies it; a new figure
 ## of an owned fort starts with it already up, a fort taken while shown
-## raises it, and one that loses its owner lowers it.
-func fort_flag(model: ELModel, owned: bool) -> void:
+## raises it, and one that loses its owner lowers it. Without `animate` the
+## flag takes its place at once (a fort coming into sight or leaving it).
+func fort_flag(model: ELModel, owned: bool, animate := true) -> void:
 	if model == null or model._animations == null or not model._animations.has("utap"): return
 	var up := bool(model.get_meta("flag_up", false))
 	if owned == up and model.has_meta("flag_up"): return
 	model.set_meta("flag_up", owned)
 	if owned:
-		if not model.has_meta("flag_seen"):
+		if not model.has_meta("flag_seen") or not animate:
 			model.play("cidleintap")
 		elif model.play("utap"):
 			model.animation_finished.connect(func(clip: String):
 				if clip == "utap" and is_instance_valid(model) and bool(model.get_meta("flag_up", false)): model.play("cidleintap"), CONNECT_ONE_SHOT)
 	elif model.has_meta("flag_seen"):
-		model.play("uuntap")
+		if model.play("uuntap") and not animate: _hold_frame(model, float(model.clip_frames() - 1))
 	model.set_meta("flag_seen", true)
+
+## Whether a second-game fort flies its flag for the local player: owned, and
+## seen now. One only remembered shows no owner, even the player's own: it
+## may have changed hands out of sight (#441).
+func _fort_flown(item: Dictionary) -> bool:
+	if int(item.get("owner", -1)) < 1: return false
+	return fog_session == null or ELFog.seen(fog_session, fog_player, item)
 
 func _add_animated(model: ELModel) -> void:
 	animated.append(model)

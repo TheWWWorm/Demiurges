@@ -280,15 +280,15 @@ static func object_state(state: ELAdventureSession, player: int, item: Dictionar
 			if i < explored_size and explored_cells[i] & mask: result = REMEMBERED
 	return result
 
-## Heroes, monsters, castles and forts fade out of remembered fog; other
-## objects stay drawn there, dimmed. The first game's executable hides its
-## forts and castles there with its heroes (a flag set in their constructors
-## alone), to keep a garrison and its owner unknown. The remake draws them
-## dimmed like the other buildings in the first game (`edition` "el1") and
-## hides only what they hold: their blazon, the owner and garrison of their
-## tooltip (see `garrisoned`) (#390).
-static func dynamic(item: Dictionary, edition := "") -> bool:
-	if edition == "el1" and garrisoned(item): return false
+## Heroes, monsters and corpses fade out of remembered fog; other objects
+## stay drawn there, dimmed. The original games hide their forts and castles
+## there with their heroes, to keep a garrison and its owner unknown. The
+## remake draws them dimmed like the other buildings, in both games, and
+## hides only what tells who holds them: the first game's blazon, the second
+## game's flag, and the owner and garrison of their tooltip (see
+## `garrisoned`) (#390, #441).
+static func dynamic(item: Dictionary) -> bool:
+	if garrisoned(item): return false
 	return item.get("type") in ["hero", "monster", "corpse", "fort"] or item.get("group") == "forts" or ELFirstScenario.is_castle(item)
 
 ## Forts and castles: buildings that hold heroes, whose owner and occupants
@@ -331,7 +331,7 @@ static func seen(state: ELAdventureSession, player: int, item: Dictionary) -> bo
 
 static func shown(state: ELAdventureSession, player: int, item: Dictionary, at := Vector2i(-1, -1)) -> bool:
 	var mode := object_state(state, player, item, at)
-	return mode == VISIBLE or (mode == REMEMBERED and not dynamic(item, state.map.profile.id if state != null and state.map != null else ""))
+	return mode == VISIBLE or (mode == REMEMBERED and not dynamic(item))
 
 static func _index(state: ELAdventureSession, point: Vector2i) -> int:
 	if state.map == null or point.x < 0 or point.y < 0 or point.x >= state.map.width or point.y >= state.map.height: return -1

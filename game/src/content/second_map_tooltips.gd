@@ -215,7 +215,8 @@ static func _fort(state: ELAdventureSession, item: Dictionary, row: Dictionary) 
 	var profile := state.map.profile
 	var title := text(profile, str(row.get("Name", "")))
 	var defender := state.object(int(item.get("garrison", -1)))
-	if defender.is_empty(): return _title_beside_icon(title, int(row.get("Icon", -1)))
+	# A fort only remembered tells nothing of its garrison (#441).
+	if defender.is_empty() or not ELFog.seen(state, 1, item): return _title_beside_icon(title, int(row.get("Icon", -1)))
 	# A defended fort introduces its hero (portrait, name, life and level).
 	var art := ELAdventureArt.new(state.map)
 	var face := _face_row(art, defender)
