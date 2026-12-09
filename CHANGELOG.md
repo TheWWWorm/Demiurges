@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
-- Etherlords I map: ether sources, volcanoes and other buildings keep their particle effects in explored fog, where they stay drawn, instead of losing them whenever no hero is near. At night such a source looked lit but bare ([#451](https://github.com/TheWWWorm/Demiurges/issues/451)).
+- Etherlords I map: ether sources, volcanoes and buildings such as springs and shrines keep their particle effects in explored fog, where they stay drawn, instead of losing them as soon as they leave sight. At night such a source looked lit but bare ([#451](https://github.com/TheWWWorm/Demiurges/issues/451)).
 
 ## 0.40.2
 
