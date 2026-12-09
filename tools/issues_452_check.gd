@@ -51,6 +51,7 @@ func enabled(shop: ELRuneShopView) -> Array:
 ## Mean brightness of a button's tile on screen.
 func brightness(shop: ELRuneShopView, name: String) -> float:
 	await frames(3)
+	if not windowed(): return 0.0
 	var image := root.get_texture().get_image()
 	var scale := Vector2(image.get_size()) / root.get_visible_rect().size
 	var button: Control = shop.buttons[name]
