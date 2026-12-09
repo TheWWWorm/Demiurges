@@ -81,6 +81,7 @@ func build_shop(owner: ELAdventureDirector, panel: ELAdventureHud, exchange_trad
 	_button("CompCancel", SHIFT).pressed.connect(cancel_trade)
 	_bulk_button("BuyOneEach", "Buy one each", "Buy one rune for every spell in the book", Vector2(346, 86), 1)
 	_bulk_button("ReturnOneEach", "Return one each", "Return one pending rune for every spell in the book", Vector2(486, 86), -1)
+	for name: String in COMMANDS.slice(0, 6): _face_part(buttons[name])
 	# The arrow keys select book slots, so the buttons never take focus.
 	for button: BaseButton in buttons.values(): button.focus_mode = Control.FOCUS_NONE
 	slot = 0
@@ -103,6 +104,21 @@ func _bulk_button(key: String, caption: String, tip: String, at: Vector2, amount
 		if not _purchase_pending: _act(trade.change_all(amount)))
 	sheet.add_child(button)
 	buttons[key] = button
+
+## CompBuy1..3 and CompBack1..3 have only Push and Light parts: their faces
+## belong to the panel's button strip. The button's own tile of that strip
+## becomes its normal part, so a disabled button shows it dimmed, as the
+## original dims a button that cannot act (#452).
+func _face_part(button: ELAdventureHud.CutButton) -> void:
+	var push: Dictionary = button.parts.get("pressed", {})
+	if push.is_empty() or not button.parts.get("normal", {}).is_empty(): return
+	for piece: Dictionary in _pieces:
+		var rect: Rect2 = piece.rect
+		if piece.texture != push.texture or not rect.encloses(push.rect): continue
+		var source: Rect2 = piece.source
+		button.parts.normal = {"texture": piece.texture, "rect": push.rect, "source": Rect2(source.position + push.rect.position - rect.position, push.rect.size)}
+		button.place(Vector2.ZERO)
+		return
 
 ## Panel art: generic pieces, then the 1024 set, then "Last" on top.
 func _compose() -> void:
@@ -291,16 +307,18 @@ func wallet() -> Dictionary:
 func has_pending() -> bool:
 	return trade.pending.any(func(amount: int): return amount > 0)
 
-## Enabled states in the original's order: Buy1 and Buy2 for the selected
-## spell, Buy3 for any spell, Back1/Back2 when the selected spell has a draft,
-## Back3 when any spell has one, OK when the bill is affordable, Cancel always.
+## Enabled states in the original's order (#452): Buy1 and Buy2 while the
+## selected spell takes runes and is below its maximum, Buy3 always,
+## Back1/Back2 when the selected spell has runes bought in this visit, Back3
+## when any spell has, OK when the bill is affordable, Cancel always. The
+## price does not gate the buy buttons; only OK checks the bill.
 func refresh() -> void:
 	_refresh_sides()
 	slot = clampi(slot, 0, maxi(0, book_cards(0).size() - 1))
 	var selected_pending := slot < trade.pending.size() and trade.pending[slot] > 0
 	buttons.CompBuy1.disabled = not trade.can_add(slot)
 	buttons.CompBuy2.disabled = not trade.can_add(slot)
-	buttons.CompBuy3.disabled = not _any_addable()
+	buttons.CompBuy3.disabled = trade.preview or trade.finished
 	buttons.CompBack1.disabled = not selected_pending
 	buttons.CompBack2.disabled = not selected_pending
 	buttons.CompBack3.disabled = not has_pending()
