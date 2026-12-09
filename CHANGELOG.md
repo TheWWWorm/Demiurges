@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+- Etherlords I: the end of a mission now dissolves from the map into the victory or defeat picture over half a second, as in the original, instead of cutting to it ([#450](https://github.com/TheWWWorm/Demiurges/issues/450)).
+
 ## 0.40.2
 
 ### Battle lighting

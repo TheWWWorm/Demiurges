@@ -14,6 +14,10 @@ extends Control
 ## the 1 s fade-out; "Wait..." (WL_WaitText) shows on black before it closes.
 ## Closing stops its sound and emits `closed` once.
 ##
+## In the first game the switch from the map dissolves: the last frame of the
+## map fades out over the picture in 0.5 s while the picture's clock already
+## runs (`cross_fade_from`).
+##
 ## The widescreen extensions use the installed edition's picture and caption.
 ## The blurred backdrop remains available for tall windows and missing overlays.
 signal closed
@@ -21,6 +25,8 @@ signal closed
 const DESIGN := Vector2(1024, 768)
 const HOLD := 15.0
 const FADE := 1.0
+## The first game's screen-switch dissolve.
+const SWITCH_BLEND := 0.5
 const WAIT_TEXT := "WL_WaitText"
 const WAIT_INK := Color8(0xd6, 0xbb, 0x88)
 const GOOD_COLOURS := ["green", "blue"]
@@ -51,6 +57,9 @@ var _backdrop: Control
 var _blurred: Texture2D
 var _wide_picture: Texture2D
 var _player: AudioStreamPlayer
+## The outgoing frame drawn over the picture during the dissolve.
+var outgoing: TextureRect
+var outgoing_clock := 0.0
 
 ## The screen's mask for one outcome; `colour` is the local player's colour.
 static func masks(first_game: bool, victory: bool, colour: String) -> Array[String]:
@@ -106,6 +115,32 @@ func setup(source: ELProfile, victory: bool, colour: String) -> bool:
 	_play(last_sound)
 	_layout()
 	return not pieces.is_empty()
+
+## Dissolves `frame` (the screen just before the picture) into the picture.
+## Only the first game switches this way; without a frame it is a cut.
+func cross_fade_from(frame: Image) -> void:
+	if not first or frame == null or frame.is_empty(): return
+	frame.convert(Image.FORMAT_RGB8)
+	if outgoing != null: outgoing.queue_free()
+	outgoing = TextureRect.new()
+	outgoing.name = "OutgoingFrame"
+	outgoing.texture = ImageTexture.create_from_image(frame)
+	outgoing.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	outgoing.stretch_mode = TextureRect.STRETCH_SCALE
+	outgoing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(outgoing)
+	outgoing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outgoing_clock = -1.0
+
+func _dissolve(delta: float) -> void:
+	# The dissolve starts from the first frame drawn: the frame that built the
+	# picture took longer than the others.
+	outgoing_clock = 0.0 if outgoing_clock < 0.0 else outgoing_clock + delta
+	if outgoing_clock >= SWITCH_BLEND:
+		outgoing.queue_free()
+		outgoing = null
+		return
+	outgoing.modulate.a = 1.0 - outgoing_clock / SWITCH_BLEND
 
 func _collect() -> void:
 	var paths := {}
@@ -238,6 +273,7 @@ func _draw_art() -> void:
 		_art.draw_texture_rect_region(piece.texture, piece.rect, piece.source, tint)
 
 func _process(delta: float) -> void:
+	if outgoing != null: _dissolve(delta)
 	if stage >= 3: return
 	clock += delta
 	match stage:
