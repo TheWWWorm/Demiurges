@@ -750,7 +750,8 @@ func _update_cycles() -> void:
 				entry.cycle.volume_db = _placed_db(distance)
 				_place(entry.cycle, entry.position)
 
-## An object the local player sees now: effects never play under the fog.
+## An object the local player sees now: one-shot idle effects never play
+## under the fog.
 func _in_sight(uid: int) -> bool:
 	var model: ELModel = world.object_models.get(uid)
 	if model != null and not model.visible: return false
@@ -758,10 +759,25 @@ func _in_sight(uid: int) -> bool:
 	var item := state.object(uid)
 	return not item.is_empty() and ELFog.object_state(world.fog_session, world.fog_player, item) == ELFog.VISIBLE
 
+## An object whose figure is drawn for the local player: in sight, or a
+## static object in explored fog (dimmed there). A persistent map effect
+## belongs to its object, as in the second game, so a mana node or a volcano
+## out of sight keeps its particles instead of losing them the moment the
+## hero walks off (#451; at night the dimmed node looked fully lit without
+## them). A castle's effect names its live damage stage, which fog keeps
+## from the player, so castles keep theirs to sight.
+func _drawn(uid: int) -> bool:
+	var model: ELModel = world.object_models.get(uid)
+	if model != null and not model.visible: return false
+	if world.fog_session == null: return true
+	var item := state.object(uid)
+	if item.is_empty() or ELFog.garrisoned(item): return _in_sight(uid)
+	return ELFog.shown(world.fog_session, world.fog_player, item)
+
 func _update_spec_effects() -> void:
 	for uid: int in spec_effects:
 		var entry: Dictionary = spec_effects[uid]
-		var near := _near_view(entry.position) and _in_sight(uid)
+		var near := _near_view(entry.position) and _drawn(uid)
 		if near and not entry.running:
 			effects.start("spec:%d" % uid, {"file": entry.file + ".pfx", "x": entry.position.x, "y": -entry.position.z, "z": entry.position.y, "loops": -1}, 0.0)
 			effects.orient("spec:%d" % uid, float(entry.yaw))
