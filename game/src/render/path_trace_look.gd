@@ -29,6 +29,8 @@ const DEFINES := """
 #define EFFECT_CHANGE (dm_fire > 0.02 ? 0.15 : 1e9)
 #define EFFECT_FLOOR 0.2
 // No reflections but metal's own (metal_shine), which the surface's light holds.
+// The short history beside a spell leaves noise the usual strength kept.
+#define FILTER_STRENGTH 10.0
 #define SPEC_BLUR_X 0
 #define SPEC_BLUR_Y 0
 """
