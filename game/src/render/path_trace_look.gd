@@ -630,6 +630,9 @@ const OBJECTS := 8192
 ## For the addon's Effect.new().
 static func setup(lights: int, layers: int, layer_size: int) -> Dictionary:
 	return {"defines": DEFINES, "hooks": HOOKS, "composite_hooks": COMPOSITE_HOOKS, "deform": DEFORM,
+		# Figures and trees move all the time: told of it by the raster's motion
+		# vectors, the tracer keeps too short a history of their light to settle.
+		"motion": false,
 		"user_vec4": USER_VEC4, "user_textures": USER_TEXTURES, "deform_vec4": DEFORM_VEC4, "open_flags": 0,
 		"vertices": VERTICES, "corners": CORNERS, "objects": OBJECTS, "lights": lights, "layers": layers, "layer_size": layer_size}
 

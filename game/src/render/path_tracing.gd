@@ -875,7 +875,7 @@ func _snapshot(delta: float) -> void:
 		"view_flags": (Effect.VIEW_LIGHT if lighting_view else 0) | (Effect.VIEW_MATCH if OS.get_cmdline_user_args().has("--path-tracing-debug") else 0),
 		# Effect light changes quickly: a shorter history keeps it from smearing.
 		"history": 48 if lights.is_empty() else 12,
-		"samples": 1,
+		"samples": 1, "filter_passes": 3,
 		"bounces": clampi(int(settings.values.get("light_bounces", 2)), 1, 4) if settings != null else 2,
 		"user": [Vector4(backdrop.r, backdrop.g, backdrop.b, sky_share),
 			Vector4(gain, _arena.light_limit if _arena != null else 1000.0,
