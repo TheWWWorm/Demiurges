@@ -1560,8 +1560,8 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 				_emit({"kind": "heal", "target": side, "amount": half - int(heroes[side].health)})
 				heroes[side].health = half
 		"full_heal":
-			# Restores the duel's starting health; the first game also lowers a surplus.
-			if not second_rules(card) or heroes[side].health < int(heroes[side].maximum): heroes[side].health = int(heroes[side].maximum)
+			# Restores the duel's starting health, never lowering a surplus.
+			if heroes[side].health < int(heroes[side].maximum): heroes[side].health = int(heroes[side].maximum)
 			_emit({"kind": "heal", "target": side, "amount": 0})
 		"heal":
 			var amount := extra_ether if variable_power(card) else effect_amount(rule)
@@ -2944,6 +2944,7 @@ func _enchant(card: String, side: int, target: int, rule: Dictionary) -> void:
 		# so nothing can dispel it.
 		creatures[target].enfeebled = true
 		creatures[target].resting = true
+		attacks.erase(target)
 		_emit({"kind": "enchant", "target": target, "card": card, "power": 0, "toughness": 0})
 		return
 	next_enchantment += 1
@@ -2960,10 +2961,9 @@ func _enchant(card: String, side: int, target: int, rule: Dictionary) -> void:
 	if target >= 2:
 		_refresh_stats(creatures[target])
 		if card in ["ENFL", "IMMB", "WNPZ"]:
-			# Taps at once. A declared blocker keeps blocking; the second game withdraws a declared attacker,
-			# the first lets it strike.
+			# Taps at once. A declared blocker keeps blocking; a declared attacker is withdrawn.
 			creatures[target].resting = true
-			if second_rules(card): attacks.erase(target)
+			attacks.erase(target)
 		elif card == "SPWR": creatures[target].resting = false
 		elif card in ELCatalog.CONTROL:
 			# Control passes to the caster, the newest control enchantment overruling older ones.
@@ -3944,7 +3944,7 @@ func _summon(side: int, card: String, after_death := -1) -> void:
 	var data: Dictionary = profile.table("CombatCreatures")[card]
 	var flags := ELCatalog.flags(data)
 	var creature := {"id": next_id, "owner": side, "card": card, "power": int(data.Power),
-		"toughness": int(data.Toughness), "damage": 0, "resting": _enchantment_count(1 - side, "HOAM") > 0 and not (second_battle() and flags.has("NoAffect")), "sick": not flags.has("NSS"),
+		"toughness": int(data.Toughness), "damage": 0, "resting": _enchantment_count(1 - side, "HOAM") > 0 and not flags.has("NoAffect"), "sick": not flags.has("NSS"),
 		"flying": flags.has("Fly"), "flags": flags, "enchantments": [], "regenerated": false, "listener_order": next_enchantment}
 	next_enchantment += 1
 	if profile.id == "el2":

@@ -8,6 +8,10 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 - Etherlords I map: ether sources, volcanoes and buildings such as springs and shrines keep their particle effects in explored fog, where they stay drawn, instead of losing them as soon as they leave sight. At night such a source looked lit but bare ([#451](https://github.com/TheWWWorm/Demiurges/issues/451)).
 - Etherlords I: the component portal's buy and return buttons are enabled only when they can act, and drawn dimmed when they cannot, as in the original; "buy all runes for all spells" always stays enabled ([#452](https://github.com/TheWWWorm/Demiurges/issues/452)).
 - Thirsty Creatures plays its own effect and sound in both games, as in the originals: at each turn start the paying hero shows the ether-loss effect, instead of the snake-venom damage in the first game and nothing in the second ([#453](https://github.com/TheWWWorm/Demiurges/issues/453)).
+- Etherlords I battles follow Etherlords II's rules in three places where the original first game behaved like a bug, and the computer opponent knows it:
+  - Enfeeblement, Immobilize or Paralyzation cast on your own declared attacker now withdraws it from the attack instead of letting it strike first ([#448](https://github.com/TheWWWorm/Demiurges/issues/448)).
+  - Hostile Ambience no longer rests creatures that cannot be affected, such as the Mechozaurs ([#449](https://github.com/TheWWWorm/Demiurges/issues/449)).
+  - Greater Healing never lowers health that is above the starting health ([#426](https://github.com/TheWWWorm/Demiurges/issues/426)).
 
 ## 0.40.2
 

@@ -3534,7 +3534,7 @@ static void summon(const Search *x, State *s, int side, const Card *c) {
 			if (charm_reaches(x, k, holder, side)) copies += s->he[holder][k];
 		if (copies > 0) lend_unit(x, s, u, k, copies);
 	}
-	if (s->he[1 - side][HE_HOAM] > 0 && !(s->second && (u->flags & (F_NO_AFFECT | F_PLANE)))) u->flags |= F_RESTING;
+	if (s->he[1 - side][HE_HOAM] > 0 && !(u->flags & (F_NO_AFFECT | F_PLANE))) u->flags |= F_RESTING;
 	s->n++;
 	banners(s);
 	if (!(u->flags & F_DEAD) && u->toughness <= 0) perish_unit(s, s->n - 1);
@@ -4586,9 +4586,9 @@ static void enchant_unit(const Search *x, State *s, int side, const Card *c, int
 		t->resting_worth += gain;
 	}
 	if (c->holds) {
-		/* It taps at once; the second game also calls back an attacker. */
+		/* It taps at once and calls back an attacker. */
 		t->flags |= F_RESTING | F_NO_UNTAP;
-		if (s->second) t->flags &= ~(uint32_t)F_ATTACKING;
+		t->flags &= ~(uint32_t)F_ATTACKING;
 		if (c->wake > 0) {
 			t->wake = c->wake;
 			/* Paralysis and immobility are broken for a turn at the cost
@@ -5098,8 +5098,8 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		break;
 	}
 	case EFF_FULL_HEAL:
-		/* The first game also lowers a surplus to the starting health. */
-		if (!s->second || s->health[side] < hero_max(x, s, side)) s->health[side] = hero_max(x, s, side);
+		/* Raises health to the starting health, never lowering a surplus. */
+		if (s->health[side] < hero_max(x, s, side)) s->health[side] = hero_max(x, s, side);
 		break;
 	case EFF_HALF_HEAL:
 		if (s->health[side] < hero_max(x, s, side) / 2) s->health[side] = hero_max(x, s, side) / 2;
