@@ -6,23 +6,15 @@ extends Node
 ##
 ## The raster view keeps its geometry, textures, effects and backdrop. A
 ## ray pass after the opaque pass traces, per pixel, a soft sun shadow, light
-## from glowing effects and one diffuse bounce against a snapshot of the scene
+## from glowing effects and diffuse bounces against a snapshot of the scene
 ## (figures' morph frames and placements are refreshed each frame), smooths
 ## the noise over time and space, and swaps the raster light for the traced
 ## light. Each scene registers its camera; tracing follows the current one.
-##
-## With NVIDIA DLSS upscaling and the "ray_reconstruction" setting (engines
-## with the SDK, ELGraphicsSDK), DLSS Ray Reconstruction removes the noise
-## instead: one fresh sample a pixel, no temporal or spatial smoothing, rays cast
-## with the renderer's jittered camera, and the relit colour handed over with
-## four guides at the internal size (diffuse albedo, specular albedo, world
-## normal and roughness, specular hit distance).
 ##
 ## The traced scene has fixed budgets (geometry ranges, objects, texture
 ## layers). Freed geometry is reused, a fragmented budget is packed by a
 ## rebuild, and what cannot fit at all keeps its raster light (warned once).
 ## limits_report holds the counts; --path-tracing-stats prints them.
-
 ##
 ## This is the gatherer: what is traced, and when it is told to the GPU. The
 ## tracer itself is the shared addon's (res://addons/godot_pathtracer, also used
@@ -97,11 +89,6 @@ const GLOW_REACH := 9.0
 ## The arena's own fires and glows (steady sources) are its lamps, hung high
 ## and far apart: their light carries across the ring.
 const ARENA_GLOW_REACH := 14.0
-## DLSS Ray Reconstruction is trusted with the unsmoothed light after this
-## many frames in a row with a new evaluation, and given up after this many
-## without one (see _ray_reconstruction_trusted).
-const RR_TRUST_FRAMES := 8
-const RR_STALL_FRAMES := 3
 ## Scene membership is re-read this often (seconds).
 const SCAN_INTERVAL := 0.5
 ## The adventure map traces only the ground the camera sees and this much
@@ -315,16 +302,9 @@ var _profile_model_stage := false
 var _profile_model_blends := []
 var _saved_msaa := -1
 var _saved_aa := -1
-## DLSS Ray Reconstruction this run, for the graphics status file: whether it
-## was asked for last frame and how many frames' guides the engine took or
-## refused.
+## DLSS Ray Reconstruction this run, for the graphics status file: nothing,
+## as the shared tracer smooths its light itself (ELGraphicsSDK.TRACER_RECONSTRUCTS).
 static var ray_reconstruction_report := {}
-# _ray_reconstruction_trusted: the evaluations counted last frame (-1 none
-# yet), frames in a row with and without a new one, and the verdict.
-var _rr_evaluations := -1
-var _rr_steady := 0
-var _rr_stalled := 0
-var _rr_trusted := false
 
 static func available() -> bool:
 	if DisplayServer.get_name() == "headless": return false
@@ -970,11 +950,10 @@ func _still_held(model: ELModel, held: Array, parts: bool) -> bool:
 ## Reads the budget (limits_report) and, with --path-tracing-stats, prints it.
 func _update_limits() -> void:
 	var counts := _effect.limits()
-	if not counts.has("vertices"): return
-	var report := {"vertices": {"used": counts.vertices, "capacity": counts.vertex_capacity},
-		"corners": {"used": counts.corners, "capacity": counts.corner_capacity},
-		"objects": {"used": counts.slots, "capacity": Look.OBJECTS},
-		"rebuilds": counts.rebuilds, "skipped": counts.skipped, "skipped_total": counts.skipped_total}
+	var report := {"vertices": {"used": int(counts.get("vertices", 0)), "capacity": Look.VERTICES},
+		"corners": {"used": int(counts.get("corners", 0)), "capacity": Look.CORNERS},
+		"objects": {"used": int(counts.get("slots", 0)), "capacity": Look.OBJECTS}}
+	for name: String in ["rebuilds", "skipped", "skipped_total"]: report[name] = int(counts.get(name, 0))
 	var held := {}
 	var missing := {}
 	var fallback_bindings := 0
@@ -1002,44 +981,6 @@ func _update_limits() -> void:
 	line += " rebuilds=%d skipped=%d textures=%d evicted=%d given_up=%d without_layer=%d" % [report.rebuilds, report.skipped,
 		report.textures.textures, report.textures.evicted, report.textures.given_up, report.textures.without_layer]
 	print(line)
-
-## DLSS Ray Reconstruction replaces the tracer's own smoothing: chosen, with
-## DLSS upscaling rendering on an engine that takes the guides, and the
-## ordinary picture shown (not the light view or the debug view).
-func _ray_reconstruction() -> bool:
-	if settings == null or lighting_view or not bool(settings.values.get("ray_reconstruction", false)): return false
-	if OS.get_cmdline_user_args().has("--path-tracing-debug"): return false
-	return ELGraphicsSDK.ray_reconstruction_active(settings.values)
-
-## Whether DLSS Ray Reconstruction is denoising the frames it is handed
-## (`requested`: the guides go to it). The engine shows the internal-size
-## picture itself where DLSS does not run a frame: while Streamline starts in
-## the background, while NVIDIA's runtime first sets the feature up for a new
-## game executable (seconds, after every update), for a context's first
-## frames or after an error. Handed the unsmoothed single sample meant for the
-## reconstruction, those frames showed a noisy, blocky trace. Until its
-## evaluations count up frame after frame (RR_TRUST_FRAMES) the tracer keeps
-## its own smoothing and sends the smoothed light with the guides, and goes
-## back to it when the count stalls (RR_STALL_FRAMES). Without the count
-## (an engine that does not report it) the reconstruction is trusted.
-func _ray_reconstruction_trusted(requested: bool) -> bool:
-	if not requested:
-		_rr_trusted = false
-		_rr_steady = 0
-		_rr_stalled = 0
-		return false
-	var count: Variant = ELGraphicsSDK.status(ELGraphicsSDK.NVIDIA).get("rr_evaluations")
-	if not (count is int or count is float): return true
-	if int(count) > _rr_evaluations:
-		_rr_steady += 1
-		_rr_stalled = 0
-	elif _rr_evaluations >= 0:
-		_rr_stalled += 1
-		_rr_steady = 0
-	_rr_evaluations = int(count)
-	if _rr_trusted and _rr_stalled >= RR_STALL_FRAMES: _rr_trusted = false
-	elif not _rr_trusted and _rr_steady >= RR_TRUST_FRAMES: _rr_trusted = true
-	return _rr_trusted
 
 ## Defines a slot for a node's mesh (and the morph pose it shows) when new or
 ## changed. False when the mesh has nothing to trace.
@@ -1346,7 +1287,7 @@ func _sway(ops: Array, held: WindBatch, phase: Vector3) -> void:
 	held.phase = phase
 	for id in held.ids:
 		var slot: Dictionary = _slots.get(id, {})
-		if slot.is_empty(): continue
+		if slot.get("wind_pose", []).is_empty(): continue
 		var parameters: PackedByteArray = slot.wind_parameters.duplicate()
 		parameters.encode_float(64, phase.x)
 		parameters.encode_float(68, phase.y)

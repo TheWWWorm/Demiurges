@@ -23,7 +23,7 @@ const SETTINGS := {"animated_objects": true, "antialiasing": -1, "enhanced_water
 	"soft_shadows": false, "terrain_detail": false, "upscale_quality": 1, "upscaler": 0,
 	"weather": true, "gamma": 0.0, "auto_camera": false, "movies": 0, "show_tutorial": false,
 	"day_night_cycle": true, "day_night_preview": 0, "day_night_length": 2}
-const SOURCE_PATHS := ["day_night.gd", "path_tracing.gd", "path_trace_shaders.gd", "adventure_view.gd",
+const SOURCE_PATHS := ["day_night.gd", "path_tracing.gd", "path_trace_look.gd", "adventure_view.gd",
 	"adventure_scene.gd", "adventure_baked_light.gd", "adventure_object_lights.gd", "adventure_effects.gd",
 	"adventure_light_sources.gd", "tree_wind.gd", "model.gd", "figure.gd"]
 var view: Node

@@ -158,7 +158,7 @@ func _texture_layers() -> void:
 	var cut_look := {"texture": _texture(Color.YELLOW, true), "flags": 0, "cutoff": 0.5}
 	record = _use(tracer, id, cut_look)
 	id += 1
-	check(record.decode_s32(4) >= 0 and (record.decode_u32(8) & ELPathTracing.SURFACE_ALPHA) != 0,
+	check(record.decode_s32(4) >= 0 and (record.decode_u32(8) & ELPathTracing.Effect.SURFACE_ALPHA) != 0,
 		"layers: a cutout past the array takes a layer and keeps its alpha cut")
 	var resent: bool = tracer._layer_ops.size() == 1 and tracer._layer_ops[0][0] == "material" and (tracer._layer_ops[0][2] as PackedByteArray).decode_s32(4) == -1
 	check(resent and tracer._layer_counts.given_up == 1, "layers: the opaque texture it displaced is re-sent in its average colour")
@@ -171,7 +171,7 @@ func _texture_layers() -> void:
 		tracer._pinned.clear()
 	record = _use(tracer, id, {"texture": _texture(Color.BLUE, true), "flags": 0, "cutoff": 0.5})
 	id += 1
-	check(record.decode_s32(4) == -1 and (record.decode_u32(8) & ELPathTracing.SURFACE_ALPHA) != 0,
+	check(record.decode_s32(4) == -1 and (record.decode_u32(8) & ELPathTracing.Effect.SURFACE_ALPHA) != 0,
 		"layers: a cutout without a layer keeps its alpha classification")
 	# Objects leave the scene: their layers are taken over by new textures.
 	tracer._pinned.clear()
@@ -188,21 +188,22 @@ func _texture_layers() -> void:
 
 func _compile_programs() -> void:
 	var rd := RenderingServer.get_rendering_device()
-	var shaders := ELPathTraceShaders
+	var look := preload("res://src/render/path_trace_look.gd")
+	var programs: Dictionary = ELPathTracing.Effect.SHADERS.sources(look.setup(ELPathTracing.LIGHT_LIMIT, ELPathTracing.LAYERS, ELPathTracing.LAYER_SIZE))
 	var rays := RDShaderSource.new()
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, shaders.RAYGEN)
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, shaders.CLOSEST_HIT)
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, shaders.MISS)
+	rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, programs.raygen)
+	rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, programs.closest_hit)
+	rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, programs.miss)
 	var spirv := rd.shader_compile_spirv_from_source(rays)
 	var errors := ""
 	for stage: int in [RenderingDevice.SHADER_STAGE_RAYGEN, RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS]:
 		errors += spirv.get_stage_compile_error(stage)
 	check(errors.is_empty(), "the ray programs compile " + errors)
-	for guides: bool in [false, true]:
+	for name: String in ["expand", "filter", "composite"]:
 		var source := RDShaderSource.new()
-		source.source_compute = shaders.FILTER.replace("#version 460\n", "#version 460\n#define RAY_RECONSTRUCTION\n") if guides else shaders.FILTER
+		source.source_compute = programs[name]
 		var compiled := rd.shader_compile_spirv_from_source(source)
-		check(compiled.compile_error_compute.is_empty(), "the %s compiles %s" % ["Ray Reconstruction guide program" if guides else "smoothing program", compiled.compile_error_compute])
+		check(compiled.compile_error_compute.is_empty(), "the %s program compiles %s" % [name, compiled.compile_error_compute])
 
 func _settle(view: Node, seconds: float) -> void:
 	var clock := 0.0
@@ -219,6 +220,7 @@ func _budget(tracer: ELPathTracing, vertices: int, corners: int) -> void:
 		effect._vertex_ranges = ELPathTracing.Ranges.new(vertices)
 		effect._corner_ranges = ELPathTracing.Ranges.new(corners)
 		effect._skipped.clear()
+		effect._capacity_skips.clear()
 		effect._skipped_total = 0
 		effect._rebuilds = 0
 	RenderingServer.call_on_render_thread(shrink)
@@ -246,9 +248,9 @@ func _battle_budget() -> void:
 		check(false, "the traced battle reports its budget")
 		view.queue_free()
 		return
-	var vertices: int = whole.vertices.used
-	var corners: int = whole.corners.used
-	print("   battle: %d vertices, %d corners, %d objects" % [vertices, corners, whole.objects.used])
+	var vertices: int = whole.vertices
+	var corners: int = whole.corners
+	print("   battle: %d vertices, %d corners, %d objects" % [vertices, corners, whole.slots])
 	check(whole.skipped == 0 and whole.rebuilds == 0, "battle: everything fits the real budget, no rebuilds")
 
 	# Over budget: half of what the scene needs.
@@ -257,8 +259,8 @@ func _battle_budget() -> void:
 	var first := tracer._effect.limits()
 	await _settle(view, 2.0)
 	var later := tracer._effect.limits()
-	print("   over budget: skipped %d (total %d -> %d), rebuilds %d, vertices %d/%d" % [later.skipped, first.skipped_total, later.skipped_total, later.rebuilds, later.vertices.used, later.vertices.capacity])
-	check(later.skipped_over_budget > 0 and later.objects.used > 0, "over budget: some objects are left out, the rest is traced")
+	print("   over budget: skipped %d (total %d -> %d), rebuilds %d, vertices %d/%d" % [later.skipped, first.skipped_total, later.skipped_total, later.rebuilds, later.vertices, later.vertex_capacity])
+	check(later.skipped > 0 and later.slots > 0, "over budget: some objects are left out, the rest is traced")
 	check(later.rebuilds == 0 and later.skipped_total == first.skipped_total, "over budget: no rebuild and nothing defined again (settled, no loop)")
 
 	# Tight budget with churn: figures hidden and shown in a shuffled order,
@@ -292,7 +294,7 @@ func _battle_budget() -> void:
 			indices.resize(triangles * 3)
 			var uvs := PackedVector2Array()
 			uvs.resize(count)
-			ops.append(["define", next_extra, count, indices.to_byte_array(), uvs.to_byte_array(), PackedByteArray()])
+			ops.append(_define(next_extra, count, indices, uvs))
 			extras[next_extra] = [count, triangles * 3]
 			extra_vertices += count
 			extra_corners += triangles * 3
@@ -309,8 +311,8 @@ func _battle_budget() -> void:
 		await _settle(view, 0.05)
 		if cycle % 20 == 10:
 			var now := tracer._effect.limits()
-			print("   churn cycle %d: objects %d, vertices %d/%d/%d, corners %d/%d/%d, holes %d, rebuilds %d, waiting %d" % [cycle, now.objects.used,
-				now.vertices.used, now.vertices.allocated, now.vertices.capacity, now.corners.used, now.corners.allocated, now.corners.capacity, now.corners.holes, now.rebuilds, now.skipped])
+			print("   churn cycle %d: objects %d, vertices %d/%d, corners %d/%d, rebuilds %d, waiting %d" % [cycle, now.slots,
+				now.vertices, now.vertex_capacity, now.corners, now.corner_capacity, now.rebuilds, now.skipped])
 		for model in hidden: model.visible = true
 		await _settle(view, 0.05)
 	var leftover := []
@@ -321,7 +323,7 @@ func _battle_budget() -> void:
 	# A pending rebuild waits at most REBUILD_INTERVAL callbacks.
 	await _settle(view, 4.0)
 	var churned := tracer._effect.limits()
-	print("   churn: %d models, %d cycles, rebuilds %d, waits for a rebuild %d, skipped now %d (over budget %d), vertex holes %d" % [models.size(), cycles, churned.rebuilds, churned.skipped_total, churned.skipped, churned.skipped_over_budget, churned.vertices.holes])
+	print("   churn: %d models, %d cycles, rebuilds %d, waits for a rebuild %d, skipped now %d" % [models.size(), cycles, churned.rebuilds, churned.skipped_total, churned.skipped])
 	check(churned.skipped == 0, "churn: every object is traced once settled")
 	check(churned.rebuilds <= cycles / 4, "churn: rebuilds stay few (%d in %d cycles)" % [churned.rebuilds, cycles])
 
@@ -338,9 +340,9 @@ func _battle_budget() -> void:
 	var waiting := tracer._effect.limits()
 	await _settle(view, 4.0)
 	var packed := tracer._effect.limits()
-	print("   fragmented: waiting %d before, rebuilds %d, objects %d -> %d, vertex holes %d" % [waiting.skipped, packed.rebuilds, packed_before.objects.used, packed.objects.used, packed.vertices.holes])
-	check((waiting.skipped == 1 or waiting.rebuilds == 1) and waiting.skipped_over_budget == 0, "fragmented: the define that fits only packed waits for a rebuild, not left out for good")
-	check(packed.rebuilds == 1 and packed.skipped == 0 and packed.objects.used == packed_before.objects.used and packed.vertices.used == vertices,
+	print("   fragmented: waiting %d before, rebuilds %d, objects %d -> %d" % [waiting.skipped, packed.rebuilds, packed_before.slots, packed.slots])
+	check((waiting.skipped == 1 or waiting.rebuilds == 1), "fragmented: the define that fits only packed waits for a rebuild, not left out for good")
+	check(packed.rebuilds == 1 and packed.skipped == 0 and packed.slots == packed_before.slots and packed.vertices == vertices,
 		"fragmented: one rebuild packs the scene and traces all of it again")
 	view.queue_free()
 	await process_frame
@@ -397,7 +399,12 @@ func _fake_define(id: int, count: int) -> Array:
 	var indices := PackedInt32Array([0, 0, 0])
 	var uvs := PackedVector2Array()
 	uvs.resize(count)
-	return ["define", id, count, indices.to_byte_array(), uvs.to_byte_array(), PackedByteArray()]
+	return _define(id, count, indices, uvs)
+
+func _define(id: int, count: int, indices: PackedInt32Array, uvs: PackedVector2Array) -> Array:
+	var positions := PackedVector3Array()
+	positions.resize(count)
+	return ["define", id, positions.to_byte_array(), count, indices.to_byte_array(), uvs.to_byte_array(), false]
 
 func _extra_ops(tracer: ELPathTracing, ops: Array) -> void:
 	tracer._effect._mutex.lock()

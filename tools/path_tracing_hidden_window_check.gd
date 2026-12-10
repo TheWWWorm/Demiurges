@@ -8,13 +8,14 @@ var bounds := []
 class CpuEffect extends ELPathTracing.Effect:
 	func prepare_soon() -> void: pass
 	func pump() -> void: pass
+	func _apply_ops(_ops_given: Array) -> void: pass   # (a reset at once, while disabled)
 
 class SnapshotProbe extends ELPathTracing:
 	var drawable := true
 	var snapshots := 0
 	var collections := 0
 	var wind_reads := 0
-	var wind_rows := [[0, Transform3D.IDENTITY, 255], [1, Transform3D(Basis.IDENTITY, Vector3(3, 0, 0)), 255]]
+	var wind_rows := [[0, Transform3D.IDENTITY, 1, 255], [1, Transform3D(Basis.IDENTITY, Vector3(3, 0, 0)), 1, 255]]
 	func _target_window_can_draw() -> bool: return drawable
 	func native_drawable() -> bool: return super._target_window_can_draw()
 	func _traced_antialiasing() -> Viewport.ScreenSpaceAA: return Viewport.SCREEN_SPACE_AA_DISABLED
@@ -30,7 +31,7 @@ class SnapshotProbe extends ELPathTracing:
 		var rows := []
 		var roots := PackedVector2Array()
 		for row: Array in wind_rows:
-			rows.append([ids[int(row[0])], row[1], row[2]])
+			rows.append([ids[int(row[0])], row[1], row[2], row[3]])
 			var at: Vector3 = row[1].origin
 			roots.append(Vector2(at.x, at.z))
 		return {"rows": rows, "roots": roots}
@@ -201,7 +202,7 @@ func _run() -> void:
 	var added := _model(world, _mesh(2.0), _material(texture))
 	chunk.mesh = _mesh(1.0)
 	chunk.position = Vector3(2, 0, 1)
-	probe.wind_rows = [[0, Transform3D(Basis.IDENTITY, Vector3(7, 0, 4)), 77]]
+	probe.wind_rows = [[0, Transform3D(Basis.IDENTITY, Vector3(7, 0, 4)), 1, 77]]
 	wind.step(1.8)
 	env.ambient_light_energy = 0.06
 	sun.light_energy = 0.08
@@ -230,10 +231,10 @@ func _run() -> void:
 	check(not _last(resumed, "define", chunk.get_instance_id()).is_empty()
 		and entries.any(func(row: Array) -> bool: return row[0] == chunk.get_instance_id() and row[1].origin == chunk.global_position),
 		"Static mesh replacement and placement changes bypass old placement cache on restore")
-	check(probe.wind_reads > wind_reads_before and entries.any(func(row: Array) -> bool: return row[0] == -1 and row[1].origin == Vector3(7, 0, 4) and row[2] == 77)
+	check(probe.wind_reads > wind_reads_before and entries.any(func(row: Array) -> bool: return row[0] == -1 and row[1].origin == Vector3(7, 0, 4) and row[3] == 77)
 		and not _last(resumed, "free", -2).is_empty(), "Wind membership, hidden placement and fog color are re-read on restore")
-	check(resumed.any(func(op: Array) -> bool: return op[0] == "wind_members" and op[3] == wind.phase),
-		"Restored wind bindings use the current shared phase")
+	check(_last(resumed, "deform", -1)[2] == ELPathTracing._wind_parameters(wind_material, probe.wind_rows[0][1]),
+		"Restored trees bend at the current shared phase")
 	check(effect.history_reset and is_equal_approx(effect._frame.ambient.x, 0.06)
 		and is_equal_approx(effect._frame.sun_color.x, 0.08), "First restored frame resets history and uses current lighting")
 	var resumed_collections := probe.collections

@@ -7,7 +7,6 @@ var _profile_window := false
 var _collecting := false
 var _stage_samples := {}
 var _count_samples := {}
-var _render_samples := {}
 var _gpu_samples := {}
 
 func _measure(sample: Dictionary, round_index: int) -> void:
@@ -30,10 +29,6 @@ func _frame(sample: Dictionary, route_time: float, advance := true) -> Array:
 		for key: String in pt.snapshot_profile_counts:
 			if not _count_samples.has(key): _count_samples[key] = []
 			_count_samples[key].append(pt.snapshot_profile_counts[key])
-		var rendered: Dictionary = pt._effect.profile_report()
-		for key: String in rendered:
-			if not _render_samples.has(key): _render_samples[key] = []
-			_render_samples[key].append(rendered[key])
 		var device := RenderingServer.get_rendering_device()
 		var starts := {}
 		for i in device.get_captured_timestamps_count():
@@ -53,19 +48,13 @@ func _counts() -> Dictionary:
 		if _collecting:
 			result.snapshot_stage_us = {}
 			result.snapshot_stage_counts = {}
-			result.render_stage_us = {}
 			result.render_stage_gpu_ms = {}
-			result.render_stage_counts = {}
 			for key: String in _stage_samples: result.snapshot_stage_us[key] = _stats(_stage_samples[key])
 			for key: String in _count_samples: result.snapshot_stage_counts[key] = _stats(_count_samples[key])
-			for key: String in _render_samples:
-				if key == "dirty_slots": result.render_stage_counts[key] = _stats(_render_samples[key])
-				else: result.render_stage_us[key] = _stats(_render_samples[key])
 			for key: String in _gpu_samples: result.render_stage_gpu_ms[key] = _stats(_gpu_samples[key])
 		else:
 			_stage_samples.clear()
 			_count_samples.clear()
-			_render_samples.clear()
 			_gpu_samples.clear()
 		_collecting = not _collecting
 	return result

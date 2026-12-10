@@ -14,7 +14,6 @@ class Probe extends ELPathTracing:
 		return super._layer_image(texture, solid)
 	func _trace_region() -> Rect2: return region
 	func _effect_lights(_delta := 0.0) -> PackedFloat32Array: return PackedFloat32Array()
-	func _secondary_lights() -> PackedFloat32Array: return PackedFloat32Array()
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -69,7 +68,7 @@ func _batch(scene: ELAdventureScene, tracer: Probe, x: float, index: int) -> Mul
 	# Dummy-renderer MultiMeshes do not retain instance transform data.
 	# Supply the same immutable placement cache the real map produces.
 	tracer._static_cache[id] = [batch.global_transform, 1,
-		[[id, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0))]], 0]
+		[[id, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)), ELPathTracing.Effect.RAY_GEOMETRY, 255]], 0]
 	return batch
 
 func _actor(scene: ELAdventureScene, x: float, index: int) -> ELModel:
@@ -185,7 +184,7 @@ func _retry(kind: String) -> void:
 	if not changed.is_empty():
 		var record: PackedByteArray = changed[0][2]
 		var expected_flags: int = int(look.flags) | (ELPathTracing.SURFACE_ALPHA if cut else 0)
-		check(record.decode_u32(8) == expected_flags and slot.flags == expected_flags, kind + ": opaque/cutout/emission classification is preserved or restored")
+		check(record.decode_u32(72) == expected_flags and record.decode_u32(8) == ELPathTracing._shader_flags(expected_flags) and slot.flags == expected_flags, kind + ": opaque/cutout/emission classification is preserved or restored")
 		check(is_equal_approx(record.decode_float(16), look.tint.r), kind + ": recovered albedo no longer multiplies the average-color fallback")
 		if kind == "emission":
 			check(record.decode_s32(12) >= 0 and is_equal_approx(record.decode_float(32), look.emission.r), "emission: the original spatial mask and authored emission tint are restored")

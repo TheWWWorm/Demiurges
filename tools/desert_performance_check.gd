@@ -119,7 +119,7 @@ func _run() -> void:
 		if object == null: continue
 		var script := object.get_script() as GDScript
 		if script != null: sources[script.resource_path] = script.source_code.sha256_text()
-	for path: String in ["res://src/render/path_trace_shaders.gd", "res://src/render/tree_wind.gd",
+	for path: String in ["res://src/render/path_trace_look.gd", "res://src/render/tree_wind.gd",
 		"res://src/render/adventure_baked_light.gd", "res://src/render/adventure_object_lights.gd",
 		"res://src/render/adventure_effects.gd", "res://src/render/adventure_light_sources.gd"]:
 		var script := load(path) as GDScript

@@ -142,7 +142,7 @@ func _run() -> void:
 	for node: Object in [self, cycle, view.path_tracing, adventure, adventure.world, adventure.effects, adventure.world.baked_light, adventure.world.object_lights]:
 		var script := node.get_script() as GDScript
 		if script != null: loaded_sources[script.resource_path] = script.source_code.sha256_text()
-	for path: String in ["res://src/render/adventure_light_sources.gd", "res://src/render/path_trace_shaders.gd"]:
+	for path: String in ["res://src/render/adventure_light_sources.gd", "res://src/render/path_trace_look.gd"]:
 		var script := load(path) as GDScript
 		loaded_sources[path] = script.source_code.sha256_text()
 	loaded_sources["res://src/render/adventure_terrain.gdshader"] = (load("res://src/render/adventure_terrain.gdshader") as Shader).code.sha256_text()

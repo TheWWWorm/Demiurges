@@ -29,6 +29,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $projectPath = Join-Path $repoRoot 'game'
 $ptPath = Join-Path $projectPath 'src/render/path_tracing.gd'
+$effectPath = Join-Path $projectPath 'addons/godot_pathtracer/pt_effect.gd'
 $expectedEngineHash = 'efe0a3684fd745c41aeb032d77b15ef6ca804f0583f609ff634b34735a5e4da9'
 if (-not $EnginePath) {
     $EnginePath = Join-Path $repoRoot 'build/engine-472-backport/clang-vm-experiment/supported-clang/bin/godot.windows.editor.x86_64.clang-vm.exe'
@@ -42,21 +43,19 @@ if ($engineHash -ne $expectedEngineHash) {
     throw "Engine SHA-256 mismatch. Separate rendering requires the verified build $expectedEngineHash; got $engineHash. Nothing was launched."
 }
 if (-not (Test-Path -LiteralPath (Join-Path $projectPath 'project.godot') -PathType Leaf) -or
-    -not (Test-Path -LiteralPath $ptPath -PathType Leaf)) {
+    -not (Test-Path -LiteralPath $ptPath -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $effectPath -PathType Leaf)) {
     throw "Live game sources are missing under $projectPath. Nothing was launched."
 }
 
 # Check the interface, not a source hash: normal development edits are allowed.
 # Maintained PT submission/lifecycle tests validate the implementation itself.
-$ptSource = Get-Content -LiteralPath $ptPath -Raw
-$effectStart = [regex]::Match($ptSource, '(?m)^class Effect extends CompositorEffect:')
-if (-not $effectStart.Success) { throw 'PT source has no Effect class. Nothing was launched.' }
-$effectSource = $ptSource.Substring($effectStart.Index)
-$requiredMethods = @('submit', 'reset_history', '_enqueue_render', '_accept_packet', 'queue_reset', '_accept_ops', 'release', '_retire')
+$effectSource = Get-Content -LiteralPath $effectPath -Raw
+$requiredMethods = @('submit', 'reset_history', '_accept_packet', 'queue_reset', '_accept_ops', 'release', '_retire')
 $missingMethods = @($requiredMethods | Where-Object {
-    $effectSource -notmatch ('(?m)^[\t ]+func ' + [regex]::Escape($_) + '\(')
+    $effectSource -notmatch ('(?m)^func ' + [regex]::Escape($_) + '\(')
 })
-if ($missingMethods.Count -gt 0 -or $effectSource -notmatch '(?m)^[\t ]+const RELEASED\s*:=') {
+if ($missingMethods.Count -gt 0 -or $effectSource -notmatch '(?m)^const RELEASED\s*:=') {
     throw "PT source lacks the ordered submission or terminal-release interface required for separate rendering. Missing methods: $($missingMethods -join ', '). Update the game sources; nothing was launched."
 }
 

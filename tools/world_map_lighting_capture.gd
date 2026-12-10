@@ -19,7 +19,7 @@ const SOURCES := ["res://src/render/day_night.gd", "res://src/render/adventure_b
 	"res://src/render/tree_wind.gd", "res://src/render/tree_wind.gdshaderinc", "res://src/render/particle_file.gd",
 	"res://src/render/first_map_presentation.gd", "res://src/content/adventure_art.gd", "res://src/content/fog.gd",
 	"res://src/render/adventure_view.gd", "res://src/duel/view.gd",
-	"res://src/render/adventure_light_sources.gd", "res://src/render/path_trace_shaders.gd",
+	"res://src/render/adventure_light_sources.gd", "res://src/render/path_trace_look.gd",
 	"res://src/render/path_tracing.gd", "res://../tools/world_map_lighting_capture.gd"]
 var view: Node
 var cycle: ELDayNight
