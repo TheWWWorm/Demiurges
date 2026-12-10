@@ -2,16 +2,30 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
-## Unreleased
+## 0.40.3
+
+### Fixes
 
 - Etherlords I: the end of a mission now dissolves from the map into the victory or defeat picture over half a second, as in the original, instead of cutting to it ([#450](https://github.com/TheWWWorm/Demiurges/issues/450)).
 - Etherlords I map: ether sources, volcanoes and buildings such as springs and shrines keep their particle effects in explored fog, where they stay drawn, instead of losing them as soon as they leave sight. At night such a source looked lit but bare ([#451](https://github.com/TheWWWorm/Demiurges/issues/451)).
 - Etherlords I: the component portal's buy and return buttons are enabled only when they can act, and drawn dimmed when they cannot, as in the original; "buy all runes for all spells" always stays enabled ([#452](https://github.com/TheWWWorm/Demiurges/issues/452)).
 - Thirsty Creatures plays its own effect and sound in both games, as in the originals: at each turn start the paying hero shows the ether-loss effect, instead of the snake-venom damage in the first game and nothing in the second ([#453](https://github.com/TheWWWorm/Demiurges/issues/453)).
-- Etherlords I battles follow Etherlords II's rules in three places where the original first game behaved like a bug, and the computer opponent knows it:
-  - Enfeeblement, Immobilize or Paralyzation cast on your own declared attacker now withdraws it from the attack instead of letting it strike first ([#448](https://github.com/TheWWWorm/Demiurges/issues/448)).
-  - Hostile Ambience no longer rests creatures that cannot be affected, such as the Mechozaurs ([#449](https://github.com/TheWWWorm/Demiurges/issues/449)).
-  - Greater Healing never lowers health that is above the starting health ([#426](https://github.com/TheWWWorm/Demiurges/issues/426)).
+
+### Battle rules: Etherlords II's fixes in Etherlords I
+
+Etherlords I battles now take Etherlords II's fix wherever the original first game behaved like a bug, and the computer opponent plays by the same rules. Differences in the cards themselves and in the general battle rules stay as in each original, and the "Etherlords II card balance" option still switches Etherlords I to Etherlords II's.
+
+- Enfeeblement, Immobilize, Paralyzation and Glade cast on your own declared attacker withdraw it from the attack instead of letting it strike first ([#448](https://github.com/TheWWWorm/Demiurges/issues/448)).
+- Creatures that cannot be affected, such as the Mechozaurs, are left alone by Hostile Ambience ([#449](https://github.com/TheWWWorm/Demiurges/issues/449)), Glade, Ice Storm, Energize All and the Evil Eye mastery.
+- Greater Healing never lowers health that is above the starting health ([#426](https://github.com/TheWWWorm/Demiurges/issues/426)).
+- Tap Life and the Vampire Bat heal by the damage actually dealt.
+- Water Link heals by the linked creature's own power and toughness and brings back that creature, not the oldest card in the graveyard.
+- Removing Quick Fix kills the creature it raised, even one that cannot be affected.
+- The Mantis Patriarch cannot target a creature behind a magic screen.
+- Hoppers wait in the graveyard while their army is full, and Fighters' necromancy is refused then, instead of losing the card.
+- A creature with Haste that changes sides can act at once.
+- A Wall of Illusion left at lethal health by its own ability dies at once.
+- Ravaging Hunger chooses its victims before any die, so a creature Water Link brings back is not struck twice.
 
 ## 0.40.2
 
