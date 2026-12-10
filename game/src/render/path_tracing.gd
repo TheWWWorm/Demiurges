@@ -23,11 +23,22 @@ extends Node
 ## rebuild, and what cannot fit at all keeps its raster light (warned once).
 ## limits_report holds the counts; --path-tracing-stats prints them.
 
+##
+## This is the gatherer: what is traced, and when it is told to the GPU. The
+## tracer itself is the shared addon's (res://addons/godot_pathtracer, also used
+## by other games: change it in its own repository), and how this game's sky,
+## sun, lamps and painted surfaces look on it is path_trace_look.gd.
+
 signal changed(active: bool)
 
+const Effect := preload("res://addons/godot_pathtracer/pt_effect.gd")
+const Ranges := preload("res://addons/godot_pathtracer/pt_ranges.gd")
+const Look := preload("res://src/render/path_trace_look.gd")
+
 const LAYER_SIZE := 256
-const LAYER_MIPMAPS := 9
 const LAYERS := 256
+## A surface's flags, in its look and in the GPU's record of it (its own word,
+## which Look reads; _shader_flags tells the addon what it must know).
 const SURFACE_ALPHA := 1
 const SURFACE_SCENERY := 2
 const SURFACE_GROUND := 4
@@ -36,11 +47,8 @@ const SURFACE_EMISSION_MULTIPLY := 16
 const SURFACE_FULLBRIGHT := 64
 const SURFACE_SOFT_EMITTER := 128
 const SURFACE_SOFT_CUTOUT := 256
-const SURFACE_ARENA_FLOOR := 512
-const SURFACE_ARENA_SCENERY := 1024
 const SURFACE_ARENA_RECEIVER := 131072
 const SURFACE_PRIMARY_CULL_BACK := 2048
-const SURFACE_PRIMARY_CULL_FRONT := 4096
 ## Painted map scenery, which receives night illumination, shadows and lamps.
 const SURFACE_UNLIT_SHADOWED := 8192
 ## Metal (ELFigure.metal_material), traced with a glossy reflection where
@@ -336,7 +344,7 @@ func _ready() -> void:
 	_label.add_theme_constant_override("outline_size", 6)
 	_label.visible = false
 	layer.add_child(_label)
-	if available(): _effect = Effect.new()
+	if available(): _effect = Effect.new(Look.setup(LIGHT_LIMIT, LAYERS, LAYER_SIZE))
 	enabled = available() and (OS.get_cmdline_user_args().has("--path-tracing") or (settings != null and bool(settings.values.get("path_tracing", false))))
 	lighting_view = enabled and OS.get_cmdline_user_args().has("--path-tracing-light")
 	for arg in OS.get_cmdline_user_args():
@@ -468,7 +476,6 @@ func _commit() -> void:
 		_sun.shadow_enabled = false
 	_sync_map_light()
 	_bloom(true)
-	if is_instance_valid(_arena): _arena.set_secondary_traced(true)
 	changed.emit(true)
 
 ## After the display options were applied again (closing the original
@@ -522,7 +529,6 @@ func _deactivate() -> void:
 	_sync_map_light()
 	_restore_effect_lights()
 	_bloom(false)
-	if is_instance_valid(_arena): _arena.set_secondary_traced(false)
 	changed.emit(false)
 
 ## The terrain keeps its painted base while the tracer relights it. Update
@@ -705,7 +711,7 @@ func _snapshot(delta: float) -> void:
 				for i in nodes.size():
 					var part: MeshInstance3D = nodes[i]
 					if not is_instance_valid(part): break
-					placed.append([ids[i], part.global_transform])
+					placed.append([ids[i], part.global_transform, _ray_mask(ids[i]), 255])
 				if placed.size() == nodes.size():
 					live.merge(read[3])
 					instances.append_array(placed)
@@ -719,7 +725,6 @@ func _snapshot(delta: float) -> void:
 		var classify_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		var morphs: Dictionary = model._previous_morphs
 		var effect := model.get_parent() is ELCombatEffects
-		var arena_floor := is_instance_valid(_arena) and _arena.is_surface(model)
 		var looks := {}
 		# Soft (blended) looks can fade in place, unseen by _still_held.
 		var holdable := map_object
@@ -749,10 +754,6 @@ func _snapshot(delta: float) -> void:
 			var node: MeshInstance3D = model.parts[part_name]
 			var look: Dictionary = looks[part_name]
 			if look.has("cutoff") and ELFigure.is_soft_part(part_name): look.flags |= SURFACE_THIN
-			if arena_floor:
-				look.flags |= SURFACE_ARENA_FLOOR
-			elif is_instance_valid(_arena) and _arena.is_normal_secondary_receiver(model, node):
-				look.flags |= SURFACE_ARENA_SCENERY
 			if is_instance_valid(_arena) and not _arena.shades_from_sun(model): look.flags |= SURFACE_NO_SUN_SHADOW
 			var mesh: Mesh = node.mesh
 			var frame := -1
@@ -778,7 +779,7 @@ func _snapshot(delta: float) -> void:
 				if ops.size() == op_count: snapshot_profile_counts.model_slot_noops += 1
 			if not updated: continue
 			entry_live[id] = true
-			entries.append([id, node.global_transform])
+			entries.append([id, node.global_transform, _ray_mask(id), 255])
 			entry_nodes.append(node)
 		if _profile_snapshot: snapshot_profile_us.model_parts += Time.get_ticks_usec() - parts_at
 		var assembly_at := Time.get_ticks_usec() if _profile_snapshot else 0
@@ -864,41 +865,47 @@ func _snapshot(delta: float) -> void:
 	var sun := _sun.light_color.srgb_to_linear() * _sun.light_energy if sun_on else Color.BLACK
 	var ambient := _env.ambient_light_color.srgb_to_linear() * _env.ambient_light_energy if _env != null else Color.BLACK
 	var toward := _sun.global_transform.basis.z.normalized() if is_instance_valid(_sun) else Vector3.UP
-	var reconstruction := _ray_reconstruction()
 	var gain := float(_env.get_meta(ELDayNight.LIGHT_GAIN, 1.0)) if _env != null else 1.0
 	var arena_local := _arena.edge_world_to_local if _arena != null else Transform3D.IDENTITY
 	var source_light := PackedVector3Array([Vector3(sun.r, sun.g, sun.b), Vector3(ambient.r, ambient.g, ambient.b), toward, Vector3.ONE * gain])
 	if lighting_changed(_light_seen, source_light): _effect.reset_history()
 	_light_seen = source_light
 	var lights := _effect_lights(delta)
-	var secondary_lights := _secondary_lights()
 	if _profile_snapshot:
 		snapshot_profile_us.lights = Time.get_ticks_usec() - stage_at
 		stage_at = Time.get_ticks_usec()
+	var sky_strength := float(settings.values.get("sky_light", 1.0)) if settings != null else 1.0
+	var map := _root is ELAdventureScene
+	var edge := _arena.edge_parameters if _arena != null else Vector4.ZERO
+	var sky_share := Look.sky_share(sky_strength, gain, map, edge.w > 0.5)
+	var backdrop := _arena.backdrop_colour if _arena != null else Color.BLACK
+	var lava := _map_lava_frame()
+	var bounds: Vector2 = lava.get("bounds", Vector2.ZERO)
 	_effect.submit(ops, instances, {
-		"profile": _profile_snapshot,
 		"statics": _static_entries,
 		"static_version": _static_version,
 		"groups": groups,
 		"held_list": _held_list,
-		"lights": lights,
-		"secondary_lights": secondary_lights,
+		"lights": _light_records(lights),
 		"sun_direction": Vector4(toward.x, toward.y, toward.z, SUN_RADIUS),
 		"sun_color": Vector4(sun.r, sun.g, sun.b, 1.0 if sun_on else 0.0),
-		"ambient": Vector4(ambient.r, ambient.g, ambient.b, _arena.light_limit if _arena != null else 1000.0),
-		"lighting_view": lighting_view,
-		"sky_light": float(settings.values.get("sky_light", 1.0)) if settings != null else 1.0,
-		"backdrop": _arena.backdrop_colour if _arena != null else Color.BLACK,
-		"time_of_day": Vector4(gain, gain, gain, gain),
-		"map_lighting": _root is ELAdventureScene,
-		"arena_edge": _arena.edge_parameters if _arena != null else Vector4.ZERO,
-		"arena_local_x": Vector4(arena_local.basis.x.x, arena_local.basis.y.x, arena_local.basis.z.x, arena_local.origin.x),
-		"arena_local_z": Vector4(arena_local.basis.x.z, arena_local.basis.y.z, arena_local.basis.z.z, arena_local.origin.z),
-		"map_lava": _map_lava_frame(),
+		# The last: the share of it past the last bounce.
+		"ambient": Vector4(ambient.r, ambient.g, ambient.b, sky_share * 0.6),
+		"tuning": Vector4(1.0, 0.0, 0.5, 0.0),
+		"view_flags": (Effect.VIEW_LIGHT if lighting_view else 0) | (Effect.VIEW_MATCH if OS.get_cmdline_user_args().has("--path-tracing-debug") else 0),
+		# Effect light changes quickly: a shorter history keeps it from smearing.
+		"history": 48 if lights.is_empty() else 12,
+		"samples": 1,
 		"bounces": clampi(int(settings.values.get("light_bounces", 2)), 1, 4) if settings != null else 2,
-		"ray_reconstruction": reconstruction,
-		"ray_reconstruction_trusted": _ray_reconstruction_trusted(reconstruction)})
-	ray_reconstruction_report = _effect.reconstruction_report()
+		"user": [Vector4(backdrop.r, backdrop.g, backdrop.b, sky_share),
+			Vector4(gain, _arena.light_limit if _arena != null else 1000.0,
+				1.0 - smoothstep(0.10, 0.45, gain) if map and gain < 0.45 else 0.0, 1.5 * minf(sky_strength, 1.0) * gain),
+			Vector4(bounds.x, bounds.y, 0.0, 0.0),
+			lava.get("fog", Vector4.ZERO),
+			edge,
+			Vector4(arena_local.basis.x.x, arena_local.basis.y.x, arena_local.basis.z.x, arena_local.origin.x),
+			Vector4(arena_local.basis.x.z, arena_local.basis.y.z, arena_local.basis.z.z, arena_local.origin.z)],
+		"textures": [lava.get("texture"), lava.get("fog_from"), lava.get("fog_to")]})
 	if _profile_snapshot:
 		snapshot_profile_us.submit = Time.get_ticks_usec() - stage_at
 		stage_at = Time.get_ticks_usec()
@@ -962,7 +969,12 @@ func _still_held(model: ELModel, held: Array, parts: bool) -> bool:
 
 ## Reads the budget (limits_report) and, with --path-tracing-stats, prints it.
 func _update_limits() -> void:
-	var report := _effect.limits()
+	var counts := _effect.limits()
+	if not counts.has("vertices"): return
+	var report := {"vertices": {"used": counts.vertices, "capacity": counts.vertex_capacity},
+		"corners": {"used": counts.corners, "capacity": counts.corner_capacity},
+		"objects": {"used": counts.slots, "capacity": Look.OBJECTS},
+		"rebuilds": counts.rebuilds, "skipped": counts.skipped, "skipped_total": counts.skipped_total}
 	var held := {}
 	var missing := {}
 	var fallback_bindings := 0
@@ -982,13 +994,13 @@ func _update_limits() -> void:
 	report.textures.active_without_layer = missing.size()
 	report.textures.active_fallback_bindings = fallback_bindings
 	limits_report = report
-	if not OS.get_cmdline_user_args().has("--path-tracing-stats") or report.is_empty() or not report.has("vertices"): return
+	if not OS.get_cmdline_user_args().has("--path-tracing-stats"): return
 	var line := "PTLIMITS"
-	for name: String in ["vertices", "corners", "normals", "objects", "layers"]:
+	for name: String in ["vertices", "corners", "objects", "layers"]:
 		var part: Dictionary = report[name]
-		line += " %s=%d/%d/%d" % [name, part.used, part.allocated, part.capacity]
-	line += " rebuilds=%d skipped=%d over_budget=%d textures=%d evicted=%d given_up=%d without_layer=%d" % [report.rebuilds, report.skipped,
-		report.skipped_over_budget, report.textures.textures, report.textures.evicted, report.textures.given_up, report.textures.without_layer]
+		line += " %s=%d/%d" % [name, part.used, part.capacity]
+	line += " rebuilds=%d skipped=%d textures=%d evicted=%d given_up=%d without_layer=%d" % [report.rebuilds, report.skipped,
+		report.textures.textures, report.textures.evicted, report.textures.given_up, report.textures.without_layer]
 	print(line)
 
 ## DLSS Ray Reconstruction replaces the tracer's own smoothing: chosen, with
@@ -1038,26 +1050,20 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 	var data := _arrays(mesh)
 	if data.is_empty(): return false
 	var vertices: PackedVector3Array = data.vertex
+	var defined := true
+	var record := PackedByteArray()
 	if slot.is_empty() or slot.mesh != mesh or slot.look != look:
 		if not slot.is_empty(): _retry_layers_pending = true
 		var material := _material(look)
 		# Records of slots whose texture gave its layer up here, in order.
 		ops.append_array(_layer_ops)
 		_layer_ops.clear()
-		var record: PackedByteArray = material[0]
-		var flags: int = material[1]
-		var geometry_flags := SURFACE_ARENA_SCENERY
-		if slot.is_empty() or slot.mesh != mesh or (slot.flags & geometry_flags) != (flags & geometry_flags):
-			var normals := PackedByteArray()
-			if (flags & SURFACE_ARENA_SCENERY) != 0:
-				normals = _secondary_corner_normals(mesh, data.index)
-			ops.append(["define", id, vertices.size(), data.index.to_byte_array(), data.uv.to_byte_array(), normals])
-			if _profile_snapshot and _profile_model_stage: snapshot_profile_counts.model_define_ops += 1
+		record = material[0]
+		if slot.is_empty() or slot.mesh != mesh:
+			defined = false
 			slot = {}
-		ops.append(["material", id, record])
-		if _profile_snapshot and _profile_model_stage: snapshot_profile_counts.model_material_ops += 1
 		slot.look = look
-		slot.flags = flags
+		slot.flags = material[1]
 		slot.layers = material[2]
 		slot.mesh = mesh
 		_slots[id] = slot
@@ -1066,11 +1072,13 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 		wind_sample = [wind.get_shader_parameter("tree_phase"), wind.get_shader_parameter("tree_amount"), wind.get_meta(ELTreeWind.ROOT)]
 	var wind_pose := [wind_sample[0], wind_sample[1], wind_sample[2], transform] if wind != null else []
 	var previous_wind: Array = slot.get("wind_pose", [])
-	if slot.get("pose") != pose or previous_wind != wind_pose:
+	var positions := PackedByteArray()
+	var parameters := PackedByteArray()
+	var posed: bool = slot.get("pose") != pose or previous_wind != wind_pose
+	if posed:
 		# Keep the unbent pose in the existing source buffer. Wind-only frames
-		# change constants, not vertices; the indexed-corner GPU pass applies
+		# change constants, not vertices; the deform hook (Look.DEFORM) applies
 		# the same world-space bend before rebuilding this placement's BLAS.
-		var positions := PackedByteArray()
 		if slot.get("pose") != pose:
 			var source: PackedVector3Array = vertices if frame < 0 else mesh.get_meta("morph_positions")[frame]
 			var blended := false
@@ -1091,7 +1099,7 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 						_profile_model_blends.append([mesh.get_instance_id(), frame, next_frame, weight, source.size()])
 			if not blended: positions = source.to_byte_array()
 		var wind_at := Time.get_ticks_usec() if _profile_snapshot else 0
-		var parameters: PackedByteArray = slot.get("wind_parameters", PackedByteArray())
+		parameters = slot.get("wind_parameters", PackedByteArray())
 		if parameters.size() == 80 and wind_pose.is_empty() and previous_wind.is_empty():
 			pass # An ordinary morph retains the immutable no-wind constants.
 		elif parameters.size() == 80 and wind_pose.size() == 4 and previous_wind.size() == 4 \
@@ -1111,12 +1119,31 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 			snapshot_profile_us.wind_parameters += Time.get_ticks_usec() - wind_at
 			snapshot_profile_counts.pose_bytes += positions.size()
 			if wind != null: snapshot_profile_counts.wind_vertices += vertices.size()
-		ops.append(["pose", id, positions, parameters])
-		if _profile_snapshot and _profile_model_stage: snapshot_profile_counts.model_pose_ops += 1
 		slot.pose = pose
 		slot.wind_pose = wind_pose
-		slot.wind_parameters = parameters
+	if not defined:
+		ops.append(["define", id, positions, vertices.size(), data.index_bytes, data.uv_bytes, wind != null or mesh.has_meta("morph_positions")])
+		if _profile_snapshot and _profile_model_stage: snapshot_profile_counts.model_define_ops += 1
+	if not record.is_empty():
+		ops.append(["material", id, record])
+		if _profile_snapshot and _profile_model_stage: snapshot_profile_counts.model_material_ops += 1
+	if defined and not positions.is_empty():
+		ops.append(["pose", id, positions])
+		if _profile_snapshot and _profile_model_stage: snapshot_profile_counts.model_pose_ops += 1
+	# (a new slot stands still until told otherwise)
+	if posed and parameters != slot.get("wind_parameters", NO_WIND): ops.append(["deform", id, parameters])
+	if posed: slot.wind_parameters = parameters
 	return true
+
+## Look.DEFORM's bytes for a mesh that stands still.
+static var NO_WIND := _wind_parameters(null, Transform3D.IDENTITY)
+
+## Which rays meet an object (Effect.RAY_*).
+func _ray_mask(id: int) -> int:
+	var flags: int = _slots[id].flags
+	if (flags & SURFACE_SOFT_EMITTER) != 0: return Effect.RAY_GLOW
+	if (flags & SURFACE_NO_SUN_SHADOW) != 0: return Effect.RAY_NO_SUN
+	return Effect.RAY_GEOMETRY
 
 ## The compiled helpers (native/el_path_trace.c) where the library loads;
 ## the GDScript beside each call is the reference and the fallback.
@@ -1129,8 +1156,8 @@ static func blend_positions(from: PackedVector3Array, to: PackedVector3Array, we
 	for i in result.size(): result[i] = result[i].lerp(to[i], weight)
 	return result.to_byte_array()
 
-## The trailing 80 bytes of EXPAND's 96-byte push constant: three model
-## rows, world-space root/amount, phase/padding. No additional GPU buffer.
+## A slot's 80 bytes for Look.DEFORM: three model rows, world-space
+## root/amount, phase/padding.
 ## A zero amount bypasses the matrix, including singular fog-hidden poses.
 static func _wind_parameters(wind: ShaderMaterial, transform: Transform3D, sample: Array = []) -> PackedByteArray:
 	if wind == null:
@@ -1214,8 +1241,7 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 				snapshot_profile_counts.wind_fast_slots += held.ids.size()
 			# The snapshot's groups re-pose a slice per frame (_refresh_wind).
 			if groups == null and held.phase != sample.phase:
-				ops.append(["wind_phase", held.ids, held.group[1], sample.phase])
-				held.phase = sample.phase
+				_sway(ops, held, sample.phase)
 				if _profile_snapshot:
 					snapshot_profile_counts.wind_phase_ops += 1
 					snapshot_profile_counts.wind_fast_poses += held.ids.size()
@@ -1234,7 +1260,8 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 					snapshot_profile_counts.update_slot += 1
 				if not updated: continue
 				ids_live[id] = true
-				admitted.append(placed)
+				var mask := _ray_mask(id)
+				admitted.append(placed if placed[2] == mask else [id, transform, mask, placed[3]])
 				member_ids.append(id)
 				if held != null: _slots[id].wind_owner = node_id
 			if held == null:
@@ -1254,7 +1281,6 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 			held.vertices = _arrays(multimesh.mesh).get("vertex", PackedVector3Array()).size()
 			held.appearance = sample
 			held.appearance_revision = sample.revision
-			ops.append(["wind_members", member_ids, _held_version, sample.phase])
 		var append_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		if groups == null:
 			# Preserve generic callers' original interleaving with untracked rows.
@@ -1307,12 +1333,27 @@ func _refresh_wind(ops: Array, delta: float) -> void:
 		if held.group.is_empty() or not is_instance_valid(held.material): continue
 		var phase: Variant = held.material.get_shader_parameter("tree_phase")
 		if not phase is Vector3 or phase == held.phase: continue
-		ops.append(["wind_phase", held.ids, held.group[1], phase])
-		held.phase = phase
+		_sway(ops, held, phase)
 		if _profile_snapshot:
 			snapshot_profile_counts.wind_phase_ops += 1
 			snapshot_profile_counts.wind_fast_poses += held.ids.size()
 			snapshot_profile_counts.wind_vertices += held.vertices * held.ids.size()
+
+## Re-poses a batch's trees in the wind as it blows at `phase`. The slot keeps
+## what was sent, so that its next full check compares with the truth. (A
+## copy: a queued snapshot still holds the last one.)
+func _sway(ops: Array, held: WindBatch, phase: Vector3) -> void:
+	held.phase = phase
+	for id in held.ids:
+		var slot: Dictionary = _slots.get(id, {})
+		if slot.is_empty(): continue
+		var parameters: PackedByteArray = slot.wind_parameters.duplicate()
+		parameters.encode_float(64, phase.x)
+		parameters.encode_float(68, phase.y)
+		parameters.encode_float(72, phase.z)
+		slot.wind_parameters = parameters
+		slot.wind_pose = [phase, slot.wind_pose[1], slot.wind_pose[2], slot.wind_pose[3]]
+		ops.append(["deform", id, parameters])
 
 ## ShaderMaterial setters do not emit Resource.changed. Read each unique
 ## wrapper's current parameters on every snapshot, never on a change signal.
@@ -1433,9 +1474,7 @@ func _read_wind_batch(node: MultiMeshInstance3D, material: ShaderMaterial, ids: 
 		var transform := node.global_transform * multimesh.get_instance_transform(i)
 		if absf(transform.basis.determinant()) <= 0.000001: continue
 		var root: Vector3 = transform * origin
-		var placed := [ids[i], transform]
-		if multimesh.use_colors: placed.append(roundi(multimesh.get_instance_color(i).r * 255.0))
-		rows.append(placed)
+		rows.append([ids[i], transform, Effect.RAY_GEOMETRY, roundi(multimesh.get_instance_color(i).r * 255.0) if multimesh.use_colors else 255])
 		roots.append(Vector2(root.x, root.z))
 	return {"rows": rows, "roots": roots}
 
@@ -1463,15 +1502,6 @@ func _prune_wind_batches() -> void:
 		if not sources.has(source): _wind_plain_looks.erase(source)
 	for source: Material in _wind_painted_looks.keys():
 		if not sources.has(source): _wind_painted_looks.erase(source)
-
-
-static func _secondary_corner_normals(mesh: Mesh, indices: PackedInt32Array) -> PackedByteArray:
-	var normals: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
-	var corners := PackedVector3Array()
-	corners.resize(indices.size())
-	for corner in indices.size():
-		corners[corner] = normals[indices[corner]]
-	return corners.to_byte_array()
 
 ## A surface's material record, its flags (with SURFACE_ALPHA where its
 ## texture's alpha cuts) and the two layers it samples: [record, flags, layers].
@@ -1510,13 +1540,26 @@ static func _material_record(look: Dictionary, layer: int, emission_layer: int, 
 	var emission: Color = look.get("emission", Color.BLACK)
 	var uv: Vector4 = look.get("uv", Vector4(1, 1, 0, 0))
 	# The render thread fills the first corner. The remaining fields match Slot
-	# in the ray shaders, with all vectors aligned to 16 bytes.
-	var record := PackedInt32Array([0, layer, flags, emission_layer]).to_byte_array()
+	# in the addon's shaders, with all vectors aligned to 16 bytes.
+	var record := PackedInt32Array([0, layer, _shader_flags(flags), emission_layer]).to_byte_array()
 	record.append_array(PackedFloat32Array([
 		tint.r, tint.g, tint.b, look.get("opacity", look.get("cutoff", 0.0)),
 		emission.r, emission.g, emission.b, look.get("emission_energy", 0.0),
 		uv.x, uv.y, uv.z, uv.w]).to_byte_array())
+	record.append_array(PackedInt32Array([-1, -1, flags, 0]).to_byte_array())
 	return record
+
+## What the addon has to know of a surface's flags. (A soft emitter lets rays
+## through by chance, as its opacity says.)
+static func _shader_flags(flags: int) -> int:
+	var soft := (flags & (SURFACE_SOFT_EMITTER | SURFACE_SOFT_CUTOUT)) == SURFACE_SOFT_EMITTER
+	var result := Effect.SURFACE_THIN if soft else 0
+	if (flags & SURFACE_ALPHA) != 0 and not soft: result |= Effect.SURFACE_ALPHA
+	if (flags & SURFACE_EMISSION) != 0: result |= Effect.SURFACE_EMISSION
+	if (flags & SURFACE_EMISSION_MULTIPLY) != 0: result |= Effect.SURFACE_EMISSION_MULTIPLY
+	if (flags & SURFACE_CLAMP_UV) != 0: result |= Effect.SURFACE_CLAMP_UV
+	if (flags & SURFACE_PRIMARY_CULL_BACK) != 0: result |= Effect.SURFACE_PRIMARY_CULL_BACK
+	return result
 
 ## Unmoving scenery (instanced map objects, the map's ground): its placements
 ## are gathered on each scan and sent only when they change.
@@ -1555,11 +1598,9 @@ func _scan_statics(ops: Array) -> void:
 					var transform := multimesh.get_instance_transform(i)
 					# The adventure map hides undiscovered objects with zero scale.
 					if transform.basis == Basis.from_scale(Vector3.ZERO): continue
-					var placement_row := [id, node.global_transform * transform]
-					if fog_colours: placement_row.append(roundi(multimesh.get_instance_color(i).r * 255.0))
-					placed.append(placement_row)
+					placed.append([id, node.global_transform * transform, Effect.RAY_GEOMETRY, roundi(multimesh.get_instance_color(i).r * 255.0) if fog_colours else 255])
 			else:
-				placed.append([id, node.global_transform])
+				placed.append([id, node.global_transform, Effect.RAY_GEOMETRY, 255])
 			cached = [node.global_transform, count, placed, placement]
 			_static_cache[id] = cached
 		if node is MultiMeshInstance3D and node.get_parent() is ELAdventureScene: objects.append_array(cached[2])
@@ -1592,6 +1633,10 @@ func _cut_statics(ops: Array, refresh := false) -> void:
 		live[id] = true
 	_static_live = live
 	entries = entries.filter(func(row: Array) -> bool: return live.has(row[0]))
+	for i in entries.size():
+		var row: Array = entries[i]
+		var mask := _ray_mask(row[0])
+		if row[2] != mask: entries[i] = [row[0], row[1], mask, row[3]]
 	if entries != _static_entries:
 		_static_entries = entries
 		_static_version += 1
@@ -1670,8 +1715,8 @@ func _benchmark(window_size: String) -> void:
 			var begin := -1
 			for t in rd.get_captured_timestamps_count():
 				var label := rd.get_captured_timestamp_name(t)
-				if label == "Path trace begin": begin = rd.get_captured_timestamp_gpu_time(t)
-				elif label == "Path trace end" and begin >= 0:
+				if label == "PT begin": begin = rd.get_captured_timestamp_gpu_time(t)
+				elif label == "PT end" and begin >= 0:
 					trace += (rd.get_captured_timestamp_gpu_time(t) - begin) / 1000000.0
 					traced += 1
 		totals[enabled].append([gpu / 120.0, cpu / 120.0, trace / maxf(traced, 1), snap / 120.0])
@@ -1871,8 +1916,30 @@ func _steady_lights(lights: Array, held: Array, delta: float, smoothing: float, 
 	held.assign(result)
 	return result
 
-func _secondary_lights() -> PackedFloat32Array:
-	return _effects.secondary_light_sources() if is_instance_valid(_effects) else PackedFloat32Array()
+## _effect_lights as the addon takes them: place and radius, colour and reach,
+## no spot, then what Look.HOOKS reads: a spell's light (negative extent) is 1
+## there and its fire (negative reach) 2.
+##
+## A spell's light is nearly a point (SPELL_SHADOW_SIZE across, not the glow's
+## extent): spread over a glow a metre or more across, or even over a cube a
+## metre wide, the shadow of a figure beside it blurred to a faint smudge. A
+## spell plays on a figure, its glow centred in the figure's body: a shadow ray
+## stops SPELL_BODY_CLEARANCE short of the light (or its extent, if wider),
+## outside that body, which otherwise shadowed the whole ground around it from
+## its own spell.
+const SPELL_SHADOW_SIZE := 0.15
+const SPELL_BODY_CLEARANCE := 0.8
+static func _light_records(lights: PackedFloat32Array) -> PackedFloat32Array:
+	var records := PackedFloat32Array()
+	for at in range(0, lights.size(), 8):
+		var extent := absf(lights[at + 3])
+		var spell := lights[at + 3] < 0.0
+		# (shadow rays end up to 0.7 of the radius from the middle)
+		records.append_array([lights[at], lights[at + 1], lights[at + 2], SPELL_SHADOW_SIZE / 0.7 if spell else extent,
+			lights[at + 4], lights[at + 5], lights[at + 6], absf(lights[at + 7]),
+			0.0, 0.0, 0.0, -2.0,
+			extent, (2.0 if lights[at + 7] < 0.0 else 1.0) if spell else 0.0, maxf(extent, SPELL_BODY_CLEARANCE) if spell else 0.0, 0.0])
+	return records
 
 ## Bloom on the scene's environment and HDR glowing particles while tracing
 ## (ELEffectLook); the bloom preference decides again when it stops.
@@ -1941,9 +2008,7 @@ func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
 		var look := {"texture": base.albedo_texture, "tint": base.albedo_color.srgb_to_linear(),
 			"uv": Vector4(base.uv1_scale.x, base.uv1_scale.y, base.uv1_offset.x, base.uv1_offset.y),
 			"flags": 0 if base.texture_repeat else SURFACE_CLAMP_UV}
-		match base.cull_mode:
-			BaseMaterial3D.CULL_BACK: look.flags |= SURFACE_PRIMARY_CULL_BACK
-			BaseMaterial3D.CULL_FRONT: look.flags |= SURFACE_PRIMARY_CULL_FRONT
+		if base.cull_mode == BaseMaterial3D.CULL_BACK: look.flags |= SURFACE_PRIMARY_CULL_BACK
 		var cutout := base.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		if cutout:
 			look.cutoff = base.alpha_scissor_threshold / maxf(base.albedo_color.a, 0.000001)
@@ -2003,7 +2068,7 @@ func _arrays(mesh: Mesh) -> Dictionary:
 		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
 		if uv.size() != vertex.size(): uv.resize(vertex.size())
 		if not vertex.is_empty() and not index.is_empty():
-			result = {"vertex": vertex, "index": index, "uv": uv}
+			result = {"vertex": vertex, "index": index, "uv": uv, "index_bytes": index.to_byte_array(), "uv_bytes": uv.to_byte_array()}
 	_mesh_data[mesh] = result
 	return result
 
@@ -2255,1389 +2320,3 @@ func _reset() -> void:
 
 func _exit_tree() -> void:
 	if _effect != null: _effect.release()
-
-
-## First-fit ranges of a fixed-size buffer (vertices, corners). Freed ranges
-## merge with their free neighbours, and a range ending at the top lowers it,
-## so a scene whose objects come and go keeps reusing the same space.
-class Ranges extends RefCounted:
-	var capacity := 0
-	## Units held by live ranges.
-	var used := 0
-	## The end of the highest live range.
-	var high := 0
-	var _holes: Array[Vector2i] = []   # free [start, size] below `high`, by start
-
-	func _init(units: int) -> void:
-		capacity = units
-
-	func clear() -> void:
-		used = 0
-		high = 0
-		_holes.clear()
-
-	## The start of `size` free units, or -1 when no free run is that long.
-	func allocate(size: int) -> int:
-		if size <= 0: return 0
-		for i in _holes.size():
-			var hole := _holes[i]
-			if hole.y < size: continue
-			if hole.y == size: _holes.remove_at(i)
-			else: _holes[i] = Vector2i(hole.x + size, hole.y - size)
-			used += size
-			return hole.x
-		if high + size > capacity: return -1
-		var start := high
-		high += size
-		used += size
-		return start
-
-	func release(start: int, size: int) -> void:
-		if size <= 0: return
-		used -= size
-		var at := 0
-		while at < _holes.size() and _holes[at].x < start: at += 1
-		var hole := Vector2i(start, size)
-		# Merge with the free run after it, then the one before it.
-		if at < _holes.size() and hole.x + hole.y == _holes[at].x:
-			hole.y += _holes[at].y
-			_holes.remove_at(at)
-		if at > 0 and _holes[at - 1].x + _holes[at - 1].y == hole.x:
-			at -= 1
-			hole = Vector2i(_holes[at].x, _holes[at].y + hole.y)
-			_holes.remove_at(at)
-		if hole.x + hole.y >= high: high = hole.x
-		else: _holes.insert(at, hole)
-
-	## Whether `size` more units would fit once the live ranges were packed.
-	func fits_packed(size: int) -> bool:
-		return used + size <= capacity
-
-	func largest_free() -> int:
-		var best := capacity - high
-		for hole in _holes: best = maxi(best, hole.y)
-		return best
-
-	func report() -> Dictionary:
-		return {"used": used, "allocated": high, "capacity": capacity, "holes": _holes.size()}
-
-
-## The render-thread half: owns every GPU resource and runs the passes.
-class Effect extends CompositorEffect:
-	const SHADERS := preload("res://src/render/path_trace_shaders.gd")
-	# The dense two-castle map requests 1.35M vertices along its camera route.
-	# Keep its full geometry; only the position/UV pools grow (+10 MiB).
-	const VERTEX_CAPACITY := 3 << 19
-	const CORNER_CAPACITY := 3 << 20
-	const SLOT_CAPACITY := 8192
-	const EXPAND_RECORD_BYTES := 96
-	const EXPAND_LAYOUT_ENTRIES := 4
-	# Header, lookup pairs, records, worst-case phase palette and one job
-	# pair per64 corners, rounding each independent slot up.
-	const EXPAND_BATCH_BYTES := 16 + SLOT_CAPACITY * (8 + EXPAND_RECORD_BYTES + 16) + (CORNER_CAPACITY / 64 + SLOT_CAPACITY) * 8
-	const NORMAL_HEADER_BYTES := SLOT_CAPACITY * 4
-	const SLOT_BYTES := 64
-	const FRAME_BYTES := 416
-	const DOUBLE_SIDED := RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT
-	const REBUILD_INTERVAL := 120
-	## state(): the GPU side not tried yet, set up, or failed for good.
-	const UNTRIED := 0
-	const READY := 1
-	const FAILED := -1
-	const RELEASED := -2
-	## Checks: "prepare" or "resize" makes that step fail as a GPU without
-	## the memory would (--path-tracing-fail=...).
-	static var test_failure := ""
-
-	# Render-owned. Main-thread requests travel with their submitted frame.
-	var history_reset := true
-	# Main-owned staging: texture uploads precede that snapshot's mesh ops.
-	# Reset boundaries also flush this staging even if no frame follows yet.
-	var _pending_ops := []
-	var _pending_history_reset := true
-	var _closed := false
-	var _mutex := Mutex.new()
-	var _ops := []
-	var _instances := []
-	var _frame := {}
-	# A geometry rebuild asked of the main thread (take_overflow).
-	var _overflow := false
-	var _stats := {}
-	var _profiling := false
-	var _profile_work := {}
-	var _profile_report := {}
-
-	func profile_report() -> Dictionary:
-		_mutex.lock()
-		var result := _profile_report.duplicate()
-		_mutex.unlock()
-		return result
-
-	var _rd: RenderingDevice
-	var _ready_state := UNTRIED   # written on the render thread under _mutex
-	# The programs' SPIR-V by name, once compiled (under _mutex), the worker
-	# task compiling them (-1 none), and whether _setup waits on the render thread.
-	var _spirv := {}
-	var _spirv_task := -1
-	var _setup_queued := false
-	var _failure := ""
-	var _expand_shader := RID()
-	var _expand_pipeline := RID()
-	var _trace_shader := RID()
-	var _trace_pipeline := RID()
-	var _filter_shader := RID()
-	var _filter_pipeline := RID()
-	var _source := RID()
-	var _source_uv := RID()
-	var _indices := RID()
-	var _corners := RID()
-	var _corner_uv := RID()
-	var _corner_normals := RID()
-	var _normal_capacity := 0
-	var _slot_buffer := RID()
-	var _frame_buffer := RID()
-	var _expand_batch_buffer := RID()
-	var _expand_lookup := PackedInt32Array()
-	# Render-owned bounded cache. Layouts contain numeric IDs and immutable
-	# bytes only, never scene objects or RIDs. One phase entry per dirty slot
-	# preserves even partial/legacy membership updates without shared state.
-	var _expand_layouts: Array[Dictionary] = []
-	var _expand_layout_bytes := 0
-	var _expand_layout_serial := 0
-	var _expand_bound_layout := -1
-	var _light_buffer := RID()
-	var _albedo := RID()
-	var _linear := RID()
-	var _nearest := RID()
-	var _map_sampler := RID()
-	var _map_fallback := RID()
-	var _tlas := RID()
-	var _sbt := RID()
-	var _hit_range := 0
-	var _tlas_capacity := 0
-	var _images: Array[RID] = []   # light 0/1, guide 0/1, filter 0/1, primary surface, secondary, sun 0/1
-	var _size := Vector2i.ZERO
-	var _parity := 0
-	var _frame_number := 0
-	var _previous_view_projection := Projection.IDENTITY
-	var _previous_camera := Vector3.ZERO
-	# Allocation state. Corners index the index, corner, corner UV and corner
-	# normal buffers alike (one entry per triangle corner).
-	var _vertex_ranges := ELPathTracing.Ranges.new(VERTEX_CAPACITY)
-	var _corner_ranges := ELPathTracing.Ranges.new(CORNER_CAPACITY)
-	var _normal_ranges := ELPathTracing.Ranges.new(CORNER_CAPACITY)
-	var _slots := {}   # id -> {index, vertex, first_index, corner, corners, vertices, normal, normals, blas, geometry}
-	# Objects left out because the scene does not fit even packed: they keep
-	# their raster light until the next rebuild. Warned about once a run.
-	var _skipped := {}
-	# Capacity rejections retain only their sizes, not geometry byte arrays.
-	# A real resident release can make a still-live rejected mesh fit later.
-	var _capacity_skips := {}   # id -> Vector3i(vertices, corners, normals)
-	var _capacity_released := false
-	var _skipped_total := 0
-	var _warned := false
-	# A rebuild packs the ranges again (the main thread sends every object
-	# anew). Asked for when a define fits only once packed, at most once per
-	# REBUILD_INTERVAL callbacks; one wanted sooner waits for it.
-	var _rebuilds := 0
-	var _rebuild_wanted := false
-	var _callbacks := 0
-	var _last_rebuild := -REBUILD_INTERVAL
-	var _free_indices: Array[int] = []
-	var _next_slot := 0
-	var _dirty: Array[int] = []
-	var _dirty_ids := {}   # membership only; _dirty preserves submission order
-	var _pending_layers := []
-	# Unmoving scenery: its entries and their reusable instance descriptions.
-	var _statics := []
-	var _static_version := -1
-	var _static_dirty := true
-	## Map object id -> [group version, its described instances].
-	var _group_lists := {}
-	## _static_list plus the held objects, for the held list numbered _steady_for.
-	var _steady_list: Array[RDAccelerationStructureInstance] = []
-	var _steady_for := -1
-	var _static_list: Array[RDAccelerationStructureInstance] = []
-	# DLSS Ray Reconstruction: the guide-writing composing program (compiled
-	# on first use), its four guides at the internal size, and counters.
-	var _rr_shader := RID()
-	var _rr_pipeline := RID()
-	var _rr_state := 0   # 0 untried, 1 ready, -1 failed
-	var _rr_images: Array[RID] = []   # diffuse albedo, specular albedo, normal/roughness, hit distance
-	var _rr_size := Vector2i.ZERO
-	var _rr_was := false
-	# The last frame went to Ray Reconstruction unsmoothed (trusted).
-	var _rr_trusted_was := false
-	var _rr_counts := {"requested": false, "submitted_frames": 0, "refused_frames": 0, "resets": 0, "guides_failed": false}
-
-	func _init() -> void:
-		effect_callback_type = EFFECT_CALLBACK_TYPE_POST_OPAQUE
-		needs_normal_roughness = true
-		enabled = false
-
-	## Whether the GPU side is set up (main thread; UNTRIED, READY or FAILED).
-	func state() -> int:
-		_mutex.lock()
-		var result := _ready_state
-		_mutex.unlock()
-		return result
-
-	## Why the GPU side failed, or "".
-	func failure() -> String:
-		_mutex.lock()
-		var result := _failure
-		_mutex.unlock()
-		return result
-
-	## Main thread: one immutable packet in the RenderingServer command stream,
-	## after this frame's scene writes and before its draw. Publishing straight
-	## to the mailbox could feed the next main frame into the previous draw.
-	func submit(ops: Array, instances: Array, frame: Dictionary) -> void:
-		if _closed or state() == FAILED:
-			_pending_ops = []
-			return
-		var pending := _pending_ops
-		_pending_ops = []
-		pending.append_array(ops)
-		var reset := _pending_history_reset
-		_pending_history_reset = false
-		_enqueue_render(_accept_packet.bind(pending, instances, frame, reset))
-
-	## Main thread; the next published frame owns this request.
-	func reset_history() -> void:
-		if not _closed: _pending_history_reset = true
-
-	## Single submission seam also lets checks control command execution order.
-	func _enqueue_render(command: Callable) -> void:
-		RenderingServer.call_on_render_thread(command)
-
-	## Render thread only. Callers must never mutate a published container.
-	func _accept_packet(ops: Array, instances: Array, frame: Dictionary, reset: bool) -> void:
-		_mutex.lock()
-		if _ready_state not in [FAILED, RELEASED]:
-			_ops.append_array(ops)
-			_instances = instances
-			_frame = frame
-			if reset: history_reset = true
-		_mutex.unlock()
-
-	func queue_layer(layer: int, data: PackedByteArray) -> void:
-		if not _closed and state() != FAILED: _pending_ops.append(["layer", layer, data])
-
-	## `full`: everything, history included; otherwise the geometry only (the
-	## objects are sent again right after it).
-	func queue_reset(full := true) -> void:
-		if _closed or state() == FAILED: return
-		var pending := _pending_ops
-		_pending_ops = []
-		pending.append(["reset", full])
-		if full: _pending_history_reset = true
-		# A context switch can happen after its snapshot callback. Deliver
-		# the reset before the newly selected camera draws, even without a
-		# replacement frame, instead of leaving the prior scene's geometry.
-		_enqueue_render(_accept_ops.bind(pending))
-
-	func _accept_ops(ops: Array) -> void:
-		_mutex.lock()
-		if _ready_state not in [FAILED, RELEASED]: _ops.append_array(ops)
-		_mutex.unlock()
-
-	## Render thread: frees whatever was made, drops the queued updates and
-	## marks the effect failed for good.
-	func _fail(reason: String) -> void:
-		push_warning("Path tracing: " + reason)
-		_free_all()
-		_mutex.lock()
-		_ready_state = FAILED
-		_failure = reason
-		_ops = []
-		_instances = []
-		_frame = {}
-		_mutex.unlock()
-
-	func take_overflow() -> bool:
-		_mutex.lock()
-		var result := _overflow
-		_overflow = false
-		_mutex.unlock()
-		return result
-
-	func release() -> void:
-		if _closed: return
-		_closed = true
-		enabled = false
-		_pending_ops = []
-		_pending_history_reset = false
-		_mutex.lock()
-		var task := _spirv_task
-		_spirv_task = -1
-		_mutex.unlock()
-		if task >= 0: WorkerThreadPool.wait_for_task_completion(task)
-		# A named-method Callable holds only an ObjectID. Keep the effect alive
-		# through this FIFO retirement and every render command before it.
-		_enqueue_render(_retire.bind(self))
-
-	## Render thread: past queued draws/packets may finish, but no surviving
-	## camera can resurrect a released effect after its GPU resources go.
-	func _retire(_keep_alive: RefCounted = null) -> void:
-		if _ready_state == RELEASED: return
-		_free_all()
-		_mutex.lock()
-		_ready_state = RELEASED
-		_setup_queued = false
-		_ops = []
-		_instances = []
-		_frame = {}
-		_spirv = {}
-		_mutex.unlock()
-
-	## A copy of the Ray Reconstruction counters (main thread).
-	func reconstruction_report() -> Dictionary:
-		_mutex.lock()
-		var result := _rr_counts.duplicate()
-		_mutex.unlock()
-		return result
-
-	## Main thread: sets the GPU side up ahead of the first traced frame. The
-	## programs are compiled on a worker thread, then the pipelines and
-	## buffers are made on the render thread (pump) between frames. Made in
-	## the first traced frame instead, a battle opened with seconds of stalls
-	## whenever the driver had no compiled copy of the ray pipeline: after
-	## every update of the game, its engine or the graphics driver.
-	func prepare_soon() -> void:
-		if _closed: return
-		_mutex.lock()
-		var start := _spirv_task < 0 and _spirv.is_empty()
-		if start: _spirv_task = WorkerThreadPool.add_task(_compile_programs, false, "Path trace programs")
-		_mutex.unlock()
-
-	## Main thread, each frame: hands the setup to the render thread once the
-	## programs are compiled.
-	func pump() -> void:
-		if _closed: return
-		if _spirv_task >= 0 and WorkerThreadPool.is_task_completed(_spirv_task):
-			WorkerThreadPool.wait_for_task_completion(_spirv_task)
-			_mutex.lock()
-			_spirv_task = -1
-			_mutex.unlock()
-		_mutex.lock()
-		if _setup_queued or _ready_state != UNTRIED or _spirv.is_empty():
-			_mutex.unlock()
-			return
-		_setup_queued = true
-		_mutex.unlock()
-		_enqueue_render(_setup)
-
-	## Worker thread: the four programs' SPIR-V (the composing program of Ray
-	## Reconstruction too, so turning it on later does not stall either).
-	func _compile_programs() -> void:
-		var compiled := {}
-		var device := RenderingServer.get_rendering_device()
-		if device != null:
-			for program: Array in [["expand", SHADERS.EXPAND], ["filter", SHADERS.FILTER], ["rr", SHADERS.reconstruction_filter()]]:
-				var source := RDShaderSource.new()
-				source.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-				source.source_compute = program[1]
-				compiled[program[0]] = device.shader_compile_spirv_from_source(source)
-			var rays := RDShaderSource.new()
-			rays.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-			rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, SHADERS.RAYGEN)
-			rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, SHADERS.CLOSEST_HIT)
-			rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, SHADERS.MISS)
-			compiled["trace"] = device.shader_compile_spirv_from_source(rays)
-		compiled["done"] = true
-		_mutex.lock()
-		_spirv = compiled
-		_mutex.unlock()
-
-	## Render thread: the compiled programs, waiting for (or doing) the
-	## compile when it has not finished.
-	## (Only the main thread waits for the task: compiled here meanwhile, the
-	## task's copy is dropped.)
-	func _programs() -> Dictionary:
-		_mutex.lock()
-		var compiled := _spirv
-		_mutex.unlock()
-		if compiled.is_empty():
-			_compile_programs()
-			_mutex.lock()
-			compiled = _spirv
-			_mutex.unlock()
-		return compiled
-
-	## Render thread: makes the GPU side once (READY or FAILED).
-	func _setup() -> void:
-		_mutex.lock()
-		_setup_queued = false
-		var ready := _ready_state
-		_mutex.unlock()
-		if ready != UNTRIED: return
-		var started := Time.get_ticks_usec()
-		# The forced failure comes after everything was made, so that
-		# freeing it is checked too.
-		if _prepare() and test_failure != "prepare":
-			_mutex.lock()
-			_ready_state = READY
-			_mutex.unlock()
-			print_verbose("Path tracing: GPU side set up in %.1f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
-		else:
-			_fail("the GPU resources could not be created")
-
-	func _render_callback(_type: int, render_data: RenderData) -> void:
-		if _ready_state == UNTRIED: _setup()
-		if _ready_state != READY: return
-		_mutex.lock()
-		var ops := _ops
-		_ops = []
-		var instances := _instances
-		var frame := _frame
-		_mutex.unlock()
-		_profiling = bool(frame.get("profile", false))
-		if _profiling: _profile_work = {"expand_dispatch": 0, "blas": 0, "dirty_slots": 0}
-		var apply_at := Time.get_ticks_usec() if _profiling else 0
-		if not frame.is_empty() and int(frame.static_version) != _static_version:
-			_static_version = int(frame.static_version)
-			_statics = frame.statics
-			_static_dirty = true
-		if not _apply_ops(ops) or frame.is_empty(): return
-		if _profiling: _profile_work.apply_ops = Time.get_ticks_usec() - apply_at
-		var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
-		var scene := render_data.get_render_scene_data()
-		if buffers == null or scene == null: return
-		var size := buffers.get_internal_size()
-		if size.x <= 0 or size.y <= 0: return
-		if size != _size and not _resize(size):
-			_fail("the %d×%d images could not be created" % [size.x, size.y])
-			return
-		_rd.capture_timestamp("Path trace begin")
-		_run(instances, buffers, scene, frame, size)
-		_rd.capture_timestamp("Path trace end")
-		if _profiling:
-			_mutex.lock()
-			_profile_report = _profile_work.duplicate()
-			_mutex.unlock()
-
-	## Scene updates (morphs, acceleration structures), tracing and filtering.
-	func _run(instances: Array, buffers: RenderSceneBuffersRD, scene: RenderSceneData, frame: Dictionary, size: Vector2i) -> void:
-		var stage_at := Time.get_ticks_usec() if _profiling else 0
-		_expand()
-		if _profiling:
-			_profile_work.expand = Time.get_ticks_usec() - stage_at
-			stage_at = Time.get_ticks_usec()
-			_rd.capture_timestamp("PT scene begin")
-		if not _build_scene(instances, frame.get("groups", []), int(frame.get("held_list", -1))): return
-		if _profiling:
-			_rd.capture_timestamp("PT scene end")
-			_profile_work.scene = Time.get_ticks_usec() - stage_at
-			stage_at = Time.get_ticks_usec()
-			_rd.capture_timestamp("PT trace begin")
-		_trace(buffers, scene, frame, size)
-		if _profiling:
-			_rd.capture_timestamp("PT trace end")
-			_profile_work.trace = Time.get_ticks_usec() - stage_at
-
-	# -- setup --------------------------------------------------------------
-
-	func _prepare() -> bool:
-		_rd = RenderingServer.get_rendering_device()
-		if _rd == null or not _rd.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE): return false
-		var programs := _programs()
-		var compute: Array = [RenderingDevice.SHADER_STAGE_COMPUTE]
-		var made: Array[RID] = [_create(programs.get("expand"), compute, "Path trace expand"),
-			_create(programs.get("filter"), compute, "Path trace filter"),
-			_create(programs.get("trace"), [RenderingDevice.SHADER_STAGE_RAYGEN,
-				RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS], "Path trace")]
-		for shader in made:
-			if not shader.is_valid(): return false
-		_expand_shader = made[0]; _filter_shader = made[1]; _trace_shader = made[2]
-		_expand_pipeline = _rd.compute_pipeline_create(_expand_shader)
-		_filter_pipeline = _rd.compute_pipeline_create(_filter_shader)
-		var program := RDPipelineShader.new()
-		program.shader = _trace_shader
-		var group := RDHitGroup.new()
-		group.closest_hit_shader = program
-		_trace_pipeline = _rd.raytracing_pipeline_create([program], [program], [group], 1)
-		if not _trace_pipeline.is_valid(): return false
-		_sbt = _rd.hit_sbt_create(_trace_pipeline, 1)
-		if not _sbt.is_valid(): return false
-		_hit_range = _rd.hit_sbt_range_alloc(_sbt, 1)
-		_rd.hit_sbt_range_update(_sbt, _hit_range, 0, [0])
-		_source = _rd.storage_buffer_create(VERTEX_CAPACITY * 12)
-		_expand_batch_buffer = _rd.storage_buffer_create(EXPAND_BATCH_BYTES)
-		_source_uv = _rd.storage_buffer_create(VERTEX_CAPACITY * 8)
-		_indices = _rd.storage_buffer_create(CORNER_CAPACITY * 4)
-		_corner_uv = _rd.storage_buffer_create(CORNER_CAPACITY * 8)
-		_corner_normals = _rd.storage_buffer_create(NORMAL_HEADER_BYTES)
-		if not _corner_normals.is_valid(): return false
-		_corners = _rd.vertex_buffer_create(CORNER_CAPACITY * 12, PackedByteArray(),
-			RenderingDevice.BUFFER_CREATION_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT |
-			RenderingDevice.BUFFER_CREATION_DEVICE_ADDRESS_BIT | RenderingDevice.BUFFER_CREATION_AS_STORAGE_BIT)
-		_slot_buffer = _rd.storage_buffer_create(SLOT_CAPACITY * SLOT_BYTES)
-		_frame_buffer = _rd.storage_buffer_create(FRAME_BYTES)
-		var authored_limit := ELCombatEffects.LIGHT_POOL
-		_light_buffer = _rd.storage_buffer_create((maxi(ELPathTracing.LIGHT_LIMIT, authored_limit) + authored_limit) * 32)
-		var format := RDTextureFormat.new()
-		format.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
-		format.width = ELPathTracing.LAYER_SIZE
-		format.height = ELPathTracing.LAYER_SIZE
-		format.array_layers = ELPathTracing.LAYERS
-		format.mipmaps = ELPathTracing.LAYER_MIPMAPS
-		format.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB
-		format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
-		_albedo = _rd.texture_create(format, RDTextureView.new())
-		var sampler := RDSamplerState.new()
-		sampler.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-		sampler.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-		sampler.mip_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-		sampler.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT
-		sampler.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT
-		_linear = _rd.sampler_create(sampler)
-		_nearest = _rd.sampler_create(RDSamplerState.new())
-		var map_sampler := RDSamplerState.new()
-		map_sampler.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-		map_sampler.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-		map_sampler.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-		map_sampler.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-		_map_sampler = _rd.sampler_create(map_sampler)
-		var empty_map := RDTextureFormat.new()
-		empty_map.width = 1
-		empty_map.height = 1
-		empty_map.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
-		empty_map.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
-		_map_fallback = _rd.texture_create(empty_map, RDTextureView.new(), [PackedByteArray([0, 0, 0, 0])])
-		for rid: RID in [_expand_pipeline, _trace_pipeline, _filter_pipeline, _expand_batch_buffer, _source, _source_uv, _indices, _corner_uv, _corner_normals, _corners, _slot_buffer, _frame_buffer, _light_buffer, _albedo, _linear, _nearest, _map_sampler, _map_fallback]:
-			if not rid.is_valid(): return false
-		# Engines with DLSS Ray Reconstruction (see _trace); a failure only
-		# leaves it off.
-		if ClassDB.class_has_method(&"RenderSceneBuffersRD", &"set_dlss_ray_reconstruction"): _rr_program()
-		return true
-
-	func _create(spirv: RDShaderSPIRV, stages: Array, label: String) -> RID:
-		if spirv == null: return RID()
-		for stage: int in stages:
-			var error := spirv.get_stage_compile_error(stage)
-			if not error.is_empty():
-				push_error("%s: %s" % [label, error])
-				return RID()
-		return _rd.shader_create_from_spirv(spirv, label)
-
-	## The ten full-size images (light, guide and filter pairs, surfaces, sun
-	## pair). False, with none kept, when any could not be made.
-	func _resize(size: Vector2i) -> bool:
-		for rid in _images: if rid.is_valid(): _rd.free_rid(rid)
-		_images.clear()
-		_size = Vector2i.ZERO
-		var format := RDTextureFormat.new()
-		format.width = size.x
-		format.height = size.y
-		format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
-		format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
-		for i in 10:
-			var image := RID() if test_failure == "resize" and i == 6 else _rd.texture_create(format, RDTextureView.new())
-			if not image.is_valid() or _rd.texture_clear(image, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK:
-				if image.is_valid(): _rd.free_rid(image)
-				for made in _images: _rd.free_rid(made)
-				_images.clear()
-				return false
-			_images.append(image)
-		_size = size
-		history_reset = true
-		return true
-
-	# -- scene snapshot -----------------------------------------------------
-
-	func _apply_ops(ops: Array) -> bool:
-		for op: Array in ops:
-			match op[0]:
-				"reset": _clear_scene(op[1])
-				"layer":
-					if _rd.texture_update(_albedo, op[1], op[2]) != OK: push_warning("Path tracing: texture layer upload failed")
-				"define": _define(op)
-				"material": _update_material(op[1], op[2])
-				"pose": _pose(op[1], op[2], op[3])
-				"wind_members": _wind_members(op[1], op[2], op[3])
-				"wind_phase": _wind_phase(op[1], op[2], op[3])
-				"free":
-					if _free_slot(op[1]): _capacity_released = true
-					_skipped.erase(op[1])
-					_capacity_skips.erase(op[1])
-		# Test final occupancy, after replacements and all queued snapshots.
-		# An unchanged over-budget view does no scan or repeated rebuild.
-		if _capacity_released:
-			_capacity_released = false
-			if not _rebuild_wanted and _slots.size() < SLOT_CAPACITY:
-				for size: Vector3i in _capacity_skips.values():
-					if _vertex_ranges.fits_packed(size.x) and _corner_ranges.fits_packed(size.y) and _normal_ranges.fits_packed(size.z):
-						_rebuild_wanted = true
-						break
-		_callbacks += 1
-		if _rebuild_wanted and _callbacks - _last_rebuild >= REBUILD_INTERVAL:
-			_rebuild_wanted = false
-			_last_rebuild = _callbacks
-			_rebuilds += 1
-			_mutex.lock()
-			_overflow = true
-			_mutex.unlock()
-		if not ops.is_empty(): _publish_stats()
-		return true
-
-	## `full`: the whole traced scene starts again (its history too). Otherwise
-	## only the geometry, which the main thread sends again in the same batch.
-	func _clear_scene(full := true) -> void:
-		for id: int in _slots.keys(): _free_slot(id)
-		_group_lists.clear()
-		_static_list.clear()
-		_steady_list.clear()
-		_steady_for = -1
-		_static_dirty = true
-		_expand_lookup.clear()
-		_invalidate_expand_layout(&"reset")
-		_vertex_ranges.clear()
-		_corner_ranges.clear()
-		_normal_ranges.clear()
-		_next_slot = 0
-		_free_indices.clear()
-		_dirty.clear()
-		_dirty_ids.clear()
-		_skipped.clear()
-		_capacity_skips.clear()
-		_capacity_released = false
-		_rebuild_wanted = false
-		if full: history_reset = true
-
-	func _define(op: Array) -> void:
-		_invalidate_expand_layout(&"define")
-		var id: int = op[1]
-		if _free_slot(id): _capacity_released = true
-		_skipped.erase(id)
-		_capacity_skips.erase(id)
-		var vertices: int = op[2]
-		var index_bytes: PackedByteArray = op[3]
-		var uv_bytes: PackedByteArray = op[4]
-		var normals: PackedByteArray = op[5]
-		var corners := index_bytes.size() / 4
-		if corners == 0 or corners % 3 != 0: return
-		var normal_corners := normals.size() / 12
-		var slot_room := not _free_indices.is_empty() or _next_slot < SLOT_CAPACITY
-		var vertex := _vertex_ranges.allocate(vertices) if slot_room else -1
-		var corner := _corner_ranges.allocate(corners) if vertex >= 0 else -1
-		var normal := _normal_ranges.allocate(normal_corners) if corner >= 0 else -1
-		if normal < 0 or not _grow_normals():
-			if normal >= 0: _normal_ranges.release(normal, normal_corners)
-			if corner >= 0: _corner_ranges.release(corner, corners)
-			if vertex >= 0: _vertex_ranges.release(vertex, vertices)
-			# Space that packing would free: a rebuild is asked for, and the
-			# object waits for it untraced while the rest goes on as it was.
-			var packed := slot_room and _vertex_ranges.fits_packed(vertices) and _corner_ranges.fits_packed(corners) and _normal_ranges.fits_packed(normal_corners)
-			if packed and normal >= 0:
-				# Packed ranges fit but the normals buffer could not grow.
-				packed = false
-			# A buffer/driver failure is not cured by freeing other geometry.
-			if normal < 0: _capacity_skips[id] = Vector3i(vertices, corners, normal_corners)
-			if packed: _rebuild_wanted = true
-			_skip(id, not packed)
-			return
-		var slot_index: int = _free_indices.pop_back() if not _free_indices.is_empty() else _next_slot
-		if slot_index == _next_slot: _next_slot += 1
-		var slot := {"index": slot_index, "vertex": vertex, "first_index": corner, "corner": corner,
-			"corners": corners, "vertices": vertices, "normal": normal, "normals": normal_corners, "uv": true, "posed": false,
-			"wind": ELPathTracing._wind_parameters(null, Transform3D.IDENTITY), "blas": RID()}
-		_slots[id] = slot
-		_rd.buffer_update(_indices, slot.first_index * 4, index_bytes.size(), index_bytes)
-		_rd.buffer_update(_source_uv, slot.vertex * 8, mini(uv_bytes.size(), vertices * 8), uv_bytes)
-		if normal_corners > 0:
-			var start := NORMAL_HEADER_BYTES + normal * 12
-			var offset := PackedInt32Array([start / 4]).to_byte_array()
-			_rd.buffer_update(_corner_normals, start, normals.size(), normals)
-			_rd.buffer_update(_corner_normals, slot_index * 4, offset.size(), offset)
-		var geometry := RDAccelerationStructureGeometry.new()
-		geometry.flags = RenderingDevice.ACCELERATION_STRUCTURE_GEOMETRY_OPAQUE_BIT
-		geometry.vertex_buffer = _corners
-		geometry.vertex_offset = slot.corner * 12
-		geometry.vertex_stride = 12
-		geometry.vertex_count = corners
-		geometry.vertex_format = RenderingDevice.DATA_FORMAT_R32G32B32_SFLOAT
-		var geometries: Array[RDAccelerationStructureGeometry] = [geometry]
-		slot.blas = _rd.blas_create(geometries, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT)
-		if not slot.blas.is_valid():
-			_free_slot(id)
-			_skip(id, true)
-
-	## Leaves an object out of the traced scene (it keeps its raster light).
-	## `for_good`: it cannot fit even packed, said once a run.
-	func _skip(id: int, for_good: bool) -> void:
-		if not _skipped.has(id): _skipped_total += 1
-		_skipped[id] = for_good
-		if for_good and not _warned:
-			_warned = true
-			push_warning("Path tracing: the scene is larger than the traced geometry budget (vertices %d/%d, corners %d/%d, objects %d/%d); what does not fit keeps its raster light" % [
-				_vertex_ranges.used, _vertex_ranges.capacity, _corner_ranges.used, _corner_ranges.capacity, _slots.size(), SLOT_CAPACITY])
-
-	## Binding 7 starts with a word offset for every slot, followed by the
-	## normal-aware receivers' corner normals (each in the order of its
-	## expanded triangles). It grows to hold the highest allocated range.
-	func _grow_normals() -> bool:
-		var required := _normal_ranges.high * 12
-		if required <= _normal_capacity: return true
-		var capacity := mini(maxi(required, _normal_capacity * 2), CORNER_CAPACITY * 12)
-		var grown := _rd.storage_buffer_create(NORMAL_HEADER_BYTES + capacity)
-		if not grown.is_valid(): return false
-		if _rd.buffer_copy(_corner_normals, grown, 0, 0, NORMAL_HEADER_BYTES + _normal_capacity) != OK:
-			_rd.free_rid(grown)
-			return false
-		_rd.free_rid(_corner_normals)
-		_corner_normals = grown
-		_normal_capacity = capacity
-		return true
-
-	## The budget for ELPathTracing.limits_report.
-	func _publish_stats() -> void:
-		var over := 0
-		for value: bool in _skipped.values(): over += 1 if value else 0
-		var stats := {"vertices": _vertex_ranges.report(), "corners": _corner_ranges.report(), "normals": _normal_ranges.report(),
-			"objects": {"used": _slots.size(), "allocated": _next_slot, "capacity": SLOT_CAPACITY},
-			"rebuilds": _rebuilds, "skipped": _skipped.size(), "skipped_over_budget": over, "skipped_total": _skipped_total}
-		_mutex.lock()
-		_stats = stats
-		_mutex.unlock()
-
-	## A copy of the geometry budget (main thread).
-	func limits() -> Dictionary:
-		_mutex.lock()
-		var result := _stats.duplicate(true)
-		_mutex.unlock()
-		return result
-
-	func _update_material(id: int, record: PackedByteArray) -> void:
-		var slot: Dictionary = _slots.get(id, {})
-		if slot.is_empty(): return
-		var flags := record.decode_u32(8)
-		# Instance masks: 1 solid, 2 soft emitter, 4 solid but no sun shadow.
-		var mask := 2 if (flags & ELPathTracing.SURFACE_SOFT_EMITTER) != 0 else (4 if (flags & ELPathTracing.SURFACE_NO_SUN_SHADOW) != 0 else 1)
-		var facing := DOUBLE_SIDED
-		# Vulkan's ray-facing test sees Godot's raster fronts with reversed winding.
-		if (flags & ELPathTracing.SURFACE_PRIMARY_CULL_BACK) != 0:
-			facing = RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FLIP_FACING_BIT
-		elif (flags & ELPathTracing.SURFACE_PRIMARY_CULL_FRONT) != 0:
-			facing = 0
-		if slot.get("mask", 1) != mask or slot.get("facing", DOUBLE_SIDED) != facing: _static_dirty = true
-		slot.mask = mask
-		slot.facing = facing
-		record.encode_u32(0, slot.corner)
-		_rd.buffer_update(_slot_buffer, slot.index * SLOT_BYTES, SLOT_BYTES, record)
-
-	func _pose(id: int, positions: PackedByteArray, wind: PackedByteArray) -> void:
-		var slot: Dictionary = _slots.get(id, {})
-		if slot.is_empty(): return
-		if not positions.is_empty():
-			_rd.buffer_update(_source, slot.vertex * 12, mini(positions.size(), slot.vertices * 12), positions)
-		var previous: PackedByteArray = slot.get("wind", PackedByteArray())
-		if previous != wind:
-			# The cached record uses only transform/root/amplitude (64 bytes).
-			# EXPAND substitutes phase.xyz from the current per-slot palette;
-			# the last wind float is unused padding. Legacy push/fallback caches
-			# still refresh on every change, including phase-only rewinds.
-			if previous.size() != 80 or wind.size() != 80 or previous.slice(0, 64) != wind.slice(0, 64):
-				_invalidate_expand_layout(&"wind")
-				slot.erase("expand_record")
-			elif _profiling:
-				_profile_work.expand_phase_only_poses = int(_profile_work.get("expand_phase_only_poses", 0)) + 1
-			slot.erase("expand_push")
-			slot.erase("base_wind_phase")
-		slot.wind = wind
-		slot.erase("wind_phase")
-		slot.erase("wind_member_version")
-		if not _dirty_ids.has(id):
-			_dirty.append(id)
-			_dirty_ids[id] = true
-
-	## IDs are immutable snapshot membership. A binding belongs to a slot
-	## generation, so even an accidentally late phase cannot affect reused IDs.
-	func _wind_members(ids: PackedInt64Array, version: int, phase: Variant = null) -> void:
-		for id in ids:
-			var slot: Dictionary = _slots.get(id, {})
-			if slot.is_empty(): continue
-			slot.wind_member_version = version
-			if phase == null: continue
-			# Main-thread slot constants deliberately keep their last full
-			# validation. A rewind to that old phase can emit no generic pose,
-			# so every new binding also supplies the authoritative current phase.
-			var wind: PackedByteArray = slot.wind
-			var before: Vector3 = slot.wind_phase if slot.has("wind_phase") else Vector3(wind.decode_float(64), wind.decode_float(68), wind.decode_float(72))
-			if before == phase: continue
-			slot.wind_phase = phase
-			if not _dirty_ids.has(id):
-				_dirty.append(id)
-				_dirty_ids[id] = true
-
-	func _wind_phase(ids: PackedInt64Array, version: int, phase: Vector3) -> void:
-		for id in ids:
-			var slot: Dictionary = _slots.get(id, {})
-			if slot.get("wind_member_version", -1) != version: continue
-			if slot.get("wind_phase") == phase: continue
-			slot.wind_phase = phase
-			if not _dirty_ids.has(id):
-				_dirty.append(id)
-				_dirty_ids[id] = true
-
-	## Render-owned 96-byte EXPAND template. Transform/root/amplitude and
-	## source offsets stay exact; phase changes touch only the three floats.
-	## No per-tree byte packing occurs on the main thread's fast path.
-	func _expand_push(slot: Dictionary) -> PackedByteArray:
-		var count: int = slot.corners | (0x80000000 if slot.uv else 0)
-		var wind: PackedByteArray = slot.wind
-		var phase: Vector3 = slot.wind_phase if slot.has("wind_phase") else Vector3(wind.decode_float(64), wind.decode_float(68), wind.decode_float(72))
-		var push: PackedByteArray = slot.get("expand_push", PackedByteArray())
-		if push.is_empty():
-			push = PackedInt32Array([slot.vertex, slot.first_index, slot.corner, count]).to_byte_array()
-			push.append_array(wind)
-		elif slot.expand_phase == phase and slot.expand_count == count:
-			return push
-		else:
-			# Keep any earlier buffer returned to the dispatch/test immutable.
-			push = push.duplicate()
-		push.encode_u32(12, count)
-		push.encode_float(80, phase.x)
-		push.encode_float(84, phase.y)
-		push.encode_float(88, phase.z)
-		slot.expand_push = push
-		slot.expand_phase = phase
-		slot.expand_count = count
-		return push
-
-	func _free_slot(id: int) -> bool:
-		var slot: Dictionary = _slots.get(id, {})
-		if slot.is_empty(): return false
-		_invalidate_expand_layout(&"free")
-		_static_dirty = true
-		if slot.blas.is_valid(): _rd.free_rid(slot.blas)
-		_vertex_ranges.release(slot.vertex, slot.vertices)
-		_corner_ranges.release(slot.corner, slot.corners)
-		_normal_ranges.release(slot.normal, slot.normals)
-		_free_indices.append(slot.index)
-		_slots.erase(id)
-		_dirty.erase(id)
-		_dirty_ids.erase(id)
-		return true
-
-	## Cached source offsets and transform/root/amplitude retain the original
-	##96-byte layout. The shader substitutes the separately shared phase.
-	func _expand_record(slot: Dictionary) -> PackedByteArray:
-		var count: int = slot.corners | (0x80000000 if slot.uv else 0)
-		var record: PackedByteArray = slot.get("expand_record", PackedByteArray())
-		if record.is_empty():
-			record = PackedInt32Array([slot.vertex, slot.first_index, slot.corner, count]).to_byte_array()
-			record.append_array(slot.wind)
-		elif slot.expand_record_count == count:
-			return record
-		else:
-			record = record.duplicate()
-			record.encode_u32(12, count)
-		slot.expand_record = record
-		slot.expand_record_count = count
-		return record
-
-	## Built once per slot lifetime, never per frame or per triangle corner.
-	func _expand_jobs(slot: Dictionary) -> PackedInt32Array:
-		if slot.has("expand_jobs"): return slot.expand_jobs
-		var count: int = (slot.corners + 63) / 64
-		var jobs := PackedInt32Array()
-		jobs.resize(count * 2)
-		for group in count:
-			jobs[group * 2] = slot.index
-			jobs[group * 2 + 1] = group * 64
-		slot.expand_jobs = jobs
-		return jobs
-
-	## Native packed-array appends copy whole records/jobs. Only one small
-	## lookup pair is written per dirty slot; phase floats are encoded once
-	## per distinct phase, even when thousands of placements share it.
-	func _expand_batch_data() -> Dictionary:
-		if _expand_lookup.size() != SLOT_CAPACITY * 2: _expand_lookup.resize(SLOT_CAPACITY * 2)
-		var records := PackedByteArray()
-		var jobs := PackedInt32Array()
-		var phases := PackedFloat32Array()
-		var phase_indices := {}
-		var count := 0
-		for id in _dirty:
-			var slot: Dictionary = _slots[id]
-			var phase: Vector3
-			if slot.has("wind_phase"):
-				phase = slot.wind_phase
-			else:
-				if not slot.has("base_wind_phase"):
-					var wind: PackedByteArray = slot.wind
-					slot.base_wind_phase = Vector3(wind.decode_float(64), wind.decode_float(68), wind.decode_float(72))
-				phase = slot.base_wind_phase
-			if not phase_indices.has(phase):
-				phase_indices[phase] = phases.size() / 4
-				phases.append_array([phase.x, phase.y, phase.z, 0.0])
-			_expand_lookup[slot.index * 2] = count
-			_expand_lookup[slot.index * 2 + 1] = phase_indices[phase]
-			records.append_array(_expand_record(slot))
-			jobs.append_array(_expand_jobs(slot))
-			count += 1
-		var record_at := 4 + _expand_lookup.size()
-		var phase_at := record_at + records.size() / 4
-		var jobs_at := phase_at + phases.size()
-		var data := PackedInt32Array([4, record_at, phase_at, jobs_at]).to_byte_array()
-		data.append_array(_expand_lookup.to_byte_array())
-		data.append_array(records)
-		data.append_array(phases.to_byte_array())
-		data.append_array(jobs.to_byte_array())
-		assert(data.size() <= EXPAND_BATCH_BYTES)
-		return {"bytes": data, "workgroups": jobs.size() / 2, "records": count, "phases": phase_indices.size()}
-
-	func _invalidate_expand_layout(reason: StringName = &"other") -> void:
-		if _profiling:
-			# Reason counters count calls, including a no-op after an earlier
-			# invalidation. The separate eviction count measures actual loss.
-			var key := StringName("expand_invalidate_" + String(reason))
-			_profile_work[key] = int(_profile_work.get(key, 0)) + 1
-			if not _expand_layouts.is_empty() or _expand_bound_layout >= 0:
-				_profile_work.expand_layout_evictions = int(_profile_work.get("expand_layout_evictions", 0)) + 1
-		_expand_layouts.clear()
-		_expand_layout_bytes = 0
-		_expand_bound_layout = -1
-
-	## Cache exact ordered worklists. A frame's immutable layout can be reused
-	## when phase or source vertex positions change; both are read separately.
-	## Four entries cover recurring animation worklists. The additional byte
-	## bound is twice the existing maximum upload size, even at full capacity.
-	func _expand_layout(ids: PackedInt64Array) -> Dictionary:
-		for i in _expand_layouts.size():
-			var cached: Dictionary = _expand_layouts[i]
-			if cached.ids == ids:
-				_expand_layouts.remove_at(i)
-				_expand_layouts.append(cached)
-				return cached
-		var lookup := PackedInt32Array()
-		lookup.resize(SLOT_CAPACITY * 2)
-		var records := PackedByteArray()
-		var jobs := PackedInt32Array()
-		for i in ids.size():
-			var slot: Dictionary = _slots[ids[i]]
-			lookup[slot.index * 2] = i
-			lookup[slot.index * 2 + 1] = i
-			records.append_array(_expand_record(slot))
-			jobs.append_array(_expand_jobs(slot))
-		var record_at := 4 + lookup.size()
-		var phase_at := record_at + records.size() / 4
-		var jobs_at := phase_at + ids.size() * 4
-		var bytes := PackedInt32Array([4, record_at, phase_at, jobs_at]).to_byte_array()
-		bytes.append_array(lookup.to_byte_array())
-		bytes.append_array(records)
-		bytes.resize(bytes.size() + ids.size() * 16)
-		bytes.append_array(jobs.to_byte_array())
-		assert(bytes.size() <= EXPAND_BATCH_BYTES)
-		_expand_layout_serial += 1
-		var layout := {"serial": _expand_layout_serial, "ids": ids, "bytes": bytes,
-			"phase_at": phase_at * 4, "workgroups": jobs.size() / 2, "records": ids.size()}
-		while not _expand_layouts.is_empty() and (_expand_layouts.size() >= EXPAND_LAYOUT_ENTRIES or _expand_layout_bytes + bytes.size() > EXPAND_BATCH_BYTES * 2):
-			var retired: Dictionary = _expand_layouts.pop_front()
-			_expand_layout_bytes -= retired.bytes.size()
-		_expand_layouts.append(layout)
-		_expand_layout_bytes += bytes.size()
-		return layout
-
-	## No record/job concatenation on a layout hit. Fixed per-slot phase
-	## entries avoid a new allocator or assumptions about shared membership.
-	func _expand_cached_data() -> Dictionary:
-		var ids := PackedInt64Array(_dirty)
-		var previous_builds := _expand_layout_serial
-		var layout := _expand_layout(ids)
-		var phases := PackedVector4Array()
-		phases.resize(ids.size())
-		for i in ids.size():
-			var slot: Dictionary = _slots[ids[i]]
-			var phase: Vector3
-			if slot.has("wind_phase"):
-				phase = slot.wind_phase
-			else:
-				if not slot.has("base_wind_phase"):
-					var wind: PackedByteArray = slot.wind
-					slot.base_wind_phase = Vector3(wind.decode_float(64), wind.decode_float(68), wind.decode_float(72))
-				phase = slot.base_wind_phase
-			phases[i] = Vector4(phase.x, phase.y, phase.z, 0.0)
-		return {"layout": layout, "phase_bytes": phases.to_byte_array(), "upload_layout": layout.serial != _expand_bound_layout,
-			"cache_hit": _expand_layout_serial == previous_builds}
-
-	func _expand() -> void:
-		if _dirty.is_empty(): return
-		var stage_at := Time.get_ticks_usec() if _profiling else 0
-		if _profiling:
-			_profile_work.dirty_slots = _dirty.size()
-			_rd.capture_timestamp("PT expand begin")
-		var batch := _expand_cached_data()
-		var layout: Dictionary = batch.layout
-		if _profiling:
-			_profile_work.expand_pack = Time.get_ticks_usec() - stage_at
-			_profile_work.expand_layout_hit = int(batch.cache_hit)
-			_profile_work.expand_layout_builds = int(not batch.cache_hit)
-			_profile_work.expand_structural_upload_bytes = layout.bytes.size() if batch.upload_layout else 0
-			_profile_work.expand_phase_upload_bytes = batch.phase_bytes.size()
-			_profile_work.expand_upload_bytes = batch.phase_bytes.size() + (layout.bytes.size() if batch.upload_layout else 0)
-		if batch.upload_layout: _rd.buffer_update(_expand_batch_buffer, 0, layout.bytes.size(), layout.bytes)
-		_rd.buffer_update(_expand_batch_buffer, layout.phase_at, batch.phase_bytes.size(), batch.phase_bytes)
-		_expand_bound_layout = layout.serial
-		var uniforms: Array[RDUniform] = [_storage(0, _source), _storage(1, _indices), _storage(2, _corners), _storage(3, _source_uv), _storage(4, _corner_uv), _storage(5, _expand_batch_buffer)]
-		var set := UniformSetCacheRD.get_cache(_expand_shader, 0, uniforms)
-		var list := _rd.compute_list_begin()
-		_rd.compute_list_bind_compute_pipeline(list, _expand_pipeline)
-		_rd.compute_list_bind_uniform_set(list, set, 0)
-		_rd.compute_list_dispatch(list, layout.workgroups, 1, 1)
-		var wrote_uv := false
-		for id in _dirty:
-			var slot: Dictionary = _slots[id]
-			wrote_uv = wrote_uv or slot.uv
-			slot.uv = false
-		if wrote_uv: _invalidate_expand_layout(&"uv")
-		_rd.compute_list_end()
-		if _profiling:
-			_rd.capture_timestamp("PT expand end")
-			_profile_work.expand_dispatch = Time.get_ticks_usec() - stage_at
-			stage_at = Time.get_ticks_usec()
-			_rd.capture_timestamp("PT blas begin")
-		for id in _dirty:
-			var slot: Dictionary = _slots[id]
-			if _rd.blas_build(slot.blas) == OK:
-				if not slot.posed: _static_dirty = true
-				slot.posed = true
-		if _profiling:
-			_rd.capture_timestamp("PT blas end")
-			_profile_work.blas = Time.get_ticks_usec() - stage_at
-		_dirty.clear()
-		_dirty_ids.clear()
-
-	func _build_scene(instances: Array, groups: Array, held_list: int) -> bool:
-		var describe_at := Time.get_ticks_usec() if _profiling else 0
-		if _static_dirty:
-			_static_dirty = false
-			_static_list = _describe(_statics)
-			_group_lists.clear()
-			_steady_for = -1
-		if held_list != _steady_for:
-			_steady_for = held_list
-			_steady_list = _held_instances(groups)
-		var list := _steady_list.duplicate()
-		list.append_array(_describe(instances))
-		if _profiling: _profile_work.describe = Time.get_ticks_usec() - describe_at
-		if list.is_empty(): return false
-		if list.size() > _tlas_capacity:
-			if _tlas.is_valid(): _rd.free_rid(_tlas)
-			_tlas_capacity = maxi(1024, nearest_po2(list.size()))
-			_tlas = _rd.tlas_create(_tlas_capacity, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT)
-		var build_at := Time.get_ticks_usec() if _profiling else 0
-		var built := _tlas.is_valid() and _rd.tlas_build(_tlas, list) == OK
-		if _profiling: _profile_work.tlas_submit = Time.get_ticks_usec() - build_at
-		return built
-
-	## The unmoving scenery and the held map objects, each object's instances
-	## described again only when its group version changed.
-	func _held_instances(groups: Array) -> Array[RDAccelerationStructureInstance]:
-		var list := _static_list.duplicate()
-		# Held map objects keep their described instances while their
-		# version (and every slot) is unchanged.
-		var described := {}
-		for group: Array in groups:
-			var held: Array = _group_lists.get(group[0], [])
-			if held.is_empty() or held[0] != group[1]: held = [group[1], _describe(group[2])]
-			described[group[0]] = held
-			list.append_array(held[1])
-		_group_lists = described
-		return list
-
-	func _describe(entries: Array) -> Array[RDAccelerationStructureInstance]:
-		var list: Array[RDAccelerationStructureInstance] = []
-		for entry: Array in entries:
-			var slot: Dictionary = _slots.get(entry[0], {})
-			if slot.is_empty() or not slot.posed: continue
-			# Vulkan's 24-bit custom index carries the 16-bit slot and an
-			# 8-bit grayscale fog multiplier. All instances still share the BLAS.
-			var tint := clampi(int(entry[2]), 0, 255) if entry.size() > 2 else 255
-			var facing: int = slot.get("facing", DOUBLE_SIDED)
-			# Synthetic wind IDs each own one placement. Rebuilding its BLAS
-			# changes vertices, not this descriptor. Keep the exact descriptor
-			# until an input changes; never reuse it across slot lifetimes.
-			var wind := int(entry[0]) < 0
-			var held: Array = slot.get("wind_instance", []) if wind else []
-			if held.size() == 8 and held[0] == entry[1] and held[1] == tint and held[2] == slot.index \
-				and held[3] == slot.mask and held[4] == facing and held[5] == slot.blas and held[6] == _hit_range:
-				list.append(held[7])
-				continue
-			var instance := RDAccelerationStructureInstance.new()
-			instance.transform = entry[1]
-			instance.id = slot.index | (tint << 16)
-			instance.mask = slot.mask
-			instance.flags = facing
-			instance.blas = slot.blas
-			instance.hit_sbt_range = _hit_range
-			if wind: slot.wind_instance = [entry[1], tint, slot.index, slot.mask, facing, slot.blas, _hit_range, instance]
-			list.append(instance)
-		return list
-
-	# -- passes -------------------------------------------------------------
-
-	func _trace(buffers: RenderSceneBuffersRD, scene: RenderSceneData, frame: Dictionary, size: Vector2i) -> void:
-		var camera := scene.get_cam_transform()
-		var projection := scene.get_cam_projection()
-		# DLSS Ray Reconstruction: the engine checks the guides (size, format,
-		# DLSS on this view) before any ray is cast; they are filled below,
-		# ahead of the upscale. Refused, this frame renders as without it.
-		var rr := false
-		# Until DLSS shows it evaluates them (ELPathTracing._ray_reconstruction_trusted),
-		# the guides go with the tracer's own smoothed light: a frame DLSS does
-		# not run shows the internal picture as it is.
-		var trusted := bool(frame.get("ray_reconstruction_trusted", true))
-		var rr_reset := history_reset or not _rr_was or (trusted and not _rr_trusted_was)
-		if bool(frame.get("ray_reconstruction", false)) and buffers.get_view_count() == 1 \
-				and buffers.has_method("set_dlss_ray_reconstruction") and _rr_ready(size):
-			rr = bool(buffers.call("set_dlss_ray_reconstruction", _rr_images[0], _rr_images[1], _rr_images[2], _rr_images[3], rr_reset))
-			_mutex.lock()
-			_rr_counts.submitted_frames += 1 if rr else 0
-			_rr_counts.refused_frames += 0 if rr else 1
-			_rr_counts.resets += 1 if rr and rr_reset else 0
-			_mutex.unlock()
-		_mutex.lock()
-		_rr_counts.requested = bool(frame.get("ray_reconstruction", false))
-		_mutex.unlock()
-		# The camera projection already carries the renderer's depth correction
-		# and its jitter (the jittered picture the raster drew, which the
-		# reconstruction works on). get_ray_projection lacks the correction:
-		# every primary ray missed with it, so nothing was traced and the
-		# reconstruction showed the raster without traced shadows.
-		var view_projection := projection * Projection(camera.affine_inverse())
-		var flags := (1 if history_reset else 0) | (2 if frame.lighting_view else 0) | (4 if OS.get_cmdline_user_args().has("--path-tracing-debug") else 0)
-		# Ray Reconstruction gets one fresh sample a pixel (no accumulation),
-		# and the tracer's history starts again when it stops.
-		var unsmoothed := rr and trusted
-		if unsmoothed or _rr_trusted_was: flags |= 1
-		# The ray program keeps the metal share and reflection length for the guides.
-		if rr: flags |= 8
-		if bool(frame.get("map_lighting", false)): flags |= 16
-		_rr_was = rr
-		_rr_trusted_was = unsmoothed
-		history_reset = false
-		var data := PackedByteArray()
-		data.resize(FRAME_BYTES)
-		var at := 0
-		for matrix: Projection in [projection.inverse(), Projection(camera), _previous_view_projection]:
-			for column: Vector4 in [matrix.x, matrix.y, matrix.z, matrix.w]:
-				at = _put4(data, at, column)
-		at = _put4(data, at, Vector4(camera.origin.x, camera.origin.y, camera.origin.z, 1.0))
-		at = _put4(data, at, Vector4(_previous_camera.x, _previous_camera.y, _previous_camera.z, 1.0))
-		for key in ["sun_direction", "sun_color", "ambient"]: at = _put4(data, at, frame[key])
-		var lights: PackedFloat32Array = frame.lights
-		var light_count := lights.size() / 8
-		if light_count > 0: _rd.buffer_update(_light_buffer, 0, lights.size() * 4, lights.to_byte_array())
-		var secondary: PackedFloat32Array = frame.secondary_lights
-		var secondary_count := secondary.size() / 8
-		if secondary_count > 0: _rd.buffer_update(_light_buffer, lights.size() * 4, secondary.size() * 4, secondary.to_byte_array())
-		# Effect light changes quickly: a shorter history keeps it from smearing.
-		for value in [_frame_number, size.x, size.y, flags, light_count, 12 if light_count > 0 else 48, secondary_count, frame.bounces]:
-			data.encode_u32(at, value)
-			at += 4
-		var backdrop: Color = frame.backdrop
-		at = _put4(data, at, Vector4(frame.sky_light, backdrop.r, backdrop.g, backdrop.b))
-		at = _put4(data, at, frame.time_of_day)
-		var lava: Dictionary = frame.get("map_lava", {})
-		var lava_texture := _map_texture(lava.get("texture"), true)
-		var bounds: Vector2 = lava.get("bounds", Vector2.ZERO) if lava_texture != _map_fallback else Vector2.ZERO
-		at = _put4(data, at, Vector4(bounds.x, bounds.y, 0.0, 0.0))
-		at = _put4(data, at, lava.get("fog", Vector4.ZERO))
-		for key in ["arena_edge", "arena_local_x", "arena_local_z"]:
-			at = _put4(data, at, frame.get(key, Vector4.ZERO))
-		_rd.buffer_update(_frame_buffer, 0, FRAME_BYTES, data)
-		_previous_view_projection = view_projection
-		_previous_camera = camera.origin
-		_frame_number += 1
-
-		var albedo := RDUniform.new()
-		albedo.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-		albedo.binding = 5
-		albedo.add_id(_linear)
-		albedo.add_id(_albedo)
-		var tlas := RDUniform.new()
-		tlas.uniform_type = RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE
-		tlas.binding = 1
-		tlas.add_id(_tlas)
-		var frame_uniform := RDUniform.new()
-		frame_uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
-		frame_uniform.binding = 0
-		frame_uniform.add_id(_frame_buffer)
-		var common: Array[RDUniform] = [frame_uniform, tlas, _storage(2, _corners), _storage(3, _corner_uv), _storage(4, _slot_buffer), albedo, _storage(6, _light_buffer), _storage(7, _corner_normals),
-			_sampled(8, lava_texture, _map_sampler), _sampled(9, _map_texture(lava.get("fog_from")), _nearest), _sampled(10, _map_texture(lava.get("fog_to")), _nearest)]
-
-		var previous := _parity
-		var current := 1 - _parity
-		_parity = current
-		var light: Array[RID] = [_images[0], _images[1]]
-		var guide: Array[RID] = [_images[2], _images[3]]
-		var depth := RDUniform.new()
-		depth.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-		depth.binding = 0
-		depth.add_id(_nearest)
-		depth.add_id(buffers.get_depth_layer(0))
-		var normal := RDUniform.new()
-		normal.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-		normal.binding = 1
-		normal.add_id(_nearest)
-		normal.add_id(buffers.get_texture("forward_clustered", "normal_roughness"))
-		var trace_set: Array[RDUniform] = [depth, normal, _image(2, light[previous]), _image(3, guide[previous]),
-			_image(4, light[current]), _image(5, guide[current]), _image(6, _images[6]), _image(7, _images[7]),
-			_image(8, _images[8 + previous]), _image(9, _images[8 + current])]
-		var groups := Vector3i((size.x + 7) / 8, (size.y + 7) / 8, 1)
-		var rays := _rd.raytracing_list_begin()
-		_rd.raytracing_list_bind_raytracing_pipeline(rays, _trace_pipeline)
-		_rd.raytracing_list_bind_uniform_set(rays, UniformSetCacheRD.get_cache(_trace_shader, 0, common), 0)
-		_rd.raytracing_list_bind_uniform_set(rays, UniformSetCacheRD.get_cache(_trace_shader, 1, trace_set), 1)
-		_rd.raytracing_list_trace_rays(rays, 0, _sbt, size.x, size.y, 1)
-		_rd.raytracing_list_end()
-
-		var frame_only: Array[RDUniform] = [frame_uniform]
-		var color := buffers.get_color_layer(0)
-		if unsmoothed:
-			_reconstruction_pass(buffers, frame_only, light[current], guide[current], color, groups)
-			return
-		var passes := [[light[current], _images[4], 1, 0], [_images[4], _images[5], 2, 0], [_images[5], _images[4], 4, 1]]
-		# Not yet trusted: the last smoothing pass is the guide pass, on the
-		# smoothed light.
-		if rr: passes.pop_back()
-		for step: Array in passes:
-			var filter_set: Array[RDUniform] = [_image(0, step[0]), _image(1, guide[current]), _image(2, step[1]), _image(3, color), _image(4, _images[6]), _image(5, _images[7])]
-			var push := PackedInt32Array([step[2], step[3], 0, 0]).to_byte_array()
-			var list := _rd.compute_list_begin()
-			_rd.compute_list_bind_compute_pipeline(list, _filter_pipeline)
-			_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_filter_shader, 0, frame_only), 0)
-			_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_filter_shader, 1, filter_set), 1)
-			_rd.compute_list_set_push_constant(list, push, push.size())
-			_rd.compute_list_dispatch(list, groups.x, groups.y, 1)
-			_rd.compute_list_end()
-		if rr: _reconstruction_pass(buffers, frame_only, _images[5], guide[current], color, groups)
-
-	## With DLSS Ray Reconstruction: one composing pass of the unsmoothed light
-	## (the same relighting as the last smoothing pass), writing the guides.
-	func _reconstruction_pass(buffers: RenderSceneBuffersRD, frame_only: Array[RDUniform], light: RID, guide: RID, color: RID, groups: Vector3i) -> void:
-		var depth := RDUniform.new()
-		depth.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-		depth.binding = 10
-		depth.add_id(_nearest)
-		depth.add_id(buffers.get_depth_layer(0))
-		var normal := RDUniform.new()
-		normal.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-		normal.binding = 11
-		normal.add_id(_nearest)
-		normal.add_id(buffers.get_texture("forward_clustered", "normal_roughness"))
-		var filter_set: Array[RDUniform] = [_image(0, light), _image(1, guide), _image(2, _images[4]), _image(3, color), _image(4, _images[6]), _image(5, _images[7]),
-			_image(6, _rr_images[0]), _image(7, _rr_images[1]), _image(8, _rr_images[2]), _image(9, _rr_images[3]), depth, normal]
-		var push := PackedInt32Array([4, 1, 0, 0]).to_byte_array()
-		var list := _rd.compute_list_begin()
-		_rd.compute_list_bind_compute_pipeline(list, _rr_pipeline)
-		_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_rr_shader, 0, frame_only), 0)
-		_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_rr_shader, 1, filter_set), 1)
-		_rd.compute_list_set_push_constant(list, push, push.size())
-		_rd.compute_list_dispatch(list, groups.x, groups.y, 1)
-		_rd.compute_list_end()
-
-	## The guide program and the four guides at `size` (made when first needed).
-	func _rr_ready(size: Vector2i) -> bool:
-		_rr_program()
-		if _rr_state < 0: return false
-		if size != _rr_size:
-			_free_rr_images()
-			for i in 4:
-				var format := RDTextureFormat.new()
-				format.width = size.x
-				format.height = size.y
-				format.format = RenderingDevice.DATA_FORMAT_R16_SFLOAT if i == 3 else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
-				format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
-				var image := _rd.texture_create(format, RDTextureView.new())
-				if not image.is_valid():
-					_free_rr_images()
-					return false
-				_rr_images.append(image)
-			_rr_size = size
-		return true
-
-	## The guide-writing composing program and its pipeline, made once (with
-	## the rest of the GPU side, so turning Ray Reconstruction on does not
-	## stall a battle while the driver compiles it).
-	func _rr_program() -> void:
-		if _rr_state != 0: return
-		_rr_state = -1
-		_rr_shader = _create(_programs().get("rr"), [RenderingDevice.SHADER_STAGE_COMPUTE], "Path trace reconstruction guides")
-		if _rr_shader.is_valid(): _rr_pipeline = _rd.compute_pipeline_create(_rr_shader)
-		if _rr_pipeline.is_valid(): _rr_state = 1
-		else:
-			_mutex.lock()
-			_rr_counts.guides_failed = true
-			_mutex.unlock()
-
-	func _free_rr_images() -> void:
-		for rid in _rr_images: if rid.is_valid(): _rd.free_rid(rid)
-		_rr_images.clear()
-		_rr_size = Vector2i.ZERO
-
-	static func _put4(data: PackedByteArray, at: int, v: Vector4) -> int:
-		data.encode_float(at, v.x)
-		data.encode_float(at + 4, v.y)
-		data.encode_float(at + 8, v.z)
-		data.encode_float(at + 12, v.w)
-		return at + 16
-
-	func _map_texture(texture: Texture2D, srgb := false) -> RID:
-		if texture != null:
-			var rid := RenderingServer.texture_get_rd_texture(texture.get_rid(), srgb)
-			if rid.is_valid(): return rid
-		return _map_fallback
-
-	static func _sampled(binding: int, texture: RID, sampler: RID) -> RDUniform:
-		var uniform := RDUniform.new()
-		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-		uniform.binding = binding
-		uniform.add_id(sampler)
-		uniform.add_id(texture)
-		return uniform
-
-	static func _storage(binding: int, buffer: RID) -> RDUniform:
-		var uniform := RDUniform.new()
-		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
-		uniform.binding = binding
-		uniform.add_id(buffer)
-		return uniform
-
-	static func _image(binding: int, texture: RID) -> RDUniform:
-		var uniform := RDUniform.new()
-		uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
-		uniform.binding = binding
-		uniform.add_id(texture)
-		return uniform
-
-	func _free_all() -> void:
-		if _rd == null: return
-		_clear_scene()
-		var owned: Array[RID] = [_tlas, _sbt, _expand_pipeline, _trace_pipeline, _filter_pipeline, _expand_shader, _trace_shader, _filter_shader,
-			_expand_batch_buffer, _source, _source_uv, _indices, _corner_uv, _corner_normals, _corners, _slot_buffer, _frame_buffer, _light_buffer, _albedo, _linear, _nearest, _map_sampler, _map_fallback]
-		owned.append_array(_images)
-		_free_rr_images()
-		owned.append_array([_rr_pipeline, _rr_shader])
-		for rid in owned:
-			if rid.is_valid(): _rd.free_rid(rid)
-		_images.clear()
-		_rr_shader = RID()
-		_rr_pipeline = RID()
-		_rr_state = 0
-		_rr_was = false
-		_rr_trusted_was = false
-		_tlas = RID()
-		_sbt = RID()
-		_tlas_capacity = 0
-		_normal_capacity = 0
-		_size = Vector2i.ZERO
-		for rid_name: StringName in [&"_expand_shader", &"_expand_pipeline", &"_trace_shader", &"_trace_pipeline", &"_filter_shader", &"_filter_pipeline",
-				&"_expand_batch_buffer", &"_source", &"_source_uv", &"_indices", &"_corners", &"_corner_uv", &"_corner_normals", &"_slot_buffer", &"_frame_buffer", &"_light_buffer",
-				&"_albedo", &"_linear", &"_nearest", &"_map_sampler", &"_map_fallback"]:
-			set(rid_name, RID())
-		_mutex.lock()
-		_ready_state = UNTRIED
-		_mutex.unlock()
