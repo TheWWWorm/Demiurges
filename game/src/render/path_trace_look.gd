@@ -30,7 +30,7 @@ const DEFINES := """
 #define EFFECT_FLOOR 0.2
 // No reflections but metal's own (metal_shine), which the surface's light holds.
 // The short history beside a spell leaves noise the usual strength kept.
-#define FILTER_STRENGTH 10.0
+#define FILTER_STRENGTH 20.0
 #define SPEC_BLUR_X 0
 #define SPEC_BLUR_Y 0
 """
