@@ -156,19 +156,19 @@ func _water() -> void:
 			var d := _base([modifier, "WTLK", "RIFT"], [{"card": "TIWR", "owner": 0}], "UWLS" if mastery else "NONE")
 			_cast(d, modifier, 2 if modifier in ["STAT", "SHSK"] else -1)
 			_cast(d, "WTLK", 2)
-			var before := Vector2i(int(d.creatures[2].power), int(d.creatures[2].toughness))
+			# Both games heal by the linked creature's base pair, whatever enchants it.
+			var row: Dictionary = profile.table("CombatCreatures").TIWR
 			d.rng_state = 212
 			var start := d.search_copy()
 			_cast(d, "RIFT", 2)
-			var want := 20 + (2 if profile.id == "el2" else before.y) + ((2 if profile.id == "el2" else before.x) if mastery else 0)
+			var want := 20 + int(row.Toughness) + (int(row.Power) if mastery else 0)
 			_model(d, start, [[3, 0, 0, 0]], "WTLK " + modifier + " mastery=" + str(mastery), [want, 20])
-	if profile.id == "el1":
-		var d := _base(["WTLK", "SHSK", "RIFT"], [{"card": "TIWR", "owner": 0}])
-		_cast(d, "WTLK", 2)
-		_cast(d, "SHSK", 2)
-		var start := d.search_copy()
-		_cast(d, "RIFT", 2)
-		_model(d, start, [[3, 0, 0, 0]], "WTLK deferred EL1 reversed registration", [26, 20])
+	var d := _base(["WTLK", "SHSK", "RIFT"], [{"card": "TIWR", "owner": 0}])
+	_cast(d, "WTLK", 2)
+	_cast(d, "SHSK", 2)
+	var start := d.search_copy()
+	_cast(d, "RIFT", 2)
+	_model(d, start, [[3, 0, 0, 0]], "WTLK reversed registration", [20 + int(profile.table("CombatCreatures").TIWR.Toughness), 20])
 
 func _eternal() -> void:
 	for route: String in ["RIFT", "UNSM", "PRFY", "ETTD"]:

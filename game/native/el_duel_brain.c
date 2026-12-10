@@ -2124,7 +2124,6 @@ static int kind_of_code(const Search *x, int code) {
 static void left_play(State *s, int index, int how) {
 	const Search *x = (const Search *)s->rules;
 	Unit *dead = &s->u[index];
-	int power_before = dead->power, health_before = dead->toughness;
 	int owner = dead->home ? dead->home - 1 : dead->owner, kind = dead->kind, returned = 0;
 	uint32_t affected = 0;
 	s->leave_depth++;
@@ -2163,16 +2162,14 @@ static void left_play(State *s, int index, int how) {
 			if (e.comes_back == 1 || (e.comes_back == 2 && how != 2)) take_back(s, e.caster, kind_of_code(x, e.code));
 			if (e.kind == EN_LOCK && dead->pale && dead->base_power > 0) hurt_hero(s, owner, dead->base_power, -1);
 			if (e.kind == EN_WATER && how == 0) {
-				int health = s->second ? dead->base_toughness : health_before;
-				int power = s->second ? dead->base_power : power_before;
+				int health = dead->base_toughness;
+				int power = dead->base_power;
 				s->health[e.caster] += imax(0, health) + (spec_roll(s, e.caster, SPEC_UWLS, 1) ? imax(0, power) : 0);
 				int place = -1;
 				for (int j = s->known[owner] - 1; j >= 0 && place < 0; j--) if (s->graves[owner][j] == kind) place = j;
 				if (!returned && place >= 0 && kind > 0 && army_size(s, e.caster) < ARMY && s->n < MAX_UNITS) {
 					returned = 1;
-					if (s->second) unbury(s, owner, place);
-					else if (s->grave[owner] > s->known[owner]) s->grave[owner]--;
-					else unbury(s, owner, 0);
+					unbury(s, owner, place);
 					summon(x, s, e.caster, &x->pool[kind - 1]);
 				}
 			}
@@ -2820,12 +2817,9 @@ static void unwear(State *s, int r) {
 		kill_unit(s, e.unit);
 		return;
 	case EN_QUICK:
-		/* A quick fix undone destroys what it raised, past regenerating and
-		 * past the plane. The second game's kills it outright, so even an
-		 * unaffected creature dies; the first game's is damage, which one
-		 * ignores (#330). */
-		if (s->second) kill_unit(s, e.unit);
-		else destroy_unit(s, e.unit, 1);
+		/* A quick fix undone kills what it raised outright, past regenerating
+		 * and past the plane, so even an unaffected creature dies (#330). */
+		kill_unit(s, e.unit);
 		return;
 	default:
 		break;
@@ -3260,14 +3254,14 @@ static void resolve(State *s, const int8_t *target) {
 			blocked = 1;
 			if (a->flags & (F_DEAD | F_REGENERATED | F_GONE)) break;
 			/* A beholder's mastery: its gaze destroys what it fights before a
-			 * blow is struck. (Nothing in the second game's reaches a
-			 * creature nothing may affect.) */
-			if (a->mastery == SPEC_GBHD && !(s->second && (b->flags & F_NO_AFFECT)) && spec_roll(s, a->owner, SPEC_GBHD, 1)) {
+			 * blow is struck. (It does not reach a creature nothing may
+			 * affect.) */
+			if (a->mastery == SPEC_GBHD && !(b->flags & F_NO_AFFECT) && spec_roll(s, a->owner, SPEC_GBHD, 1)) {
 				destroy_unit(s, j, 0);
 				gazed++;
 				continue;
 			}
-			if (b->mastery == SPEC_GBHD && !(s->second && (a->flags & F_NO_AFFECT)) && spec_roll(s, b->owner, SPEC_GBHD, 1)) {
+			if (b->mastery == SPEC_GBHD && !(a->flags & F_NO_AFFECT) && spec_roll(s, b->owner, SPEC_GBHD, 1)) {
 				destroy_unit(s, i, 0);
 				remaining = 0;
 				break;
@@ -3586,7 +3580,6 @@ static void develop(const Search *x, State *s, int side) {
 /* The turn passes: wounds heal, the side that attacked loses its summoning
  * sickness, the other side rises, gains its channels, refills its ether, draws
  * and plays its cards. */
-static void settle_illusions(State *s);
 
 /* The ether disturbance at a hero's `k`-th turn from now. The engine is told
  * the next ones; past those it follows the rule from the turns it is told
@@ -3693,7 +3686,6 @@ static void end_callbacks(const Search *x, State *s) {
 static void end_turn(const Search *x, State *s) {
 	int next = 1 - s->attacker;
 	s->ranks = 0;
-	settle_illusions(s);
 	/* A hand of more than five loses cards as the turn ends, from the far
 	 * end of the row: the cards it held to begin with in their order, then
 	 * the ones drawn since, the earliest first. */
@@ -3772,12 +3764,11 @@ static void end_turn(const Search *x, State *s) {
 		}
 	}
 	/* A hopper lying under three cards or more climbs back out of the grave
-	 * of the hero whose turn ends, the oldest first. The first game takes the
-	 * card out even when a full army leaves it nowhere to go. */
+	 * of the hero whose turn ends, the oldest first; a full army waits. */
 	for (int i = 0, a = s->attacker; i < s->known[a]; ) {
 		int kind = s->graves[a][i], army = 0;
 		for (int j = 0; j < s->n; j++) army += s->u[j].owner == a && !(s->u[j].flags & F_DEAD);
-		if (s->second && army >= ARMY) break;
+		if (army >= ARMY) break;
 		if (kind <= 0 || !x->pool[kind - 1].rises || s->known[a] - 1 - i < 3) {
 			i++;
 			continue;
@@ -4463,16 +4454,6 @@ static void spell_damage(State *s, int who, int amount) {
 	}
 }
 
-/* The first game's wall of illusion that took on less health than it has
- * wounds dies only once a spell has been cast or the fight is over. */
-static void settle_illusions(State *s) {
-	if (s->second) return;
-	for (int i = 0; i < s->n; i++) {
-		Unit *u = &s->u[i];
-		if (u->ability == AB_ILLUSION && u->spent && !(u->flags & (F_DEAD | F_GONE)) && u->damage >= u->toughness) perish_unit(s, i);
-	}
-}
-
 /* Harm that reaches a creature in the Colourless Plane, where nothing
  * dissipates: it regenerates or dies. */
 static void plane_damage(State *s, int who, int amount) {
@@ -5116,7 +5097,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 			Unit *u = &s->u[i];
 			if (u->owner == side || (u->flags & (F_DEAD | F_GONE | F_RESTING))) continue;
 			if ((c->amount & 1) ? (u->flags & F_WALL) != 0 : (u->flags & F_RESTLESS) != 0) continue;
-			if (s->second && (u->flags & (F_NO_AFFECT | F_PLANE))) continue;
+			if (u->flags & (F_NO_AFFECT | F_PLANE)) continue;
 			u->flags |= F_RESTING;
 			if (c->amount & 2) u->flags &= ~(uint32_t)F_ATTACKING;
 		}
@@ -5125,7 +5106,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		EACH_UNIT(s, i, s->n) {
 			Unit *u = &s->u[i];
 			if (u->owner != side || (u->flags & (F_DEAD | F_GONE)) || !(u->flags & F_RESTING)) continue;
-			if ((u->flags & F_ATTACKING) || u->blocks >= 0 || (s->second && (u->flags & (F_NO_AFFECT | F_PLANE)))) continue;
+			if ((u->flags & F_ATTACKING) || u->blocks >= 0 || (u->flags & (F_NO_AFFECT | F_PLANE))) continue;
 			u->flags &= ~(uint32_t)F_RESTING;
 		}
 		break;
@@ -5604,9 +5585,8 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		wears(t, &was, 1, 0);
 		note_ench(s, target, &was, side, EN_CONTROL, c->code, c->fixed ? -1 - c->printed : c->printed, 0, c->comes_back, 0);
 		change_sides(x, s, target, side);
-		/* The second game's creatures that need no rest act at once, and
-		 * go home as ready. */
-		if (s->second && t->kind > 0 && !(x->pool[t->kind - 1].flags & F_SICK)) {
+		/* Creatures that need no rest act at once, and go home as ready. */
+		if (t->kind > 0 && !(x->pool[t->kind - 1].flags & F_SICK)) {
 			t->fate |= FATE_READY;
 			t->flags &= ~(uint32_t)F_SICK;
 		} else t->flags |= F_SICK;
@@ -5747,7 +5727,6 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 				drop_charm(x, s, owner, HE_OST1 + j, 1);
 			}
 	banners(s);
-	settle_illusions(s);
 	if (slot < ART_BASE) {
 		/* A card cast out of the hand: the velos' and the halos' masteries
 		 * bring a second creature of the card, and the elixir's a card. */
@@ -5993,7 +5972,7 @@ static int ability_fits(const State *s, int i, int target, int extra, int *price
 		break;
 	case AB_TAP_RACE:
 		if (!t || t->owner == side) return 0;
-		if (s->second && !reached) return 0;
+		if (!reached) return 0;
 		*price = 0;
 		for (int k = 0; k < s->n; k++) {
 			const Unit *w = &s->u[k];
@@ -6032,8 +6011,8 @@ static int ability_fits(const State *s, int i, int target, int extra, int *price
 		if (!hero || extra < 0 || extra >= s->known[-target - 1]) return 0;
 		int kind = s->graves[-target - 1][extra];
 		if (kind <= 0 || x->pool[kind - 1].cost < 0 || x->pool[kind - 1].printed > u->ability_amount) return 0;
-		/* The second game refuses when there is no room for what it raises. */
-		if (s->second && army_size(s, side) >= ARMY) return 0;
+		/* Refused when there is no room for what it raises. */
+		if (army_size(s, side) >= ARMY) return 0;
 		break;
 	}
 	case AB_POWER_X:
@@ -6202,7 +6181,7 @@ static int use_ability(State *s, int i, int target, int extra) {
 		int bats = count_race(s, side, amount), before = s->health[1 - side];
 		hurt_hero(s, 1 - side, bats, -1);
 		int dealt = before - s->health[1 - side];
-		if (dealt > 0) s->health[side] += s->second ? imin(dealt, before) : bats;
+		if (dealt > 0) s->health[side] += imin(dealt, before);
 		break;
 	}
 	case AB_RALLY:
@@ -6311,8 +6290,8 @@ static int use_ability(State *s, int i, int target, int extra) {
 		if (u->passing < 100) u->passing++;
 		u->passing_health = (int16_t)(u->passing_health + health);
 		personal_temporary(s, i, 0, health, 0);
-		/* The second game lets it die of that at once. */
-		if (s->second && u->damage >= u->toughness) perish_unit(s, i);
+		/* It dies of that at once. */
+		if (u->damage >= u->toughness) perish_unit(s, i);
 		break;
 	}
 	case AB_SPIRIT_FLIGHT:

@@ -4,13 +4,10 @@ extends SceneTree
 ##
 ## - In both games the raised mechozaurus keeps its printed power and
 ##   toughness (an ordinary creature loses a point of each).
-## - First game: a disenchanting strike or a mass dispel (Greater Disenchant,
-##   Cleansing) takes the quick fix off, and the mechozaurus lives on, as the
-##   destruction that follows is damage, which it ignores.
-## - Second game (update 1.03): taking the quick fix off kills what it raised
-##   outright, so the mechozaurus dies, by a disenchanting strike as by a mass
-##   dispel. The first game on the second game's card balance plays it the
-##   second game's way; puzzles keep the first game's rules.
+## - Both games (the second game's update 1.03 rule, which the first now
+##   follows too): taking the quick fix off kills what it raised outright, so
+##   the mechozaurus dies, by a disenchanting strike as by a mass dispel. (The
+##   original first game's destruction was damage, which it ignored.)
 ##
 ##   godot --headless --path game --script ../tools/issues_330_check.gd
 ##
@@ -130,13 +127,9 @@ func _stats(profile: ELProfile, label: String) -> void:
 				("%d/%d" % [duel.creatures[id].power, duel.creatures[id].toughness]) if id >= 0 else "nothing", int(printed.Power), int(printed.Toughness)])
 
 ## What became of the raised mechozaurus once its quick fix came off.
-func _fate(duel: ELDuel, id: int, label: String, how: String, second: bool) -> void:
-	if second:
-		check(not duel.creatures.has(id) and duel.heroes[0].grave.has(MECHO) and not duel.heroes[0].hand.has("QKFX"),
-			"%s: %s kills the raised mechozaurus (grave %s, hand %s)" % [label, how, str(duel.heroes[0].grave), str(duel.heroes[0].hand)])
-	else:
-		check(duel.creatures.has(id) and not duel.creatures[id].enchantments.any(_with_fix) and not duel.heroes[0].grave.has(MECHO),
-			"%s: %s takes the quick fix off and the mechozaurus lives (grave %s)" % [label, how, str(duel.heroes[0].grave)])
+func _fate(duel: ELDuel, id: int, label: String, how: String, _second: bool) -> void:
+	check(not duel.creatures.has(id) and duel.heroes[0].grave.has(MECHO) and not duel.heroes[0].hand.has("QKFX"),
+		"%s: %s kills the raised mechozaurus (grave %s, hand %s)" % [label, how, str(duel.heroes[0].grave), str(duel.heroes[0].hand)])
 
 func _strike(profile: ELProfile, label: String, second: bool) -> void:
 	var duel := _duel(profile)

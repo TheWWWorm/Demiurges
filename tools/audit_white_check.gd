@@ -211,7 +211,7 @@ func _cutter_return(p: ELProfile) -> void:
 		var enchantment: int = d.creatures[2].enchantments[0].id
 		d.attacker = 1
 		if not _check(d.cast(0, 2, enchantment), p.id + " return " + code, d.error): continue
-		var haste := p.id == "el2" and code == "HOPR"
+		var haste := code == "HOPR"
 		_check(d.creatures[2].sick == not haste and d.toggle_attack(2) == haste, p.id + " correct return sickness " + code, d.error)
 
 func _cruel(p: ELProfile) -> void:

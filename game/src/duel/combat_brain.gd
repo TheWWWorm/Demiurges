@@ -1976,8 +1976,8 @@ static func _card(ctx: ELCombatSearch.Context, s: ELDuel, card: String, ruled: D
 			tail[2] = 0
 			tail[9] = int(tail[9]) | 1
 		# Bit 0: walls are spared rather than the restless; bit 1: the
-		# second game's glade also calls back a creature sent to attack.
-		"rest_enemies": tail[2] = (1 if rule.get("scope", "") == "not_walls" else 0) | (2 if s.second_battle() and card == "GLDT" else 0)
+		# glade also calls back a creature sent to attack.
+		"rest_enemies": tail[2] = (1 if rule.get("scope", "") == "not_walls" else 0) | (2 if card == "GLDT" else 0)
 		# Only cards that are no creatures go, unless the card takes any.
 		"random_discard": tail[1] = int(SCOPES.all) if rule.get("any", false) else 0
 	if effect == EFFECTS.enchant:

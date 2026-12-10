@@ -994,14 +994,9 @@ func _settle_control(id: int) -> void:
 	var c: Dictionary = creatures[id]
 	var side := control_side(id)
 	if side != int(c.owner) and army(side).size() < 10:
-		var card := ""
-		for e: Dictionary in c.enchantments:
-			if e.card in ELCatalog.CONTROL: card = e.card
 		_move_army(c, side)
-		if side == origin(id):
-			c.sick = not (second_battle() and has_flag(id, "NSS"))
-		else:
-			c.sick = not (second_rules(card) and has_flag(id, "NSS"))
+		# A creature that needs no rest acts at once on either side.
+		c.sick = not has_flag(id, "NSS")
 		_unassign(id)
 		_refresh_armies()
 	if int(c.owner) == origin(id) and not c.enchantments.any(func(e: Dictionary) -> bool: return e.card in ELCatalog.CONTROL):
@@ -1514,10 +1509,10 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			var hurt := int(profile.table("CombatCreatures")[repaired].Power) if second_rules(card) else 1
 			if hurt > 0: _damage(1 - side, hurt)
 		"rally_all":
-			# Untap every own resting creature that is not in combat; sickness stays. The second game passes
-			# over unaffected creatures and those in the Colourless Plane.
+			# Untap every own resting creature that is not in combat; sickness stays. Unaffected creatures
+			# and those in the Colourless Plane are passed over.
 			for c: Dictionary in army(side):
-				if c.resting and not attacks.has(c.id) and not blocks.has(c.id) and not (second_battle() and (has_flag(c.id, "NoAffect") or in_plane(int(c.id)))): c.resting = false
+				if c.resting and not attacks.has(c.id) and not blocks.has(c.id) and not (has_flag(c.id, "NoAffect") or in_plane(int(c.id))): c.resting = false
 		"discard_all":
 			var hits := 0
 			while not heroes[target].hand.is_empty():
@@ -1541,7 +1536,7 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			var before := int(heroes[1 - side].health)
 			var dealt := _damage(1 - side, extra_ether)
 			if dealt > 0:
-				var gained := mini(dealt if second_rules(card) else extra_ether, before)
+				var gained := mini(dealt, before)
 				heroes[side].health += gained
 				_emit({"kind": "heal", "target": side, "amount": gained})
 		"devour":
@@ -1647,14 +1642,13 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			for c: Dictionary in army(1 - side):
 				# Ice storm taps every non-Wall, restless or not.
 				var exempt: bool = race(c.id) == "Wall" if rule.get("scope") == "not_walls" else has_flag(c.id, "Restless")
-				# The second game also spares unaffected creatures and those in the Colourless Plane (Glade and
-				# Ice Storm alike: a pale creature that has not manifested stays ready, issue #281).
-				if second_battle() and (has_flag(c.id, "NoAffect") or in_plane(int(c.id))): exempt = true
+				# Unaffected creatures and those in the Colourless Plane are spared (Glade and Ice Storm alike:
+				# a pale creature that has not manifested stays ready, issue #281).
+				if has_flag(c.id, "NoAffect") or in_plane(int(c.id)): exempt = true
 				if not c.resting and not exempt:
 					c.resting = true
-					# Glade withdraws a declared attacker in the second game; Ice Storm and the first game leave it
-					# striking.
-					if second_rules(card) and card == "GLDT": attacks.erase(c.id)
+					# Glade withdraws a declared attacker; Ice Storm leaves it striking.
+					if card == "GLDT": attacks.erase(c.id)
 					_emit({"kind": "rest", "target": c.id})
 		"hunger":
 			if creatures.has(target) and creatures[target].power > 0:
@@ -1911,7 +1905,7 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			# side is not struck again: the victims are fixed before any dies.
 			var starved: Array = army(0) + army(1)
 			for victim_side in 2:
-				for c: Dictionary in (army(victim_side) if not second_rules(card) else starved.filter(func(x: Dictionary) -> bool: return int(x.owner) == victim_side)):
+				for c: Dictionary in starved.filter(func(x: Dictionary) -> bool: return int(x.owner) == victim_side):
 					if creatures.has(c.id) and c.power > 0:
 						# EL1 RavagingHunger@ and EL2@
 						# register a Target cue before each eligible figure's
@@ -1964,7 +1958,6 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 			_trigger_damage("TRLB", side, 2 if second_rules("TRLB") else 3)
 			_hero_damage_kind = 0
 		if profile.table("CombatSpells")[card].get("Class") == "Sorcery" and not traps.is_empty(): _spell_traps(side, card, extra_ether, traps, paid)
-	_settle_illusion_health()
 	_discard_cause = previous_cause
 	if not specs and not post_specs: return
 	# Velos and halo specialisations summon a second creature; elixir draws a card.
@@ -2651,9 +2644,8 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 			next_enchantment += 1
 			_refresh_stats(c)
 			_emit({"kind": "ability", "source": id, "side": side, "ability": ability, "target": id, "grave": heroes[side].grave.size()})
-			# First-game Shadows of the dead can leave a wall at lethal health
-			# until a spell resolves or combat ends. A later buff can save it.
-			if second_rules(String(c.card)) and c.damage >= c.toughness: _kill(id)
+			# A wall left at lethal health by Shadows of the dead dies at once.
+			if c.damage >= c.toughness: _kill(id)
 		"awaken", "unparalyze":
 			var price := int(definition.cost)
 			if available_mana(side) < price: return _fail("Awakening costs %d ether and %d health." % [price, price])
@@ -2738,9 +2730,8 @@ func _first_creature_target_error(id: int, definition: Dictionary, target: int) 
 			if not creatures.has(target) or int(creatures[target].power) < 4: return "Select a creature with power 4 or more."
 		"tap_race":
 			if not creatures.has(target) or creatures[target].owner == side: return "Select an enemy creature."
-			if second_battle():
-				if in_plane(target): return "This creature is in the Colourless Plane."
-				if not targetable(target): return "This creature is protected by a magic screen."
+			if in_plane(target): return "This creature is in the Colourless Plane."
+			if not targetable(target): return "This creature is protected by a magic screen."
 	return ""
 
 func _tap_race_price(side: int, target: int) -> int:
@@ -2780,8 +2771,8 @@ func _first_ability(id: int, definition: Dictionary, target: int, grave_index: i
 			if definition.key == "dispel": price = enchantment_price(chosen)
 		"necromancy":
 			if not grave_ability_targets(id, definition.key, target).has(grave_index): return _fail("Choose a cheap enough creature in a graveyard.")
-			# The second game refuses when the necromancer's army is already full.
-			if second_battle() and army(side).size() >= 10: return _fail("A hero can control at most ten creatures.")
+			# Refused when the necromancer's army is already full.
+			if army(side).size() >= 10: return _fail("A hero can control at most ten creatures.")
 		"siphon":
 			if second_battle() and int(heroes[1 - side].mana) <= 0: return _fail("The opponent has no ether to draw.")
 		"tap_race":
@@ -2804,11 +2795,9 @@ func _first_ability(id: int, definition: Dictionary, target: int, grave_index: i
 		"slay", "gaze", "hunt": _destroy(target)
 		"wall_break": _destroy(target, true)
 		"necromancy":
-			# The card leaves the graveyard even when a full army leaves it nowhere to go.
 			var raised: String = heroes[target].grave[grave_index]
 			heroes[target].grave.remove_at(grave_index)
-			if army(side).size() < 10: _revive(side, raised)
-			else: _emit({"kind": "grave_removed", "side": target, "card": raised})
+			_revive(side, raised)
 		"tap_race":
 			var kind := race(target)
 			for enemy: Dictionary in army(1 - side):
@@ -2838,7 +2827,7 @@ func _first_ability(id: int, definition: Dictionary, target: int, grave_index: i
 			var dealt := _damage(1 - side, bats)
 			# Both originals start DrainLife only when the damage lands.
 			if dealt > 0: _emit({"kind": "bat_drain_cue", "source": id, "side": side})
-			var gained := mini(dealt, before) if second_rules(String(creatures[id].card) if creatures.has(id) else "") else (bats if dealt > 0 else 0)
+			var gained := mini(dealt, before)
 			if gained > 0:
 				heroes[side].health += gained
 				_emit({"kind": "heal", "target": side, "amount": gained, "source": id})
@@ -3106,14 +3095,6 @@ func _settle_lifecycle_health() -> void:
 	for c: Dictionary in army(0) + army(1):
 		if creatures.has(c.id) and c.damage >= c.toughness: _lethal(c.id)
 
-## First-game Wall of Illusion delays its ability's lethal health change.
-## Attack declarations and other creature abilities do not settle that change.
-func _settle_illusion_health() -> void:
-	if second_battle(): return
-	for c: Dictionary in creatures.values():
-		if creatures.has(c.id) and c.card == "WLIL" and c.get("ability_used", {}).get("illusion", false) and c.damage >= c.toughness:
-			_lethal(c.id)
-
 func creature_stats(c: Dictionary, additional_gas := 0) -> Vector2i:
 	var base: Dictionary = profile.table("CombatCreatures")[c.card]
 	# Spell-jammers created by traps carry their own base X/X.
@@ -3295,13 +3276,10 @@ func _remove_enchantment(target: int, enchantment_id: int) -> void:
 			if profile.id in ["el1", "el2"]: _emit({"kind": "alpha_strike_death", "target": target})
 			_kill(target)
 		elif target >= 2 and e.card == "QKFX":
-			# Since update 1.03 the second game's quick fix kills what it raised outright, so an
-			# unaffected creature (the mechozauruses) dies too; the first game's destruction is
-			# damage, which an unaffected creature ignores (#330).
-			if second_rules("QKFX"):
-				_kill(target)
-				return
-			_destroy(target, true)
+			# Quick fix kills what it raised outright, so an unaffected creature (the mechozauruses)
+			# dies too (#330).
+			_kill(target)
+			return
 		elif _removal_batch == 0:
 			if target >= 2 and victim.damage >= victim.toughness: _lethal(target)
 			elif target < 2: _settle_lifecycle_health()
@@ -3339,7 +3317,6 @@ func _end_phase_now() -> bool:
 func _finish_defence() -> void:
 	_resolve_attacks()
 	_discard_cause = -1
-	_settle_illusion_health()
 	_drain_scripts()
 	if phase == Phase.FINISHED: return
 	turn_cleanup.emit()
@@ -3999,13 +3976,12 @@ func _return_buried_creatures(side: int) -> void:
 	var first := not second_battle()
 	var rising: Array = ELCatalog.FIRST_RISING if first else ELCatalog.FIRST_RISING.filter(func(card: String) -> bool: return card in ELCatalog.RISING or ELCatalog.shared(profile, card))
 	var index := 0
-	while index < grave.size() and (first or army(side).size() < 10):
+	# A full army waits: the card stays in the graveyard.
+	while index < grave.size() and army(side).size() < 10:
 		if grave[index] in rising and grave.size() - index - 1 >= 3:
 			var card: String = grave[index]
 			grave.remove_at(index)
-			# The first game removes the card even when a full army leaves it nowhere to go.
-			if army(side).size() < 10: _summon(side, card)
-			else: _emit({"kind": "grave_removed", "side": side, "card": card})
+			_summon(side, card)
 			# Original processing restarts at the oldest entry after each return.
 			index = 0
 		else: index += 1
@@ -4053,12 +4029,12 @@ func _resolve_attacks() -> void:
 				if not creatures.has(id) or attack.regenerated: break
 				if not creatures.has(blocker): continue
 				# Evil eye mastery: a beholder destroys its combat opponent before damage.
-				if race(id) == "Beholder" and not (second_battle() and has_flag(blocker, "NoAffect")) and ELSpecs.roll(self, int(attack.owner), "GBHD") > 0:
+				if race(id) == "Beholder" and not has_flag(blocker, "NoAffect") and ELSpecs.roll(self, int(attack.owner), "GBHD") > 0:
 					_combat_effect("GBHD", id, blocker)
 					_destroy(blocker)
 					gazed += 1
 					continue
-				if race(blocker) == "Beholder" and not (second_battle() and has_flag(id, "NoAffect")) and ELSpecs.roll(self, int(creatures[blocker].owner), "GBHD") > 0:
+				if race(blocker) == "Beholder" and not has_flag(id, "NoAffect") and ELSpecs.roll(self, int(creatures[blocker].owner), "GBHD") > 0:
 					_combat_effect("GBHD", blocker, id)
 					_destroy(id)
 					remaining = 0
@@ -4520,7 +4496,7 @@ func _kill(id: int) -> void:
 ## Each registered effect gets its own leave callback. Keeping these in one
 ## creation-ordered sequence matters when a discard reacts to a prior draw,
 ## or a resurrection makes a creature available to a later callback.
-func _death_listener(dead: Dictionary, entry: Dictionary, linked_stats: Vector2i, returned: Dictionary) -> void:
+func _death_listener(dead: Dictionary, entry: Dictionary, returned: Dictionary) -> void:
 	if entry.get("creature", false):
 		if int(entry.target) != int(dead.id): return
 		if second_rules(dead.card) and dead.card == "BATT":
@@ -4546,13 +4522,9 @@ func _death_listener(dead: Dictionary, entry: Dictionary, linked_stats: Vector2i
 		"WTLK":
 			if int(entry.target) != int(dead.id) and int(e.get("link", -1)) != int(dead.id): return
 			var caster := int(e.owner)
-			# EL1 retains the visible pre-death pair: its original listener-
-			# order-dependent healing conflicts with the described rule.
-			# EL2 explicitly heals from the base pair, including mastery power.
-			var stats := linked_stats
-			if second_rules("WTLK"):
-				var row: Dictionary = profile.table("CombatCreatures")[dead.card]
-				stats = Vector2i(int(dead.get("base", [row.Power, row.Toughness])[0]), int(dead.get("base", [row.Power, row.Toughness])[1]))
+			# Heals from the creature's base pair, including mastery power.
+			var row: Dictionary = profile.table("CombatCreatures")[dead.card]
+			var stats := Vector2i(int(dead.get("base", [row.Power, row.Toughness])[0]), int(dead.get("base", [row.Power, row.Toughness])[1]))
 			var gain := stats.y + (maxi(0, stats.x) if ELSpecs.roll(self, caster, "UWLS") > 0 else 0)
 			heroes[caster].health += gain
 			_emit({"kind": "heal", "target": caster, "amount": gain, "card": "WTLK"})
@@ -4561,7 +4533,7 @@ func _death_listener(dead: Dictionary, entry: Dictionary, linked_stats: Vector2i
 			var index: int = heroes[owner].grave.rfind(dead.card)
 			if not returned.done and index >= 0 and army(caster).size() < 10:
 				returned.done = true
-				heroes[owner].grave.remove_at(index if second_rules("WTLK") else 0)
+				heroes[owner].grave.remove_at(index)
 				_revive(caster, dead.card, int(dead.id))
 
 func _mother_frenzy(dead: Dictionary) -> void:
@@ -4591,7 +4563,6 @@ func _remove_creature(id: int, kind: String) -> void:
 	if not creatures.has(id): return
 	var dead: Dictionary = creatures[id]
 	var banner_before := _war_banner_bonuses()
-	var linked_stats := Vector2i(int(dead.power), int(dead.toughness))
 	var true_owner := origin(id)
 	var returned := {"done": false}
 	_leave_depth += 1
@@ -4622,7 +4593,7 @@ func _remove_creature(id: int, kind: String) -> void:
 		if entry.get("creature", false):
 			if int(entry.target) == id:
 				_leave_aura(dead)
-				if kind == "death": _death_listener(dead, entry, linked_stats, returned)
+				if kind == "death": _death_listener(dead, entry, returned)
 			continue
 		var e: Dictionary = entry.effect
 		var holder := int(entry.target)
@@ -4635,9 +4606,9 @@ func _remove_creature(id: int, kind: String) -> void:
 			worn.erase(e)
 			_refresh_stats(dead)
 			_leave_enchantment(dead, e, kind)
-			if kind == "death" and e.card == "WTLK": _death_listener(dead, entry, linked_stats, returned)
+			if kind == "death" and e.card == "WTLK": _death_listener(dead, entry, returned)
 		elif kind == "death" and entity(holder).get("enchantments", []).has(e) and _enchantment_active(holder, e.card):
-			_death_listener(dead, entry, linked_stats, returned)
+			_death_listener(dead, entry, returned)
 	# The final wave follows every leave callback and also happens on unsummon.
 	if dead.card == "WKHR":
 		for other: Dictionary in army(0) + army(1):

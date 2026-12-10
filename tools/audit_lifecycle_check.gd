@@ -112,17 +112,17 @@ func water_link(p: ELProfile) -> void:
 			var d := board(p, [modifier, "WTLK", "RIFT"], [{"card": "TIWR", "owner": 0}], "UWLS" if mastery else "NONE")
 			cast(d, modifier, 2 if modifier in ["STAT", "SHSK"] else -1)
 			cast(d, "WTLK", 2)
-			var before := Vector2i(int(d.creatures[2].power), int(d.creatures[2].toughness))
+			# Both games heal by the linked creature's base pair, whatever enchants it.
+			var row: Dictionary = p.table("CombatCreatures").TIWR
 			d.rng_state = 212
 			cast(d, "RIFT", 2)
-			var want := 20 + (2 if p.id == "el2" else before.y) + ((2 if p.id == "el2" else before.x) if mastery else 0)
+			var want := 20 + int(row.Toughness) + (int(row.Power) if mastery else 0)
 			check(d.heroes[0].health == want, p.id + " WTLK " + modifier + " mastery=" + str(mastery))
-	if p.id == "el1":
-		var d := board(p, ["WTLK", "SHSK", "RIFT"], [{"card": "TIWR", "owner": 0}])
-		cast(d, "WTLK", 2)
-		cast(d, "SHSK", 2)
-		cast(d, "RIFT", 2)
-		check(d.heroes[0].health == 26, "EL1 deferred WTLK is independent of modifier cast order")
+	var d := board(p, ["WTLK", "SHSK", "RIFT"], [{"card": "TIWR", "owner": 0}])
+	cast(d, "WTLK", 2)
+	cast(d, "SHSK", 2)
+	cast(d, "RIFT", 2)
+	check(d.heroes[0].health == 20 + int(p.table("CombatCreatures").TIWR.Toughness), p.id + " WTLK is independent of modifier cast order")
 
 func eternal(p: ELProfile) -> void:
 	for route: String in ["RIFT", "UNSM", "PRFY", "ETTD"]:

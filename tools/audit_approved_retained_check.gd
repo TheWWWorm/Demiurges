@@ -106,7 +106,8 @@ func _paid_enfeeblement_wake() -> void:
 	_expect(d.toggle_attack(2), "Enfeeblement attacker setup")
 	_cast(d, "ENFL", 2)
 	var start := d.search_copy()
-	_expect(not d.toggle_attack(2) and d.creatures[2].resting and d.attacks.has(2), "Enfeeblement denies free recall and wake")
+	# Enfeeblement withdraws the declared attacker, and a rested creature cannot be sent again.
+	_expect(d.creatures[2].resting and not d.attacks.has(2) and not d.toggle_attack(2), "Enfeeblement withdraws the attacker and denies a free wake")
 	_expect(not _native_moves(start, 0, true).has([1, 0, 0, 0]), "native move list omits Enfeeblement free recall")
 	var rejected := ELCombatBrain.fight(_context(0), start, 4, [[1, 0, 0, 0]])
 	_expect(not rejected.is_empty(), "native Enfeeblement rejection result exists")
@@ -118,9 +119,9 @@ func _paid_enfeeblement_wake() -> void:
 		records.append({"edition": profile.id, "case": "approved ENFL free recall rejection", "played": rejected.played, "expected_played": 0, "limit": rejected.limit, "differences": differences})
 	var mana := int(d.heroes[0].mana)
 	_expect(d.use_ability(2, "wake") and d.heroes[0].mana == mana - 3 and not d.creatures[2].resting, "Enfeeblement wake costs three ether")
-	_expect(d.toggle_attack(2) and d.end_phase(), "paid wake allows ordinary recall and no attack")
-	_expect(d.attacker == 1 and d.heroes[1].health == 20, "paid recall prevents combat")
-	_model(d, start, [[4, 0, 0, 0], [1, 0, 0, 0], [0, 0, 0, 0]], "approved ENFL paid wake then recall")
+	_expect(not d.attacks.has(2) and d.end_phase(), "the woken creature stays out of the attack")
+	_expect(d.attacker == 1 and d.heroes[1].health == 20, "the withdrawn attacker does not fight")
+	_model(d, start, [[4, 0, 0, 0], [0, 0, 0, 0]], "approved ENFL paid wake of a withdrawn attacker")
 
 func _plane_guard_wave() -> void:
 	for plane: bool in [false, true]:

@@ -210,7 +210,8 @@ func _ability_routes() -> void:
 		tap.creatures[6].resting = true
 		var line := ELCombatSearch.Line.new()
 		ELCombatSearch._ability_moves(ctx, line, tap, 0, 2, ELCatalog.first_ability(profile, "MTPT"))
-		var target := 6 if edition == "el2" else 5
+		# The screened blocker cannot be the named target in either game.
+		var target := 6
 		check(line.children.size() == 1 and line.children[0].command.target == target
 			and ELCombatSearch.apply(tap, line.children[0].command) and tap.creatures[5].resting and tap.heroes[0].mana == 0,
 			"ability routes: %s uses one legal representative for the race and pays only for the ready blocker" % edition)
