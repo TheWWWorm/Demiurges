@@ -1,0 +1,1197 @@
+extends CompositorEffect
+## The render-thread half of the path tracer: owns every GPU resource and runs
+## the passes (skin, expand, BLAS/TLAS, trace, a-trous filter, composite) at
+## EFFECT_CALLBACK_TYPE_POST_OPAQUE on the camera whose Compositor holds it.
+##
+## Nothing here knows a game. Make one with a setup, put it in a camera's
+## compositor, and each frame submit() the changes (ops), the moving objects
+## and the frame's values. Submitted containers must not be changed afterwards.
+##
+## setup (all optional):
+##   hooks, composite_hooks, deform, defines, user_vec4, user_textures,
+##   deform_vec4                 the game's GLSL and what it reads, see pt_shaders.gd
+##   denoiser                    an object whose denoise(effect, buffers, scene,
+##                               size) -> bool runs on the render thread after
+##                               the rays; true: it wrote the picture itself
+##   open_flags                  SURFACE_* bits of what pt_hook_open may open (default
+##                               every surface, when the hooks define it). While the
+##                               scene has none and no cutouts, shadows are faster
+##   vertices, corners, objects  geometry budget
+##   lights                      light budget
+##   layer_size, layers          texture array (square RGBA8 layers)
+##   sheet_size, sheets          room for that many textures kept at their own size, up
+##                               to sheet_size a side (looks with "native"); 16 MB each
+##                               at 2048, and at most 255
+##   motion                      false to do without the raster's motion vectors
+##   glows                       true to light the scene from glowing surfaces (frame.glows)
+##   nearest                     true for nearest texels (pixel art), else linear
+##
+## ops, in order:
+##   ["define", id, positions, vertex count, indices, uvs, dynamic]
+##        float32 xyz, count, uint32, float32 xy bytes; dynamic: it will be posed
+##   ["material", id, record]                pt_scene.gd record()
+##   ["pose", id, positions]                 new vertex positions (empty: only
+##                                           run the deform hook again)
+##   ["glow", id, alias table, area, bounds] it lights its surroundings, see
+##                                           frame.glows and pt_scene.gd glow_table
+##   ["deform", id, bytes]                   its vec4s for the deform hook
+##   ["skin", id, bones, weights, binds]     uint32 x4 and float32 x4 a vertex
+##   ["bones", id, matrices]                 three float32 x4 rows a bind
+##   ["free", id]
+## instances: [id, Transform3D, instance mask] and optionally a byte for the game's
+##   hooks (instance_byte)
+## frame: see _write_frame, plus "statics" (instances) with "static_version",
+##   and optionally "groups" ([key, version, instances]) with "held_list":
+##   objects that mostly stay put, described again only when their version
+##   changes; held_list changes whenever any of them does.
+##
+## Origin: Demiurges' ELPathTracing.Effect. Apache-2.0.
+
+const SHADERS := preload("pt_shaders.gd")
+const Ranges := preload("pt_ranges.gd")
+
+const SLOT_BYTES := 80
+const LIGHT_FLOATS := 16
+const MAX_GROUPS := 65535
+const CELL_IMAGES: Array[String] = ["light0", "light1", "guide0", "guide1", "filter0", "filter1", "sun0", "sun1", "specular0", "specular1", "moment0", "moment1"]
+const PIXEL_IMAGES: Array[String] = ["primary", "surface"]
+const DOUBLE_SIDED := RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT
+## Callbacks between geometry rebuilds that pack a fragmented budget.
+const REBUILD_INTERVAL := 120
+## Slot record flags (pt_shaders.gd SLOT_*).
+const SURFACE_ALPHA := 1
+const SURFACE_EMISSION_MULTIPLY := 2
+const SURFACE_THIN := 4
+const SURFACE_EMISSION := 8
+const SURFACE_GLASS := 16
+const SURFACE_CLAMP_UV := 32
+const SURFACE_WORLD_UV := 64
+const SURFACE_PROXY := 128
+const SURFACE_USER_A := 256
+const SURFACE_USER_B := 512
+const SURFACE_LIGHT_EMITTER := 1024
+const SURFACE_USER_C := 2048
+## Render side only (not in the shader): the raster culls back faces.
+const SURFACE_PRIMARY_CULL_BACK := 1 << 20
+## Instance masks (pt_shaders.gd RAY_*).
+const RAY_GEOMETRY := 1
+const RAY_PROXY := 2
+const RAY_OWN_PROXY := 4
+const RAY_OWN_GEOMETRY := 8
+const RAY_GLASS := 16
+const RAY_NO_SUN := 32
+const RAY_GLOW := 64
+const RAY_SHADELESS := 128
+## frame.view_flags.
+const VIEW_LIGHT := 2
+const VIEW_MATCH := 4
+const VIEW_PROXIES := 8
+## state(): the GPU side not tried yet, set up, or failed for good.
+const UNTRIED := 0
+const READY := 1
+const FAILED := -1
+const RELEASED := -2
+## Fault injection ("prepare", "resize" or "compile") to check the fallback.
+static var test_failure := ""
+
+var history_reset := true
+
+# Budgets, from the setup.
+var light_limit := 160
+var layer_size := 256
+var layers := 128
+var sheet_size := 2048
+var sheets := 0
+var object_capacity := 4096
+var _vertex_capacity := 1 << 20
+var _corner_capacity := 2 << 20
+var _layer_mipmaps := 9
+var nearest_texels := false
+var _user_vec4 := 1
+var _user_textures := 0
+var _deform_vec4 := 0
+var _denoiser: Object
+var _open_flags := SURFACE_ALPHA | SURFACE_THIN
+var _all_open := false
+var _with_glows := false
+var _frame_bytes := 0
+var _sources := {}
+
+# Main-owned staging.
+var _pending_ops := []
+var _pending_history_reset := true
+var _closed := false
+# Shared, under _mutex.
+var _mutex := Mutex.new()
+var _ops := []
+var _instances := []
+var _frame := {}
+var _overflow := false
+var _stats := {}
+var _timing := {}
+var _ready_state := UNTRIED
+var _spirv := {}
+var _spirv_task := -1
+var _setup_queued := false
+var _failure := ""
+var _traced_frames := 0
+
+# Render-owned.
+var _rd: RenderingDevice
+var _expand_shader := RID()
+var _expand_pipeline := RID()
+var _skin_shader := RID()
+var _skin_pipeline := RID()
+var _trace_shader := RID()
+var _trace_pipeline := RID()
+var _filter_shader := RID()
+var _filter_pipeline := RID()
+var _composite_shader := RID()
+var _composite_pipeline := RID()
+var _source := RID()
+var _source_uv := RID()
+var _indices := RID()
+var _corners := RID()
+var _corner_uv := RID()
+var _jobs := RID()
+var _slot_buffer := RID()
+var _frame_buffer := RID()
+var _light_buffer := RID()
+var _albedo := RID()
+var _sheets := RID()
+var _sampler := RID()
+var _nearest := RID()
+var _smooth := RID()
+var _deforms := RID()
+var _black := RID()
+var _glows := RID()
+var _sky := RID()
+var _sky_image: Image
+var _tlas := RID()
+var _sbt := RID()
+var _hit_range := 0
+var _tlas_capacity := 0
+var _images := {}   # name -> RID: the two frames of each history as name0 and name1
+var _size := Vector2i.ZERO
+var _scale := 1
+var _parity := 0
+var _frame_number := 0
+var _previous_view_projection := Projection.IDENTITY
+var _previous_camera := Vector3.ZERO
+var _vertex_ranges: Ranges
+var _corner_ranges: Ranges
+var _slots := {}   # id -> {index, vertex, vertices, corner, corners, jobs, rest, skin, blas, facing, posed}
+var _skipped := {}
+# What did not fit, by size: freeing something can make it fit later.
+var _capacity_skips := {}   # id -> Vector2i(vertices, corners)
+var _capacity_released := false
+var _skipped_total := 0
+var _warned := false
+var _rebuilds := 0
+var _rebuild_wanted := false
+var _callbacks := 0
+var _last_rebuild := -REBUILD_INTERVAL
+var _free_indices: Array[int] = []
+var _next_slot := 0
+# Sets in submission order: what needs its corners and BLAS built, and its skin run.
+var _dirty := {}
+var _skin_dirty := {}
+var _statics := []
+var _static_version := -1
+# The held instances as described to the TLAS: key -> [key, version, descriptions, ids].
+var _group_lists := {}
+var _steady_list: Array[RDAccelerationStructureInstance] = []
+var _steady_for := []
+# Slots built, freed or turned since: what holds them is described again.
+var _changed := {}
+var _cut := {}   # ids of slots with something cut away
+var _scene_stale := true
+var _last_instances := []
+var _dynamic_pool := []
+
+func _init(setup := {}) -> void:
+	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_OPAQUE
+	needs_normal_roughness = true
+	needs_motion_vectors = bool(setup.get("motion", true))
+	enabled = false
+	_vertex_capacity = int(setup.get("vertices", _vertex_capacity))
+	_corner_capacity = int(setup.get("corners", _corner_capacity))
+	object_capacity = int(setup.get("objects", object_capacity))
+	light_limit = int(setup.get("lights", light_limit))
+	layer_size = int(setup.get("layer_size", layer_size))
+	layers = int(setup.get("layers", layers))
+	sheet_size = mini(int(setup.get("sheet_size", sheet_size)), 2048)
+	sheets = mini(int(setup.get("sheets", sheets)), 255)
+	_layer_mipmaps = 1 + int(floor(log(float(layer_size)) / log(2.0) + 0.001))
+	nearest_texels = bool(setup.get("nearest", false))
+	_user_vec4 = maxi(int(setup.get("user_vec4", 0)), 1)
+	_user_textures = int(setup.get("user_textures", 0))
+	if String(setup.get("deform", "")) != "": _deform_vec4 = maxi(int(setup.get("deform_vec4", 0)), 1)
+	_denoiser = setup.get("denoiser")
+	_with_glows = bool(setup.get("glows", false))
+	_open_flags |= int(setup.get("open_flags", 0))
+	_all_open = not setup.has("open_flags") and "PT_HOOK_OPEN" in String(setup.get("hooks", ""))
+	_frame_bytes = SHADERS.FRAME_BYTES + _user_vec4 * 16
+	_sources = SHADERS.sources(setup)
+	_vertex_ranges = Ranges.new(_vertex_capacity)
+	_corner_ranges = Ranges.new(_corner_capacity)
+
+## Why path tracing cannot run here, or "" when it can.
+static func unavailable() -> String:
+	if DisplayServer.get_name() == "headless": return "headless display"
+	if RenderingServer.get_current_rendering_method() != "forward_plus": return "needs the Forward+ renderer"
+	if RenderingServer.get_current_rendering_driver_name() != "vulkan": return "needs the Vulkan driver"
+	var rd := RenderingServer.get_rendering_device()
+	if rd == null or not rd.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE): return "needs a GPU with hardware ray tracing"
+	return ""
+
+# -- main thread ----------------------------------------------------------------
+
+## Whether the GPU side is set up: UNTRIED, READY or FAILED.
+func state() -> int:
+	_mutex.lock()
+	var result := _ready_state
+	_mutex.unlock()
+	return result
+
+func failure() -> String:
+	_mutex.lock()
+	var result := _failure
+	_mutex.unlock()
+	return result
+
+## Frames traced and composited so far.
+func traced_frames() -> int:
+	_mutex.lock()
+	var result := _traced_frames
+	_mutex.unlock()
+	return result
+
+## One immutable packet in the RenderingServer command stream, after this
+## frame's scene writes and before its draw.
+func submit(ops: Array, instances: Array, frame: Dictionary) -> void:
+	if _closed or state() == FAILED:
+		_pending_ops = []
+		return
+	var pending := _pending_ops
+	_pending_ops = []
+	pending.append_array(ops)
+	var reset := _pending_history_reset
+	_pending_history_reset = false
+	RenderingServer.call_on_render_thread(_accept_packet.bind(pending, instances, frame, reset))
+
+func reset_history() -> void:
+	if not _closed: _pending_history_reset = true
+
+## One sheet: sheet_size square RGBA8.
+func queue_sheet(sheet: int, data: PackedByteArray) -> void:
+	if not _closed and state() != FAILED: _pending_ops.append(["sheet", sheet, data])
+
+## One texture layer: layer_size square RGBA8 with every mipmap.
+func queue_layer(layer: int, data: PackedByteArray) -> void:
+	if not _closed and state() != FAILED: _pending_ops.append(["layer", layer, data])
+
+## `full`: everything, history included; otherwise the geometry only (every
+## object must be sent again right after it).
+func queue_reset(full := true) -> void:
+	if _closed or state() == FAILED: return
+	var pending := _pending_ops
+	_pending_ops = []
+	pending.append(["reset", full])
+	if full: _pending_history_reset = true
+	# (a disabled effect is not called for a frame: it lets go of the scene now)
+	RenderingServer.call_on_render_thread(_accept_ops.bind(pending, not enabled))
+
+## The geometry budget is fragmented: every object must be sent anew, after a
+## queue_reset(false).
+func take_overflow() -> bool:
+	_mutex.lock()
+	var result := _overflow
+	_overflow = false
+	_mutex.unlock()
+	return result
+
+## A copy of the geometry budget and the last frame's timing.
+func limits() -> Dictionary:
+	_mutex.lock()
+	var result := _stats.duplicate(true)
+	result.merge(_timing)
+	_mutex.unlock()
+	return result
+
+## Compiles the programs on a worker thread; pump() then makes the pipelines
+## and buffers on the render thread between frames.
+func prepare_soon() -> void:
+	if _closed: return
+	_mutex.lock()
+	var start := _spirv_task < 0 and _spirv.is_empty()
+	if start: _spirv_task = WorkerThreadPool.add_task(_compile_programs, false, "Path trace programs")
+	_mutex.unlock()
+
+## Every frame until state() is READY or FAILED.
+func pump() -> void:
+	if _closed: return
+	if _spirv_task >= 0 and WorkerThreadPool.is_task_completed(_spirv_task):
+		WorkerThreadPool.wait_for_task_completion(_spirv_task)
+		_mutex.lock()
+		_spirv_task = -1
+		_mutex.unlock()
+	_mutex.lock()
+	if _setup_queued or _ready_state != UNTRIED or _spirv.is_empty():
+		_mutex.unlock()
+		return
+	_setup_queued = true
+	_mutex.unlock()
+	RenderingServer.call_on_render_thread(_setup)
+
+## Frees everything. Take the effect off its compositor first.
+func release() -> void:
+	if _closed: return
+	_closed = true
+	enabled = false
+	_pending_ops = []
+	_pending_history_reset = false
+	_mutex.lock()
+	var task := _spirv_task
+	_spirv_task = -1
+	_mutex.unlock()
+	if task >= 0: WorkerThreadPool.wait_for_task_completion(task)
+	RenderingServer.call_on_render_thread(_retire.bind(self))
+
+# -- set-up ---------------------------------------------------------------------
+
+func _accept_packet(ops: Array, instances: Array, frame: Dictionary, reset: bool) -> void:
+	_mutex.lock()
+	if _ready_state not in [FAILED, RELEASED]:
+		_ops.append_array(ops)
+		_instances = instances
+		_frame = frame
+		if reset: history_reset = true
+	_mutex.unlock()
+
+func _accept_ops(ops: Array, at_once: bool) -> void:
+	_mutex.lock()
+	if _ready_state not in [FAILED, RELEASED]: _ops.append_array(ops)
+	var now := []
+	if at_once and _ready_state == READY:
+		now = _ops
+		_ops = []
+	_mutex.unlock()
+	if not now.is_empty(): _apply_ops(now)
+
+## Frees whatever was made, drops the queued updates and marks the effect
+## failed for good.
+func _fail(reason: String) -> void:
+	push_warning("Path tracing: " + reason)
+	_free_all()
+	_mutex.lock()
+	_ready_state = FAILED
+	_failure = reason
+	_ops = []
+	_instances = []
+	_frame = {}
+	_mutex.unlock()
+
+func _retire(_keep_alive: RefCounted = null) -> void:
+	if _ready_state == RELEASED: return
+	_free_all()
+	_mutex.lock()
+	_ready_state = RELEASED
+	_setup_queued = false
+	_ops = []
+	_instances = []
+	_frame = {}
+	_spirv = {}
+	_mutex.unlock()
+
+func _compile_programs() -> void:
+	var compiled := {}
+	var device := RenderingServer.get_rendering_device()
+	if device != null:
+		for program: String in ["expand", "skin", "filter", "composite"]:
+			var source := RDShaderSource.new()
+			source.language = RenderingDevice.SHADER_LANGUAGE_GLSL
+			source.source_compute = _sources[program]
+			compiled[program] = device.shader_compile_spirv_from_source(source)
+		var rays := RDShaderSource.new()
+		rays.language = RenderingDevice.SHADER_LANGUAGE_GLSL
+		var raygen: String = _sources.raygen
+		if test_failure == "compile": raygen = raygen.replace("void main() {", "void main() { this_does_not_compile;")
+		rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, raygen)
+		rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, _sources.closest_hit)
+		rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, _sources.miss)
+		compiled["trace"] = device.shader_compile_spirv_from_source(rays)
+	compiled["done"] = true
+	_mutex.lock()
+	_spirv = compiled
+	_mutex.unlock()
+
+func _programs() -> Dictionary:
+	_mutex.lock()
+	var compiled := _spirv
+	_mutex.unlock()
+	if compiled.is_empty():
+		_compile_programs()
+		_mutex.lock()
+		compiled = _spirv
+		_mutex.unlock()
+	return compiled
+
+func _setup() -> void:
+	_mutex.lock()
+	_setup_queued = false
+	var ready := _ready_state
+	_mutex.unlock()
+	if ready != UNTRIED: return
+	var started := Time.get_ticks_usec()
+	if _prepare() and test_failure != "prepare":
+		_mutex.lock()
+		_ready_state = READY
+		_mutex.unlock()
+		print_verbose("Path tracing: GPU side set up in %.1f ms" % ((Time.get_ticks_usec() - started) / 1000.0))
+	else:
+		_fail("the GPU resources could not be created")
+
+func _prepare() -> bool:
+	_rd = RenderingServer.get_rendering_device()
+	if _rd == null or not _rd.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE): return false
+	var programs := _programs()
+	var compute: Array = [RenderingDevice.SHADER_STAGE_COMPUTE]
+	_expand_shader = _create(programs.get("expand"), compute, "PT expand")
+	_skin_shader = _create(programs.get("skin"), compute, "PT skin")
+	_filter_shader = _create(programs.get("filter"), compute, "PT filter")
+	_composite_shader = _create(programs.get("composite"), compute, "PT composite")
+	_trace_shader = _create(programs.get("trace"), [RenderingDevice.SHADER_STAGE_RAYGEN,
+		RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS], "PT trace")
+	for shader: RID in [_expand_shader, _skin_shader, _filter_shader, _composite_shader, _trace_shader]:
+		if not shader.is_valid(): return false
+	_expand_pipeline = _rd.compute_pipeline_create(_expand_shader)
+	_skin_pipeline = _rd.compute_pipeline_create(_skin_shader)
+	_filter_pipeline = _rd.compute_pipeline_create(_filter_shader)
+	_composite_pipeline = _rd.compute_pipeline_create(_composite_shader)
+	var program := RDPipelineShader.new()
+	program.shader = _trace_shader
+	var group := RDHitGroup.new()
+	group.closest_hit_shader = program
+	_trace_pipeline = _rd.raytracing_pipeline_create([program], [program], [group], 1)
+	if not _trace_pipeline.is_valid(): return false
+	_sbt = _rd.hit_sbt_create(_trace_pipeline, 1)
+	if not _sbt.is_valid(): return false
+	_hit_range = _rd.hit_sbt_range_alloc(_sbt, 1)
+	_rd.hit_sbt_range_update(_sbt, _hit_range, 0, [0])
+	_source = _rd.storage_buffer_create(_vertex_capacity * 12)
+	_source_uv = _rd.storage_buffer_create(_vertex_capacity * 8)
+	_indices = _rd.storage_buffer_create(_corner_capacity * 4)
+	_corner_uv = _rd.storage_buffer_create(_corner_capacity * 8)
+	_jobs = _rd.storage_buffer_create((_corner_capacity / 64 + object_capacity) * 16)
+	_corners = _rd.vertex_buffer_create(_corner_capacity * 12, PackedByteArray(),
+		RenderingDevice.BUFFER_CREATION_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT |
+		RenderingDevice.BUFFER_CREATION_DEVICE_ADDRESS_BIT | RenderingDevice.BUFFER_CREATION_AS_STORAGE_BIT)
+	_slot_buffer = _rd.storage_buffer_create(object_capacity * SLOT_BYTES)
+	_frame_buffer = _rd.storage_buffer_create(_frame_bytes)
+	_light_buffer = _rd.storage_buffer_create(light_limit * LIGHT_FLOATS * 4)
+	var format := RDTextureFormat.new()
+	format.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
+	format.width = layer_size
+	format.height = layer_size
+	format.array_layers = layers
+	format.mipmaps = _layer_mipmaps
+	format.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
+	_albedo = _rd.texture_create(format, RDTextureView.new())
+	if sheets > 0:
+		format.width = sheet_size
+		format.height = sheet_size
+		format.array_layers = sheets
+		format.mipmaps = 1
+		_sheets = _rd.texture_create(format, RDTextureView.new())
+		if not _sheets.is_valid(): return false
+	# Linear between mips either way: bounces read a blurred mip, cutouts the base level.
+	var texels := RenderingDevice.SAMPLER_FILTER_NEAREST if nearest_texels else RenderingDevice.SAMPLER_FILTER_LINEAR
+	var sampler := RDSamplerState.new()
+	sampler.min_filter = texels
+	sampler.mag_filter = texels
+	sampler.mip_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	sampler.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT
+	sampler.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT
+	_sampler = _rd.sampler_create(sampler)
+	_nearest = _rd.sampler_create(RDSamplerState.new())
+	sampler.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	sampler.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	sampler.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
+	_smooth = _rd.sampler_create(sampler)
+	var dot := RDTextureFormat.new()
+	dot.width = 1
+	dot.height = 1
+	dot.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
+	dot.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	_black = _rd.texture_create(dot, RDTextureView.new(), [PackedByteArray([0, 0, 0, 255])])
+	_glows = _rd.storage_buffer_create((_corner_capacity / 3 + 1) * 8)
+	_deforms = _rd.storage_buffer_create(maxi(object_capacity * _deform_vec4, 1) * 16)
+	for rid: RID in [_expand_pipeline, _skin_pipeline, _filter_pipeline, _composite_pipeline, _source, _source_uv, _indices, _corner_uv, _jobs,
+			_corners, _slot_buffer, _frame_buffer, _light_buffer, _albedo, _sampler, _nearest, _smooth, _black, _deforms, _glows]:
+		if not rid.is_valid(): return false
+	return true
+
+func _create(spirv: RDShaderSPIRV, stages: Array, label: String) -> RID:
+	if spirv == null: return RID()
+	for stage: int in stages:
+		var error := spirv.get_stage_compile_error(stage)
+		if not error.is_empty():
+			push_error("%s: %s" % [label, error])
+			return RID()
+	return _rd.shader_create_from_spirv(spirv, label)
+
+## The images: the lighting's at one texel every `scale` pixels, the picture's
+## at its own size. False, with none kept, when any could not be made.
+func _resize(size: Vector2i, scale: int) -> bool:
+	_free_images()
+	var format := RDTextureFormat.new()
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+	for image_name: String in CELL_IMAGES + PIXEL_IMAGES:
+		var cells := (size + Vector2i(scale - 1, scale - 1)) / scale if image_name in CELL_IMAGES else size
+		format.format = RenderingDevice.DATA_FORMAT_R16G16_SFLOAT if image_name.begins_with("moment") else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+		format.width = cells.x
+		format.height = cells.y
+		var image := _rd.texture_create(format, RDTextureView.new())
+		if image.is_valid(): _images[image_name] = image
+		if not image.is_valid() or _rd.texture_clear(image, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK:
+			_free_images()
+			return false
+	_size = size
+	_scale = scale
+	history_reset = true
+	return true
+
+func _free_images() -> void:
+	for rid: RID in _images.values(): _rd.free_rid(rid)
+	_images.clear()
+	_size = Vector2i.ZERO
+
+# -- per frame ------------------------------------------------------------------
+
+func _render_callback(_type: int, render_data: RenderData) -> void:
+	if _ready_state == UNTRIED: _setup()
+	if _ready_state != READY: return
+	_mutex.lock()
+	var ops := _ops
+	_ops = []
+	var instances := _instances
+	var frame := _frame
+	_mutex.unlock()
+	_apply_ops(ops)
+	if frame.is_empty(): return
+	if int(frame.static_version) != _static_version:
+		_static_version = int(frame.static_version)
+		_statics = frame.statics
+	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
+	var scene := render_data.get_render_scene_data()
+	if buffers == null or scene == null: return
+	var size := buffers.get_internal_size()
+	if size.x <= 0 or size.y <= 0: return
+	var scale := clampi(int(frame.get("scale", 1)), 1, 4)
+	if (size != _size or scale != _scale) and (test_failure == "resize" or not _resize(size, scale)):
+		_fail("the %d×%d images could not be created" % [size.x, size.y])
+		return
+	var started := Time.get_ticks_usec()
+	_rd.capture_timestamp("PT begin")
+	# Only once the renderer has made them (the first frame may come without).
+	var moves := needs_motion_vectors and buffers.has_texture("render_buffers", "velocity")
+	_write_frame(scene, frame, size, moves)
+	_run_skins()
+	_expand()
+	_rd.capture_timestamp("PT expanded")
+	if not _build_scene(instances, frame): return
+	_rd.capture_timestamp("PT scene built")
+	_trace(buffers, scene, frame, size, moves)
+	_rd.capture_timestamp("PT end")
+	_mutex.lock()
+	_traced_frames += 1
+	_timing = {"render_cpu_us": Time.get_ticks_usec() - started}
+	_mutex.unlock()
+
+# -- scene snapshot -------------------------------------------------------------
+
+func _apply_ops(ops: Array) -> void:
+	for op: Array in ops:
+		match op[0]:
+			"reset": _clear_scene(op[1])
+			"sheet":
+				if _rd.texture_update(_sheets, op[1], op[2]) != OK: push_warning("Path tracing: texture sheet upload failed")
+			"layer":
+				if _rd.texture_update(_albedo, op[1], op[2]) != OK: push_warning("Path tracing: texture layer upload failed")
+			"define": _define(op)
+			"material": _update_material(op[1], op[2])
+			"pose": _pose(op[1], op[2])
+			"deform": _deform(op[1], op[2])
+			"glow": _glow(op)
+			"skin": _skin(op)
+			"bones": _bones(op[1], op[2])
+			"free":
+				if _free_slot(op[1]): _capacity_released = true
+				_skipped.erase(op[1])
+				_capacity_skips.erase(op[1])
+	# Something went: does anything left out fit now?
+	if _capacity_released:
+		_capacity_released = false
+		if not _rebuild_wanted and _slots.size() < object_capacity:
+			for size: Vector2i in _capacity_skips.values():
+				if _vertex_ranges.fits_packed(size.x) and _corner_ranges.fits_packed(size.y):
+					_rebuild_wanted = true
+					break
+	_callbacks += 1
+	if _rebuild_wanted and _callbacks - _last_rebuild >= REBUILD_INTERVAL:
+		_rebuild_wanted = false
+		_last_rebuild = _callbacks
+		_rebuilds += 1
+		_mutex.lock()
+		_overflow = true
+		_mutex.unlock()
+	if not ops.is_empty(): _publish_stats()
+
+func _clear_scene(full := true) -> void:
+	for id: int in _slots.keys(): _free_slot(id)
+	_group_lists.clear()
+	_steady_list.clear()
+	_steady_for = []
+	# (a new scene may count its versions from the start again)
+	_statics = []
+	_static_version = -1
+	_changed.clear()
+	_scene_stale = true
+	_dynamic_pool.clear()
+	_vertex_ranges.clear()
+	_corner_ranges.clear()
+	_next_slot = 0
+	_free_indices.clear()
+	_dirty.clear()
+	_skin_dirty.clear()
+	_skipped.clear()
+	_capacity_skips.clear()
+	_capacity_released = false
+	_rebuild_wanted = false
+	if full: history_reset = true
+
+func _define(op: Array) -> void:
+	var id: int = op[1]
+	if _free_slot(id): _capacity_released = true
+	_skipped.erase(id)
+	_capacity_skips.erase(id)
+	var positions: PackedByteArray = op[2]
+	var vertices: int = op[3]
+	var index_bytes: PackedByteArray = op[4]
+	var uv_bytes: PackedByteArray = op[5]
+	var dynamic: bool = op.size() > 6 and op[6]
+	var corners := index_bytes.size() / 4
+	if corners == 0 or corners % 3 != 0 or vertices <= 0: return
+	var slot_room := not _free_indices.is_empty() or _next_slot < object_capacity
+	var vertex := _vertex_ranges.allocate(vertices) if slot_room else -1
+	var corner := _corner_ranges.allocate(corners) if vertex >= 0 else -1
+	if corner < 0:
+		if vertex >= 0: _vertex_ranges.release(vertex, vertices)
+		var packed := slot_room and _vertex_ranges.fits_packed(vertices) and _corner_ranges.fits_packed(corners)
+		if packed: _rebuild_wanted = true
+		_capacity_skips[id] = Vector2i(vertices, corners)
+		_skip(id, not packed)
+		return
+	var slot_index: int = _free_indices.pop_back() if not _free_indices.is_empty() else _next_slot
+	if slot_index == _next_slot: _next_slot += 1
+	# The slot's last holder may have left its own.
+	if _deform_vec4 > 0: _rd.buffer_clear(_deforms, slot_index * _deform_vec4 * 16, _deform_vec4 * 16)
+	var groups := (corners + 63) / 64
+	var jobs := PackedInt32Array()
+	jobs.resize(groups * 4)
+	for g in groups:
+		jobs[g * 4] = vertex
+		jobs[g * 4 + 1] = corner + g * 64   # the indices sit at the slot's corner range
+		jobs[g * 4 + 2] = corner + g * 64
+		jobs[g * 4 + 3] = mini(64, corners - g * 64) | slot_index << 7
+	var slot := {"index": slot_index, "vertex": vertex, "vertices": vertices, "corner": corner, "corners": corners,
+		"jobs": jobs, "rest": positions if dynamic else PackedByteArray(), "skin": {}, "blas": RID(),
+		"facing": DOUBLE_SIDED, "posed": false}
+	_slots[id] = slot
+	_rd.buffer_update(_source, vertex * 12, mini(positions.size(), vertices * 12), positions)
+	_rd.buffer_update(_source_uv, vertex * 8, mini(uv_bytes.size(), vertices * 8), uv_bytes)
+	_rd.buffer_update(_indices, corner * 4, index_bytes.size(), index_bytes)
+	var geometry := RDAccelerationStructureGeometry.new()
+	geometry.flags = RenderingDevice.ACCELERATION_STRUCTURE_GEOMETRY_OPAQUE_BIT
+	geometry.vertex_buffer = _corners
+	geometry.vertex_offset = corner * 12
+	geometry.vertex_stride = 12
+	geometry.vertex_count = corners
+	geometry.vertex_format = RenderingDevice.DATA_FORMAT_R32G32B32_SFLOAT
+	var geometries: Array[RDAccelerationStructureGeometry] = [geometry]
+	slot.blas = _rd.blas_create(geometries, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT if dynamic
+		else RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT)
+	if not slot.blas.is_valid():
+		_free_slot(id)
+		_skip(id, true)
+		return
+	_dirty[id] = true
+
+func _skip(id: int, for_good: bool) -> void:
+	if not _skipped.has(id): _skipped_total += 1
+	_skipped[id] = for_good
+	if for_good and not _warned:
+		_warned = true
+		push_warning("Path tracing: the scene is larger than the traced geometry budget (vertices %d/%d, corners %d/%d, objects %d/%d); what does not fit keeps raster light" % [
+			_vertex_ranges.used, _vertex_ranges.capacity, _corner_ranges.used, _corner_ranges.capacity, _slots.size(), object_capacity])
+
+func _publish_stats() -> void:
+	var stats := {"vertices": _vertex_ranges.used, "vertex_capacity": _vertex_ranges.capacity, "corner_capacity": _corner_ranges.capacity, "corners": _corner_ranges.used, "slots": _slots.size(),
+		"skipped": _skipped.size(), "skipped_total": _skipped_total, "rebuilds": _rebuilds}
+	_mutex.lock()
+	_stats = stats
+	_mutex.unlock()
+
+## The record's flags pick the instance facing.
+func _update_material(id: int, record: PackedByteArray) -> void:
+	var slot: Dictionary = _slots.get(id, {})
+	if slot.is_empty(): return
+	var flags := record.decode_u32(8)
+	# Vulkan's ray-facing test sees Godot's raster fronts with reversed winding.
+	var facing := RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FLIP_FACING_BIT if (flags & SURFACE_PRIMARY_CULL_BACK) != 0 else DOUBLE_SIDED
+	if _all_open or (flags & _open_flags) != 0: _cut[id] = true
+	else: _cut.erase(id)
+	if slot.facing != facing: _changed[id] = true
+	slot.facing = facing
+	record = record.duplicate()
+	if record.size() < SLOT_BYTES: record.append_array(PackedInt32Array([-1, -1, 0, 0]).to_byte_array())
+	record.encode_u32(0, slot.corner)
+	record.encode_u32(8, flags & ~SURFACE_PRIMARY_CULL_BACK)
+	_rd.buffer_update(_slot_buffer, slot.index * SLOT_BYTES, SLOT_BYTES, record)
+
+func _pose(id: int, positions: PackedByteArray) -> void:
+	var slot: Dictionary = _slots.get(id, {})
+	if slot.is_empty(): return
+	if not positions.is_empty():
+		if positions.size() != slot.vertices * 12: return
+		_rd.buffer_update(_source, slot.vertex * 12, positions.size(), positions)
+	_dirty[id] = true
+
+func _glow(op: Array) -> void:
+	var slot: Dictionary = _slots.get(op[1], {})
+	if slot.is_empty(): return
+	var table: PackedByteArray = op[2]
+	slot.area = float(op[3])
+	slot.bounds = op[4]
+	_rd.buffer_update(_glows, slot.corner / 3 * 8, mini(table.size(), slot.corners / 3 * 8), table)
+
+## Light records of the glowing surfaces (pt_shaders.gd is_glow), and as many
+## of their transforms.
+func _glow_records(glows: Array) -> Array[PackedFloat32Array]:
+	var records := PackedFloat32Array()
+	var turns := PackedFloat32Array()
+	for glow: Array in glows:
+		var slot: Dictionary = _slots.get(glow[0], {})
+		if slot.is_empty() or not slot.posed or not slot.has("area"): continue
+		var place: Transform3D = glow[1]
+		var radiance: Color = glow[2]
+		var bounds: AABB = place * (slot.bounds as AABB)
+		var at := bounds.get_center()
+		var scale := absf(place.basis.determinant()) ** (2.0 / 3.0)
+		var x := place.basis.x
+		var y := place.basis.y
+		var z := place.basis.z
+		var o := place.origin
+		records.append_array([at.x, at.y, at.z, bounds.size.length() * 0.5, radiance.r, radiance.g, radiance.b, float(glow[3]) + bounds.size.length() * 0.5,
+			slot.index, slot.corners / 3, slot.area * scale, -4.0, slot.area, 0.0, 0.0, -1.0])
+		turns.append_array([x.x, y.x, z.x, o.x, x.y, y.y, z.y, o.y, x.z, y.z, z.z, o.z, 0.0, 0.0, 0.0, 0.0])
+	return [records, turns]
+
+func _deform(id: int, bytes: PackedByteArray) -> void:
+	var slot: Dictionary = _slots.get(id, {})
+	if slot.is_empty() or _deform_vec4 == 0 or bytes.size() != _deform_vec4 * 16: return
+	_rd.buffer_update(_deforms, slot.index * bytes.size(), bytes.size(), bytes)
+	_dirty[id] = true
+
+func _skin(op: Array) -> void:
+	var slot: Dictionary = _slots.get(op[1], {})
+	if slot.is_empty(): return
+	_free_skin(slot)
+	var bones: PackedByteArray = op[2]
+	var weights: PackedByteArray = op[3]
+	var binds: int = op[4]
+	var rest: PackedByteArray = slot.rest
+	if binds <= 0 or rest.size() != slot.vertices * 12 or bones.size() != slot.vertices * 16 or weights.size() != slot.vertices * 16: return
+	var made: Array[RID] = [_rd.storage_buffer_create(rest.size(), rest), _rd.storage_buffer_create(bones.size(), bones),
+		_rd.storage_buffer_create(weights.size(), weights), _rd.storage_buffer_create(binds * 48)]
+	slot.skin = {"buffers": made, "binds": binds, "set": RID()}
+	for rid in made:
+		if not rid.is_valid():
+			_free_skin(slot)
+			return
+	var uniforms: Array[RDUniform] = [_storage(0, made[0]), _storage(1, made[1]), _storage(2, made[2]), _storage(3, made[3]), _storage(4, _source)]
+	slot.skin.set = _rd.uniform_set_create(uniforms, _skin_shader, 0)
+
+func _bones(id: int, matrices: PackedByteArray) -> void:
+	var slot: Dictionary = _slots.get(id, {})
+	if slot.is_empty() or slot.skin.is_empty() or matrices.size() != slot.skin.binds * 48: return
+	_rd.buffer_update(slot.skin.buffers[3], 0, matrices.size(), matrices)
+	_skin_dirty[id] = true
+	_dirty[id] = true
+
+func _free_skin(slot: Dictionary) -> void:
+	if slot.skin.is_empty(): return
+	if slot.skin.set.is_valid(): _rd.free_rid(slot.skin.set)
+	for rid: RID in slot.skin.buffers:
+		if rid.is_valid(): _rd.free_rid(rid)
+	slot.skin = {}
+
+func _free_slot(id: int) -> bool:
+	var slot: Dictionary = _slots.get(id, {})
+	if slot.is_empty(): return false
+	_changed[id] = true
+	_cut.erase(id)
+	_free_skin(slot)
+	if slot.blas.is_valid(): _rd.free_rid(slot.blas)
+	_vertex_ranges.release(slot.vertex, slot.vertices)
+	_corner_ranges.release(slot.corner, slot.corners)
+	_free_indices.append(slot.index)
+	_slots.erase(id)
+	_dirty.erase(id)
+	_skin_dirty.erase(id)
+	return true
+
+func _run_skins() -> void:
+	if _skin_dirty.is_empty(): return
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, _skin_pipeline)
+	for id: int in _skin_dirty:
+		var slot: Dictionary = _slots[id]
+		if not slot.skin.set.is_valid(): continue
+		var push := PackedInt32Array([slot.vertex, slot.vertices, slot.skin.binds, 0]).to_byte_array()
+		_rd.compute_list_bind_uniform_set(list, slot.skin.set, 0)
+		_rd.compute_list_set_push_constant(list, push, push.size())
+		_rd.compute_list_dispatch(list, (int(slot.vertices) + 63) / 64, 1, 1)
+	_rd.compute_list_end()
+	_skin_dirty.clear()
+
+## New and posed objects: indexed vertices to corners (GPU), then their BLAS.
+func _expand() -> void:
+	if _dirty.is_empty(): return
+	var jobs := PackedInt32Array()
+	for id: int in _dirty: jobs.append_array(_slots[id].jobs)
+	var count := jobs.size() / 4
+	var bytes := jobs.to_byte_array()
+	_rd.buffer_update(_jobs, 0, bytes.size(), bytes)
+	var uniforms: Array[RDUniform] = [_storage(0, _source), _storage(1, _indices), _storage(2, _corners), _storage(3, _source_uv), _storage(4, _corner_uv), _storage(5, _jobs), _storage(6, _deforms)]
+	var set := UniformSetCacheRD.get_cache(_expand_shader, 0, uniforms)
+	var frame_only: Array[RDUniform] = [frame_uniform()]
+	var frame_set := UniformSetCacheRD.get_cache(_expand_shader, 1, frame_only)
+	var base := 0
+	while base < count:
+		var groups := mini(count - base, MAX_GROUPS)
+		var push := PackedInt32Array([base, 0, 0, 0]).to_byte_array()
+		var list := _rd.compute_list_begin()
+		_rd.compute_list_bind_compute_pipeline(list, _expand_pipeline)
+		_rd.compute_list_bind_uniform_set(list, set, 0)
+		_rd.compute_list_bind_uniform_set(list, frame_set, 1)
+		_rd.compute_list_set_push_constant(list, push, push.size())
+		_rd.compute_list_dispatch(list, groups, 1, 1)
+		_rd.compute_list_end()
+		base += groups
+	for id: int in _dirty:
+		var slot: Dictionary = _slots[id]
+		if _rd.blas_build(slot.blas) == OK and not slot.posed:
+			slot.posed = true
+			_changed[id] = true
+	_dirty.clear()
+	_scene_stale = true
+
+func _build_scene(instances: Array, frame: Dictionary) -> bool:
+	var steady := [_static_version, int(frame.get("held_list", -1))]
+	if steady != _steady_for or not _changed.is_empty():
+		_steady_for = steady
+		_steady_list = _held_instances(frame.get("groups", []))
+		_changed.clear()
+		_scene_stale = true
+	# Nothing built, moved, come or gone: last frame's stands.
+	if not _scene_stale and instances == _last_instances: return _tlas.is_valid()
+	_last_instances = instances
+	var list := _steady_list.duplicate()
+	list.append_array(_describe(instances, _dynamic_pool))
+	if list.is_empty():
+		_scene_stale = true
+		return false
+	if list.size() > _tlas_capacity:
+		if _tlas.is_valid(): _rd.free_rid(_tlas)
+		_tlas_capacity = maxi(1024, nearest_po2(list.size()))
+		_tlas = _rd.tlas_create(_tlas_capacity, RenderingDevice.ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT)
+	_scene_stale = not _tlas.is_valid() or _rd.tlas_build(_tlas, list) != OK
+	return not _scene_stale
+
+## The statics and the held groups, each described again only when its version
+## or something in it changed.
+func _held_instances(groups: Array) -> Array[RDAccelerationStructureInstance]:
+	var list: Array[RDAccelerationStructureInstance] = []
+	var described := {}
+	for group: Array in [[&"", _static_version, _statics]] + groups:
+		var held: Array = _group_lists.get(group[0], [])
+		var stale: bool = held.is_empty() or held[1] != group[1]
+		if not stale:
+			for id: int in _changed:
+				if held[3].has(id):
+					stale = true
+					break
+		if stale:
+			var ids := {}
+			for entry: Array in group[2]: ids[entry[0]] = true
+			held = [group[0], group[1], _describe(group[2]), ids]
+		described[group[0]] = held
+		list.append_array(held[2])
+	_group_lists = described
+	return list
+
+## `pool` reuses the instance descriptions of the moving objects from frame to
+## frame.
+func _describe(entries: Array, pool: Array = []) -> Array[RDAccelerationStructureInstance]:
+	var list: Array[RDAccelerationStructureInstance] = []
+	var reuse := pool.size()
+	for entry: Array in entries:
+		var slot: Dictionary = _slots.get(entry[0], {})
+		if slot.is_empty() or not slot.posed: continue
+		var instance: RDAccelerationStructureInstance
+		if list.size() < reuse: instance = pool[list.size()]
+		else:
+			instance = RDAccelerationStructureInstance.new()
+			pool.append(instance)
+		instance.transform = entry[1]
+		instance.id = slot.index | (int(entry[3]) << 16 if entry.size() > 3 else 0)
+		instance.mask = entry[2]
+		instance.flags = slot.facing
+		instance.blas = slot.blas
+		instance.hit_sbt_range = _hit_range
+		list.append(instance)
+	return list
+
+# -- passes ---------------------------------------------------------------------
+
+## The frame block, in pt_shaders.gd FRAME's order. The frame's keys:
+##   sun_direction, sun_color, ambient    required, as the block documents them
+##   lights          PackedFloat32Array, 16 a light (pt_scene.gd light records)
+##   history, samples, bounces
+##   fog, tuning, sky_top, sky_horizon, limits, view_flags, user   optional
+##   sky_image       Image of the sky all round (pt_scene.gd sky_image), linear;
+##                   a new Image object is uploaded, the same one is not
+##   sky_strength    its brightness (default 1)
+##   glows           glowing surfaces that give light: [id, Transform3D, mean
+##                   radiance (Color), reach in metres]
+##   textures        the game's Texture2Ds (user_textures of them)
+##   filter_passes   smoothing steps, each twice as wide as the last (default 4)
+##   scale           pixels a lighting sample covers each way: 1 (default) to 4
+func _write_frame(scene: RenderSceneData, frame: Dictionary, size: Vector2i, moves: bool) -> void:
+	var camera := scene.get_cam_transform()
+	# The camera projection carries the renderer's depth correction
+	# (get_ray_projection lacks it, and every primary ray would miss).
+	var projection := scene.get_cam_projection()
+	var view_projection := projection * Projection(camera.affine_inverse())
+	var flags := (1 if history_reset else 0) | int(frame.get("view_flags", 0)) | (16 if moves else 0) | (0 if _cut.is_empty() else 32)
+	history_reset = false
+	var data := PackedByteArray()
+	data.resize(_frame_bytes)
+	var at := 0
+	for matrix: Projection in [projection.inverse(), Projection(camera), _previous_view_projection]:
+		for column: Vector4 in [matrix.x, matrix.y, matrix.z, matrix.w]:
+			at = _put4(data, at, column)
+	at = _put4(data, at, Vector4(camera.origin.x, camera.origin.y, camera.origin.z, 1.0))
+	at = _put4(data, at, Vector4(_previous_camera.x, _previous_camera.y, _previous_camera.z, 1.0))
+	for key: String in ["sun_direction", "sun_color", "ambient"]: at = _put4(data, at, frame[key])
+	var lights: PackedFloat32Array = frame.lights
+	var light_count := lights.size() / LIGHT_FLOATS
+	if _with_glows and frame.has("glows"):
+		# A copy: the packet's own must stay as it came.
+		lights = lights.duplicate()
+		# They come first: one without a record gives no light at all.
+		var glowing := _glow_records(frame.glows)
+		var glow_lights := glowing[0]
+		var turns := glowing[1]
+		var room := light_limit / 2 * LIGHT_FLOATS
+		if glow_lights.size() > room:
+			glow_lights.resize(room)
+			turns.resize(room)
+		room = light_limit * LIGHT_FLOATS - 2 * glow_lights.size()
+		if lights.size() > room: lights.resize(room)
+		light_count = (lights.size() + glow_lights.size()) / LIGHT_FLOATS
+		for i in glow_lights.size() / LIGHT_FLOATS: glow_lights[i * LIGHT_FLOATS + 13] = light_count + i
+		lights.append_array(glow_lights)
+		lights.append_array(turns)
+	light_count = mini(light_count, light_limit)
+	if not lights.is_empty():
+		_rd.buffer_update(_light_buffer, 0, mini(lights.size(), light_limit * LIGHT_FLOATS) * 4, lights.to_byte_array())
+	for value: int in [_frame_number, size.x, size.y, flags, light_count, int(frame.history), int(frame.samples), int(frame.bounces)]:
+		data.encode_u32(at, value)
+		at += 4
+	at = _put4(data, at, frame.get("fog", Vector4.ZERO))
+	at = _put4(data, at, frame.get("tuning", Vector4(1.0, 0.0, 0.5, 1.0)))
+	at = _put4(data, at, frame.get("sky_top", Vector4.ZERO))
+	at = _put4(data, at, frame.get("sky_horizon", Vector4(0.0, 0.0, 0.0, 1.0)))
+	var limits: Vector4 = frame.get("limits", Vector4.ZERO)
+	limits.y = _scale
+	_update_sky(frame.get("sky_image"))
+	limits.z = float(frame.get("sky_strength", 1.0)) if _sky.is_valid() else 0.0
+	at = _put4(data, at, limits)
+	var user: Array = frame.get("user", [])
+	for i in _user_vec4: at = _put4(data, at, user[i] if i < user.size() else Vector4.ZERO)
+	assert(at == _frame_bytes)
+	_rd.buffer_update(_frame_buffer, 0, _frame_bytes, data)
+	_previous_view_projection = view_projection
+	_previous_camera = camera.origin
+	_frame_number += 1
+
+func _update_sky(image: Image) -> void:
+	if image == _sky_image: return
+	_sky_image = image
+	if _sky.is_valid(): _rd.free_rid(_sky)
+	_sky = RID()
+	history_reset = true
+	if image == null: return
+	var picture: Image = image.duplicate()
+	if picture.is_compressed(): picture.decompress()
+	picture.clear_mipmaps()
+	picture.convert(Image.FORMAT_RGBAF)
+	picture.generate_mipmaps()
+	picture.convert(Image.FORMAT_RGBAH)
+	var format := RDTextureFormat.new()
+	format.width = picture.get_width()
+	format.height = picture.get_height()
+	format.mipmaps = picture.get_mipmap_count() + 1
+	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	_sky = _rd.texture_create(format, RDTextureView.new(), [picture.get_data()])
+
+func _trace(buffers: RenderSceneBuffersRD, scene: RenderSceneData, frame: Dictionary, size: Vector2i, moves: bool) -> void:
+	var albedo := RDUniform.new()
+	albedo.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	albedo.binding = 5
+	albedo.add_id(_sampler)
+	albedo.add_id(_albedo)
+	var tlas := RDUniform.new()
+	tlas.uniform_type = RenderingDevice.UNIFORM_TYPE_ACCELERATION_STRUCTURE
+	tlas.binding = 1
+	tlas.add_id(_tlas)
+	var sheet := RDUniform.new()
+	sheet.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	sheet.binding = 10
+	sheet.add_id(_sampler)
+	sheet.add_id(_sheets)
+	var frame_block := frame_uniform()
+	var common: Array[RDUniform] = [frame_block, tlas, _storage(2, _corners), _storage(3, _corner_uv), _storage(4, _slot_buffer), albedo, _storage(6, _light_buffer),
+		_storage(9, _glows), _sampled(7, _sky if _sky.is_valid() else _black, _smooth)]
+	if sheets > 0: common.append(sheet)
+	if _user_textures > 0:
+		var textures := RDUniform.new()
+		textures.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		textures.binding = 8
+		var given: Array = frame.get("textures", [])
+		for i in _user_textures:
+			var texture: Texture2D = given[i] if i < given.size() else null
+			var rid := RenderingServer.texture_get_rd_texture(texture.get_rid()) if texture != null else RID()
+			textures.add_id(_smooth)
+			textures.add_id(rid if rid.is_valid() else _black)
+		common.append(textures)
+
+	var previous := _parity
+	var current := 1 - _parity
+	_parity = current
+	var was := str(previous)
+	var now := str(current)
+	var depth := _sampled(0, buffers.get_depth_layer(0), _nearest)
+	var normal := _sampled(1, buffers.get_texture("forward_clustered", "normal_roughness"), _nearest)
+	var color := buffers.get_color_layer(0)
+	var trace_set: Array[RDUniform] = [depth, normal, _image(2, _images["light" + was]), _image(3, _images["guide" + was]),
+		_image(4, _images["light" + now]), _image(5, _images["guide" + now]), _image(6, _images.primary),
+		_image(7, _images["sun" + was]), _image(8, _images["sun" + now]), _image(9, color),
+		_image(10, _images["specular" + was]), _image(11, _images["specular" + now]), _image(12, _images.surface),
+		_sampled(13, buffers.get_velocity_layer(0) if moves else buffers.get_depth_layer(0), _nearest),
+		_image(14, _images["moment" + was]), _image(15, _images["moment" + now])]
+	var rays := _rd.raytracing_list_begin()
+	_rd.raytracing_list_bind_raytracing_pipeline(rays, _trace_pipeline)
+	_rd.raytracing_list_bind_uniform_set(rays, UniformSetCacheRD.get_cache(_trace_shader, 0, common), 0)
+	_rd.raytracing_list_bind_uniform_set(rays, UniformSetCacheRD.get_cache(_trace_shader, 1, trace_set), 1)
+	_rd.raytracing_list_trace_rays(rays, 0, _sbt, size.x, size.y, 1)
+	_rd.raytracing_list_end()
+	_rd.capture_timestamp("PT traced")
+
+	if _denoiser != null and _denoiser.denoise(self, buffers, scene, size): return
+	var frame_only: Array[RDUniform] = [frame_block]
+	var cells := (size + Vector2i(_scale - 1, _scale - 1)) / _scale
+	var light: RID = _images["light" + now]
+	for pass_index in int(frame.get("filter_passes", 4)):
+		var target: RID = _images["filter" + str(pass_index % 2)]
+		var filter_set: Array[RDUniform] = [_image(0, light), _image(1, _images["guide" + now]), _image(2, target), _image(3, _images["moment" + now])]
+		_compute(_filter_pipeline, UniformSetCacheRD.get_cache(_filter_shader, 0, frame_only), UniformSetCacheRD.get_cache(_filter_shader, 1, filter_set), cells,
+			[1 << pass_index, 1 if pass_index == 0 else 0, 0, 0])
+		light = target
+	var composite_set: Array[RDUniform] = [_image(0, light), _image(1, _images["guide" + now]), _image(2, _images.surface), _image(3, color), _image(4, _images.primary), _image(5, _images["specular" + now])]
+	_compute(_composite_pipeline, UniformSetCacheRD.get_cache(_composite_shader, 0, frame_only), UniformSetCacheRD.get_cache(_composite_shader, 1, composite_set), size)
+
+func _compute(pipeline: RID, set0: RID, set1: RID, size: Vector2i, push := []) -> void:
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, pipeline)
+	_rd.compute_list_bind_uniform_set(list, set0, 0)
+	_rd.compute_list_bind_uniform_set(list, set1, 1)
+	if not push.is_empty():
+		var bytes := PackedInt32Array(push).to_byte_array()
+		_rd.compute_list_set_push_constant(list, bytes, bytes.size())
+	_rd.compute_list_dispatch(list, (size.x + 7) / 8, (size.y + 7) / 8, 1)
+	_rd.compute_list_end()
+
+## For a denoiser of the game's: the images by name ("light", "guide", "sun",
+## "specular", "moment" of this frame; "primary", "surface").
+func image(image_name: String) -> RID:
+	return _images.get(image_name, _images.get(image_name + str(_parity), RID()))
+
+## And the frame block (set 0, binding 0 in pt_shaders.gd FRAME).
+func frame_uniform() -> RDUniform:
+	return _storage(0, _frame_buffer)
+
+static func _put4(data: PackedByteArray, at: int, v: Vector4) -> int:
+	data.encode_float(at, v.x)
+	data.encode_float(at + 4, v.y)
+	data.encode_float(at + 8, v.z)
+	data.encode_float(at + 12, v.w)
+	return at + 16
+
+static func _sampled(binding: int, texture: RID, sampler: RID) -> RDUniform:
+	var uniform := RDUniform.new()
+	uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	uniform.binding = binding
+	uniform.add_id(sampler)
+	uniform.add_id(texture)
+	return uniform
+
+static func _storage(binding: int, buffer: RID) -> RDUniform:
+	var uniform := RDUniform.new()
+	uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+	uniform.binding = binding
+	uniform.add_id(buffer)
+	return uniform
+
+static func _image(binding: int, texture: RID) -> RDUniform:
+	var uniform := RDUniform.new()
+	uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+	uniform.binding = binding
+	uniform.add_id(texture)
+	return uniform
+
+func _free_all() -> void:
+	if _rd == null: return
+	_clear_scene()
+	var owned: Array[RID] = [_tlas, _sbt, _expand_pipeline, _skin_pipeline, _trace_pipeline, _filter_pipeline, _composite_pipeline,
+		_expand_shader, _skin_shader, _trace_shader, _filter_shader, _composite_shader,
+		_source, _source_uv, _indices, _corner_uv, _jobs, _corners, _slot_buffer, _frame_buffer, _light_buffer, _albedo, _sheets, _sampler, _nearest, _smooth, _black, _sky, _deforms, _glows]
+	_sky_image = null
+	_free_images()
+	for rid in owned:
+		if rid.is_valid(): _rd.free_rid(rid)
+	_tlas = RID()
+	_sbt = RID()
+	_tlas_capacity = 0
+	for rid_name: StringName in [&"_expand_shader", &"_expand_pipeline", &"_skin_shader", &"_skin_pipeline", &"_trace_shader", &"_trace_pipeline",
+			&"_filter_shader", &"_filter_pipeline", &"_composite_shader", &"_composite_pipeline", &"_source", &"_source_uv", &"_indices", &"_corners", &"_corner_uv", &"_jobs",
+			&"_slot_buffer", &"_frame_buffer", &"_light_buffer", &"_albedo", &"_sheets", &"_sampler", &"_nearest", &"_smooth", &"_black", &"_sky", &"_deforms", &"_glows"]:
+		set(rid_name, RID())
+	_mutex.lock()
+	_ready_state = UNTRIED
+	_mutex.unlock()
