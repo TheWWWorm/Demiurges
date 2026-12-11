@@ -1,6 +1,8 @@
 # Engine patches are applied byte for byte; shell scripts run in Linux/WSL.
 engine_patches/**/*.patch -text
 tools/engine/*.sh text eol=lf
+# The path tracer builds shaders out of its own text, which CRLF breaks.
+game/addons/godot_pathtracer/** text eol=lf
 
 # Keep captured audit evidence and archived snapshots byte-for-byte, including
 # the whitespace and line endings covered by their recorded checksums.
