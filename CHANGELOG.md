@@ -2,7 +2,14 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
-## Unreleased
+## 0.41.0
+
+### Engine
+
+- Demiurges now runs on Godot 4.8 on every platform; the Windows build carries the same NVIDIA DLSS and AMD FSR support as before.
+- Path tracing uses the shared path tracer, which traces with ray queries on Godot 4.8: the same picture in less time. It traces less of the map around the view and further only towards the sun. While it traces, DLSS Ray Reconstruction stays off.
+- With path tracing, lamp shadows of moving figures keep up with them instead of following about half a second behind.
+- Windows: a first start with empty shader caches, including the launcher's graphics check, no longer stays running after it quits (0.40.3 did the same).
 
 ### Features
 
