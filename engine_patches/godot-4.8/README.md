@@ -35,6 +35,12 @@ renderer on Vulkan. Other platforms use the stock templates.
       unlocked unlink in the element's destructor could leave a freed
       material at the head of the queue, and the next update looped on it
       forever (a flood of `self_list.h` add/remove errors, then a hang)
+  17. `0017` at exit, the thread pool waits until every worker counts itself
+      idle; a worker that woke while tasks were still queued went back to
+      sleep uncounted and nothing woke it again. With low-priority tasks
+      queued (the background shader group of `0005`, on a start with empty
+      shader caches) the process never ended. Whichever worker finds the
+      queues empty now wakes the uncounted ones
 - SDK headers are not part of the series. `tools/engine/prepare_streamline_sdk.py`
   and `tools/engine/prepare_fsr_sdk.py` install them (and stage the signed
   runtime DLLs and licences) from the pinned, hash-checked SDK releases.
@@ -51,9 +57,9 @@ module_mono_enabled=no module_openxr_enabled=no accesskit=no
 `tools/engine/build_windows_template.sh WORK_DIR OUTPUT_DIR` does all of the
 above for `template_release` and `template_debug`.
 
-Stock 4.8 has none of these changes. Patches `0011` and `0014` to `0016` are
-fixes to the engine itself; the last three matter only with the separate
-render thread. `tools/run_threaded_pt.ps1` runs the game that way with a
+Stock 4.8 has none of these changes. Patches `0011`, `0014` to `0016` and
+`0017` are fixes to the engine itself; `0014` to `0016` matter only with the
+separate render thread. `tools/run_threaded_pt.ps1` runs the game that way with a
 development editor that has `0014` to `0016` and no SDKs; that editor must not
 replace an export template. The exported game already starts a Forward+ run
 with the separate render thread where the template has the SDKs
