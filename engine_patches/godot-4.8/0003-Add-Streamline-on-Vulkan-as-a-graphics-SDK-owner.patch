@@ -1006,7 +1006,7 @@ index 00000000..20d758f5
 +	pref.renderAPI = sl::RenderAPI::eVulkan;
 +	pref.applicationId = 0;
 +	pref.engine = sl::EngineType::eCustom;
-+	pref.engineVersion = "Godot 4.7 / Demiurges";
++	pref.engineVersion = "Godot 4.8 / Demiurges";
 +	pref.projectId = "5d1f8c7e-3b2a-4d6e-9f40-7a1c2e8b9d36";
 +	// Vulkan manual hooking: Godot creates the instance and device itself and
 +	// routes only the hooked swapchain and surface calls through Streamline.
