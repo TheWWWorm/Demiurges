@@ -92,10 +92,14 @@ const ARENA_GLOW_REACH := 14.0
 ## Scene membership is re-read this often (seconds).
 const SCAN_INTERVAL := 0.5
 ## The adventure map traces only the ground the camera sees and this much
-## round it (world units; a map cell is 2): sun rays from tall objects and
-## light bounced off their sides reach no further worth seeing. A revealed
-## map otherwise sends every object on it to the ray scene each frame.
-const TRACE_MARGIN := 40.0
+## round it (world units; a map cell is 2): light bounced off the sides of what
+## stands there reaches no further worth seeing. A revealed map otherwise sends
+## every object on it to the ray scene each frame, and each costs about a
+## microsecond.
+const TRACE_MARGIN := 16.0
+## Towards the sun it goes as far as something this tall throws its shadow.
+const TRACE_HEIGHT := 12.0
+const TRACE_SHADOW := 40.0
 ## The region moves in steps of this size, so a scrolling camera rarely
 ## changes what is traced.
 const TRACE_STEP := 16.0
@@ -1598,8 +1602,15 @@ func _trace_region() -> Rect2:
 		var at := origin + direction * maxf(reach, 0.0)
 		low = Vector2(minf(low.x, at.x), minf(low.y, at.z))
 		high = Vector2(maxf(high.x, at.x), maxf(high.y, at.z))
-	low = ((low - Vector2.ONE * TRACE_MARGIN) / TRACE_STEP).floor() * TRACE_STEP
-	high = ((high + Vector2.ONE * TRACE_MARGIN) / TRACE_STEP).ceil() * TRACE_STEP
+	var margin := Vector2.ONE * TRACE_MARGIN
+	var sunward := Vector2.ZERO
+	if is_instance_valid(_sun) and _sun.is_inside_tree():
+		var sun := _sun.global_transform.basis.z.normalized()
+		sunward = (Vector2(sun.x, sun.z) * TRACE_HEIGHT / maxf(sun.y, 0.05)).limit_length(TRACE_SHADOW)
+	low -= margin.max(-sunward)
+	high += margin.max(sunward)
+	low = (low / TRACE_STEP).floor() * TRACE_STEP
+	high = (high / TRACE_STEP).ceil() * TRACE_STEP
 	return Rect2(low, high - low)
 
 func _effect_check(delta: float) -> void:
