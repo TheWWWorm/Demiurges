@@ -10,10 +10,11 @@ has counted itself idle. A thread counts itself only when it sees both
 task queues empty. One that woke while tasks were still queued, and found
 none it could take, went back to sleep uncounted, and nothing woke it again
 after the queues drained. Low-priority tasks waiting for a low-priority slot
-are exactly that case: with the background temporal shader group (0005)
-still compiling at exit, most of the pool stayed asleep and uncounted and
-the process never ended (seen with empty shader caches: 10 of 32 threads
-counted, both queues empty, the main thread waiting in the first loop).
+are exactly that case: with the temporal shader group still compiling at
+exit (the DLSS effect of 0006 starts it at low priority, through 0005),
+most of the pool stayed asleep and uncounted and the process never ended
+(seen with empty shader caches: 10 of 32 threads counted, both queues
+empty, the main thread waiting in the first loop).
 
 Whichever thread sees the queues empty now wakes the threads not yet
 counted, whether or not it was counted itself: the thread that runs the

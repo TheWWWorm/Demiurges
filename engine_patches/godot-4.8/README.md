@@ -38,8 +38,8 @@ renderer on Vulkan. Other platforms use the stock templates.
   17. `0017` at exit, the thread pool waits until every worker counts itself
       idle; a worker that woke while tasks were still queued went back to
       sleep uncounted and nothing woke it again. With low-priority tasks
-      queued (the background shader group of `0005`, on a start with empty
-      shader caches) the process never ended. Whichever worker finds the
+      queued (the temporal shader group `0006` starts at low priority through
+      `0005`, on a start with empty shader caches) the process never ended. Whichever worker finds the
       queues empty now wakes the uncounted ones
 - SDK headers are not part of the series. `tools/engine/prepare_streamline_sdk.py`
   and `tools/engine/prepare_fsr_sdk.py` install them (and stage the signed
