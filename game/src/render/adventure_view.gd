@@ -1548,7 +1548,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				var body := state.object(corpse)
 				# First game: the click uses what the cursor shows, also a
 				# castle tower or figure drawn over the ground behind it.
-				var shown := _object_at(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL, event.position, event.device == InputEvent.DEVICE_ID_EMULATION) if hud != null else -1
+				var shown := _object_at(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL, event.position, event.device == ELTouchInput.DEVICE) if hud != null else -1
 				# Second game: the click uses the figure the cursor shows (its
 				# drawn body, else its reach, ELSecondMapTooltips.object_at), not
 				# the ground tile under the pointer: a click off a creature's

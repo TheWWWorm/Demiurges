@@ -14,6 +14,9 @@ extends Node
 
 const HOLD_SECONDS := 0.5
 const DOUBLE_TAP_MS := 330
+## The device the mouse events made here name. Not the engine's mark for
+## emulated ones: since Godot 4.8 its buttons, lists and fields ignore those.
+const DEVICE := 64
 
 ## Touch mode in use; read by views that change their behaviour on touch
 ## (for example no edge scrolling under a finger).
@@ -34,6 +37,8 @@ var _elapsed := 0.0
 ## "", "drag" (left drag on a panel), "world" (camera drag), "hold", "pair", "done".
 var _mode := ""
 var _right_down := false
+## The drag also scrolls the list under it (see _scrolls_list).
+var _scrolling := false
 var _pair := PackedVector2Array()
 var _tap_ms := -100000
 var _tap_at := Vector2(-1000, -1000)
@@ -93,7 +98,10 @@ func _window_touch(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag): return
 	var point: Vector2 = get_viewport().get_final_transform().affine_inverse() * event.position
 	if event is InputEventScreenTouch:
-		if event.pressed: _press(event.index, point)
+		# Godot 4.8 on Android tells of a finger held down with a second
+		# press, which would start the touch anew.
+		if event.pressed and event.get(&"long_press") == true and fingers.has(event.index): pass
+		elif event.pressed: _press(event.index, point)
 		else: _release(event.index, point, event.canceled)
 	else:
 		_drag(event.index, point)
@@ -126,7 +134,7 @@ func _press(index: int, point: Vector2) -> void:
 		_control = get_viewport().gui_get_hovered_control()
 		return
 	# A second finger turns a pending touch into a camera gesture.
-	if _mode == "drag": button(_last, false)
+	if _mode == "drag": _end_drag(_last)
 	if _right_down:
 		button(_last, false, MOUSE_BUTTON_RIGHT)
 		_right_down = false
@@ -156,11 +164,14 @@ func _drag(index: int, point: Vector2) -> void:
 		else:
 			_mode = "drag"
 			button(_start, true)
+			_scrolling = _scrolls_list(_control)
+			if _scrolling: _finger(_start, true)
 	if _mode == "world":
 		var target := camera_owner()
 		if target != null: target.call("touch_pan", point - relative, point)
 	elif _mode == "drag":
 		motion(point, relative, MOUSE_BUTTON_MASK_LEFT)
+		if _scrolling: _finger_drag(point, relative)
 
 ## Two fingers: the midpoint's travel and the twist turn and tilt; the change
 ## of spread zooms.
@@ -184,7 +195,7 @@ func _release(index: int, point: Vector2, canceled: bool) -> void:
 	fingers.erase(index)
 	if index == _primary:
 		match _mode:
-			"drag": button(point, false)
+			"drag": _end_drag(point)
 			"hold":
 				if _right_down: button(point, false, MOUSE_BUTTON_RIGHT)
 				_right_down = false
@@ -227,7 +238,7 @@ func _is_world(control: Control) -> bool:
 ## the finger is known before deciding what the gesture is.
 func _hover(point: Vector2) -> void:
 	var event := InputEventMouseMotion.new()
-	event.device = InputEvent.DEVICE_ID_EMULATION
+	event.device = DEVICE
 	event.position = point
 	event.global_position = point
 	_emitting = true
@@ -236,7 +247,7 @@ func _hover(point: Vector2) -> void:
 
 func motion(point: Vector2, relative: Vector2, mask := 0) -> void:
 	var event := InputEventMouseMotion.new()
-	event.device = InputEvent.DEVICE_ID_EMULATION
+	event.device = DEVICE
 	event.position = point
 	event.global_position = point
 	event.relative = relative
@@ -247,13 +258,50 @@ func motion(point: Vector2, relative: Vector2, mask := 0) -> void:
 
 func button(point: Vector2, pressed: bool, which := MOUSE_BUTTON_LEFT, double := false) -> void:
 	var event := InputEventMouseButton.new()
-	event.device = InputEvent.DEVICE_ID_EMULATION
+	event.device = DEVICE
 	event.position = point
 	event.global_position = point
 	event.button_index = which
 	event.pressed = pressed
 	event.double_click = double
 	event.button_mask = (MOUSE_BUTTON_MASK_LEFT if which == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT) if pressed else 0
+	_emitting = true
+	get_viewport().push_input(event, true)
+	_emitting = false
+
+func _end_drag(point: Vector2) -> void:
+	button(point, false)
+	if _scrolling: _finger(point, false)
+	_scrolling = false
+
+## True where a left drag on `control` scrolls a list: since Godot 4.8 only a
+## finger's own events do that, no longer the mouse events made of them. (A
+## dialog gets those from the engine.)
+func _scrolls_list(control: Control) -> bool:
+	if Engine.get_version_info().hex < 0x040800 or _window_focused(): return false
+	var node: Node = control if is_instance_valid(control) else null
+	while node is Control:
+		if node is ScrollContainer: return true
+		if (node as Control).mouse_filter == Control.MOUSE_FILTER_STOP: return false
+		node = node.get_parent()
+	return false
+
+## A finger's own events for such a list. Marked as emulated: buttons, which
+## already have the mouse events, ignore them then.
+func _finger(point: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.device = InputEvent.DEVICE_ID_EMULATION
+	event.position = point
+	event.pressed = pressed
+	_emitting = true
+	get_viewport().push_input(event, true)
+	_emitting = false
+
+func _finger_drag(point: Vector2, relative: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.device = InputEvent.DEVICE_ID_EMULATION
+	event.position = point
+	event.relative = relative
 	_emitting = true
 	get_viewport().push_input(event, true)
 	_emitting = false
@@ -270,7 +318,7 @@ static func tap_key(keycode: Key) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not fingers.is_empty():
-		if _mode == "drag": button(_last, false)
+		if _mode == "drag": _end_drag(_last)
 		if _right_down: button(_last, false, MOUSE_BUTTON_RIGHT)
 		_right_down = false
 		fingers.clear()

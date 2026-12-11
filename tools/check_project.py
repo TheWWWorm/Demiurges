@@ -34,6 +34,7 @@ SMOKE = (
     "map_light_budget_check.gd",
     "world_map_material_night_check.gd",
     "world_map_beacon_check.gd",
+    "touch_input_check.gd",
 )
 
 # These native-asset fixtures use the same fixed Steam locations as their
