@@ -104,21 +104,8 @@ func _run() -> void:
 	check(sdk.frame_rate_cap(0, 71) == 71 and sdk.frame_rate_cap(-1, 71) == 71 and sdk.frame_rate_cap(240, 71) == 71, "frame generation caps V-Sync, unlimited and higher caps to the recommendation")
 	check(sdk.frame_rate_cap(50, 71) == 50, "a lower player cap is kept under frame generation")
 
-	# The Ray Reconstruction guide program: only the define differs from the
-	# ordinary smoothing program, which keeps its exact source.
-	var shaders := preload("res://src/render/path_trace_shaders.gd")
-	var guides: String = shaders.reconstruction_filter()
-	check(guides != shaders.FILTER and guides.count("#define RAY_RECONSTRUCTION") == 1, "the guide program adds its define once")
-	check(not shaders.FILTER.contains("#define RAY_RECONSTRUCTION") and shaders.FILTER.count("#ifdef RAY_RECONSTRUCTION") == 4, "the ordinary smoothing program leaves every guide block out")
-	var rd := RenderingServer.get_rendering_device()
-	if rd != null:
-		for source: String in [shaders.FILTER, guides]:
-			var program := RDShaderSource.new()
-			program.source_compute = source
-			var spirv := rd.shader_compile_spirv_from_source(program)
-			check(spirv.compile_error_compute.is_empty(), "%s compiles: %s" % ["guide program" if source == guides else "smoothing program", spirv.compile_error_compute])
-	else:
-		print("No rendering device: shader compilation skipped.")
+	# The path tracer (the shared addon) smooths its own light.
+	check(not sdk.TRACER_RECONSTRUCTS and ELPathTracing.ray_reconstruction_report.is_empty(), "the path tracer uses no Ray Reconstruction, and reports none")
 
 	if not stock:
 		print("SDK singletons present: stock-engine checks skipped.")
@@ -141,10 +128,6 @@ func _run() -> void:
 		check(sdk.active_upscaler(values) == sdk.OFF and sdk.available_frame_generation(values) == sdk.OFF, "saved DLSS choices stay unused")
 		check(not sdk.ray_reconstruction_compiled() and sdk.ray_reconstruction_reason(values) == sdk.NO_NVIDIA, "Ray Reconstruction unavailable: " + sdk.ray_reconstruction_reason(values))
 		check(not sdk.ray_reconstruction_active(values), "saved Ray Reconstruction stays unused")
-		var tracer := ELPathTracing.new()
-		tracer.settings = loaded
-		check(not tracer._ray_reconstruction(), "the path tracer asks for no Ray Reconstruction")
-		tracer.free()
 		check(not ClassDB.class_has_method("RenderSceneBuffersRD", "set_dlss_ray_reconstruction"), "stock engine: no Ray Reconstruction inputs")
 		check(not sdk.needs_restart(values) and not sdk.needs_forward_plus(values), "saved DLSS choices ask for no restart and no renderer change")
 		check(not sdk.write_owner_file(values), "stock engine: the owner file is not written")

@@ -10,6 +10,9 @@ The optional adventure terrain detail in `src/render/adventure_terrain.gdshader`
 adapts the texture-derived relief and bounded contrast technique from the
 Apache-2.0 licensed Cursed Lands engine by TheWWWorm, for Etherlords' tile atlas.
 
+The path tracer in `addons/godot_pathtracer` is the Apache-2.0 licensed
+godot-pathtracer by TheWWWorm, which began as this engine's own.
+
 The optional shadow filtering follows the quality-setting approach of the
 Apache-2.0 licensed Cursed Lands engine by TheWWWorm.
 

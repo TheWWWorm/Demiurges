@@ -86,7 +86,7 @@ var _reserves: Array = []
 var _sell_target: Button
 var _hover_key := ""
 var _hover_wait := 0.0
-var path_tracing: ELPathTracing
+var path_tracing: Node
 var _traced_arena: Object
 var _rail: H.Frame
 var _rail_box: VBoxContainer
@@ -1796,7 +1796,7 @@ func _input(event: InputEvent) -> void:
 	# Every move first counts as over the interface; one that no control
 	# takes reaches _unhandled_input and marks the battlefield.
 	if event is InputEventMouseMotion: _on_board = false
-	if event is InputEventMouse: _touch_pointer = event.device == InputEvent.DEVICE_ID_EMULATION
+	if event is InputEventMouse: _touch_pointer = event.device == ELTouchInput.DEVICE
 	# The right button's release after it cancelled a drag does nothing more.
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed and _carry_swallow_right:
 		_carry_swallow_right = false

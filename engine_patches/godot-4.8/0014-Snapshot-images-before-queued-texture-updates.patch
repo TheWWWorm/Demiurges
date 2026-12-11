@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: WWWorm <noreply@localhost>
+Date: Fri, 11 Dec 2026 17:21:47 +0100
+Subject: [PATCH] Snapshot images before queued texture updates
+
+With a separate render thread, texture_2d_update() queues a reference to the
+caller's Image. The caller may go on editing it (a font atlas does), and the
+render thread then uploads pixels that do not belong to this update. Queue a
+copy instead; its pixel data is copied only when it is written to.
+---
+ servers/rendering/rendering_server_default.h | 16 +++++++++++++++-
+ 1 file changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/servers/rendering/rendering_server_default.h b/servers/rendering/rendering_server_default.h
+index a0360554..cc05d347 100644
+--- a/servers/rendering/rendering_server_default.h
++++ b/servers/rendering/rendering_server_default.h
+@@ -224,7 +224,21 @@ public:
+ 	}
+ 
+ 	//these go through command queue if they are in another thread
+-	FUNC3(texture_2d_update, RID, const Ref<Image> &, int)
++	virtual void texture_2d_update(RID p_texture, const Ref<Image> &p_image, int p_layer) override {
++		WRITE_ACTION
++		if (ASYNC_COND_PUSH) {
++			// A retained Image can still be edited by its caller (for example a
++			// font atlas). Queue a value snapshot, with copy-on-write pixel data.
++			Ref<Image> snapshot;
++			if (p_image.is_valid()) {
++				snapshot = p_image->duplicate();
++			}
++			command_queue.push(RSG::texture_storage, &RendererTextureStorage::texture_2d_update, p_texture, snapshot, p_layer);
++		} else {
++			command_queue.flush_if_pending();
++			RSG::texture_storage->texture_2d_update(p_texture, p_image, p_layer);
++		}
++	}
+ 	FUNC2(texture_3d_update, RID, const Vector<Ref<Image>> &)
+ 	FUNC4(texture_external_update, RID, int, int, uint64_t)
+ 	FUNC2(texture_proxy_update, RID, RID)

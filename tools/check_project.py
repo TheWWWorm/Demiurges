@@ -19,10 +19,8 @@ SMOKE = (
     "lighting_presentation_check.gd",
     "day_night_check.gd",
     "path_tracing_night_check.gd",
-    "path_tracing_submission_check.gd",
     "path_tracing_thread_check.gd",
     "path_tracing_hidden_window_check.gd",
-    "path_tracing_expand_cache_check.gd",
     "path_tracing_geometry_check.gd",
     "path_tracing_residency_check.gd",
     "tree_wind_check.gd",
@@ -36,6 +34,7 @@ SMOKE = (
     "map_light_budget_check.gd",
     "world_map_material_night_check.gd",
     "world_map_beacon_check.gd",
+    "touch_input_check.gd",
 )
 
 # These native-asset fixtures use the same fixed Steam locations as their

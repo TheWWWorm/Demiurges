@@ -119,7 +119,8 @@ var elapsed := 0.0
 var content_setup: ELContentSetup
 var arena: ELArena
 ## Experimental path-traced battle lighting (F7), where the renderer allows it.
-var path_tracing: ELPathTracing
+## ELPathTracing, or null where the engine has none (ELPathTracingSupport).
+var path_tracing: Node
 ## Optional DLSS / FSR upscaling and frame generation (Windows SDK builds).
 var graphics_sdk: ELGraphicsSDK
 ## Updates the Graphics page's Ray Reconstruction row (while it is shown).
@@ -417,10 +418,11 @@ func _ready() -> void:
 	day_night.scene_light = _day_night_light
 	add_child(day_night)
 	_update_fps_counter()
-	path_tracing = ELPathTracing.new()
-	path_tracing.settings = settings
-	path_tracing.translate = _t
-	add_child(path_tracing)
+	path_tracing = ELPathTracingSupport.create()
+	if path_tracing != null:
+		path_tracing.settings = settings
+		path_tracing.translate = _t
+		add_child(path_tracing)
 	graphics_sdk = ELGraphicsSDK.new()
 	graphics_sdk.settings = settings
 	graphics_sdk.scene_blockers = _frame_generation_blockers
@@ -8195,10 +8197,10 @@ func _graphics_page(page: VBoxContainer) -> void:
 		open.focus_mode = Control.FOCUS_NONE
 		var owner := _settings_menu
 		open.pressed.connect(func(): owner.options_ui.show_page("path_tracing"))
-		var state := func() -> String: return _t("Path tracing: on") if bool(settings.values.path_tracing) and ELPathTracing.available() else _t("Path tracing: off")
+		var state := func() -> String: return _t("Path tracing: on") if bool(settings.values.path_tracing) and ELPathTracingSupport.available() else _t("Path tracing: off")
 		_settings_row(traced, state.call(), "The renderer, path-traced lighting, sky light, light bounces and DLSS Ray Reconstruction.", open)
 		var caption: Label = open.get_meta("row_caption")
-		var status := _label(_path_tracing_status(), 13, ELMenuKit.NOTE_INK if _settings_kit != null else (ACCENT if ELPathTracing.available() else MUTED))
+		var status := _label(_path_tracing_status(), 13, ELMenuKit.NOTE_INK if _settings_kit != null else (ACCENT if ELPathTracingSupport.available() else MUTED))
 		status.name = "PathTracingStatus"
 		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		traced.add_child(status)
@@ -8221,7 +8223,7 @@ func _path_tracing_page(page: VBoxContainer) -> void:
 	restart.text = _t("Restart now")
 	restart.visible = int(settings.values.renderer) != running
 	_settings_row(renderer_box, "Renderer", "Path tracing needs Forward+ (Vulkan). Compatibility runs on more computers. A change takes effect after a restart.", renderer, restart)
-	var status := _label(_path_tracing_status(), 14, ELMenuKit.TITLE_INK if _settings_kit != null else (ACCENT if ELPathTracing.available() else MUTED))
+	var status := _label(_path_tracing_status(), 14, ELMenuKit.TITLE_INK if _settings_kit != null else (ACCENT if ELPathTracingSupport.available() else MUTED))
 	status.name = "PathTracingStatus"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	renderer_box.add_child(status)
@@ -8229,7 +8231,7 @@ func _path_tracing_page(page: VBoxContainer) -> void:
 	var toggle := CheckButton.new()
 	toggle.name = "PathTracing"
 	toggle.button_pressed = bool(settings.values.path_tracing)
-	toggle.disabled = not ELPathTracing.available()
+	toggle.disabled = not ELPathTracingSupport.available()
 	_settings_row(traced, "Path-traced lighting", "Real shadows, sky light, light bounced between surfaces and light from fire and spells, on maps and in battles. Costs about 2–3 ms a frame on a fast ray-tracing GPU. F7 switches it in the game.", toggle)
 	var light_view := CheckButton.new()
 	light_view.name = "LightView"
@@ -8523,7 +8525,7 @@ func _shown_profile() -> ELProfile:
 
 ## What the path tracing status line says on this computer.
 func _path_tracing_status() -> String:
-	if ELPathTracing.available(): return _t("Ready on %s.") % RenderingServer.get_video_adapter_name()
+	if ELPathTracingSupport.available(): return _t("Ready on %s.") % RenderingServer.get_video_adapter_name()
 	if RenderingServer.get_current_rendering_method() != "forward_plus": return _t("Not available with the Compatibility renderer: choose Forward+ (Vulkan) as the renderer and restart.")
 	return _t("Not available: %s has no ray-tracing support in Vulkan.") % RenderingServer.get_video_adapter_name()
 
@@ -8612,7 +8614,7 @@ func _ray_reconstruction_row(box: VBoxContainer) -> void:
 		if not message.is_empty(): _offer_restart(message, values))
 	_ray_reconstruction_refresh = func():
 		if not is_instance_valid(toggle): return
-		var reason := _t(ELGraphicsSDK.ray_reconstruction_reason(values, ELPathTracing.available() and bool(values.path_tracing)))
+		var reason := _t(ELGraphicsSDK.ray_reconstruction_reason(values, ELPathTracingSupport.available() and bool(values.path_tracing)))
 		toggle.disabled = not reason.is_empty()
 		_set_row_note(toggle, note, ELGraphicsSDK.RAY_RECONSTRUCTION_HELP, PackedStringArray([reason]) if not reason.is_empty() else PackedStringArray())
 	_ray_reconstruction_refresh.call()
@@ -9411,7 +9413,7 @@ func _cover_opening() -> void:
 	while is_instance_valid(cover) and steady < OPENING_STEADY_FRAMES and Time.get_ticks_msec() - started < OPENING_COVER_MS:
 		await RenderingServer.frame_post_draw
 		var now := Time.get_ticks_usec()
-		var drawn := not is_instance_valid(path_tracing) or not path_tracing.enabled or path_tracing.traced()
+		var drawn: bool = not is_instance_valid(path_tracing) or not path_tracing.enabled or path_tracing.traced()
 		steady = steady + 1 if drawn and now - last < OPENING_FRAME_USEC else 0
 		last = now
 	if is_instance_valid(cover):

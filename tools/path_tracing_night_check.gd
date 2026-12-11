@@ -1,6 +1,7 @@
 extends SceneTree
 ## Asset-free checks for night relighting, material identity and preview
-## history. A Forward+/Vulkan run also compiles the ray and RR programs.
+## history. A Forward+/Vulkan run also compiles the tracer's programs.
+const Look := preload("res://src/render/path_trace_look.gd")
 var failures := 0
 var checks := 0
 
@@ -19,6 +20,7 @@ func _run() -> void:
 	_lava_inputs()
 	_arena_receiver_inputs()
 	_map_context()
+	_map_night_share()
 	if ELPathTracing.available():
 		_compile_programs()
 		_lava_composite()
@@ -45,7 +47,6 @@ func _arena_receiver_inputs() -> void:
 	source.emission_enabled = true
 	part.material_override = source
 	check((int(tracer._surface(part).flags) & ELPathTracing.SURFACE_ARENA_RECEIVER) == 0, "genuine emitted light and ordinary figures never receive the arena edge flag")
-	check(ELPathTracing.Effect.FRAME_BYTES == 416, "arena fade parameters and inverse transform extend the shared frame to 416 bytes")
 	check((ELPathTracing.SURFACE_ARENA_RECEIVER & ELPathTracing.SURFACE_NO_SUN_SHADOW) == 0,
 		"receiver fading uses an independent flag and preserves scenery sun shadows")
 	part.free()
@@ -53,7 +54,7 @@ func _arena_receiver_inputs() -> void:
 
 func _map_context() -> void:
 	var tracer := ELPathTracing.new()
-	tracer._effect = ELPathTracing.Effect.new()
+	tracer._effect = ELPathTracing.Effect.new(Look.setup(1, 1, 1))
 	var world := ELAdventureScene.new()
 	var arena := ELArena.new()
 	var environment := Environment.new()
@@ -63,46 +64,58 @@ func _map_context() -> void:
 		tracer._switch({"camera": null, "root": sample[0], "sun": null, "environment": environment, "effects": null, "arena": sample[1]})
 		tracer._snapshot(0.0)
 		var frame: Dictionary = tracer._effect._frame
-		check(frame.has("map_lighting") and bool(frame.map_lighting) == (sample[0] == world),
+		check((frame.user[1].z > 0.0) == (sample[0] == world),
 			"actual scene handoff marks only adventure snapshots for map-night fill (%s)" % ("map" if sample[0] == world else ("outdoor arena" if sample[2] else "enclosed arena")))
-		check(frame.time_of_day == Vector4.ONE * ELDayNight.NIGHT_AMBIENT,
+		check(is_equal_approx(frame.user[0].w, Look.sky_share(1.0, ELDayNight.NIGHT_AMBIENT, sample[0] == world, sample[2])), "the sky's share follows the scene")
+		check(is_equal_approx(frame.user[1].x, ELDayNight.NIGHT_AMBIENT),
 			"map-night context selection preserves the frame's scene light gain")
 	tracer._effect = null
 	tracer.free()
 	arena.free()
 	world.free()
 
-func _arena_edge_gpu() -> void:
+## The frame block the hooks read, with the game's own values in it.
+func _frame_bytes(values: Dictionary) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.resize(ELPathTracing.Effect.SHADERS.FRAME_BYTES + Look.USER_VEC4 * 16)
+	for at: int in values:
+		var v: Vector4 = values[at]
+		for i in 4: bytes.encode_float(at + i * 4, v[i])
+	return bytes
+
+# Places in the block (pt_shaders.gd FRAME).
+const SUN_DIRECTION := 224
+const SUN_COLOR := 240
+const AMBIENT := 256
+const USER := 384
+
+## Runs `main` with one part of the production hooks, from `from` up to `to`:
+## its vec4s shown[] for each of the frame blocks given.
+func _probe(what: String, from: String, to: String, main: String, frames: Array[PackedByteArray], size: int) -> Array[PackedFloat32Array]:
+	var shown: Array[PackedFloat32Array] = []
+	var begin := Look.HOOKS.find(from)
+	var end := Look.HOOKS.find(to, begin)
+	check(begin >= 0 and end > begin, "production %s are available to the GPU probe" % what)
+	if begin < 0 or end <= begin: return shown
 	var rd := RenderingServer.create_local_rendering_device()
+	check(rd != null, "a local GPU device is available for %s" % what)
+	if rd == null: return shown
 	var source := RDShaderSource.new()
-	source.source_compute = ELPathTraceShaders.FRAME + '''
-layout(local_size_x=1) in;
-layout(set=1,binding=0,std430) buffer Results { float shown[]; };
-void main() {
- shown[0]=arena_edge_factor(vec3(100.0,0.0,-77.0));
- shown[1]=arena_edge_factor(vec3(84.0,0.0,-77.0));
- shown[2]=arena_edge_factor(vec3(78.25,0.0,-77.0));
- shown[3]=arena_edge_factor(vec3(72.5,0.0,-77.0));
-}
-'''
+	source.source_compute = "#version 460\n#define PT_USER_VEC4 %d\n" % Look.USER_VEC4 + ELPathTracing.Effect.SHADERS.FRAME + Look.COMMON + Look.HOOKS.substr(begin, end - begin) \
+		+ "\nlayout(local_size_x = 1) in;\nlayout(set = 1, binding = 0, std430) buffer Results { vec4 shown[]; };\nvoid main() {\n" + main + "\n}\n"
 	var spirv := rd.shader_compile_spirv_from_source(source)
+	check(spirv.compile_error_compute.is_empty(), "production %s compile: %s" % [what, spirv.compile_error_compute])
 	if not spirv.compile_error_compute.is_empty():
-		check(false, "arena edge GPU probe compiles: " + spirv.compile_error_compute)
 		rd.free()
-		return
+		return shown
 	var shader := rd.shader_create_from_spirv(spirv)
 	var pipeline := rd.compute_pipeline_create(shader)
-	var bytes := PackedByteArray()
-	bytes.resize(ELPathTracing.Effect.FRAME_BYTES)
-	for item: Array in [[368,16.0],[372,27.5],[376,0.1],[380,1.0],[384,-1.0],[396,100.0],[408,-1.0],[412,-77.0]]:
-		bytes.encode_float(item[0], item[1])
-	var frame := rd.storage_buffer_create(bytes.size(), bytes)
-	var output := rd.storage_buffer_create(16)
-	var common := rd.uniform_set_create([ELPathTracing.Effect._storage(0, frame)], shader, 0)
+	var buffer := rd.storage_buffer_create(frames[0].size())
+	var output := rd.storage_buffer_create(size * 16)
+	var common := rd.uniform_set_create([ELPathTracing.Effect._storage(0, buffer)], shader, 0)
 	var result_set := rd.uniform_set_create([ELPathTracing.Effect._storage(0, output)], shader, 1)
-	for enabled in [true, false]:
-		bytes.encode_float(380, 1.0 if enabled else 0.0)
-		rd.buffer_update(frame, 0, bytes.size(), bytes)
+	for bytes in frames:
+		rd.buffer_update(buffer, 0, bytes.size(), bytes)
 		var commands := rd.compute_list_begin()
 		rd.compute_list_bind_compute_pipeline(commands, pipeline)
 		rd.compute_list_bind_uniform_set(commands, common, 0)
@@ -111,101 +124,68 @@ void main() {
 		rd.compute_list_end()
 		rd.submit()
 		rd.sync()
-		var shown := rd.buffer_get_data(output)
-		var expected := [1.0,1.0,0.55,0.1] if enabled else [1.0,1.0,1.0,1.0]
-		var correct := true
-		for i in 4: correct = correct and absf(shown.decode_float(i * 4) - expected[i]) < 0.00001
-		check(correct, "GPU arena fade matches moved/reversed world coordinates" if enabled else "GPU map/indoor path bypasses arena fading exactly")
-	for rid: RID in [common, result_set, pipeline, shader, frame, output]: rd.free_rid(rid)
+		shown.append(rd.buffer_get_data(output).to_float32_array())
+	for rid: RID in [common, result_set, pipeline, shader, buffer, output]: rd.free_rid(rid)
 	rd.free()
+	return shown
 
-## Execute the production lighting helpers, rather than a second copy of the
-## candidate formula. The tiny compute stage needs no geometry or ray scene.
-func _map_night_gpu() -> void:
-	var rd := RenderingServer.create_local_rendering_device()
-	check(rd != null, "a local GPU device is available for map-night fill checks")
-	if rd == null: return
-	var begin := ELPathTraceShaders.RAYGEN.find("const vec3 SKY_TINT")
-	var end := ELPathTraceShaders.RAYGEN.find("// The arena's vertex light", begin)
-	if begin < 0 or end <= begin:
-		check(false, "production sky and sunlight helpers are available to the GPU probe")
-		rd.free()
-		return
-	var source := RDShaderSource.new()
-	source.source_compute = ELPathTraceShaders.FRAME + ELPathTraceShaders.RAYGEN.substr(begin, end - begin) + '''
-layout(local_size_x=1) in;
-layout(set=1,binding=0,std430) buffer Results { vec4 shown; };
-void main() { shown = vec4(SKY_SHARE, sunlight(0.5, false)); }
-'''
-	var spirv := rd.shader_compile_spirv_from_source(source)
-	if not spirv.compile_error_compute.is_empty():
-		check(false, "production map-night lighting probe compiles: " + spirv.compile_error_compute)
-		rd.free()
-		return
-	var shader := rd.shader_create_from_spirv(spirv)
-	var pipeline := rd.compute_pipeline_create(shader)
-	var bytes := PackedByteArray()
-	bytes.resize(ELPathTracing.Effect.FRAME_BYTES)
-	# A tiny positive moon energy catches a negative remainder at sky strength2.
-	for item: Array in [[228,0.5],[240,0.000001],[244,0.000001],[248,0.000001],[252,1.0],[268,1000.0]]:
-		bytes.encode_float(item[0], item[1])
-	var frame := rd.storage_buffer_create(bytes.size(), bytes)
-	var output := rd.storage_buffer_create(16)
-	var common := rd.uniform_set_create([ELPathTracing.Effect._storage(0, frame)], shader, 0)
-	var result_set := rd.uniform_set_create([ELPathTracing.Effect._storage(0, output)], shader, 1)
-	var probe := {"rd": rd, "bytes": bytes, "frame": frame, "output": output, "pipeline": pipeline, "common": common, "result": result_set}
+func _arena_edge_gpu() -> void:
+	var frames: Array[PackedByteArray] = []
+	for outdoors: float in [1.0, 0.0]:
+		frames.append(_frame_bytes({USER + 64: Vector4(16.0, 27.5, 0.1, outdoors),
+			USER + 80: Vector4(-1.0, 0.0, 0.0, 100.0), USER + 96: Vector4(0.0, 0.0, -1.0, -77.0)}))
+	var shown := _probe("arena edge helpers", "float arena_edge_factor(", "// -- sky and sun", """
+ shown[0]=vec4(arena_edge_factor(vec3(100.0,0.0,-77.0)), arena_edge_factor(vec3(84.0,0.0,-77.0)),
+  arena_edge_factor(vec3(78.25,0.0,-77.0)), arena_edge_factor(vec3(72.5,0.0,-77.0)));""", frames, 1)
+	if shown.size() < 2: return
+	for i in 2:
+		var expected := [1.0, 1.0, 0.55, 0.1] if i == 0 else [1.0, 1.0, 1.0, 1.0]
+		var correct := true
+		for k in 4: correct = correct and absf(shown[i][k] - expected[k]) < 0.00001
+		check(correct, "GPU arena fade matches moved/reversed world coordinates" if i == 0 else "GPU map/indoor path bypasses arena fading exactly")
+
+## The share of the ambient light the traced sky keeps, by time of day.
+func _map_night_share() -> void:
 	for sky: float in [0.0, 1.0, 2.0]:
-		var gains := [0.06, 0.09999, 0.1, 0.10001, 0.15, 0.23161533, 0.3, 0.4, 0.44999, 0.45, 0.45001, 0.6, 1.0]
 		var shares := PackedFloat32Array()
 		var bounded := true
 		var monotone := true
 		var previous := 1.0
-		for gain: float in gains:
-			var value := _night_sample(probe, 16, gain, sky, false).to_float32_array()
-			shares.append(value[0])
-			bounded = bounded and value[0] >= 0.0 and value[0] <= 1.0 and value[1] >= 0.0 and value[2] >= 0.0 and value[3] >= 0.0
-			monotone = monotone and value[0] <= previous + 0.000001
-			previous = value[0]
-		check(bounded and monotone, "GPU map-night share and moonlight stay bounded/nonnegative as daylight grows (sky %.1f)" % sky)
+		for gain: float in [0.06, 0.09999, 0.1, 0.10001, 0.15, 0.23161533, 0.3, 0.4, 0.44999, 0.45, 0.45001, 0.6, 1.0]:
+			var share := Look.sky_share(sky, gain, true, false)
+			shares.append(share)
+			bounded = bounded and share >= 0.0 and share <= 1.0
+			monotone = monotone and share <= previous + 0.000001
+			previous = share
+		check(bounded and monotone, "the map-night sky share stays bounded as daylight grows (sky %.1f)" % sky)
 		check(absf(shares[1] - shares[3]) < 0.0001 and absf(shares[8] - shares[10]) < 0.0001,
-			"GPU map-night fill is continuous at both twilight boundaries (sky %.1f)" % sky)
+			"the map-night sky share is continuous at both twilight boundaries (sky %.1f)" % sky)
 		check(shares[0] == 0.0 if sky == 0.0 else shares[0] > 0.28 * sky,
-			"GPU map night retains extra sky fill while respecting the disabled-sky option (sky %.1f)" % sky)
-		var day := _night_sample(probe, 0, 1.0, sky, false)
-		check(_night_sample(probe, 16, 1.0, sky, false) == day,
-			"GPU map daylight is bit-identical to the original non-map path (sky %.1f)" % sky)
+			"a map's night retains extra sky fill while respecting the disabled-sky option (sky %.1f)" % sky)
+		check(Look.sky_share(sky, 1.0, true, false) == Look.sky_share(sky, 1.0, false, false), "map daylight has the ordinary sky share (sky %.1f)" % sky)
 		var arena_kept := true
 		for gain: float in [0.06, 0.275, 1.0]:
-			var indoor := _night_sample(probe, 0, gain, sky, false).to_float32_array()[0]
-			var outdoor := _night_sample(probe, 0, gain, sky, true).to_float32_array()[0]
 			# Fixed legacy contracts: indoor stays .28; outdoor .50/.39/.28.
 			var expected := 0.5 if gain < 0.1 else (0.28 if gain > 0.45 else 0.39)
-			arena_kept = arena_kept and absf(indoor - 0.28 * sky) < 0.000001 and absf(outdoor - expected * sky) < 0.000001
-		check(arena_kept, "GPU enclosed and outdoor arenas retain their existing sky response (sky %.1f)" % sky)
-		var cycle_kept := true
-		for phase: float in [0.0, 0.23, 0.25, 0.27, 0.5, 0.7, 0.74, 0.75, 0.765, 0.8, 0.99999]:
-			var value := _night_sample(probe, 16, ELDayNight.ambient_strength(phase), sky, false).to_float32_array()
-			for channel: float in value: cycle_kept = cycle_kept and is_finite(channel) and channel >= 0.0
-		check(cycle_kept, "GPU map fill remains finite/nonnegative through the real clock's phase curve (sky %.1f)" % sky)
-	for rid: RID in [common, result_set, pipeline, shader, frame, output]: rd.free_rid(rid)
-	rd.free()
+			arena_kept = arena_kept and absf(Look.sky_share(sky, gain, false, false) - 0.28 * sky) < 0.000001 and absf(Look.sky_share(sky, gain, false, true) - expected * sky) < 0.000001
+		check(arena_kept, "enclosed and outdoor arenas retain their existing sky response (sky %.1f)" % sky)
 
-func _night_sample(probe: Dictionary, flags: int, gain: float, sky: float, outdoor: bool) -> PackedByteArray:
-	var rd: RenderingDevice = probe.rd
-	var bytes: PackedByteArray = probe.bytes
-	bytes.encode_u32(284, flags)
-	for item: Array in [[256,0.7 * gain],[260,0.7 * gain],[264,0.7 * gain],[304,sky],[332,gain],[380,1.0 if outdoor else 0.0]]:
-		bytes.encode_float(item[0], item[1])
-	rd.buffer_update(probe.frame, 0, bytes.size(), bytes)
-	var commands := rd.compute_list_begin()
-	rd.compute_list_bind_compute_pipeline(commands, probe.pipeline)
-	rd.compute_list_bind_uniform_set(commands, probe.common, 0)
-	rd.compute_list_bind_uniform_set(commands, probe.result, 1)
-	rd.compute_list_dispatch(commands, 1, 1, 1)
-	rd.compute_list_end()
-	rd.submit()
-	rd.sync()
-	return rd.buffer_get_data(probe.output)
+## The production sunlight, rather than a second copy of its formula.
+func _map_night_gpu() -> void:
+	var frames: Array[PackedByteArray] = []
+	for sky: float in [0.0, 1.0, 2.0]:
+		var gains := [0.06, 0.1, 0.15, 0.3, 0.45, 0.6, 1.0]
+		for phase: float in [0.0, 0.23, 0.25, 0.27, 0.5, 0.7, 0.74, 0.75, 0.765, 0.8, 0.99999]: gains.append(ELDayNight.ambient_strength(phase))
+		for gain: float in gains:
+			# A tiny positive moon energy catches a negative remainder at sky strength 2.
+			frames.append(_frame_bytes({SUN_DIRECTION: Vector4(0.0, 0.5, 0.0, 0.0), SUN_COLOR: Vector4(0.000001, 0.000001, 0.000001, 1.0),
+				AMBIENT: Vector4(0.7 * gain, 0.7 * gain, 0.7 * gain, 0.0),
+				USER: Vector4(0.0, 0.0, 0.0, Look.sky_share(sky, gain, true, false)), USER + 16: Vector4(gain, 1000.0, 0.0, 0.0)}))
+	var shown := _probe("sky and sunlight helpers", "const vec3 SKY_TINT", "// A direction to a random point", "shown[0] = vec4(sky_on_level().x, traced_sun(0.5, false));", frames, 1)
+	var sound := not shown.is_empty()
+	for value in shown:
+		for channel in value: sound = sound and is_finite(channel) and channel >= 0.0
+	check(sound, "GPU moonlight and sky stay finite and nonnegative at every sky strength and time of day")
 
 func _model(source: StandardMaterial3D) -> ELModel:
 	var model := ELModel.new()
@@ -303,7 +283,9 @@ func _lamps() -> void:
 	# The ray program reads a node's lamp from its negative reach: figures take
 	# it there, and the terrain shader itself adds it to the ground (#457).
 	var ground := FileAccess.get_file_as_string("res://src/render/adventure_terrain.gdshader")
-	check(ELPathTraceShaders.RAYGEN.contains("receiver == ON_GROUND && node_lamp") and ground.contains("if (ground_light_count > 0) {"), "a node's lamp colours the painted ground while tracing too, and is not traced on it as well")
+	var records := ELPathTracing._light_records(day)
+	var look: String = load("res://src/render/path_trace_look.gd").HOOKS
+	check(records[13] == -1.0 and records[16 + 13] == 0.0 and look.contains("if (extra.y < -0.5) return dm_receiver == 1.0 ? 0.0") and ground.contains("if (ground_light_count > 0) {"), "a node's lamp colours the painted ground while tracing too, and is not traced on it as well")
 	var expected := shrine.light_color.srgb_to_linear() * shrine.light_energy
 	check(Vector3(day[4], day[5], day[6]).is_equal_approx(Vector3(expected.r, expected.g, expected.b)), "authored lamp colour and energy survive registration")
 	tracer._env.set_meta(ELDayNight.LIGHT_GAIN, ELDayNight.NIGHT_AMBIENT)
@@ -370,25 +352,26 @@ func _fogged_painted_batch() -> void:
 	var saved: Array = tracer._static_cache.get(batch.get_instance_id(), [])
 	check(not saved.is_empty() and int(saved[3]) == 1 and not source.vertex_color_use_as_albedo, "painted map batches forward their per-instance fog tint without mutating shared source materials")
 	if DisplayServer.get_name() != "headless":
-		check(saved[2].size() == 1 and saved[2][0].size() == 3 and saved[2][0][2] == 64, "the rendered batch's actual remembered tint reaches its ray instance")
+		check(saved[2].size() == 1 and saved[2][0].size() == 4 and saved[2][0][3] == 64, "the rendered batch's actual remembered tint reaches its ray instance")
 	tracer.free()
 	world.free()
 
 func _compile_programs() -> void:
 	var rd := RenderingServer.get_rendering_device()
+	var programs: Dictionary = ELPathTracing.Effect.SHADERS.sources(Look.setup(ELPathTracing.LIGHT_LIMIT, ELPathTracing.LAYERS, ELPathTracing.LAYER_SIZE))
 	var rays := RDShaderSource.new()
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, ELPathTraceShaders.RAYGEN)
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, ELPathTraceShaders.CLOSEST_HIT)
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, ELPathTraceShaders.MISS)
+	rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, programs.raygen)
+	rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, programs.closest_hit)
+	rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, programs.miss)
 	var spirv := rd.shader_compile_spirv_from_source(rays)
 	var errors := ""
 	for stage: int in [RenderingDevice.SHADER_STAGE_RAYGEN, RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS]: errors += spirv.get_stage_compile_error(stage)
-	check(errors.is_empty(), "night ray programs compile: " + errors)
-	for guides: bool in [false, true]:
+	check(errors.is_empty(), "the ray programs compile with this game's hooks: " + errors)
+	for name: String in ["expand", "filter", "composite"]:
 		var source := RDShaderSource.new()
-		source.source_compute = ELPathTraceShaders.reconstruction_filter() if guides else ELPathTraceShaders.FILTER
+		source.source_compute = programs[name]
 		var compiled := rd.shader_compile_spirv_from_source(source)
-		check(compiled.compile_error_compute.is_empty(), "%s compiles: %s" % ["Ray Reconstruction guides" if guides else "night light composite", compiled.compile_error_compute])
+		check(compiled.compile_error_compute.is_empty(), "the %s program compiles: %s" % [name, compiled.compile_error_compute])
 
 func _lava_inputs() -> void:
 	var tracer := ELPathTracing.new()
@@ -431,7 +414,7 @@ func _lava_composite() -> void:
 	check(rd != null, "a local GPU device is available for the lava composite probe")
 	if rd == null: return
 	var source := RDShaderSource.new()
-	source.source_compute = ELPathTraceShaders.FILTER
+	source.source_compute = ELPathTracing.Effect.SHADERS.sources(Look.setup(1, 1, 1)).composite
 	var spirv := rd.shader_compile_spirv_from_source(source)
 	if not spirv.compile_error_compute.is_empty():
 		check(false, "lava composite probe compiles: " + spirv.compile_error_compute)
@@ -439,11 +422,10 @@ func _lava_composite() -> void:
 		return
 	var shader := rd.shader_create_from_spirv(spirv)
 	var pipeline := rd.compute_pipeline_create(shader)
-	var frame := PackedByteArray()
-	frame.resize(ELPathTracing.Effect.FRAME_BYTES)
+	var night := ELDayNight.NIGHT_AMBIENT
+	var frame := _frame_bytes({USER + 16: Vector4(night, 1000.0, 0.0, 1.5 * night)})
 	frame.encode_u32(276, 4)
 	frame.encode_u32(280, 1)
-	for at in [320, 324, 328, 332]: frame.encode_float(at, ELDayNight.NIGHT_AMBIENT)
 	var buffer := rd.storage_buffer_create(frame.size(), frame)
 	var pixels := [Color(0.7, 0.12, 0.01), Color(0.2, 0.3, 0.4), Color(0.8, 0.2, 0.02), Color(0.2, 0.6, 0.1)]
 	var coverage := [1.0, 0.0, 0.5, 1.0]
@@ -457,9 +439,10 @@ func _lava_composite() -> void:
 		var data := Image.create(4, 1, false, Image.FORMAT_RGBAH)
 		data.fill(Color(0, 0, 0, 0))
 		for x in 4:
-			if index == 1: data.set_pixel(x, 0, Color(0, 1, 0, 1))
+			if index == 1 or index == 2: data.set_pixel(x, 0, Color(0, 1, 0, 1))
 			elif index == 3: data.set_pixel(x, 0, pixels[x])
-			elif index == 4: data.set_pixel(x, 0, Color(coverage[x], coverage[x], coverage[x], 3.0))
+			# (lava's share of the texel and its tag, else the plain ground's)
+			elif index == 4: data.set_pixel(x, 0, Color(coverage[x], coverage[x], coverage[x], 6.0 if coverage[x] > 0.0 else 4.0))
 		images.append(rd.texture_create(format, RDTextureView.new(), [data.get_data()]))
 	var common := rd.uniform_set_create([ELPathTracing.Effect._storage(0, buffer)], shader, 0)
 	var uniforms: Array[RDUniform] = []
@@ -469,8 +452,6 @@ func _lava_composite() -> void:
 	rd.compute_list_bind_compute_pipeline(commands, pipeline)
 	rd.compute_list_bind_uniform_set(commands, common, 0)
 	rd.compute_list_bind_uniform_set(commands, surfaces, 1)
-	var push := PackedInt32Array([1, 1, 0, 0]).to_byte_array()
-	rd.compute_list_set_push_constant(commands, push, push.size())
 	rd.compute_list_dispatch(commands, 1, 1, 1)
 	rd.compute_list_end()
 	rd.submit()

@@ -340,7 +340,7 @@ func _source_state() -> Dictionary:
 
 func _hashes() -> Dictionary:
 	var result := {}
-	for path: String in ["adventure_baked_light", "adventure_scene", "adventure_object_lights", "adventure_effects", "first_map_presentation", "day_night", "path_tracing", "path_trace_shaders", "tree_wind"]:
+	for path: String in ["adventure_baked_light", "adventure_scene", "adventure_object_lights", "adventure_effects", "first_map_presentation", "day_night", "path_tracing", "path_trace_look", "tree_wind"]:
 		var script := load("res://src/render/" + path + ".gd") as Script
 		result[path] = script.source_code.sha256_text()
 	result.terrain_shader = (load("res://src/render/adventure_terrain.gdshader") as Shader).code.sha256_text()

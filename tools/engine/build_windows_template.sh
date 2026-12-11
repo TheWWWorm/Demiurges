@@ -4,8 +4,8 @@
 #
 # Usage: build_windows_template.sh WORK_DIR OUTPUT_DIR
 #
-# WORK_DIR/godot is cloned (or reset) to Godot 4.7-stable, the patch series in
-# engine_patches/godot-4.7 is applied, both SDK prep scripts install their
+# WORK_DIR/godot is cloned (or reset) to Godot 4.8-stable, the patch series in
+# engine_patches/godot-4.8 is applied, both SDK prep scripts install their
 # headers, and the templates are built with MinGW. OUTPUT_DIR receives the
 # executables, the signed SDK runtime DLLs, their licences and SHA256SUMS.
 #
@@ -27,11 +27,11 @@ fi
 WORK_DIR=$(mkdir -p "$1" && cd "$1" && pwd)
 OUTPUT_DIR=$(mkdir -p "$2" && cd "$2" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
-PATCH_DIR=$(cd "$HERE/../../engine_patches/godot-4.7" && pwd)
+PATCH_DIR=$(cd "$HERE/../../engine_patches/godot-4.8" && pwd)
 
 GODOT_REPO=https://github.com/godotengine/godot.git
-GODOT_TAG=4.7-stable
-GODOT_COMMIT=5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88
+GODOT_TAG=4.8-stable
+GODOT_COMMIT=6b1d9928daae3867beddb1110a99468b4b09cf34
 
 : "${MINGW_PREFIX:?set MINGW_PREFIX to the MinGW-w64 toolchain prefix}"
 : "${MESA_LIBS:?set MESA_LIBS to the mesa_libs directory}"
@@ -67,6 +67,16 @@ export PYTHONPATH=$SCONS_PYTHONPATH${PYTHONPATH:+:$PYTHONPATH}
 CACHE_ARG=()
 if [ -n "${SCONS_CACHE:-}" ]; then
 	CACHE_ARG=("cache_path=$SCONS_CACHE")
+fi
+
+# SCons asks every platform whether it can build, and Godot 4.8's Linux one
+# fails outright where pkg-config is missing. This build does not use it.
+if ! command -v pkg-config > /dev/null; then
+	STUBS=$(mktemp -d)
+	trap 'rm -rf "$STUBS"' EXIT
+	printf '#!/bin/sh\nexit 1\n' > "$STUBS/pkg-config"
+	chmod +x "$STUBS/pkg-config"
+	export PATH=$PATH:$STUBS
 fi
 
 cd "$SRC"

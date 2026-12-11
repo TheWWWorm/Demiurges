@@ -68,6 +68,11 @@ const RESTART_UPSCALING := "%s needs a restart: it is set up when the game start
 const VENDOR_NAMES := ["", "AMD FSR", "NVIDIA DLSS"]
 const FAILED := "Stopped after an error. Restart the game to try again."
 const NO_RR := "This build's NVIDIA DLSS does not include Ray Reconstruction."
+## Whether the path tracer can leave its smoothing to Ray Reconstruction. Not
+## since it moved to the shared addon (res://addons/godot_pathtracer): the
+## setting is kept, unused.
+const TRACER_RECONSTRUCTS := false
+const RR_NOT_USED := "The path tracer smooths its own light in this version and does not use Ray Reconstruction."
 const NEED_RR := "DLSS Ray Reconstruction is not available on this GPU or driver, or its runtime could not be loaded."
 const NEED_PATH_TRACING := "Switch on path-traced lighting first."
 
@@ -298,6 +303,7 @@ static func ray_reconstruction_reason(values: Dictionary, path_tracing := true) 
 	var info := facts(NVIDIA)
 	if not info.engine: return NO_NVIDIA
 	if not ray_reconstruction_compiled(): return NO_RR
+	if not TRACER_RECONSTRUCTS: return RR_NOT_USED
 	if not info.api: return NEED_API
 	if not path_tracing: return NEED_PATH_TRACING
 	if upscaler_of(values) != NVIDIA: return NEED_DLSS_UPSCALING
@@ -427,7 +433,7 @@ static func apply_upscaling(viewport: Viewport, values: Dictionary) -> void:
 static func status_report(values: Dictionary) -> Dictionary:
 	# Detailed in-game tracing reports are loaded only when requested. The
 	# launcher's small capability probe must not compile the whole game.
-	var tracing: GDScript = load("res://src/render/path_tracing.gd")
+	var tracing := ELPathTracingSupport.script()
 	return {"platform_ready": platform_ready(), "running_owner": OWNER_NAMES[running_owner()],
 		"wanted_owner": wanted_owner(values), "owner_file": read_owner_file(),
 		"requested": {"upscaler": upscaler_of(values), "quality": quality_of(values),
@@ -438,8 +444,8 @@ static func status_report(values: Dictionary) -> Dictionary:
 		"frame_generation_reason": frame_generation_reason(values) if generation_of(values) != OFF else "",
 		"ray_reconstruction_reason": ray_reconstruction_reason(values, bool(values.get("path_tracing", false))),
 		"ray_reconstruction_active": ray_reconstruction_active(values),
-		"path_tracing_ray_reconstruction": tracing.ray_reconstruction_report,
-		"path_tracing_limits": tracing.limits_report,
+		"path_tracing_ray_reconstruction": tracing.ray_reconstruction_report if tracing != null else {},
+		"path_tracing_limits": tracing.limits_report if tracing != null else {},
 		"max_fps": Engine.max_fps,
 		"nvidia": status(NVIDIA), "amd": status(AMD)}
 

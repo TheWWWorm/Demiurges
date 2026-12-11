@@ -1,0 +1,169 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: WWWorm <noreply@localhost>
+Date: Fri, 11 Dec 2026 17:21:47 +0100
+Subject: [PATCH] Load only the DLSS features a launcher start asks for
+
+NGX sets up every loaded Streamline feature at startup, and each costs
+startup time before the window appears. --graphics-sdk-features= (comma
+separated "rr", "fg") limits the optional features to Ray Reconstruction
+and/or Frame Generation; DLSS, Reflex and PCL always load. Without the
+argument, or with "all" or an empty list, everything loads as before, so
+direct starts, older launchers and the launcher's graphics check are
+unchanged.
+
+get_status() reports rr_loaded and fg_loaded, so the game can offer a
+restart instead of calling a feature unsupported when this run left it
+out.
+---
+ drivers/streamline/streamline.cpp         |  4 ++
+ drivers/streamline/streamline_context.cpp | 69 +++++++++++++++++++----
+ drivers/streamline/streamline_context.h   |  9 +++
+ 3 files changed, 72 insertions(+), 10 deletions(-)
+
+diff --git a/drivers/streamline/streamline.cpp b/drivers/streamline/streamline.cpp
+index 8865057b..e21f5e44 100644
+--- a/drivers/streamline/streamline.cpp
++++ b/drivers/streamline/streamline.cpp
+@@ -357,6 +357,10 @@ Dictionary Streamline::get_status() const {
+ 	out["fg_support_reason"] = StreamlineContext::result_to_string(ctx.fg_support_result);
+ 	out["dlss_evaluations"] = ctx.dlss_evaluations.get();
+ 	out["rr_supported"] = ctx.initialized && ctx.streamline_capabilities.dlss_rr_available && !ctx.rr_failed.get();
++	// False when the launcher left the feature out of this run
++	// (--graphics-sdk-features=): turning it on needs a restart.
++	out["rr_loaded"] = ctx.load_ray_reconstruction;
++	out["fg_loaded"] = ctx.load_frame_generation;
+ 	out["rr_support_result"] = (uint32_t)ctx.rr_support_result;
+ 	out["rr_support_reason"] = StreamlineContext::result_to_string(ctx.rr_support_result);
+ 	out["rr_evaluations"] = ctx.rr_evaluations.get();
+diff --git a/drivers/streamline/streamline_context.cpp b/drivers/streamline/streamline_context.cpp
+index 67b68750..120bf042 100644
+--- a/drivers/streamline/streamline_context.cpp
++++ b/drivers/streamline/streamline_context.cpp
+@@ -42,6 +42,7 @@
+ #include "core/config/project_settings.h"
+ #include "core/io/file_access.h"
+ #include "core/os/mutex.h"
++#include "core/os/os.h"
+ #include "core/string/print_string.h"
+ 
+ StreamlineContext &StreamlineContext::instance() {
+@@ -73,11 +74,43 @@ static void _wait_for_streamline_owner() {
+ 	StreamlineContext::wait_for_initialize();
+ }
+ 
++void StreamlineContext::read_startup_options() {
++	is_game = !(Engine::get_singleton()->is_editor_hint() || Engine::get_singleton()->is_project_manager_hint());
++	verbose_log = bool(GLOBAL_GET("rendering/streamline/streamline_log")) || OS::get_singleton()->is_stdout_verbose();
++	load_ray_reconstruction = true;
++	load_frame_generation = true;
++	List<String> args = OS::get_singleton()->get_cmdline_args();
++	for (const String &arg : OS::get_singleton()->get_cmdline_user_args()) {
++		args.push_back(arg);
++	}
++	const String prefix = "--graphics-sdk-features=";
++	for (const String &arg : args) {
++		if (!arg.begins_with(prefix)) {
++			continue;
++		}
++		const String list = arg.substr(prefix.length()).strip_edges().to_lower();
++		if (list.is_empty() || list == "all") {
++			load_ray_reconstruction = true;
++			load_frame_generation = true;
++			continue;
++		}
++		load_ray_reconstruction = false;
++		load_frame_generation = false;
++		for (const String &name : list.split(",", false)) {
++			const String feature = name.strip_edges();
++			if (feature == "rr") {
++				load_ray_reconstruction = true;
++			} else if (feature == "fg") {
++				load_frame_generation = true;
++			}
++		}
++	}
++}
++
+ void StreamlineContext::start_initialize(Thread::Callback p_callback) {
+ 	// Engine and project state is read here, on the main thread; the
+ 	// background start only loads and initializes Streamline.
+-	is_game = !(Engine::get_singleton()->is_editor_hint() || Engine::get_singleton()->is_project_manager_hint());
+-	verbose_log = bool(GLOBAL_GET("rendering/streamline/streamline_log")) || OS::get_singleton()->is_stdout_verbose();
++	read_startup_options();
+ 	if (slInit != nullptr || initialize_thread != nullptr) {
+ 		return; // Already initialized or starting.
+ 	}
+@@ -157,10 +190,12 @@ void StreamlineContext::load_functions_post_init() {
+ 			slGetFeatureFunction(sl::kFeatureDLSS_G, "slDLSSGSetOptions", (void *&)this->slDLSSGSetOptions);
+ 		}
+ 
+-		// DLSS Ray Reconstruction (DLSS-RR)
+-		slGetFeatureFunction(sl::kFeatureDLSS_RR, "slDLSSDGetOptimalSettings", (void *&)this->slDLSSDGetOptimalSettings);
+-		slGetFeatureFunction(sl::kFeatureDLSS_RR, "slDLSSDGetState", (void *&)this->slDLSSDGetState);
+-		slGetFeatureFunction(sl::kFeatureDLSS_RR, "slDLSSDSetOptions", (void *&)this->slDLSSDSetOptions);
++		// DLSS Ray Reconstruction (DLSS-RR), when this run loaded it.
++		if (load_ray_reconstruction) {
++			slGetFeatureFunction(sl::kFeatureDLSS_RR, "slDLSSDGetOptimalSettings", (void *&)this->slDLSSDGetOptimalSettings);
++			slGetFeatureFunction(sl::kFeatureDLSS_RR, "slDLSSDGetState", (void *&)this->slDLSSDGetState);
++			slGetFeatureFunction(sl::kFeatureDLSS_RR, "slDLSSDSetOptions", (void *&)this->slDLSSDSetOptions);
++		}
+ 	}
+ 	streamline_capabilities.dlss_available &= slDLSSSetOptions && slDLSSGetOptimalSettings;
+ 	streamline_capabilities.dlss_rr_available &= slDLSSDSetOptions && slDLSSDGetOptimalSettings && slDLSSDGetState;
+@@ -393,8 +428,7 @@ const char *StreamlineContext::result_to_string(sl::Result result) {
+ 
+ void StreamlineContext::initialize() {
+ 	StreamlineContext &context = StreamlineContext::get();
+-	context.is_game = !(Engine::get_singleton()->is_editor_hint() || Engine::get_singleton()->is_project_manager_hint());
+-	context.verbose_log = bool(GLOBAL_GET("rendering/streamline/streamline_log")) || OS::get_singleton()->is_stdout_verbose();
++	context.read_startup_options();
+ 	context.initialize_now();
+ }
+ 
+@@ -416,9 +450,24 @@ void StreamlineContext::initialize_now() {
+ 		return;
+ 	}
+ 
++	// A feature that is not loaded reports itself unsupported and is never
++	// set up (query_requirements and slIsFeatureSupported skip it).
++	uint32_t feature_count = 0;
++	for (int i = 0; i < FEATURE_COUNT; i++) {
++		if ((context.features[i] == sl::kFeatureDLSS_RR && !context.load_ray_reconstruction) ||
++				(context.features[i] == sl::kFeatureDLSS_G && !context.load_frame_generation)) {
++			continue;
++		}
++		context.features_to_load[feature_count++] = context.features[i];
++	}
++	if (context.verbose_log) {
++		print_line(vformat("Streamline: loading %d of %d features (Ray Reconstruction %s, Frame Generation %s).", feature_count, FEATURE_COUNT,
++				context.load_ray_reconstruction ? "on" : "off", context.load_frame_generation ? "on" : "off"));
++	}
++
+ 	sl::Preferences pref;
+-	pref.featuresToLoad = context.features;
+-	pref.numFeaturesToLoad = FEATURE_COUNT;
++	pref.featuresToLoad = context.features_to_load;
++	pref.numFeaturesToLoad = feature_count;
+ 	pref.renderAPI = sl::RenderAPI::eVulkan;
+ 	pref.applicationId = 0;
+ 	pref.engine = sl::EngineType::eCustom;
+diff --git a/drivers/streamline/streamline_context.h b/drivers/streamline/streamline_context.h
+index 079f4b84..76ba58d1 100644
+--- a/drivers/streamline/streamline_context.h
++++ b/drivers/streamline/streamline_context.h
+@@ -171,6 +171,15 @@ public:
+ 	bool is_game = false;
+ 	// Read on the main thread before a background start.
+ 	bool verbose_log = false;
++	// NGX sets up every loaded feature at startup. --graphics-sdk-features=
++	// (comma-separated "rr", "fg"; DLSS, Reflex and PCL always load) limits
++	// the optional ones to what the player's settings use. Missing, empty or
++	// "all" loads everything, as direct starts and the launcher's graphics
++	// check need.
++	bool load_ray_reconstruction = true;
++	bool load_frame_generation = true;
++	sl::Feature features_to_load[FEATURE_COUNT];
++	void read_startup_options();
+ 	Thread *initialize_thread = nullptr;
+ 	SafeFlag initialize_pending;
+ 

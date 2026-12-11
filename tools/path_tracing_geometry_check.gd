@@ -8,37 +8,34 @@ extends SceneTree
 var checks := 0
 var failures := 0
 
+const Look := preload("res://src/render/path_trace_look.gd")
+
 class Probe extends ELPathTracing:
 	var region := Rect2(-20, -20, 40, 40)
 	func _trace_region() -> Rect2: return region
 	func _effect_lights(_delta := 0.0) -> PackedFloat32Array: return PackedFloat32Array()
-	func _secondary_lights() -> PackedFloat32Array: return PackedFloat32Array()
-
-class NoNormalBuffer extends ELPathTracing.Effect:
-	func _grow_normals() -> bool: return false
 
 class QueueEffect extends ELPathTracing.Effect:
 	var definitions := []
-	static func resident(effect: ELPathTracing.Effect, id: int, vertices: int, corners := 3, normals := 0) -> void:
+	static func resident(effect: ELPathTracing.Effect, id: int, vertices: int, corners := 3) -> void:
 		var index: int = effect._free_indices.pop_back() if not effect._free_indices.is_empty() else effect._next_slot
 		if index == effect._next_slot: effect._next_slot += 1
 		effect._slots[id] = {"index": index, "vertex": effect._vertex_ranges.allocate(vertices), "vertices": vertices,
-			"corner": effect._corner_ranges.allocate(corners), "corners": corners,
-			"normal": effect._normal_ranges.allocate(normals), "normals": normals, "blas": RID()}
+			"corner": effect._corner_ranges.allocate(corners), "corners": corners, "skin": {}, "blas": RID()}
 	func _define(op: Array) -> void:
 		definitions.append(op[1])
 		if _free_slot(op[1]): _capacity_released = true
-		var corners: int = op[3].size() / 4
-		var normals: int = op[5].size() / 12
-		if _vertex_ranges.largest_free() < op[2] or _corner_ranges.largest_free() < corners or _normal_ranges.largest_free() < normals or _slots.size() >= SLOT_CAPACITY:
+		var corners: int = op[4].size() / 4
+		if _vertex_ranges.largest_free() < op[3] or _corner_ranges.largest_free() < corners or _slots.size() >= object_capacity:
 			# This branch rejects before any RenderingDevice call in real code.
 			super._define(op)
 			return
 		_skipped.erase(op[1])
 		_capacity_skips.erase(op[1])
-		resident(self, op[1], op[2], corners, normals)
+		resident(self, op[1], op[3], corners)
 	func _update_material(_id: int, _record: PackedByteArray) -> void: pass
-	func _pose(_id: int, _positions: PackedByteArray, _wind: PackedByteArray) -> void: pass
+	func _pose(_id: int, _positions: PackedByteArray) -> void: pass
+	func _deform(_id: int, _bytes: PackedByteArray) -> void: pass
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -58,20 +55,17 @@ func _run() -> void:
 	print("PT GEOMETRY: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
 
-func _small(effect: ELPathTracing.Effect = null, vertices := 100, corners := 300, normals := 300) -> ELPathTracing.Effect:
+func _small(effect: ELPathTracing.Effect = null, vertices := 100, corners := 300) -> ELPathTracing.Effect:
 	if effect == null: effect = ELPathTracing.Effect.new()
 	effect._vertex_ranges = ELPathTracing.Ranges.new(vertices)
 	effect._corner_ranges = ELPathTracing.Ranges.new(corners)
-	effect._normal_ranges = ELPathTracing.Ranges.new(normals)
 	effect._warned = true
 	return effect
 
-func _define(id: int, vertices: int, corners := 3, normals := 0) -> Array:
+func _define(id: int, vertices: int, corners := 3) -> Array:
 	var indices := PackedInt32Array()
 	indices.resize(corners)
-	var normal_bytes := PackedByteArray()
-	normal_bytes.resize(normals * 12)
-	return ["define", id, vertices, indices.to_byte_array(), PackedByteArray(), normal_bytes]
+	return ["define", id, PackedByteArray(), vertices, indices.to_byte_array(), PackedByteArray(), false]
 
 func _mesh() -> ArrayMesh:
 	var arrays := []
@@ -116,7 +110,7 @@ func _snapshot_order() -> void:
 	tracer.region = Rect2(180, -20, 40, 40)
 	tracer._snapshot(0.016)
 	var moved := tracer._effect._ops.duplicate()
-	check(moved.size() >= 4 and moved[0] == ["free", a], "actual camera-cut snapshot retires its departing mesh before incoming definition")
+	check(moved.size() >= 3 and moved[0] == ["free", a], "actual camera-cut snapshot retires its departing mesh before incoming definition")
 	check(tracer._slots.size() == 1 and tracer._slots.has(b), "camera-cut CPU ownership is exactly the new view")
 	var queue := _small(QueueEffect.new(), 4) as QueueEffect
 	queue.submit(initial, [], {})
@@ -143,7 +137,7 @@ func _capacity_recovery() -> void:
 	QueueEffect.resident(effect, 1, 60)
 	QueueEffect.resident(effect, 2, 30)
 	effect._apply_ops([_define(3, 40)])
-	check(effect._skipped.get(3, false) and effect._capacity_skips.get(3) == Vector3i(40, 3, 0), "real rejected definition retains only scalar capacity requirements")
+	check(effect._skipped.get(3, false) and effect._capacity_skips.get(3) == Vector2i(40, 3), "real rejected definition retains only scalar capacity requirements")
 	check(effect._vertex_ranges.used == 90 and effect._slots.size() == 2, "rejection leaves resident allocations intact")
 	for i in ELPathTracing.Effect.REBUILD_INTERVAL * 3: effect._apply_ops([])
 	check(effect._rebuilds == 0 and not effect.take_overflow(), "unchanged genuinely full scene stays settled for three rebuild intervals")
@@ -206,30 +200,16 @@ func _failure_reasons() -> void:
 	for i in ELPathTracing.Effect.REBUILD_INTERVAL * 2: effect._apply_ops([])
 	check(effect._rebuilds == 0, "intrinsically oversized mesh causes no repeated rebuild")
 	effect._clear_scene()
-	var normals := _small(null, 100, 12, 12)
-	QueueEffect.resident(normals, 1, 5, 6, 9)
-	normals._apply_ops([_define(2, 5, 3, 6)])
-	check(normals._capacity_skips.get(2) == Vector3i(5, 3, 6) and normals._normal_ranges.used == 9, "normal-range rejection records demand and rolls back vertex/corner allocations")
-	normals._apply_ops([["free", 1]])
-	check(normals._rebuilds == 1 and normals.take_overflow(), "normal capacity is part of recovery eligibility")
-	normals._clear_scene()
 	var corners := _small(null, 100, 12)
 	QueueEffect.resident(corners, 1, 5, 9)
 	corners._apply_ops([_define(2, 5, 6)])
-	check(corners._capacity_skips.get(2) == Vector3i(5, 6, 0) and corners._vertex_ranges.used == 5, "corner-range rejection rolls back temporary vertex allocation")
+	check(corners._capacity_skips.get(2) == Vector2i(5, 6) and corners._vertex_ranges.used == 5, "corner-range rejection rolls back temporary vertex allocation")
 	corners._apply_ops([["free", 1]])
 	check(corners._rebuilds == 1 and corners.take_overflow(), "corner capacity is part of recovery eligibility")
 	corners._clear_scene()
-	var buffer := _small(NoNormalBuffer.new())
-	QueueEffect.resident(buffer, 1, 30)
-	buffer._apply_ops([_define(2, 5, 3, 3)])
-	check(buffer._skipped.has(2) and buffer._capacity_skips.is_empty(), "GPU normals-buffer failure is excluded from capacity retries")
-	buffer._apply_ops([["free", 1]])
-	check(buffer._rebuilds == 0 and not buffer.take_overflow(), "resident release does not retry an unrelated GPU buffer failure")
-	buffer._clear_scene()
 	var slots := _small()
-	for i in ELPathTracing.Effect.SLOT_CAPACITY: QueueEffect.resident(slots, i, 0, 0, 0)
-	var rejected := ELPathTracing.Effect.SLOT_CAPACITY
+	for i in slots.object_capacity: QueueEffect.resident(slots, i, 0, 0)
+	var rejected := slots.object_capacity
 	slots._apply_ops([_define(rejected, 5)])
 	check(slots._capacity_skips.has(rejected), "slot-count rejection records the same bounded capacity demand")
 	slots._apply_ops([["free", 0]])
@@ -260,18 +240,18 @@ func _native_map_vertex_budget() -> void:
 	# the rendered fresh/history/reset probe verifies the actual mesh set.
 	const OBSERVED_VERTICES := 1350351
 	const OBSERVED_CORNERS := 2117496
-	var effect := QueueEffect.new()
+	var effect := QueueEffect.new(Look.setup(1, 1, 1))
 	effect._warned = true
 	var fits := effect._vertex_ranges.fits_packed(OBSERVED_VERTICES) and effect._corner_ranges.fits_packed(OBSERVED_CORNERS)
 	check(fits, "full configured ranges admit the measured mmission05 route demand")
 	if not fits: return
 	QueueEffect.resident(effect, 1, OBSERVED_VERTICES, OBSERVED_CORNERS)
-	var remainder := ELPathTracing.Effect.VERTEX_CAPACITY - OBSERVED_VERTICES
+	var remainder := Look.VERTICES - OBSERVED_VERTICES
 	QueueEffect.resident(effect, 2, remainder, 0)
-	check(effect._vertex_ranges.used == ELPathTracing.Effect.VERTEX_CAPACITY and effect._vertex_ranges.largest_free() == 0,
+	check(effect._vertex_ranges.used == Look.VERTICES and effect._vertex_ranges.largest_free() == 0,
 		"measured demand plus headroom fills the exact configured vertex boundary")
 	effect._apply_ops([_define(3, 1)])
-	check(effect._capacity_skips.get(3) == Vector3i(1, 3, 0) and effect._slots.size() == 2,
+	check(effect._capacity_skips.get(3) == Vector2i(1, 3) and effect._slots.size() == 2,
 		"one vertex beyond the full budget is rejected without disturbing resident geometry")
 	for i in ELPathTracing.Effect.REBUILD_INTERVAL * 3: effect._apply_ops([])
 	check(effect._rebuilds == 0 and not effect.take_overflow(),
@@ -280,7 +260,7 @@ func _native_map_vertex_budget() -> void:
 	check(effect._rebuilds == 1 and effect.take_overflow(),
 		"a genuine release from the full-size vertex range permits one recovery request")
 	effect._apply_ops([_define(3, remainder)])
-	check(effect._slots.has(3) and effect._capacity_skips.is_empty() and effect._vertex_ranges.used == ELPathTracing.Effect.VERTEX_CAPACITY,
+	check(effect._slots.has(3) and effect._capacity_skips.is_empty() and effect._vertex_ranges.used == Look.VERTICES,
 		"released tail capacity is reused exactly without increasing other budgets")
 	effect._clear_scene()
 	check(effect._vertex_ranges.used == 0 and effect._vertex_ranges.high == 0 and effect._corner_ranges.used == 0 and effect._capacity_skips.is_empty(),
