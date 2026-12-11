@@ -15,7 +15,11 @@ const DEFORM_VEC4 := 5
 
 ## Tuning of the addon's programs.
 const DEFINES := """
-#define PT_ONE_SAMPLE 1
+#define PT_MATTE 1
+#define PT_RECTS 0
+#define PT_WORLD_UV 0
+#define PT_FINISH_MAPS 0
+#define PT_SOFT_CARDS 0
 #define BOUNCE_REACH 60.0
 #define CUTOUT_STEPS 32
 // A traced tree, re-posed only now and then, can stand a little off the
@@ -90,6 +94,7 @@ int dm_hits = 0;
 float dm_fire = 0.0;               // what spells' fires give the pixel
 bool dm_sun_ray = false;           // the next shadow ray is the pixel's own to the sun
 float dm_through = 1.0;            // what thin cards on it left of the sun
+float dm_metal = 0.0;              // how metallic the pixel is
 
 float arena_edge_factor(vec3 point) {
 	if (DM_EDGE.w < 0.5 || DM_EDGE.z >= 1.0) return 1.0;
@@ -372,32 +377,34 @@ vec3 metal_half(vec3 n, inout uint state) {
 	return normalize(t * sin_t * cos(phi) + b * sin_t * sin(phi) + n * cos_t);
 }
 
-// Metal's glossy light: the sun's highlight and one reflection of the sky or
-// the scene, each hit lit by the sun. The composite multiplies by the raster
-// colour, which stands in for metal's albedo-tinted reflectance.
-vec3 metal_shine(vec3 origin, PtSurface s, bool sun_visible, inout uint state) {
-	vec3 normal = s.normal, v = s.view;
-	float n_dot_v = max(dot(normal, v), 1e-3);
+// Metal's glossy light: the sun's highlight (metal_highlight) and one
+// reflection of the sky or the scene, each hit lit by the sun. The composite
+// multiplies by the raster colour, which stands in for metal's
+// albedo-tinted reflectance.
+vec3 metal_highlight(PtSurface s) {
 	vec3 sun = frame.sun_direction.xyz;
-	vec3 shine = vec3(0.0);
-	float n_dot_l = dot(normal, sun);
-	if (sun_visible && n_dot_l > 0.0) {
-		vec3 h = normalize(sun + v);
-		shine += traced_sun(1.0, false) * metal_d(max(dot(normal, h), 0.0)) * metal_g1(n_dot_v) * metal_g1(n_dot_l) / (4.0 * n_dot_v);
-	}
+	float n_dot_v = max(dot(s.normal, s.view), 1e-3), n_dot_l = dot(s.normal, sun);
+	if (n_dot_l <= 0.0) return vec3(0.0);
+	vec3 h = normalize(sun + s.view);
+	return traced_sun(1.0, false) * metal_d(max(dot(s.normal, h), 0.0)) * metal_g1(n_dot_v) * metal_g1(n_dot_l) / (4.0 * n_dot_v);
+}
+
+vec3 metal_reflection(vec3 origin, PtSurface s, inout uint state) {
+	vec3 normal = s.normal, v = s.view, sun = frame.sun_direction.xyz;
+	float n_dot_v = max(dot(normal, v), 1e-3);
 	vec3 h = metal_half(normal, state);
 	vec3 r = reflect(-v, h);
 	float n_dot_r = dot(normal, r);
-	if (n_dot_r <= 0.0 || dot(s.geometric_normal, r) <= 0.0) return shine;
+	if (n_dot_r <= 0.0 || dot(s.geometric_normal, r) <= 0.0) return vec3(0.0);
 	float weight = min(metal_g1(n_dot_v) * metal_g1(n_dot_r) * max(dot(v, h), 1e-3) / (n_dot_v * max(dot(normal, h), 1e-3)), 2.0);
 	Payload seen = closest(origin, r, 60.0, RAY_ALL | RAY_GLOW, gl_RayFlagsNoneEXT, false);
-	if (seen.found == 0u) return shine + surroundings(r) * weight;
+	if (seen.found == 0u) return surroundings(r) * weight;
 	uint slot = instance_slot(seen.instance);
 	Slot look = slots[slot];
 	vec3 colour = look.tint.rgb * surface_albedo(look, seen.uv, 2.0).rgb * float(instance_byte(seen.instance)) / 255.0;
 	// Unlit map scenery carries painted light, not emission. Its material
 	// flag also identifies it here, so it cannot illuminate night as a lamp.
-	if (is_fullbright(look.more.z)) return shine + colour * weight;
+	if (is_fullbright(look.more.z)) return colour * weight;
 	vec3 at = origin + r * seen.distance;
 	if ((look.more.z & SURFACE_ARENA_RECEIVER) != 0u) colour *= arena_edge_factor(at);
 	vec4 lava = ground_emission(look.more.z, at);
@@ -405,10 +412,13 @@ vec3 metal_shine(vec3 origin, PtSurface s, bool sun_visible, inout uint state) {
 	float seen_n_dot_l = dot(seen.normal, sun);
 	if (seen_n_dot_l > 0.0 && frame.sun_color.w > 0.5 && !occluded(at + seen.normal * 0.03, sun, 200.0, RAY_SUN))
 		incoming += pt_hook_sun(seen_n_dot_l, slot);
-	return shine + (colour * incoming * (1.0 - lava.a) + surface_emission(look, seen.uv, 2.0) + lava.rgb) * weight;
+	return (colour * incoming * (1.0 - lava.a) + surface_emission(look, seen.uv, 2.0) + lava.rgb) * weight;
 }
 
 // -- surfaces ------------------------------------------------------------------
+
+// The share of the sun a thin card passes to its far side.
+const float THIN_TRANSMISSION = 0.5;
 
 #define PT_HOOK_SURFACE
 void pt_hook_surface(inout PtSurface s) {
@@ -425,7 +435,12 @@ void pt_hook_surface(inout PtSurface s) {
 	}
 	dm_point = s.position;
 	dm_normal = s.normal;
-	dm_sun_ray = s.tag != TAG_PAINTED && frame.sun_color.w > 0.5 && dot(s.normal, frame.sun_direction.xyz) > 0.0;
+	// A feather or hair card lit from behind passes part of the sun through
+	// (seen from there, its side away from the sun). Lit only from the
+	// front, a flapping wing's cards turned from full sun to deep shade
+	// each time they swung past edge-on to the sun.
+	if ((word & SURFACE_THIN) != 0u) s.through = THIN_TRANSMISSION;
+	dm_sun_ray = s.tag != TAG_PAINTED && frame.sun_color.w > 0.5 && (s.through > 0.0 || dot(s.normal, frame.sun_direction.xyz) > 0.0);
 }
 
 // Unlit map scenery keeps its authored colour in the sun. Where the traced
@@ -454,6 +469,18 @@ bool pt_hook_shade(PtSurface s, vec3 origin, uint mask, inout uint state, out ve
 	return true;
 }
 
+#define PT_HOOK_MIRROR
+vec3 pt_hook_mirror(PtSurface s, vec3 origin, uint mask, inout uint state) {
+	if (s.fallback || (surface_word(s.slot) & SURFACE_METAL) == 0u) return vec3(0.0);
+	dm_metal = metal_texels(slots[s.slot], s.uv) * METALNESS;
+	if (dm_metal <= 0.0) return vec3(0.0);
+	bool sun_ray = dm_sun_ray;
+	dm_sun_ray = false;
+	vec3 seen = metal_reflection(origin, s, state);
+	dm_sun_ray = sun_ray;
+	return seen;
+}
+
 #define PT_HOOK_HIT
 void pt_hook_hit(inout PtHit h) {
 	uint word = surface_word(h.slot);
@@ -478,28 +505,12 @@ void pt_hook_hit(inout PtHit h) {
 // Painted arena scenery already carries its daylight: sun and sky may
 // pass the raster's limit only a little, or sunlit slopes wash out.
 const float SCENERY_HEADROOM = 1.1;
-// The share of the sun a thin card passes to its far side.
-const float THIN_TRANSMISSION = 0.5;
 
 #define PT_HOOK_LIGHTING
 vec3 pt_hook_lighting(PtSurface s, PtLight light) {
 	if (s.fallback || s.tag == TAG_PAINTED) return vec3(0.0);
 	uint word = surface_word(s.slot);
-	float lift = 0.02 + s.distance * 0.001;
-	uint state = 256u;
 	vec3 lighting = light.sun + max(light.indirect - dm_glow, vec3(0.0));
-	// A feather or hair card lit from behind passes part of the sun through
-	// (seen from there, its side away from the sun). Lit only from the
-	// front, a flapping wing's cards turned from full sun to deep shade
-	// each time they swung past edge-on to the sun.
-	float n_dot_l = dot(s.normal, frame.sun_direction.xyz);
-	if ((word & SURFACE_THIN) != 0u && n_dot_l < 0.0 && frame.sun_color.w > 0.5) {
-		dm_sun_ray = true;
-		dm_through = 1.0;
-		if (!occluded(s.position - s.geometric_normal * lift, sunwards(state), 200.0, RAY_SUN))
-			lighting += pt_hook_sun(-n_dot_l, s.slot) * THIN_TRANSMISSION;
-		dm_sun_ray = false;
-	}
 	// A small unresolved sky contribution keeps ordinary map figures
 	// legible in deep night shade. Its hemisphere follows the surface:
 	// upward faces see sky, undersides keep the dim ground contribution.
@@ -509,12 +520,10 @@ vec3 pt_hook_lighting(PtSurface s, PtLight light) {
 		vec3 hemisphere = mix(sky_light(vec3(0.0, -1.0, 0.0)), sky_on_level(), clamp(s.normal.y * 0.5 + 0.5, 0.0, 1.0));
 		lighting += max(hemisphere * DM_DUSK - dm_sky_received, vec3(0.0));
 	}
-	if ((word & SURFACE_METAL) != 0u) {
-		float metal = metal_texels(slots[s.slot], s.uv) * METALNESS;
-		if (metal > 0.0) {
-			vec3 shine = metal_shine(s.position + s.geometric_normal * lift, s, dot(light.sun, vec3(1.0)) > 0.0, state);
-			lighting = mix(lighting, max(shine, lighting * METAL_SHADE_FLOOR), metal);
-		}
+	if (dm_metal > 0.0) {
+		vec3 shine = light.mirrored;
+		if (dot(light.sun, vec3(1.0)) > 0.0) shine += metal_highlight(s);
+		lighting = mix(lighting, max(shine, lighting * METAL_SHADE_FLOOR), dm_metal);
 	}
 	if (s.tag == TAG_SCENERY) {
 		float peak = max(max(lighting.r, lighting.g), lighting.b);
