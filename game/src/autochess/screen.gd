@@ -86,7 +86,7 @@ var _reserves: Array = []
 var _sell_target: Button
 var _hover_key := ""
 var _hover_wait := 0.0
-var path_tracing: ELPathTracing
+var path_tracing: Node
 var _traced_arena: Object
 var _rail: H.Frame
 var _rail_box: VBoxContainer

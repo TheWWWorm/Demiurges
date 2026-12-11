@@ -433,7 +433,7 @@ static func apply_upscaling(viewport: Viewport, values: Dictionary) -> void:
 static func status_report(values: Dictionary) -> Dictionary:
 	# Detailed in-game tracing reports are loaded only when requested. The
 	# launcher's small capability probe must not compile the whole game.
-	var tracing: GDScript = load("res://src/render/path_tracing.gd")
+	var tracing := ELPathTracingSupport.script()
 	return {"platform_ready": platform_ready(), "running_owner": OWNER_NAMES[running_owner()],
 		"wanted_owner": wanted_owner(values), "owner_file": read_owner_file(),
 		"requested": {"upscaler": upscaler_of(values), "quality": quality_of(values),
@@ -444,8 +444,8 @@ static func status_report(values: Dictionary) -> Dictionary:
 		"frame_generation_reason": frame_generation_reason(values) if generation_of(values) != OFF else "",
 		"ray_reconstruction_reason": ray_reconstruction_reason(values, bool(values.get("path_tracing", false))),
 		"ray_reconstruction_active": ray_reconstruction_active(values),
-		"path_tracing_ray_reconstruction": tracing.ray_reconstruction_report,
-		"path_tracing_limits": tracing.limits_report,
+		"path_tracing_ray_reconstruction": tracing.ray_reconstruction_report if tracing != null else {},
+		"path_tracing_limits": tracing.limits_report if tracing != null else {},
 		"max_fps": Engine.max_fps,
 		"nvidia": status(NVIDIA), "amd": status(AMD)}
 
