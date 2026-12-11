@@ -160,15 +160,20 @@ async function main() {
     await page.locator('#upscaler').selectOption('2');
     // The fixture GPU lacks DLSS Frame Generation; real GPUs follow their probe.
     let dlssFrames = false;
+    // The path tracer smooths its own light, so the game's probe turns Ray
+    // Reconstruction down; the fixture GPU still offers it.
+    let dlssRays = true;
     if (!uiOnly) {
       const file = JSON.parse(await fs.readFile(path.join(appData, 'Godot/app_userdata/Etherlords Duel/launcher-capabilities.json')));
-      dlssFrames = !!(file.entries || [file]).find(entry => entry.complete)?.capabilities?.vendors?.nvidia?.frame_generation;
+      const nvidia = (file.entries || [file]).find(entry => entry.complete)?.capabilities?.vendors?.nvidia;
+      dlssFrames = !!nvidia?.frame_generation;
+      dlssRays = !!nvidia?.ray_reconstruction;
     }
     check((await page.locator('#frame_generation').isDisabled()) === !dlssFrames, 'NVIDIA frame generation follows the probed hardware support');
     await page.locator('#upscale_quality').selectOption('2');
     await page.locator('#path_tracing').check();
-    check(await page.locator('#ray_reconstruction').isEnabled(), 'DLSS plus path tracing permits ray reconstruction');
-    await page.locator('#ray_reconstruction').check();
+    check((await page.locator('#ray_reconstruction').isEnabled()) === dlssRays, 'DLSS plus path tracing permits ray reconstruction where the probe offers it');
+    if (dlssRays) await page.locator('#ray_reconstruction').check();
     await page.locator('#upscaler').selectOption('0');
     check(!await page.locator('#ray_reconstruction').isChecked() && await page.locator('#ray_reconstruction').isDisabled(), 'Removing DLSS clears dependent ray reconstruction');
     if (uiOnly) check(await page.locator('#frame_generation').isEnabled(), 'AMD frame generation remains available without upscaling');
