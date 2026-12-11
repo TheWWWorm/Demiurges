@@ -96,7 +96,7 @@ def run_checked(command, **kwargs):
 
 # Folders the game reads at run time; puzzles/ holds the puzzle catalogs
 # (ELPuzzles reads res://puzzles/<edition>.json).
-STAGED_DIRS = ('src', 'scenes', 'web', 'native', 'assets', 'puzzles')
+STAGED_DIRS = ('src', 'addons', 'scenes', 'web', 'native', 'assets', 'puzzles')
 STAGED_FILES = ('project.godot', 'export_presets.cfg', 'icon.png')
 # Text the page loads. A Windows checkout may hold it with CRLF line endings,
 # which git turns back into LF on commit: the published bytes would then

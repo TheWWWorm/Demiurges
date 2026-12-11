@@ -9,7 +9,7 @@ import subprocess
 
 ALLOWED = re.compile(
     r"^(?:res://)?(?:"
-    r"src/[^\n]+\.(?:gd|gdc|gd\.remap|gdshader|gdshader\.remap|gdshaderinc)|"
+    r"(?:src|addons/godot_pathtracer)/[^\n]+\.(?:gd|gdc|gd\.remap|gdshader|gdshader\.remap|gdshaderinc)|"
     r"scenes/[^\n]+\.(?:tscn|tscn\.remap)|\.godot/[^\n]+|project\.binary|icon\.(?:svg|png)(?:\.import)?|"
     r"assets/branding/(?:(?:splash|splash-graphics|expedition-highland|expedition-citadel|expedition-reliquary|"
     r"expedition-warden)\.png(?:\.import)?|icon\.ico|vendors/[a-z-]+\.png\.import|vendors/nvidia-geforce-rtx\.tres\.remap)|"
