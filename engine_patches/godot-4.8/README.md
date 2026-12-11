@@ -41,6 +41,11 @@ renderer on Vulkan. Other platforms use the stock templates.
       queued (the temporal shader group `0006` starts at low priority through
       `0005`, on a start with empty shader caches) the process never ended. Whichever worker finds the
       queues empty now wakes the uncounted ones
+  18. `0018` only the main rendering device is offered to the graphics SDK.
+      Local rendering devices (made at start where caches are empty) were
+      offered too: Streamline refused the second device, shut down under the
+      main one (DLSS lost for the run, then a crash), and FidelityFX took the
+      local device in place of the main one
 - SDK headers are not part of the series. `tools/engine/prepare_streamline_sdk.py`
   and `tools/engine/prepare_fsr_sdk.py` install them (and stage the signed
   runtime DLLs and licences) from the pinned, hash-checked SDK releases.

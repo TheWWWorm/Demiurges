@@ -1,0 +1,219 @@
+extends RefCounted
+## DLSS Ray Reconstruction for the path tracer: the shared addon's denoiser
+## (its setup "denoiser"), run on the render thread after the rays.
+##
+## While the player has chosen it and DLSS upscales the frame, it writes the
+## four guides at the internal size (diffuse albedo, specular albedo, world
+## normal and roughness, specular hit distance) and hands them to the engine
+## (RenderSceneBuffersRD.set_dlss_ray_reconstruction, engines with the SDK).
+## It leaves the picture to the addon: with the tracer's history and
+## smoothing off (ELPathTracing._ray_reconstruction_trusted) the addon
+## composes the light as traced, and DLSS removes its noise as it upscales.
+##
+## The guides come from the raster colour before relighting (albedo plus
+## emission), the addon's "primary" (emission, tag), "surface" (normal) and
+## "material" (roughness, metal, f0, reflection length; Look's
+## pt_hook_guides) images.
+
+const Effect := preload("res://addons/godot_pathtracer/pt_effect.gd")
+const SHADERS := preload("res://addons/godot_pathtracer/pt_shaders.gd")
+const Look := preload("res://src/render/path_trace_look.gd")
+
+## Set on the main thread each frame: whether the guides go to DLSS.
+var requested := false
+## And whether the light goes unsmoothed (a new run of trusted frames resets
+## DLSS's history).
+var unsmoothed := false
+
+var _mutex := Mutex.new()
+var _counts := {"requested": false, "submitted_frames": 0, "refused_frames": 0, "resets": 0, "guides_failed": false}
+# Render thread only.
+var _rd: RenderingDevice
+var _shader := RID()
+var _pipeline := RID()
+var _state := 0   # 0 untried, 1 ready, -1 failed
+var _images: Array[RID] = []
+var _size := Vector2i.ZERO
+var _nearest := RID()
+var _was := false
+var _unsmoothed_was := false
+
+const GUIDES := """
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 1, binding = 0, rgba16f) uniform readonly image2D raster_color;
+layout(set = 1, binding = 1, rgba16f) uniform readonly image2D primary_surface;
+layout(set = 1, binding = 2, rgba16f) uniform readonly image2D surface_normal;
+layout(set = 1, binding = 3, rgba16f) uniform readonly image2D material;
+layout(set = 1, binding = 4, rgba16f) uniform writeonly image2D rr_diffuse_albedo;
+layout(set = 1, binding = 5, rgba16f) uniform writeonly image2D rr_specular_albedo;
+layout(set = 1, binding = 6, rgba16f) uniform writeonly image2D rr_normal_roughness;
+layout(set = 1, binding = 7, r16f) uniform writeonly image2D rr_hit_distance;
+layout(set = 1, binding = 8) uniform sampler2D depth_buffer;
+
+const float TAG_RASTER = 7.0;
+const float TAG_LAVA = 6.0;
+
+// The split-sum environment term (an analytic fit): scale and bias of F0.
+vec2 environment_brdf(float n_dot_v, float roughness) {
+	const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+	const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+	vec4 r = roughness * c0 + c1;
+	float a004 = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
+	return vec2(-1.04, 1.04) * a004 + r.zw;
+}
+
+void main() {
+	ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+	ivec2 size = ivec2(frame.info.yz);
+	if (pixel.x >= size.x || pixel.y >= size.y) return;
+	vec3 c = imageLoad(raster_color, pixel).rgb;
+	vec4 primary = imageLoad(primary_surface, pixel);
+	vec4 surface = imageLoad(surface_normal, pixel);
+	vec4 look = imageLoad(material, pixel);
+	float depth = texelFetch(depth_buffer, pixel, 0).r;
+	vec3 albedo = vec3(1.0), specular = vec3(0.0), normal = vec3(0.0);
+	float roughness = 1.0, hit = 0.0;
+	if (depth > 0.0) {
+		// The composite relights the raster colour less its emission
+		// (Look's pt_hook_composite); what it leaves as drawn is all albedo.
+		albedo = c;
+		if (surface.w > 0.0) normal = surface.xyz;
+		float tag = primary.a;
+		if (tag >= 0.5 && tag != TAG_RASTER && surface.w > 0.0) {
+			vec3 emission = tag == TAG_LAVA ? c * clamp(primary.rgb, vec3(0.0), vec3(1.0)) : min(primary.rgb, c);
+			albedo = c - emission;
+			roughness = look.x;
+			float metal = look.y;
+			if (metal > 0.0) {
+				// Metal's shine takes `metal` of the light: that share of the albedo is
+				// specular, weighted by its GGX lobe's directional albedo (the colour
+				// is the reflectance, F0 = 1 scaled by it).
+				vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+				vec4 view = frame.inv_projection * vec4(uv * 2.0 - 1.0, depth, 1.0);
+				vec3 world = (frame.camera * vec4(view.xyz / view.w, 1.0)).xyz;
+				float n_dot_v = max(dot(normal, normalize(frame.camera_position.xyz - world)), 1e-3);
+				vec2 lobe = environment_brdf(n_dot_v, roughness);
+				specular = albedo * metal * (lobe.x + lobe.y);
+				albedo *= 1.0 - metal;
+				hit = look.w;
+			}
+		}
+	}
+	imageStore(rr_diffuse_albedo, pixel, vec4(clamp(albedo, vec3(0.0), vec3(1.0)), 1.0));
+	imageStore(rr_specular_albedo, pixel, vec4(clamp(specular, vec3(0.0), vec3(1.0)), 1.0));
+	imageStore(rr_normal_roughness, pixel, vec4(normal, roughness));
+	imageStore(rr_hit_distance, pixel, vec4(hit));
+}
+"""
+
+## The program's source, for checks.
+static func source() -> String:
+	return "#version 460\n#define PT_USER_VEC4 %d\n" % Look.USER_VEC4 + SHADERS.FRAME + GUIDES
+
+## Whether this engine takes the guides.
+static func supported() -> bool:
+	return ClassDB.class_has_method(&"RenderSceneBuffersRD", &"set_dlss_ray_reconstruction")
+
+## A copy of the counters (main thread), for the graphics status file.
+func report() -> Dictionary:
+	_mutex.lock()
+	var result := _counts.duplicate()
+	_mutex.unlock()
+	return result
+
+## The addon's denoiser call (render thread). Always false: the addon composes
+## the picture.
+func denoise(effect: Effect, buffers: RenderSceneBuffersRD, _scene: RenderSceneData, size: Vector2i) -> bool:
+	var asked := requested
+	var raw := unsmoothed
+	_mutex.lock()
+	_counts.requested = asked
+	_mutex.unlock()
+	if not asked or buffers.get_view_count() != 1 or not buffers.has_method("set_dlss_ray_reconstruction") or not _prepare(size):
+		_was = false
+		return false
+	var color := buffers.get_color_layer(0)
+	var depth := RDUniform.new()
+	depth.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	depth.binding = 8
+	depth.add_id(_nearest)
+	depth.add_id(buffers.get_depth_layer(0))
+	var uniforms: Array[RDUniform] = [_image(0, color), _image(1, effect.image("primary")), _image(2, effect.image("surface")), _image(3, effect.image("material")),
+		_image(4, _images[0]), _image(5, _images[1]), _image(6, _images[2]), _image(7, _images[3]), depth]
+	var frame_only: Array[RDUniform] = [effect.frame_uniform()]
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, _pipeline)
+	_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_shader, 0, frame_only), 0)
+	_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_shader, 1, uniforms), 1)
+	_rd.compute_list_dispatch(list, (size.x + 7) / 8, (size.y + 7) / 8, 1)
+	_rd.compute_list_end()
+	var reset := not _was or (raw and not _unsmoothed_was)
+	var taken := bool(buffers.call("set_dlss_ray_reconstruction", _images[0], _images[1], _images[2], _images[3], reset))
+	_mutex.lock()
+	_counts.submitted_frames += 1 if taken else 0
+	_counts.refused_frames += 0 if taken else 1
+	_counts.resets += 1 if taken and reset else 0
+	_mutex.unlock()
+	_was = taken
+	_unsmoothed_was = raw and taken
+	return false
+
+## The program and the four guides at `size` (render thread).
+func _prepare(size: Vector2i) -> bool:
+	if _state == 0:
+		_state = -1
+		_rd = RenderingServer.get_rendering_device()
+		if _rd != null:
+			var program := RDShaderSource.new()
+			program.source_compute = source()
+			var spirv := _rd.shader_compile_spirv_from_source(program)
+			if spirv.compile_error_compute.is_empty():
+				_shader = _rd.shader_create_from_spirv(spirv, "Path trace reconstruction guides")
+				if _shader.is_valid(): _pipeline = _rd.compute_pipeline_create(_shader)
+			else: push_error("Ray Reconstruction guides: " + spirv.compile_error_compute)
+			var sampler := RDSamplerState.new()
+			_nearest = _rd.sampler_create(sampler)
+		if _pipeline.is_valid(): _state = 1
+		else:
+			_mutex.lock()
+			_counts.guides_failed = true
+			_mutex.unlock()
+	if _state < 0: return false
+	if size != _size:
+		_free_images()
+		for i in 4:
+			var format := RDTextureFormat.new()
+			format.width = size.x
+			format.height = size.y
+			format.format = RenderingDevice.DATA_FORMAT_R16_SFLOAT if i == 3 else RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+			format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+			var image := _rd.texture_create(format, RDTextureView.new())
+			if not image.is_valid():
+				_free_images()
+				return false
+			_images.append(image)
+		_size = size
+	return true
+
+func _free_images() -> void:
+	for rid in _images: if rid.is_valid(): _rd.free_rid(rid)
+	_images.clear()
+	_size = Vector2i.ZERO
+
+## Frees what it made (render thread).
+func release() -> void:
+	if _rd == null: return
+	_free_images()
+	for rid: RID in [_pipeline, _shader, _nearest]:
+		if rid.is_valid(): _rd.free_rid(rid)
+	_pipeline = RID()
+	_shader = RID()
+	_nearest = RID()
+	_state = 0
+
+static func _image(binding: int, texture: RID) -> RDUniform:
+	var uniform := RDUniform.new()
+	uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
+	uniform.binding = binding
+	uniform.add_id(texture)
+	return uniform

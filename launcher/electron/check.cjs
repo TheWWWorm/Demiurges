@@ -160,8 +160,7 @@ async function main() {
     await page.locator('#upscaler').selectOption('2');
     // The fixture GPU lacks DLSS Frame Generation; real GPUs follow their probe.
     let dlssFrames = false;
-    // The path tracer smooths its own light, so the game's probe turns Ray
-    // Reconstruction down; the fixture GPU still offers it.
+    // Ray Reconstruction follows the probe as well; the fixture GPU offers it.
     let dlssRays = true;
     if (!uiOnly) {
       const file = JSON.parse(await fs.readFile(path.join(appData, 'Godot/app_userdata/Etherlords Duel/launcher-capabilities.json')));

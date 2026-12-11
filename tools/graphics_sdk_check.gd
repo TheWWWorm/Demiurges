@@ -104,8 +104,16 @@ func _run() -> void:
 	check(sdk.frame_rate_cap(0, 71) == 71 and sdk.frame_rate_cap(-1, 71) == 71 and sdk.frame_rate_cap(240, 71) == 71, "frame generation caps V-Sync, unlimited and higher caps to the recommendation")
 	check(sdk.frame_rate_cap(50, 71) == 50, "a lower player cap is kept under frame generation")
 
-	# The path tracer (the shared addon) smooths its own light.
-	check(not sdk.TRACER_RECONSTRUCTS and ELPathTracing.ray_reconstruction_report.is_empty(), "the path tracer uses no Ray Reconstruction, and reports none")
+	# The Ray Reconstruction guide program, and the look telling it of metal.
+	check(ELPathTracing.Look.HOOKS.contains("#define PT_HOOK_GUIDES"), "the look tells the guides of its metal")
+	var rd := RenderingServer.get_rendering_device()
+	if rd != null:
+		var program := RDShaderSource.new()
+		program.source_compute = ELPathTracing.Reconstruction.source()
+		var spirv := rd.shader_compile_spirv_from_source(program)
+		check(spirv.compile_error_compute.is_empty(), "the guide program compiles: " + spirv.compile_error_compute)
+	else:
+		print("No rendering device: shader compilation skipped.")
 
 	if not stock:
 		print("SDK singletons present: stock-engine checks skipped.")
@@ -128,6 +136,10 @@ func _run() -> void:
 		check(sdk.active_upscaler(values) == sdk.OFF and sdk.available_frame_generation(values) == sdk.OFF, "saved DLSS choices stay unused")
 		check(not sdk.ray_reconstruction_compiled() and sdk.ray_reconstruction_reason(values) == sdk.NO_NVIDIA, "Ray Reconstruction unavailable: " + sdk.ray_reconstruction_reason(values))
 		check(not sdk.ray_reconstruction_active(values), "saved Ray Reconstruction stays unused")
+		var tracer := ELPathTracing.new()
+		tracer.settings = loaded
+		check(not tracer._ray_reconstruction() and tracer._reconstruction == null, "the path tracer asks for no Ray Reconstruction")
+		tracer.free()
 		check(not ClassDB.class_has_method("RenderSceneBuffersRD", "set_dlss_ray_reconstruction"), "stock engine: no Ray Reconstruction inputs")
 		check(not sdk.needs_restart(values) and not sdk.needs_forward_plus(values), "saved DLSS choices ask for no restart and no renderer change")
 		check(not sdk.write_owner_file(values), "stock engine: the owner file is not written")

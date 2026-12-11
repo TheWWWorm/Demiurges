@@ -11,6 +11,11 @@ extends Node
 ## the noise over time and space, and swaps the raster light for the traced
 ## light. Each scene registers its camera; tracing follows the current one.
 ##
+## With NVIDIA DLSS upscaling and the "ray_reconstruction" setting (engines
+## with the SDK, ELGraphicsSDK), DLSS Ray Reconstruction removes the noise
+## instead: one fresh sample a pixel, no temporal or spatial smoothing, and the
+## light handed over with four guides (path_trace_reconstruction.gd).
+##
 ## The traced scene has fixed budgets (geometry ranges, objects, texture
 ## layers). Freed geometry is reused, a fragmented budget is packed by a
 ## rebuild, and what cannot fit at all keeps its raster light (warned once).
@@ -26,6 +31,7 @@ signal changed(active: bool)
 const Effect := preload("res://addons/godot_pathtracer/pt_effect.gd")
 const Ranges := preload("res://addons/godot_pathtracer/pt_ranges.gd")
 const Look := preload("res://src/render/path_trace_look.gd")
+const Reconstruction := preload("res://src/render/path_trace_reconstruction.gd")
 
 const LAYER_SIZE := 256
 const LAYERS := 256
@@ -89,6 +95,11 @@ const GLOW_REACH := 9.0
 ## The arena's own fires and glows (steady sources) are its lamps, hung high
 ## and far apart: their light carries across the ring.
 const ARENA_GLOW_REACH := 14.0
+## DLSS Ray Reconstruction is trusted with the unsmoothed light after this
+## many frames in a row with a new evaluation, and given up after this many
+## without one (see _ray_reconstruction_trusted).
+const RR_TRUST_FRAMES := 8
+const RR_STALL_FRAMES := 3
 ## Scene membership is re-read this often (seconds).
 const SCAN_INTERVAL := 0.5
 ## The adventure map traces only the ground the camera sees and this much
@@ -306,9 +317,18 @@ var _profile_model_stage := false
 var _profile_model_blends := []
 var _saved_msaa := -1
 var _saved_aa := -1
-## DLSS Ray Reconstruction this run, for the graphics status file: nothing,
-## as the shared tracer smooths its light itself (ELGraphicsSDK.TRACER_RECONSTRUCTS).
+## DLSS Ray Reconstruction this run, for the graphics status file: whether it
+## was asked for last frame and how many frames' guides the engine took or
+## refused.
 static var ray_reconstruction_report := {}
+## The addon's denoiser where the engine takes the guides, else null.
+var _reconstruction: Reconstruction
+# _ray_reconstruction_trusted: the evaluations counted last frame (-1 none
+# yet), frames in a row with and without a new one, and the verdict.
+var _rr_evaluations := -1
+var _rr_steady := 0
+var _rr_stalled := 0
+var _rr_trusted := false
 
 static func available() -> bool:
 	if DisplayServer.get_name() == "headless": return false
@@ -328,7 +348,13 @@ func _ready() -> void:
 	_label.add_theme_constant_override("outline_size", 6)
 	_label.visible = false
 	layer.add_child(_label)
-	if available(): _effect = Effect.new(Look.setup(LIGHT_LIMIT, LAYERS, LAYER_SIZE))
+	if available():
+		var setup := Look.setup(LIGHT_LIMIT, LAYERS, LAYER_SIZE)
+		if Reconstruction.supported():
+			_reconstruction = Reconstruction.new()
+			setup.guides = true
+			setup.denoiser = _reconstruction
+		_effect = Effect.new(setup)
 	enabled = available() and (OS.get_cmdline_user_args().has("--path-tracing") or (settings != null and bool(settings.values.get("path_tracing", false))))
 	lighting_view = enabled and OS.get_cmdline_user_args().has("--path-tracing-light")
 	for arg in OS.get_cmdline_user_args():
@@ -864,6 +890,12 @@ func _snapshot(delta: float) -> void:
 	var sky_share := Look.sky_share(sky_strength, gain, map, edge.w > 0.5)
 	var backdrop := _arena.backdrop_colour if _arena != null else Color.BLACK
 	var lava := _map_lava_frame()
+	# DLSS Ray Reconstruction: the light goes to it as traced, once it is trusted.
+	var reconstruction := _ray_reconstruction()
+	var unsmoothed := _ray_reconstruction_trusted(reconstruction)
+	if _reconstruction != null:
+		_reconstruction.requested = reconstruction
+		_reconstruction.unsmoothed = unsmoothed
 	var bounds: Vector2 = lava.get("bounds", Vector2.ZERO)
 	_effect.submit(ops, instances, {
 		"statics": _static_entries,
@@ -876,10 +908,10 @@ func _snapshot(delta: float) -> void:
 		# The last: the share of it past the last bounce.
 		"ambient": Vector4(ambient.r, ambient.g, ambient.b, sky_share * 0.6),
 		"tuning": Vector4(1.0, 0.0, 0.5, 0.0),
-		"view_flags": (Effect.VIEW_LIGHT if lighting_view else 0) | (Effect.VIEW_MATCH if OS.get_cmdline_user_args().has("--path-tracing-debug") else 0),
+		"view_flags": (Effect.VIEW_LIGHT if lighting_view else 0) | (Effect.VIEW_MATCH if OS.get_cmdline_user_args().has("--path-tracing-debug") else 0) | (1 if unsmoothed else 0),
 		# Effect light changes quickly: a shorter history keeps it from smearing.
 		"history": 48 if lights.is_empty() else 12,
-		"samples": 1, "filter_passes": 3,
+		"samples": 1, "filter_passes": 0 if unsmoothed else 3,
 		"bounces": clampi(int(settings.values.get("light_bounces", 2)), 1, 4) if settings != null else 2,
 		"user": [Vector4(backdrop.r, backdrop.g, backdrop.b, sky_share),
 			Vector4(gain, _arena.light_limit if _arena != null else 1000.0,
@@ -890,6 +922,7 @@ func _snapshot(delta: float) -> void:
 			Vector4(arena_local.basis.x.x, arena_local.basis.y.x, arena_local.basis.z.x, arena_local.origin.x),
 			Vector4(arena_local.basis.x.z, arena_local.basis.y.z, arena_local.basis.z.z, arena_local.origin.z)],
 		"textures": [lava.get("texture"), lava.get("fog_from"), lava.get("fog_to")]})
+	ray_reconstruction_report = _reconstruction.report() if _reconstruction != null else {}
 	if _profile_snapshot:
 		snapshot_profile_us.submit = Time.get_ticks_usec() - stage_at
 		stage_at = Time.get_ticks_usec()
@@ -985,6 +1018,45 @@ func _update_limits() -> void:
 	line += " rebuilds=%d skipped=%d textures=%d evicted=%d given_up=%d without_layer=%d" % [report.rebuilds, report.skipped,
 		report.textures.textures, report.textures.evicted, report.textures.given_up, report.textures.without_layer]
 	print(line)
+
+## DLSS Ray Reconstruction replaces the tracer's own smoothing: chosen, with
+## DLSS upscaling rendering on an engine that takes the guides, and the
+## ordinary picture shown (not the light view or the debug view).
+func _ray_reconstruction() -> bool:
+	if _reconstruction == null: return false
+	if settings == null or lighting_view or not bool(settings.values.get("ray_reconstruction", false)): return false
+	if OS.get_cmdline_user_args().has("--path-tracing-debug"): return false
+	return ELGraphicsSDK.ray_reconstruction_active(settings.values)
+
+## Whether DLSS Ray Reconstruction is denoising the frames it is handed
+## (`requested`: the guides go to it). The engine shows the internal-size
+## picture itself where DLSS does not run a frame: while Streamline starts in
+## the background, while NVIDIA's runtime first sets the feature up for a new
+## game executable (seconds, after every update), for a context's first
+## frames or after an error. Handed the unsmoothed single sample meant for the
+## reconstruction, those frames showed a noisy, blocky trace. Until its
+## evaluations count up frame after frame (RR_TRUST_FRAMES) the tracer keeps
+## its own smoothing and sends the smoothed light with the guides, and goes
+## back to it when the count stalls (RR_STALL_FRAMES). Without the count
+## (an engine that does not report it) the reconstruction is trusted.
+func _ray_reconstruction_trusted(requested: bool) -> bool:
+	if not requested:
+		_rr_trusted = false
+		_rr_steady = 0
+		_rr_stalled = 0
+		return false
+	var count: Variant = ELGraphicsSDK.status(ELGraphicsSDK.NVIDIA).get("rr_evaluations")
+	if not (count is int or count is float): return true
+	if int(count) > _rr_evaluations:
+		_rr_steady += 1
+		_rr_stalled = 0
+	elif _rr_evaluations >= 0:
+		_rr_stalled += 1
+		_rr_steady = 0
+	_rr_evaluations = int(count)
+	if _rr_trusted and _rr_stalled >= RR_STALL_FRAMES: _rr_trusted = false
+	elif not _rr_trusted and _rr_steady >= RR_TRUST_FRAMES: _rr_trusted = true
+	return _rr_trusted
 
 ## Defines a slot for a node's mesh (and the morph pose it shows) when new or
 ## changed. False when the mesh has nothing to trace.
@@ -2277,3 +2349,4 @@ func _reset() -> void:
 
 func _exit_tree() -> void:
 	if _effect != null: _effect.release()
+	if _reconstruction != null: RenderingServer.call_on_render_thread(_reconstruction.release)

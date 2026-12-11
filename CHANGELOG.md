@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+### Fixes
+
+- DLSS Ray Reconstruction works with path tracing again: with NVIDIA DLSS upscaling, the traced light goes to it unsmoothed, with its guides, as before 0.41.0. The launcher offers it again where the GPU has it.
+- Windows: with NVIDIA DLSS chosen, a first start with empty caches no longer turns DLSS off for that run and then crashes.
+
 ## 0.41.0
 
 ### Engine

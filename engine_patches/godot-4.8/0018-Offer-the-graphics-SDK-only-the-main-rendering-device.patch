@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: WWWorm <noreply@localhost>
+Date: Fri, 11 Dec 2026 23:59:00 +0100
+Subject: [PATCH] Offer the graphics SDK only the main rendering device
+
+Every Vulkan device the engine made was handed to the presentation owner,
+local rendering devices (RenderingServer::create_local_rendering_device)
+too. Streamline takes one device a run: given a second, slSetVulkanInfo
+failed with eErrorInvalidIntegration, the owner shut Streamline down, and
+the main device, whose swapchain calls already went through it, crashed
+soon after. A game that makes a local device at start (only where its
+caches are empty) lost DLSS for the run and then crashed. FidelityFX
+likewise took the local device in place of the main one.
+
+The first driver made (the main rendering device) is now the only one
+offered to the graphics SDK; later ones run without it. Streamline also
+declines any device after the one it took.
+---
+ drivers/streamline/streamline_vulkan.cpp          |  4 ++++
+ drivers/vulkan/rendering_device_driver_vulkan.cpp | 14 ++++++++++++--
+ drivers/vulkan/rendering_device_driver_vulkan.h   |  2 ++
+ 3 files changed, 18 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/streamline/streamline_vulkan.cpp b/drivers/streamline/streamline_vulkan.cpp
+index a48f882..d30643f 100644
+--- a/drivers/streamline/streamline_vulkan.cpp
++++ b/drivers/streamline/streamline_vulkan.cpp
+@@ -194,6 +194,10 @@ public:
+ 		if (!ctx.initialized || ctx.slSetVulkanInfo == nullptr) {
+ 			return false;
+ 		}
++		if (active) {
++			// Streamline takes one device a run; another would shut it down under the first.
++			return false;
++		}
+ 		device = p_info.device;
+ 		instance = p_info.instance;
+ 
+diff --git a/drivers/vulkan/rendering_device_driver_vulkan.cpp b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+index 1c54631..fe08c5b 100644
+--- a/drivers/vulkan/rendering_device_driver_vulkan.cpp
++++ b/drivers/vulkan/rendering_device_driver_vulkan.cpp
+@@ -2217,8 +2217,15 @@ Error RenderingDeviceDriverVulkan::initialize(uint32_t p_device_index, uint32_t
+ 	physical_device = context_driver->physical_device_get(p_device_index);
+ 	frame_count = p_frame_count;
+ 
+-	// A graphics SDK takes part in device creation unless VulkanHooks (OpenXR) owns it.
+-	graphics_sdk = VulkanHooks::get_singleton() == nullptr ? GraphicsSDKVulkan::get_owner() : nullptr;
++	// A graphics SDK takes part in device creation unless VulkanHooks (OpenXR) owns it,
++	// and only in the first device's: the main rendering device. Local rendering devices
++	// (RenderingServer::create_local_rendering_device) come later and run without it;
++	// handed a second device, Streamline refused it as a wrong integration and shut
++	// down for the run, under the main device that still used it.
++	if (VulkanHooks::get_singleton() == nullptr && graphics_sdk_driver == nullptr) {
++		graphics_sdk = GraphicsSDKVulkan::get_owner();
++		graphics_sdk_driver = this;
++	}
+ 
+ 	// Copy the queue family properties the context already retrieved.
+ 	uint32_t queue_family_count = context_driver->queue_family_get_count(p_device_index);
+@@ -7928,6 +7935,9 @@ RenderingDeviceDriverVulkan::RenderingDeviceDriverVulkan(RenderingContextDriverV
+ }
+ 
+ RenderingDeviceDriverVulkan::~RenderingDeviceDriverVulkan() {
++	if (graphics_sdk_driver == this) {
++		graphics_sdk_driver = nullptr;
++	}
+ #if defined(DEBUG_ENABLED) || defined(DEV_ENABLED)
+ 	if (breadcrumb_buffer != BufferID()) {
+ 		buffer_free(breadcrumb_buffer);
+diff --git a/drivers/vulkan/rendering_device_driver_vulkan.h b/drivers/vulkan/rendering_device_driver_vulkan.h
+index 9275c5f..123e6e8 100644
+--- a/drivers/vulkan/rendering_device_driver_vulkan.h
++++ b/drivers/vulkan/rendering_device_driver_vulkan.h
+@@ -184,6 +184,8 @@ class RenderingDeviceDriverVulkan : public RenderingDeviceDriver {
+ 
+ 	// Active graphics SDK (null when there is no owner or it declined the device).
+ 	GraphicsSDKVulkanProvider *graphics_sdk = nullptr;
++	// The driver whose device the graphics SDK was offered (the first one made).
++	static inline RenderingDeviceDriverVulkan *graphics_sdk_driver = nullptr;
+ 	LocalVector<GraphicsSDKVulkanProvider::QueueRequest> graphics_sdk_queue_requests;
+ 	uint64_t graphics_sdk_present_frame = 0;
+ 	void _graphics_sdk_fold_core_features(void *&r_create_info_next, VkPhysicalDeviceFeatures &r_features);

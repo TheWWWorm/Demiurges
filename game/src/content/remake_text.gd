@@ -1622,7 +1622,6 @@ const RU := {
 	"DLSS Ray Reconstruction": "DLSS Ray Reconstruction",
 	"With NVIDIA DLSS upscaling, the path-traced light goes unsmoothed to DLSS Ray Reconstruction, which removes its noise in place of the path tracer's own smoothing and keeps moving light and shadows sharper.": "С масштабированием NVIDIA DLSS свет трассировки пути без сглаживания передаётся в DLSS Ray Reconstruction: он убирает шум вместо собственного сглаживания трассировки и сохраняет движущиеся свет и тени более чёткими.",
 	"This build's NVIDIA DLSS does not include Ray Reconstruction.": "В NVIDIA DLSS этой сборки нет Ray Reconstruction.",
-	"The path tracer smooths its own light in this version and does not use Ray Reconstruction.": "В этой версии трассировка пути сглаживает свет сама и не использует Ray Reconstruction.",
 	"DLSS Ray Reconstruction is not available on this GPU or driver, or its runtime could not be loaded.": "DLSS Ray Reconstruction недоступен на этой видеокарте или драйвере, или его библиотеки не загрузились.",
 	"Switch on path-traced lighting first.": "Сначала включите освещение трассировкой пути.",
 	"NVIDIA DLSS and NVIDIA Reflex via NVIDIA Streamline.": "NVIDIA DLSS и NVIDIA Reflex через NVIDIA Streamline.",

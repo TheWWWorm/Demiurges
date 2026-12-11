@@ -96,6 +96,7 @@ bool dm_sun_ray = false;           // the next shadow ray is the pixel's own to 
 float dm_through = 1.0;            // what thin cards on it left of the sun
 float dm_receiver = 0.0;           // the pixel's own surface: 1 the map's ground, 2 a figure; 0 a bounce
 float dm_metal = 0.0;              // how metallic the pixel is
+float dm_reflect = 0.0;            // how far its metal reflection ray went (guides)
 
 float arena_edge_factor(vec3 point) {
 	if (DM_EDGE.w < 0.5 || DM_EDGE.z >= 1.0) return 1.0;
@@ -328,6 +329,7 @@ vec4 ground_emission(uint word, vec3 point) {
 // times too bright under the tracer (blown highlights, a gold cast), and the
 // matte texels of the same plate (its painted shading) read as dark blotches.
 const float METALNESS = 0.85;
+const float METAL_ROUGHNESS = 0.4;
 const float METAL_A2 = 0.0256;
 // The darkest metal's reflection may make a texel, as a share of the light
 // its paint gets as a matte surface. Armour faces the camera, so its mirror
@@ -404,6 +406,7 @@ vec3 metal_reflection(vec3 origin, PtSurface s, inout uint state) {
 	if (n_dot_r <= 0.0 || dot(s.geometric_normal, r) <= 0.0) return vec3(0.0);
 	float weight = min(metal_g1(n_dot_v) * metal_g1(n_dot_r) * max(dot(v, h), 1e-3) / (n_dot_v * max(dot(normal, h), 1e-3)), 2.0);
 	Payload seen = closest(origin, r, 60.0, RAY_ALL | RAY_GLOW, gl_RayFlagsNoneEXT, false);
+	dm_reflect = seen.found != 0u ? seen.distance : 60.0;
 	if (seen.found == 0u) return surroundings(r) * weight;
 	uint slot = instance_slot(seen.instance);
 	Slot look = slots[slot];
@@ -513,6 +516,14 @@ void pt_hook_hit(inout PtHit h) {
 // Painted arena scenery already carries its daylight: sun and sky may
 // pass the raster's limit only a little, or sunlit slopes wash out.
 const float SCENERY_HEADROOM = 1.1;
+
+// What DLSS Ray Reconstruction is told of a surface (path_trace_reconstruction.gd):
+// metal shines by its own reflection (pt_hook_mirror), the rest is matte.
+#define PT_HOOK_GUIDES
+vec4 pt_hook_guides(PtSurface s, vec4 material) {
+	if (dm_metal <= 0.0) return vec4(1.0, 0.0, 0.0, 0.0);
+	return vec4(METAL_ROUGHNESS, dm_metal, 1.0, dm_reflect);
+}
 
 #define PT_HOOK_LIGHTING
 vec3 pt_hook_lighting(PtSurface s, PtLight light) {

@@ -68,11 +68,6 @@ const RESTART_UPSCALING := "%s needs a restart: it is set up when the game start
 const VENDOR_NAMES := ["", "AMD FSR", "NVIDIA DLSS"]
 const FAILED := "Stopped after an error. Restart the game to try again."
 const NO_RR := "This build's NVIDIA DLSS does not include Ray Reconstruction."
-## Whether the path tracer can leave its smoothing to Ray Reconstruction. Not
-## since it moved to the shared addon (res://addons/godot_pathtracer): the
-## setting is kept, unused.
-const TRACER_RECONSTRUCTS := false
-const RR_NOT_USED := "The path tracer smooths its own light in this version and does not use Ray Reconstruction."
 const NEED_RR := "DLSS Ray Reconstruction is not available on this GPU or driver, or its runtime could not be loaded."
 const NEED_PATH_TRACING := "Switch on path-traced lighting first."
 
@@ -303,7 +298,6 @@ static func ray_reconstruction_reason(values: Dictionary, path_tracing := true) 
 	var info := facts(NVIDIA)
 	if not info.engine: return NO_NVIDIA
 	if not ray_reconstruction_compiled(): return NO_RR
-	if not TRACER_RECONSTRUCTS: return RR_NOT_USED
 	if not info.api: return NEED_API
 	if not path_tracing: return NEED_PATH_TRACING
 	if upscaler_of(values) != NVIDIA: return NEED_DLSS_UPSCALING
