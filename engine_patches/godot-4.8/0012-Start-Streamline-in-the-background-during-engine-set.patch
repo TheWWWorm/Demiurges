@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: WWWorm <noreply@localhost>
-Date: Thu, 3 Dec 2026 16:30:00 +0100
+Date: Fri, 11 Dec 2026 17:21:47 +0100
 Subject: [PATCH] Start Streamline in the background during engine setup
 
 slInit spends seconds in NVIDIA's NGX startup (about 2.25 s measured on an
@@ -23,7 +23,7 @@ Builds without threads initialize synchronously, as before.
  6 files changed, 113 insertions(+), 14 deletions(-)
 
 diff --git a/drivers/streamline/streamline.cpp b/drivers/streamline/streamline.cpp
-index f5867fc..8865057 100644
+index f5867fc5..8865057b 100644
 --- a/drivers/streamline/streamline.cpp
 +++ b/drivers/streamline/streamline.cpp
 @@ -39,6 +39,21 @@
@@ -88,7 +88,7 @@ index f5867fc..8865057 100644
  			requested = true;
  			sl_context.init_reason = "this build integrates Streamline on Vulkan only";
 diff --git a/drivers/streamline/streamline_context.cpp b/drivers/streamline/streamline_context.cpp
-index 20d758f..67b6875 100644
+index 20d758f5..67b68750 100644
 --- a/drivers/streamline/streamline_context.cpp
 +++ b/drivers/streamline/streamline_context.cpp
 @@ -29,6 +29,7 @@
@@ -180,7 +180,7 @@ index 20d758f..67b6875 100644
  		pref.showConsole = false;
  		pref.logMessageCallback = [](sl::LogType p_type, const char *p_message) {
 diff --git a/drivers/streamline/streamline_context.h b/drivers/streamline/streamline_context.h
-index 182da57..079f4b8 100644
+index 182da57a..079f4b84 100644
 --- a/drivers/streamline/streamline_context.h
 +++ b/drivers/streamline/streamline_context.h
 @@ -30,6 +30,7 @@
@@ -217,7 +217,7 @@ index 182da57..079f4b8 100644
  	sl::ViewportHandle dlssg_viewport{ UINT_MAX };
  	int dlssg_delay = 0;
 diff --git a/drivers/streamline/streamline_vulkan.cpp b/drivers/streamline/streamline_vulkan.cpp
-index 9db50a4..a48f882 100644
+index 9db50a4d..a48f8827 100644
 --- a/drivers/streamline/streamline_vulkan.cpp
 +++ b/drivers/streamline/streamline_vulkan.cpp
 @@ -343,6 +343,10 @@ bool streamline_vulkan_select_owner() {
@@ -242,7 +242,7 @@ index 9db50a4..a48f882 100644
  	return false;
  }
 diff --git a/drivers/streamline/streamline_vulkan.h b/drivers/streamline/streamline_vulkan.h
-index 27bc35f..e72d8ef 100644
+index 27bc35f9..e72d8efe 100644
 --- a/drivers/streamline/streamline_vulkan.h
 +++ b/drivers/streamline/streamline_vulkan.h
 @@ -36,5 +36,8 @@
@@ -255,7 +255,7 @@ index 27bc35f..e72d8ef 100644
  // True while the Streamline provider owns this run's Vulkan device.
  bool streamline_vulkan_is_owner();
 diff --git a/drivers/vulkan/graphics_sdk_vulkan.h b/drivers/vulkan/graphics_sdk_vulkan.h
-index b2b4a95..c672110 100644
+index b2b4a957..c6721102 100644
 --- a/drivers/vulkan/graphics_sdk_vulkan.h
 +++ b/drivers/vulkan/graphics_sdk_vulkan.h
 @@ -144,7 +144,18 @@ public:

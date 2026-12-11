@@ -1,5 +1,17 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: WWWorm <noreply@localhost>
+Date: Fri, 11 Dec 2026 17:21:47 +0100
+Subject: [PATCH] Return the main rendering device after the render worker
+ exits
+
+The display server destroys the main rendering device after the render
+worker has stopped. Hand the device back to the main thread first.
+---
+ servers/rendering/rendering_server_default.cpp | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
 diff --git a/servers/rendering/rendering_server_default.cpp b/servers/rendering/rendering_server_default.cpp
-index 49b80b10b67ef11061b37ab7d28ab9e4af5370f0..57d06be5df195cf97628d1cc5ad92427db2a0d49 100644
+index 2d833849..2ae9db1d 100644
 --- a/servers/rendering/rendering_server_default.cpp
 +++ b/servers/rendering/rendering_server_default.cpp
 @@ -297,6 +297,14 @@ void RenderingServerDefault::finish() {

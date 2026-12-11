@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: WWWorm <noreply@localhost>
-Date: Thu, 12 Nov 2026 11:28:17 +0100
+Date: Fri, 11 Dec 2026 17:21:46 +0100
 Subject: [PATCH] Add Streamline on Vulkan as a graphics SDK owner
 
 Windows only, enabled with use_streamline=yes vulkan=yes. The interposer
@@ -37,10 +37,10 @@ initialize it.
  create mode 100644 drivers/streamline/streamline_vulkan.h
 
 diff --git a/SConstruct b/SConstruct
-index d8d9301..de68827 100644
+index 18538d36..244b7ec4 100644
 --- a/SConstruct
 +++ b/SConstruct
-@@ -199,6 +199,7 @@ opts.Add(BoolVariable("opengl3", "Enable the OpenGL/GLES3 rendering driver", Tru
+@@ -208,6 +208,7 @@ opts.Add(BoolVariable("opengl3", "Enable the OpenGL/GLES3 rendering driver", Tru
  opts.Add(BoolVariable("d3d12", "Enable the Direct3D 12 rendering driver on supported platforms", False))
  opts.Add(BoolVariable("metal", "Enable the Metal rendering driver on supported platforms (Apple arm64 only)", False))
  opts.Add(BoolVariable("use_volk", "Use the volk library to load the Vulkan loader dynamically", True))
@@ -48,7 +48,7 @@ index d8d9301..de68827 100644
  opts.Add(BoolVariable("accesskit", "Enable the AccessKit driver for screen reader support", True))
  opts.Add(BoolVariable("angle", "Enable the ANGLE rendering driver for OpenGL ES 3.0 on supported platforms", True))
  opts.Add(BoolVariable("sdl", "Enable the SDL3 input driver", True))
-@@ -596,6 +597,14 @@ if not env["deprecated"]:
+@@ -611,6 +612,14 @@ if not env["deprecated"]:
  if env["precision"] == "double":
      env.Append(CPPDEFINES=["REAL_T_IS_DOUBLE"])
  
@@ -65,7 +65,7 @@ index d8d9301..de68827 100644
      if "library" not in env.get("supported", []):
 diff --git a/doc/classes/Streamline.xml b/doc/classes/Streamline.xml
 new file mode 100644
-index 0000000..6ac9dae
+index 00000000..6ac9daef
 --- /dev/null
 +++ b/doc/classes/Streamline.xml
 @@ -0,0 +1,65 @@
@@ -135,10 +135,10 @@ index 0000000..6ac9dae
 +	</constants>
 +</class>
 diff --git a/drivers/SCsub b/drivers/SCsub
-index a1eb851..2c4e361 100644
+index dc50ff06..e7abede7 100644
 --- a/drivers/SCsub
 +++ b/drivers/SCsub
-@@ -68,6 +68,9 @@ if env["sdl"] and env["platform"] in ["linuxbsd", "macos", "windows", "ios", "vi
+@@ -69,6 +69,9 @@ if env["sdl"] and env["platform"] in ["linuxbsd", "macos", "windows", "ios", "vi
  # Core dependencies
  SConscript("png/SCsub")
  
@@ -150,7 +150,7 @@ index a1eb851..2c4e361 100644
  lib = env.add_library("drivers", env.drivers_sources)
 diff --git a/drivers/streamline/SCsub b/drivers/streamline/SCsub
 new file mode 100644
-index 0000000..0b1f4a6
+index 00000000..0b1f4a6f
 --- /dev/null
 +++ b/drivers/streamline/SCsub
 @@ -0,0 +1,17 @@
@@ -173,7 +173,7 @@ index 0000000..0b1f4a6
 +env.drivers_sources += driver_obj
 diff --git a/drivers/streamline/streamline.cpp b/drivers/streamline/streamline.cpp
 new file mode 100644
-index 0000000..f5867fc
+index 00000000..f5867fc5
 --- /dev/null
 +++ b/drivers/streamline/streamline.cpp
 @@ -0,0 +1,371 @@
@@ -550,7 +550,7 @@ index 0000000..f5867fc
 +}
 diff --git a/drivers/streamline/streamline.h b/drivers/streamline/streamline.h
 new file mode 100644
-index 0000000..9cbce65
+index 00000000..9cbce655
 --- /dev/null
 +++ b/drivers/streamline/streamline.h
 @@ -0,0 +1,71 @@
@@ -627,7 +627,7 @@ index 0000000..9cbce65
 +VARIANT_ENUM_CAST(StreamlineCapabilityType);
 diff --git a/drivers/streamline/streamline_context.cpp b/drivers/streamline/streamline_context.cpp
 new file mode 100644
-index 0000000..20d758f
+index 00000000..20d758f5
 --- /dev/null
 +++ b/drivers/streamline/streamline_context.cpp
 @@ -0,0 +1,434 @@
@@ -1067,7 +1067,7 @@ index 0000000..20d758f
 +#endif
 diff --git a/drivers/streamline/streamline_context.h b/drivers/streamline/streamline_context.h
 new file mode 100644
-index 0000000..182da57
+index 00000000..182da57a
 --- /dev/null
 +++ b/drivers/streamline/streamline_context.h
 @@ -0,0 +1,171 @@
@@ -1244,7 +1244,7 @@ index 0000000..182da57
 +#endif
 diff --git a/drivers/streamline/streamline_data.h b/drivers/streamline/streamline_data.h
 new file mode 100644
-index 0000000..374d6a2
+index 00000000..374d6a2e
 --- /dev/null
 +++ b/drivers/streamline/streamline_data.h
 @@ -0,0 +1,82 @@
@@ -1332,7 +1332,7 @@ index 0000000..374d6a2
 +};
 diff --git a/drivers/streamline/streamline_headers.h b/drivers/streamline/streamline_headers.h
 new file mode 100644
-index 0000000..8f6156f
+index 00000000..8f6156fd
 --- /dev/null
 +++ b/drivers/streamline/streamline_headers.h
 @@ -0,0 +1,67 @@
@@ -1405,7 +1405,7 @@ index 0000000..8f6156f
 +#endif
 diff --git a/drivers/streamline/streamline_security.h b/drivers/streamline/streamline_security.h
 new file mode 100644
-index 0000000..f1364a6
+index 00000000..f1364a60
 --- /dev/null
 +++ b/drivers/streamline/streamline_security.h
 @@ -0,0 +1,478 @@
@@ -1889,7 +1889,7 @@ index 0000000..f1364a6
 +}
 diff --git a/drivers/streamline/streamline_vulkan.cpp b/drivers/streamline/streamline_vulkan.cpp
 new file mode 100644
-index 0000000..9db50a4
+index 00000000..9db50a4d
 --- /dev/null
 +++ b/drivers/streamline/streamline_vulkan.cpp
 @@ -0,0 +1,360 @@
@@ -2255,7 +2255,7 @@ index 0000000..9db50a4
 +#endif // STREAMLINE_ENABLED && VULKAN_ENABLED
 diff --git a/drivers/streamline/streamline_vulkan.h b/drivers/streamline/streamline_vulkan.h
 new file mode 100644
-index 0000000..27bc35f
+index 00000000..27bc35f9
 --- /dev/null
 +++ b/drivers/streamline/streamline_vulkan.h
 @@ -0,0 +1,40 @@
@@ -2300,10 +2300,10 @@ index 0000000..27bc35f
 +// True while the Streamline provider owns this run's Vulkan device.
 +bool streamline_vulkan_is_owner();
 diff --git a/main/main.cpp b/main/main.cpp
-index b8a7c6c..4996c3a 100644
+index a1352e6d..a0ffd265 100644
 --- a/main/main.cpp
 +++ b/main/main.cpp
-@@ -156,6 +156,9 @@
+@@ -158,6 +158,9 @@
  #endif // TOOLS_ENABLED && !GDSCRIPT_NO_LSP
  #endif // MODULE_GDSCRIPT_ENABLED
  
@@ -2313,7 +2313,7 @@ index b8a7c6c..4996c3a 100644
  /* Static members */
  
  // Singletons
-@@ -196,6 +199,7 @@ static PhysicsServer3D *physics_server_3d = nullptr;
+@@ -190,6 +193,7 @@ static ThemeDB *theme_db = nullptr;
  #ifndef XR_DISABLED
  static XRServer *xr_server = nullptr;
  #endif // XR_DISABLED
@@ -2321,7 +2321,7 @@ index b8a7c6c..4996c3a 100644
  // We error out if setup2() doesn't turn this true
  static bool _start_success = false;
  
-@@ -1081,6 +1085,10 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
+@@ -1037,6 +1041,10 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
  
  	MAIN_PRINT("Main: Parse CMDLine");
  
@@ -2332,7 +2332,7 @@ index b8a7c6c..4996c3a 100644
  	/* argument parsing and main creation */
  	List<String> args;
  	List<String> main_args;
-@@ -2667,6 +2675,39 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
+@@ -2685,6 +2693,39 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
  	OS::get_singleton()->set_current_rendering_driver_name(rendering_driver, rendering_driver_source);
  	OS::get_singleton()->set_current_rendering_method(rendering_method, rendering_method_source);
  
@@ -2372,7 +2372,7 @@ index b8a7c6c..4996c3a 100644
  #ifdef TOOLS_ENABLED
  	if (!force_res && project_manager) {
  		// Ensure splash screen size matches the project manager window size
-@@ -2961,6 +3002,11 @@ error:
+@@ -3067,6 +3108,11 @@ error:
  
  	EngineDebugger::deinitialize();
  
@@ -2381,10 +2381,10 @@ index b8a7c6c..4996c3a 100644
 +		streamline = nullptr;
 +	}
 +
- 	if (performance) {
- 		memdelete(performance);
- 	}
-@@ -4917,6 +4963,10 @@ static uint64_t navigation_process_max = 0;
+ 	memdelete(performance);
+ 	performance = nullptr;
+ 	memdelete(input_map);
+@@ -4967,6 +5013,10 @@ static uint64_t navigation_process_max = 0;
  bool Main::iteration() {
  	GodotProfileZone("Main::iteration");
  	GodotProfileZoneGroupedFirst(_profile_zone, "prepare");
@@ -2395,7 +2395,7 @@ index b8a7c6c..4996c3a 100644
  	iterating++;
  
  	const uint64_t ticks = OS::get_singleton()->get_ticks_usec();
-@@ -5069,6 +5119,10 @@ bool Main::iteration() {
+@@ -5119,6 +5169,10 @@ bool Main::iteration() {
  	NavigationServer3D::get_singleton()->process(process_step * time_scale);
  #endif // NAVIGATION_3D_DISABLED
  
@@ -2406,7 +2406,7 @@ index b8a7c6c..4996c3a 100644
  	GodotProfileZoneGrouped(_profile_zone, "RenderingServer::sync");
  	RenderingServer::get_singleton()->sync(); //sync if still drawing from previous frames.
  
-@@ -5196,6 +5250,11 @@ bool Main::iteration() {
+@@ -5250,6 +5304,11 @@ bool Main::iteration() {
  	}
  #endif
  
@@ -2418,7 +2418,7 @@ index b8a7c6c..4996c3a 100644
  	return exit;
  }
  
-@@ -5331,6 +5390,12 @@ void Main::cleanup(bool p_force) {
+@@ -5396,6 +5455,12 @@ void Main::cleanup(bool p_force) {
  
  	finalize_display();
  
@@ -2428,6 +2428,6 @@ index b8a7c6c..4996c3a 100644
 +		streamline = nullptr;
 +	}
 +
- 	if (input) {
- 		memdelete(input);
- 	}
+ 	memdelete(input);
+ 	input = nullptr;
+ 

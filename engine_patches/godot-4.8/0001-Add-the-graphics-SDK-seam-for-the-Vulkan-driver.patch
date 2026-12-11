@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: WWWorm <noreply@localhost>
-Date: Thu, 12 Nov 2026 10:37:27 +0100
+Date: Fri, 11 Dec 2026 17:21:46 +0100
 Subject: [PATCH] Add the graphics SDK seam for the Vulkan driver
 
 ---
@@ -11,7 +11,7 @@ Subject: [PATCH] Add the graphics SDK seam for the Vulkan driver
 
 diff --git a/drivers/vulkan/graphics_sdk_vulkan.h b/drivers/vulkan/graphics_sdk_vulkan.h
 new file mode 100755
-index 0000000..1d75b6c
+index 00000000..1d75b6cc
 --- /dev/null
 +++ b/drivers/vulkan/graphics_sdk_vulkan.h
 @@ -0,0 +1,129 @@
@@ -145,7 +145,7 @@ index 0000000..1d75b6c
 +	static void clear_owner() { owner = nullptr; }
 +};
 diff --git a/drivers/vulkan/vulkan_hooks.cpp b/drivers/vulkan/vulkan_hooks.cpp
-index 416efca..245d9c8 100644
+index 416efcae..245d9c8c 100644
 --- a/drivers/vulkan/vulkan_hooks.cpp
 +++ b/drivers/vulkan/vulkan_hooks.cpp
 @@ -43,3 +43,7 @@ VulkanHooks::~VulkanHooks() {

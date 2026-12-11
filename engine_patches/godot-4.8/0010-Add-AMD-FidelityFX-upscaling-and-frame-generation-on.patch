@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: WWWorm <noreply@localhost>
-Date: Thu, 12 Nov 2026 11:26:29 +0100
+Date: Fri, 11 Dec 2026 17:21:47 +0100
 Subject: [PATCH] Add AMD FidelityFX upscaling and frame generation on Vulkan
 
 Loads the FSR SDK 2.4.0 ffx-api runtime (hash-checked) next to the
@@ -25,10 +25,10 @@ use_fsr_sdk=yes on Windows Vulkan builds.
  main/main.cpp                                 |  18 +-
  .../rendering/renderer_rd/effects/fsr_sdk.cpp | 309 ++++++
  .../rendering/renderer_rd/effects/fsr_sdk.h   |  73 ++
- .../render_forward_clustered.cpp              |  96 +-
+ .../render_forward_clustered.cpp              |  98 +-
  .../render_forward_clustered.h                |   5 +
  .../shaders/effects/fsr_sdk_prepare.glsl      |  28 +
- 12 files changed, 1709 insertions(+), 5 deletions(-)
+ 12 files changed, 1710 insertions(+), 6 deletions(-)
  create mode 100644 drivers/fsr_sdk/SCsub
  create mode 100755 drivers/fsr_sdk/fsr_sdk.cpp
  create mode 100755 drivers/fsr_sdk/fsr_sdk.h
@@ -37,7 +37,7 @@ use_fsr_sdk=yes on Windows Vulkan builds.
  create mode 100644 servers/rendering/renderer_rd/shaders/effects/fsr_sdk_prepare.glsl
 
 diff --git a/.gitignore b/.gitignore
-index 1406aa5..a9a386b 100644
+index 1406aa52..a9a386ba 100644
 --- a/.gitignore
 +++ b/.gitignore
 @@ -396,3 +396,6 @@ $RECYCLE.BIN/
@@ -48,10 +48,10 @@ index 1406aa5..a9a386b 100644
 +# AMD FSR SDK headers, installed by tools/engine/prepare_fsr_sdk.py
 +thirdparty/amd-fsr-sdk/
 diff --git a/SConstruct b/SConstruct
-index de68827..78d6b8c 100644
+index 244b7ec4..4429f37a 100644
 --- a/SConstruct
 +++ b/SConstruct
-@@ -200,6 +200,7 @@ opts.Add(BoolVariable("d3d12", "Enable the Direct3D 12 rendering driver on suppo
+@@ -209,6 +209,7 @@ opts.Add(BoolVariable("d3d12", "Enable the Direct3D 12 rendering driver on suppo
  opts.Add(BoolVariable("metal", "Enable the Metal rendering driver on supported platforms (Apple arm64 only)", False))
  opts.Add(BoolVariable("use_volk", "Use the volk library to load the Vulkan loader dynamically", True))
  opts.Add(BoolVariable("use_streamline", "Enable the NVIDIA Streamline (DLSS, Reflex) integration on Windows Vulkan", False))
@@ -59,7 +59,7 @@ index de68827..78d6b8c 100644
  opts.Add(BoolVariable("accesskit", "Enable the AccessKit driver for screen reader support", True))
  opts.Add(BoolVariable("angle", "Enable the ANGLE rendering driver for OpenGL ES 3.0 on supported platforms", True))
  opts.Add(BoolVariable("sdl", "Enable the SDL3 input driver", True))
-@@ -605,6 +606,16 @@ if env["use_streamline"]:
+@@ -620,6 +621,16 @@ if env["use_streamline"]:
          print_warning("use_streamline=yes needs platform=windows and vulkan=yes; building without Streamline.")
          env["use_streamline"] = False
  
@@ -77,10 +77,10 @@ index de68827..78d6b8c 100644
  if env["library_type"] != "executable":
      if "library" not in env.get("supported", []):
 diff --git a/drivers/SCsub b/drivers/SCsub
-index 2c4e361..e44b72e 100644
+index e7abede7..f9dabcb8 100644
 --- a/drivers/SCsub
 +++ b/drivers/SCsub
-@@ -71,6 +71,9 @@ SConscript("png/SCsub")
+@@ -72,6 +72,9 @@ SConscript("png/SCsub")
  # NVIDIA Streamline (after the Vulkan driver, whose include paths it needs).
  SConscript("streamline/SCsub")
  
@@ -92,7 +92,7 @@ index 2c4e361..e44b72e 100644
  lib = env.add_library("drivers", env.drivers_sources)
 diff --git a/drivers/fsr_sdk/SCsub b/drivers/fsr_sdk/SCsub
 new file mode 100644
-index 0000000..9ad6234
+index 00000000..9ad6234f
 --- /dev/null
 +++ b/drivers/fsr_sdk/SCsub
 @@ -0,0 +1,6 @@
@@ -104,7 +104,7 @@ index 0000000..9ad6234
 +env.add_source_files(env.drivers_sources, "*.cpp")
 diff --git a/drivers/fsr_sdk/fsr_sdk.cpp b/drivers/fsr_sdk/fsr_sdk.cpp
 new file mode 100755
-index 0000000..f5b0b85
+index 00000000..f5b0b85b
 --- /dev/null
 +++ b/drivers/fsr_sdk/fsr_sdk.cpp
 @@ -0,0 +1,981 @@
@@ -1091,7 +1091,7 @@ index 0000000..f5b0b85
 +#endif // FSR_SDK_ENABLED
 diff --git a/drivers/fsr_sdk/fsr_sdk.h b/drivers/fsr_sdk/fsr_sdk.h
 new file mode 100755
-index 0000000..78233a5
+index 00000000..78233a56
 --- /dev/null
 +++ b/drivers/fsr_sdk/fsr_sdk.h
 @@ -0,0 +1,181 @@
@@ -1277,10 +1277,10 @@ index 0000000..78233a5
 +#endif
 +};
 diff --git a/main/main.cpp b/main/main.cpp
-index d51a003..6c8ea0a 100644
+index 5b30c43f..f5496781 100644
 --- a/main/main.cpp
 +++ b/main/main.cpp
-@@ -157,6 +157,7 @@
+@@ -159,6 +159,7 @@
  #endif // MODULE_GDSCRIPT_ENABLED
  
  #include "core/io/config_file.h"
@@ -1288,7 +1288,7 @@ index d51a003..6c8ea0a 100644
  #include "drivers/streamline/streamline.h"
  #ifdef VULKAN_ENABLED
  #include "drivers/vulkan/graphics_sdk_vulkan.h"
-@@ -203,6 +204,7 @@ static PhysicsServer3D *physics_server_3d = nullptr;
+@@ -197,6 +198,7 @@ static ThemeDB *theme_db = nullptr;
  static XRServer *xr_server = nullptr;
  #endif // XR_DISABLED
  static Streamline *streamline = nullptr;
@@ -1296,7 +1296,7 @@ index d51a003..6c8ea0a 100644
  // We error out if setup2() doesn't turn this true
  static bool _start_success = false;
  
-@@ -1091,6 +1093,8 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
+@@ -1047,6 +1049,8 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
  	/* create streamline and register singleton */
  	streamline = memnew(Streamline);
  	Streamline::register_singleton();
@@ -1305,7 +1305,7 @@ index d51a003..6c8ea0a 100644
  
  	/* argument parsing and main creation */
  	List<String> args;
-@@ -3014,6 +3018,10 @@ error:
+@@ -3120,6 +3124,10 @@ error:
  		memdelete(streamline);
  		streamline = nullptr;
  	}
@@ -1314,11 +1314,11 @@ index d51a003..6c8ea0a 100644
 +		fidelityfx = nullptr;
 +	}
  
- 	if (performance) {
- 		memdelete(performance);
-@@ -3415,6 +3423,10 @@ Error Main::setup2(bool p_show_boot_logo) {
- 		accessibility_server->set_mode(accessibility_mode);
+ 	memdelete(performance);
+ 	performance = nullptr;
+@@ -3468,6 +3476,10 @@ Error Main::setup2(bool p_show_boot_logo) {
  
+ 		Error err;
  		String rendering_driver = OS::get_singleton()->get_current_rendering_driver_name();
 +		if (fidelityfx) {
 +			// Takes presentation only when the requested owner is "amd".
@@ -1327,7 +1327,7 @@ index d51a003..6c8ea0a 100644
  		display_server = DisplayServer::create(display_driver_idx, rendering_driver, window_mode, window_vsync_mode, window_flags, window_position, window_size, init_screen, context, init_embed_parent_window_id, err);
  		if (err != OK || display_server == nullptr) {
  			String last_name = DisplayServer::get_create_function_name(display_driver_idx);
-@@ -5398,11 +5410,15 @@ void Main::cleanup(bool p_force) {
+@@ -5463,11 +5475,15 @@ void Main::cleanup(bool p_force) {
  
  	finalize_display();
  
@@ -1342,11 +1342,11 @@ index d51a003..6c8ea0a 100644
 +		fidelityfx = nullptr;
 +	}
  
- 	if (input) {
- 		memdelete(input);
+ 	memdelete(input);
+ 	input = nullptr;
 diff --git a/servers/rendering/renderer_rd/effects/fsr_sdk.cpp b/servers/rendering/renderer_rd/effects/fsr_sdk.cpp
 new file mode 100755
-index 0000000..b68217e
+index 00000000..b68217e0
 --- /dev/null
 +++ b/servers/rendering/renderer_rd/effects/fsr_sdk.cpp
 @@ -0,0 +1,309 @@
@@ -1661,7 +1661,7 @@ index 0000000..b68217e
 +#endif
 diff --git a/servers/rendering/renderer_rd/effects/fsr_sdk.h b/servers/rendering/renderer_rd/effects/fsr_sdk.h
 new file mode 100755
-index 0000000..4dd863a
+index 00000000..4dd863ad
 --- /dev/null
 +++ b/servers/rendering/renderer_rd/effects/fsr_sdk.h
 @@ -0,0 +1,73 @@
@@ -1739,7 +1739,7 @@ index 0000000..4dd863a
 +
 +} // namespace RendererRD
 diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
-index 6e782de..a6ba1c9 100644
+index 613d4abe..bc91e73f 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
 +++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
 @@ -29,6 +29,7 @@
@@ -1750,7 +1750,7 @@ index 6e782de..a6ba1c9 100644
  
  #include "core/config/project_settings.h"
  #include "servers/rendering/renderer_rd/environment/fog.h"
-@@ -90,6 +91,17 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_dlss(Rende
+@@ -96,6 +97,17 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_dlss(Rende
  	}
  }
  
@@ -1768,7 +1768,7 @@ index 6e782de..a6ba1c9 100644
  void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_fsr2(RendererRD::FSR2Effect *p_effect) {
  	if (fsr2_context == nullptr) {
  		fsr2_context = p_effect->create_context(render_buffers->get_internal_size(), render_buffers->get_target_size());
-@@ -122,6 +134,10 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::free_data() {
+@@ -128,6 +140,10 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::free_data() {
  		memdelete(dlss_context);
  		dlss_context = nullptr;
  	}
@@ -1779,7 +1779,7 @@ index 6e782de..a6ba1c9 100644
  	// JIC, should already have been cleared
  	if (render_buffers) {
  		render_buffers->clear_context(RB_SCOPE_FORWARD_CLUSTERED);
-@@ -1798,6 +1814,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -1877,6 +1893,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  		SCALE_FSR2,
  		SCALE_MFX,
  		SCALE_DLSS,
@@ -1787,7 +1787,7 @@ index 6e782de..a6ba1c9 100644
  	} scale_type = SCALE_NONE;
  
  	switch (rb->get_scaling_3d_mode()) {
-@@ -1807,6 +1824,9 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -1886,6 +1903,9 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  		case RSE::VIEWPORT_SCALING_3D_MODE_DLSS:
  			scale_type = SCALE_DLSS;
  			break;
@@ -1797,7 +1797,7 @@ index 6e782de..a6ba1c9 100644
  		case RSE::VIEWPORT_SCALING_3D_MODE_METALFX_TEMPORAL:
  #ifdef METAL_MFXTEMPORAL_ENABLED
  			scale_type = SCALE_MFX;
-@@ -1818,17 +1838,25 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -1897,17 +1917,25 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  			break;
  	}
  
@@ -1825,7 +1825,7 @@ index 6e782de..a6ba1c9 100644
  	if (!is_reflection_probe && rb_data.is_valid() && !rb_data->temporal_scene_prepared && temporal_requested) {
  		// Enabling motion vectors starts the advanced scene-shader group for
  		// every material already loaded. Joining it on the first draw freezes
-@@ -1855,6 +1883,12 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -1934,6 +1962,12 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  			rb_data->temporal_scene_prepared = !temporal_preparing;
  		}
  	}
@@ -1838,7 +1838,7 @@ index 6e782de..a6ba1c9 100644
  	using_taa = using_taa && !temporal_preparing;
  	bool using_upscaling = scale_type != SCALE_NONE && !temporal_preparing;
  
-@@ -1866,7 +1900,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -1945,7 +1979,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  		motion_vectors_required = true;
  	} else if (!is_reflection_probe && using_taa) {
  		motion_vectors_required = true;
@@ -1847,16 +1847,18 @@ index 6e782de..a6ba1c9 100644
  		motion_vectors_required = true;
  	} else {
  		motion_vectors_required = false;
-@@ -2488,7 +2522,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
- 	RD::get_singleton()->draw_command_begin_label("Resolve");
+@@ -2581,8 +2615,8 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  
- 	if (rb_data.is_valid() && use_msaa) {
+ 		bool compositor_needs_resolved_depth = _compositor_effects_has_flag(p_render_data, RSE::COMPOSITOR_EFFECT_FLAG_ACCESS_RESOLVED_DEPTH, RSE::CompositorEffectCallbackType::COMPOSITOR_EFFECT_CALLBACK_TYPE_POST_TRANSPARENT);
+ 		bool using_dof = RSG::camera_attributes->camera_attributes_uses_dof(p_render_data->camera_attributes);
+-		bool resolve_transparent_depth = (using_taa || using_upscaling || using_dof || compositor_needs_resolved_depth);
 -		bool resolve_velocity_buffer = (using_taa || using_upscaling || ce_needs_motion_vectors) && rb->has_velocity_buffer(true);
++		bool resolve_transparent_depth = (using_taa || using_upscaling || using_fsr_frame_generation || using_dof || compositor_needs_resolved_depth);
 +		bool resolve_velocity_buffer = (using_taa || using_upscaling || using_fsr_frame_generation || ce_needs_motion_vectors) && rb->has_velocity_buffer(true);
+ 
+ 		RENDER_TIMESTAMP("Resolve Color");
  		for (uint32_t v = 0; v < rb->get_view_count(); v++) {
- 			RD::get_singleton()->texture_resolve_multisample(rb->get_color_msaa(v), rb->get_internal_texture(v));
- 			resolve_effects->resolve_depth(rb->get_depth_msaa(v), rb->get_depth_texture(v), rb->get_internal_size(), texture_multisamples[msaa]);
-@@ -2518,6 +2552,54 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -2622,6 +2656,54 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  		for (uint32_t v = 0; v < rb->get_view_count(); v++) {
  			copy_effects->copy_to_rect(rb->get_internal_texture(v), rb->get_upscaled_texture(v), Rect2i(Point2i(), rb->get_target_size()), false, false, true);
  		}
@@ -1911,7 +1913,7 @@ index 6e782de..a6ba1c9 100644
  	}
  
  	if (rb_data.is_valid() && (using_upscaling || using_taa)) {
-@@ -2674,6 +2756,10 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -2776,6 +2858,10 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  			// HUD-less colour for DLSS Frame Generation, before the canvas draws the interface.
  			dlss_effect->prepare_frame_generation(rb_data->get_dlss_context(), RendererRD::TextureStorage::get_singleton()->render_target_get_rd_texture(rb->get_render_target()));
  		}
@@ -1922,7 +1924,7 @@ index 6e782de..a6ba1c9 100644
  	}
  
  	if (rb_data.is_valid()) {
-@@ -5364,6 +5450,7 @@ RenderForwardClustered::RenderForwardClustered() {
+@@ -5514,6 +5600,7 @@ RenderForwardClustered::RenderForwardClustered() {
  
  	taa = memnew(RendererRD::TAA);
  	dlss_effect = memnew(RendererRD::DLSSEffect);
@@ -1930,7 +1932,7 @@ index 6e782de..a6ba1c9 100644
  	fsr2_effect = memnew(RendererRD::FSR2Effect);
  	ss_effects = memnew(RendererRD::SSEffects);
  #ifdef METAL_MFXTEMPORAL_ENABLED
-@@ -5374,6 +5461,7 @@ RenderForwardClustered::RenderForwardClustered() {
+@@ -5524,6 +5611,7 @@ RenderForwardClustered::RenderForwardClustered() {
  
  RenderForwardClustered::~RenderForwardClustered() {
  	memdelete(dlss_effect);
@@ -1939,7 +1941,7 @@ index 6e782de..a6ba1c9 100644
  		memdelete(ss_effects);
  		ss_effects = nullptr;
 diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
-index 6a9a817..33f5c43 100644
+index 8635d641..3ddbe30c 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
 +++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
 @@ -35,6 +35,7 @@
@@ -1958,7 +1960,7 @@ index 6a9a817..33f5c43 100644
  #ifdef METAL_MFXTEMPORAL_ENABLED
  		RendererRD::MFXTemporalContext *mfx_temporal_context = nullptr;
  #endif
-@@ -148,6 +150,8 @@ public:
+@@ -149,6 +151,8 @@ public:
  
  		void ensure_dlss(RendererRD::DLSSEffect *p_effect);
  		RendererRD::DLSSContext *get_dlss_context() const { return dlss_context; }
@@ -1967,7 +1969,7 @@ index 6a9a817..33f5c43 100644
  		void ensure_fsr2(RendererRD::FSR2Effect *p_effect);
  		RendererRD::FSR2Context *get_fsr2_context() const { return fsr2_context; }
  
-@@ -751,6 +755,7 @@ private:
+@@ -770,6 +774,7 @@ private:
  	RendererRD::TAA *taa = nullptr;
  	RendererRD::FSR2Effect *fsr2_effect = nullptr;
  	RendererRD::DLSSEffect *dlss_effect = nullptr;
@@ -1977,7 +1979,7 @@ index 6a9a817..33f5c43 100644
  #ifdef METAL_MFXTEMPORAL_ENABLED
 diff --git a/servers/rendering/renderer_rd/shaders/effects/fsr_sdk_prepare.glsl b/servers/rendering/renderer_rd/shaders/effects/fsr_sdk_prepare.glsl
 new file mode 100644
-index 0000000..9c93d9a
+index 00000000..9c93d9a6
 --- /dev/null
 +++ b/servers/rendering/renderer_rd/shaders/effects/fsr_sdk_prepare.glsl
 @@ -0,0 +1,28 @@

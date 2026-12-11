@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: WWWorm <noreply@localhost>
-Date: Thu, 12 Nov 2026 11:28:17 +0100
+Date: Fri, 11 Dec 2026 17:21:46 +0100
 Subject: [PATCH] Add the DLSS effect for Vulkan
 
 Super resolution, DLAA, ray reconstruction and frame generation inputs
@@ -24,7 +24,7 @@ present. Reflex markers frame simulation and render.
 
 diff --git a/servers/rendering/renderer_rd/effects/dlss.cpp b/servers/rendering/renderer_rd/effects/dlss.cpp
 new file mode 100644
-index 0000000..2c8722c
+index 00000000..2c8722cc
 --- /dev/null
 +++ b/servers/rendering/renderer_rd/effects/dlss.cpp
 @@ -0,0 +1,746 @@
@@ -776,7 +776,7 @@ index 0000000..2c8722c
 +#endif
 diff --git a/servers/rendering/renderer_rd/effects/dlss.h b/servers/rendering/renderer_rd/effects/dlss.h
 new file mode 100644
-index 0000000..a8ab45d
+index 00000000..a8ab45df
 --- /dev/null
 +++ b/servers/rendering/renderer_rd/effects/dlss.h
 @@ -0,0 +1,112 @@
@@ -893,10 +893,10 @@ index 0000000..a8ab45d
 +
 +} // namespace RendererRD
 diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
-index 0edef2c..6e782de 100644
+index 028f18de..613d4abe 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
 +++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
-@@ -84,6 +84,12 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_voxelgi()
+@@ -90,6 +90,12 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_voxelgi()
  	}
  }
  
@@ -909,7 +909,7 @@ index 0edef2c..6e782de 100644
  void RenderForwardClustered::RenderBufferDataForwardClustered::ensure_fsr2(RendererRD::FSR2Effect *p_effect) {
  	if (fsr2_context == nullptr) {
  		fsr2_context = p_effect->create_context(render_buffers->get_internal_size(), render_buffers->get_target_size());
-@@ -110,6 +116,12 @@ bool RenderForwardClustered::RenderBufferDataForwardClustered::ensure_mfx_tempor
+@@ -116,6 +122,12 @@ bool RenderForwardClustered::RenderBufferDataForwardClustered::ensure_mfx_tempor
  #endif
  
  void RenderForwardClustered::RenderBufferDataForwardClustered::free_data() {
@@ -922,7 +922,7 @@ index 0edef2c..6e782de 100644
  	// JIC, should already have been cleared
  	if (render_buffers) {
  		render_buffers->clear_context(RB_SCOPE_FORWARD_CLUSTERED);
-@@ -1710,6 +1722,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -1788,6 +1800,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  
  	Ref<RenderSceneBuffersRD> rb = p_render_data->render_buffers;
  	ERR_FAIL_COND(rb.is_null());
@@ -930,7 +930,7 @@ index 0edef2c..6e782de 100644
  	Ref<RenderBufferDataForwardClustered> rb_data;
  	if (rb->has_custom_data(RB_SCOPE_FORWARD_CLUSTERED)) {
  		// Our forward clustered custom data buffer will only be available when we're rendering our normal view.
-@@ -1784,12 +1797,16 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -1863,12 +1876,16 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  		SCALE_NONE,
  		SCALE_FSR2,
  		SCALE_MFX,
@@ -947,7 +947,7 @@ index 0edef2c..6e782de 100644
  		case RSE::VIEWPORT_SCALING_3D_MODE_METALFX_TEMPORAL:
  #ifdef METAL_MFXTEMPORAL_ENABLED
  			scale_type = SCALE_MFX;
-@@ -1801,13 +1818,51 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -1880,13 +1897,51 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  			break;
  	}
  
@@ -1001,7 +1001,7 @@ index 0edef2c..6e782de 100644
  		motion_vectors_required = true;
  	} else if (!is_reflection_probe && using_taa) {
  		motion_vectors_required = true;
-@@ -2357,7 +2412,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -2449,7 +2504,7 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  		RD::get_singleton()->draw_list_end();
  	}
  
@@ -1010,7 +1010,7 @@ index 0edef2c..6e782de 100644
  		// Make sure the upscaled texture is initialized, but not necessarily filled, before running screen copies
  		// so it properly detect if a dedicated copy texture should be used.
  		rb->ensure_upscaled();
-@@ -2458,8 +2513,75 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -2562,8 +2617,75 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  		_process_compositor_effects(RSE::COMPOSITOR_EFFECT_CALLBACK_TYPE_POST_TRANSPARENT, p_render_data);
  	}
  
@@ -1087,7 +1087,7 @@ index 0edef2c..6e782de 100644
  			rb_data->ensure_fsr2(fsr2_effect);
  
  			RID exposure;
-@@ -2548,6 +2670,10 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
+@@ -2650,6 +2772,10 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
  		RENDER_TIMESTAMP("Tonemap");
  
  		_render_buffers_post_process_and_tonemap(p_render_data);
@@ -1098,7 +1098,7 @@ index 0edef2c..6e782de 100644
  	}
  
  	if (rb_data.is_valid()) {
-@@ -5237,6 +5363,7 @@ RenderForwardClustered::RenderForwardClustered() {
+@@ -5387,6 +5513,7 @@ RenderForwardClustered::RenderForwardClustered() {
  	_update_global_pipeline_data_requirements_from_project();
  
  	taa = memnew(RendererRD::TAA);
@@ -1106,7 +1106,7 @@ index 0edef2c..6e782de 100644
  	fsr2_effect = memnew(RendererRD::FSR2Effect);
  	ss_effects = memnew(RendererRD::SSEffects);
  #ifdef METAL_MFXTEMPORAL_ENABLED
-@@ -5246,6 +5373,7 @@ RenderForwardClustered::RenderForwardClustered() {
+@@ -5396,6 +5523,7 @@ RenderForwardClustered::RenderForwardClustered() {
  }
  
  RenderForwardClustered::~RenderForwardClustered() {
@@ -1115,7 +1115,7 @@ index 0edef2c..6e782de 100644
  		memdelete(ss_effects);
  		ss_effects = nullptr;
 diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
-index be97ee2..6a9a817 100644
+index aff29be1..8635d641 100644
 --- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
 +++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
 @@ -33,6 +33,7 @@
@@ -1142,7 +1142,7 @@ index be97ee2..6a9a817 100644
  
  		struct SSEffectsData {
  			Projection ssil_last_frame_projections[RendererSceneRender::MAX_RENDER_VIEWS];
-@@ -142,6 +146,8 @@ public:
+@@ -143,6 +147,8 @@ public:
  		RID get_voxelgi(uint32_t p_layer) { return render_buffers->get_texture_slice(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_VOXEL_GI, p_layer, 0); }
  		RID get_voxelgi_msaa(uint32_t p_layer) { return render_buffers->get_texture_slice(RB_SCOPE_FORWARD_CLUSTERED, RB_TEX_VOXEL_GI_MSAA, p_layer, 0); }
  
@@ -1151,7 +1151,7 @@ index be97ee2..6a9a817 100644
  		void ensure_fsr2(RendererRD::FSR2Effect *p_effect);
  		RendererRD::FSR2Context *get_fsr2_context() const { return fsr2_context; }
  
-@@ -744,6 +750,7 @@ private:
+@@ -763,6 +769,7 @@ private:
  
  	RendererRD::TAA *taa = nullptr;
  	RendererRD::FSR2Effect *fsr2_effect = nullptr;
@@ -1160,7 +1160,7 @@ index be97ee2..6a9a817 100644
  
  #ifdef METAL_MFXTEMPORAL_ENABLED
 diff --git a/servers/rendering/renderer_rd/renderer_compositor_rd.cpp b/servers/rendering/renderer_rd/renderer_compositor_rd.cpp
-index 06535cf..8e53fd4 100644
+index 623c24fe..41d6e98f 100644
 --- a/servers/rendering/renderer_rd/renderer_compositor_rd.cpp
 +++ b/servers/rendering/renderer_rd/renderer_compositor_rd.cpp
 @@ -35,10 +35,17 @@
@@ -1195,7 +1195,7 @@ index 06535cf..8e53fd4 100644
  	BlitPipelines blit_pipelines = _get_blit_pipelines_for_format(RD::get_singleton()->screen_get_framebuffer_format(p_screen));
  
  	RD::DrawListID draw_list = RD::get_singleton()->draw_list_begin_for_screen(p_screen);
-@@ -130,9 +144,16 @@ void RendererCompositorRD::begin_frame(double frame_step) {
+@@ -131,9 +145,16 @@ void RendererCompositorRD::begin_frame(double frame_step) {
  
  	canvas->set_time(time);
  	scene->set_time(time, frame_step);
@@ -1214,7 +1214,7 @@ index 06535cf..8e53fd4 100644
  
 diff --git a/servers/rendering/renderer_rd/shaders/effects/dlss_present_inputs.glsl b/servers/rendering/renderer_rd/shaders/effects/dlss_present_inputs.glsl
 new file mode 100644
-index 0000000..bfdc0b9
+index 00000000..bfdc0b94
 --- /dev/null
 +++ b/servers/rendering/renderer_rd/shaders/effects/dlss_present_inputs.glsl
 @@ -0,0 +1,26 @@
@@ -1246,7 +1246,7 @@ index 0000000..bfdc0b9
 +}
 diff --git a/servers/rendering/renderer_rd/shaders/effects/dlss_ui_alpha.glsl b/servers/rendering/renderer_rd/shaders/effects/dlss_ui_alpha.glsl
 new file mode 100644
-index 0000000..13d1c81
+index 00000000..13d1c81c
 --- /dev/null
 +++ b/servers/rendering/renderer_rd/shaders/effects/dlss_ui_alpha.glsl
 @@ -0,0 +1,28 @@
@@ -1280,7 +1280,7 @@ index 0000000..13d1c81
 +}
 diff --git a/servers/rendering/renderer_rd/shaders/effects/motion_vector_decode.glsl b/servers/rendering/renderer_rd/shaders/effects/motion_vector_decode.glsl
 new file mode 100644
-index 0000000..2062b01
+index 00000000..2062b014
 --- /dev/null
 +++ b/servers/rendering/renderer_rd/shaders/effects/motion_vector_decode.glsl
 @@ -0,0 +1,35 @@

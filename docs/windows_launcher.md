@@ -150,7 +150,7 @@ Python 3.14's built-in zstd support or a `zstd` executable also works.
 
 For the NVIDIA/AMD integration, add `--template PATH/TO/PATCHED_TEMPLATE.exe`
 and `--sdk-runtime PATH/TO/RUNTIMES`. Build that template as described in
-`engine_patches/godot-4.7/README.md`. The runtime directory must contain the
+`engine_patches/godot-4.8/README.md`. The runtime directory must contain the
 pinned SDK DLLs and their licences, as produced by the engine build tools or
 an existing complete Windows release. Exporting verifies every SDK file's
 SHA-256 against `tools/engine/*-sdk.json`. Stock exports remain supported and

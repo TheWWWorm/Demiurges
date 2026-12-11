@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: WWWorm <noreply@localhost>
-Date: Thu, 12 Nov 2026 10:51:01 +0100
+Date: Fri, 11 Dec 2026 17:21:47 +0100
 Subject: [PATCH] Record the requested presentation owner in the graphics SDK
  seam
 
@@ -9,7 +9,7 @@ Subject: [PATCH] Record the requested presentation owner in the graphics SDK
  1 file changed, 7 insertions(+)
 
 diff --git a/drivers/vulkan/graphics_sdk_vulkan.h b/drivers/vulkan/graphics_sdk_vulkan.h
-index 3e9737d..edf0266 100644
+index 3e9737d6..edf0266f 100644
 --- a/drivers/vulkan/graphics_sdk_vulkan.h
 +++ b/drivers/vulkan/graphics_sdk_vulkan.h
 @@ -129,6 +129,7 @@ public:

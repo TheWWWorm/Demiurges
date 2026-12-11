@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: WWWorm <noreply@localhost>
-Date: Thu, 12 Nov 2026 11:28:17 +0100
+Date: Fri, 11 Dec 2026 17:21:46 +0100
 Subject: [PATCH] Add DLSS scaling mode, frame generation and ray
  reconstruction inputs
 
@@ -25,10 +25,10 @@ buffers.
  14 files changed, 118 insertions(+), 4 deletions(-)
 
 diff --git a/scene/main/viewport.cpp b/scene/main/viewport.cpp
-index 54f9f2c..5c6fb83 100644
+index 12c75ecc..5654b0b5 100644
 --- a/scene/main/viewport.cpp
 +++ b/scene/main/viewport.cpp
-@@ -5062,6 +5062,20 @@ Viewport::Scaling3DMode Viewport::get_scaling_3d_mode() const {
+@@ -5111,6 +5111,20 @@ Viewport::Scaling3DMode Viewport::get_scaling_3d_mode() const {
  	return scaling_3d_mode;
  }
  
@@ -49,7 +49,7 @@ index 54f9f2c..5c6fb83 100644
  void Viewport::set_scaling_3d_scale(float p_scaling_3d_scale) {
  	ERR_MAIN_THREAD_GUARD;
  	// Clamp to reasonable values that are actually useful.
-@@ -5326,6 +5340,9 @@ void Viewport::_bind_methods() {
+@@ -5377,6 +5391,9 @@ void Viewport::_bind_methods() {
  	ClassDB::bind_method(D_METHOD("set_scaling_3d_scale", "scale"), &Viewport::set_scaling_3d_scale);
  	ClassDB::bind_method(D_METHOD("get_scaling_3d_scale"), &Viewport::get_scaling_3d_scale);
  
@@ -59,7 +59,7 @@ index 54f9f2c..5c6fb83 100644
  	ClassDB::bind_method(D_METHOD("set_fsr_sharpness", "fsr_sharpness"), &Viewport::set_fsr_sharpness);
  	ClassDB::bind_method(D_METHOD("get_fsr_sharpness"), &Viewport::get_fsr_sharpness);
  
-@@ -5370,6 +5387,7 @@ void Viewport::_bind_methods() {
+@@ -5421,6 +5438,7 @@ void Viewport::_bind_methods() {
  #ifndef _3D_DISABLED
  	ADD_GROUP("Scaling 3D", "");
  	ADD_PROPERTY(PropertyInfo(Variant::INT, "scaling_3d_mode", PROPERTY_HINT_ENUM, "Nearest (Fastest):5,Bilinear (Fastest):0,FSR 1.0 (Fast):1,FSR 2.2 (Slow):2,MetalFX (Spatial - Fast):3,MetalFX (Temporal - Slow):4"), "set_scaling_3d_mode", "get_scaling_3d_mode");
@@ -67,7 +67,7 @@ index 54f9f2c..5c6fb83 100644
  	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "scaling_3d_scale", PROPERTY_HINT_RANGE, "0.1,2.0,0.0001"), "set_scaling_3d_scale", "get_scaling_3d_scale");
  	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "texture_mipmap_bias", PROPERTY_HINT_RANGE, "-2,2,0.001"), "set_texture_mipmap_bias", "get_texture_mipmap_bias");
  	ADD_PROPERTY(PropertyInfo(Variant::INT, "anisotropic_filtering_level", PROPERTY_HINT_ENUM, String::utf8("Disabled (Fastest),2× (Faster),4× (Fast),8× (Average),16x (Slow)")), "set_anisotropic_filtering_level", "get_anisotropic_filtering_level");
-@@ -5433,6 +5451,8 @@ void Viewport::_bind_methods() {
+@@ -5486,6 +5504,8 @@ void Viewport::_bind_methods() {
  	BIND_ENUM_CONSTANT(SCALING_3D_MODE_METALFX_SPATIAL);
  	BIND_ENUM_CONSTANT(SCALING_3D_MODE_METALFX_TEMPORAL);
  	BIND_ENUM_CONSTANT(SCALING_3D_MODE_NEAREST);
@@ -77,10 +77,10 @@ index 54f9f2c..5c6fb83 100644
  
  	BIND_ENUM_CONSTANT(MSAA_DISABLED);
 diff --git a/scene/main/viewport.h b/scene/main/viewport.h
-index 4e1c272..c7c06e6 100644
+index 46d432da..54705b9a 100644
 --- a/scene/main/viewport.h
 +++ b/scene/main/viewport.h
-@@ -104,6 +104,8 @@ public:
+@@ -106,6 +106,8 @@ public:
  		SCALING_3D_MODE_METALFX_SPATIAL,
  		SCALING_3D_MODE_METALFX_TEMPORAL,
  		SCALING_3D_MODE_NEAREST,
@@ -89,7 +89,7 @@ index 4e1c272..c7c06e6 100644
  		SCALING_3D_MODE_MAX
  	};
  
-@@ -322,6 +324,7 @@ private:
+@@ -324,6 +326,7 @@ private:
  
  	Scaling3DMode scaling_3d_mode = SCALING_3D_MODE_BILINEAR;
  	float scaling_3d_scale = 1.0;
@@ -97,7 +97,7 @@ index 4e1c272..c7c06e6 100644
  	float fsr_sharpness = 0.2f;
  	float texture_mipmap_bias = 0.0f;
  	AnisotropicFiltering anisotropic_filtering_level = ANISOTROPY_4X;
-@@ -607,6 +610,9 @@ public:
+@@ -609,6 +612,9 @@ public:
  	void set_scaling_3d_scale(float p_scaling_3d_scale);
  	float get_scaling_3d_scale() const;
  
@@ -108,7 +108,7 @@ index 4e1c272..c7c06e6 100644
  	float get_fsr_sharpness() const;
  
 diff --git a/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp b/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp
-index fb4d422..e64c2be 100644
+index 38540f43..c8cbef73 100644
 --- a/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp
 +++ b/servers/rendering/renderer_rd/renderer_scene_render_rd.cpp
 @@ -470,7 +470,7 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
@@ -121,7 +121,7 @@ index fb4d422..e64c2be 100644
  	if (can_use_effects) {
  		if (scale_mode == RSE::VIEWPORT_SCALING_3D_MODE_FSR) {
 diff --git a/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp b/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp
-index 610ab92..b9116ef 100644
+index 33153086..4709f27d 100644
 --- a/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp
 +++ b/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp
 @@ -49,6 +49,7 @@ RenderSceneBuffersRD::~RenderSceneBuffersRD() {
@@ -150,7 +150,7 @@ index 610ab92..b9116ef 100644
  	for (KeyValue<StringName, Ref<RenderBufferCustomDataRD>> &E : data_buffers) {
  		E.value->free_data();
 @@ -166,6 +168,7 @@ void RenderSceneBuffersRD::configure(const RenderSceneBuffersConfiguration *p_co
- 	msaa_3d = p_config->get_msaa_3d();
+ 	msaa_3d = get_nearest_supported_msaa_3d(p_config->get_msaa_3d(), can_be_storage);
  	screen_space_aa = p_config->get_screen_space_aa();
  
 +	frame_generation = p_config->get_use_frame_generation();
@@ -165,7 +165,7 @@ index 610ab92..b9116ef 100644
  	view_count = 1;
  
  	// cleanout any old buffers we had.
-@@ -863,3 +867,19 @@ float RenderSceneBuffersRD::get_luminance_multiplier() const {
+@@ -884,3 +888,19 @@ float RenderSceneBuffersRD::get_luminance_multiplier() const {
  	// to fit 0-2 range color values into a UNORM buffer.
  	return (force_hdr || can_be_storage) ? 1.0 : 2.0;
  }
@@ -186,7 +186,7 @@ index 610ab92..b9116ef 100644
 +	return true;
 +}
 diff --git a/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h b/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h
-index cae09e1..a0c58ba 100644
+index 48766aa9..06407505 100644
 --- a/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h
 +++ b/servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h
 @@ -83,6 +83,7 @@ private:
@@ -197,7 +197,7 @@ index cae09e1..a0c58ba 100644
  	float fsr_sharpness = 0.2f;
  	float texture_mipmap_bias = 0.0f;
  	RSE::ViewportAnisotropicFiltering anisotropic_filtering_level = RSE::VIEWPORT_ANISOTROPY_4X;
-@@ -182,6 +183,15 @@ protected:
+@@ -185,6 +186,15 @@ protected:
  	static void _bind_methods();
  
  public:
@@ -213,7 +213,7 @@ index cae09e1..a0c58ba 100644
  	RenderSceneBuffersRD();
  	virtual ~RenderSceneBuffersRD();
  
-@@ -240,6 +250,8 @@ public:
+@@ -243,6 +253,8 @@ public:
  	_FORCE_INLINE_ Size2i get_target_size() const { return target_size; }
  	_FORCE_INLINE_ RSE::ViewportScaling3DMode get_scaling_3d_mode() const { return scaling_3d_mode; }
  	_FORCE_INLINE_ float get_fsr_sharpness() const { return fsr_sharpness; }
@@ -223,7 +223,7 @@ index cae09e1..a0c58ba 100644
  	_FORCE_INLINE_ RD::TextureSamples get_texture_samples() const { return texture_samples; }
  	_FORCE_INLINE_ RSE::ViewportScreenSpaceAA get_screen_space_aa() const { return screen_space_aa; }
 diff --git a/servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.cpp b/servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.cpp
-index 7120d53..58660ba 100644
+index 8945147e..7fd0a535 100644
 --- a/servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.cpp
 +++ b/servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.cpp
 @@ -29,6 +29,7 @@
@@ -234,7 +234,7 @@ index 7120d53..58660ba 100644
  
  #include "servers/rendering/renderer_rd/renderer_scene_render_rd.h"
  #include "servers/rendering/renderer_rd/storage_rd/light_storage.h"
-@@ -300,3 +301,13 @@ void RenderSceneDataRD::update_ubo(RID p_uniform_buffer, RSE::ViewportDebugDraw
+@@ -311,3 +312,13 @@ void RenderSceneDataRD::update_ubo(RID p_uniform_buffer, RSE::ViewportDebugDraw
  RID RenderSceneDataRD::get_uniform_buffer() const {
  	return uniform_buffer;
  }
@@ -249,7 +249,7 @@ index 7120d53..58660ba 100644
 +	return jitter * cam_projection;
 +}
 diff --git a/servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.h b/servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.h
-index 85a9a1e..0d500a6 100644
+index e02777b5..d76aa0a6 100644
 --- a/servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.h
 +++ b/servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.h
 @@ -39,7 +39,11 @@
@@ -265,7 +265,7 @@ index 85a9a1e..0d500a6 100644
  
  	Transform3D cam_transform;
 diff --git a/servers/rendering/renderer_viewport.cpp b/servers/rendering/renderer_viewport.cpp
-index 8098fea..530497f 100644
+index 088edc83..951375b6 100644
 --- a/servers/rendering/renderer_viewport.cpp
 +++ b/servers/rendering/renderer_viewport.cpp
 @@ -32,6 +32,7 @@
@@ -291,7 +291,7 @@ index 8098fea..530497f 100644
  			RSE::ViewportScaling3DType scaling_type = RSE::scaling_3d_mode_type(scaling_3d_mode);
  
  			if ((!upscaler_available || (scaling_type == RSE::VIEWPORT_SCALING_3D_TYPE_SPATIAL)) && scaling_3d_scale >= (1.0 - EPSILON) && scaling_3d_scale <= (1.0 + EPSILON)) {
-@@ -242,6 +251,8 @@ void RendererViewport::_configure_3d_render_buffers(Viewport *p_viewport) {
+@@ -252,6 +261,8 @@ void RendererViewport::_configure_3d_render_buffers(Viewport *p_viewport) {
  				case RSE::VIEWPORT_SCALING_3D_MODE_METALFX_SPATIAL:
  				case RSE::VIEWPORT_SCALING_3D_MODE_METALFX_TEMPORAL:
  				case RSE::VIEWPORT_SCALING_3D_MODE_FSR:
@@ -300,7 +300,7 @@ index 8098fea..530497f 100644
  				case RSE::VIEWPORT_SCALING_3D_MODE_FSR2:
  					target_width = p_viewport->size.width;
  					target_height = p_viewport->size.height;
-@@ -295,6 +306,7 @@ void RendererViewport::_configure_3d_render_buffers(Viewport *p_viewport) {
+@@ -305,6 +316,7 @@ void RendererViewport::_configure_3d_render_buffers(Viewport *p_viewport) {
  			rb_config.set_texture_mipmap_bias(texture_mipmap_bias);
  			rb_config.set_anisotropic_filtering_level(p_viewport->anisotropic_filtering_level);
  			rb_config.set_use_taa(use_taa);
@@ -308,7 +308,7 @@ index 8098fea..530497f 100644
  			rb_config.set_use_debanding(p_viewport->use_debanding);
  
  			p_viewport->render_buffers->configure(&rb_config);
-@@ -1096,6 +1108,20 @@ void RendererViewport::viewport_set_scaling_3d_scale(RID p_viewport, float p_sca
+@@ -1124,6 +1136,20 @@ void RendererViewport::viewport_set_scaling_3d_scale(RID p_viewport, float p_sca
  	_configure_3d_render_buffers(viewport);
  }
  
@@ -329,7 +329,7 @@ index 8098fea..530497f 100644
  void RendererViewport::viewport_set_size(RID p_viewport, int p_width, int p_height, int p_view_count) {
  	ERR_FAIL_COND(p_width < 0 || p_height < 0 || p_view_count < 0);
  
-@@ -1119,7 +1145,7 @@ void RendererViewport::_viewport_set_size(Viewport *p_viewport, int p_width, int
+@@ -1147,7 +1173,7 @@ void RendererViewport::_viewport_set_size(Viewport *p_viewport, int p_width, int
  }
  
  bool RendererViewport::_viewport_requires_motion_vectors(Viewport *p_viewport) {
@@ -339,7 +339,7 @@ index 8098fea..530497f 100644
  			p_viewport->debug_draw == RSE::VIEWPORT_DEBUG_DRAW_MOTION_VECTORS || p_viewport->force_motion_vectors;
  }
 diff --git a/servers/rendering/renderer_viewport.h b/servers/rendering/renderer_viewport.h
-index 2c70de5..21ac8aa 100644
+index 2c70de5e..21ac8aa7 100644
 --- a/servers/rendering/renderer_viewport.h
 +++ b/servers/rendering/renderer_viewport.h
 @@ -61,6 +61,8 @@ public:
@@ -360,10 +360,10 @@ index 2c70de5..21ac8aa 100644
  	void viewport_set_texture_mipmap_bias(RID p_viewport, float p_mipmap_bias);
  	void viewport_set_anisotropic_filtering_level(RID p_viewport, RSE::ViewportAnisotropicFiltering p_anisotropic_filtering_level);
 diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
-index d2b235f..8a123c0 100644
+index 9883103d..1af8261c 100644
 --- a/servers/rendering/rendering_server.cpp
 +++ b/servers/rendering/rendering_server.cpp
-@@ -2861,6 +2861,7 @@ void RenderingServer::_bind_methods() {
+@@ -2875,6 +2875,7 @@ void RenderingServer::_bind_methods() {
  
  	ClassDB::bind_method(D_METHOD("viewport_set_scaling_3d_mode", "viewport", "scaling_3d_mode"), &RenderingServer::viewport_set_scaling_3d_mode);
  	ClassDB::bind_method(D_METHOD("viewport_set_scaling_3d_scale", "viewport", "scale"), &RenderingServer::viewport_set_scaling_3d_scale);
@@ -371,7 +371,7 @@ index d2b235f..8a123c0 100644
  	ClassDB::bind_method(D_METHOD("viewport_set_fsr_sharpness", "viewport", "sharpness"), &RenderingServer::viewport_set_fsr_sharpness);
  	ClassDB::bind_method(D_METHOD("viewport_set_texture_mipmap_bias", "viewport", "mipmap_bias"), &RenderingServer::viewport_set_texture_mipmap_bias);
  	ClassDB::bind_method(D_METHOD("viewport_set_anisotropic_filtering_level", "viewport", "anisotropic_filtering_level"), &RenderingServer::viewport_set_anisotropic_filtering_level);
-@@ -2920,6 +2921,8 @@ void RenderingServer::_bind_methods() {
+@@ -2934,6 +2935,8 @@ void RenderingServer::_bind_methods() {
  	BIND_ENUM_CONSTANT(RSE::VIEWPORT_SCALING_3D_MODE_METALFX_SPATIAL);
  	BIND_ENUM_CONSTANT(RSE::VIEWPORT_SCALING_3D_MODE_METALFX_TEMPORAL);
  	BIND_ENUM_CONSTANT(RSE::VIEWPORT_SCALING_3D_MODE_NEAREST);
@@ -381,10 +381,10 @@ index d2b235f..8a123c0 100644
  
  	BIND_ENUM_CONSTANT(RSE::VIEWPORT_UPDATE_DISABLED);
 diff --git a/servers/rendering/rendering_server.h b/servers/rendering/rendering_server.h
-index 4a5f852..70a11a2 100644
+index d2491d2c..9c478c88 100644
 --- a/servers/rendering/rendering_server.h
 +++ b/servers/rendering/rendering_server.h
-@@ -549,6 +549,7 @@ public:
+@@ -562,6 +562,7 @@ public:
  
  	virtual void viewport_set_scaling_3d_mode(RID p_viewport, RSE::ViewportScaling3DMode p_scaling_3d_mode) = 0;
  	virtual void viewport_set_scaling_3d_scale(RID p_viewport, float p_scaling_3d_scale) = 0;
@@ -393,10 +393,10 @@ index 4a5f852..70a11a2 100644
  	virtual void viewport_set_texture_mipmap_bias(RID p_viewport, float p_texture_mipmap_bias) = 0;
  	virtual void viewport_set_anisotropic_filtering_level(RID p_viewport, RSE::ViewportAnisotropicFiltering p_anisotropic_filtering_level) = 0;
 diff --git a/servers/rendering/rendering_server_default.h b/servers/rendering/rendering_server_default.h
-index 9bc7181..0f55b58 100644
+index 5f3e947b..a0360554 100644
 --- a/servers/rendering/rendering_server_default.h
 +++ b/servers/rendering/rendering_server_default.h
-@@ -748,6 +748,7 @@ public:
+@@ -760,6 +760,7 @@ public:
  
  	FUNC2(viewport_set_scaling_3d_mode, RID, RSE::ViewportScaling3DMode)
  	FUNC2(viewport_set_scaling_3d_scale, RID, float)
@@ -405,10 +405,10 @@ index 9bc7181..0f55b58 100644
  	FUNC2(viewport_set_texture_mipmap_bias, RID, float)
  	FUNC2(viewport_set_anisotropic_filtering_level, RID, RSE::ViewportAnisotropicFiltering)
 diff --git a/servers/rendering/rendering_server_enums.h b/servers/rendering/rendering_server_enums.h
-index 47d4dbf..1d1bd35 100644
+index eaa833a4..609b5b39 100644
 --- a/servers/rendering/rendering_server_enums.h
 +++ b/servers/rendering/rendering_server_enums.h
-@@ -460,6 +460,8 @@ enum ViewportScaling3DMode {
+@@ -474,6 +474,8 @@ enum ViewportScaling3DMode {
  	VIEWPORT_SCALING_3D_MODE_METALFX_SPATIAL,
  	VIEWPORT_SCALING_3D_MODE_METALFX_TEMPORAL,
  	VIEWPORT_SCALING_3D_MODE_NEAREST,
@@ -417,7 +417,7 @@ index 47d4dbf..1d1bd35 100644
  	VIEWPORT_SCALING_3D_MODE_MAX,
  	VIEWPORT_SCALING_3D_MODE_OFF = 255, // for internal use only
  };
-@@ -474,7 +476,7 @@ enum ViewportScaling3DType {
+@@ -488,7 +490,7 @@ enum ViewportScaling3DType {
  inline ViewportScaling3DType scaling_3d_mode_type(ViewportScaling3DMode p_mode) {
  	if (p_mode == VIEWPORT_SCALING_3D_MODE_NEAREST || p_mode == VIEWPORT_SCALING_3D_MODE_BILINEAR || p_mode == VIEWPORT_SCALING_3D_MODE_FSR || p_mode == VIEWPORT_SCALING_3D_MODE_METALFX_SPATIAL) {
  		return VIEWPORT_SCALING_3D_TYPE_SPATIAL;
@@ -427,7 +427,7 @@ index 47d4dbf..1d1bd35 100644
  	}
  	return VIEWPORT_SCALING_3D_TYPE_NONE;
 diff --git a/servers/rendering/storage/render_scene_buffers.h b/servers/rendering/storage/render_scene_buffers.h
-index c67a022..1e09a0a 100644
+index c67a022b..1e09a0ab 100644
 --- a/servers/rendering/storage/render_scene_buffers.h
 +++ b/servers/rendering/storage/render_scene_buffers.h
 @@ -52,6 +52,7 @@ private:

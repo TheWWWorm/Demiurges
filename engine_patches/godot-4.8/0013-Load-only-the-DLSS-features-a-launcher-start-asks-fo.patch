@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: WWWorm <noreply@localhost>
-Date: Thu, 3 Dec 2026 16:45:00 +0100
+Date: Fri, 11 Dec 2026 17:21:47 +0100
 Subject: [PATCH] Load only the DLSS features a launcher start asks for
 
 NGX sets up every loaded Streamline feature at startup, and each costs
@@ -21,7 +21,7 @@ out.
  3 files changed, 72 insertions(+), 10 deletions(-)
 
 diff --git a/drivers/streamline/streamline.cpp b/drivers/streamline/streamline.cpp
-index 8865057..e21f5e4 100644
+index 8865057b..e21f5e44 100644
 --- a/drivers/streamline/streamline.cpp
 +++ b/drivers/streamline/streamline.cpp
 @@ -357,6 +357,10 @@ Dictionary Streamline::get_status() const {
@@ -36,7 +36,7 @@ index 8865057..e21f5e4 100644
  	out["rr_support_reason"] = StreamlineContext::result_to_string(ctx.rr_support_result);
  	out["rr_evaluations"] = ctx.rr_evaluations.get();
 diff --git a/drivers/streamline/streamline_context.cpp b/drivers/streamline/streamline_context.cpp
-index 67b6875..120bf04 100644
+index 67b68750..120bf042 100644
 --- a/drivers/streamline/streamline_context.cpp
 +++ b/drivers/streamline/streamline_context.cpp
 @@ -42,6 +42,7 @@
@@ -148,7 +148,7 @@ index 67b6875..120bf04 100644
  	pref.applicationId = 0;
  	pref.engine = sl::EngineType::eCustom;
 diff --git a/drivers/streamline/streamline_context.h b/drivers/streamline/streamline_context.h
-index 079f4b8..76ba58d 100644
+index 079f4b84..76ba58d1 100644
 --- a/drivers/streamline/streamline_context.h
 +++ b/drivers/streamline/streamline_context.h
 @@ -171,6 +171,15 @@ public:

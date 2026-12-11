@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the engine for the browser or Android with Godot 4.7.
+"""Export the engine for the browser or Android with Godot 4.8.
 
 The output holds the engine only; players import their own game files.
 
@@ -157,9 +157,17 @@ def android_notices(stage, notices, godot, env):
     presets.write_text(''.join(blocks))
 
 
-def android_settings(temp, sdk, java, env):
+def settings_name(godot):
+    """Godot keeps the editor settings of each minor version in a file of their own."""
+    version = re.search(r'(?m)^(\d+\.\d+)\.', subprocess.check_output([str(godot), '--version'], text=True))
+    if not version:
+        raise SystemExit(f'{godot} did not tell its version.')
+    return f'editor_settings-{version[1]}.tres'
+
+
+def android_settings(temp, sdk, java, name, env):
     """Point an isolated copy of Godot's editor settings at the SDK and JDK."""
-    config = pathlib.Path(env.get('XDG_CONFIG_HOME', pathlib.Path.home() / '.config')) / 'godot/editor_settings-4.7.tres'
+    config = pathlib.Path(env.get('XDG_CONFIG_HOME', pathlib.Path.home() / '.config')) / 'godot' / name
     settings = config.read_text() if config.exists() else '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
     for key, value in (('android_sdk_path', sdk), ('java_sdk_path', java)):
         if not value:
@@ -169,7 +177,7 @@ def android_settings(temp, sdk, java, env):
         settings = re.sub(pattern, line, settings, flags=re.M) if re.search(pattern, settings, flags=re.M) else settings + line + '\n'
     folder = temp / 'config/godot'
     folder.mkdir(parents=True)
-    (folder / 'editor_settings-4.7.tres').write_text(settings)
+    (folder / name).write_text(settings)
     env['XDG_CONFIG_HOME'] = str(folder.parent)
 
 
@@ -249,7 +257,7 @@ def main():
     if output.is_relative_to(project):
         parser.error('Keep builds outside the engine source folder.')
     if not args.godot:
-        parser.error('Install Godot 4.7 and its export templates.')
+        parser.error('Install Godot 4.8 and its export templates.')
     notices = notices_dir(project)
     if args.platform == 'web' and output.exists():
         shutil.rmtree(output)
@@ -260,7 +268,7 @@ def main():
         stage = temp / 'project'
         stage_project(project, stage)
         if args.platform == 'android':
-            android_settings(temp, args.sdk, args.java, env)
+            android_settings(temp, args.sdk, args.java, settings_name(args.godot), env)
             android_notices(stage, notices, args.godot, env)
         run_checked([args.godot, '--headless', '--path', stage, '--editor', '--import', '--quit'], env=env)
         credentials = project / '.godot/export_credentials.cfg'

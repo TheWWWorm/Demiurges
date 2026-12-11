@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: WWWorm <noreply@localhost>
-Date: Thu, 12 Nov 2026 10:50:17 +0100
+Date: Fri, 11 Dec 2026 17:21:47 +0100
 Subject: [PATCH] Let an SDK integration report FSR SDK upscaler availability
 
 Viewport.SCALING_3D_MODE_FSR_SDK (6) and SCALING_3D_MODE_DLSS (7) follow
@@ -15,10 +15,10 @@ it usable. The editor hint lists both modes.
  4 files changed, 8 insertions(+), 5 deletions(-)
 
 diff --git a/scene/main/viewport.cpp b/scene/main/viewport.cpp
-index 5c6fb83..bfbac26 100644
+index 5654b0b5..87453750 100644
 --- a/scene/main/viewport.cpp
 +++ b/scene/main/viewport.cpp
-@@ -5386,7 +5386,7 @@ void Viewport::_bind_methods() {
+@@ -5437,7 +5437,7 @@ void Viewport::_bind_methods() {
  
  #ifndef _3D_DISABLED
  	ADD_GROUP("Scaling 3D", "");
@@ -27,7 +27,7 @@ index 5c6fb83..bfbac26 100644
  	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "frame_generation"), "set_frame_generation", "get_frame_generation");
  	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "scaling_3d_scale", PROPERTY_HINT_RANGE, "0.1,2.0,0.0001"), "set_scaling_3d_scale", "get_scaling_3d_scale");
  	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "texture_mipmap_bias", PROPERTY_HINT_RANGE, "-2,2,0.001"), "set_texture_mipmap_bias", "get_texture_mipmap_bias");
-@@ -5451,8 +5451,8 @@ void Viewport::_bind_methods() {
+@@ -5504,8 +5504,8 @@ void Viewport::_bind_methods() {
  	BIND_ENUM_CONSTANT(SCALING_3D_MODE_METALFX_SPATIAL);
  	BIND_ENUM_CONSTANT(SCALING_3D_MODE_METALFX_TEMPORAL);
  	BIND_ENUM_CONSTANT(SCALING_3D_MODE_NEAREST);
@@ -38,7 +38,7 @@ index 5c6fb83..bfbac26 100644
  
  	BIND_ENUM_CONSTANT(MSAA_DISABLED);
 diff --git a/servers/rendering/renderer_viewport.cpp b/servers/rendering/renderer_viewport.cpp
-index 530497f..7e31687 100644
+index 951375b6..aa4db79c 100644
 --- a/servers/rendering/renderer_viewport.cpp
 +++ b/servers/rendering/renderer_viewport.cpp
 @@ -147,8 +147,7 @@ void RendererViewport::_configure_3d_render_buffers(Viewport *p_viewport) {
@@ -52,7 +52,7 @@ index 530497f..7e31687 100644
  			}
  			RSE::ViewportScaling3DType scaling_type = RSE::scaling_3d_mode_type(scaling_3d_mode);
 diff --git a/servers/rendering/renderer_viewport.h b/servers/rendering/renderer_viewport.h
-index 21ac8aa..cd0ba67 100644
+index 21ac8aa7..cd0ba674 100644
 --- a/servers/rendering/renderer_viewport.h
 +++ b/servers/rendering/renderer_viewport.h
 @@ -39,6 +39,10 @@
@@ -67,10 +67,10 @@ index 21ac8aa..cd0ba67 100644
  	};
  
 diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
-index 8a123c0..6794dcf 100644
+index 1af8261c..377975a0 100644
 --- a/servers/rendering/rendering_server.cpp
 +++ b/servers/rendering/rendering_server.cpp
-@@ -2921,8 +2921,8 @@ void RenderingServer::_bind_methods() {
+@@ -2935,8 +2935,8 @@ void RenderingServer::_bind_methods() {
  	BIND_ENUM_CONSTANT(RSE::VIEWPORT_SCALING_3D_MODE_METALFX_SPATIAL);
  	BIND_ENUM_CONSTANT(RSE::VIEWPORT_SCALING_3D_MODE_METALFX_TEMPORAL);
  	BIND_ENUM_CONSTANT(RSE::VIEWPORT_SCALING_3D_MODE_NEAREST);

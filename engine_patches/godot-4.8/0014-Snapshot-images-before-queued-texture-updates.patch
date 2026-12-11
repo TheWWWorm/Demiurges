@@ -1,5 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: WWWorm <noreply@localhost>
+Date: Fri, 11 Dec 2026 17:21:47 +0100
+Subject: [PATCH] Snapshot images before queued texture updates
+
+With a separate render thread, texture_2d_update() queues a reference to the
+caller's Image. The caller may go on editing it (a font atlas does), and the
+render thread then uploads pixels that do not belong to this update. Queue a
+copy instead; its pixel data is copied only when it is written to.
+---
+ servers/rendering/rendering_server_default.h | 16 +++++++++++++++-
+ 1 file changed, 15 insertions(+), 1 deletion(-)
+
 diff --git a/servers/rendering/rendering_server_default.h b/servers/rendering/rendering_server_default.h
-index 0f55b58bda860bc30cab87108c9b2ed30cc8e28a..898c0f5d2bf031a6fe393ef649f7d0d94ee54c4a 100644
+index a0360554..cc05d347 100644
 --- a/servers/rendering/rendering_server_default.h
 +++ b/servers/rendering/rendering_server_default.h
 @@ -224,7 +224,21 @@ public:

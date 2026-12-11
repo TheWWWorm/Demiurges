@@ -1,11 +1,11 @@
-# Godot 4.7 engine patches (Windows Vulkan template)
+# Godot 4.8 engine patches (Windows Vulkan template)
 
 Patches for the Windows x86_64 export templates that add NVIDIA Streamline
 (DLSS, DLAA, Ray Reconstruction, DLSS Frame Generation, Reflex) and AMD
 FidelityFX (FSR 3.1 / FSR 4 upscaling and frame generation) to the Forward+
 renderer on Vulkan. Other platforms use the stock templates.
 
-- Base: Godot `4.7-stable`, commit `5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88`.
+- Base: Godot `4.8-stable`, commit `6b1d9928daae3867beddb1110a99468b4b09cf34`.
 - Apply in file-name order (`git apply` or `git am`):
   1. `0001` graphics SDK seam header (`drivers/vulkan/graphics_sdk_vulkan.h`)
   2. `0002` seam wiring in the Vulkan context and device drivers
@@ -18,7 +18,7 @@ renderer on Vulkan. Other platforms use the stock templates.
   9. `0009` shared owner value, provider feature chain
   10. `0010` FidelityFX (`drivers/fsr_sdk`, FSR effect, `use_fsr_sdk`)
   11. `0011` worker tasks nobody waited for release their callables before
-      the script languages exit (stock 4.7 crashes at exit otherwise)
+      the script languages exit (the stock engine crashes at exit otherwise)
   12. `0012` Streamline's `slInit` (seconds of NVIDIA NGX startup) runs on a
       worker thread beside the rest of engine setup; the first
       presentation-owner query waits for it
@@ -51,13 +51,12 @@ module_mono_enabled=no module_openxr_enabled=no accesskit=no
 `tools/engine/build_windows_template.sh WORK_DIR OUTPUT_DIR` does all of the
 above for `template_release` and `template_debug`.
 
-Patches `0014` and `0015` retain the fixes exercised by the isolated Godot
-4.7.2 threaded-rendering development build. Their source changes were checked
-against this exact 4.7 base after all thirteen SDK patches; the numeric patch
-loop already applies them in order. The development editor does not contain
-the SDK stack and must not replace an SDK export template. Rebuild and validate
-both templates with the SDKs, native lifecycle checks and matched performance
-measurements before explicitly enabling separate rendering in an export.
+Stock 4.8 has none of these changes. Patches `0011` and `0014` to `0016` are
+fixes to the engine itself; the last three matter only with the separate
+render thread. `tools/run_threaded_pt.ps1` runs the game that way with a
+development editor that has `0014` to `0016` and no SDKs; that editor must not
+replace an export template. Before an export turns on separate rendering,
+check the template's SDK features, its start and exit, and its speed that way.
 The series does not change the project's default thread model.
 
 The graphics SDK that owns presentation is read at startup from
