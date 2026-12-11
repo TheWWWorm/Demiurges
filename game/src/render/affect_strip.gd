@@ -43,6 +43,9 @@ var _signature := ""
 var _hero_uid := -1
 var _entry_keys: Array[Array] = []
 var _entering := {}
+## Icons of ended affects flipping out, the entrance played backwards (#464):
+## [key, entry, place in the row, seconds]. They keep their place until gone.
+var _leaving: Array[Array] = []
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -94,7 +97,8 @@ func show_hero(state: ELAdventureSession, hero_uid: int) -> void:
 
 func set_entries(value: Array[Dictionary], animate_new := false) -> void:
 	var signature := str(value)
-	if signature == _signature and (animate_new or _entering.is_empty()): return
+	if signature == _signature and (animate_new or (_entering.is_empty() and _leaving.is_empty())): return
+	var old := _shown()
 	_signature = signature
 	var keys: Array[Array] = []
 	var counts := {}
@@ -108,11 +112,32 @@ func set_entries(value: Array[Dictionary], animate_new := false) -> void:
 		keys.append(key)
 		if animate_new and (not _entry_keys.has(key) or _entering.has(key)):
 			entering[key] = _entering.get(key, 0.0)
+	var leaving: Array[Array] = []
+	for place in old.size() if animate_new else 0:
+		var shown: Array = old[place]
+		var key: Array = shown[0]
+		if keys.has(key):
+			# Back while flipping out: it turns round where it is.
+			if int(shown[2]) < 0 and entering.has(key): entering[key] = maxf(0.0, ENTRANCE_SECONDS - float(shown[3]))
+			continue
+		var gone := float(shown[3])
+		# One still flipping in turns round as well.
+		if _entering.has(key): gone = ENTRANCE_SECONDS - float(_entering[key])
+		leaving.append([key, shown[1], place, gone])
+	_leaving = leaving
 	_entry_keys = keys
 	_entering = entering
 	entries = value
-	set_process(not _entering.is_empty())
+	set_process(not _entering.is_empty() or not _leaving.is_empty())
 	queue_redraw()
+
+## The icons from the right, the leaving ones in their old places:
+## [key, entry, index in `entries` (-1 leaving), seconds leaving].
+func _shown() -> Array[Array]:
+	var result: Array[Array] = []
+	for index in entries.size(): result.append([_entry_keys[index], entries[index], index, 0.0])
+	for gone: Array in _leaving: result.insert(mini(int(gone[2]), result.size()), [gone[0], gone[1], -1, gone[3]])
+	return result
 
 func clear() -> void:
 	set_entries([] as Array[Dictionary])
@@ -129,11 +154,13 @@ func icon_rect(index: int) -> Rect2:
 	var width := size.x / maxf(ui_scale, 0.001)
 	return Rect2(Vector2(width - RIGHT - STEP * index, TOP) * ui_scale, Vector2(ICON, ICON) * ui_scale)
 
+## Where the n-th icon of the row (`_shown`) is drawn now, as it flips.
 func _icon_draw_rect(index: int) -> Rect2:
 	var rect := icon_rect(index)
-	var key := _entry_keys[index]
-	if _entering.has(key):
-		var width := floorf(ICON * absf(sin(TAU * float(_entering[key])))) * ui_scale
+	var shown: Array = _shown()[index]
+	var turn := float(_entering.get(shown[0], -1.0)) if int(shown[2]) >= 0 else ENTRANCE_SECONDS - float(shown[3])
+	if turn >= 0.0:
+		var width := floorf(ICON * absf(sin(TAU * turn))) * ui_scale
 		rect.position.x += (rect.size.x - width) * 0.5
 		rect.size.x = width
 	return rect
@@ -144,14 +171,18 @@ func _process(delta: float) -> void:
 		var elapsed := float(_entering[key]) + delta
 		if elapsed >= ENTRANCE_SECONDS: _entering.erase(key)
 		else: _entering[key] = elapsed
+	for index in range(_leaving.size() - 1, -1, -1):
+		_leaving[index][3] = float(_leaving[index][3]) + delta
+		if _leaving[index][3] >= ENTRANCE_SECONDS: _leaving.remove_at(index)
 	queue_redraw()
-	if _entering.is_empty(): set_process(false)
+	if _entering.is_empty() and _leaving.is_empty(): set_process(false)
 
 func _draw() -> void:
-	for index in entries.size():
+	var shown := _shown()
+	for index in shown.size():
 		var rect := _icon_draw_rect(index)
 		if rect.size.x == 0.0: continue
-		var source := cell(int(entries[index].icon))
+		var source := cell(int(shown[index][1].icon))
 		var sheet: Texture2D = sheets[source.sheet] if source.sheet < sheets.size() else null
 		if sheet != null: draw_texture_rect_region(sheet, rect, source.region)
 		if frame != null: draw_texture_rect_region(frame, rect, FRAME)
@@ -160,8 +191,9 @@ func _has_point(point: Vector2) -> bool:
 	return _hovered(point) >= 0
 
 func _hovered(point: Vector2) -> int:
-	for index in entries.size():
-		if icon_rect(index).has_point(point): return index
+	var shown := _shown()
+	for index in shown.size():
+		if icon_rect(index).has_point(point): return int(shown[index][2])
 	return -1
 
 func _gui_input(event: InputEvent) -> void:

@@ -6,7 +6,8 @@ extends Control
 ## once it is up, any key or click fades it out to black over one second, and
 ## the map fades in from the black. The screen is black from its first frame,
 ## so the map never shows between the battle and the picture (player report
-## #139). Wider windows use the mission defeat picture's extensions. The
+## #139); the battle's last picture lies over the black while the defeat
+## picture fades in, as in the original (#462). Wider windows use the mission defeat picture's extensions. The
 ## screen plays the defeat theme (Buttons/GoodDefeat.wav, as the lost
 ## mission's WinLose picture does) from its start until it closes.
 
@@ -30,12 +31,14 @@ var hint: Label
 ## fading in.
 var stage := 0
 var black: ColorRect
+## The lost battle's last picture, until the defeat picture covers it.
+var battle: TextureRect
 var _pieces: Array[Dictionary] = []
 var _wide_picture: Texture2D
 var _clock := 0.0
 var _player: AudioStreamPlayer
 
-func build(owner: ELSecondAdventureHud) -> void:
+func build(owner: ELSecondAdventureHud, frame: Image = null) -> void:
 	hud = owner
 	name = "LoseBattle"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,6 +48,16 @@ func build(owner: ELSecondAdventureHud) -> void:
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(black)
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if frame != null and not frame.is_empty():
+		battle = TextureRect.new()
+		battle.name = "LostBattle"
+		frame.convert(Image.FORMAT_RGB8)
+		battle.texture = ImageTexture.create_from_image(frame)
+		battle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		battle.stretch_mode = TextureRect.STRETCH_SCALE
+		battle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(battle)
+		battle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	canvas = Control.new()
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(canvas)
@@ -112,6 +125,9 @@ func _process(delta: float) -> void:
 			if _clock >= FADE_IN:
 				stage = 1
 				_clock = 0.0
+				if battle != null:
+					battle.queue_free()
+					battle = null
 		2:
 			canvas.modulate.a = clampf(1.0 - _clock / FADE_OUT, 0.0, 1.0)
 			if _clock >= FADE_OUT:

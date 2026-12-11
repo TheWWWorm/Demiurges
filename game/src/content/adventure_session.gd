@@ -700,6 +700,9 @@ func _native(args: Array, name: String) -> Array:
 			event.emit({"kind": "exploration_changed"})
 		"ExFinishObservation":
 			if observations.erase(str(first) if first != null else ""):
+				# The heroes see again from where they stand, also where a
+				# script had hidden the map round them (#460).
+				ELFog.restore_sight(self)
 				ELFog.refresh(self)
 				event.emit({"kind": "exploration_changed"})
 		"ExSetHeroColorlessnessTolerance":

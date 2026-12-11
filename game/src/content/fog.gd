@@ -398,6 +398,11 @@ static func hide_exploration(state: ELAdventureSession) -> void:
 	state.fog.visible = seen
 	state.fog.revision = int(state.fog.get("revision", 0)) + 1
 
+## ExFinishObservation refreshes every hero's own sight, ending what
+## ExHideExploration hid round it. ExStartObservation does not (#191, #460).
+static func restore_sight(state: ELAdventureSession) -> void:
+	for item: Dictionary in state.objects.values(): item.erase("sight_hidden_at")
+
 ## EL2 Lake visit: the visitor's owner scries every ReflectingEye
 ## whose params equal the Lake's byte for byte, until the end of the turn.
 static func scry(state: ELAdventureSession, hero: Dictionary, lake: Dictionary) -> Array:

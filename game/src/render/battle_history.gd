@@ -374,6 +374,12 @@ func touch(id: int, icon: Texture2D, title: String, change: Dictionary, side := 
 		if change.get(flag, false): found[flag] = true
 	queue_redraw()
 
+## The text under character `id` in the open play; "" for none.
+func target_detail(id: int) -> String:
+	for target: Dictionary in current_entry().get("targets", []):
+		if int(target.id) == id: return str(target.get("detail", ""))
+	return ""
+
 ## Later outcomes belong to no play.
 func close() -> void:
 	_current = -1

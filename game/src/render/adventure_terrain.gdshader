@@ -14,7 +14,8 @@ uniform vec2 lava_bounds = vec2(1.0);
 // Actual daylight in the reflected viewport, including while PT keeps the
 // terrain's raster gain neutral and relights it in its own composite.
 uniform float reflection_light_gain = 1.0;
-// The tracer lights the same object lamps itself, independently of daylight.
+// The tracer lights the ground round the pooled lamps itself, independently of
+// daylight. The nodes' lamps (ground_lights) it leaves to this shader.
 uniform bool traced_lighting = false;
 varying float shadow_weight;
 uniform sampler2D tiles : source_color, filter_linear_mipmap, repeat_disable;
@@ -314,7 +315,7 @@ void fragment() {
 		base += painted * added;
 		ALBEDO = OUTPUT_IS_SRGB ? to_srgb(base) : base;
 	}
-	if (ground_light_count > 0 && !traced_lighting) {
+	if (ground_light_count > 0) {
 		// Object lamps: a quad per lamp with the falloff texture, added in
 		// display space over the ground, under the mist.
 		vec2 point = cell * 2.0;
@@ -326,9 +327,12 @@ void fragment() {
 			float reach = texture(ground_light_falloff, vec2(offset.x, -offset.y) * 0.5 + 0.5).a;
 			added += ground_lights[i * 2 + 1].rgb * reach;
 		}
-		vec3 colour = OUTPUT_IS_SRGB ? ALBEDO : to_srgb(ALBEDO);
-		colour = min(colour + added, vec3(1.0));
-		ALBEDO = OUTPUT_IS_SRGB ? colour : to_linear(colour);
+		// The tracer still has to bring this colour down to the hour's light,
+		// so the lamps are added to the ground as lit and scaled up with it.
+		float daylight_left = traced_lighting ? max(reflection_light_gain, 0.02) : 1.0;
+		vec3 ground = (OUTPUT_IS_SRGB ? to_linear(ALBEDO) : ALBEDO) * daylight_left;
+		vec3 colour = min(to_srgb(ground) + added, vec3(1.0));
+		ALBEDO = OUTPUT_IS_SRGB ? colour : to_linear(colour) / daylight_left;
 	}
 	if (fog_enabled) {
 		float alpha = fog_opacity(cell);

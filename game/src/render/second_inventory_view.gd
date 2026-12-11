@@ -105,7 +105,7 @@ func build(session: ELAdventureSession, id: int) -> void:
 	_build_spec_popup()
 	_build_message_box()
 	var tips := ELCombatTooltip.new()
-	tips.blocked = func() -> bool: return message_box.visible or spec_popup.visible or not model.carried().is_empty()
+	tips.blocked = func() -> bool: return message_box.visible or not model.carried().is_empty()
 	root_control.theme = ELCombatTooltip.hidden_theme()
 	root_control.add_child(tips)
 	tips.setup(profile)

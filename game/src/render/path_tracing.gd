@@ -1784,7 +1784,7 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 	if is_instance_valid(_camera): frustum = _camera.get_frustum()
 	for source: ELAdventureEffects in _adventure_effects:
 		if not is_instance_valid(source): continue
-		for item: Dictionary in source._spec_lights.values(): _authored_lamp(item.node, authored, frustum)
+		for item: Dictionary in source._spec_lights.values(): _authored_lamp(item.node, authored, frustum, true)
 		for omni: OmniLight3D in source.lights.values(): _authored_lamp(omni, authored, frustum)
 	if is_instance_valid(_root) and _root is ELAdventureScene:
 		for omni: OmniLight3D in _root.object_lights.lamps: _authored_lamp(omni, authored, frustum)
@@ -1813,7 +1813,12 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 ## The native map lamps also light the ground through a raster overlay.
 ## During PT both raster contributions are suppressed: these actual sources
 ## illuminate the traced ground and figures independently of time of day.
-func _authored_lamp(omni: OmniLight3D, sources: Array, frustum: Array[Plane] = []) -> void:
+## A map node's lamp (`node`) lights the figures round it as its raster lamp
+## does, evenly through its reach; the terrain itself still adds it to the
+## ground in display space, under the mist, as the original does. Traced, a
+## dark blue or violet lamp hardly showed on sunlit ground (#457). The ray
+## program knows such a lamp by its negative reach (see node_lamp there).
+func _authored_lamp(omni: OmniLight3D, sources: Array, frustum: Array[Plane] = [], node := false) -> void:
 	if not is_instance_valid(omni): return
 	if not omni.has_meta("cull_mask"):
 		# Scripted lights can be created/freed repeatedly without leaving PT.
@@ -1830,7 +1835,7 @@ func _authored_lamp(omni: OmniLight3D, sources: Array, frustum: Array[Plane] = [
 	for plane: Plane in frustum:
 		if plane.distance_to(omni.global_position) > omni.omni_range: return
 	var c := omni.light_color.srgb_to_linear() * omni.light_energy
-	sources.append([omni.global_position, 0.15, Vector3(c.r, c.g, c.b), omni.omni_range])
+	sources.append([omni.global_position, 0.15, Vector3(c.r, c.g, c.b), -omni.omni_range if node else omni.omni_range])
 
 ## Effect lights, steadied as the raster lamps are (ELGlowLights): a Kinet
 ## hero's wing sparkles regroup from frame to frame and leave a gap of a few

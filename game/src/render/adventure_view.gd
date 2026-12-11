@@ -266,6 +266,10 @@ var pending_encounter: Array = []
 ## Second game: the pre-battle panel and the LoseBattle screen.
 var second_precombat: ELSecondPrecombatView
 var lose_battle: ELSecondLoseBattleView
+## The last picture of a battle being lost, for that view to fade in over.
+var battle_frame: Image
+## The same view until the map has faded back in under it.
+var _lost_battle: ELSecondLoseBattleView
 
 func _enter_tree() -> void:
 	add_to_group("touch_camera")
@@ -616,7 +620,7 @@ func _process(delta: float) -> void:
 	if view_moved and following < 0: _clamp_target()
 	_step_battle_zoom(delta)
 	_update_camera()
-	if not fading and not _pending_speech.is_empty() and not _level_up_before_speech() and not _battle_reports_waiting() and (int(_pending_speech.get("actor", -1)) < 0 or _speaker_in_place()):
+	if not fading and not _pending_speech.is_empty() and not _message_before_speech() and not _level_up_before_speech() and not _battle_reports_waiting() and (int(_pending_speech.get("actor", -1)) < 0 or _speaker_in_place()):
 		var speech := _pending_speech
 		_pending_speech = {}
 		_show_second_dialogue(speech)
@@ -1322,7 +1326,8 @@ func _open_lose_battle() -> void:
 	if second_hud == null or lose_battle != null: return
 	lose_battle = ELSecondLoseBattleView.new()
 	ui.add_child(lose_battle)
-	lose_battle.build(second_hud)
+	lose_battle.build(second_hud, battle_frame)
+	_lost_battle = lose_battle
 	lose_battle.closed.connect(func(): lose_battle = null)
 
 var _end_day_queued := false
@@ -1349,7 +1354,7 @@ func _end_day() -> void:
 	_refresh_hero_info()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if console_open or (not _pending_speech.is_empty() and skills == null): return
+	if console_open or (not _pending_speech.is_empty() and skills == null and building_message == null and not is_instance_valid(_lost_battle)): return
 	var key := event as InputEventKey
 	var continue_dialogue := key != null and key.pressed and (
 		not key.echo or (key.keycode == KEY_SPACE and director != null and not bool(director.dialogue.get("question", false))))
@@ -1554,7 +1559,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				# the ground tile under the pointer: a click off a creature's
 				# middle walked to that tile instead of attacking, by a route
 				# that depended on the side clicked (#155).
-				if second_hud != null and corpse < 0: shown = second_click_figure(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL, event.position)
+				if second_hud != null and corpse < 0:
+					shown = second_click_figure(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL, event.position)
+					# A building drawn under the pointer is used, also where
+					# it stands in front of another tile (#455).
+					if shown < 0:
+						var drawn := _drawn_pick(event.position)
+						if state.object(drawn).get("type") not in ["hero", "monster"]: shown = drawn
 				var picked := state.object(shown)
 				if body.get("enabled", false):
 					_click_ground(Vector2i(body.x, body.y), corpse)
@@ -1773,11 +1784,6 @@ func _pick_candidates() -> Array:
 			if item.get("group") != "terrain_objects" and item.get("type") != "corpse": _pick_ids.append(id)
 	return _pick_ids
 
-## Second game: the hero or creature drawn under a screen point, or -1.
-func _drawn_figure(screen: Vector2) -> int:
-	var drawn := _drawn_pick(screen)
-	return drawn if state.object(drawn).get("type") in ["hero", "monster"] else -1
-
 ## Updates come from cursor moves (at most ten a second) and, while the
 ## camera moves, five times a second; between them the timers run.
 func _tick_map_tooltip(delta: float) -> void:
@@ -1861,13 +1867,13 @@ func update_cursor() -> void:
 					context.tile = Vector2i(corpse.x, corpse.y)
 					context.in_bounds = true
 				else:
-					# A figure drawn under the pointer is the one acted on (the
-					# tooltip's pick); off any figure, the reach around one on
-					# the ground (#155).
-					context.picked = _drawn_figure(_pointer)
+					# The object drawn under the pointer is the one ringed and
+					# acted on (the tooltip's pick, #455); off any, the reach
+					# around a figure on the ground (#155).
+					context.picked = _drawn_pick(_pointer)
 					if context.picked >= 0:
-						var figure := state.object(context.picked)
-						context.tile = Vector2i(figure.x, figure.y)
+						var drawn := state.object(context.picked)
+						if drawn.get("type") in ["hero", "monster"] or not context.in_bounds: context.tile = Vector2i(drawn.x, drawn.y)
 						context.in_bounds = true
 					elif context.in_bounds: context.picked = ELSecondMapTooltips.object_at(state, point, true)
 			else:
@@ -2040,10 +2046,11 @@ func _object_at(point: Vector2, screen := Vector2(-1, -1), touch := false) -> in
 
 ## Second game: the hero or creature a left click at `point` (map cells)
 ## acts on, the one the cursor shows: the figure drawn at `screen` when
-## given, else the figure's reach (ELSecondMapTooltips.object_at); -1 for
-## none or the hero giving the order (#155, #446).
+## given, else the figure's reach (ELSecondMapTooltips.object_at) where no
+## other object is drawn; -1 for none or the hero giving the order (#155,
+## #446, #455).
 func second_click_figure(point: Vector2, screen := Vector2(-1, -1)) -> int:
-	var figure := _drawn_figure(screen)
+	var figure := _drawn_pick(screen)
 	if figure < 0: figure = ELSecondMapTooltips.object_at(state, point, true)
 	return figure if state.object(figure).get("type") in ["hero", "monster"] and figure != _hero_id() else -1
 
@@ -2234,6 +2241,7 @@ func _update_camera() -> void:
 	state.camera_pitch = -rad_to_deg(pitch)
 	state.camera_scroll = Vector2(target.x / ELAdventureTerrain.CELL - 0.5, -target.z / ELAdventureTerrain.CELL - 0.5)
 	if hud != null: hud.set_view(target, yaw)
+	if second_hud != null: second_hud.set_view(Vector2(camera.position.x, -camera.position.z) / ELAdventureTerrain.CELL, yaw)
 
 func _present(data: Dictionary) -> void:
 	match data.kind:
@@ -2280,7 +2288,7 @@ func _present(data: Dictionary) -> void:
 				_script_lens = false
 			if second_dialogue != null:
 				if not speech.get("direct", false): world.prepare_speech(int(speech.get("actor", -1)))
-				if _mission_fade == null and not _reward_transition() and not _level_up_before_speech() and not _battle_reports_waiting() and (int(speech.get("actor", -1)) < 0 or _speaker_in_place()): _show_second_dialogue(speech)
+				if _mission_fade == null and not _reward_transition() and not _message_before_speech() and not _level_up_before_speech() and not _battle_reports_waiting() and (int(speech.get("actor", -1)) < 0 or _speaker_in_place()): _show_second_dialogue(speech)
 				else: _pending_speech = speech
 				return
 			if _story_line(speech):
@@ -2394,7 +2402,7 @@ func _present(data: Dictionary) -> void:
 			var model: ELModel = world.actors.get(int(data.hero))
 			if model != null:
 				if model.has_meta("portal_hidden"): model.remove_meta("portal_hidden")
-				if not _dock_arrivals.has(int(data.hero)): model.set_opacity(1.0)
+				if not _dock_arrivals.has(int(data.hero)): world.set_travel_opacity(model, 1.0)
 				world.fog_object(state.object(data.hero))
 		"teleport", "tunnel", "dock":
 			if ELFirstNaval.enabled(state.map) and data.kind == "dock":
@@ -2441,7 +2449,7 @@ func _travel_pose() -> void:
 	if travel.kind == "teleport":
 		model.set_meta("portal_hidden", true)
 		model.hide()
-	elif not travel.arrived: model.set_opacity(clampf(float(travel.remaining) / ELAdventureDirector.DOCK_FADE_SECONDS, 0.0, 1.0))
+	elif not travel.arrived: world.set_travel_opacity(model, clampf(float(travel.remaining) / ELAdventureDirector.DOCK_FADE_SECONDS, 0.0, 1.0))
 
 ## Second game: the figure that comes out of a dock (the boat, or the hero
 ## back on land) fades in over the same 15 action ticks as the one that went
@@ -2452,10 +2460,10 @@ func _step_dock_arrivals(delta: float) -> void:
 		var model: ELModel = world.actors.get(uid)
 		if model == null or not state.object(uid).get("alive", false) or shown >= ELAdventureDirector.DOCK_FADE_SECONDS:
 			_dock_arrivals.erase(uid)
-			if model != null: model.set_opacity(1.0)
+			if model != null: world.set_travel_opacity(model, 1.0)
 			continue
 		_dock_arrivals[uid] = shown
-		model.set_opacity(shown / ELAdventureDirector.DOCK_FADE_SECONDS)
+		world.set_travel_opacity(model, shown / ELAdventureDirector.DOCK_FADE_SECONDS)
 
 func _travel_phase(play_sound := true) -> void:
 	var travel := director.travel
@@ -2982,6 +2990,15 @@ func _battle_reports_waiting() -> bool:
 	for message: Dictionary in building_messages:
 		if message.get("battle_reward", false): return true
 	return false
+
+## Second game: a map message (a barrier's, a building's) is answered before
+## a line spoken after it shows (#459), and so is the lost battle's picture.
+func _message_before_speech() -> bool:
+	if second_hud == null: return false
+	if building_message != null or is_instance_valid(_lost_battle) or _finishing_battle: return true
+	if building_messages.is_empty() or skills != null or first_shop != null or rune_shop != null or not visible: return false
+	# One that waits for the map's commands waits for the line as well.
+	return not building_messages[0].get("wait_idle", false)
 
 func _queue_reward_cue(hero: int, loot: bool) -> void:
 	var cue := {"hero": hero, "loot": loot}
@@ -3644,7 +3661,7 @@ func _close_skills() -> void:
 ## messages from the same night follow one another.
 func _show_building_message() -> void:
 	if building_message != null or skills != null or first_shop != null or rune_shop != null or building_messages.is_empty() or ui == null or _message_holds > 0: return
-	if _mission_fade != null or _reward_transition() or (second_hud != null and not visible): return
+	if _mission_fade != null or _reward_transition() or is_instance_valid(_lost_battle) or (second_hud != null and not visible): return
 	# The level gained in the battle is chosen before its reports (#345).
 	if building_messages[0].get("battle_reward", false) and _level_up_before_speech(): return
 	# A message queued behind the map's commands waits until they have run.

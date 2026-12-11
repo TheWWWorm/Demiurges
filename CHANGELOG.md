@@ -2,6 +2,27 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+### Features
+
+- The battle history names each enchantment a dispel removed, under the character it was removed from ([#456](https://github.com/TheWWWorm/Demiurges/issues/456)).
+
+### Fixes
+
+Etherlords II:
+
+- A hero or ship that went through a dock while still coming out of the fog no longer stays invisible afterwards, as Dominicius did in the Trade Quarter ([#454](https://github.com/TheWWWorm/Demiurges/issues/454)).
+- The ring and the cursor now take the object drawn under the pointer, as its tooltip does, and a click acts on that object ([#455](https://github.com/TheWWWorm/Demiurges/issues/455)).
+- The ground under a cliff or other large object shows dimly as soon as any of it is in sight, as in both originals, so the interlude's portal no longer stands in a small lit patch; with path tracing the ether nodes glow on the ground and figures ([#457](https://github.com/TheWWWorm/Demiurges/issues/457)).
+- A runic barrier's message names its key instead of the text's internal id ([#458](https://github.com/TheWWWorm/Demiurges/issues/458)).
+- A line of dialogue that follows a map message, such as a barrier's, waits until the message is answered ([#459](https://github.com/TheWWWorm/Demiurges/issues/459)).
+- Heroes see their surroundings again when a scripted scene ends its view of another place, instead of standing in unexplored dark ([#460](https://github.com/TheWWWorm/Demiurges/issues/460)).
+- Minimap: heroes, castles and sites use the original's black-outlined markers in its colours, red for the player, and the original's purple arrow shows where the camera is and which way it looks ([#461](https://github.com/TheWWWorm/Demiurges/issues/461)).
+- A lost battle's defeat picture fades in over the battle itself instead of after a fade to black ([#462](https://github.com/TheWWWorm/Demiurges/issues/462)).
+- The specialisation list in the inventory shows each entry's tooltip ([#463](https://github.com/TheWWWorm/Demiurges/issues/463)).
+- The icon of an effect that ends, such as on leaving an altar's reach, flips out instead of vanishing ([#464](https://github.com/TheWWWorm/Demiurges/issues/464)).
+
 ## 0.40.3
 
 ### Fixes

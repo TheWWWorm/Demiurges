@@ -47,6 +47,9 @@ var _fog_seen := PackedByteArray()
 var _fog_active := false
 var _fog_presence: Dictionary = {}
 var _fog_cells: Dictionary = {}
+## Tiles whose mist is only the remembered one because an object standing on
+## them has been seen (see _lend_ground); one byte per tile.
+var _fog_lent := PackedByteArray()
 var _fog_object_cells: Dictionary = {}
 const PLACEMENT_REVISION := &"adventure_placement_revision"
 ## Original clip code of the walk clips (as in battles).
@@ -412,14 +415,19 @@ func enable_fog(session: ELAdventureSession) -> void:
 		add_child(mist)
 	if _fog_apron == null: _fog_apron = _make_fog_apron()
 	_fog_apron.visible = true
-	_fog_tiles = fog_tiles()
-	if generated_roads != null: generated_roads.set_fog(_fog_tiles)
-	if naval_visuals != null: naval_visuals.set_fog(_fog_tiles)
-	if shore_decor != null: shore_decor.set_fog(_fog_tiles, _dim_model)
 	var masks := _fog_data()
 	_fog_known = masks[0].duplicate()
 	_fog_seen = masks[1].duplicate()
 	_fog_active = true
+	_fog_cells.clear()
+	_fog_object_cells.clear()
+	for item: Dictionary in fog_session.objects.values(): _index_fog_object(item)
+	_restore_lent_ground()
+	_lend_ground(range(map.height))
+	_fog_tiles = fog_tiles()
+	if generated_roads != null: generated_roads.set_fog(_fog_tiles)
+	if naval_visuals != null: naval_visuals.set_fog(_fog_tiles)
+	if shore_decor != null: shore_decor.set_fog(_fog_tiles, _dim_model)
 	fog_to = fog_corners(_fog_tiles)
 	fog_from = fog_to
 	fog_since = INF
@@ -445,10 +453,7 @@ func enable_fog(session: ELAdventureSession) -> void:
 	_fog_presence.clear()
 	_shown_looks.clear()
 	_fading.clear()
-	_fog_cells.clear()
-	_fog_object_cells.clear()
 	for item: Dictionary in fog_session.objects.values():
-		_index_fog_object(item)
 		fog_object(item, Vector2i(-1, -1), true)
 	_sync_mist()
 
@@ -500,7 +505,7 @@ func fog_tiles() -> PackedByteArray:
 	tiles.resize(map.width * map.height)
 	if not ELFog.active(fog_session, fog_player): return tiles
 	for i in tiles.size():
-		tiles[i] = 0 if seen[i] & bit else (FOG_REMEMBERED if known[i] & bit else FOG_UNEXPLORED)
+		tiles[i] = 0 if seen[i] & bit else (FOG_REMEMBERED if known[i] & bit or _ground_lent(i) else FOG_UNEXPLORED)
 	return tiles
 
 ## The corner opacities shown now, part way from `fog_from` to `fog_to`.
@@ -532,6 +537,54 @@ func _sync_mist() -> void:
 	_fog_fade_sent = fade
 	if material != null: material.set_shader_parameter("fog_fade", fade)
 	if blobs != null: (blobs.material_override as ShaderMaterial).set_shader_parameter("fog_fade", fade)
+
+## In the original games, when any tile under a map object comes into sight the
+## mist over the whole of the object's footprint thins to the remembered
+## ground's, unexplored tiles included: a small disc seen in front of a cliff
+## also shows, dimly, all the ground the cliff's footprint spans. The tiles
+## stay unexplored otherwise: what stands on them is hidden. It lasts until a
+## script hides the explored map (#457).
+func _ground_lent(index: int) -> bool:
+	return index < _fog_lent.size() and _fog_lent[index] != 0
+
+## Takes up the local player's lent ground, kept with the session's fog (never
+## saved) so that a map scene built again, after a battle, still has it.
+func _restore_lent_ground() -> void:
+	var size := map.width * map.height
+	var kept: Variant = fog_session.fog.get("lent", {}).get(fog_player)
+	if kept is PackedByteArray and kept.size() == size and _anything_explored():
+		_fog_lent = kept.duplicate()
+		return
+	_fog_lent = PackedByteArray()
+	_fog_lent.resize(size)
+
+func _anything_explored() -> bool:
+	var bit := 1 << fog_player
+	for tile in _fog_known:
+		if tile & bit: return true
+	return false
+
+## Lends the ground under every object with a tile in sight in these rows.
+## Returns the rows with newly lent tiles ({row: true}).
+func _lend_ground(rows: Array) -> Dictionary:
+	var bit := 1 << fog_player
+	var found := {}
+	for y: int in rows:
+		for x in map.width:
+			if _fog_seen[y * map.width + x] & bit: found.merge(_fog_cells.get(Vector2i(x, y), {}))
+	var lent := {}
+	for id: int in found:
+		var bounds: Rect2i = _fog_object_cells[id]
+		if bounds.size == Vector2i.ONE or not _game_visible(fog_session.object(id)): continue
+		for y in range(bounds.position.y, bounds.end.y):
+			for x in range(bounds.position.x, bounds.end.x):
+				if _fog_lent[y * map.width + x]: continue
+				_fog_lent[y * map.width + x] = 1
+				lent[y] = true
+	var kept: Dictionary = fog_session.fog.get("lent", {})
+	kept[fog_player] = _fog_lent.duplicate()
+	fog_session.fog["lent"] = kept
+	return lent
 
 func _fog_data() -> Array[PackedByteArray]:
 	var size := map.width * map.height
@@ -679,22 +732,37 @@ func _update_fog_tiles(scenery: Dictionary) -> Rect2i:
 	var bit := 1 << fog_player
 	var low := Vector2i(map.width, map.height)
 	var high := Vector2i(-1, -1)
+	var rows := {}
+	var forgotten := false
 	for y in map.height:
 		var row := y * map.width
 		var end := row + map.width
 		if not all_rows and (not active or (_fog_known.slice(row, end) == known.slice(row, end) and _fog_seen.slice(row, end) == seen.slice(row, end))): continue
+		rows[y] = true
+		if not active: continue
+		for i in range(row, end):
+			if _fog_known[i] & bit and not known[i] & bit: forgotten = true
+	_fog_known = known.duplicate()
+	_fog_seen = seen.duplicate()
+	_fog_active = active
+	if active:
+		# Tiles are only ever forgotten when a script hides the explored map.
+		if forgotten:
+			_fog_lent.fill(0)
+			for y in map.height: rows[y] = true
+		rows.merge(_lend_ground(rows.keys()))
+	for y in map.height:
+		if not rows.has(y): continue
+		var row := y * map.width
 		for x in map.width:
 			var i := row + x
-			var level := 0 if not active or seen[i] & bit else (FOG_REMEMBERED if known[i] & bit else FOG_UNEXPLORED)
+			var level := 0 if not active or seen[i] & bit else (FOG_REMEMBERED if known[i] & bit or _ground_lent(i) else FOG_UNEXPLORED)
 			if _fog_tiles[i] == level: continue
 			_fog_tiles[i] = level
 			var cell := Vector2i(x, y)
 			if _fog_cells.has(cell): scenery.merge(_fog_cells[cell])
 			low = Vector2i(mini(low.x, x), mini(low.y, y))
 			high = Vector2i(maxi(high.x, x), y)
-	_fog_known = known.duplicate()
-	_fog_seen = seen.duplicate()
-	_fog_active = active
 	return Rect2i() if high.x < 0 else Rect2i(low, high - low + Vector2i.ONE)
 
 ## Unexplored objects and remembered heroes and monsters are hidden; other
@@ -851,13 +919,26 @@ func _dim_model(model: ELModel, level: float) -> void:
 	model.set_meta("look_dim", level)
 	_model_look(model)
 
+## Fades a figure going into or out of a dock (1 opaque). The second game's
+## fade goes through the same look as the fog's: with a material swap of its
+## own, whichever of the two ended last put the other's see-through copy back
+## for good, and the figure stayed invisible (#454).
+func set_travel_opacity(model: ELModel, alpha: float) -> void:
+	if map.profile.id != "el2":
+		model.set_opacity(alpha)
+		return
+	alpha = roundf(clampf(alpha, 0.0, 1.0) * 32.0) / 32.0
+	if float(model.get_meta("travel_alpha", 1.0)) == alpha: return
+	model.set_meta("travel_alpha", alpha)
+	_model_look(model)
+
 ## Applies a figure's fog dimming and colourless grey together; each part keeps
 ## its own material while neither applies.
 func _model_look(model: ELModel) -> void:
 	var dim: float = model.get_meta("look_dim", 1.0)
 	var grey: bool = model.get_meta("look_grey", false)
 	# Fog opacity (second game; see _show_fogged).
-	var alpha: float = model.get_meta("look_alpha", 1.0)
+	var alpha: float = float(model.get_meta("look_alpha", 1.0)) * float(model.get_meta("travel_alpha", 1.0))
 	var plain := dim >= 1.0 and not grey and alpha >= 1.0
 	for node: MeshInstance3D in model.parts.values():
 		if not node.has_meta("look_base"):

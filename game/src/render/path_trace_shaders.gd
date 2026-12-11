@@ -622,7 +622,23 @@ const float EFFECT_LIGHT_ROOM = 3.0;
 // random point of it (when shadowed), weighted back to the whole sum.
 // `level` is what the spells' fires among them give here unshadowed, without
 // noise.
-vec3 effect_light(vec3 p, vec3 n, bool shadowed, inout uint state, inout float level) {
+// A map node's lamp has a positive extent and a negative reach. The terrain
+// shader already adds it to the ground (ON_GROUND); figures (ON_FIGURE) take
+// it evenly through its reach and without shadows, as from the raster lamp.
+const int ON_OTHER = 0;
+const int ON_GROUND = 1;
+const int ON_FIGURE = 2;
+bool node_lamp(vec4 place, vec4 colour) { return place.w > 0.0 && colour.w < 0.0; }
+float effect_falloff(float d, vec4 place, vec4 colour, int receiver) {
+	if (receiver == ON_FIGURE && node_lamp(place, colour)) {
+		float x = d / -colour.w;
+		x *= x;
+		x = clamp(1.0 - x * x, 0.0, 1.0);
+		return x * x;
+	}
+	return light_falloff(d, colour.w, abs(place.w), place.w < 0.0);
+}
+vec3 effect_light(vec3 p, vec3 n, bool shadowed, int receiver, inout uint state, inout float level) {
 	level = 0.0;
 	uint count = frame.counts.x;
 	if (count == 0u) return vec3(0.0);
@@ -634,11 +650,12 @@ vec3 effect_light(vec3 p, vec3 n, bool shadowed, inout uint state, inout float l
 	uint chosen = 0u;
 	for (uint i = 0u; i < count; i++) {
 		vec4 place = lights[i * 2u], colour = lights[i * 2u + 1u];
+		if (receiver == ON_GROUND && node_lamp(place, colour)) continue;
 		float extent = abs(place.w);
 		vec3 to = place.xyz - p;
 		float d = length(to);
 		float facing = dot(n, to) / max(d, 1e-4);
-		float bright = dot(colour.rgb, vec3(0.3, 0.6, 0.1)) * light_falloff(d, colour.w, extent, place.w < 0.0);
+		float bright = dot(colour.rgb, vec3(0.3, 0.6, 0.1)) * effect_falloff(d, place, colour, receiver);
 		float w = bright * max(facing + extent / max(d, extent), 0.0);
 		if (w <= 0.0) continue;
 		expected += bright * max(facing, 0.0);
@@ -646,7 +663,7 @@ vec3 effect_light(vec3 p, vec3 n, bool shadowed, inout uint state, inout float l
 		// Only a spell's fire moves on (see EFFECT_CHANGE): the arena's torches
 		// and a figure's glow flicker in place, and counted, they cut the
 		// history short wherever they shone, so their light shimmered.
-		if (colour.w < 0.0) level += w;
+		if (colour.w < 0.0 && place.w < 0.0) level += w;
 		if (random(state) * total < w) { chosen = i; chosen_weight = w; }
 	}
 	if (total <= 0.0) return vec3(0.0);
@@ -661,9 +678,9 @@ vec3 effect_light(vec3 p, vec3 n, bool shadowed, inout uint state, inout float l
 	vec3 direction = to / max(d, 1e-4);
 	float n_dot_l = dot(n, direction);
 	if (n_dot_l <= 0.0) return vec3(0.0);
-	if (shadowed && occluded(p, direction, max(d - (lamp ? max(extent, SPELL_BODY_CLEARANCE) : extent), 0.01))) return vec3(0.0);
+	if (shadowed && !(receiver == ON_FIGURE && node_lamp(place, colour)) && occluded(p, direction, max(d - (lamp ? max(extent, SPELL_BODY_CLEARANCE) : extent), 0.01))) return vec3(0.0);
 	float kept = expected > EFFECT_LIGHT_KNEE ? (EFFECT_LIGHT_KNEE + EFFECT_LIGHT_ROOM * (1.0 - exp(-(expected - EFFECT_LIGHT_KNEE) / EFFECT_LIGHT_ROOM))) / expected : 1.0;
-	return colour.rgb * light_falloff(d, colour.w, extent, lamp) * n_dot_l * total / chosen_weight * kept;
+	return colour.rgb * effect_falloff(d, place, colour, receiver) * n_dot_l * total / chosen_weight * kept;
 }
 
 // Unlit map scenery keeps its authored colour in the sun. Where the traced
@@ -907,7 +924,7 @@ void main() {
 	if (unlit) {
 		float shadow = unlit_shadow(eye + view_direction * primary.distance, 0.02 + distance_to_eye * 0.001, state);
 		lighting = frame.time_of_day.rgb * shadow;
-		effects = effect_light(origin, normal, true, state, effect_now);
+		effects = effect_light(origin, normal, true, ON_OTHER, state, effect_now);
 		if (frame.sun_color.w > 0.5) sun_now = shadow >= 0.999 ? 1.0 : 0.0;
 	} else {
 		// Sun: soft shadow through a cone of the sun's angular size.
@@ -936,7 +953,7 @@ void main() {
 			lighting += sunlight(n_dot_l, scenery) * sun_seen;
 		}
 
-		effects = effect_light(origin, normal, true, state, effect_now);
+		effects = effect_light(origin, normal, true, ground ? ON_GROUND : ON_FIGURE, state, effect_now);
 
 		// A cosine-weighted diffuse path. Each hit passes on its albedo's colour
 		// and adds the sun and effect light reaching it; an escaping ray sees the
@@ -977,7 +994,7 @@ void main() {
 				if (hit_n_dot_l > 0.0 && frame.sun_color.w > 0.5 && !sun_occluded(p, sun, 200.0))
 					incoming += sunlight(hit_n_dot_l, hit_scenery);
 				float bounce_level;
-				incoming += effect_light(p, n, false, state, bounce_level);
+				incoming += effect_light(p, n, false, ON_OTHER, state, bounce_level);
 				if (i == BOUNCES - 1) {
 					vec3 residual_sky = frame.ambient.rgb * SKY_SHARE * 0.6;
 					incoming += residual_sky;

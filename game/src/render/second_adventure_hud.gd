@@ -34,7 +34,6 @@ const UNAVAILABLE := "Not available in the remake yet."
 const INK := Color("e6dcc0")
 const INK_HOVER := Color("fff4d6")
 const INK_DISABLED := Color("8a8478")
-const PLAYER_COLORS := {"Red": Color("d23a22"), "Green": Color("4fbf3a"), "Blue": Color("3a78e0"), "Black": Color("9a8fb8"), "White": Color("e8e4dc")}
 ## The minimap belongs to the local player through every player's turn.
 const MINIMAP_LOCAL_PLAYER := 1
 ## CMiniMapA6 (fog colours): unexplored cells are opaque black,
@@ -370,7 +369,28 @@ func _draw_minimap() -> void:
 ## Hero and owned-site markers are drawn only on cells the local player sees
 ## (the original second-game markers test the visible bit).
 static func _is_marker(item: Dictionary) -> bool:
-	return item.get("type") == "hero" or ELResourceSites.TYPES.has(str(item.get("group", "")))
+	return item.get("type") == "hero" or _marker_kind(item) > 0
+
+## 0 a hero, 1 a player's castle, 2 a site, -1 nothing the minimap marks.
+static func _marker_kind(item: Dictionary) -> int:
+	if item.get("type") == "hero": return 0
+	if item.get("name") == "MainTower": return 1
+	var group := str(item.get("group", ""))
+	return 2 if group == "forts" or ELResourceSites.TYPES.has(group) else -1
+
+## A marker's cell in the sheet (Interface/black/tooltip1): a row of eight
+## colours, red first from the bottom, in the size for the map's width.
+## Markers are coloured by the player's number, 1 red to 7 black, not by its
+## own colour; a site without an owner is grey, a neutral hero a white plus.
+static func marker_cell(kind: int, owner: int, width: int) -> Rect2:
+	if kind == 0 and owner <= 0: return Rect2(49, 129, 3, 3)
+	var up := 7 - (clampi(owner, 1, 8) - 1 if owner > 0 else 7)
+	var size := 0 if width < 100 else (1 if width < 140 else 2)
+	if size == 2: return [Rect2(48, 67 + 8 * up, 3, 3), Rect2(59, 65 + 8 * up, 5, 5), Rect2(53, 66 + 8 * up, 4, 4)][kind]
+	# The sheet's top three dots are a row higher than the others.
+	if kind == 0: return Rect2(2, (65 if up < 3 else 66) + 16 * up, 4, 4)
+	if size == 1: return [Rect2(30, 58 + 13 * up, 9, 12), Rect2(41, 63 + 13 * up, 5, 7)][kind - 1]
+	return [Rect2(8, 55 + 16 * up, 11, 15), Rect2(21, 62 + 16 * up, 7, 8)][kind - 1]
 
 func _marker_event(data: Dictionary) -> void:
 	var id := int(data.get("id", -1))
@@ -386,18 +406,38 @@ func _draw_minimap_marks() -> void:
 	var area := minimap_area()
 	var map := state.map
 	var cell := area.size / Vector2(maxf(1, map.width), maxf(1, map.height))
-	for item: Dictionary in _markers.values():
-		if not item.get("alive", false) or not item.get("visible", true) or not item.get("placed", true): continue
-		var at := area.position + Vector2(float(item.x) + 0.5, map.height - float(item.y) - 0.5) * cell
-		var owner := int(item.get("owner", 0))
-		var color: Color = PLAYER_COLORS.get(str(state.players.get(owner, {}).get("color", "")), Color("c8c8b8"))
-		if not ELFog.visible(state, MINIMAP_LOCAL_PLAYER, Vector2i(int(item.x), int(item.y))): continue
-		if item.get("type") == "hero": minimap_marks.draw_rect(Rect2(at - Vector2(1.5, 1.5), Vector2(3, 3)), color)
-		elif state.players.has(owner) and owner > 0 and ELResourceSites.TYPES.has(str(item.get("group", ""))): minimap_marks.draw_rect(Rect2(at - Vector2(1, 1), Vector2(2, 2)), color)
-	var hero := state.object(hero_id)
-	if not hero.is_empty():
-		var at := area.position + Vector2(float(hero.x) + 0.5, map.height - float(hero.y) - 0.5) * cell
-		minimap_marks.draw_arc(at, 5, 0, TAU, 20, Color("d8b058"), 1.5, true)
+	var sheet := profile.texture(_paths.get("TOOLTIP_1", "Interface/black/tooltip1"))
+	# Castles, then sites, then heroes over them.
+	for kind: int in [1, 2, 0]:
+		for item: Dictionary in _markers.values():
+			if sheet == null or _marker_kind(item) != kind: continue
+			if not item.get("alive", false) or not item.get("visible", true) or not item.get("placed", true): continue
+			if not ELFog.visible(state, MINIMAP_LOCAL_PLAYER, Vector2i(int(item.x), int(item.y))): continue
+			var span: Vector2i = state.grid.footprints.get(int(item.uid), {}).get("size", Vector2i.ONE) if kind > 0 and state.grid != null else Vector2i.ONE
+			var at := area.position + Vector2(float(item.x) + span.x * 0.5, map.height - float(item.y) - span.y * 0.5) * cell
+			var source := marker_cell(kind, int(item.get("owner", 0)), map.width)
+			minimap_marks.draw_texture_rect_region(sheet, Rect2((at - source.size * 0.5).round(), source.size), source)
+	if _view_eye == Vector2.INF: return
+	var arrow := profile.texture(_paths.get("ADV_SCREEN_2", "Interface/black/Adv_screen_2"))
+	if arrow == null: return
+	# The arrow's picture points up; its tip is at the camera.
+	minimap_marks.draw_set_transform(area.position + Vector2(_view_eye.x, map.height - _view_eye.y) * cell, _view_turn)
+	minimap_marks.draw_texture_rect_region(arrow, Rect2(ARROW.position - ARROW_PIVOT, ARROW.size), ARROW)
+	minimap_marks.draw_set_transform(Vector2.ZERO)
+
+## The original minimap's purple arrow: where the camera is (map cells) and
+## which way it looks, in the panel's own art (#461).
+const ARROW := Rect2(167, 130, 15, 19)
+const ARROW_PIVOT := Vector2(174.5, 132.5)
+var _view_eye := Vector2.INF
+var _view_turn := 0.0
+
+## `eye` is the camera's place in map cells, `yaw` its turn (0 looks north).
+func set_view(eye: Vector2, yaw: float) -> void:
+	if _view_eye.is_equal_approx(eye) and is_equal_approx(_view_turn, -yaw): return
+	_view_eye = eye
+	_view_turn = -yaw
+	if minimap_marks != null: minimap_marks.queue_redraw()
 
 # --- Hero panel ---------------------------------------------------------------
 

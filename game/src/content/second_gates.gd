@@ -85,7 +85,7 @@ static func use(director: ELAdventureDirector, hero: Dictionary, item: Dictionar
 	else: return false
 	if local and not message.is_empty():
 		var text := state.map.profile.text(message)
-		if not key(item).is_empty(): text += ' ("%s")' % state.map.profile.text(key(item))
+		if not key(item).is_empty(): text += ' ("%s")' % state.map.profile.text(key(item).trim_prefix("*"))
 		director.presentation.emit({"kind": "building_message", "hero": hero.uid, "building": item.uid, "title": state.map.profile.text(str(row.get("ELKName", item.name))),
 			"text": text, "resources": [], "skill": "", "key": message})
 	return true

@@ -5306,11 +5306,26 @@ var _battle_fade: ColorRect
 ## surrender, a chapter outcome) returns to the map through here.
 func _close_campaign_battle() -> void:
 	if _battle_fade != null: return
-	if _battle_fades_out(): _fade_out_battle()
+	if _battle_lost_to_picture(): _lose_battle_to_picture()
+	elif _battle_fades_out(): _fade_out_battle()
 	else: _return_from_encounter()
 
 func _battle_fades_out() -> bool:
 	return campaign_view != null and not _strategic_battle()
+
+## Second game: a battle not won by the player ends in the defeat picture,
+## which fades in over the battle itself, without the fade to black (#462).
+func _battle_lost_to_picture() -> bool:
+	return _battle_fades_out() and campaign_view.state.map.profile.id == "el2" and campaign_view.state.outcome.is_empty() \
+		and duel.phase == ELDuel.Phase.FINISHED and duel.winner != _battle_player_side(duel)
+
+func _lose_battle_to_picture() -> void:
+	var map := campaign_view
+	if DisplayServer.get_name() != "headless": map.battle_frame = get_viewport().get_texture().get_image()
+	_return_from_encounter()
+	map.battle_frame = null
+	# A loss that ends the chapter at once has no such picture.
+	if map.visible and map.lose_battle == null: map.fade_in_after_battle()
 
 func _fade_out_battle() -> void:
 	_clear_battle_fade()
@@ -7120,6 +7135,12 @@ func _note_history(data: Dictionary) -> void:
 				else: _history_change(int(c.id), {"summoned": true}, String(c.get("card", "")))
 		"enchant":
 			_history_change(int(data.get("target", -1)), {"enchanted": true}, "")
+		"disenchant":
+			# Which enchantment a dispel took, not only whose (#456).
+			if not data.get("dispelled", false): return
+			var id := int(data.get("target", -1))
+			var lines := PackedStringArray([battle_history.target_detail(id), _t("Dispelled: %s") % duel.card_name(str(data.get("card", "")))])
+			_history_change(id, {"detail": "\n".join(lines).strip_edges()}, str(data.get("target_card", "")))
 		"spec":
 			var side := int(data.get("side", -1))
 			if side not in [0, 1]: return

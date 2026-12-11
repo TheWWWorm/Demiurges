@@ -299,7 +299,11 @@ func _lamps() -> void:
 	tracer._env = Environment.new()
 	var mask := shrine.light_cull_mask
 	var day := tracer._effect_lights()
-	check(day.size() == 16 and Vector3(day[0], day[1], day[2]).is_equal_approx(shrine.global_position) and is_equal_approx(day[7], shrine.omni_range), "authored shrine and scripted map lamps enter the ray scene at their own positions and reach")
+	check(day.size() == 16 and Vector3(day[0], day[1], day[2]).is_equal_approx(shrine.global_position) and is_equal_approx(day[7], -shrine.omni_range) and day[3] > 0.0 and is_equal_approx(day[15], scripted.omni_range), "authored shrine and scripted map lamps enter the ray scene at their own positions and reach")
+	# The ray program reads a node's lamp from its negative reach: figures take
+	# it there, and the terrain shader itself adds it to the ground (#457).
+	var ground := FileAccess.get_file_as_string("res://src/render/adventure_terrain.gdshader")
+	check(ELPathTraceShaders.RAYGEN.contains("receiver == ON_GROUND && node_lamp") and ground.contains("if (ground_light_count > 0) {"), "a node's lamp colours the painted ground while tracing too, and is not traced on it as well")
 	var expected := shrine.light_color.srgb_to_linear() * shrine.light_energy
 	check(Vector3(day[4], day[5], day[6]).is_equal_approx(Vector3(expected.r, expected.g, expected.b)), "authored lamp colour and energy survive registration")
 	tracer._env.set_meta(ELDayNight.LIGHT_GAIN, ELDayNight.NIGHT_AMBIENT)

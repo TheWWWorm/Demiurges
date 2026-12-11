@@ -2674,7 +2674,7 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 			c.erase("witched")
 			for ench: Dictionary in c.enchantments.duplicate():
 				if ench.card == "ENFL":
-					_remove_enchantment(id, ench.id)
+					_remove_enchantment(id, ench.id, false)
 					break
 			if not enfeebled(id): c.resting = false
 			_emit({"kind": "ability", "source": id, "side": side, "ability": ability, "target": id})
@@ -2687,9 +2687,9 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 			var price := enchantment_price(chosen)
 			c.resting = true
 			_unassign(id)
+			_emit({"kind": "ability", "source": id, "side": side, "ability": ability, "target": target})
 			_remove_enchantment(target, enchantment_id)
 			_spend_ether(side, price)
-			_emit({"kind": "ability", "source": id, "side": side, "ability": ability, "target": target})
 	_finish_action()
 	return true
 
@@ -3250,7 +3250,8 @@ func _dispel_all() -> void:
 	_removal_batch -= 1
 	_settle_lifecycle_health()
 
-func _remove_enchantment(target: int, enchantment_id: int) -> void:
+## `dispelled`: by a spell, ability, artifact or strike, not run out or used up.
+func _remove_enchantment(target: int, enchantment_id: int, dispelled := true) -> void:
 	var victim := entity(target)
 	for e: Dictionary in victim.get("enchantments", []).duplicate():
 		if int(e.id) != enchantment_id: continue
@@ -3265,7 +3266,7 @@ func _remove_enchantment(target: int, enchantment_id: int) -> void:
 			_refresh_stats(victim)
 		elif _changes_armies(e.card):
 			for c: Dictionary in creatures.values(): _refresh_stats(c)
-		_emit({"kind": "disenchant", "target": target, "card": e.card})
+		_emit({"kind": "disenchant", "target": target, "card": e.card, "dispelled": dispelled})
 		if scripts != null: scripts.dispatch("CHook_OnVisualRemoveEnchantment", [e.card, float(target)])
 		# Alpha strike always costs the creature; a removed quick fix destroys it
 		# without regeneration (and without returning the card to hand).
@@ -3434,7 +3435,7 @@ func _turn_enchantments(at_start: bool) -> void:
 					if e.owner != attacker: continue
 					price = stasis_upkeep(e)
 					if heroes[attacker].mana < price:
-						_remove_enchantment(target, e.id)
+						_remove_enchantment(target, e.id, false)
 						continue
 				"SPTR": price = mini(army(attacker).size(), int(heroes[attacker].mana))
 				_: continue
@@ -3483,16 +3484,16 @@ func _turn_enchantments(at_start: bool) -> void:
 				"MNVR":
 					# Update 1.03: a second-game vortex ends with its caster's next turn.
 					if second_rules("MNVR") and target == attacker and int(e.owner) == attacker and turn_serial - int(e.born) >= 2:
-						_remove_enchantment(target, e.id)
+						_remove_enchantment(target, e.id, false)
 				"RDDF", "FOGG", "FDBK", "FURY", "ASST", "ASLT", "WLDT", "EWLD", "ETCH", "PLSL", "ORPL", "LNRD", "PCDU":
 					# These end with a turn that their caster did not own.
-					if e.owner != attacker: _remove_enchantment(target, e.id)
+					if e.owner != attacker: _remove_enchantment(target, e.id, false)
 				"BLSS", "CMBN", "ALST", STORM_MARK:
 					# Creature bonuses end with a turn not owned by the holder's original owner;
 					# blessing mastery may keep a blessing for another turn.
 					if target >= 2 and origin(target) != attacker:
 						if e.card == "BLSS" and ELSpecs.roll(self, origin(target), "GBLP") > 0: continue
-						_remove_enchantment(target, e.id)
+						_remove_enchantment(target, e.id, false)
 						# Both original storm mastery bonuses detach with
 						# Target/NegAttack/NegDefence/NegRune at the holder
 						# (EL1, EL2).
@@ -3507,11 +3508,11 @@ func _turn_enchantments(at_start: bool) -> void:
 						# Prolonged Blessing belongs to the Scroll's caster, even
 						# when another hero controls its holder or ends the turn.
 						if ELSpecs.roll(self, int(e.owner), "GBLP") > 0: continue
-						_remove_enchantment(target, int(e.id))
+						_remove_enchantment(target, int(e.id), false)
 						_emit({"kind": "bless_expire", "target": target, "card": e.card})
 				"FREL":
 					# The fire burn ends with a turn not owned by the burnt creature's controller.
-					if target >= 2 and victim.owner != attacker: _remove_enchantment(target, e.id)
+					if target >= 2 and victim.owner != attacker: _remove_enchantment(target, e.id, false)
 				"TRSN", "SWSN", "ESWS", "ETRS":
 					# Venom strikes the poisoned hero at the end of that hero's own turns.
 					if target < 2 and target == attacker: _trigger_damage(e.card, target, 1)
@@ -3568,7 +3569,7 @@ func _pale_warp() -> void:
 			if pale(c.id) and (chosen < 0 or c.toughness < creatures[chosen].toughness or (c.toughness == creatures[chosen].toughness and c.id < chosen)):
 				chosen = int(c.id)
 		if chosen < 0:
-			_remove_enchantment(attacker, int(e.id))
+			_remove_enchantment(attacker, int(e.id), false)
 			continue
 		# EL2: PlaneWarp from the warp's owner (Start) to
 		# the victim (Finish), then OutplaneSpellDeath at the victim.
@@ -3598,7 +3599,7 @@ func _spell_traps(side: int, card: String, extra_ether: int, traps: Array[Dictio
 			creatures[id].base = [x, x]
 			_refresh_stats(creatures[id])
 			if creatures[id].toughness <= 0 or x <= 0: _kill(id)
-		_remove_enchantment(owner, int(e.id))
+		_remove_enchantment(owner, int(e.id), false)
 
 ## An enchantment's own automatic-camera request (presentation only): a spell
 ## shot cast by `side`'s hero over `figures`, or a fight shot at that hero.
@@ -4353,7 +4354,7 @@ func _lifeguard(target: int) -> bool:
 	for e: Dictionary in entity(target).get("enchantments", []):
 		if e.card == "LFGR":
 			_emit({"kind": "lifeguard", "target": target})
-			_remove_enchantment(target, int(e.id))
+			_remove_enchantment(target, int(e.id), false)
 			return true
 	return false
 
@@ -4721,7 +4722,7 @@ func _apply_console_action(action: Dictionary) -> bool:
 			var target := entity(id)
 			if target.is_empty(): return _fail("Select a hero or creature.")
 			for item: Dictionary in target.enchantments.duplicate():
-				_remove_enchantment(id, int(item.id))
+				_remove_enchantment(id, int(item.id), false)
 		"win":
 			_declare_victory(side)
 		_: return _fail("Unknown combat action.")
