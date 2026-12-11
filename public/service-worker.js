@@ -1,6 +1,6 @@
 'use strict';
 // Filled in with content hashes and the engine files by the Web build tool.
-const ENGINE_CACHE = 'demiurges-engine-3d30c8a9d6f93037daa2';
+const ENGINE_CACHE = 'demiurges-engine-773fcdb7326fc5e5400f';
 // Hosts may redirect /index.html to / (Cloudflare Workers assets do). A
 // redirected response must never answer a navigation (the browser fails it
 // with ERR_FAILED), so the shell is fetched and stored as "./".
@@ -29,15 +29,15 @@ const FILES = {
 "size": 72189
 },
 "index.audio.position.worklet.js": {
-"sha256": "be33985bc7160d6bf9646f259cd86b259cd67b02ccb297ee5c44f8ac84327bc8",
-"size": 2973
+"sha256": "9563a71ccf01e408b2ca37f5a0c9945a49f03c24971c3c7b88bc0c8f047a74a9",
+"size": 2968
 },
 "index.audio.worklet.js": {
 "sha256": "5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3",
 "size": 7298
 },
 "index.html": {
-"sha256": "386538725000eab2edfbb3b745e16b13208959517dc23f6f0c0b0a008bf367db",
+"sha256": "668445e3554cd2265c65df5b84ade059f6006543eb49a4ed4ed73e7088a22b5a",
 "size": 5716
 },
 "index.icon.png": {
@@ -45,20 +45,20 @@ const FILES = {
 "size": 375916
 },
 "index.js": {
-"sha256": "63795a00d4edd57a3896618ade5b12d063684a41c1e39ee3ade00de7362d9da5",
-"size": 279833
+"sha256": "f14fa1a30eeadddd37d65de93f072db232591e90db0743e77ab2300993a507ee",
+"size": 282825
 },
 "index.pck": {
-"sha256": "cc13705d1d98599f8bf3197233b49f7da80f17bd60fe8e5b6a49b99e6016965e",
-"size": 20817168
+"sha256": "fbca29b2cff9762af1221efd6eaa156680452f0925bb636fe9418e4e071b66af",
+"size": 20884480
 },
 "index.png": {
 "sha256": "fe70f220ab59b7a0bbbb3128edf94d6676254762eec168899b1c4de8f6e76ea5",
 "size": 474480
 },
 "index.wasm": {
-"sha256": "7eda98958eb09135a1acb54a4323a00b1a55af1997f15fa1cdc2b93e3df46656",
-"size": 39509339
+"sha256": "ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0",
+"size": 32012415
 },
 "installer-worker.js": {
 "sha256": "32abae13d4e3491ccfa627435c1bacb63f28e4422c4debe6b7097a5f3be38192",
