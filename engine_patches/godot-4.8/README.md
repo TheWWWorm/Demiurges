@@ -61,6 +61,20 @@ with the separate render thread where the template has the SDKs
 exit, and its speed that way. The series does not change the project's default
 thread model.
 
+That editor is built from the `4.8-stable` tag with only those three patches
+(`git apply`), with the MinGW cross-compiler and environment of
+`build_windows_template.sh`:
+
+```
+BUILD_NAME=threaded_pt python3 -m SCons platform=windows arch=x86_64
+target=editor production=yes optimize=speed lto=none debug_symbols=no
+use_mingw=yes use_static_cpp=yes d3d12=no vulkan=yes
+module_mono_enabled=no module_openxr_enabled=no accesskit=no
+```
+
+Another build has another hash: put it into `$expectedEngineHash` in
+`tools/run_threaded_pt.ps1` after checking that editor.
+
 The graphics SDK that owns presentation is read at startup from
 `user://graphics_sdk.cfg` (`[startup] owner = "nvidia"`, `"amd"` or `""`);
 `--graphics-sdk=<owner>` overrides it. With the NVIDIA owner,
