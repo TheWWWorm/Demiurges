@@ -55,9 +55,11 @@ Stock 4.8 has none of these changes. Patches `0011` and `0014` to `0016` are
 fixes to the engine itself; the last three matter only with the separate
 render thread. `tools/run_threaded_pt.ps1` runs the game that way with a
 development editor that has `0014` to `0016` and no SDKs; that editor must not
-replace an export template. Before an export turns on separate rendering,
-check the template's SDK features, its start and exit, and its speed that way.
-The series does not change the project's default thread model.
+replace an export template. The exported game already starts a Forward+ run
+with the separate render thread where the template has the SDKs
+(`renderer_choice.gd`), so check a new template's SDK features, its start and
+exit, and its speed that way. The series does not change the project's default
+thread model.
 
 The graphics SDK that owns presentation is read at startup from
 `user://graphics_sdk.cfg` (`[startup] owner = "nvidia"`, `"amd"` or `""`);

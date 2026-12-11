@@ -196,22 +196,22 @@ GitHub Actions runs the headless smoke suite and compares the live duel rules wi
 
 The GOG installer is unpacked by a small compiled library in [`game/native`](game/native), prebuilt for every exported platform in `game/native/bin`. To rebuild it, run `python3 game/native/build.py --zig /path/to/zig --ndk /path/to/android-ndk` ([Zig](https://ziglang.org/) builds the Windows, Linux and macOS libraries, the Android NDK the Android ones). Without the library the engine still imports installers, only much more slowly.
 
-Exports still use Godot 4.7, whose export templates must be installed. See [the engine overview](docs/engine_overview.md) for how the code is organised.
+The Godot export templates for 4.8 must be installed. See [the engine overview](docs/engine_overview.md) for how the code is organised.
 
 For the Windows launcher, install Node.js 26 and run `./tools/build_launcher.ps1 -Test`. Use `tools/export_windows.py` and `tools/package_windows.ps1` to produce a complete distribution and signed update packages. Publish releases with `tools/publish_release.ps1`, which automatically includes and verifies the launcher update feed. See [Windows launcher building, packaging and publication](docs/windows_launcher.md).
 
 ### Local threaded PT on Windows
 
-The optional [`tools/run_threaded_pt.ps1`](tools/run_threaded_pt.ps1) runs the live game with the verified local Godot 4.7.2 development engine and separate rendering, which improves PT throughput on the tested dense map. It checks the exact engine hash and the game's required submission/lifecycle interface. First inspect the launch without starting the game:
+The optional [`tools/run_threaded_pt.ps1`](tools/run_threaded_pt.ps1) runs the live game with a local Godot 4.8 development engine and separate rendering. That engine is stock 4.8 with the three fixes separate rendering needs. The script checks the exact engine hash and the game's required submission/lifecycle interface. First inspect the launch without starting the game:
 
 ```powershell
 ./tools/run_threaded_pt.ps1 -ValidateOnly
 ./tools/run_threaded_pt.ps1 -GpuIndex 1
 ```
 
-The helper defaults to the verified executable under `build/engine-472-backport/clang-vm-experiment/supported-clang/bin/`; `-EnginePath` accepts another location of that same binary. Omit `-GpuIndex` for Godot's automatic choice; the number is Godot's Vulkan index, which can differ from `nvidia-smi`. Index 1 selected the RTX 3090 on the test machine.
+The helper defaults to the executable under `build/engine-48-threaded/`; `-EnginePath` accepts another location of that same binary. Omit `-GpuIndex` for Godot's automatic choice; the number is Godot's Vulkan index, which can differ from `nvidia-smi`. Index 1 selected the RTX 3090 on the test machine.
 
-This development editor lacks NVIDIA DLSS and AMD FSR SDK features. Use the [SDK export path](docs/windows_launcher.md) for builds with those features. Enabling separate rendering in an export requires rebuilt SDK templates and validation of their SDK features and lifecycle.
+This development editor lacks NVIDIA DLSS and AMD FSR SDK features. Use the [SDK export path](docs/windows_launcher.md) for builds with those features. Those exports already use the separate render thread.
 
 ## License
 
