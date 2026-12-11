@@ -90,6 +90,10 @@ const RAY_SHADELESS := 128
 const VIEW_LIGHT := 2
 const VIEW_MATCH := 4
 const VIEW_PROXIES := 8
+const COMPUTE_STAGE := [RenderingDevice.SHADER_STAGE_COMPUTE]
+const RAY_STAGES := [RenderingDevice.SHADER_STAGE_RAYGEN, RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS]
+## Off: not even where the engine has them (to compare).
+static var allow_ray_queries := true
 ## state(): the GPU side not tried yet, set up, or failed for good.
 const UNTRIED := 0
 const READY := 1
@@ -120,6 +124,7 @@ var _user_textures := 0
 var _deform_vec4 := 0
 var _denoiser: Object
 var _open_flags := SURFACE_ALPHA | SURFACE_THIN
+var _open_hook := false
 var _all_open := false
 var _with_glows := false
 var _frame_bytes := 0
@@ -138,6 +143,7 @@ var _overflow := false
 var _stats := {}
 var _timing := {}
 var _ready_state := UNTRIED
+var _ray_queries := false     # the tracing program is a compute shader
 var _spirv := {}
 var _spirv_task := -1
 var _setup_queued := false
@@ -182,6 +188,8 @@ var _sky := RID()
 var _sky_image: Image
 var _tlas := RID()
 var _sbt := RID()
+var _hit_shader := RID()      # what makes the hit table, where the tracing itself needs none (_ray_queries)
+var _hit_pipeline := RID()
 var _hit_range := 0
 var _tlas_capacity := 0
 var _images := {}   # name -> RID: the two frames of each history as name0 and name1
@@ -247,9 +255,12 @@ func _init(setup := {}) -> void:
 	_denoiser = setup.get("denoiser")
 	_with_glows = bool(setup.get("glows", false))
 	_open_flags |= int(setup.get("open_flags", 0))
-	_all_open = not setup.has("open_flags") and "PT_HOOK_OPEN" in String(setup.get("hooks", ""))
+	_open_hook = "PT_HOOK_OPEN" in String(setup.get("hooks", ""))
+	_all_open = not setup.has("open_flags") and _open_hook
 	_frame_bytes = SHADERS.FRAME_BYTES + _user_vec4 * 16
-	_sources = SHADERS.sources(setup)
+	var device := RenderingServer.get_rendering_device()
+	_ray_queries = allow_ray_queries and device != null and device.has_feature(RenderingDevice.SUPPORTS_RAY_QUERY)
+	_sources = SHADERS.sources(setup, _ray_queries)
 	_vertex_ranges = Ranges.new(_vertex_capacity)
 	_corner_ranges = Ranges.new(_corner_capacity)
 
@@ -432,11 +443,20 @@ func _compile_programs() -> void:
 			compiled[program] = device.shader_compile_spirv_from_source(source)
 		var rays := RDShaderSource.new()
 		rays.language = RenderingDevice.SHADER_LANGUAGE_GLSL
-		var raygen: String = _sources.raygen
-		if test_failure == "compile": raygen = raygen.replace("void main() {", "void main() { this_does_not_compile;")
-		rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, raygen)
-		rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, _sources.closest_hit)
-		rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, _sources.miss)
+		var trace: String = _sources.raygen
+		if test_failure == "compile": trace = trace.replace("void main() {", "void main() { this_does_not_compile;")
+		if _ray_queries:
+			rays.source_compute = trace
+			# The engine wants a hit table of every instance, though nothing here looks at it.
+			var table := RDShaderSource.new()
+			table.language = RenderingDevice.SHADER_LANGUAGE_GLSL
+			for stage: RenderingDevice.ShaderStage in RAY_STAGES:
+				table.set_stage_source(stage, "#version 460\n#extension GL_EXT_ray_tracing : require\nvoid main() {}\n")
+			compiled["hits"] = device.shader_compile_spirv_from_source(table)
+		else:
+			rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, trace)
+			rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, _sources.closest_hit)
+			rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, _sources.miss)
 		compiled["trace"] = device.shader_compile_spirv_from_source(rays)
 		if warm_up and test_failure.is_empty(): _warm_up(compiled)
 	compiled["done"] = true
@@ -455,10 +475,9 @@ func _warm_up(compiled: Dictionary) -> void:
 	var key := (str(_sources) + device.get_device_pipeline_cache_uuid() + str(Engine.get_version_info().hash)).sha256_text()
 	var known := FileAccess.get_file_as_string(WARM_FILE).split("\n", false) if FileAccess.file_exists(WARM_FILE) else PackedStringArray()
 	if key in known: return
-	var compute: Array = [RenderingDevice.SHADER_STAGE_COMPUTE]
-	var rays: Array = [RenderingDevice.SHADER_STAGE_RAYGEN, RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS]
+	var with_stages := "hits" if _ray_queries else "trace"
 	for program: String in compiled:
-		for stage: int in (rays if program == "trace" else compute):
+		for stage: int in (RAY_STAGES if program == with_stages else COMPUTE_STAGE):
 			if not (compiled[program] as RDShaderSPIRV).get_stage_compile_error(stage).is_empty(): return
 	var own := RenderingServer.create_local_rendering_device()
 	if own == null: return
@@ -467,7 +486,7 @@ func _warm_up(compiled: Dictionary) -> void:
 		for program: String in compiled:
 			var shader := own.shader_create_from_spirv(compiled[program])
 			var pipeline := RID()
-			if shader.is_valid(): pipeline = _rays_pipeline(own, shader) if program == "trace" else own.compute_pipeline_create(shader)
+			if shader.is_valid(): pipeline = _rays_pipeline(own, shader) if program == with_stages else own.compute_pipeline_create(shader)
 			made = made and pipeline.is_valid()
 			if pipeline.is_valid(): own.free_rid(pipeline)
 			if shader.is_valid(): own.free_rid(shader)
@@ -514,24 +533,27 @@ func _prepare() -> bool:
 	_rd = RenderingServer.get_rendering_device()
 	if _rd == null or not _rd.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE): return false
 	var programs := _programs()
-	var compute: Array = [RenderingDevice.SHADER_STAGE_COMPUTE]
-	_expand_shader = _create(programs.get("expand"), compute, "PT expand")
-	_skin_shader = _create(programs.get("skin"), compute, "PT skin")
-	_lamp_shader = _create(programs.get("lamps"), compute, "PT lamps")
-	_filter_shader = _create(programs.get("filter"), compute, "PT filter")
-	_composite_shader = _create(programs.get("composite"), compute, "PT composite")
-	_trace_shader = _create(programs.get("trace"), [RenderingDevice.SHADER_STAGE_RAYGEN,
-		RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS], "PT trace")
-	for shader: RID in [_expand_shader, _skin_shader, _lamp_shader, _filter_shader, _composite_shader, _trace_shader]:
+	_expand_shader = _create(programs.get("expand"), COMPUTE_STAGE, "PT expand")
+	_skin_shader = _create(programs.get("skin"), COMPUTE_STAGE, "PT skin")
+	_lamp_shader = _create(programs.get("lamps"), COMPUTE_STAGE, "PT lamps")
+	_filter_shader = _create(programs.get("filter"), COMPUTE_STAGE, "PT filter")
+	_composite_shader = _create(programs.get("composite"), COMPUTE_STAGE, "PT composite")
+	_trace_shader = _create(programs.get("trace"), COMPUTE_STAGE if _ray_queries else RAY_STAGES, "PT trace")
+	var shaders := [_expand_shader, _skin_shader, _lamp_shader, _filter_shader, _composite_shader, _trace_shader]
+	if _ray_queries:
+		_hit_shader = _create(programs.get("hits"), RAY_STAGES, "PT hits")
+		shaders.append(_hit_shader)
+	for shader: RID in shaders:
 		if not shader.is_valid(): return false
 	_expand_pipeline = _rd.compute_pipeline_create(_expand_shader)
 	_skin_pipeline = _rd.compute_pipeline_create(_skin_shader)
 	_lamp_pipeline = _rd.compute_pipeline_create(_lamp_shader)
 	_filter_pipeline = _rd.compute_pipeline_create(_filter_shader)
 	_composite_pipeline = _rd.compute_pipeline_create(_composite_shader)
-	_trace_pipeline = _rays_pipeline(_rd, _trace_shader)
+	_trace_pipeline = _rd.compute_pipeline_create(_trace_shader) if _ray_queries else _rays_pipeline(_rd, _trace_shader)
 	if not _trace_pipeline.is_valid(): return false
-	_sbt = _rd.hit_sbt_create(_trace_pipeline, 1)
+	if _ray_queries: _hit_pipeline = _rays_pipeline(_rd, _hit_shader)
+	_sbt = _rd.hit_sbt_create(_hit_pipeline if _ray_queries else _trace_pipeline, 1)
 	if not _sbt.is_valid(): return false
 	_hit_range = _rd.hit_sbt_range_alloc(_sbt, 1)
 	_rd.hit_sbt_range_update(_sbt, _hit_range, 0, [0])
@@ -767,13 +789,15 @@ func _define(op: Array) -> void:
 		jobs[g * 4 + 3] = mini(64, corners - g * 64) | slot_index << 7
 	var slot := {"index": slot_index, "vertex": vertex, "vertices": vertices, "corner": corner, "corners": corners,
 		"jobs": jobs, "rest": positions if dynamic else PackedByteArray(), "skin": {}, "blas": RID(),
-		"facing": DOUBLE_SIDED, "posed": false, "box": op[7] if op.size() > 7 else AABB()}
+		"facing": DOUBLE_SIDED, "cut": false, "posed": false, "box": op[7] if op.size() > 7 else AABB()}
 	_slots[id] = slot
 	_rd.buffer_update(_source, vertex * 12, mini(positions.size(), vertices * 12), positions)
 	_rd.buffer_update(_source_uv, vertex * 8, mini(uv_bytes.size(), vertices * 8), uv_bytes)
 	_rd.buffer_update(_indices, corner * 4, index_bytes.size(), index_bytes)
 	var geometry := RDAccelerationStructureGeometry.new()
 	geometry.flags = RenderingDevice.ACCELERATION_STRUCTURE_GEOMETRY_OPAQUE_BIT
+	# (the hook may count what a ray passes)
+	if _open_hook: geometry.flags |= RenderingDevice.ACCELERATION_STRUCTURE_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT
 	geometry.vertex_buffer = _corners
 	geometry.vertex_offset = corner * 12
 	geometry.vertex_stride = 12
@@ -810,10 +834,12 @@ func _update_material(id: int, record: PackedByteArray) -> void:
 	var flags := record.decode_u32(8)
 	# Vulkan's ray-facing test sees Godot's raster fronts with reversed winding.
 	var facing := RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FLIP_FACING_BIT if (flags & SURFACE_PRIMARY_CULL_BACK) != 0 else DOUBLE_SIDED
-	if _all_open or (flags & _open_flags) != 0: _cut[id] = true
+	var cut := _all_open or (flags & _open_flags) != 0
+	if cut: _cut[id] = true
 	else: _cut.erase(id)
-	if slot.facing != facing: _changed[id] = true
+	if slot.facing != facing or slot.cut != cut: _changed[id] = true
 	slot.facing = facing
+	slot.cut = cut
 	record = record.duplicate()
 	if record.size() < SLOT_BYTES: record.append_array(PackedInt32Array([-1, -1, 0, 0]).to_byte_array())
 	record.encode_u32(0, slot.corner)
@@ -1048,7 +1074,7 @@ func _describe(entry: Array, slot: Dictionary, instance: RDAccelerationStructure
 	instance.transform = entry[1]
 	instance.id = slot.index | (int(entry[3]) << 16 if entry.size() > 3 else 0)
 	instance.mask = entry[2]
-	instance.flags = slot.facing
+	instance.flags = slot.facing | (RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_FORCE_NO_OPAQUE_BIT if _ray_queries and slot.cut else 0)
 	instance.blas = slot.blas
 	instance.hit_sbt_range = _hit_range
 	return instance
@@ -1237,6 +1263,9 @@ func _trace(buffers: RenderSceneBuffersRD, scene: RenderSceneData, frame: Dictio
 		if sample > 0: _next_sample()
 		_parity = 1 - _parity
 		sets = _bindings(_parity, key, passes, textures)
+		if _ray_queries:
+			_compute(_trace_pipeline, sets[0], sets[1], size)
+			continue
 		var rays := _rd.raytracing_list_begin()
 		_rd.raytracing_list_bind_raytracing_pipeline(rays, _trace_pipeline)
 		_rd.raytracing_list_bind_uniform_set(rays, sets[0], 0)
@@ -1304,8 +1333,8 @@ static func _image(binding: int, texture: RID) -> RDUniform:
 func _free_all() -> void:
 	if _rd == null: return
 	_clear_scene()
-	var owned: Array[RID] = [_tlas, _sbt, _expand_pipeline, _skin_pipeline, _lamp_pipeline, _trace_pipeline, _filter_pipeline, _composite_pipeline,
-		_expand_shader, _skin_shader, _lamp_shader, _trace_shader, _filter_shader, _composite_shader,
+	var owned: Array[RID] = [_tlas, _sbt, _expand_pipeline, _skin_pipeline, _lamp_pipeline, _trace_pipeline, _hit_pipeline, _filter_pipeline, _composite_pipeline,
+		_expand_shader, _skin_shader, _lamp_shader, _trace_shader, _hit_shader, _filter_shader, _composite_shader,
 		_source, _source_uv, _indices, _corner_uv, _jobs, _corners, _slot_buffer, _frame_buffer, _light_buffer, _lamp_cells, _albedo, _sheets, _sampler, _nearest, _smooth, _black, _sky, _deforms, _glows]
 	_sky_image = null
 	_free_images()
@@ -1315,7 +1344,7 @@ func _free_all() -> void:
 	_sbt = RID()
 	_tlas_capacity = 0
 	_light_count = -1
-	for rid_name: StringName in [&"_expand_shader", &"_expand_pipeline", &"_skin_shader", &"_skin_pipeline", &"_lamp_shader", &"_lamp_pipeline", &"_lamp_cells", &"_trace_shader", &"_trace_pipeline",
+	for rid_name: StringName in [&"_expand_shader", &"_expand_pipeline", &"_skin_shader", &"_skin_pipeline", &"_lamp_shader", &"_lamp_pipeline", &"_lamp_cells", &"_trace_shader", &"_trace_pipeline", &"_hit_shader", &"_hit_pipeline",
 			&"_filter_shader", &"_filter_pipeline", &"_composite_shader", &"_composite_pipeline", &"_source", &"_source_uv", &"_indices", &"_corners", &"_corner_uv", &"_jobs",
 			&"_slot_buffer", &"_frame_buffer", &"_light_buffer", &"_albedo", &"_sheets", &"_sampler", &"_nearest", &"_smooth", &"_black", &"_sky", &"_deforms", &"_glows"]:
 		set(rid_name, RID())

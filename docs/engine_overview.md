@@ -1,6 +1,6 @@
 # Engine overview
 
-Demiurges is a Godot 4.7 project in [`game`](../game). It uses the Compatibility renderer, so the same code runs on desktop, in the browser and on Android.
+Demiurges is a Godot 4.8 project in [`game`](../game). It uses the Compatibility renderer, so the same code runs on desktop, in the browser and on Android.
 
 ## Two games, one engine
 

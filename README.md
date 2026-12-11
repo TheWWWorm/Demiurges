@@ -186,7 +186,7 @@ In **Remake settings**, **Terrain detail** adds subtle texture contrast and surf
 
 ## Building from source
 
-The engine source is in [`game`](game). Open it in [Godot 4.7](https://godotengine.org/) and press Play, or export it with the included presets.
+The engine source is in [`game`](game). Open it in [Godot 4.8](https://godotengine.org/) and press Play, or export it with the included presets.
 
 GitHub Actions runs the headless smoke suite and compares the live duel rules with a fresh native combat build in both editions. Run the same suites locally with `python3 tools/check_project.py smoke --godot /path/to/godot` and `python3 tools/check_project.py combat --godot /path/to/godot`. They use repository fixtures and need no original game installation. For the full combat parity cases, add `--installed` to the combat command and register both games in Demiurges, or pass their folders with `--el1` and `--el2`.
 
@@ -196,7 +196,7 @@ GitHub Actions runs the headless smoke suite and compares the live duel rules wi
 
 The GOG installer is unpacked by a small compiled library in [`game/native`](game/native), prebuilt for every exported platform in `game/native/bin`. To rebuild it, run `python3 game/native/build.py --zig /path/to/zig --ndk /path/to/android-ndk` ([Zig](https://ziglang.org/) builds the Windows, Linux and macOS libraries, the Android NDK the Android ones). Without the library the engine still imports installers, only much more slowly.
 
-The Godot export templates for 4.7 must be installed. See [the engine overview](docs/engine_overview.md) for how the code is organised.
+Exports still use Godot 4.7, whose export templates must be installed. See [the engine overview](docs/engine_overview.md) for how the code is organised.
 
 For the Windows launcher, install Node.js 26 and run `./tools/build_launcher.ps1 -Test`. Use `tools/export_windows.py` and `tools/package_windows.ps1` to produce a complete distribution and signed update packages. Publish releases with `tools/publish_release.ps1`, which automatically includes and verifies the launcher update feed. See [Windows launcher building, packaging and publication](docs/windows_launcher.md).
 

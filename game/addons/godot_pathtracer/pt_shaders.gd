@@ -14,6 +14,11 @@ extends RefCounted
 ## tuning macros, "hooks" replaces any pt_hook_* function, and frame.user[]
 ## carries its own values. See README.md.
 ##
+## Where the engine has ray queries (Godot 4.8) the program that traces is a
+## compute shader and asks for its hits itself, a third faster on NVIDIA; before
+## that it is a ray generation stage with a hit and a miss stage (PT_QUERIES 0).
+## The two differ in shoot() and in how main() begins, nowhere else.
+##
 ## Stock Godot 4.7 to 4.7.2 workarounds that MUST be kept when editing:
 ##  1. the frame block is a storage buffer, never a uniform block;
 ##  2. hit, any-hit and miss stages may read no buffer and no texture: they all
@@ -152,6 +157,17 @@ struct Payload {
 
 // Which way the axes of what a ray hit point in the world. (Their lengths are
 // to scale with each other only.)
+void pack_basis(mat4x3 place, out uint basis[5]) {
+	vec3 x = place[0], y = place[1], z = place[2];
+	float scale = 1.0 / max(max(dot(abs(x), vec3(1.0)), dot(abs(y), vec3(1.0))), max(dot(abs(z), vec3(1.0)), 1e-20));
+	x *= scale; y *= scale; z *= scale;
+	basis[0] = packHalf2x16(x.xy);
+	basis[1] = packHalf2x16(vec2(x.z, y.x));
+	basis[2] = packHalf2x16(y.yz);
+	basis[3] = packHalf2x16(z.xy);
+	basis[4] = packHalf2x16(vec2(z.z, 0.0));
+}
+
 mat3 hit_basis(Payload hit) {
 	vec2 a = unpackHalf2x16(hit.basis[0]), b = unpackHalf2x16(hit.basis[1]), c = unpackHalf2x16(hit.basis[2]);
 	vec2 d = unpackHalf2x16(hit.basis[3]), e = unpackHalf2x16(hit.basis[4]);
@@ -227,14 +243,7 @@ void main() {
 	report.instance = uint(gl_InstanceCustomIndexEXT);
 	report.primitive = uint(gl_PrimitiveID);
 	report.bary = bary;
-	vec3 x = gl_ObjectToWorldEXT[0], y = gl_ObjectToWorldEXT[1], z = gl_ObjectToWorldEXT[2];
-	float scale = 1.0 / max(max(dot(abs(x), vec3(1.0)), dot(abs(y), vec3(1.0))), max(dot(abs(z), vec3(1.0)), 1e-20));
-	x *= scale; y *= scale; z *= scale;
-	report.basis[0] = packHalf2x16(x.xy);
-	report.basis[1] = packHalf2x16(vec2(x.z, y.x));
-	report.basis[2] = packHalf2x16(y.yz);
-	report.basis[3] = packHalf2x16(z.xy);
-	report.basis[4] = packHalf2x16(vec2(z.z, 0.0));
+	pack_basis(gl_ObjectToWorldEXT, report.basis);
 }
 """
 
@@ -393,9 +402,16 @@ void main() {
 }
 """
 
-## The ray generation stage's functions: sampling, materials, lights, hits.
+## The tracing program's functions: sampling, materials, lights, hits.
 const LIBRARY := """
+// The pixel at hand.
+#if PT_QUERIES
+#define PT_PIXEL ivec2(gl_GlobalInvocationID.xy)
+rayQueryEXT query;
+#else
+#define PT_PIXEL ivec2(gl_LaunchIDEXT.xy)
 layout(location = 0) rayPayloadEXT Report report;
+#endif
 Payload payload;   // the last ray's hit
 layout(set = 1, binding = 0) uniform sampler2D depth_buffer;
 layout(set = 1, binding = 1) uniform sampler2D normal_roughness;
@@ -738,8 +754,35 @@ bool opened(vec3 origin, vec3 direction) {
 		|| (PT_SOFT_CARDS != 0 && soft_open(look, direction));
 }
 
-// Traces one ray, and takes its report over into `payload`.
+#if PT_QUERIES
+// Takes over into `payload` what the query is at: false what it passes, true where it ended.
+#define TAKE(ended) \
+	payload.distance = rayQueryGetIntersectionTEXT(query, ended); \
+	payload.instance = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, ended)); \
+	payload.primitive = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, ended)); \
+	payload.bary = rayQueryGetIntersectionBarycentricsEXT(query, ended); \
+	if (ended || PT_WORLD_UV != 0) pack_basis(rayQueryGetIntersectionObjectToWorldEXT(query, ended), payload.basis);
+
+// Traces one ray past what is cut away (pt_effect.gd makes only that other than opaque).
+void pass_through(uint flags, uint mask, vec3 origin, vec3 direction, float max_distance) {
+	rayQueryInitializeEXT(query, scene, flags, mask, origin, 0.0, direction, max_distance);
+	while (rayQueryProceedEXT(query)) {
+		TAKE(false)
+		if (!opened(origin, direction)) rayQueryConfirmIntersectionEXT(query);
+	}
+	payload.found = rayQueryGetIntersectionTypeEXT(query, true) == gl_RayQueryCommittedIntersectionNoneEXT ? 0u : 1u;
+}
+#endif
+
+// Traces one ray to the first surface, cut away there or not, and takes its report over into `payload`.
 void shoot(uint flags, uint mask, vec3 origin, float start, vec3 direction, float max_distance) {
+#if PT_QUERIES
+	rayQueryInitializeEXT(query, scene, flags | gl_RayFlagsOpaqueEXT, mask, origin, start, direction, max_distance);
+	while (rayQueryProceedEXT(query)) {}
+	payload.found = rayQueryGetIntersectionTypeEXT(query, true) == gl_RayQueryCommittedIntersectionNoneEXT ? 0u : 1u;
+	if (payload.found == 0u) return;
+	TAKE(true)
+#else
 	report.distance = 1.0;   // (a hit, where the flags leave the hit stage out)
 	traceRayEXT(scene, flags, mask, 0, 0, 0, origin, start, direction, max_distance, 0);
 	payload.found = report.distance < 0.0 ? 0u : 1u;
@@ -748,10 +791,19 @@ void shoot(uint flags, uint mask, vec3 origin, float start, vec3 direction, floa
 	payload.primitive = report.primitive;
 	payload.bary = report.bary;
 	payload.basis = report.basis;
+#endif
 }
 
 Payload closest(vec3 origin, vec3 direction, float max_distance, uint mask, uint flags, bool shadow_ray) {
 	payload.shadow_ray = shadow_ray;
+#if PT_QUERIES
+	pass_through(flags, mask, origin, direction, max_distance);
+	if (payload.found == 0u) return payload;
+	TAKE(true)
+	resolve_coverage(payload, origin, direction);
+	resolve_hit(payload, direction);
+	return payload;
+#else
 	// Coverage is tested here: advance past each cut-away hit.
 	float start = 0.0;
 	for (int i = 0; i < CUTOUT_STEPS && start < max_distance; i++) {
@@ -766,6 +818,7 @@ Payload closest(vec3 origin, vec3 direction, float max_distance, uint mask, uint
 	}
 	payload.found = 0u;
 	return payload;
+#endif
 }
 
 bool occluded(vec3 origin, vec3 direction, float max_distance, uint mask) {
@@ -773,6 +826,10 @@ bool occluded(vec3 origin, vec3 direction, float max_distance, uint mask) {
 	bool solid = PT_SOLID_SHADOWS != 0 || (frame.info.w & 32u) == 0u;
 	uint flags = solid ? gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsSkipClosestHitShaderEXT : gl_RayFlagsNoneEXT;
 	payload.shadow_ray = true;
+#if PT_QUERIES
+	pass_through(solid ? gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT : gl_RayFlagsTerminateOnFirstHitEXT, mask, origin, direction, max_distance);
+	return payload.found != 0u;
+#else
 	float start = 0.0;
 	for (int i = 0; i < CUTOUT_STEPS && start < max_distance; i++) {
 		shoot(flags, mask, origin, start, direction, max_distance);
@@ -781,6 +838,7 @@ bool occluded(vec3 origin, vec3 direction, float max_distance, uint mask) {
 		start = payload.distance + 0.0001;
 	}
 	return false;
+#endif
 }
 
 // Random numbers that fill their range evenly over the frames (Roberts' R2
@@ -1308,8 +1366,9 @@ const RAYGEN := """
 #define SHINES 1
 #endif
 void main() {
-	ivec2 pixel = ivec2(gl_LaunchIDEXT.xy);
+	ivec2 pixel = PT_PIXEL;
 	ivec2 size = ivec2(frame.info.yz);
+	if (any(greaterThanEqual(pixel, size))) return;   // (a compute shader's groups stick out over the edges)
 	int scale = pt_scale();
 	ivec2 cell = pixel / scale;
 	// The cell's pixel lit this frame: steps of 3, 5 or 7 visit all 4, 9 or 16.
@@ -2001,7 +2060,8 @@ vec3 pt_hook_composite(PtPixel p) {
 ## Every program's source by stage for one game's setup (see pt_effect.gd):
 ## "defines", "hooks", "composite_hooks" and "deform" are GLSL, "user_vec4" the
 ## size of frame.user[], "user_textures" how many textures the game brings.
-static func sources(setup: Dictionary) -> Dictionary:
+## queries: the program that traces is a compute shader using ray queries.
+static func sources(setup: Dictionary, queries := false) -> Dictionary:
 	var head := "#version 460\n"
 	# Hooks may make more or less of the light a surface shows than it passes on.
 	var hooks := String(setup.get("hooks", ""))
@@ -2009,7 +2069,8 @@ static func sources(setup: Dictionary) -> Dictionary:
 	var many := int(setup.get("lights", 160)) > 16
 	var defines := "#define PT_MANY_LIGHTS %d\n#define PT_PLAIN_LIGHT %d\n#define PT_FEW_LAMPS %du\n#define PT_SHEETS %d\n#define PT_GLOWS %d\n#define PT_MOTION %d\n#define PT_USER_VEC4 %d\n#define PT_USER_TEXTURES %d\n#define PT_DEFORM_VEC4 %d\n%s\n" % [
 		int(many), int(plain), FEW_LAMPS, int(setup.get("sheets", 0)), int(bool(setup.get("glows", false))), int(bool(setup.get("motion", true))), maxi(int(setup.get("user_vec4", 0)), 1), int(setup.get("user_textures", 0)), maxi(int(setup.get("deform_vec4", 0)), 1), setup.get("defines", "")]
-	var ray_head := head + "#extension GL_EXT_ray_tracing : require\n" + defines + FRAME + SCENE
+	var extension := "#extension GL_EXT_ray_query : require\nlayout(local_size_x = 8, local_size_y = 8) in;\n" if queries else "#extension GL_EXT_ray_tracing : require\n"
+	var ray_head := head + extension + ("#define PT_QUERIES %d\n" % int(queries)) + defines + FRAME + SCENE
 	var screen_head := head + defines + FRAME
 	return {"expand": head + defines + FRAME.replace("set = 0, binding = 0", "set = 1, binding = 0") + EXPAND.replace("//DEFORM", String(setup.get("deform", ""))),
 		"skin": SKIN, "lamps": LAMP_CELLS, "filter": screen_head + FILTER,
