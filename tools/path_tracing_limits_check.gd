@@ -125,7 +125,7 @@ func _texture(colour: Color, cut: bool) -> ImageTexture:
 
 ## A slot as ELPathTracing._update_slot leaves it, its record returned.
 func _use(tracer: ELPathTracing, id: int, look: Dictionary) -> PackedByteArray:
-	var material := tracer._material(look)
+	var material := tracer._material(look, id)
 	tracer._slots[id] = {"look": look, "flags": material[1], "layers": material[2]}
 	return material[0]
 
@@ -137,6 +137,7 @@ func _texture_layers() -> void:
 		print("Textures keep no image here: the texture-layer checks are skipped.")
 		tracer.free()
 		return
+	_layer_growth()
 	var id := 0
 	# Every layer held by an opaque texture in view.
 	for i in ELPathTracing.LAYERS:
@@ -162,6 +163,9 @@ func _texture_layers() -> void:
 		"layers: a cutout past the array takes a layer and keeps its alpha cut")
 	var resent: bool = tracer._layer_ops.size() == 1 and tracer._layer_ops[0][0] == "material" and (tracer._layer_ops[0][2] as PackedByteArray).decode_s32(4) == -1
 	check(resent and tracer._layer_counts.given_up == 1, "layers: the opaque texture it displaced is re-sent in its average colour")
+	tracer._update_limits()
+	check(tracer.limits_report.textures.active_fallback_bindings == 2 and tracer._fallback_slots.size() == 2,
+		"layers: both the original overflow and the displaced opaque texture remain eligible for repair")
 	tracer._pinned.clear()
 	# Every layer held by a cutout: one more cutout has no layer but keeps
 	# its classification.
@@ -175,7 +179,8 @@ func _texture_layers() -> void:
 		"layers: a cutout without a layer keeps its alpha classification")
 	# Objects leave the scene: their layers are taken over by new textures.
 	tracer._pinned.clear()
-	tracer._slots.clear()
+	tracer._clear_snapshot_slots()
+	check(tracer._fallback_slots.is_empty(), "layers: resetting geometry drops every pending material repair")
 	var evicted_before: int = tracer._layer_counts.evicted
 	record = _use(tracer, id, {"texture": _texture(Color.MAGENTA, false), "flags": 0})
 	check(record.decode_s32(4) >= 0 and tracer._layer_counts.evicted > evicted_before, "layers: layers no slot holds any more are reused")
@@ -184,22 +189,50 @@ func _texture_layers() -> void:
 	tracer._effect = null
 	tracer.free()
 
+func _layer_growth() -> void:
+	var tracer := ELPathTracing.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	var half := ELPathTracing.LAYERS / 2
+	var textures: Array[Texture2D] = []
+	for i in half:
+		textures.append(_texture(Color.RED, false))
+		_use(tracer, i, {"texture": textures[i], "flags": 0})
+	tracer._pinned.clear()
+	for i in range(half / 2, half): tracer._slots.erase(i)
+	# A layer referenced by an incoming material can be pinned before
+	# the corresponding slot has reached the snapshot.
+	var pinned := int(tracer._layer(textures.back())[0])
+	_use(tracer, half / 2, {"texture": _texture(Color.BLUE, false), "flags": 0})
+	var returning := half - 3
+	var back := _use(tracer, returning, {"texture": textures[returning], "flags": 0})
+	check(tracer._layer_counts.evicted == 1 and back.decode_s32(4) == returning,
+		"layers: a returning region keeps its idle uploads until each layer is actually reused")
+	for i in range(half / 2 + 1, half - 1):
+		if i == returning: continue
+		_use(tracer, i, {"texture": _texture(Color.BLUE, false), "flags": 0})
+	var retained := int(tracer._layer(textures.back())[0]) == pinned and int(tracer._layer(textures[returning])[0]) == returning
+	for i in half / 2:
+		if int(tracer._layer(textures[i])[0]) != i: retained = false
+	check(retained and tracer._next_layer == half and tracer._free_layers.is_empty(),
+		"layers: reuse inactive textures before doubling the atlas while retaining active and pinned layers")
+	var extra := _use(tracer, half, {"texture": _texture(Color.GREEN, true), "flags": 0, "cutoff": 0.5})
+	check(extra.decode_s32(4) == half and tracer._layer_counts.given_up == 0,
+		"layers: a live working set can still grow past the half-size atlas without displacement")
+	tracer._reset()
+	for i in ELPathTracing.LAYERS + 1:
+		tracer._pinned.clear()
+		_use(tracer, 0, {"texture": _texture(Color.BLUE, false), "flags": 0})
+	check(tracer._next_layer == half + 1 and tracer._layer_counts.evicted == half and tracer._cold_layers.is_empty(),
+		"layers: sustained turnover expands the atlas after one full cache replacement")
+	tracer.free()
+
 # -- GPU ----------------------------------------------------------------------
 
 func _compile_programs() -> void:
 	var rd := RenderingServer.get_rendering_device()
 	var look := preload("res://src/render/path_trace_look.gd")
 	var programs: Dictionary = ELPathTracing.Effect.SHADERS.sources(look.setup(ELPathTracing.LIGHT_LIMIT, ELPathTracing.LAYERS, ELPathTracing.LAYER_SIZE))
-	var rays := RDShaderSource.new()
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, programs.raygen)
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, programs.closest_hit)
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, programs.miss)
-	var spirv := rd.shader_compile_spirv_from_source(rays)
-	var errors := ""
-	for stage: int in [RenderingDevice.SHADER_STAGE_RAYGEN, RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS]:
-		errors += spirv.get_stage_compile_error(stage)
-	check(errors.is_empty(), "the ray programs compile " + errors)
-	for name: String in ["expand", "filter", "composite"]:
+	for name: String in ["trace", "expand", "skin", "lamps", "filter", "composite"]:
 		var source := RDShaderSource.new()
 		source.source_compute = programs[name]
 		var compiled := rd.shader_compile_spirv_from_source(source)
@@ -261,6 +294,9 @@ func _battle_budget() -> void:
 	var later := tracer._effect.limits()
 	print("   over budget: skipped %d (total %d -> %d), rebuilds %d, vertices %d/%d" % [later.skipped, first.skipped_total, later.skipped_total, later.rebuilds, later.vertices, later.vertex_capacity])
 	check(later.skipped > 0 and later.slots > 0, "over budget: some objects are left out, the rest is traced")
+	tracer._update_limits()
+	check(later.skipped_over_budget == later.skipped and tracer.limits_report.skipped_over_budget == later.skipped,
+		"over budget: current rejected geometry reaches the game report")
 	check(later.rebuilds == 0 and later.skipped_total == first.skipped_total, "over budget: no rebuild and nothing defined again (settled, no loop)")
 
 	# Tight budget with churn: figures hidden and shown in a shuffled order,
@@ -342,6 +378,7 @@ func _battle_budget() -> void:
 	var packed := tracer._effect.limits()
 	print("   fragmented: waiting %d before, rebuilds %d, objects %d -> %d" % [waiting.skipped, packed.rebuilds, packed_before.slots, packed.slots])
 	check((waiting.skipped == 1 or waiting.rebuilds == 1), "fragmented: the define that fits only packed waits for a rebuild, not left out for good")
+	check(waiting.skipped_over_budget == 0 and packed.skipped_over_budget == 0, "fragmented: a packing wait never counts as over budget")
 	check(packed.rebuilds == 1 and packed.skipped == 0 and packed.slots == packed_before.slots and packed.vertices == vertices,
 		"fragmented: one rebuild packs the scene and traces all of it again")
 	view.queue_free()

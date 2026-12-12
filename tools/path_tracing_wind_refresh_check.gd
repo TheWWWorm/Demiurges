@@ -3,6 +3,7 @@ extends SceneTree
 ## every held group is re-posed once per WIND_REFRESH_SECONDS, each frame does
 ## only its share, and groups whose sway did not change send nothing.
 ## Run: godot --headless --path game --script ../tools/path_tracing_wind_refresh_check.gd
+## Append -- --bench-wind for warmed CPU timings at 60 Hz and after stalls.
 
 var checks := 0
 var failures := 0
@@ -61,11 +62,42 @@ func _initialize() -> void:
 	for material in materials: material.set_shader_parameter("tree_phase", Vector3(0.4, 0.5, 0.6))
 	var burst := []
 	pt._refresh_wind(burst, 30.0)
-	check(burst.size() <= 600, "A stalled frame re-poses each tree at most once")
+	check(burst.size() == 600, "A stalled frame re-poses all changed trees exactly once")
+	var prior: PackedByteArray = burst[0][2] if not burst.is_empty() else PackedByteArray()
+	var saved := prior.duplicate()
+	var changed := []
+	for material in materials: material.set_shader_parameter("tree_phase", Vector3(7, 8, 9))
+	pt._refresh_wind(changed, 30.0)
+	check(changed.size() == 600 and prior == saved and ELPathTracing.NO_WIND.decode_float(64) == 0.0,
+		"Later wind updates leave queued phase bytes and shared default parameters untouched")
+	var current := true
+	for op: Array in changed:
+		var slot: Dictionary = pt._slots[op[1]]
+		var bytes: PackedByteArray = op[2]
+		current = current and slot.wind_pose == [Vector3(7, 8, 9), 1.0, Vector3.ZERO, Transform3D.IDENTITY] \
+			and bytes == slot.wind_parameters and Vector3(bytes.decode_float(64), bytes.decode_float(68), bytes.decode_float(72)) == Vector3(7, 8, 9)
+	check(current, "Each tree retains its own updated phase and unchanged placement")
+	if OS.get_cmdline_user_args().has("--bench-wind"): _benchmark(pt, materials)
 	_small_scene()
 	pt.free()
 	print("PT WIND REFRESH: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+func _benchmark(pt: ELPathTracing, materials: Array[ShaderMaterial]) -> void:
+	for delta: float in [1.0 / 60.0, 30.0]:
+		var samples := []
+		var total := 0
+		for i in 111:
+			for material in materials: material.set_shader_parameter("tree_phase", Vector3(i, 2, 3))
+			var ops := []
+			var started := Time.get_ticks_usec()
+			pt._refresh_wind(ops, delta)
+			var elapsed := Time.get_ticks_usec() - started
+			if i >= 10:
+				samples.append(elapsed)
+				total += ops.size()
+		samples.sort()
+		print("Wind refresh: %.1f trees/frame, median %d us" % [float(total) / samples.size(), samples[samples.size() / 2]])
 
 ## Slots as a full update of these trees left them.
 func _trees(pt: ELPathTracing, ids: PackedInt64Array) -> void:

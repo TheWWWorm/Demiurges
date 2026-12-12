@@ -4,6 +4,8 @@ extends "res://../tools/world_map_lighting_capture.gd"
 ## capture harness's actual startup, settings, camera and source snapshots.
 ## --only=el1:maps/mission14 --target-point=point-07 --modes=pt
 ## --phases=day,evening,night --out=<folder>
+## --repeat-reset adds a second reset at the same pose to measure variation
+## from later ray samples and procedural shader time alone when lamps match.
 var _opening_point := {}
 var _residency_rows: Array[Dictionary] = []
 
@@ -31,7 +33,10 @@ func _map(sample: Dictionary) -> bool:
 	opening.id = "route-opening"
 	ordered.append(opening)
 	ordered.append_array(route)
-	for id: String in ["history-" + target_id.replace("-", ""), "reset-" + target_id.replace("-", "")]:
+	var suffix := target_id.replace("-", "")
+	var controls := ["history-" + suffix, "reset-" + suffix]
+	if "--repeat-reset" in OS.get_cmdline_user_args(): controls.append("reset-repeat-" + suffix)
+	for id: String in controls:
 		var point := target.duplicate(true)
 		point.id = id
 		ordered.append(point)
@@ -53,22 +58,36 @@ func _focus(adventure: ELAdventureView, point: Dictionary) -> void:
 		view.path_tracing.set_enabled(false)
 		view.path_tracing.set_enabled(true)
 
+func _resume(prior: Dictionary) -> void:
+	super._resume(prior)
+	for row: Dictionary in prior.get("residency_snapshots", []):
+		if not row.has("fixture_sha256"): row.fixture_sha256 = prior.get("residency_fixture_sha256", "")
+		_residency_rows.append(row)
+
+func _post_capture(record: Dictionary) -> void:
+	# The base capture forced a fresh limits report after frame_post_draw.
+	var tracer: ELPathTracing = view.path_tracing
+	record.budget_sample = {"fresh": true, "method": "explicit_update_limits_after_frame_post_draw",
+		"process_frame": Engine.get_process_frames(), "ticks_usec": Time.get_ticks_usec()}
+	var state := _residency(tracer)
+	state.capture = record.id
+	state.fixture_sha256 = FileAccess.get_sha256("res://../tools/path_tracing_map_residency_probe.gd")
+	state.camera = record.point_state
+	state.budget_sample = record.budget_sample
+	# Hash the ordered compact light pairs, including inferred glows that
+	# the capture's visible OmniLight3D list cannot describe.
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	if not tracer._last_light_bytes.is_empty(): digest.update(tracer._last_light_bytes)
+	state.light_bytes_sha256 = digest.finish().hex_encode()
+	state.light_count = tracer._last_light_bytes.size() / 32
+	var stats := tracer._effect.limits()
+	state.sample_sequence = {"traced_frames": stats.traced_frames, "last_sample": stats.get("last_sample", -1)}
+	# Match the base report's replacement order on partial reruns.
+	_residency_rows = _residency_rows.filter(func(old: Dictionary) -> bool: return old.capture != record.id)
+	_residency_rows.append(state)
+
 func _save() -> void:
-	if is_instance_valid(view) and is_instance_valid(view.campaign_view) and not report.get("captures", []).is_empty():
-		var last: Dictionary = report.captures.back()
-		if _residency_rows.is_empty() or _residency_rows.back().capture != last.id:
-			# The base capture just awaited frame_post_draw and made this
-			# image. Refresh its final persisted diagnostic now, without any
-			# intervening process frame: the normal status cache is 2s old.
-			view.path_tracing._update_limits()
-			last.pt_limits = view.path_tracing.limits_report.duplicate(true)
-			last.budget_sample = {"fresh": true, "method": "explicit_update_limits_after_frame_post_draw",
-				"process_frame": Engine.get_process_frames(), "ticks_usec": Time.get_ticks_usec()}
-			var state := _residency(view.path_tracing)
-			state.capture = last.id
-			state.camera = last.point_state
-			state.budget_sample = last.budget_sample
-			_residency_rows.append(state)
 	report.residency_snapshots = _residency_rows
 	report.residency_fixture_sha256 = FileAccess.get_sha256("res://../tools/path_tracing_map_residency_probe.gd")
 	super._save()

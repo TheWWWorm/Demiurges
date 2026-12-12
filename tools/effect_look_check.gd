@@ -301,14 +301,22 @@ func _particle_shadows() -> void:
 		ELAdventureEffects._kept[ELAdventureEffects.cache_space(profile) + ":" + path] = file
 		var material := ShaderMaterial.new()
 		material.set_shader_parameter("atlas", atlas)
+		var entry := {"file": path, "x": 0.0, "y": 0.0, "z": 0.0}
 		# The map's own material key (ELAdventureEffects._material).
-		map._materials["%d|%d|%s|%d|%d|%s" % [profile.get_instance_id(), profile.generation, file.texture.get_basename(), file.columns, file.rows, file.additive]] = material
-		map.start(path, {"file": path, "x": 0.0, "y": 0.0, "z": 0.0}, 0.0, true)
+		map._materials["%d|%d|%s|%d|%d|%s|%s" % [profile.get_instance_id(), profile.generation, file.texture.get_basename(),
+			file.columns, file.rows, file.additive, ELAdventureEffects.scene_lit_weather(entry)]] = material
+		map.start(path, entry, 0.0, true)
 	var smoke := _twin(map.effects.get("smoke.pfx", {}))
 	check(smoke != null and ELParticleFile.twin_casts(smoke) and smoke.visible and smoke.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "map smoke gets a shadow-only twin")
 	check(smoke != null and smoke.multimesh == (map.effects["smoke.pfx"].node as MultiMeshInstance3D).multimesh, "the twin draws the effect's own quads")
 	check(map.effects.has("fire.pfx") and not ELParticleFile.twin_casts(_twin(map.effects["fire.pfx"])), "a glowing map effect casts no shadow")
 	check(map.effects.has("terrainpfx/ash.pfx") and not ELParticleFile.twin_casts(_twin(map.effects["terrainpfx/ash.pfx"])), "the map's weather layer casts no shadow")
+	check(map.effects.get("terrainpfx/ash.pfx", {}).get("frame", -1) == 0, "weather draws its first frame before the map has a camera")
+	if map.effects.has("terrainpfx/ash.pfx"):
+		var ash: MultiMeshInstance3D = map.effects["terrainpfx/ash.pfx"].node
+		ash.hide()
+		map._cull_all()
+		check(ash.visible, "without a camera the culling pass restores previously hidden weather")
 	ELEffectLook.use({"shadows": false})
 	check(not ELParticleFile.shadows and smoke != null and not smoke.visible, "a running twin stops casting when the shadows preference goes off")
 	map.start("late.pfx", {"file": "smoke.pfx", "x": 0.0, "y": 0.0, "z": 0.0}, 0.0, true)

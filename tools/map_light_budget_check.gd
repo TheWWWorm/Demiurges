@@ -3,6 +3,7 @@ extends SceneTree
 ## while distinct nearby native effects are visible. No renderer is needed.
 var checks := 0
 var failures := 0
+var folders := {}
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -12,8 +13,11 @@ func check(ok: bool, message: String) -> void:
 	if not ok: failures += 1
 
 func _run() -> void:
+	folders = ELContentLibrary.linked_folders()
+	if not folders.has("el1") or not folders.has("el2"):
+		folders.merge(ELContentLibrary.steam_folders())
 	var profile := ELProfile.new()
-	check(profile.mount("el1", "C:/Program Files (x86)/Steam/steamapps/common/Etherlords"), "Original EL1 mine and native effect assets mount")
+	check(profile.mount("el1", folders.get("el1", "")), "Original EL1 mine and native effect assets mount")
 	if not profile.error.is_empty():
 		quit(1)
 		return
@@ -79,6 +83,7 @@ func _run() -> void:
 	for lamp: OmniLight3D in world.object_lights.lamps:
 		if lamp.visible and lamp.get_meta(ELAdventureObjectLights.INFERRED_GLOW, false): inferred += 1
 	check(inferred >= 4, "Each native effect lamp retains its existing PT-owner suppression marker")
+	_bench_sync(world, "mine and four shrines")
 	var ids := world.object_lights.lamps.map(func(lamp: OmniLight3D) -> int: return lamp.get_instance_id())
 	var stable := true
 	for i in 80:
@@ -111,6 +116,21 @@ func _run() -> void:
 	check(all_mesh and _has(mesh, actor) and _has(mesh, scripted) and _has(mesh, spec), "Painted receivers preserve every primary before any repeated mine sample")
 	check(not _has(ground, spec) and ground.size() <= 16 and int(receiver.get_shader_parameter("local_light_count")) == 8, "The second-stage budget stays eight and does not duplicate native spec ground falloff")
 	check(providers[0].glow_sources(false, true) == original_glows, "Fair raster allocation leaves the native PT source list unchanged")
+	var no_planes: Array[Plane] = []
+	var plane: Array[Plane] = [Plane(Vector3.RIGHT, 0.0)]
+	check(not ELAdventureEffects.outside_frustum(no_planes, Vector3.RIGHT, 0.0)
+		and not ELAdventureEffects.outside_frustum(plane, Vector3.RIGHT, 1.0)
+		and ELAdventureEffects.outside_frustum(plane, Vector3.RIGHT, 0.99),
+		"Empty frusta and tangent lights stay visible while strictly separated lights are culled")
+	var previous := camera.transform
+	camera.position.x += 1000.0
+	world.object_lights.sync()
+	check(_primaries(world).is_empty() and world.object_lights._sent.is_empty() and int(receiver.get_shader_parameter("local_light_count")) == 0,
+		"A distant camera excludes mesh lamps, particle sources and native receivers")
+	camera.transform = previous
+	world.object_lights.sync()
+	check(world.object_lights._sent == ground and receiver.get_shader_parameter("local_lights") == mesh,
+		"Returning to the same frustum restores both receiver payloads in the same order")
 	item.visible = false
 	world.object_lights.sync()
 	check(not _primaries(world).has("object:1") and _primaries(world).size() == 4, "Hiding the mine removes its samples without displacing other source identities")
@@ -119,6 +139,16 @@ func _run() -> void:
 	await process_frame
 	print("MAP LIGHT BUDGET: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+func _bench_sync(world: ELAdventureScene, label: String) -> void:
+	if not OS.get_cmdline_user_args().has("--bench-lights"): return
+	var samples := []
+	for batch in 35:
+		var start := Time.get_ticks_usec()
+		for i in 12: world.object_lights.sync()
+		if batch >= 4: samples.append((Time.get_ticks_usec() - start) / 12.0)
+	samples.sort()
+	print("Map lights %s, median sync %.2f us" % [label, samples[15]])
 
 ## Panning or a source leaving the view fades its light instead of
 ## switching it, within the same eight lamps.
@@ -161,7 +191,7 @@ func _owner_energy(lights: ELAdventureObjectLights, owner: String) -> float:
 
 func _ring_budget(world: ELAdventureScene, providers: Array[ELAdventureEffects], camera: Camera3D) -> void:
 	var sequel := ELProfile.new()
-	check(sequel.mount("el2", "C:/Program Files (x86)/Steam/steamapps/common/Etherlords II"), "Original EL2 ring assets mount beside EL1")
+	check(sequel.mount("el2", folders.get("el2", "")), "Original EL2 ring assets mount beside EL1")
 	if not sequel.error.is_empty(): return
 	var other := ELAdventureEffects.new()
 	world.add_child(other)
@@ -203,6 +233,7 @@ func _ring_budget(world: ELAdventureScene, providers: Array[ELAdventureEffects],
 	for owner: String in expected:
 		matches = matches and _matches_piece(selected.get(owner), expected[owner])
 	check(matches, "A ring primary keeps piece zero's original merged position, range, colour and energy without combining other pieces")
+	_bench_sync(world, "mine, four shrines and 36 fort pieces")
 	var ids := world.object_lights.lamps.map(func(lamp: OmniLight3D) -> int: return lamp.get_instance_id())
 	var transform := camera.transform
 	var stable := true

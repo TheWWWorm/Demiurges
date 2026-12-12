@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless regression for actual ELPathTracing _process -> snapshot -> submit.
-## Only Window drawability and dummy-renderer MultiMesh reads are injected.
+## Injects Window drawability, dummy-renderer MultiMesh reads and particle glows.
 ## --out=<report.json> optionally selects the evidence file; no GPU is created.
 var checks := []
 var bounds := []
@@ -10,8 +10,18 @@ class CpuEffect extends ELPathTracing.Effect:
 	func pump() -> void: pass
 	func _apply_ops(_ops_given: Array) -> void: pass   # (a reset at once, while disabled)
 
+class GlowProbe extends ELAdventureEffects:
+	var lit := true
+	var object_reads := 0
+	func glow_sources(figures_only := false, objects_only := false, _frustum: Array[Plane] = [], _with_sources := false) -> Array:
+		if objects_only: object_reads += 1
+		if not lit: return []
+		if figures_only: return [[Vector3(8, 1, 0), 0.3, Vector3.ONE, false, 1]]
+		return [[Vector3(5, 1, 0), 0.5, Vector3.ONE]]
+
 class SnapshotProbe extends ELPathTracing:
 	var drawable := true
+	var region := Rect2()
 	var snapshots := 0
 	var collections := 0
 	var wind_reads := 0
@@ -22,7 +32,7 @@ class SnapshotProbe extends ELPathTracing:
 	func _snapshot(delta: float) -> void:
 		snapshots += 1
 		super._snapshot(delta)
-	func _trace_region() -> Rect2: return Rect2()
+	func _trace_region() -> Rect2: return region
 	func _collect(node: Node) -> void:
 		if node == _root: collections += 1
 		super._collect(node)
@@ -97,16 +107,6 @@ func _entries(effect: CpuEffect) -> Array:
 	for group: Array in effect._frame.get("groups", []): result.append_array(group[2])
 	return result
 
-func _drop(probe: SnapshotProbe) -> void:
-	probe.enabled = false
-	probe._active = false
-	probe._committed = false
-	probe._effect._ops = []
-	probe._effect._instances = []
-	probe._effect._frame = {}
-	probe._effect = null
-	probe.free()
-
 func _run() -> void:
 	if DisplayServer.get_name() != "headless" or RenderingServer.get_rendering_device() != null:
 		printerr("This CPU regression requires --headless")
@@ -162,6 +162,9 @@ func _run() -> void:
 	probe._root = world
 	probe._sun = sun
 	probe._env = env
+	var glows := GlowProbe.new()
+	world.add_child(glows)
+	probe._adventure_effects.assign([glows])
 	probe._committed = true
 	probe._active = true
 	probe.enabled = true
@@ -172,6 +175,7 @@ func _run() -> void:
 	probe._process(0.01)
 	probe._process(0.01)
 	check(probe.snapshots == 2 and probe._held_models.has(held.get_instance_id()), "Actual snapshots warm model, material, static and wind caches")
+	check(glows.object_reads == 1 and effect._frame.lights.size() == 32, "Normal frames reuse the map glow and track the carried light")
 	var before := effect._ops.duplicate(true)
 	var bytes_before := _payload_bytes(effect._ops)
 	var slots_before := probe._slots.size()
@@ -179,6 +183,7 @@ func _run() -> void:
 	var collections_before := probe.collections
 	var wind_reads_before := probe.wind_reads
 	probe.drawable = false
+	glows.lit = false
 	probe._verify_next = 0 # Held material object is not this round-robin validation target.
 	for frame in 3000:
 		probe._process(1.0 / 60.0)
@@ -237,14 +242,43 @@ func _run() -> void:
 		"Restored trees bend at the current shared phase")
 	check(effect.history_reset and is_equal_approx(effect._frame.ambient.x, 0.06)
 		and is_equal_approx(effect._frame.sun_color.x, 0.08), "First restored frame resets history and uses current lighting")
+	check(glows.object_reads == 2 and effect._frame.lights.is_empty(), "Extinguished map and carried lights leave no stale glow in the first restored frame")
 	var resumed_collections := probe.collections
 	probe._process(0.01)
 	check(probe.collections == resumed_collections, "Following drawable frame retains normal collection cadence")
+	check(glows.object_reads == 2, "Following drawable frame resumes normal map glow caching")
+	# A region change rechecks the previous scan's wind nodes, which can
+	# still exist after the streamer has unloaded their geometry.
+	var forest := batch.multimesh
+	var queued_groups: Array = effect._frame.groups
+	var queued_ops := effect._ops.size()
+	batch.multimesh = null
+	probe.region = Rect2(-20, -20, 40, 40)
+	probe._process(0.01)
+	check(not probe._slots.has(-1) and probe._wind_cycle.is_empty() and not probe._wind_placements.has(batch.get_instance_id())
+		and effect._ops.slice(queued_ops).has(["free", -1]),
+		"A camera cut retires unloaded wind geometry, placements and sway work before the next scan")
+	check(queued_groups.any(func(group: Array) -> bool: return group[0] == batch.get_instance_id() and group[2].size() == 1),
+		"Retiring the trees leaves the previously submitted wind group intact")
+	batch.multimesh = forest
+	forest.mesh = null
+	probe.region = Rect2(-40, -40, 80, 80)
+	probe._process(0.01)
+	check(not probe._slots.has(-1) and probe._wind_cycle.is_empty() and not probe._wind_placements.has(batch.get_instance_id()),
+		"A wind batch with no mesh stays out of the sway cycle")
+	forest.mesh = mesh
+	probe.region = Rect2()
+	probe.wind_rows = [[0, Transform3D(Basis.IDENTITY, Vector3(5, 0, 7)), 1, 96]]
+	probe._process(0.01)
+	check(probe.collections == resumed_collections and probe._slots.has(-1)
+		and _entries(effect).any(func(row: Array) -> bool: return row[0] == -1 and row[1].origin == Vector3(5, 0, 7) and row[3] == 96),
+		"Reattached trees refresh placements and fog even when their revision did not change")
 	probe.drawable = false
 	probe._process(0.01)
 	probe.set_enabled(false)
 	check(not probe._snapshot_suspended and not probe._active, "Disabling PT while hidden clears context suspension")
 	probe.set_enabled(true)
+	check(probe._merged_glows.is_empty() and probe._map_glow_age == 0.0, "Re-enabling PT drops the previous snapshot's cached map lighting")
 	probe._process(0.01)
 	check(probe._snapshot_suspended, "Re-enabling PT while still hidden produces no snapshot")
 	var other := Node3D.new()
@@ -252,12 +286,23 @@ func _run() -> void:
 	var other_camera := Camera3D.new()
 	other.add_child(other_camera)
 	var other_model := _model(other, mesh, _material(texture))
-	probe.register(other_camera, other, null, env)
+	var other_sun := DirectionalLight3D.new()
+	other_sun.shadow_enabled = true
+	other.add_child(other_sun)
+	var shared := Compositor.new()
+	var existing := CompositorEffect.new()
+	shared.compositor_effects = [existing]
+	other_camera.compositor = shared
+	camera.compositor = shared
+	probe.register(other_camera, other, other_sun, env)
+	check(other_camera.compositor == shared, "Registration leaves an inactive camera's compositor alone")
 	var before_switch := probe.snapshots
 	other_camera.make_current()
 	probe._process(0.01)
 	check(probe._camera == other_camera and probe.snapshots == before_switch and probe._snapshot_suspended,
 		"Changing registered camera while hidden selects context but does not submit scene snapshots")
+	check(other_camera.compositor.compositor_effects == [existing, effect] and camera.compositor == shared and shared.compositor_effects == [existing],
+		"Only the active camera gains tracing alongside its existing effects")
 	probe.drawable = true
 	probe._process(0.01)
 	check(_entries(effect).any(func(row: Array) -> bool: return row[0] == other_model.parts.body.get_instance_id())
@@ -269,6 +314,57 @@ func _run() -> void:
 	var count := probe.snapshots
 	probe._process(0.01)
 	check(probe.snapshots == count, "Existing unregistered-camera guard remains effective")
+	check(other_camera.compositor == shared, "Switching away restores the exact original compositor")
+	check(probe.enabled and not probe.traced() and not effect.enabled and other_sun.shadow_enabled and not env.has_meta(ELEffectLook.TRACED),
+		"An unregistered camera gets raster shadows and bloom while the user's tracing preference stays enabled")
+	var streamed := _model(other, mesh, _material(texture))
+	effect.history_reset = false
+	other_camera.make_current()
+	probe._process(0.01)
+	check(probe.traced() and effect.enabled and not other_sun.shadow_enabled and env.has_meta(ELEffectLook.TRACED),
+		"Returning to the same registered camera retakes lighting ownership")
+	check(effect.history_reset and _entries(effect).any(func(row: Array) -> bool: return row[0] == streamed.parts.body.get_instance_id()),
+		"The first frame back includes models streamed while off camera and discards pre-switch history")
+	var replacement := Compositor.new()
+	replacement.compositor_effects = [existing]
+	other_camera.compositor = replacement
+	probe._process(0.01)
+	check(other_camera.compositor.compositor_effects == [existing, effect], "A live compositor replacement keeps tracing")
+	probe.set_enabled(false)
+	check(other_camera.compositor == replacement and replacement.compositor_effects == [existing], "F7 restores the replacement compositor")
+	probe.set_enabled(true)
+	probe.register(other_camera, other, other_sun, env)
+	check(other_camera.compositor.compositor_effects == [existing, effect], "Re-registering attaches exactly once")
+	# AdventureView keeps its camera beside the world, so the registered
+	# scene can leave the tree while the same camera is still current.
+	var temporary := Node3D.new()
+	other.add_child(temporary)
+	probe.register(other_camera, temporary, other_sun, env)
+	probe._process(0.01)
+	count = probe.snapshots
+	other.remove_child(temporary)
+	probe._process(0.01)
+	check(probe.snapshots == count and not probe.traced() and other_camera.compositor == replacement
+		and other_sun.shadow_enabled and not env.has_meta(ELEffectLook.TRACED),
+		"Detaching the world restores raster lighting without waiting for a camera change")
+	var incoming := _model(temporary, mesh, _material(texture))
+	effect.history_reset = false
+	other.add_child(temporary)
+	probe._process(0.01)
+	check(probe.traced() and effect.history_reset and _entries(effect).any(func(row: Array) -> bool: return row[0] == incoming.parts.body.get_instance_id()),
+		"Reattaching the world refreshes history and finds new parts on the first frame")
+	temporary.free()
+	probe._process(0.01)
+	no_context_camera.make_current()
+	probe._process(0.01)
+	other_camera.make_current()
+	probe._process(0.01)
+	check(probe.enabled and not probe.traced() and not effect.enabled and other_camera.compositor == replacement,
+		"Freeing the world releases the surviving camera without disabling the tracing preference")
+	probe.register(other_camera, other, other_sun, env)
+	probe.free()
+	check(other_camera.compositor == replacement and other_sun.shadow_enabled and not env.has_meta(ELEffectLook.TRACED),
+		"Removing the tracer restores the active camera, shadows and bloom")
 	var result := {"schema": 1, "checks": checks, "bounds": bounds,
 		"source_sha256": FileAccess.get_sha256("res://src/render/path_tracing.gd"),
 		"test_sha256": FileAccess.get_sha256("res://../tools/path_tracing_hidden_window_check.gd"),
@@ -279,7 +375,6 @@ func _run() -> void:
 	result.failures = checks.filter(func(row: Dictionary) -> bool: return not row.ok)
 	if file != null: file.store_string(JSON.stringify(result, "\t") + "\n")
 	file = null
-	_drop(probe)
 	world.free()
 	other.free()
 	print("PATH_TRACING_HIDDEN_WINDOW_CHECK_COMPLETE ", JSON.stringify({"checks": checks.size(), "failures": result.failures}))

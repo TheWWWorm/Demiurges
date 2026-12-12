@@ -29,6 +29,7 @@ extends Node
 signal changed(active: bool)
 
 const Effect := preload("res://addons/godot_pathtracer/pt_effect.gd")
+const PtScene := preload("res://addons/godot_pathtracer/pt_scene.gd")
 const Ranges := preload("res://addons/godot_pathtracer/pt_ranges.gd")
 const Look := preload("res://src/render/path_trace_look.gd")
 const Reconstruction := preload("res://src/render/path_trace_reconstruction.gd")
@@ -124,6 +125,7 @@ var settings: ELSettings
 var translate: Callable
 
 var _effect: Effect
+var _attachment := preload("res://addons/godot_pathtracer/pt_compositor.gd").new()
 # Registered scenes: {camera, root, sun, environment, effects, arena}.
 var _contexts: Array[Dictionary] = []
 var _active := false     # tracing asked for on the current context
@@ -138,12 +140,16 @@ var _env: Environment
 var _arena: ELArena
 var _effects: ELCombatEffects
 var _adventure_effects: Array[ELAdventureEffects] = []
-## Each map effect provider's merged lights from its objects' glows (lamps,
+## Each map effect provider's merged, shaped lights from its objects' glows (lamps,
 ## fires, crystals: they stay where they are), refreshed every
 ## MAP_GLOW_SECONDS: rebuilding them from the animated sprites every frame
 ## cost about 2 ms on a dense map. Figures' glows (a hero's sword) move with
 ## them and are read every frame.
 var _merged_glows := {}
+## The selected fixed lamps before authored lights are appended. Reuse
+## only when no moving or fading glow competes for the same budget.
+var _fixed_budget := -1
+var _fixed_pairs := PackedFloat32Array()
 var _map_glow_age := 0.0
 const MAP_GLOW_SECONDS := 1.0 / 15.0
 var _models: Array[ELModel] = []
@@ -151,7 +157,7 @@ var _models: Array[ELModel] = []
 ## frame and were read in full each time: about half the snapshot on a dense
 ## map. Each is read on every other frame; between, its last read is placed
 ## where its parts stand now (a pose one frame old, never a stale position).
-## model id -> [snapshot serial, part nodes, slot ids, live ids].
+## model id -> [snapshot serial, part names, placements, live ids, omitted names].
 var _animated_reads := {}
 var _snapshot_serial := 0
 var _static_nodes: Array[GeometryInstance3D] = []
@@ -225,7 +231,7 @@ var _static_live := {}    # batch ids with at least one traced placement
 ## ground (always traced) and the instanced map objects (cut to the region).
 var _static_ground := []
 var _static_objects := []
-var _static_cache := {}   # node id -> [global transform, instance count, entries]
+var _static_cache := {}   # node id -> [global transform, count, entries, revision, MultiMesh id]
 var _static_version := 0
 ## The adventure map's traced region (x, z in world units); empty traces all.
 var _region := Rect2()
@@ -249,12 +255,17 @@ var _scan := 0.0
 ## Last submitted source light. Abrupt previews must not reuse daylight's
 ## temporal history after the raster scene has already changed to night.
 var _light_seen := PackedVector3Array()
+var _sky_strength_seen := 1.0
 ## The figures' own lights as last traced: [place, extent, colour, reach].
 var _figure_lights := []
 ## A spell's lights as last traced, the same way (see _steady_lights).
 var _spell_lights := []
 ## Authored lamps whose raster contribution is temporarily owned by PT.
 var _raster_lamps: Array[OmniLight3D] = []
+var _last_light_bytes := PackedByteArray()
+var _last_light_records := PackedFloat32Array()
+var _track_lamp_colour := false
+var _tracked_lamps := PackedInt32Array()
 var _label: Label
 var _label_time := 0.0
 # Main-thread snapshot state, cleared together with the GPU side on a reset.
@@ -264,12 +275,15 @@ var _texture_revision := 0
 var _next_layer := 0
 var _layer_keys := []     # layer -> its [texture, solid] key (null when free)
 var _free_layers: Array[int] = []
+var _cold_layers: Array[int] = [] # unused at the last growth check, still cached
 var _averages := {}       # [texture, solid] -> linear average colour
 # Layers handed out during the current snapshot, which no slot holds yet.
 var _pinned := {}
 # Material records re-sent because their texture gave its layer up.
 var _layer_ops := []
 var _retry_layers_pending := false
+## Only slots currently using a fallback can need a material repair.
+var _fallback_slots := {}
 var _layer_counts := {"textures": 0, "evicted": 0, "given_up": 0, "without_layer": 0, "recovered": 0}
 var _stats_clock := 0.0
 static var _layers_warned := false
@@ -277,6 +291,8 @@ static var _layers_warned := false
 ## layers, rebuilds), for the status file and --path-tracing-stats.
 static var limits_report := {}
 var _mesh_data := {}      # Mesh -> {vertex, index, uv}
+var _rest_bytes: Variant = null # Mesh -> PackedByteArray for this snapshot only
+var _morph_bytes := {} # Mesh -> [weight, frame, next frame, pose, source frames, optional packed inputs...]
 var _benchmarking := false
 # Development check (--path-tracing-fx=Effect): repeats an effect from the
 # player's hero at the other every three seconds.
@@ -331,11 +347,7 @@ var _rr_stalled := 0
 var _rr_trusted := false
 
 static func available() -> bool:
-	if DisplayServer.get_name() == "headless": return false
-	if RenderingServer.get_current_rendering_method() != "forward_plus": return false
-	if RenderingServer.get_current_rendering_driver_name() != "vulkan": return false
-	var rd := RenderingServer.get_rendering_device()
-	return rd != null and rd.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE)
+	return Effect.unavailable().is_empty()
 
 func _ready() -> void:
 	var layer := CanvasLayer.new()
@@ -379,13 +391,17 @@ func attach(stage: Node3D, arena: ELArena, camera: Camera3D, effects: ELCombatEf
 ## `root`, lit by `sun` and `environment`. `effects` adds glowing effects;
 ## `arena` its scenery light limit.
 func register(camera: Camera3D, root: Node3D, sun: DirectionalLight3D, environment: Environment, effects: ELCombatEffects = null, arena: ELArena = null) -> void:
-	_contexts = _contexts.filter(func(c: Dictionary) -> bool: return is_instance_valid(c.camera) and c.camera != camera)
+	_contexts = _contexts.filter(func(c: Dictionary) -> bool: return is_instance_valid(c.camera) and c.camera != camera and is_instance_valid(c.root))
 	_contexts.append({"camera": camera, "root": root, "sun": sun, "environment": environment, "effects": effects, "arena": arena})
 	if _effect == null: return
-	var compositor := Compositor.new()
-	compositor.compositor_effects = [_effect]
-	camera.compositor = compositor
-	if camera.is_current(): _switch(_contexts.back())
+	if camera.is_current(): _select_context(_contexts.back())
+
+func _select_context(context: Dictionary) -> void:
+	if not is_instance_valid(context.root) or not context.root.is_inside_tree():
+		_deactivate()
+		_camera = null
+		return
+	_switch(context)
 
 func _switch(context: Dictionary) -> void:
 	_deactivate()
@@ -473,6 +489,7 @@ func _activate() -> void:
 	if _effect.state() == Effect.READY: _commit()
 
 func _commit() -> void:
+	_attachment.attach(_camera, _effect)
 	if _committed: return
 	_committed = true
 	var viewport := get_viewport()
@@ -522,6 +539,7 @@ func _give_up() -> void:
 
 func _deactivate() -> void:
 	_snapshot_suspended = false
+	_attachment.detach()
 	if not _active: return
 	_active = false
 	_effect.enabled = false
@@ -557,14 +575,22 @@ func _process(delta: float) -> void:
 	if current != _camera:
 		for context: Dictionary in _contexts:
 			if context.camera == current and is_instance_valid(current):
-				_switch(context)
+				_select_context(context)
 				break
+	if current == null or current != _camera or not is_instance_valid(_root) or not _root.is_inside_tree():
+		# The adventure camera is a sibling of the world and can outlive it.
+		# A camera without a live scene needs ordinary raster lighting.
+		# Forget the selected camera, but keep its registration so returning
+		# to it rebuilds the scene and history after any off-camera changes.
+		_deactivate()
+		_camera = null
+		return
 	if not _fx_name.is_empty(): _effect_check(delta)
 	if _active:
 		match _effect.state():
 			Effect.READY: _commit()
 			Effect.FAILED: _give_up()
-	if not enabled or not _committed or not is_instance_valid(_root) or current != _camera: return
+	if not enabled or not _committed or not is_instance_valid(_root): return
 	# Processing continues while Windows is minimized, but its compositor
 	# may stop consuming updates. Keep the last pending deltas intact and
 	# stop producing more until this camera's Window can draw again.
@@ -593,6 +619,7 @@ func _resume_snapshot() -> void:
 	_animated_reads.clear()
 	_static_cache.clear()
 	_wind_placements.clear()
+	_clear_glow_history()
 	_effect.reset_history()
 
 func _snapshot(delta: float) -> void:
@@ -628,6 +655,7 @@ func _snapshot(delta: float) -> void:
 		_effect.queue_reset(false)
 		_scan = 0.0
 	_scan -= delta
+	_rest_bytes = {}
 	_pinned.clear()
 	var ops := []
 	var region := _trace_region()
@@ -683,6 +711,12 @@ func _snapshot(delta: float) -> void:
 	_verify_next += 1
 	_snapshot_serial += 1
 	var animated_now := {}
+	# A figure's linked parts frequently wear the same material. Share a
+	# direct override only for this snapshot so in-place edits stay visible.
+	var map_looks := {}
+	# Linked figures repeat the same authored part names. Their soft-shadow
+	# classification depends only on the name, not the pose or material.
+	var soft_parts: Dictionary[String, bool] = {}
 	var model_index := -1
 	for model: ELModel in _models:
 		model_index += 1
@@ -714,72 +748,115 @@ func _snapshot(delta: float) -> void:
 				continue
 			if _profile_snapshot: snapshot_profile_counts.model_held_misses += 1
 			var read: Array = _animated_reads.get(model_id, [])
-			if not read.is_empty() and read[0] == _snapshot_serial - 1 and (model_index + _snapshot_serial) % 2 == 1:
-				var nodes: Array = read[1]
-				var ids: Array = read[2]
-				var placed := []
-				for i in nodes.size():
-					var part: MeshInstance3D = nodes[i]
-					if not is_instance_valid(part): break
-					placed.append([ids[i], part.global_transform, _ray_mask(ids[i]), 255])
-				if placed.size() == nodes.size():
+			# Meshless effect anchors and hidden pieces have no placements.
+			# Confirm they're still absent before reusing the rest of the pose.
+			if not read.is_empty() and read[0] == _snapshot_serial - 1 and (model_index + _snapshot_serial) % 2 == 1 \
+				and read[1].size() + read[4].size() == model.parts.size() \
+				and (read[4].is_empty() or _still_absent(model, read[4])):
+				var names: Array = read[1]
+				var previous: Array = read[2]
+				var start := instances.size()
+				for i in names.size():
+					# A replacement can arrive before the previous part is
+					# freed. Validate identity before reusing its slot.
+					var current: Variant = model.parts.get(names[i])
+					if not is_instance_valid(current): break
+					var part := current as MeshInstance3D
+					var entry: Array = previous[i]
+					var id: int = entry[0]
+					if part.get_instance_id() != id or not part.is_visible_in_tree() or part.mesh != _slots[id].mesh: break
+					# Reuse the read's ray mask, but never mutate a queued placement.
+					var transform := part.global_transform
+					instances.append(entry if transform == entry[1] else [id, transform, entry[2], 255])
+				if instances.size() == start + names.size():
 					live.merge(read[3])
-					instances.append_array(placed)
 					# Kept with its serial: the next frame reads it in full.
 					animated_now[model_id] = read
 					if _profile_snapshot: snapshot_profile_counts.model_pose_reuse = int(snapshot_profile_counts.get("model_pose_reuse", 0)) + 1
 					continue
+				instances.resize(start) # A stale part requires a full read of this model.
 		if _profile_snapshot:
 			snapshot_profile_counts.model_full += 1
 			snapshot_profile_counts.model_parts_seen += model.parts.size()
 		var classify_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		var morphs: Dictionary = model._previous_morphs
 		var effect := model.get_parent() is ELCombatEffects
-		var looks := {}
+		var entries := []
+		var entry_names := []
+		var entry_live := {}
+		var no_sun_shadow := is_instance_valid(_arena) and not _arena.shades_from_sun(model)
+		var parts_us := 0
+		var omitted := []
+		var states := []
+		var state_index := 0
+		if map_object: states.resize(model.parts.size() * 4)
 		# Soft (blended) looks can fade in place, unseen by _still_held.
 		var holdable := map_object
 		for part_name: String in model.parts:
-			var node: MeshInstance3D = model.parts[part_name]
-			if node.mesh == null or not node.is_visible_in_tree(): continue
+			var current: Variant = model.parts[part_name]
+			if not is_instance_valid(current):
+				holdable = false
+				continue
+			var node := current as MeshInstance3D
+			var mesh := node.mesh
+			var material := node.material_override
+			var shown := node.is_visible_in_tree()
+			# Keep the validation state as we read each part, including
+			# hidden equipment and anchors that never reach slot assembly.
+			if holdable:
+				states[state_index] = mesh
+				states[state_index + 1] = material
+				states[state_index + 2] = shown
+				states[state_index + 3] = node.transform
+				state_index += 4
+			if mesh == null or not shown:
+				if map_object: omitted.append(part_name)
+				continue
 			var surface_at := Time.get_ticks_usec() if _profile_snapshot else 0
-			var look := _surface(node, effect)
+			var look: Dictionary
+			var windy := false
+			if map_object and map_looks.has(material):
+				look = map_looks[material]
+			else:
+				windy = ELTreeWind.moving(material)
+				look = _surface(node, effect)
+				if map_object and material is BaseMaterial3D and not windy and not material.has_meta("day_night_base"):
+					map_looks[material] = look
+				if _profile_snapshot:
+					snapshot_profile_counts.surface += 1
+					snapshot_profile_counts.model_surface_calls += 1
 			if _profile_snapshot:
 				var surface_us := Time.get_ticks_usec() - surface_at
 				snapshot_profile_us.surface += surface_us
 				snapshot_profile_us.model_surface += surface_us
-				snapshot_profile_counts.surface += 1
-				snapshot_profile_counts.model_surface_calls += 1
 			if look.is_empty(): continue
-			looks[part_name] = look
-			if ELTreeWind.moving(node.material_override): holdable = false
+			if windy: holdable = false
 			if (int(look.flags) & SURFACE_SOFT_EMITTER) != 0: holdable = false
-		if _profile_snapshot:
-			snapshot_profile_us.model_classification += Time.get_ticks_usec() - classify_at
-			snapshot_profile_counts.model_parts_accepted += looks.size()
-		var parts_at := Time.get_ticks_usec() if _profile_snapshot else 0
-		var entries := []
-		var entry_nodes := []
-		var entry_live := {}
-		for part_name: String in looks:
-			var node: MeshInstance3D = model.parts[part_name]
-			var look: Dictionary = looks[part_name]
-			if look.has("cutoff") and ELFigure.is_soft_part(part_name): look.flags |= SURFACE_THIN
-			if is_instance_valid(_arena) and not _arena.shades_from_sun(model): look.flags |= SURFACE_NO_SUN_SHADOW
-			var mesh: Mesh = node.mesh
+			var parts_at := Time.get_ticks_usec() if _profile_snapshot else 0
+			var thin := false
+			if look.has("cutoff"):
+				if not soft_parts.has(part_name): soft_parts[part_name] = ELFigure.is_soft_part(part_name)
+				thin = soft_parts[part_name]
+			if thin or no_sun_shadow:
+				# Per-part flags must not leak into another slot sharing this look.
+				look = look.duplicate()
+				if thin: look.flags |= SURFACE_THIN
+				if no_sun_shadow: look.flags |= SURFACE_NO_SUN_SHADOW
 			var frame := -1
 			var next_frame := -1
 			var weight := 0.0
-			var pair: Array = morphs.get(part_name, [])
-			if pair.size() == 2 and mesh.has_meta("morph_positions"):
+			var pair: Variant = morphs.get(part_name)
+			if pair != null and pair.size() == 2 and mesh.has_meta("morph_positions"):
 				frame = pair[0]
 				if pair[1] != frame:
 					next_frame = pair[1]
 					weight = node.get_blend_shape_value(next_frame)
 			var id := node.get_instance_id()
-			var wind := node.material_override as ShaderMaterial if ELTreeWind.moving(node.material_override) else null
+			var wind := material as ShaderMaterial if windy else null
 			var op_count := ops.size() if _profile_snapshot else 0
 			var slot_at := Time.get_ticks_usec() if _profile_snapshot else 0
-			var updated := _update_slot(ops, id, mesh, frame, look, next_frame, weight, wind, node.global_transform)
+			var transform := node.global_transform
+			var updated := _update_slot(ops, id, mesh, frame, look, next_frame, weight, wind, transform)
 			if _profile_snapshot:
 				var slot_us := Time.get_ticks_usec() - slot_at
 				snapshot_profile_us.update_slot += slot_us
@@ -787,20 +864,21 @@ func _snapshot(delta: float) -> void:
 				snapshot_profile_counts.update_slot += 1
 				snapshot_profile_counts.model_slot_calls += 1
 				if ops.size() == op_count: snapshot_profile_counts.model_slot_noops += 1
-			if not updated: continue
-			entry_live[id] = true
-			entries.append([id, node.global_transform, _ray_mask(id), 255])
-			entry_nodes.append(node)
-		if _profile_snapshot: snapshot_profile_us.model_parts += Time.get_ticks_usec() - parts_at
+			if updated:
+				entry_live[id] = true
+				entries.append([id, transform, _ray_mask(id), 255])
+				if map_object: entry_names.append(part_name)
+			if _profile_snapshot:
+				parts_us += Time.get_ticks_usec() - parts_at
+				snapshot_profile_counts.model_parts_accepted += 1
+		if _profile_snapshot:
+			snapshot_profile_us.model_parts += parts_us
+			snapshot_profile_us.model_classification += Time.get_ticks_usec() - classify_at - parts_us
 		var assembly_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		live.merge(entry_live)
 		if holdable:
 			if _profile_snapshot: snapshot_profile_counts.model_state_rebuilds += 1
-			var nodes := []
-			var states := []
-			for node: MeshInstance3D in model.parts.values():
-				nodes.append(node)
-				states.append_array([node.mesh, node.material_override, node.visible])
+			var nodes := model.parts.values()
 			var before: Array = _held_models.get(model_id, [])
 			if not before.is_empty() and before[5][2] == entries:
 				# Read again in turn (or re-dressed in place): placed as it was.
@@ -817,13 +895,14 @@ func _snapshot(delta: float) -> void:
 			held_now[model_id] = [model.global_transform, model.sample_count, nodes, states, entry_live, [model_id, _held_version, entries]]
 		# Read anew this frame (likely to change again): traced as moving.
 		instances.append_array(entries)
-		if map_object:
-			var ids := []
-			for entry: Array in entries: ids.append(entry[0])
-			animated_now[model_id] = [_snapshot_serial, entry_nodes, ids, entry_live]
+		if map_object and entries.size() + omitted.size() == model.parts.size():
+			# A rejected surface or failed slot still requires a full read next time.
+			animated_now[model_id] = [_snapshot_serial, entry_names, entries, entry_live, omitted]
 		if _profile_snapshot: snapshot_profile_us.model_assembly += Time.get_ticks_usec() - assembly_at
 	_held_models = held_now
 	_animated_reads = animated_now
+	_rest_bytes = null
+	_morph_bytes.clear()
 	if held_key != _held_key:
 		_held_key = held_key
 		_held_list += 1
@@ -871,20 +950,21 @@ func _snapshot(delta: float) -> void:
 	if _profile_snapshot:
 		snapshot_profile_us.stale_slots = Time.get_ticks_usec() - stage_at
 		stage_at = Time.get_ticks_usec()
-	var sun_on := is_instance_valid(_sun) and _sun.is_visible_in_tree() and _sun.light_energy > 0.0
+	var sun_on := is_instance_valid(_sun) and _sun.is_visible_in_tree() and _sun.light_energy > 0.0 and not _sun.light_negative
 	var sun := _sun.light_color.srgb_to_linear() * _sun.light_energy if sun_on else Color.BLACK
 	var ambient := _env.ambient_light_color.srgb_to_linear() * _env.ambient_light_energy if _env != null else Color.BLACK
 	var toward := _sun.global_transform.basis.z.normalized() if is_instance_valid(_sun) else Vector3.UP
 	var gain := float(_env.get_meta(ELDayNight.LIGHT_GAIN, 1.0)) if _env != null else 1.0
 	var arena_local := _arena.edge_world_to_local if _arena != null else Transform3D.IDENTITY
 	var source_light := PackedVector3Array([Vector3(sun.r, sun.g, sun.b), Vector3(ambient.r, ambient.g, ambient.b), toward, Vector3.ONE * gain])
-	if lighting_changed(_light_seen, source_light): _effect.reset_history()
+	var sky_strength := float(settings.values.get("sky_light", 1.0)) if settings != null else 1.0
+	if sky_strength != _sky_strength_seen or lighting_changed(_light_seen, source_light): _effect.reset_history()
+	_sky_strength_seen = sky_strength
 	_light_seen = source_light
-	var lights := _effect_lights(delta)
+	var lights := _frame_light_records(_effect_lights(delta))
 	if _profile_snapshot:
 		snapshot_profile_us.lights = Time.get_ticks_usec() - stage_at
 		stage_at = Time.get_ticks_usec()
-	var sky_strength := float(settings.values.get("sky_light", 1.0)) if settings != null else 1.0
 	var map := _root is ELAdventureScene
 	var edge := _arena.edge_parameters if _arena != null else Vector4.ZERO
 	var sky_share := Look.sky_share(sky_strength, gain, map, edge.w > 0.5)
@@ -897,12 +977,13 @@ func _snapshot(delta: float) -> void:
 		_reconstruction.requested = reconstruction
 		_reconstruction.unsmoothed = unsmoothed
 	var bounds: Vector2 = lava.get("bounds", Vector2.ZERO)
-	_effect.submit(ops, instances, {
+	var submission := {
 		"statics": _static_entries,
 		"static_version": _static_version,
 		"groups": groups,
 		"held_list": _held_list,
-		"lights": _light_records(lights),
+		"lights": lights,
+		"track_lamp_colour": _track_lamp_colour,
 		"sun_direction": Vector4(toward.x, toward.y, toward.z, SUN_RADIUS),
 		"sun_color": Vector4(sun.r, sun.g, sun.b, 1.0 if sun_on else 0.0),
 		# The last: the share of it past the last bounce.
@@ -921,7 +1002,9 @@ func _snapshot(delta: float) -> void:
 			edge,
 			Vector4(arena_local.basis.x.x, arena_local.basis.y.x, arena_local.basis.z.x, arena_local.origin.x),
 			Vector4(arena_local.basis.x.z, arena_local.basis.y.z, arena_local.basis.z.z, arena_local.origin.z)],
-		"textures": [lava.get("texture"), lava.get("fog_from"), lava.get("fog_to")]})
+		"textures": [lava.get("texture"), lava.get("fog_from"), lava.get("fog_to")]}
+	if not _tracked_lamps.is_empty(): submission.tracked_lamps = _tracked_lamps
+	_effect.submit(ops, instances, submission)
 	ray_reconstruction_report = _reconstruction.report() if _reconstruction != null else {}
 	if _profile_snapshot:
 		snapshot_profile_us.submit = Time.get_ticks_usec() - stage_at
@@ -967,9 +1050,17 @@ static func lighting_changed(previous: PackedVector3Array, current: PackedVector
 		if previous[i].distance_to(current[i]) > 0.15 * maxf(maxf(previous[i].length(), current[i].length()), 0.01): return true
 	return false
 
+static func _still_absent(model: ELModel, omitted: Array) -> bool:
+	for key: String in omitted:
+		var current: Variant = model.parts.get(key)
+		if not is_instance_valid(current): return false
+		var part := current as MeshInstance3D
+		if part.mesh != null and part.is_visible_in_tree(): return false
+	return true
+
 ## Whether a held map object still shows what was read: the same place and
-## pose and, when `parts`, part by part the same mesh, material and visibility
-## (every part hangs from the model itself, which the caller found visible).
+## pose and, when `parts`, the same nodes, meshes, materials, visibility and
+## local transforms. Equipment and scripted placement can change between poses.
 func _still_held(model: ELModel, held: Array, parts: bool) -> bool:
 	if held[1] != model.sample_count or held[0] != model.global_transform: return false
 	if not parts: return true
@@ -977,11 +1068,13 @@ func _still_held(model: ELModel, held: Array, parts: bool) -> bool:
 	if nodes.size() != model.parts.size(): return false
 	var states: Array = held[3]
 	var k := 0
-	for node: Variant in nodes:
-		if not is_instance_valid(node): return false
+	for name: String in model.parts:
+		var node: Variant = model.parts[name]
+		if not is_instance_valid(node) or node != nodes[k / 4]: return false
 		var part := node as MeshInstance3D
-		if part.mesh != states[k] or part.material_override != states[k + 1] or part.visible != states[k + 2]: return false
-		k += 3
+		if part.mesh != states[k] or part.material_override != states[k + 1] \
+			or part.is_visible_in_tree() != states[k + 2] or part.transform != states[k + 3]: return false
+		k += 4
 	return true
 
 ## Reads the budget (limits_report) and, with --path-tracing-stats, prints it.
@@ -991,19 +1084,15 @@ func _update_limits() -> void:
 		"corners": {"used": int(counts.get("corners", 0)), "capacity": Look.CORNERS},
 		"objects": {"used": int(counts.get("slots", 0)), "capacity": Look.OBJECTS}}
 	for name: String in ["rebuilds", "skipped", "skipped_total"]: report[name] = int(counts.get(name, 0))
-	var held := {}
+	if counts.has("skipped_over_budget"): report.skipped_over_budget = counts.skipped_over_budget
+	var held := _held_layers({}, LAYERS)
 	var missing := {}
 	var fallback_bindings := 0
-	for slot: Dictionary in _slots.values():
-		for layer: int in slot.get("layers", []):
-			if layer >= 0: held[layer] = true
-		var second: Texture2D = slot.look.get("emission_texture") if (int(slot.look.get("flags", 0)) & SURFACE_EMISSION) != 0 else slot.look.get("metal_texture")
-		var keys := [[slot.look.texture, bool(slot.look.get("solid", false))], [second, false]]
-		for i in 2:
-			if keys[i][0] != null and int(slot.layers[i]) < 0:
-				missing[keys[i]] = true
-				fallback_bindings += 1
+	for id: int in _fallback_slots:
+		var slot: Dictionary = _slots[id]
+		fallback_bindings += _missing_layers(slot.look, slot.layers, missing)
 	report.layers = {"used": held.size(), "allocated": _next_layer - _free_layers.size(), "capacity": LAYERS}
+	if counts.has("layer_storage"): report.layers.gpu_storage = counts.layer_storage
 	report.textures = _layer_counts.duplicate()
 	# without_layer counts historical attempts/displacements. These two
 	# report current live fallbacks, including repairs in this snapshot.
@@ -1060,35 +1149,47 @@ func _ray_reconstruction_trusted(requested: bool) -> bool:
 
 ## Defines a slot for a node's mesh (and the morph pose it shows) when new or
 ## changed. False when the mesh has nothing to trace.
-func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary, next_frame := -1, weight := 0.0, wind: ShaderMaterial = null, transform := Transform3D.IDENTITY, wind_sample: Array = []) -> bool:
-	var slot: Dictionary = _slots.get(id, {})
+func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary, next_frame := -1, weight := 0.0, wind: ShaderMaterial = null, transform := Transform3D.IDENTITY, wind_sample: Array = STILL_POSE) -> bool:
+	var slot: Dictionary = _slots.get(id, EMPTY_SLOT)
 	# A generic update must revalidate any tracked batch's phase-only path.
-	_invalidate_wind_owner(slot, id)
+	if slot.has("wind_owner"): _invalidate_wind_owner(slot.wind_owner, id)
+	var defined: bool = not slot.is_empty() and slot.mesh == mesh
+	var changed: bool = not defined or slot.look != look
+	var pose := Vector3(frame, next_frame, weight)
+	# Rigid parts can move every frame while reusing all their slot data.
+	# The caller still submits the transform. Leaving wind needs a deform op.
+	if not changed and wind == null and slot.wind_pose.is_empty():
+		if slot.pose == pose: return true
+		# Animated figures already have their topology, material and no-wind
+		# constants. Only the morph positions need to cross the render queue.
+		if frame >= 0:
+			var bytes := _pose_bytes(mesh, frame, next_frame, weight)
+			slot.pose = pose
+			if not bytes.is_empty():
+				ops.append(["pose", id, bytes])
+				if _profile_snapshot and _profile_model_stage: snapshot_profile_counts.model_pose_ops += 1
+			return true
 	var data := _arrays(mesh)
 	if data.is_empty(): return false
 	var vertices: PackedVector3Array = data.vertex
-	var defined := true
 	var record := PackedByteArray()
-	if slot.is_empty() or slot.mesh != mesh or slot.look != look:
+	if changed:
 		if not slot.is_empty(): _retry_layers_pending = true
-		var material := _material(look)
+		var material := _material(look, id)
 		# Records of slots whose texture gave its layer up here, in order.
 		ops.append_array(_layer_ops)
 		_layer_ops.clear()
 		record = material[0]
-		if slot.is_empty() or slot.mesh != mesh:
-			defined = false
-			slot = {}
+		if not defined: slot = {}
 		slot.look = look
 		slot.flags = material[1]
 		slot.layers = material[2]
 		slot.mesh = mesh
 		_slots[id] = slot
-	var pose := Vector3(frame, next_frame, weight)
 	if wind != null and wind_sample.is_empty():
 		wind_sample = [wind.get_shader_parameter("tree_phase"), wind.get_shader_parameter("tree_amount"), wind.get_meta(ELTreeWind.ROOT)]
-	var wind_pose := [wind_sample[0], wind_sample[1], wind_sample[2], transform] if wind != null else []
-	var previous_wind: Array = slot.get("wind_pose", [])
+	var wind_pose := [wind_sample[0], wind_sample[1], wind_sample[2], transform] if wind != null else STILL_POSE
+	var previous_wind: Array = slot.get("wind_pose", STILL_POSE)
 	var positions := PackedByteArray()
 	var parameters := PackedByteArray()
 	var posed: bool = slot.get("pose") != pose or previous_wind != wind_pose
@@ -1097,28 +1198,11 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 		# change constants, not vertices; the deform hook (Look.DEFORM) applies
 		# the same world-space bend before rebuilding this placement's BLAS.
 		if slot.get("pose") != pose:
-			var source: PackedVector3Array = vertices if frame < 0 else mesh.get_meta("morph_positions")[frame]
-			var blended := false
-			if next_frame >= 0 and weight > 0.0:
-				var blend_at := Time.get_ticks_usec() if _profile_snapshot else 0
-				# Match the raster mesh's normalized blend between the two frames.
-				var next: PackedVector3Array = mesh.get_meta("morph_positions")[next_frame]
-				if NATIVE:
-					positions = blend_positions(source, next, weight)
-					blended = true
-				else:
-					source = source.duplicate()
-					for i in source.size(): source[i] = source[i].lerp(next[i], weight)
-				if _profile_snapshot:
-					snapshot_profile_us.morph_blend += Time.get_ticks_usec() - blend_at
-					snapshot_profile_counts.morph_vertices += source.size()
-					if _profile_model_stage:
-						_profile_model_blends.append([mesh.get_instance_id(), frame, next_frame, weight, source.size()])
-			if not blended: positions = source.to_byte_array()
+			positions = _pose_bytes(mesh, frame, next_frame, weight, vertices)
 		var wind_at := Time.get_ticks_usec() if _profile_snapshot else 0
-		parameters = slot.get("wind_parameters", PackedByteArray())
-		if parameters.size() == 80 and wind_pose.is_empty() and previous_wind.is_empty():
-			pass # An ordinary morph retains the immutable no-wind constants.
+		parameters = slot.get("wind_parameters", NO_WIND)
+		if wind == null:
+			parameters = NO_WIND
 		elif parameters.size() == 80 and wind_pose.size() == 4 and previous_wind.size() == 4 \
 			and wind_pose[1] == previous_wind[1] and wind_pose[2] == previous_wind[2] and wind_pose[3] == previous_wind[3]:
 			# Placements, roots and amplitude normally stay fixed. Preserve
@@ -1134,7 +1218,6 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 			parameters = _wind_parameters(wind, transform, wind_sample)
 		if _profile_snapshot:
 			snapshot_profile_us.wind_parameters += Time.get_ticks_usec() - wind_at
-			snapshot_profile_counts.pose_bytes += positions.size()
 			if wind != null: snapshot_profile_counts.wind_vertices += vertices.size()
 		slot.pose = pose
 		slot.wind_pose = wind_pose
@@ -1152,7 +1235,50 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 	if posed: slot.wind_parameters = parameters
 	return true
 
-## Look.DEFORM's bytes for a mesh that stands still.
+func _pose_bytes(mesh: Mesh, frame: int, next_frame: int, weight: float, rest: Variant = null) -> PackedByteArray:
+	var positions: PackedByteArray
+	if frame >= 0:
+		var blending := next_frame >= 0 and weight > 0.0
+		var blend_at := Time.get_ticks_usec() if _profile_snapshot else 0
+		# Figures playing the same clip can request identical morphs. Keep
+		# only the first exact sample per mesh so independent animation clocks
+		# cannot grow a list of weights, or inherit a nearby figure's pose.
+		var first: Variant = _morph_bytes.get(mesh) if _rest_bytes != null else null
+		var same_pair: bool = first != null and first[1] == frame and first[2] == next_frame
+		if same_pair and first[0] == weight:
+			positions = first[3]
+		elif same_pair and blending and NATIVE:
+			# Only retain packed input frames when a second weight actually
+			# needs them. A shared pose or single figure needs no extra storage.
+			if first.size() == 5:
+				var frames: Array = first[4]
+				first.append(frames[frame].to_byte_array())
+				first.append(frames[next_frame].to_byte_array())
+			positions = ClassDB.class_call_static(&"ELNativePathTrace", &"blend", first[5], first[6], weight)
+			if _profile_snapshot: snapshot_profile_counts.morph_vertices += positions.size() / 12
+		else:
+			# Independent weights still use the same clip's source frames.
+			var frames: Array = first[4] if first != null else mesh.get_meta("morph_positions")
+			var source: PackedVector3Array = frames[frame]
+			positions = blend_positions(source, frames[next_frame], weight) if blending else source.to_byte_array()
+			if first == null and _rest_bytes != null: _morph_bytes[mesh] = [weight, frame, next_frame, positions, frames]
+			if _profile_snapshot and blending: snapshot_profile_counts.morph_vertices += source.size()
+		if _profile_snapshot and blending:
+			snapshot_profile_us.morph_blend += Time.get_ticks_usec() - blend_at
+			if _profile_model_stage:
+				_profile_model_blends.append([mesh.get_instance_id(), frame, next_frame, weight, positions.size() / 12])
+	elif _rest_bytes != null:
+		# Copies of a model or tree share immutable rest geometry. Their
+		# transforms, wind parameters and animated morphs remain independent.
+		if not _rest_bytes.has(mesh): _rest_bytes[mesh] = rest.to_byte_array()
+		positions = _rest_bytes[mesh]
+	else: positions = rest.to_byte_array()
+	if _profile_snapshot: snapshot_profile_counts.pose_bytes += positions.size()
+	return positions
+
+## Slots without wind share immutable defaults, including ordinary morphs.
+const STILL_POSE := []
+const EMPTY_SLOT := {}
 static var NO_WIND := _wind_parameters(null, Transform3D.IDENTITY)
 
 ## Which rays meet an object (Effect.RAY_*).
@@ -1198,20 +1324,27 @@ static func _wind_parameters(wind: ShaderMaterial, transform: Transform3D, sampl
 ## material records stay cached, and leaving the region releases the slots.
 func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups: Variant = null, group_key: Variant = null) -> void:
 	_wind_frame += 1
+	var standalone := _rest_bytes == null
+	if standalone: _rest_bytes = {}
 	var cycle := []
 	var active_groups := 0
 	var membership_changed := false
 	for node: MultiMeshInstance3D in _wind_nodes:
 		var checks_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		if not is_instance_valid(node) or not node.is_visible_in_tree(): continue
+		var multimesh := node.multimesh
+		var node_id := node.get_instance_id()
+		if multimesh == null or multimesh.mesh == null:
+			# Region cuts revisit nodes between scans. Streaming can clear
+			# either resource and refill it later at the same revision.
+			_wind_placements.erase(node_id)
+			continue
 		var material := node.material_override as ShaderMaterial
 		if material == null: continue
 		var sample := _wind_sample(material)
 		if not sample.moving: continue
-		var multimesh := node.multimesh
 		var visible_count := multimesh.visible_instance_count
 		var count := multimesh.instance_count if visible_count < 0 else visible_count
-		var node_id := node.get_instance_id()
 		var ids: Array = _wind_ids.get(node_id, [])
 		if not _wind_ids.has(node_id): _wind_ids[node_id] = ids
 		while ids.size() < count:
@@ -1313,6 +1446,7 @@ func _trace_wind_batches(ops: Array, instances: Array, live: Dictionary, groups:
 				membership_changed = true
 			active_groups += 1
 		if _profile_snapshot: snapshot_profile_us.wind_append += Time.get_ticks_usec() - append_at
+	if standalone: _rest_bytes = null
 	if groups != null:
 		var append_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		if active_groups != _wind_groups.size():
@@ -1362,14 +1496,17 @@ func _refresh_wind(ops: Array, delta: float) -> void:
 func _sway(ops: Array, held: WindBatch, phase: Vector3) -> void:
 	held.phase = phase
 	for id in held.ids:
-		var slot: Dictionary = _slots.get(id, {})
-		if slot.get("wind_pose", []).is_empty(): continue
+		if not _slots.has(id): continue
+		var slot: Dictionary = _slots[id]
+		var pose: Array = slot.wind_pose
+		if pose.is_empty(): continue
 		var parameters: PackedByteArray = slot.wind_parameters.duplicate()
 		parameters.encode_float(64, phase.x)
 		parameters.encode_float(68, phase.y)
 		parameters.encode_float(72, phase.z)
 		slot.wind_parameters = parameters
-		slot.wind_pose = [phase, slot.wind_pose[1], slot.wind_pose[2], slot.wind_pose[3]]
+		# Only the parameter bytes are queued. The pose belongs to this slot.
+		pose[0] = phase
 		ops.append(["deform", id, parameters])
 
 ## ShaderMaterial setters do not emit Resource.changed. Read each unique
@@ -1423,17 +1560,19 @@ func _wind_surface(node: MultiMeshInstance3D, material: ShaderMaterial, sample: 
 	sample.look_frame = _wind_frame
 	return sample.look
 
-func _invalidate_wind_owner(slot: Dictionary, id: int) -> void:
-	if slot.has("wind_owner"):
-		var held: WindBatch = _wind_placements.get(slot.wind_owner)
-		if held != null and held.live.has(id): held.group = []
+func _invalidate_wind_owner(owner: int, id: int) -> void:
+	var held: WindBatch = _wind_placements.get(owner)
+	if held != null and held.live.has(id): held.group = []
 
 func _forget_snapshot_slot(id: int) -> void:
-	_invalidate_wind_owner(_slots.get(id, {}), id)
+	var slot: Dictionary = _slots.get(id, EMPTY_SLOT)
+	if slot.has("wind_owner"): _invalidate_wind_owner(slot.wind_owner, id)
+	_fallback_slots.erase(id)
 	_slots.erase(id)
 
 func _clear_snapshot_slots() -> void:
 	_slots.clear()
+	_fallback_slots.clear()
 	_wind_epoch += 1
 
 func _wind_batch_placements(node: MultiMeshInstance3D, material: ShaderMaterial, ids: Array, count: int) -> Array:
@@ -1525,7 +1664,8 @@ func _prune_wind_batches() -> void:
 ## A texture left without a layer (the array is full) is traced in its
 ## average colour and keeps its alpha classification, though without texels
 ## to test its cut is traced solid (cutouts take layers first, see _layer).
-func _material(look: Dictionary) -> Array:
+## Supply the slot ID for committed bindings, omit it for standalone records.
+func _material(look: Dictionary, slot_id: Variant = null) -> Array:
 	var flags: int = look.get("flags", 0)
 	var texture: Texture2D = look.texture
 	var albedo := _layer(texture, look.get("solid", false))
@@ -1534,36 +1674,56 @@ func _material(look: Dictionary) -> Array:
 		flags |= SURFACE_ALPHA
 	# Metal has no emission: that layer carries where its texels are metal.
 	var second_texture: Texture2D = look.get("emission_texture") if (flags & SURFACE_EMISSION) != 0 else look.get("metal_texture")
-	var second := _layer(second_texture)
-	var shown := look.duplicate()
+	var second := _layer(second_texture, false, (flags & SURFACE_EMISSION) != 0)
+	if slot_id != null:
+		if (albedo[0] < 0 and texture != null) or (second[0] < 0 and second_texture != null):
+			_fallback_slots[slot_id] = true
+		else:
+			_fallback_slots.erase(slot_id)
+	# Only these two colours change on fallback. Keep the cached look intact
+	# without copying its entire dictionary for each material update.
+	var tint: Color = look.get("tint", Color.WHITE)
+	var emission: Color = look.get("emission", Color.BLACK)
 	if albedo[0] < 0 and texture != null:
 		var average := _average(texture, look.get("solid", false))
-		var tint: Color = look.get("tint", Color.WHITE)
-		shown.tint = Color(tint.r * average.r, tint.g * average.g, tint.b * average.b, tint.a)
+		tint = Color(tint.r * average.r, tint.g * average.g, tint.b * average.b, tint.a)
 		# Metal judged from texel colours has none to judge: diffuse instead.
 		if (flags & SURFACE_METAL) != 0 and second[0] < 0: flags &= ~SURFACE_METAL
 	if second[0] < 0 and second_texture != null and (flags & SURFACE_EMISSION) != 0:
 		var average := _average(second_texture, false)
-		var emission: Color = look.get("emission", Color.BLACK)
 		if (flags & SURFACE_EMISSION_MULTIPLY) != 0:
-			shown.emission = Color(emission.r * average.r, emission.g * average.g, emission.b * average.b)
+			emission = Color(emission.r * average.r, emission.g * average.g, emission.b * average.b)
 			flags &= ~SURFACE_EMISSION_MULTIPLY
 		else:
-			shown.emission = Color(emission.r + average.r, emission.g + average.g, emission.b + average.b)
-	return [_material_record(shown, albedo[0], second[0], flags), flags, [albedo[0], second[0]]]
+			emission = Color(emission.r + average.r, emission.g + average.g, emission.b + average.b)
+	return [_material_record(look, albedo[0], second[0], flags, tint, emission), flags, [albedo[0], second[0]]]
 
-static func _material_record(look: Dictionary, layer: int, emission_layer: int, flags: int) -> PackedByteArray:
-	var tint: Color = look.get("tint", Color.WHITE)
-	var emission: Color = look.get("emission", Color.BLACK)
+static func _material_record(look: Dictionary, layer: int, emission_layer: int, flags: int, tint: Color, emission: Color) -> PackedByteArray:
 	var uv: Vector4 = look.get("uv", Vector4(1, 1, 0, 0))
 	# The render thread fills the first corner. The remaining fields match Slot
 	# in the addon's shaders, with all vectors aligned to 16 bytes.
-	var record := PackedInt32Array([0, layer, _shader_flags(flags), emission_layer]).to_byte_array()
-	record.append_array(PackedFloat32Array([
-		tint.r, tint.g, tint.b, look.get("opacity", look.get("cutoff", 0.0)),
-		emission.r, emission.g, emission.b, look.get("emission_energy", 0.0),
-		uv.x, uv.y, uv.z, uv.w]).to_byte_array())
-	record.append_array(PackedInt32Array([-1, -1, flags, 0]).to_byte_array())
+	var record := PackedByteArray()
+	record.resize(80)
+	record.encode_s32(0, 0)
+	record.encode_s32(4, layer)
+	record.encode_s32(8, _shader_flags(flags))
+	record.encode_s32(12, emission_layer)
+	record.encode_float(16, tint.r)
+	record.encode_float(20, tint.g)
+	record.encode_float(24, tint.b)
+	record.encode_float(28, look.get("opacity", look.get("cutoff", 0.0)))
+	record.encode_float(32, emission.r)
+	record.encode_float(36, emission.g)
+	record.encode_float(40, emission.b)
+	record.encode_float(44, look.get("emission_energy", 0.0))
+	record.encode_float(48, uv.x)
+	record.encode_float(52, uv.y)
+	record.encode_float(56, uv.z)
+	record.encode_float(60, uv.w)
+	record.encode_s32(64, -1)
+	record.encode_s32(68, -1)
+	record.encode_s32(72, flags)
+	record.encode_s32(76, 0)
 	return record
 
 ## What the addon has to know of a surface's flags. (A soft emitter lets rays
@@ -1583,6 +1743,7 @@ static func _shader_flags(flags: int) -> int:
 func _scan_statics(ops: Array) -> void:
 	var ground := []
 	var objects := []
+	var scanned := {}
 	for node: GeometryInstance3D in _static_nodes:
 		var id := node.get_instance_id()
 		var mesh: Mesh = node.multimesh.mesh if node is MultiMeshInstance3D else (node as MeshInstance3D).mesh
@@ -1593,8 +1754,10 @@ func _scan_statics(ops: Array) -> void:
 		# Instances change in place too: map objects hidden under the fog are
 		# shown by their instance transforms, which the count does not see.
 		var placement := 0
+		var batch_id := 0
 		if node is MultiMeshInstance3D:
 			var multimesh: MultiMesh = node.multimesh
+			batch_id = multimesh.get_instance_id()
 			count = multimesh.instance_count if multimesh.visible_instance_count < 0 else multimesh.visible_instance_count
 			var wrapped := ELTreeWind.base(node.material_override)
 			var material := ELAdventureBakedLight.base(wrapped) as BaseMaterial3D
@@ -1607,7 +1770,8 @@ func _scan_statics(ops: Array) -> void:
 			if node.has_meta(ELAdventureScene.PLACEMENT_REVISION):
 				placement = int(node.get_meta(ELAdventureScene.PLACEMENT_REVISION)) * 2 + int(fog_colours)
 			else: placement = hash([multimesh.buffer, fog_colours])
-		if cached.is_empty() or cached[0] != node.global_transform or cached[1] != count or cached[3] != placement:
+		# A replacement MultiMesh can start at the same revision and count.
+		if cached.is_empty() or cached[0] != node.global_transform or cached[1] != count or cached[3] != placement or cached[4] != batch_id:
 			var placed := []
 			if node is MultiMeshInstance3D:
 				var multimesh: MultiMesh = node.multimesh
@@ -1618,10 +1782,12 @@ func _scan_statics(ops: Array) -> void:
 					placed.append([id, node.global_transform * transform, Effect.RAY_GEOMETRY, roundi(multimesh.get_instance_color(i).r * 255.0) if fog_colours else 255])
 			else:
 				placed.append([id, node.global_transform, Effect.RAY_GEOMETRY, 255])
-			cached = [node.global_transform, count, placed, placement]
-			_static_cache[id] = cached
+			cached = [node.global_transform, count, placed, placement, batch_id]
+		scanned[id] = cached
 		if node is MultiMeshInstance3D and node.get_parent() is ELAdventureScene: objects.append_array(cached[2])
 		else: ground.append_array(cached[2])
+	# Release retired batches without mutating previously submitted rows.
+	_static_cache = scanned
 	_static_ground = ground
 	_static_objects = objects
 	_cut_statics(ops, true)
@@ -1635,12 +1801,22 @@ func _cut_statics(ops: Array, refresh := false) -> void:
 			var at: Vector3 = (row[1] as Transform3D).origin
 			if _region.has_point(Vector2(at.x, at.z)): entries.append(row)
 	var wanted := {}
-	for row: Array in entries: wanted[row[0]] = true
+	var last_id := 0
+	for row: Array in entries:
+		if row[0] == last_id: continue
+		last_id = row[0]
+		wanted[last_id] = true
 	var live := {}
+	var masks := {}
 	for node: GeometryInstance3D in _static_nodes:
 		if not is_instance_valid(node) or not node.is_visible_in_tree(): continue
 		var id := node.get_instance_id()
 		if not wanted.has(id): continue
+		if not refresh and node is MultiMeshInstance3D:
+			# A camera cut between scans must not bind stale placements to
+			# a newly streamed batch, or dereference a cleared MultiMesh.
+			var batch: MultiMesh = node.multimesh
+			if batch == null or batch.mesh == null or batch.get_instance_id() != _static_cache[id][4]: continue
 		# A region cut admits only newly seen batches. The normal scan still
 		# refreshes in-place material edits, without allocating map-wide art.
 		if refresh or not _slots.has(id):
@@ -1648,12 +1824,21 @@ func _cut_statics(ops: Array, refresh := false) -> void:
 			var mesh: Mesh = node.multimesh.mesh if node is MultiMeshInstance3D else (node as MeshInstance3D).mesh
 			if look.is_empty() or mesh == null or not _update_slot(ops, id, mesh, -1, look): continue
 		live[id] = true
+		var mask := _ray_mask(id)
+		if mask != Effect.RAY_GEOMETRY: masks[id] = mask
 	_static_live = live
-	entries = entries.filter(func(row: Array) -> bool: return live.has(row[0]))
-	for i in entries.size():
-		var row: Array = entries[i]
-		var mask := _ray_mask(row[0])
-		if row[2] != mask: entries[i] = [row[0], row[1], mask, row[3]]
+	# All cached rows use RAY_GEOMETRY. Most cuts therefore need no more
+	# work. Compact exceptions in the new list, never editing shared rows.
+	if live.size() != wanted.size() or not masks.is_empty():
+		var kept := 0
+		for i in entries.size():
+			var row: Array = entries[i]
+			var id: int = row[0]
+			if not live.has(id): continue
+			if masks.has(id): entries[kept] = [id, row[1], masks[id], row[3]]
+			elif kept != i: entries[kept] = row
+			kept += 1
+		entries.resize(kept)
 	if entries != _static_entries:
 		_static_entries = entries
 		_static_version += 1
@@ -1754,10 +1939,46 @@ func _benchmark(window_size: String) -> void:
 			size.x, size.y, "on " if on else "off", mean[0], mean[1], mean[2], mean[3], _slots.size(), _static_entries.size()])
 	get_tree().quit()
 
+func _authored_lamps() -> Array:
+	var part_at := Time.get_ticks_usec() if _profile_snapshot else 0
+	var authored := []
+	var previous_lamps := _raster_lamps.size()
+	if is_instance_valid(_effects):
+		for item: Dictionary in _effects.lights:
+			if item.active: _authored_lamp(item.node, authored)
+	var frustum: Array[Plane] = []
+	if is_instance_valid(_camera): frustum = _camera.get_frustum()
+	for source: ELAdventureEffects in _adventure_effects:
+		if not is_instance_valid(source): continue
+		for item: Dictionary in source._spec_lights.values(): _authored_lamp(item.node, authored, frustum, true)
+		for omni: OmniLight3D in source.lights.values(): _authored_lamp(omni, authored, frustum)
+	if is_instance_valid(_root) and _root is ELAdventureScene:
+		for omni: OmniLight3D in _root.object_lights.lamps: _authored_lamp(omni, authored, frustum)
+	if previous_lamps > 0 and _raster_lamps.size() > previous_lamps:
+		# Scripted lights can be created/freed repeatedly without leaving PT.
+		# Check the old restoration list once per batch, not once per new lamp.
+		var kept := 0
+		for i in _raster_lamps.size():
+			if i < previous_lamps and not is_instance_valid(_raster_lamps[i]): continue
+			if kept != i: _raster_lamps[kept] = _raster_lamps[i]
+			kept += 1
+		if kept != _raster_lamps.size(): _raster_lamps.resize(kept)
+	if _profile_snapshot:
+		snapshot_profile_us.lights_authored = Time.get_ticks_usec() - part_at
+		snapshot_profile_counts.lights_authored = authored.size()
+	# Large maps may contain more authored lamps than the ray budget. Keep
+	# those nearest the camera, and never write past the fixed light buffer.
+	if authored.size() > LIGHT_LIMIT:
+		var eye := _camera.global_position if is_instance_valid(_camera) else Vector3.ZERO
+		authored = _rank_lights(authored, LIGHT_LIMIT, true, eye)
+	return authored
+
 ## The effects' light: each glowing particle system as one soft source, and
 ## the effects' own point lights. Only transparent additive models keep their
 ## raster light while the opaque pass traces it. Returns packed place/colour pairs.
 func _effect_lights(delta := 0.0) -> PackedFloat32Array:
+	var authored := _authored_lamps()
+	var glow_limit := LIGHT_LIMIT - authored.size()
 	var found := []
 	var figure := []
 	var part_at := Time.get_ticks_usec() if _profile_snapshot else 0
@@ -1767,43 +1988,100 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 	# shadow ray a pixel spends on them land on the light that matters.
 	glows = ELGlowLights.merged(glows, SPELL_MERGE)
 	if _profile_snapshot: snapshot_profile_us.lights_battle = Time.get_ticks_usec() - part_at
-	var battle := glows.size()
+	var spells := []
+	var glow_count := glows.size()
+	if not glows.is_empty(): _shape_glows(glows, found, figure, spells, true)
 	# The map's glows light as lamps do, where they are (no battle ground to
 	# hang them over).
 	var merged_now := {}
+	var fixed_count := 0
 	_map_glow_age += delta
 	var refresh := _map_glow_age >= MAP_GLOW_SECONDS or delta <= 0.0
 	if refresh: _map_glow_age = 0.0
 	for source: ELAdventureEffects in _adventure_effects:
 		if not is_instance_valid(source): continue
 		var raw_at := Time.get_ticks_usec() if _profile_snapshot else 0
-		var merged: Variant = _merged_glows.get(source)
-		if refresh or merged == null: merged = ELGlowLights.merged(source.glow_sources(false, true))
-		merged_now[source] = merged
-		glows.append_array(merged)
+		# Stationary map patches have no fade history. Drop their cache
+		# while the budget is full so the first available frame reads them
+		# afresh. Carried lights must keep settling even when not submitted.
+		if glow_limit > 0:
+			var merged: Variant = _merged_glows.get(source)
+			if refresh or merged == null:
+				# Objects only supply ordinary map lamps. Their extent, colour
+				# and reach stay fixed for the same interval as their positions.
+				merged = []
+				_shape_glows(ELGlowLights.merged(source.glow_sources(false, true)), merged, figure, spells, false)
+			merged_now[source] = merged
+			found.append_array(merged)
+			fixed_count += merged.size()
+			glow_count += merged.size()
 		var carried_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		var carried := source.glow_sources(true)
 		if _profile_snapshot:
 			snapshot_profile_us.lights_carried = int(snapshot_profile_us.get("lights_carried", 0)) + Time.get_ticks_usec() - carried_at
 			snapshot_profile_counts.lights_carried = carried.size()
-		if not carried.is_empty(): glows.append_array(ELGlowLights.merged(carried))
+		if not carried.is_empty():
+			var moving := ELGlowLights.merged(carried)
+			_shape_glows(moving, found, figure, spells, false)
+			glow_count += moving.size()
 		if _profile_snapshot:
 			snapshot_profile_us.lights_map_sources = int(snapshot_profile_us.get("lights_map_sources", 0)) + Time.get_ticks_usec() - raw_at
 			snapshot_profile_counts.lights_map_effects = source.effects.size()
+	# Collection order decides equal-brightness ties across providers.
+	if _fixed_budget >= 0 and (refresh or _fixed_budget != glow_limit or merged_now.keys() != _merged_glows.keys()):
+		_fixed_budget = -1
 	_merged_glows = merged_now
 	if _profile_snapshot:
 		snapshot_profile_us.lights_glow = Time.get_ticks_usec() - part_at
 		part_at = Time.get_ticks_usec()
-	var spells := []
-	for index in glows.size():
-		var glow: Array = glows[index]
+	found.append_array(_steady_lights(spells, _spell_lights, delta, SPELL_SETTLING, SPELL_FADE))
+	found.append_array(_steady_figure_lights(figure, delta))
+	if _profile_snapshot:
+		snapshot_profile_us.lights_shape = Time.get_ticks_usec() - part_at
+		snapshot_profile_counts.lights_glows = glow_count
+	# Preserve authored light keys before filling the budget with inferred glow.
+	if fixed_count > 0 and found.size() == fixed_count:
+		if _fixed_budget != glow_limit:
+			if fixed_count > glow_limit: found = _rank_lights(found, glow_limit, false)
+			_fixed_pairs = _pack_light_pairs(found)
+			_fixed_budget = glow_limit
+		# Packed arrays are shared by reference. Never append to the cache.
+		return _pack_light_pairs(authored, _fixed_pairs.duplicate())
+	if glow_limit == 0:
+		# Held lights still settle above so they can return without a jump.
+		# There are no glow records to rank or upload this frame.
+		found.clear()
+	elif found.size() > glow_limit:
+		found = _rank_lights(found, glow_limit, false)
+	found.append_array(authored)
+	return _pack_light_pairs(found)
+
+static func _pack_light_pairs(found: Array, data := PackedFloat32Array()) -> PackedFloat32Array:
+	var offset := data.size()
+	data.resize(offset + found.size() * 8)
+	for light: Array in found:
+		var p: Vector3 = light[0]
+		var c: Vector3 = light[2]
+		data[offset] = p.x
+		data[offset + 1] = p.y
+		data[offset + 2] = p.z
+		data[offset + 3] = light[1]
+		data[offset + 4] = c.x
+		data[offset + 5] = c.y
+		data[offset + 6] = c.z
+		data[offset + 7] = light[3]
+		offset += 8
+	return data
+
+static func _shape_glows(glows: Array, found: Array, figure: Array, spells: Array, battle: bool) -> void:
+	for glow: Array in glows:
 		var colour: Vector3 = glow[2] * GLOW_STRENGTH
 		var peak := maxf(colour.x, maxf(colour.y, colour.z))
 		var steady: bool = glow.size() > 3 and glow[3]
 		var kind := int(glow[4]) if glow.size() > 4 else 0
 		var extent := clampf(glow[1], 0.1, 3.0)
 		var fire: bool = not steady and kind == 0 and glow.size() > 5 and glow[5]
-		if not steady and kind == 0 and index < battle:
+		if not steady and kind == 0 and battle:
 			# A spell is a light where its glow is, falling off with the
 			# distance squared, as a lamp or a torch held beside a figure is:
 			# far brighter than daylight next to it, so it outshines the sun's
@@ -1839,45 +2117,20 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 			figure.append([glow[0], extent, colour, reach])
 			continue
 		found.append([glow[0], extent, colour, reach])
-	found.append_array(_steady_lights(spells, _spell_lights, delta, SPELL_SETTLING, SPELL_FADE))
-	found.append_array(_steady_figure_lights(figure, delta))
-	if _profile_snapshot:
-		snapshot_profile_us.lights_shape = Time.get_ticks_usec() - part_at
-		snapshot_profile_counts.lights_glows = glows.size()
-		part_at = Time.get_ticks_usec()
-	var authored := []
-	if is_instance_valid(_effects):
-		for item: Dictionary in _effects.lights:
-			if item.active: _authored_lamp(item.node, authored)
-	var frustum: Array[Plane] = []
-	if is_instance_valid(_camera): frustum = _camera.get_frustum()
-	for source: ELAdventureEffects in _adventure_effects:
-		if not is_instance_valid(source): continue
-		for item: Dictionary in source._spec_lights.values(): _authored_lamp(item.node, authored, frustum, true)
-		for omni: OmniLight3D in source.lights.values(): _authored_lamp(omni, authored, frustum)
-	if is_instance_valid(_root) and _root is ELAdventureScene:
-		for omni: OmniLight3D in _root.object_lights.lamps: _authored_lamp(omni, authored, frustum)
-	if _profile_snapshot:
-		snapshot_profile_us.lights_authored = Time.get_ticks_usec() - part_at
-		snapshot_profile_counts.lights_authored = authored.size()
-	# Large maps may contain more authored lamps than the ray budget. Keep
-	# those nearest the camera, and never write past the fixed light buffer.
-	if authored.size() > LIGHT_LIMIT:
-		var eye := _camera.global_position if is_instance_valid(_camera) else Vector3.ZERO
-		authored.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(eye) < (b[0] as Vector3).distance_squared_to(eye))
-		authored.resize(LIGHT_LIMIT)
-	# Preserve authored light keys before filling the budget with inferred glow.
-	var glow_limit := maxi(LIGHT_LIMIT - authored.size(), 0)
-	if found.size() > glow_limit:
-		found.sort_custom(func(a, b): return a[2].length_squared() > b[2].length_squared())
-		found.resize(glow_limit)
-	found.append_array(authored)
-	var data := PackedFloat32Array()
-	for light: Array in found:
-		var p: Vector3 = light[0]
-		var c: Vector3 = light[2]
-		data.append_array([p.x, p.y, p.z, light[1], c.x, c.y, c.z, light[3]])
-	return data
+
+## Compute each distance or brightness once. Native vector sorting orders
+## ties by the collection index so equally ranked lights keep their order.
+static func _rank_lights(lights: Array, limit: int, nearest: bool, eye := Vector3.ZERO) -> Array:
+	var order := PackedVector2Array()
+	order.resize(lights.size())
+	for i in lights.size():
+		var light: Array = lights[i]
+		var key := (light[0] as Vector3).distance_squared_to(eye) if nearest else -(light[2] as Vector3).length_squared()
+		order[i] = Vector2(key, i)
+	order.sort()
+	var selected := []
+	for i in limit: selected.append(lights[int(order[i].y)])
+	return selected
 
 ## The native map lamps also light the ground through a raster overlay.
 ## During PT both raster contributions are suppressed: these actual sources
@@ -1890,21 +2143,21 @@ func _effect_lights(delta := 0.0) -> PackedFloat32Array:
 func _authored_lamp(omni: OmniLight3D, sources: Array, frustum: Array[Plane] = [], node := false) -> void:
 	if not is_instance_valid(omni): return
 	if not omni.has_meta("cull_mask"):
-		# Scripted lights can be created/freed repeatedly without leaving PT.
-		# Reclaim their dead restoration entries when a new lamp is registered.
-		for i in range(_raster_lamps.size() - 1, -1, -1):
-			if not is_instance_valid(_raster_lamps[i]): _raster_lamps.remove_at(i)
 		omni.set_meta("cull_mask", omni.light_cull_mask)
 		omni.light_cull_mask &= ELCombatEffects.LIT_ADDITIVE_LAYER
 		_raster_lamps.append(omni)
 	# Native particle glow already supplies the ray light. Its pooled raster
 	# lamp still needs suppression/restoration, but must not be added twice.
 	if omni.get_meta(ELAdventureObjectLights.INFERRED_GLOW, false): return
-	if not omni.is_visible_in_tree() or omni.light_energy <= 0.0: return
+	if not omni.is_visible_in_tree() or omni.light_negative: return
+	var energy := omni.light_energy
+	if energy <= 0.0: return
+	var at := omni.global_position
+	var reach := omni.omni_range
 	for plane: Plane in frustum:
-		if plane.distance_to(omni.global_position) > omni.omni_range: return
-	var c := omni.light_color.srgb_to_linear() * omni.light_energy
-	sources.append([omni.global_position, 0.15, Vector3(c.r, c.g, c.b), -omni.omni_range if node else omni.omni_range])
+		if plane.distance_to(at) > reach: return
+	var c := omni.light_color.srgb_to_linear() * energy
+	sources.append([at, 0.15, Vector3(c.r, c.g, c.b), -reach if node else reach])
 
 ## Effect lights, steadied as the raster lamps are (ELGlowLights): a Kinet
 ## hero's wing sparkles regroup from frame to frame and leave a gap of a few
@@ -1923,20 +2176,39 @@ func _steady_figure_lights(lights: Array, delta: float) -> Array:
 	return _steady_lights(lights, _figure_lights, delta, ELGlowLights.SMOOTHING, ELGlowLights.FIGURE_FADE)
 
 func _steady_lights(lights: Array, held: Array, delta: float, smoothing: float, fade: float) -> Array:
+	if held.is_empty():
+		held.assign(lights)
+		return lights.duplicate()
 	var blend := 1.0 - exp(-delta / smoothing) if delta > 0.0 else 1.0
 	var slow := 1.0 - exp(-delta / fade) if delta > 0.0 else 1.0
 	var left := held.duplicate()
+	# Decode the previous positions once, outside the nearest-light search.
+	# Keep both lists in collection order for equal distances and fading.
+	var positions := PackedVector3Array()
+	var fires := PackedByteArray()
+	if not lights.is_empty():
+		for candidate: Array in left:
+			positions.append(candidate[0])
+			fires.append(int(candidate[3] < 0.0))
 	var result := []
 	for light: Array in lights:
 		var nearest := -1
+		var closest := FIGURE_MATCH
+		var at: Vector3 = light[0]
+		var fire := int(light[3] < 0.0)
 		for i in left.size():
 			# A spell's fire (negative reach) only follows a fire.
-			if (left[i][3] < 0.0) != (light[3] < 0.0): continue
-			var d: float = left[i][0].distance_to(light[0])
-			if d < FIGURE_MATCH and (nearest < 0 or d < left[nearest][0].distance_to(light[0])): nearest = i
+			if fires[i] != fire: continue
+			var d := positions[i].distance_to(at)
+			if d < closest:
+				closest = d
+				nearest = i
+				if d == 0.0: break
 		if nearest >= 0:
 			var last: Array = left[nearest]
 			left.remove_at(nearest)
+			positions.remove_at(nearest)
+			fires.remove_at(nearest)
 			light = [last[0].lerp(light[0], blend), lerpf(last[1], light[1], blend), last[2].lerp(light[2], blend), lerpf(last[3], light[3], blend)]
 		result.append(light)
 	for last: Array in left:
@@ -1958,17 +2230,51 @@ func _steady_lights(lights: Array, held: Array, delta: float, smoothing: float, 
 ## its own spell.
 const SPELL_SHADOW_SIZE := 0.15
 const SPELL_BODY_CLEARANCE := 0.8
+
+## Unchanged map lights keep their upload records. Compare the compact bytes
+## exactly, including signed zeros, and never modify a previously queued frame.
+func _frame_light_records(lights: PackedFloat32Array) -> PackedFloat32Array:
+	var bytes := lights.to_byte_array()
+	if bytes != _last_light_bytes:
+		_last_light_bytes = bytes
+		var packed := _expand_light_records(bytes)
+		_last_light_records = packed[0]
+		_track_lamp_colour = packed[1]
+		_tracked_lamps = packed[2]
+	return _last_light_records
+
 static func _light_records(lights: PackedFloat32Array) -> PackedFloat32Array:
-	var records := PackedFloat32Array()
-	for at in range(0, lights.size(), 8):
-		var extent := absf(lights[at + 3])
-		var spell := lights[at + 3] < 0.0
+	return _expand_light_records(lights.to_byte_array())[0]
+
+static func _expand_light_records(bytes: PackedByteArray) -> Array:
+	var tracked := PackedInt32Array()
+	if bytes.is_empty(): return [PackedFloat32Array(), false, tracked]
+	var pairs := bytes.to_vector4_array()
+	# Two vec4s per light. Use sparse indices for up to half the lights,
+	# otherwise the addon can scan the contiguous records directly.
+	var sparse_limit := pairs.size() / 4
+	var records := PackedVector4Array()
+	records.resize(pairs.size() * 2)
+	for at in range(0, pairs.size(), 2):
+		var offset := at * 2
+		var position := pairs[at]
+		var colour := pairs[at + 1]
+		var extent := absf(position.w)
+		var spell := position.w < 0.0
+		var reach := colour.w
 		# (shadow rays end up to 0.7 of the radius from the middle)
-		records.append_array([lights[at], lights[at + 1], lights[at + 2], SPELL_SHADOW_SIZE / 0.7 if spell else extent,
-			lights[at + 4], lights[at + 5], lights[at + 6], absf(lights[at + 7]),
-			0.0, 0.0, 0.0, -2.0,
-			extent, ((2.0 if lights[at + 7] < 0.0 else 1.0) if spell else (-1.0 if lights[at + 7] < 0.0 else 0.0)), maxf(extent, SPELL_BODY_CLEARANCE) if spell else 0.0, 0.0])
-	return records
+		position.w = SPELL_SHADOW_SIZE / 0.7 if spell else extent
+		colour.w = absf(reach)
+		var kind := (2.0 if reach < 0.0 else 1.0) if spell else (-1.0 if reach < 0.0 else 0.0)
+		# Only a moving fire opts into pt_hook_lamp_history.
+		if kind > 1.5: tracked.append(at >> 1)
+		records[offset] = position
+		records[offset + 1] = colour
+		records[offset + 2] = Vector4(0, 0, 0, -2)
+		records[offset + 3] = Vector4(extent, kind, maxf(extent, SPELL_BODY_CLEARANCE) if spell else 0.0, 0)
+	var track := not tracked.is_empty()
+	if tracked.size() > sparse_limit: tracked.clear()
+	return [records.to_byte_array().to_float32_array(), track, tracked]
 
 ## Bloom on the scene's environment and HDR glowing particles while tracing
 ## (ELEffectLook); the bloom preference decides again when it stops.
@@ -1978,7 +2284,7 @@ func _bloom(on: bool) -> void:
 		return
 	if on: _env.set_meta(ELEffectLook.TRACED, true)
 	elif _env.has_meta(ELEffectLook.TRACED): _env.remove_meta(ELEffectLook.TRACED)
-	ELEffectLook.sync(_env, _effects)
+	ELEffectLook.sync(_env, _effects if is_instance_valid(_effects) else null)
 
 func _restore_effect_lights() -> void:
 	for omni: OmniLight3D in _raster_lamps:
@@ -2031,27 +2337,31 @@ func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
 		if effect and not fullbright: return {}
 		if base.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and not fullbright: return {}
 		var emitting := base.emission_enabled and base.emission_energy_multiplier > 0.0
-		var soft := (fullbright or emitting) and base.blend_mode == BaseMaterial3D.BLEND_MODE_MIX and (effect or base.transparency in [
-			BaseMaterial3D.TRANSPARENCY_ALPHA, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS])
-		if not soft and base.transparency not in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]: return {}
-		var look := {"texture": base.albedo_texture, "tint": base.albedo_color.srgb_to_linear(),
-			"uv": Vector4(base.uv1_scale.x, base.uv1_scale.y, base.uv1_offset.x, base.uv1_offset.y),
+		var transparency := base.transparency
+		var cutout := transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		var soft := (fullbright or emitting) and base.blend_mode == BaseMaterial3D.BLEND_MODE_MIX and (
+			effect or transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS)
+		if not soft and not cutout and transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: return {}
+		var colour := base.albedo_color
+		var scale := base.uv1_scale
+		var offset := base.uv1_offset
+		var look := {"texture": base.albedo_texture, "tint": colour.srgb_to_linear(),
+			"uv": Vector4(scale.x, scale.y, offset.x, offset.y),
 			"flags": 0 if base.texture_repeat else SURFACE_CLAMP_UV}
 		if base.cull_mode == BaseMaterial3D.CULL_BACK: look.flags |= SURFACE_PRIMARY_CULL_BACK
-		var cutout := base.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		if cutout:
-			look.cutoff = base.alpha_scissor_threshold / maxf(base.albedo_color.a, 0.000001)
+			look.cutoff = base.alpha_scissor_threshold / maxf(colour.a, 0.000001)
 		if fullbright: look.flags |= SURFACE_FULLBRIGHT
 		elif base.metallic > 0.0:
 			look.flags |= SURFACE_METAL
 			look.metal_texture = base.metallic_texture
 		if painted: look.flags |= SURFACE_UNLIT_SHADOWED
 		if soft:
-			if base.albedo_color.a <= 0.0: return {}
+			if colour.a <= 0.0: return {}
 			look.flags |= SURFACE_SOFT_EMITTER
 			if cutout: look.flags |= SURFACE_SOFT_CUTOUT
-			else: look.opacity = base.albedo_color.a
-		if base.emission_enabled and base.emission_energy_multiplier > 0.0:
+			else: look.opacity = colour.a
+		if emitting:
 			look.flags |= SURFACE_EMISSION
 			if base.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY: look.flags |= SURFACE_EMISSION_MULTIPLY
 			look.emission = base.emission.srgb_to_linear()
@@ -2109,12 +2419,14 @@ func _arrays(mesh: Mesh) -> Dictionary:
 ## that does not (that one is traced in its average colour from then on, and
 ## its slots' records are sent again), so cutout shadows stay right. A
 ## texture left without a layer keeps its alpha classification.
-func _layer(texture: Texture2D, solid := false) -> Array:
+func _layer(texture: Texture2D, solid := false, needs_average := true) -> Array:
 	if texture == null: return [-1, false]
 	var key := [texture, solid]
 	if _layers.has(key):
 		var known: Array = _layers[key]
-		if known[0] >= 0: _pinned[known[0]] = true
+		if known[0] >= 0:
+			_pinned[known[0]] = true
+			if not _cold_layers.is_empty(): _cold_layers.erase(known[0])
 		else: _retry_layers_pending = true
 		return known
 	_layer_counts.textures += 1
@@ -2130,10 +2442,29 @@ func _layer(texture: Texture2D, solid := false) -> Array:
 			_pinned[layer] = true
 			_effect.queue_layer(layer, image.get_data())
 		else:
+			# _material falls back to this prepared image's linear average.
+			# Reuse it before discarding it to avoid a second texture read
+			# and resize. Metal masks have no average-colour fallback.
+			if needs_average and not _averages.has(key):
+				_averages[key] = PtScene.linear_mean(image)
 			_layer_counts.without_layer += 1
 			_retry_layers_pending = true
 	_layers[key] = entry
 	return entry
+
+## Most slots need no repair. Allocate texture keys only for missing bindings.
+## A single key may be shared by both bindings or by many different slots.
+static func _missing_layers(look: Dictionary, layers: Array, missing: Dictionary) -> int:
+	var count := 0
+	if layers[0] < 0 and look.texture != null:
+		missing[[look.texture, bool(look.get("solid", false))]] = true
+		count += 1
+	if layers[1] < 0 and (look.has("emission_texture") or look.has("metal_texture")):
+		var second: Texture2D = look.get("emission_texture") if (int(look.get("flags", 0)) & SURFACE_EMISSION) != 0 else look.get("metal_texture")
+		if second != null:
+			missing[[second, false]] = true
+			count += 1
+	return count
 
 ## Retry only after the snapshot's live set is complete. Known failed keys
 ## stay non-allocating in _layer: alpha displacement calls _material while
@@ -2142,18 +2473,14 @@ func _layer(texture: Texture2D, solid := false) -> Array:
 ## layers may be reused, and no pixels are read while the array is full.
 func _retry_layers(ops: Array) -> void:
 	_retry_layers_pending = false
-	if _layer_counts.without_layer == 0: return
+	if _layer_counts.without_layer == 0 or _fallback_slots.is_empty(): return
 	var missing := {}
-	var affected := {}
-	for id: int in _slots:
+	# Repacking a recovered material removes it from the index. Iterate
+	# a snapshot of the affected IDs and leave resident slots untouched.
+	var affected := _fallback_slots.keys()
+	for id: int in affected:
 		var slot: Dictionary = _slots[id]
-		var look: Dictionary = slot.look
-		var second: Texture2D = look.get("emission_texture") if (int(look.get("flags", 0)) & SURFACE_EMISSION) != 0 else look.get("metal_texture")
-		var keys := [[look.texture, bool(look.get("solid", false))], [second, false]]
-		for i in 2:
-			if keys[i][0] == null or int(slot.layers[i]) >= 0: continue
-			missing[keys[i]] = true
-			affected[id] = true
+		_missing_layers(slot.look, slot.layers, missing)
 	if missing.is_empty(): return
 	# Every newly admitted texture is now represented by a slot. Their
 	# current layers, rather than temporary allocation pins, own residency.
@@ -2185,7 +2512,7 @@ func _retry_layers(ops: Array) -> void:
 	if not repaired.is_empty():
 		for id: int in affected:
 			var slot: Dictionary = _slots[id]
-			var material := _material(slot.look)
+			var material := _material(slot.look, id)
 			if slot.layers == material[2] and slot.flags == material[1]: continue
 			slot.layers = material[2]
 			slot.flags = material[1]
@@ -2215,44 +2542,65 @@ func _layer_image(texture: Texture2D, solid: bool) -> Image:
 	image.clear_mipmaps()
 	image.convert(Image.FORMAT_RGBA8)
 	if solid:
-		var average := _average_of(image)
+		# The atlas stores sRGB. Round once when writing the flat texel.
+		var average := Color.hex(PtScene.linear_mean(image).linear_to_srgb().to_rgba32())
 		image = Image.create(LAYER_SIZE, LAYER_SIZE, false, Image.FORMAT_RGBA8)
 		image.fill(average)
 	else:
 		image.resize(LAYER_SIZE, LAYER_SIZE, Image.INTERPOLATE_BILINEAR)
 	return image
 
-## An RGBA8 image's average colour (as stored, opaque).
-static func _average_of(image: Image) -> Color:
-	var small := image.duplicate() as Image
-	if small.has_mipmaps(): small.clear_mipmaps()
-	small.resize(16, 16, Image.INTERPOLATE_BILINEAR)
-	small.resize(1, 1, Image.INTERPOLATE_BILINEAR)
-	var average := small.get_pixel(0, 0)
-	average.a = 1.0
-	return average
-
 ## A texture's average colour in linear light, for tracing it without a layer.
 func _average(texture: Texture2D, solid: bool) -> Color:
 	var key := [texture, solid]
 	if not _averages.has(key):
 		var image := _layer_image(texture, solid)
-		_averages[key] = _average_of(image).srgb_to_linear() if image != null else Color.WHITE
+		_averages[key] = PtScene.linear_mean(image) if image != null else Color.WHITE
 	return _averages[key]
+
+func _held_layers(held: Dictionary, stop_at: int) -> Dictionary:
+	for id: int in _slots:
+		if held.size() >= stop_at: break
+		var layers: Array = _slots[id].layers
+		if layers[0] >= 0: held[layers[0]] = true
+		if layers[1] >= 0: held[layers[1]] = true
+	return held
+
+## The last doubling adds 42.7 MiB. If at least 16 layers are idle
+## after a camera move, spend those layers first. Evict on demand
+## so a return to a cached region can still reuse its uploads.
+func _reuse_before_growth() -> int:
+	# Repeated trips between regions can churn a small atlas. Once a
+	# full array's worth of uploads has passed, allow normal growth.
+	if _layer_counts.evicted >= _next_layer:
+		_cold_layers.clear()
+		return -1
+	if _cold_layers.is_empty():
+		if _effect.limits().get("layer_storage", 0) > _next_layer: return -1
+		var threshold := _next_layer - 16
+		var held := _held_layers(_pinned.duplicate(), threshold + 1)
+		if held.size() > threshold: return -1
+		for i in range(_next_layer - 1, -1, -1):
+			if not held.has(i): _cold_layers.append(i)
+	var layer: int = _cold_layers.pop_back()
+	_layers.erase(_layer_keys[layer])
+	_layer_keys[layer] = null
+	_layer_counts.evicted += 1
+	return layer
 
 ## A layer for a new texture: unused, else one no slot holds any more, else
 ## (for a texture whose alpha cuts) one holding a texture that does not cut.
 ## -1 when there is none.
 func _free_layer(alpha: bool) -> int:
+	if _next_layer == LAYERS / 2:
+		var reused := _reuse_before_growth()
+		if reused >= 0: return reused
 	if _next_layer < LAYERS:
 		_next_layer += 1
 		_layer_keys.resize(LAYERS)
 		return _next_layer - 1
 	if not _free_layers.is_empty(): return _free_layers.pop_back()
-	var held := _pinned.duplicate()
-	for slot: Dictionary in _slots.values():
-		for layer: int in slot.get("layers", []):
-			if layer >= 0: held[layer] = true
+	var held := _held_layers(_pinned.duplicate(), LAYERS)
 	for layer in LAYERS:
 		if held.has(layer): continue
 		_layers.erase(_layer_keys[layer])
@@ -2284,7 +2632,7 @@ func _free_layer(alpha: bool) -> int:
 	for id: int in _slots:
 		var slot: Dictionary = _slots[id]
 		if not (slot.get("layers", []) as Array).has(chosen): continue
-		var material := _material(slot.look)
+		var material := _material(slot.look, id)
 		slot.layers = material[2]
 		slot.flags = material[1]
 		_layer_ops.append(["material", id, material[0]])
@@ -2311,15 +2659,25 @@ static func _authored_layer(texture: Texture2D, image: Image) -> Image:
 		side /= 2
 	return null
 
-func _reset() -> void:
-	_texture_revision = ELIconUpscale.texture_revision
+## Glow refresh and fading advance only when we submit a snapshot. After
+## a gap, the first visible frame must sample the current effects afresh.
+func _clear_glow_history() -> void:
+	_merged_glows.clear()
+	_fixed_budget = -1
+	_fixed_pairs = PackedFloat32Array()
+	_map_glow_age = 0.0
 	_figure_lights.clear()
 	_spell_lights.clear()
+
+func _reset() -> void:
+	_texture_revision = ELIconUpscale.texture_revision
+	_clear_glow_history()
 	_clear_snapshot_slots()
 	_layers.clear()
 	_next_layer = 0
 	_layer_keys.clear()
 	_free_layers.clear()
+	_cold_layers.clear()
 	_averages.clear()
 	_pinned.clear()
 	_layer_ops.clear()
@@ -2348,5 +2706,7 @@ func _reset() -> void:
 	_effect.queue_reset()
 
 func _exit_tree() -> void:
-	if _effect != null: _effect.release()
+	if _effect != null:
+		_deactivate()
+		_effect.release()
 	if _reconstruction != null: RenderingServer.call_on_render_thread(_reconstruction.release)

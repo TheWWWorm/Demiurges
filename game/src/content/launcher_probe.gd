@@ -29,7 +29,8 @@ static func run(tree: SceneTree, path: String) -> void:
 static func _tracing_available() -> bool:
 	if RenderingServer.get_current_rendering_method() != "forward_plus" or RenderingServer.get_current_rendering_driver_name() != "vulkan": return false
 	var device := RenderingServer.get_rendering_device()
-	return device != null and device.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE)
+	return Engine.get_version_info().hex >= 0x040800 and device != null \
+		and device.has_feature(RenderingDevice.SUPPORTS_RAYTRACING_PIPELINE) and device.has_feature(RenderingDevice.SUPPORTS_RAY_QUERY)
 
 static func render(tree: SceneTree, path: String, values: Dictionary) -> void:
 	# A self-contained lit scene: no original assets, profile loading or saves.

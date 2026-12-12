@@ -435,6 +435,9 @@ static func _steady(source: Array) -> bool:
 static func _attached(source: Array) -> bool:
 	return source.size() > 4 and int(source[4]) > 0
 
+static func _merge_cell(p: Vector3, size: float) -> Vector2i:
+	return Vector2i(floori(p.x / size), floori(p.z / size))
+
 ## Sources within MERGE of a brighter one joined to it (colours summed, the
 ## centre weighted by brightness, the wider extent kept), brightest first.
 ## A transient spell never merges into a standing fire: they have different
@@ -449,29 +452,73 @@ static func merged(sources: Array, spell_merge := MERGE) -> Array:
 	ordered.sort_custom(func(a: Array, b: Array) -> bool: return a[2].length_squared() > b[2].length_squared())
 	var result := []
 	var weights := PackedFloat32Array()
+	# Most candidates on a large map are far apart. Keep the current
+	# centres typed so the distance scan can skip reading the lamp rows.
+	var centres := PackedVector3Array()
+	# Index widely scattered patches only once a linear search becomes
+	# costly. Use the map plane to prune, then test exact 3D distances.
+	var cells: Dictionary[Vector2i, Array] = {}
+	var cell_size := 4.0 * maxf(MERGE, absf(spell_merge))
+	var indexed := false
 	for source: Array in ordered:
 		var colour: Vector3 = source[2]
 		var weight := colour.x + colour.y + colour.z
 		if weight <= 0.0 or maxf(colour.x, maxf(colour.y, colour.z)) <= 0.001: continue
-		var joined := false
-		var reach := MERGE if _steady(source) else spell_merge
+		var match_index := -1
+		var steady := _steady(source)
+		var reach := MERGE if steady else spell_merge
+		var reach_squared := reach * reach
+		var at: Vector3 = source[0]
 		# A figure's lights never merge, so no existing result can accept one.
 		if not _attached(source):
-			for i in result.size():
-				var lamp: Array = result[i]
-				if lamp[0].distance_squared_to(source[0]) > reach * reach: continue
-				if _attached(lamp) or _steady(lamp) != _steady(source): continue
-				lamp[0] = (lamp[0] * weights[i] + source[0] * weight) / (weights[i] + weight)
-				lamp[1] = maxf(lamp[1], source[1])
-				lamp[2] += colour
-				weights[i] += weight
-				joined = true
-				break
-		if not joined:
+			if not indexed and centres.size() >= 96 and ordered.size() >= 192:
+				indexed = true
+				for i in centres.size():
+					cells.get_or_add(_merge_cell(centres[i], cell_size), []).append(i)
+			if indexed:
+				# A bucket's iteration order can change as a centre moves.
+				# Keep the earliest eligible row across every touched cell.
+				# Include boundary ties after float32 distance rounding.
+				var r := absf(reach) * 1.000001
+				var left := floori((at.x - r) / cell_size)
+				var right := floori((at.x + r) / cell_size)
+				for z in range(floori((at.z - r) / cell_size), floori((at.z + r) / cell_size) + 1):
+					for x in range(left, right + 1):
+						var key := Vector2i(x, z)
+						if not cells.has(key): continue
+						for i: int in cells[key]:
+							if match_index >= 0 and i >= match_index: continue
+							if centres[i].distance_squared_to(at) > reach_squared: continue
+							if not _attached(result[i]) and _steady(result[i]) == steady: match_index = i
+			else:
+				for i in centres.size():
+					if centres[i].distance_squared_to(at) > reach_squared: continue
+					if _attached(result[i]) or _steady(result[i]) != steady: continue
+					match_index = i
+					break
+		if match_index >= 0:
+			var i := match_index
+			var lamp: Array = result[i]
+			var p := centres[i]
+			var next := (p * weights[i] + at * weight) / (weights[i] + weight)
+			if indexed:
+				var old_cell := _merge_cell(p, cell_size)
+				var new_cell := _merge_cell(next, cell_size)
+				if new_cell != old_cell:
+					cells[old_cell].erase(i)
+					cells.get_or_add(new_cell, []).append(i)
+			lamp[0] = next
+			centres[i] = next
+			lamp[1] = maxf(lamp[1], source[1])
+			lamp[2] += colour
+			weights[i] += weight
+		else:
+			if indexed: cells.get_or_add(_merge_cell(at, cell_size), []).append(result.size())
 			var lamp := [source[0], source[1], colour]
 			lamp.append_array(source.slice(3))
 			result.append(lamp)
 			weights.append(weight)
+			centres.append(at)
 	result.sort_custom(func(a: Array, b: Array) -> bool: return a[2].length_squared() > b[2].length_squared())
 	return result
 

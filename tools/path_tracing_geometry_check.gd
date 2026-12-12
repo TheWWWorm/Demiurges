@@ -4,6 +4,9 @@ extends SceneTree
 ## GPU uploads alone are replaced in QueueEffect; the native map GPU probe
 ## verifies those separately with full budgets and real BLAS resources.
 ## godot --headless --path game --script ../tools/path_tracing_geometry_check.gd
+## Append -- --bench-morph for CPU timings of recurring animated slot updates.
+## Append -- --bench-models for warmed map snapshots with multi-part figures.
+## Append -- --bench-load for the first snapshot of repeated map figures.
 
 var checks := 0
 var failures := 0
@@ -45,7 +48,15 @@ func check(ok: bool, message: String) -> void:
 	if not ok: failures += 1
 
 func _run() -> void:
+	_lighting_options()
 	_snapshot_order()
+	_part_changes()
+	_shared_parts()
+	_anchor_reuse()
+	if OS.get_cmdline_user_args().has("--bench-models"): _bench_models()
+	if OS.get_cmdline_user_args().has("--bench-load"): _bench_load()
+	_morph_updates()
+	_shared_morphs()
 	_capacity_recovery()
 	_final_occupancy()
 	_removed_and_reset()
@@ -92,6 +103,27 @@ func _actor(scene: ELAdventureScene, x: float) -> ELModel:
 	model.set_process(false)
 	return model
 
+func _lighting_options() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	tracer.settings = ELSettings.new()
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	tracer._snapshot(0.016)
+	for change: Array in [["sky_light", 0.35, true], ["sky_light", 0.35, false],
+			["light_bounces", 4, true], ["light_bounces", 5, false], ["light_bounces", 1, true]]:
+		tracer._effect.history_reset = false
+		tracer.settings.values[change[0]] = change[1]
+		tracer._snapshot(0.016)
+		check(tracer._effect.history_reset == change[2],
+			"history reset for %s = %s matches effective change %s" % change)
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
 func _snapshot_order() -> void:
 	var tracer := Probe.new()
 	tracer._effect = ELPathTracing.Effect.new()
@@ -131,6 +163,446 @@ func _snapshot_order() -> void:
 	tracer._effect = null
 	tracer.free()
 	scene.free()
+
+func _shared_parts() -> void:
+	var tracer := Probe.new()
+	tracer._profile_snapshot = true
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	var paint := StandardMaterial3D.new()
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	var actors: Array[ELModel] = []
+	for i in 6:
+		var model := _actor(scene, i)
+		actors.append(model)
+		model.parts.part.material_override = paint
+		var wing := model.parts.part.duplicate() as MeshInstance3D
+		model.add_child(wing)
+		model.parts.wing = wing
+	var shared: Mesh = actors[3].parts.part.mesh
+	var rest: PackedVector3Array = shared.get_meta("source_arrays")[Mesh.ARRAY_VERTEX]
+	var posed := PackedVector3Array([Vector3.UP, Vector3.LEFT, Vector3.FORWARD])
+	shared.set_meta("morph_positions", [rest, posed])
+	actors[3]._previous_morphs.wing = [1, 1]
+	tracer._snapshot(0.016)
+	check(tracer.snapshot_profile_counts.model_surface_calls == 1 and tracer._slots.size() == 12,
+		"twelve linked map parts classify their shared paint once per snapshot")
+	check(tracer.snapshot_profile_counts.model_parts_accepted == 12 and tracer.snapshot_profile_counts.model_slot_calls == 12,
+		"the map profile counts accepted parts separately from shared material reads")
+	var body: MeshInstance3D = actors[3].parts.part
+	var wing_id: int = actors[3].parts.wing.get_instance_id()
+	var body_id := body.get_instance_id()
+	var positions := {}
+	for op: Array in tracer._effect._ops:
+		if op[0] == "define": positions[op[1]] = op[2]
+	check(positions[body_id] == rest.to_byte_array() and positions[wing_id] == posed.to_byte_array(),
+		"two instances of one mesh can submit distinct rest and animated poses in one snapshot")
+	check(tracer._rest_bytes == null and tracer._slots[body_id].wind_pose.is_read_only()
+		and tracer._slots[body_id].wind_parameters == ELPathTracing.NO_WIND,
+		"rigid parts use immutable wind defaults and release the temporary rest cache after submission")
+	check((tracer._slots[body_id].flags & ELPathTracing.SURFACE_THIN) == 0 and
+		(tracer._slots[wing_id].flags & ELPathTracing.SURFACE_THIN) != 0,
+		"shared paint preserves thin wing shadows without marking the body thin")
+	var previous := tracer._effect._instances
+	var old_transform := body.global_transform
+	body.position.y += 1
+	actors[2].parts.wing.material_override = StandardMaterial3D.new()
+	actors[5].parts.wing.hide() # The first part already passed reuse validation.
+	paint.albedo_color = Color.RED
+	for actor in actors: actor.sample_count += 1
+	tracer._snapshot(0.016)
+	var current := tracer._effect._instances
+	check((tracer._slots[actors[0].parts.wing.get_instance_id()].flags & ELPathTracing.SURFACE_THIN) != 0
+		and (tracer._slots[actors[2].parts.wing.get_instance_id()].flags & ELPathTracing.SURFACE_THIN) == 0,
+		"matching part names on different figures keep cutout and opaque shadows separate")
+	check(previous.any(func(row: Array) -> bool: return row[0] == body_id and row[1] == old_transform)
+		and current.any(func(row: Array) -> bool: return row[0] == body_id and row[1] == body.global_transform),
+		"pose reuse updates placements without changing the prior snapshot")
+	var last_id: int = actors[5].parts.part.get_instance_id()
+	check(current.filter(func(row: Array) -> bool: return row[0] == last_id).size() == 1,
+		"a stale second part discards partial placements before a full read")
+	check(tracer._slots[last_id].look.tint == Color.RED, "a fresh read observes edits to the same material resource")
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
+func _anchor_reuse() -> void:
+	var tracer := Probe.new()
+	tracer._profile_snapshot = true
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	var actors: Array[ELModel] = []
+	for i in 8:
+		var model := _actor(scene, i)
+		actors.append(model)
+		var anchor := MeshInstance3D.new()
+		model.add_child(anchor)
+		model.parts.cast = anchor
+		if i == 0:
+			var hidden := model.parts.part.duplicate() as MeshInstance3D
+			model.add_child(hidden)
+			hidden.hide()
+			model.parts.hidden = hidden
+		var extra := model.parts.part.duplicate() as MeshInstance3D
+		model.add_child(extra)
+		model.parts.extra = extra
+	tracer._snapshot(0.016)
+	var first := actors[0]
+	var held: Array = tracer._held_models[first.get_instance_id()]
+	check(tracer._still_held(first, held, true),
+		"the initial held read includes meshless and hidden parts in model order")
+	first.parts.hidden.show()
+	check(not tracer._still_held(first, held, true), "held validation observes newly shown equipment after an anchor")
+	first.parts.hidden.hide()
+	first.parts.extra.material_override = StandardMaterial3D.new()
+	check(not tracer._still_held(first, held, true), "held validation observes material swaps after skipped parts")
+	for model in actors:
+		model.sample_count += 1
+		model.parts.extra.position.z += 1
+	# Snapshot two can reuse figures 3, 5 and 7. Only 3 stays eligible.
+	var appeared: MeshInstance3D = actors[5].parts.cast
+	appeared.mesh = _mesh()
+	appeared.material_override = StandardMaterial3D.new()
+	var removed: MeshInstance3D = actors[7].parts.cast
+	removed.free()
+	tracer._snapshot(0.016)
+	check(tracer.snapshot_profile_counts.get("model_pose_reuse", 0) == 1,
+		"a meshless effect anchor allows pose reuse while changed and freed anchors force fresh reads")
+	var extra: MeshInstance3D = actors[3].parts.extra
+	check(tracer._effect._instances.any(func(row: Array) -> bool: return row[0] == extra.get_instance_id() and row[1] == extra.global_transform),
+		"animated parts after an anchor retain the right transforms")
+	check(tracer._slots.size() == 17 and tracer._slots.has(appeared.get_instance_id()),
+		"an anchor gaining a visible mesh is traced on its first eligible frame")
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
+func _bench_load() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	var meshes: Array[Mesh] = []
+	for i in 8:
+		var mesh := SphereMesh.new()
+		mesh.radial_segments = 24
+		mesh.rings = 20
+		mesh.radius = 0.1 + i * 0.01
+		mesh.set_meta("source_arrays", mesh.get_mesh_arrays())
+		meshes.append(mesh)
+	for i in 128:
+		var actor := _actor(scene, i % 16)
+		actor.parts.part.mesh = meshes[0]
+		for j in range(1, meshes.size()):
+			var part := actor.parts.part.duplicate() as MeshInstance3D
+			part.mesh = meshes[j]
+			actor.add_child(part)
+			actor.parts["piece%d" % j] = part
+	var samples := []
+	var memory := []
+	for i in 35:
+		tracer._reset()
+		tracer._scan = 0.0
+		tracer._effect._ops.clear()
+		var before := OS.get_static_memory_usage()
+		var start := Time.get_ticks_usec()
+		tracer._snapshot(0.016)
+		if i >= 4:
+			samples.append(Time.get_ticks_usec() - start)
+			memory.append(OS.get_static_memory_usage() - before)
+	samples.sort()
+	memory.sort()
+	print("Map load: 128 figures x 8 shared meshes, median %d us, %d bytes" % [samples[15], memory[15]])
+	var defines := 0
+	var valid := true
+	for op: Array in tracer._effect._ops:
+		if op[0] != "define": continue
+		defines += 1
+		var mesh: Mesh = tracer._slots[op[1]].mesh
+		valid = valid and op[2] == mesh.get_meta("source_arrays")[Mesh.ARRAY_VERTEX].to_byte_array()
+	check(valid and defines == 1024, "every map figure keeps the correct rest geometry across shared part meshes")
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
+func _bench_models() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	var actors: Array[ELModel] = []
+	for i in 128:
+		var model := _actor(scene, i % 16)
+		actors.append(model)
+		for key in ["wing", "cloth", "polySurface1", "head", "blade", "body", "shield"]:
+			var part := model.parts.part.duplicate() as MeshInstance3D
+			model.add_child(part)
+			model.parts[key] = part
+	for mode in ["held", "animated", "animated with anchors", "animated with anchors and cutouts"]:
+		if mode == "animated with anchors":
+			for actor in actors:
+				for key in ["cast", "dust", "numbers"]:
+					var anchor := MeshInstance3D.new()
+					actor.add_child(anchor)
+					actor.parts[key] = anchor
+		if mode == "animated with anchors and cutouts":
+			for actor in actors:
+				actor.parts.part.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		var samples := PackedInt64Array()
+		for frame in 110:
+			if mode != "held":
+				for actor in actors:
+					actor.sample_count += 1
+					actor.parts.part.position.x = frame * 0.001
+			var start := Time.get_ticks_usec()
+			tracer._snapshot(1.0 / 60.0)
+			if frame >= 10: samples.append(Time.get_ticks_usec() - start)
+			tracer._effect._ops.clear()
+		samples.sort()
+		print("128 map models x 8 parts, %s, median %d us, p95 %d us" % [mode, samples[50], samples[94]])
+		check(tracer._slots.size() == 1024, "all benchmark parts stay resident")
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
+func _part_changes() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	# Snapshot two validates held parts at indices 2 and 6. Animated
+	# figures at 3, 5 and 7 would normally reuse the previous pose.
+	var actors: Array[ELModel] = []
+	for i in 12: actors.append(_actor(scene, i))
+	var shown: MeshInstance3D = actors[9].parts.part
+	shown.hide()
+	tracer._snapshot(0.016)
+	tracer._effect._ops.clear()
+	var removed_model_id: int = actors[0].parts.part.get_instance_id()
+	actors[0].free()
+	var retiring: MeshInstance3D = actors[1].parts.part
+	var retired_id := retiring.get_instance_id()
+	retiring.free() # The model's dictionary can lag behind node retirement.
+	var detached: MeshInstance3D = actors[2].parts.part
+	var replaced := detached.duplicate() as MeshInstance3D
+	actors[2].remove_child(detached)
+	actors[2].add_child(replaced)
+	actors[2].parts.part = replaced
+	var hidden: MeshInstance3D = actors[3].parts.part
+	hidden.hide()
+	actors[3].sample_count += 1
+	var removed: MeshInstance3D = actors[5].parts.part
+	var old_id := removed.get_instance_id()
+	var replacement := removed.duplicate() as MeshInstance3D
+	removed.free()
+	actors[5].add_child(replacement)
+	actors[5].parts.part = replacement
+	actors[5].sample_count += 1
+	var moved: MeshInstance3D = actors[6].parts.part
+	moved.position.y += 2.0
+	var swapped: MeshInstance3D = actors[7].parts.part
+	swapped.mesh = _mesh()
+	actors[7].sample_count += 1
+	shown.show()
+	actors[9].sample_count += 1
+	var added := actors[11].parts.part.duplicate() as MeshInstance3D
+	actors[11].add_child(added)
+	actors[11].parts.extra = added
+	actors[11].sample_count += 1
+	tracer._snapshot(0.016)
+	var ops := tracer._effect._ops
+	check(ops.has(["free", removed_model_id]), "retiring a whole model between scans frees its geometry")
+	check(ops.has(["free", retired_id]), "a full read retires a freed part still listed in the model")
+	check(ops.has(["free", detached.get_instance_id()]) and tracer._slots.has(replaced.get_instance_id()),
+		"held validation notices a part replaced by a distinct node with the same mesh and material")
+	check(ops.has(["free", hidden.get_instance_id()]), "animated pose reuse excludes a newly hidden part")
+	check(ops.has(["free", old_id]) and tracer._slots.has(replacement.get_instance_id()),
+		"replacing a freed animated part retires the old slot without interrupting the snapshot")
+	check(tracer._effect._instances.any(func(row: Array) -> bool: return row[0] == moved.get_instance_id() and row[1] == moved.global_transform),
+		"held validation refreshes a local part transform changed outside the animation clock")
+	check(tracer._slots[swapped.get_instance_id()].mesh == swapped.mesh, "animated pose reuse detects a changed mesh on the same node")
+	check(tracer._slots.has(shown.get_instance_id()), "animated pose reuse discovers a newly visible part")
+	check(tracer._slots.has(added.get_instance_id()), "animated pose reuse discovers a newly added part")
+	detached.free()
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
+func _morph_updates() -> void:
+	var tracer := Probe.new()
+	var mesh := _mesh()
+	var start: PackedVector3Array = mesh.get_meta("source_arrays")[Mesh.ARRAY_VERTEX]
+	var end := PackedVector3Array([Vector3.UP, Vector3.LEFT, Vector3.FORWARD])
+	mesh.set_meta("morph_positions", [start, end])
+	var look := {"texture": null}
+	var ops := []
+	tracer._update_slot(ops, 1, mesh, 0, look)
+	ops.clear()
+	tracer._update_slot(ops, 1, mesh, 1, look)
+	tracer._update_slot(ops, 1, mesh, 0, look, 1, 0.25)
+	tracer._update_slot(ops, 1, mesh, 0, look, 1, 0.25)
+	var blended := start.duplicate()
+	for i in blended.size(): blended[i] = start[i].lerp(end[i], 0.25)
+	check(ops == [["pose", 1, end.to_byte_array()], ["pose", 1, blended.to_byte_array()]],
+		"animated slots send only changed poses, with exact source and interpolated positions")
+	ops.clear()
+	tracer._update_slot(ops, 1, mesh, -1, look)
+	check(ops == [["pose", 1, start.to_byte_array()]], "stopping a morph restores the base mesh")
+	if OS.get_cmdline_user_args().has("--bench-morph"):
+		for id in 512: tracer._update_slot(ops, id, mesh, 0, look)
+		for blend in [false, true]:
+			var samples := []
+			for frame in 55:
+				ops.clear()
+				var started := Time.get_ticks_usec()
+				for id in 512:
+					if blend: tracer._update_slot(ops, id, mesh, 0, look, 1, 0.2 + 0.5 * (frame % 2))
+					else: tracer._update_slot(ops, id, mesh, frame % 2, look)
+				if frame >= 4: samples.append(Time.get_ticks_usec() - started)
+			samples.sort()
+			print("512 animated slots, blend=%s, median %d us" % [blend, samples[25]])
+	tracer.free()
+
+func _shared_morphs() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 24
+	sphere.rings = 20
+	var arrays := sphere.get_mesh_arrays()
+	arrays[Mesh.ARRAY_TANGENT] = null
+	var mesh := ArrayMesh.new()
+	var shapes: Array[Array] = []
+	var start: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var end := start.duplicate()
+	for i in end.size(): end[i].y += 0.125
+	for vertices: PackedVector3Array in [start, end]:
+		mesh.add_blend_shape("frame_%d" % shapes.size())
+		var shape := []
+		shape.resize(Mesh.ARRAY_MAX)
+		shape[Mesh.ARRAY_VERTEX] = vertices
+		shape[Mesh.ARRAY_NORMAL] = arrays[Mesh.ARRAY_NORMAL]
+		shapes.append(shape)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
+	mesh.set_meta("source_arrays", arrays)
+	mesh.set_meta("morph_positions", [start, end])
+	var actors: Array[ELModel] = []
+	var bench := OS.get_cmdline_user_args().has("--bench-morph")
+	for i in (128 if bench else 6):
+		var actor := _actor(scene, 0)
+		actor.parts.part.mesh = mesh
+		actor._previous_morphs.part = [0, 1]
+		actor.parts.part.set_blend_shape_value(1, 0.25 if i % 3 != 2 else 0.75)
+		actors.append(actor)
+	actors[3]._previous_morphs.part = [1, 0]
+	actors[3].parts.part.set_blend_shape_value(0, 0.25)
+	actors[4].parts.part.set_blend_shape_value(1, 0.25001)
+	tracer._profile_snapshot = true
+	tracer._snapshot(0.016)
+	tracer._profile_snapshot = false
+	var expected := [ELPathTracing.blend_positions(start, end, 0.25), ELPathTracing.blend_positions(start, end, 0.75)]
+	var positions := []
+	for op: Array in tracer._effect._ops:
+		if op[0] == "define": positions.append(op[2])
+	var exact := positions.size() == actors.size()
+	for i in positions.size():
+		if i not in [3, 4]: exact = exact and positions[i] == expected[int(i % 3 == 2)]
+	check(exact, "shared morph meshes retain each figure's precise blend weight")
+	var near_weight: float = actors[4].parts.part.get_blend_shape_value(1)
+	check(positions[3] == ELPathTracing.blend_positions(end, start, 0.25) and positions[3] != positions[0]
+		and positions[4] == ELPathTracing.blend_positions(start, end, near_weight) and positions[4] != positions[0],
+		"equal weights on reversed frames and nearby weights on the same pair remain distinct")
+	check(tracer.snapshot_profile_counts.model_morph_requests == actors.size()
+		and tracer.snapshot_profile_counts.morph_vertices < actors.size() * start.size() and tracer._morph_bytes.is_empty(),
+		"shared poses blend fewer vertices while preserving all uploads and releasing the snapshot cache")
+	if ELPathTracing.NATIVE:
+		tracer._rest_bytes = {}
+		var unblended := tracer._pose_bytes(mesh, 0, 1, 0.0)
+		var matches := unblended == start.to_byte_array()
+		for i in 32:
+			var weight := (i + 1) / 33.0
+			var packed := tracer._pose_bytes(mesh, 0, 1, weight)
+			matches = matches and packed == ELPathTracing.blend_positions(start, end, weight)
+			matches = matches and tracer._pose_bytes(mesh, 1, 0, weight) == ELPathTracing.blend_positions(end, start, weight)
+		check(matches and tracer._pose_bytes(mesh, 0, 1, 0.0) == unblended,
+			"native pairs retain exact per-figure results through zero weights and interleaved reverse blends")
+		tracer._morph_bytes.clear()
+		tracer._rest_bytes = null
+	if bench:
+		actors[3]._previous_morphs.part = [0, 1]
+		actors[3].parts.part.set_blend_shape_value(0, 0.0)
+		var native := ELPathTracing.NATIVE
+		if native:
+			_bench_native_pairs(tracer, mesh, start, end)
+		for mode in ([0, 1, 2, 3] if native else [2, 3]):
+			ELPathTracing.NATIVE = mode < 2
+			var unique: bool = mode % 2 == 1
+			var samples := []
+			var memory := []
+			for frame in 35:
+				for i in actors.size():
+					var weight := (1 + frame % 8) * 0.0625 + (i * 0.001 if unique else 0.0)
+					actors[i].sample_count += 1
+					actors[i].parts.part.set_blend_shape_value(1, weight)
+				tracer._effect._ops.clear()
+				var begin := Time.get_ticks_usec()
+				tracer._snapshot(0.016)
+				if frame >= 4:
+					samples.append(Time.get_ticks_usec() - begin)
+					var queued := OS.get_static_memory_usage()
+					tracer._effect._ops.clear()
+					memory.append(queued - OS.get_static_memory_usage())
+			samples.sort()
+			memory.sort()
+			print("128 morph figures, unique=%s, native=%s, median %d us, %d bytes in queue" % [unique, ELPathTracing.NATIVE, samples[15], memory[15]])
+		ELPathTracing.NATIVE = native
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
+func _bench_native_pairs(tracer: Probe, mesh: ArrayMesh, start: PackedVector3Array, end: PackedVector3Array) -> void:
+	var original: Array = mesh.get_meta("morph_positions")
+	for copies in [1, 4]:
+		var a := PackedVector3Array()
+		var b := PackedVector3Array()
+		for i in copies:
+			a.append_array(start)
+			b.append_array(end)
+		mesh.set_meta("morph_positions", [a, b])
+		var samples := []
+		for frame in 65:
+			tracer._rest_bytes = {}
+			var begin := Time.get_ticks_usec()
+			for i in 128:
+				tracer._pose_bytes(mesh, 0, 1, (i + 1) / 129.0)
+			tracer._morph_bytes.clear()
+			tracer._rest_bytes = null
+			if frame >= 14: samples.append(Time.get_ticks_usec() - begin)
+		samples.sort()
+		print("128 native weights x %d vertices, median %d us" % [a.size(), samples[25]])
+	mesh.set_meta("morph_positions", original)
 
 func _capacity_recovery() -> void:
 	var effect := _small()
