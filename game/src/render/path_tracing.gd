@@ -275,8 +275,12 @@ var _layers := {}         # [texture, solid] -> [layer (-1 none), has alpha]
 var _texture_revision := 0
 var _next_layer := 0
 var _layer_keys := []     # layer -> its [texture, solid] key (null when free)
-var _free_layers: Array[int] = []
+var _free_layers: Array[int] = [] # reusable at full capacity, may still hold cached keys
 var _cold_layers: Array[int] = [] # unused at the last growth check, still cached
+const PENDING_LAYER := -2
+var _collecting_layers := false
+var _incoming_layers := {} # distinct new keys at an atlas boundary
+var _incoming_materials := {} # slots waiting for those keys in this snapshot
 var _averages := {}       # [texture, solid] -> linear average colour
 # Layers handed out during the current snapshot, which no slot holds yet.
 var _pinned := {}
@@ -675,6 +679,7 @@ func _snapshot(delta: float) -> void:
 	_scan -= delta
 	_rest_bytes = {}
 	_pinned.clear()
+	_collecting_layers = true
 	var ops := []
 	var region := _trace_region()
 	var region_moved := region != _region
@@ -731,7 +736,10 @@ func _snapshot(delta: float) -> void:
 	var animated_now := {}
 	# A figure's linked parts frequently wear the same material. Share a
 	# direct override only for this snapshot so in-place edits stay visible.
-	var map_looks := {}
+	var model_looks := {}
+	# Combat effects reject ordinary paint and can turn the same fullbright
+	# override into a soft emitter. Keep their classifications separate.
+	var effect_looks := {}
 	# Linked figures repeat the same authored part names. Their soft-shadow
 	# classification depends only on the name, not the pose or material.
 	var soft_parts: Dictionary[String, bool] = {}
@@ -799,6 +807,7 @@ func _snapshot(delta: float) -> void:
 		var classify_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		var morphs: Dictionary = model._previous_morphs
 		var effect := model.get_parent() is ELCombatEffects
+		var looks := effect_looks if effect else model_looks
 		var entries := []
 		var entry_names := []
 		var entry_live := {}
@@ -833,13 +842,14 @@ func _snapshot(delta: float) -> void:
 			var surface_at := Time.get_ticks_usec() if _profile_snapshot else 0
 			var look: Dictionary
 			var windy := false
-			if map_object and map_looks.has(material):
-				look = map_looks[material]
+			var cached: Variant = looks.get(material)
+			if cached != null:
+				look = cached
 			else:
 				windy = ELTreeWind.moving(material)
 				look = _surface(node, effect)
-				if map_object and material is BaseMaterial3D and not windy and not material.has_meta("day_night_base"):
-					map_looks[material] = look
+				if material is BaseMaterial3D and not windy and not material.has_meta("day_night_base"):
+					looks[material] = look
 				if _profile_snapshot:
 					snapshot_profile_counts.surface += 1
 					snapshot_profile_counts.model_surface_calls += 1
@@ -962,6 +972,8 @@ func _snapshot(delta: float) -> void:
 		# so this ordering belongs here, not in a global pass over that queue.
 		frees.append_array(ops)
 		ops = frees
+	_collecting_layers = false
+	if not _incoming_materials.is_empty(): _admit_layers(ops)
 	# All surviving slots now describe the actual trace region. Repair
 	# cached fallbacks only after stale holders have released their layers.
 	if _retry_layers_pending: _retry_layers(ops)
@@ -1109,7 +1121,9 @@ func _update_limits() -> void:
 	for id: int in _fallback_slots:
 		var slot: Dictionary = _slots[id]
 		fallback_bindings += _missing_layers(slot.look, slot.layers, missing)
-	report.layers = {"used": held.size(), "allocated": _next_layer - _free_layers.size(), "capacity": LAYERS}
+	# Reusable layers still hold their texture until actually overwritten.
+	var allocated := _next_layer if _free_layers.is_empty() else _layer_keys.size() - _layer_keys.count(null)
+	report.layers = {"used": held.size(), "allocated": allocated, "capacity": LAYERS}
 	if counts.has("layer_storage"): report.layers.gpu_storage = counts.layer_storage
 	report.textures = _layer_counts.duplicate()
 	# without_layer counts historical attempts/displacements. These two
@@ -1693,6 +1707,11 @@ func _material(look: Dictionary, slot_id: Variant = null) -> Array:
 	# Metal has no emission: that layer carries where its texels are metal.
 	var second_texture: Texture2D = look.get("emission_texture") if (flags & SURFACE_EMISSION) != 0 else look.get("metal_texture")
 	var second := _layer(second_texture, false, (flags & SURFACE_EMISSION) != 0)
+	if albedo[0] == PENDING_LAYER or second[0] == PENDING_LAYER:
+		# The ray mask uses the authored flags. No partial material record
+		# crosses the render queue, even for an albedo + emission pair.
+		_incoming_materials[slot_id] = _profile_model_stage
+		return [PackedByteArray(), flags, [albedo[0], second[0]]]
 	if slot_id != null:
 		if (albedo[0] < 0 and texture != null) or (second[0] < 0 and second_texture != null):
 			_fallback_slots[slot_id] = true
@@ -2443,10 +2462,14 @@ func _layer(texture: Texture2D, solid := false, needs_average := true) -> Array:
 	if _layers.has(key):
 		var known: Array = _layers[key]
 		if known[0] >= 0:
-			_pinned[known[0]] = true
-			if not _cold_layers.is_empty(): _cold_layers.erase(known[0])
+			_pin_cached_layer(known[0])
 		else: _retry_layers_pending = true
 		return known
+	# Wait until all returning textures, including later wind batches
+	# and actors, have claimed their layers before selecting a victim.
+	if _collecting_layers and (_next_layer == LAYERS / 2 or _next_layer == LAYERS):
+		_incoming_layers[key] = true
+		return [PENDING_LAYER, false]
 	_layer_counts.textures += 1
 	var entry := [-1, false]
 	var image := _layer_image(texture, solid)
@@ -2469,6 +2492,28 @@ func _layer(texture: Texture2D, solid := false, needs_average := true) -> Array:
 			_retry_layers_pending = true
 	_layers[key] = entry
 	return entry
+
+func _pin_cached_layer(layer: int) -> void:
+	_pinned[layer] = true
+	if not _cold_layers.is_empty(): _cold_layers.erase(layer)
+	if not _free_layers.is_empty(): _free_layers.erase(layer)
+
+func _admit_layers(ops: Array) -> void:
+	# Recheck the whole live set before spending the last few idle layers
+	# from a previous cut on a batch that might already require growth.
+	if _cold_layers.size() < _incoming_layers.size(): _cold_layers.clear()
+	for id: int in _incoming_materials:
+		var slot: Dictionary = _slots.get(id, EMPTY_SLOT)
+		if slot.is_empty(): continue
+		var material := _material(slot.look, id)
+		ops.append_array(_layer_ops)
+		_layer_ops.clear()
+		slot.layers = material[2]
+		slot.flags = material[1]
+		ops.append(["material", id, material[0]])
+		if _profile_snapshot and _incoming_materials[id]: snapshot_profile_counts.model_material_ops += 1
+	_incoming_materials.clear()
+	_incoming_layers.clear()
 
 ## Most slots need no repair. Allocate texture keys only for missing bindings.
 ## A single key may be shared by both bindings or by many different slots.
@@ -2509,7 +2554,7 @@ func _retry_layers(ops: Array) -> void:
 	for key: Array in keys:
 		var known: Array = _layers.get(key, [-1, false])
 		if known[0] >= 0:
-			_pinned[known[0]] = true
+			_pin_cached_layer(known[0])
 			repaired[key] = true
 			continue
 		# false deliberately forbids displacing a live opaque layer for an
@@ -2595,15 +2640,22 @@ func _reuse_before_growth() -> int:
 		return -1
 	if _cold_layers.is_empty():
 		if _effect.limits().get("layer_storage", 0) > _next_layer: return -1
-		var threshold := _next_layer - 16
+		# Don't evict and then grow in the same cut when the incoming
+		# working set is already larger than the half-size atlas.
+		var threshold := _next_layer - maxi(16, _incoming_layers.size())
+		if threshold < 0: return -1
 		var held := _held_layers(_pinned.duplicate(), threshold + 1)
 		if held.size() > threshold: return -1
 		for i in range(_next_layer - 1, -1, -1):
 			if not held.has(i): _cold_layers.append(i)
-	var layer: int = _cold_layers.pop_back()
-	_layers.erase(_layer_keys[layer])
-	_layer_keys[layer] = null
-	_layer_counts.evicted += 1
+	return _take_idle_layer(_cold_layers)
+
+func _take_idle_layer(idle: Array[int]) -> int:
+	var layer: int = idle.pop_back()
+	if _layer_keys[layer] != null:
+		_layers.erase(_layer_keys[layer])
+		_layer_keys[layer] = null
+		_layer_counts.evicted += 1
 	return layer
 
 ## A layer for a new texture: unused, else one no slot holds any more, else
@@ -2617,21 +2669,13 @@ func _free_layer(alpha: bool) -> int:
 		_next_layer += 1
 		_layer_keys.resize(LAYERS)
 		return _next_layer - 1
-	if not _free_layers.is_empty(): return _free_layers.pop_back()
+	if not _free_layers.is_empty(): return _take_idle_layer(_free_layers)
 	var held := _held_layers(_pinned.duplicate(), LAYERS)
-	for layer in LAYERS:
-		if held.has(layer): continue
-		_layers.erase(_layer_keys[layer])
-		_layer_keys[layer] = null
-		_layer_counts.evicted += 1
-		# Any other unheld layer is free as well.
-		for other in range(layer + 1, LAYERS):
-			if held.has(other) or _layer_keys[other] == null: continue
-			_layers.erase(_layer_keys[other])
-			_layer_keys[other] = null
-			_free_layers.append(other)
-			_layer_counts.evicted += 1
-		return layer
+	if held.size() < LAYERS:
+		# Leave cached keys usable until their bytes are overwritten.
+		for layer in range(LAYERS - 1, -1, -1):
+			if not held.has(layer): _free_layers.append(layer)
+		return _take_idle_layer(_free_layers)
 	if not alpha: return -1
 	# Prefer a ground's single colour, then any texture without a cut.
 	var chosen := -1

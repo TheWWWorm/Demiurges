@@ -26,6 +26,8 @@ func check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	_regions()
+	for capacity: int in [ELPathTracing.LAYERS / 2, ELPathTracing.LAYERS]:
+		_camera_return(capacity)
 	_static_cuts()
 	_material_bytes()
 	for kind: String in ["opaque", "cutout", "emission", "metal"]: _retry(kind)
@@ -229,6 +231,63 @@ func _uploads(tracer: Probe) -> int:
 	# Count both staged main-thread uploads and those already delivered
 	# to the render queue; this CPU-only check may not submit a frame.
 	return (tracer._effect._pending_ops + tracer._effect._ops).filter(func(op: Array) -> bool: return op[0] == "layer").size()
+
+func _camera_return(capacity: int) -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	var cached: Array[Texture2D] = []
+	for i in capacity:
+		cached.append(_texture(i))
+		_use(tracer, i, {"texture": cached[i]})
+	tracer._effect._take_uploads()
+	tracer._clear_snapshot_slots()
+	# A new cutout reaches the cache before its own emission map, the
+	# returning scenery and a linked actor. None may evict each other.
+	var first := _batch(scene, tracer, 0, 1000)
+	var material := first.material_override as StandardMaterial3D
+	material.albedo_texture = _texture(1000, true)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.emission_enabled = true
+	material.emission_texture = cached[0]
+	var existing := _batch(scene, tracer, 1, 1001)
+	existing.material_override.albedo_texture = cached[1]
+	var actor := _actor(scene, 2, 1002)
+	actor.parts.part.material_override.albedo_texture = cached[2]
+	var later := _actor(scene, 201, 1003)
+	later.parts.part.material_override.albedo_texture = cached[capacity - 1]
+	var reads := tracer.image_reads
+	tracer._snapshot(0.016)
+	var label := "return at %d layers: " % capacity
+	check(tracer.image_reads == reads + 1 and _uploads(tracer) == 1 and tracer._next_layer == capacity,
+		label + "one new texture requires one read and upload (%d reads, %d uploads)" % [tracer.image_reads - reads, _uploads(tracer)])
+	tracer._update_limits()
+	check(tracer.limits_report.layers.allocated == capacity and tracer.limits_report.textures.evicted == 1,
+		label + "untouched textures still count toward the cache and only one eviction is reported")
+	var id := first.get_instance_id()
+	var slot: Dictionary = tracer._slots[id]
+	check(slot.layers[1] == 0 and tracer._slots[existing.get_instance_id()].layers[0] == 1
+		and tracer._slots[actor.parts.part.get_instance_id()].layers[0] == 2,
+		label + "the incoming second map, scenery and actor keep their original indices")
+	var correct := false
+	for op: Array in tracer._effect._ops:
+		if op[0] == "material" and op[1] == id:
+			var data: PackedByteArray = op[2]
+			correct = data.size() == 80 and data.decode_s32(4) == slot.layers[0] and data.decode_s32(12) == 0 \
+				and (data.decode_u32(8) & ELPathTracing.Effect.SURFACE_ALPHA) != 0
+	check(correct and tracer._fallback_slots.is_empty(), label + "the submitted cutout has both final layers and coverage")
+	reads = tracer.image_reads
+	tracer.region = Rect2(180, -20, 40, 40)
+	tracer._snapshot(0.016)
+	check(tracer.image_reads == reads and tracer._slots[later.parts.part.get_instance_id()].layers[0] == capacity - 1,
+		label + "a later camera cut still reuses untouched cached layers")
+	tracer._effect = null
+	tracer.free()
+	scene.free()
 
 func _material_bytes() -> void:
 	var tracer := Probe.new()

@@ -52,8 +52,11 @@ func _run() -> void:
 	_snapshot_order()
 	_part_changes()
 	_shared_parts()
+	_arena_parts()
 	_anchor_reuse()
-	if OS.get_cmdline_user_args().has("--bench-models"): _bench_models()
+	if OS.get_cmdline_user_args().has("--bench-models"):
+		_bench_models()
+		_bench_arena_models()
 	if OS.get_cmdline_user_args().has("--bench-load"): _bench_load()
 	_morph_updates()
 	_shared_morphs()
@@ -90,7 +93,7 @@ func _mesh() -> ArrayMesh:
 	mesh.set_meta("source_arrays", arrays)
 	return mesh
 
-func _actor(scene: ELAdventureScene, x: float) -> ELModel:
+func _actor(scene: Node3D, x: float) -> ELModel:
 	var model := ELModel.new()
 	var part := MeshInstance3D.new()
 	part.name = "part"
@@ -229,6 +232,61 @@ func _shared_parts() -> void:
 	tracer._effect = null
 	tracer.free()
 	scene.free()
+
+func _arena_parts() -> void:
+	var tracer := Probe.new()
+	tracer._profile_snapshot = true
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var arena := ELArena.new()
+	root.add_child(arena)
+	arena.set_process(false)
+	tracer._root = arena
+	tracer._arena = arena
+	var effects := ELCombatEffects.new()
+	arena.add_child(effects)
+	effects.set_process(false)
+	var paint := StandardMaterial3D.new()
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	var actors := [_actor(arena, 0), _actor(arena, 1), _actor(effects, 2)]
+	arena._near_side[actors[1]] = true
+	effects.objects.append({"node": actors[2], "magic_materials": [paint]})
+	for actor: ELModel in actors:
+		actor.parts.part.material_override = paint
+		var wing := actor.parts.part.duplicate() as MeshInstance3D
+		actor.add_child(wing)
+		actor.parts.wing = wing
+	tracer._snapshot(0.016)
+	check(tracer.snapshot_profile_counts.model_surface_calls == 2 and tracer._slots.size() == 4,
+		"Arena actors share a material read while effects independently reject the same ordinary paint")
+	var sun := ELPathTracing.SURFACE_NO_SUN_SHADOW
+	var thin := ELPathTracing.SURFACE_THIN
+	var flags := []
+	for actor: ELModel in actors.slice(0, 2):
+		for part: MeshInstance3D in actor.parts.values():
+			flags.append(tracer._slots[part.get_instance_id()].flags & (sun | thin))
+	check(flags == [0, thin, sun, sun | thin], "Arena paint preserves each combination of thin and near-side shadows")
+	paint.set_meta(ELFigure.AUTHORED_FULLBRIGHT, true)
+	paint.albedo_color = Color.RED
+	arena._near_side.clear()
+	tracer._snapshot(0.016)
+	var correct: bool = tracer._slots.size() == 6 and tracer.snapshot_profile_counts.model_surface_calls == 2
+	for actor: ELModel in actors:
+		for part: MeshInstance3D in actor.parts.values():
+			if not tracer._slots.has(part.get_instance_id()):
+				correct = false
+				continue
+			var slot: Dictionary = tracer._slots[part.get_instance_id()]
+			correct = correct and slot.look.tint == Color.RED and (slot.flags & sun) == 0
+			correct = correct and ((slot.flags & ELPathTracing.SURFACE_SOFT_EMITTER) != 0) == (actor == actors[2])
+	check(correct, "Reclassifying a shared material in place refreshes effect eligibility, tint and shadow flags")
+	paint.remove_meta(ELFigure.AUTHORED_FULLBRIGHT)
+	tracer._snapshot(0.016)
+	check(tracer._slots.size() == 4 and not tracer._slots.has(actors[2].parts.part.get_instance_id()),
+		"Removing the fullbright flag retires only the now-ineligible effect parts")
+	tracer._effect = null
+	tracer.free()
+	arena.free()
 
 func _anchor_reuse() -> void:
 	var tracer := Probe.new()
@@ -378,6 +436,44 @@ func _bench_models() -> void:
 	tracer._effect = null
 	tracer.free()
 	scene.free()
+
+func _bench_arena_models() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var arena := ELArena.new()
+	root.add_child(arena)
+	arena.set_process(false)
+	tracer._root = arena
+	tracer._arena = arena
+	var actors: Array[ELModel] = []
+	for i in 128:
+		var actor := _actor(arena, i % 16)
+		actors.append(actor)
+		for key in ["wing", "cloth", "polySurface1", "head", "blade", "body", "shield"]:
+			var part := actor.parts.part.duplicate() as MeshInstance3D
+			actor.add_child(part)
+			actor.parts[key] = part
+	for mode in ["linked", "linked cutouts", "linked cutouts near side", "unique"]:
+		for actor in actors:
+			if mode == "linked cutouts": actor.parts.part.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			if mode == "linked cutouts near side": arena._near_side[actor] = true
+			if mode == "unique":
+				arena._near_side.clear()
+				for part: MeshInstance3D in actor.parts.values(): part.material_override = StandardMaterial3D.new()
+		var times := PackedInt64Array()
+		for frame in 110:
+			for actor in actors: actor.parts.part.position.x = frame * 0.001
+			var start := Time.get_ticks_usec()
+			tracer._snapshot(1.0 / 60.0)
+			if frame >= 10: times.append(Time.get_ticks_usec() - start)
+			tracer._effect._ops.clear()
+		times.sort()
+		print("128 arena models x 8 parts, %s, median %d us, p95 %d us" % [mode, times[50], times[94]])
+		check(tracer._slots.size() == 1024, "all arena benchmark parts stay resident")
+	tracer._effect = null
+	tracer.free()
+	arena.free()
 
 func _part_changes() -> void:
 	var tracer := Probe.new()
