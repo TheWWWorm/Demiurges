@@ -126,6 +126,7 @@ var translate: Callable
 
 var _effect: Effect
 var _attachment := preload("res://addons/godot_pathtracer/pt_compositor.gd").new()
+var _reconstruction_compositor: Compositor
 # Registered scenes: {camera, root, sun, environment, effects, arena}.
 var _contexts: Array[Dictionary] = []
 var _active := false     # tracing asked for on the current context
@@ -489,7 +490,16 @@ func _activate() -> void:
 	if _effect.state() == Effect.READY: _commit()
 
 func _commit() -> void:
+	# Keep both passes on the camera's private compositor. Remove our second
+	# pass before the addon checks for edits and restores the original.
+	if _reconstruction_compositor != null and _camera.compositor != _reconstruction_compositor:
+		_detach_reconstruction()
 	_attachment.attach(_camera, _effect)
+	if _reconstruction != null and _reconstruction_compositor == null:
+		_reconstruction_compositor = _camera.compositor
+		var effects := _reconstruction_compositor.compositor_effects
+		effects.append(_reconstruction)
+		_reconstruction_compositor.compositor_effects = effects
 	if _committed: return
 	_committed = true
 	var viewport := get_viewport()
@@ -537,8 +547,16 @@ func _give_up() -> void:
 	push_warning("Path tracing stopped: " + failure_report)
 	_say(_t("Path tracing could not start on this GPU"))
 
+func _detach_reconstruction() -> void:
+	if _reconstruction_compositor == null: return
+	var effects := _reconstruction_compositor.compositor_effects
+	effects.erase(_reconstruction)
+	_reconstruction_compositor.compositor_effects = effects
+	_reconstruction_compositor = null
+
 func _deactivate() -> void:
 	_snapshot_suspended = false
+	_detach_reconstruction()
 	_attachment.detach()
 	if not _active: return
 	_active = false

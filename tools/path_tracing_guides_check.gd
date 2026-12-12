@@ -1,6 +1,6 @@
 extends SceneTree
 ## Run with Godot 4.8 --rendering-driver vulkan --path game --script ../tools/path_tracing_guides_check.gd
-## Checks the metal guide against the original split-sum fit without requiring DLSS.
+## Checks metal and transparent effect guides without requiring DLSS.
 
 const Reconstruction := preload("res://src/render/path_trace_reconstruction.gd")
 const PROBE := """
@@ -23,7 +23,7 @@ func _initialize() -> void:
 		push_error("A local rendering device is required")
 		quit(1)
 		return
-	var passed := _check(rd)
+	var passed := _check(rd) and _check_highlights(rd)
 	rd.free()
 	quit(0 if passed else 1)
 
@@ -61,3 +61,50 @@ func _check(rd: RenderingDevice) -> bool:
 		largest = maxf(largest, error)
 	print("Metal guide on %s, %d samples, max absolute error %.10f" % [rd.get_device_name(), errors.size(), largest])
 	return errors.size() == 65536 and largest < 0.000001
+
+func _check_highlights(rd: RenderingDevice) -> bool:
+	var source := RDShaderSource.new()
+	source.source_compute = Reconstruction.HIGHLIGHTS
+	var spirv := rd.shader_compile_spirv_from_source(source)
+	if not spirv.compile_error_compute.is_empty():
+		push_error(spirv.compile_error_compute)
+		return false
+	# Non-multiple of eight. Each stripe is a full 3x3 neighbourhood.
+	var color := Image.create_empty(12, 3, false, Image.FORMAT_RGBAH)
+	color.fill_rect(Rect2i(0, 0, 3, 3), Color(2, 1, 0, 1)) # Flame
+	color.fill_rect(Rect2i(3, 0, 3, 3), Color(2, 1, 0, 0)) # Bright opaque
+	color.fill_rect(Rect2i(6, 0, 6, 3), Color(0, 0, 0, 1)) # Dark smoke
+	color.set_pixel(10, 1, Color(2, 1, 0, 1)) # One noisy sample
+	var format := RDTextureFormat.new()
+	format.width = color.get_width()
+	format.height = color.get_height()
+	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+	var images: Array[RID] = []
+	var bindings: Array[RDUniform] = []
+	var pixels := color.duplicate() as Image
+	for i in 3:
+		if i == 1: pixels.fill(Color.BLACK)
+		if i == 2: pixels.fill(Color.GREEN)
+		images.append(rd.texture_create(format, RDTextureView.new(), [pixels.get_data()]))
+		bindings.append(Reconstruction._image(i, images[i]))
+	var shader := rd.shader_create_from_spirv(spirv)
+	var pipeline := rd.compute_pipeline_create(shader)
+	var uniforms := rd.uniform_set_create(bindings, shader, 0)
+	var commands := rd.compute_list_begin()
+	rd.compute_list_bind_compute_pipeline(commands, pipeline)
+	rd.compute_list_bind_uniform_set(commands, uniforms, 0)
+	rd.compute_list_dispatch(commands, 2, 1, 1)
+	rd.compute_list_end()
+	rd.submit()
+	rd.sync()
+	var passed := rd.texture_get_data(images[0], 0) == color.get_data()
+	for i in [1, 2]:
+		pixels.set_data(12, 3, false, Image.FORMAT_RGBAH, rd.texture_get_data(images[i], 0))
+		passed = passed and pixels.get_pixel(1, 1) == (Color.WHITE if i == 1 else Color.BLACK)
+		for x in [4, 7, 10]:
+			passed = passed and pixels.get_pixel(x, 1) == (Color.BLACK if i == 1 else Color.GREEN)
+	for rid: RID in [uniforms, pipeline, shader]: rd.free_rid(rid)
+	for rid in images: rd.free_rid(rid)
+	print("Only bright transparent patches change the guides, HDR color preserved: ", passed)
+	return passed

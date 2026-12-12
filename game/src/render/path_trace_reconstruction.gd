@@ -1,4 +1,4 @@
-extends RefCounted
+extends CompositorEffect
 ## DLSS Ray Reconstruction for the path tracer: the shared addon's denoiser
 ## (its setup "denoiser"), run on the render thread after the rays.
 ##
@@ -37,6 +37,54 @@ var _size := Vector2i.ZERO
 var _nearest := RID()
 var _was := false
 var _unsmoothed_was := false
+var _highlight_shader := RID()
+var _highlight_pipeline := RID()
+var _pending_color := RID()
+
+## The opaque guides still describe the floor when a transparent spell
+## crosses it. RR then carries dark ground into the moving flame at night.
+## After transparency, fade those guides toward the unlit background values
+## where Godot's reactive mask (scene alpha) and a bright patch coincide.
+## Average the brightness over 3x3 pixels so isolated noisy rays do not
+## punch holes in the guides. Leave the actual HDR colour and bloom alone.
+const HIGHLIGHTS := """
+#version 460
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0, rgba16f) uniform readonly image2D color;
+layout(set = 0, binding = 1, rgba16f) uniform image2D diffuse;
+layout(set = 0, binding = 2, rgba16f) uniform image2D normals;
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(p, imageSize(color)))) return;
+	vec4 c = imageLoad(color, p);
+	if (c.a < 0.15) return;
+	vec3 rgb = c.rgb;
+	for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+		if (x != 0 || y != 0) rgb += imageLoad(color, clamp(p + ivec2(x, y), ivec2(0), imageSize(color) - 1)).rgb;
+	}
+	float weight = smoothstep(0.15, 0.65, c.a) * smoothstep(0.45, 1.25, max(rgb.r, max(rgb.g, rgb.b)) / 9.0);
+	if (weight <= 0.0) return;
+	imageStore(diffuse, p, mix(imageLoad(diffuse, p), vec4(1.0), weight));
+	imageStore(normals, p, mix(imageLoad(normals, p), vec4(0.0, 0.0, 0.0, 1.0), weight));
+}
+"""
+
+func _init() -> void:
+	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
+
+func _render_callback(_type: int, data: RenderData) -> void:
+	# Only touch guides accepted for this view in the opaque pass.
+	var color := _pending_color
+	_pending_color = RID()
+	if not color.is_valid() or not _highlight_pipeline.is_valid(): return
+	var buffers := data.get_render_scene_buffers() as RenderSceneBuffersRD
+	if buffers == null or buffers.get_color_layer(0) != color: return
+	var bindings: Array[RDUniform] = [_image(0, color), _image(1, _images[0]), _image(2, _images[2])]
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, _highlight_pipeline)
+	_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_highlight_shader, 0, bindings), 0)
+	_rd.compute_list_dispatch(list, (_size.x + 7) / 8, (_size.y + 7) / 8, 1)
+	_rd.compute_list_end()
 
 const GUIDES := """
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -116,6 +164,7 @@ func report() -> Dictionary:
 ## The addon's denoiser call (render thread). Always false: the addon composes
 ## the picture.
 func denoise(effect: Effect, buffers: RenderSceneBuffersRD, _scene: RenderSceneData, size: Vector2i) -> bool:
+	_pending_color = RID()
 	var asked := requested
 	var raw := unsmoothed
 	_mutex.lock()
@@ -147,6 +196,7 @@ func denoise(effect: Effect, buffers: RenderSceneBuffersRD, _scene: RenderSceneD
 	_counts.resets += 1 if taken and reset else 0
 	_mutex.unlock()
 	_was = taken
+	if taken: _pending_color = color
 	_unsmoothed_was = raw and taken
 	return false
 
@@ -163,6 +213,12 @@ func _prepare(size: Vector2i) -> bool:
 				_shader = _rd.shader_create_from_spirv(spirv, "Path trace reconstruction guides")
 				if _shader.is_valid(): _pipeline = _rd.compute_pipeline_create(_shader)
 			else: push_error("Ray Reconstruction guides: " + spirv.compile_error_compute)
+			program.source_compute = HIGHLIGHTS
+			spirv = _rd.shader_compile_spirv_from_source(program)
+			if spirv.compile_error_compute.is_empty():
+				_highlight_shader = _rd.shader_create_from_spirv(spirv, "Reconstruction highlights")
+				if _highlight_shader.is_valid(): _highlight_pipeline = _rd.compute_pipeline_create(_highlight_shader)
+			else: push_error("Ray Reconstruction highlights: " + spirv.compile_error_compute)
 			var sampler := RDSamplerState.new()
 			_nearest = _rd.sampler_create(sampler)
 		if _pipeline.is_valid(): _state = 1
@@ -196,8 +252,11 @@ func _free_images() -> void:
 func release() -> void:
 	if _rd == null: return
 	_free_images()
-	for rid: RID in [_pipeline, _shader, _nearest]:
+	for rid: RID in [_pipeline, _shader, _nearest, _highlight_pipeline, _highlight_shader]:
 		if rid.is_valid(): _rd.free_rid(rid)
+	_highlight_pipeline = RID()
+	_highlight_shader = RID()
+	_pending_color = RID()
 	_pipeline = RID()
 	_shader = RID()
 	_nearest = RID()
