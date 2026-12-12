@@ -3,6 +3,7 @@ extends SceneTree
 ## animation settings, and per-instance ray poses. --render compares both GPU
 ## deformation paths with the CPU reference, including indexed ray corners.
 ## godot --headless --path game --script ../tools/tree_wind_check.gd
+## Append -- --bench-rest to time admitting repeated tree geometry.
 ## godot --path game --rendering-method forward_plus --rendering-driver vulkan --script ../tools/tree_wind_check.gd -- --render
 
 var failures := 0
@@ -106,11 +107,56 @@ func _run() -> void:
 	_rewound_batch(vertices, material)
 	_batches(vertices, material, transform, zero)
 	if "--benchmark" in OS.get_cmdline_user_args(): _placement_benchmark(material)
+	if "--bench-rest" in OS.get_cmdline_user_args(): _rest_benchmark(material)
 	if "--render" in OS.get_cmdline_user_args():
 		_gpu_corners(material)
 		await _render(vertices, base, material, transform)
 	print("TREE WIND: %d failures" % failures)
 	quit(0 if failures == 0 else 1)
+
+func _rest_benchmark(source: ShaderMaterial) -> void:
+	var tracer := PlacementProbe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	var mesh := SphereMesh.new()
+	mesh.radial_segments = 48
+	mesh.rings = 40
+	var arrays := mesh.get_mesh_arrays()
+	mesh.set_meta("source_arrays", arrays)
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = MultiMesh.new()
+	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.mesh = mesh
+	batch.multimesh.instance_count = 256
+	batch.set_meta(ELAdventureScene.PLACEMENT_REVISION, 0)
+	batch.material_override = source
+	root.add_child(batch)
+	tracer._wind_nodes.append(batch)
+	tracer.rows.clear()
+	tracer.roots.clear()
+	for i in 256:
+		tracer.rows.append([-1 - i, Transform3D(Basis.IDENTITY, Vector3(i, 1, 0)), ELPathTracing.Effect.RAY_GEOMETRY, 255])
+		tracer.roots.append(Vector2(i, 0))
+	var samples := []
+	var memory := []
+	var ops := []
+	for i in 55:
+		tracer._clear_snapshot_slots()
+		ops.clear()
+		var before := OS.get_static_memory_usage()
+		var start := Time.get_ticks_usec()
+		tracer._trace_wind_batches(ops, [], {})
+		if i >= 4:
+			samples.append(Time.get_ticks_usec() - start)
+			memory.append(OS.get_static_memory_usage() - before)
+	samples.sort()
+	memory.sort()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var rest := vertices.to_byte_array()
+	check(ops.size() == 768 and ops.all(func(op: Array) -> bool: return op[0] != "define" or op[2] == rest),
+		"every streamed placement receives exact rest positions for the shared mesh")
+	print("Wind admission: 256 trees x %d vertices, median %d us, %d bytes" % [vertices.size(), samples[25], memory[25]])
+	batch.free()
+	tracer.free()
 
 func _placements(source: ShaderMaterial) -> void:
 	var batch := MultiMeshInstance3D.new()
@@ -266,6 +312,9 @@ func _tracked_fast_path(vertices: PackedVector3Array, source: ShaderMaterial) ->
 	var ops := []
 	tracer._trace_wind_batches(ops, [], {})
 	check(tracer.updates == 2 and ops.size() == 6 and ops.back()[0] == "deform", "tracked wind validates every new slot")
+	var defines := ops.filter(func(op: Array) -> bool: return op[0] == "define")
+	check(defines.size() == 2 and defines[0][2] == vertices.to_byte_array() and defines[1][2] == defines[0][2]
+		and ops[2][2] != ops[5][2], "shared tree vertices retain independent per-placement deformation parameters")
 	var earlier: PackedByteArray = _last(ops, "deform")[2]
 	var saved := earlier.duplicate()
 	material.set_shader_parameter("tree_phase", Vector3(3.0, 4.0, 5.0))

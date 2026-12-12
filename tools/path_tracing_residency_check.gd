@@ -3,6 +3,8 @@ extends SceneTree
 ## failed opaque/cutout/emission layers must recover without changing type or
 ## allocating/decoding repeatedly when the active footprint really is full.
 ## godot --headless --path game --script ../tools/path_tracing_residency_check.gd
+## Append -- --bench-layers for warmed material packing and sparse fallback timings.
+## Append -- --bench-statics for static map region cuts with 8192 placements.
 var failures := 0
 var checks := 0
 
@@ -24,7 +26,11 @@ func check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	_regions()
+	_static_cuts()
+	_material_bytes()
 	for kind: String in ["opaque", "cutout", "emission", "metal"]: _retry(kind)
+	_shared_fallback()
+	_sparse_fallbacks()
 	_snapshot_retry()
 	_returning_key()
 	print("PT RESIDENCY: %d checks, %d failures" % [checks, failures])
@@ -68,7 +74,7 @@ func _batch(scene: ELAdventureScene, tracer: Probe, x: float, index: int) -> Mul
 	# Dummy-renderer MultiMeshes do not retain instance transform data.
 	# Supply the same immutable placement cache the real map produces.
 	tracer._static_cache[id] = [batch.global_transform, 1,
-		[[id, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)), ELPathTracing.Effect.RAY_GEOMETRY, 255]], 0]
+		[[id, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)), ELPathTracing.Effect.RAY_GEOMETRY, 255]], 0, batch.multimesh.get_instance_id()]
 	return batch
 
 func _actor(scene: ELAdventureScene, x: float, index: int) -> ELModel:
@@ -119,12 +125,98 @@ func _regions() -> void:
 	tracer._scan = 0.0
 	tracer._snapshot(0.016)
 	check(tracer._slots[first.get_instance_id()].look.tint.is_equal_approx(base.albedo_color.srgb_to_linear()), "in-place static material edits are still refreshed by the normal scan")
+	var published := tracer._static_entries
+	var first_id := first.get_instance_id()
+	var second_id := second.get_instance_id()
+	var old_rows: Array = tracer._static_cache[first_id][2]
+	second.multimesh = null
+	tracer.region = Rect2(180, -20, 40, 40)
+	tracer._snapshot(0.016)
+	check(tracer._static_entries.is_empty() and not tracer._slots.has(second_id),
+		"a camera cut cannot admit a batch whose MultiMesh was cleared between scans")
+	tracer.region = Rect2(-20, -20, 40, 40)
+	var replacement := MultiMesh.new()
+	replacement.transform_format = MultiMesh.TRANSFORM_3D
+	replacement.mesh = first.multimesh.mesh
+	replacement.instance_count = 1
+	replacement.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(200, 0, 0)))
+	first.multimesh = replacement # Same node, revision, count and mesh.
+	second.free()
+	tracer._scan = 0.0
+	tracer._snapshot(0.016)
+	check(not is_same(tracer._static_cache[first_id][2], old_rows),
+		"replacing a static MultiMesh with the same revision and size refreshes its placements")
+	check(not tracer._static_cache.has(second_id) and tracer._static_cache.size() == 1,
+		"rescans retire CPU placement arrays for removed map batches")
+	check(published.size() == 1 and published[0][0] == first_id and published[0][1].origin == Vector3.ZERO,
+		"residency changes leave the previous frame's static placements intact")
+	first.free()
+	tracer._scan = 0.0
+	tracer._snapshot(0.016)
+	check(tracer._static_cache.is_empty() and tracer._static_entries.is_empty() and not tracer._slots.has(first_id),
+		"removing the final batch drops static placements and geometry together")
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
+func _static_cuts() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	var bench := OS.get_cmdline_user_args().has("--bench-statics")
+	var batches := 128 if bench else 4
+	var copies := 64 if bench else 4
+	for i in batches:
+		var batch := _batch(scene, tracer, 0, i)
+		tracer._static_nodes.append(batch)
+		var id := batch.get_instance_id()
+		batch.multimesh.instance_count = copies
+		var cached: Array = tracer._static_cache[id]
+		cached[1] = copies
+		cached[2].clear()
+		for j in copies:
+			cached[2].append([id, Transform3D(Basis.IDENTITY, Vector3(j, 0, i)), ELPathTracing.Effect.RAY_GEOMETRY, 255 - j])
+	tracer._region = Rect2(0, 0, copies * 0.5, batches)
+	tracer._scan_statics([])
+	var submitted := tracer._static_entries
+	var version := tracer._static_version
+	tracer._cut_statics([])
+	check(submitted.size() == batches * copies / 2 and tracer._static_version == version,
+		"an unchanged static cut keeps the version and includes only placements inside the region")
+	if bench:
+		for clipped in [true, false]:
+			var samples := []
+			for i in 55:
+				tracer._region = Rect2((i % 2) * copies * 0.5, 0, copies * 0.5, batches) if clipped else Rect2()
+				var start := Time.get_ticks_usec()
+				tracer._cut_statics([])
+				if i >= 4: samples.append(Time.get_ticks_usec() - start)
+			samples.sort()
+			print("8192 static placements, clipped=%s, median %d us" % [clipped, samples[25]])
+	var hidden := tracer._static_nodes[1]
+	hidden.hide()
+	var glow := tracer._static_nodes[2]
+	var material := glow.material_override as StandardMaterial3D
+	material.set_meta(ELFigure.AUTHORED_FULLBRIGHT, true)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tracer._region = Rect2(0, 0, copies * 0.5, batches)
+	tracer._cut_statics([], true)
+	var valid := tracer._static_entries.size() == submitted.size() - copies / 2
+	var index := 0
+	for row: Array in submitted:
+		if row[0] == hidden.get_instance_id(): continue
+		var mask := ELPathTracing.Effect.RAY_GLOW if row[0] == glow.get_instance_id() else ELPathTracing.Effect.RAY_GEOMETRY
+		valid = valid and row[2] == ELPathTracing.Effect.RAY_GEOMETRY and tracer._static_entries[index] == [row[0], row[1], mask, row[3]]
+		index += 1
+	check(valid, "mixed static batches retain order, transforms and fog while skipping hidden rows and updating glow masks only on new frames")
 	tracer._effect = null
 	tracer.free()
 	scene.free()
 
 func _use(tracer: Probe, id: int, look: Dictionary) -> PackedByteArray:
-	var material := tracer._material(look)
+	var material := tracer._material(look, id)
 	tracer._slots[id] = {"look": look, "flags": material[1], "layers": material[2]}
 	return material[0]
 
@@ -137,6 +229,36 @@ func _uploads(tracer: Probe) -> int:
 	# Count both staged main-thread uploads and those already delivered
 	# to the render queue; this CPU-only check may not submit a frame.
 	return (tracer._effect._pending_ops + tracer._effect._ops).filter(func(op: Array) -> bool: return op[0] == "layer").size()
+
+func _material_bytes() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	var flags := ELPathTracing.SURFACE_EMISSION | ELPathTracing.SURFACE_EMISSION_MULTIPLY
+	var look := {"texture": _texture(0, true), "cutoff": 0.4, "opacity": 0.75,
+		"tint": Color(0.1, 0.2, 0.3), "emission": Color(0.7, 0.8, 0.9), "emission_energy": 1.5,
+		"emission_texture": _texture(1), "flags": flags, "uv": Vector4(2.0, 0.5, -0.5, 0.25)}
+	var saved := look.duplicate()
+	var material := tracer._material(look)
+	var actual_flags := flags | ELPathTracing.SURFACE_ALPHA
+	var expected := PackedInt32Array([0, 0, ELPathTracing._shader_flags(actual_flags), 1]).to_byte_array()
+	expected.append_array(PackedFloat32Array([0.1, 0.2, 0.3, 0.75, 0.7, 0.8, 0.9, 1.5, 2.0, 0.5, -0.5, 0.25]).to_byte_array())
+	expected.append_array(PackedInt32Array([-1, -1, actual_flags, 0]).to_byte_array())
+	check(material == [expected, actual_flags, [0, 1]] and look == saved, "resident cutout and emission match all 80 shader bytes without mutating the source")
+	var plain := tracer._material({"texture": null, "cutoff": 0.25})
+	expected = PackedInt32Array([0, -1, 0, -1]).to_byte_array()
+	expected.append_array(PackedFloat32Array([1, 1, 1, 0.25, 0, 0, 0, 0, 1, 1, 0, 0]).to_byte_array())
+	expected.append_array(PackedInt32Array([-1, -1, 0, 0]).to_byte_array())
+	check(plain == [expected, 0, [-1, -1]], "untextured records retain default colours, cutoff, UVs and signed layer sentinels")
+	if OS.get_cmdline_user_args().has("--bench-layers"):
+		var samples := []
+		for i in 55:
+			var start := Time.get_ticks_usec()
+			for j in 512: tracer._material(look)
+			if i >= 4: samples.append(Time.get_ticks_usec() - start)
+		samples.sort()
+		print("512 resident materials, median us: ", samples[25])
+	tracer._effect = null
+	tracer.free()
 
 func _retry(kind: String) -> void:
 	ELPathTracing._layers_warned = false
@@ -159,7 +281,13 @@ func _retry(kind: String) -> void:
 			look.flags = ELPathTracing.SURFACE_METAL
 			look.metal_texture = _texture(1000)
 	var id := ELPathTracing.LAYERS
+	var before := tracer.image_reads
+	var saved := look.duplicate()
 	var fallback := _use(tracer, id, look)
+	check(tracer.image_reads - before == (2 if second else 1), kind + ": overflowing textures are each read once")
+	check(look == saved, kind + ": average-colour fallback leaves the authored material intact for recovery")
+	if kind == "metal":
+		check(not tracer._averages.has([look.metal_texture, false]), "unused metal masks do not compute a fallback colour")
 	check(fallback.decode_s32(4) == -1, kind + ": a genuinely full active footprint uses the existing bounded fallback")
 	check(not ELPathTracing._layers_warned, kind + ": no warning is emitted before stale-slot cleanup and repair")
 	var reads := tracer.image_reads
@@ -194,6 +322,98 @@ func _retry(kind: String) -> void:
 	for i in 20: _repair(tracer, ops)
 	check(ops.is_empty() and tracer.image_reads == reads and _uploads(tracer) == uploads, kind + ": settled recovery is idempotent")
 	check(tracer._next_layer <= ELPathTracing.LAYERS and tracer._layer_keys.size() == ELPathTracing.LAYERS, kind + ": the atlas remains bounded to %d layers" % ELPathTracing.LAYERS)
+	tracer._effect = null
+	tracer.free()
+
+func _shared_fallback() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	var tiles := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	tiles.fill(Color.WHITE)
+	tiles.fill_rect(Rect2i(16, 16, 32, 32), Color.BLACK)
+	var flat := tracer._layer_image(ImageTexture.create_from_image(tiles), true)
+	check(absf(flat.get_pixel(0, 0).srgb_to_linear().r - 0.75) < 0.005,
+		"terrain bounces use the atlas area in linear light, including the outer tiles")
+	var image := Image.create(13, 7, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.8, 0.1, 0.3))
+	image.fill_rect(Rect2i(1, 1, 4, 5), Color(0.5, 0.9, 0.2))
+	var texture := ImageTexture.create_from_image(image)
+	var flags := ELPathTracing.SURFACE_EMISSION | ELPathTracing.SURFACE_EMISSION_MULTIPLY
+	var look := {"texture": texture, "emission_texture": texture, "flags": flags, "emission": Color.WHITE}
+	# Force capacity pressure without preparing another 256 distinct images.
+	tracer._next_layer = ELPathTracing.LAYERS
+	for i in ELPathTracing.LAYERS: tracer._pinned[i] = true
+	for solid in [false, true]:
+		look.solid = solid
+		var expected := ELPathTracing.PtScene.linear_mean(tracer._layer_image(texture, solid))
+		var before := tracer.image_reads
+		var record := _use(tracer, 1, look)
+		check(tracer.image_reads == before + 1, "shared albedo and emission read only the new texture variant")
+		check(record.slice(16, 28) == PackedFloat32Array([expected.r, expected.g, expected.b]).to_byte_array(),
+			"fallback preserves the exact prepared layer average for solid=%s" % solid)
+		if not solid:
+			check(record.slice(16, 28) == record.slice(32, 44), "shared emission uses the same linear average as albedo")
+		check(_use(tracer, 1, look) == record and tracer.image_reads == before + 1, "repeated fallback uses cached averages")
+	tracer._reset()
+	check(tracer._averages.is_empty(), "a texture revision discards all cached fallback variants")
+	tracer._effect = null
+	tracer.free()
+
+func _sparse_fallbacks() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	var texture := _texture(555)
+	# A large visible set sharing resident materials, plus two missing keys
+	# bound four times. Include an absent texture and a resident second map.
+	tracer._next_layer = ELPathTracing.LAYERS
+	tracer._layer_keys.resize(ELPathTracing.LAYERS)
+	for layer in ELPathTracing.LAYERS:
+		var key := [_texture(layer), false]
+		tracer._layer_keys[layer] = key
+		tracer._layers[key] = [layer, false]
+	for id in 4096:
+		var layer := id % ELPathTracing.LAYERS
+		tracer._slots[id] = {"look": {"texture": tracer._layer_keys[layer][0]}, "layers": [layer, -1]}
+	tracer._slots[0] = {"look": {"texture": null, "metal_texture": tracer._layer_keys[0][0]}, "layers": [-1, 0]}
+	_use(tracer, 4096, {"texture": texture, "emission_texture": texture, "flags": ELPathTracing.SURFACE_EMISSION})
+	_use(tracer, 4097, {"texture": texture, "solid": true, "metal_texture": texture, "flags": ELPathTracing.SURFACE_METAL})
+	var ops := []
+	var reads := tracer.image_reads
+	tracer._update_limits()
+	check(tracer.limits_report.layers.used == ELPathTracing.LAYERS and tracer.limits_report.textures.active_without_layer == 2
+		and tracer.limits_report.textures.active_fallback_bindings == 4, "distinct missing variants and individual fallback bindings are counted separately")
+	ELPathTracing._layers_warned = true
+	_repair(tracer, ops)
+	if OS.get_cmdline_user_args().has("--bench-layers"):
+		var repairs := []; var reports := []
+		for i in 35:
+			var start := Time.get_ticks_usec()
+			_repair(tracer, ops)
+			var split := Time.get_ticks_usec()
+			tracer._update_limits()
+			var end := Time.get_ticks_usec()
+			if i >= 4:
+				repairs.append(split - start)
+				reports.append(end - split)
+		repairs.sort(); reports.sort()
+		print("4098 slots, median us: retry=%d report=%d" % [repairs[15], reports[15]])
+	check(ops.is_empty() and tracer.image_reads == reads, "sparse fallbacks perform no image work while full")
+	var transient := {"texture": texture, "flags": 0}
+	_use(tracer, -1, transient)
+	check(tracer._fallback_slots.has(-1), "wind slots participate in sparse repairs")
+	_use(tracer, -1, {"texture": tracer._layer_keys[2][0], "flags": 0})
+	check(not tracer._fallback_slots.has(-1), "a replacement material removes obsolete repairs")
+	_use(tracer, -1, transient)
+	tracer._forget_snapshot_slot(-1)
+	check(not tracer._fallback_slots.has(-1), "retiring a wind slot removes its pending repair")
+	for id in range(0, 4096, ELPathTracing.LAYERS):
+		tracer._slots.erase(id)
+		tracer._slots.erase(id + 1)
+	_repair(tracer, ops)
+	tracer._update_limits()
+	check(ops.size() == 2 and ops[0][1] == 4096 and ops[1][1] == 4097 and tracer.image_reads == reads + 2
+		and tracer.limits_report.textures.active_fallback_bindings == 0, "repair reads each missing key once and rewrites only the two affected materials")
+	check(tracer._fallback_slots.is_empty(), "successful recovery retires all pending repairs")
 	tracer._effect = null
 	tracer.free()
 
@@ -249,7 +469,7 @@ func _returning_key() -> void:
 	check(tracer._slots[id].layers[0] < 0, "returning key: the original capacity failure is real")
 	# The failed object leaves before capacity is reclaimed. Its negative
 	# key stays cached, but no current slot refers to it during this repair.
-	tracer._slots.clear()
+	tracer._clear_snapshot_slots()
 	tracer._pinned.clear()
 	_repair(tracer, [])
 	tracer._snapshot(0.016)

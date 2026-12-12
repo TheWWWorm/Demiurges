@@ -305,7 +305,7 @@ func sync(instant := true) -> void:
 				var source: Dictionary = entry.sources[index]
 				if float(source.energy) <= 0.0: continue
 				var at: Vector3 = placement * source.at
-				if frustum.any(func(plane: Plane) -> bool: return plane.distance_to(at) > float(source.range)): continue
+				if ELAdventureEffects.outside_frustum(frustum, at, float(source.range)): continue
 				var light := source.duplicate()
 				light.at = at
 				light.rank = eye.distance_squared_to(at)
@@ -316,7 +316,7 @@ func sync(instant := true) -> void:
 			var source: Dictionary = lava[index]
 			var at: Vector3 = source.at
 			if world.fog_session != null and ELFog.tile_state(world.fog_session, world.fog_player, Vector2i(at.x / ELAdventureTerrain.CELL, -at.z / ELAdventureTerrain.CELL)) == ELFog.UNEXPLORED: continue
-			if frustum.any(func(plane: Plane) -> bool: return plane.distance_to(at) > float(source.range)): continue
+			if ELAdventureEffects.outside_frustum(frustum, at, float(source.range)): continue
 			var light := source.duplicate()
 			light.rank = eye.distance_squared_to(at) + 32.0
 			light.owner = "lava:%d" % index
@@ -468,7 +468,7 @@ static func _nearer(a: Dictionary, b: Dictionary) -> bool:
 func _receiver(lamp: OmniLight3D, eye: Vector3, frustum: Array[Plane]) -> void:
 	if not is_instance_valid(lamp) or lamp.is_queued_for_deletion() or not lamp.is_visible_in_tree() or lamp.light_energy <= 0.0 or lamp.omni_range <= 0.0: return
 	var at := lamp.global_position
-	if frustum.any(func(plane: Plane) -> bool: return plane.distance_to(at) > lamp.omni_range): return
+	if ELAdventureEffects.outside_frustum(frustum, at, lamp.omni_range): return
 	var rank := eye.distance_squared_to(at)
 	var extra := not bool(lamp.get_meta(LIGHT_PRIMARY, true))
 	var index := _receivers.size()

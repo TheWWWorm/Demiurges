@@ -343,8 +343,7 @@ func _sync_spec(uid: int) -> void:
 	var reach := _reach(effect.file)
 	var middle := reach.get_center()
 	effect.cull = Vector4(middle.x, middle.y, middle.z, reach.size.length() * 0.5 + CULL_MARGIN)
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	_cull(effect, camera.get_frustum() if camera != null else [])
+	_cull(effect, _camera_frustum())
 
 ## An object's lamp stands while the object does, in fog too: the mist is
 ## drawn over the ground it lights, and figures in unexplored fog are not
@@ -409,6 +408,13 @@ func _step_spec_lights(delta: float) -> void:
 static func _reach(file: ELParticleFile) -> AABB:
 	return file.sprite_bounds()
 
+## Native effects, object lamps and their receivers use the same sphere
+## test. Keep touching lights and scenes with no camera.
+static func outside_frustum(frustum: Array[Plane], center: Vector3, radius: float) -> bool:
+	for plane: Plane in frustum:
+		if plane.distance_to(center) > radius: return true
+	return false
+
 ## Hides an object effect whose reach (its "cull" sphere: centre in effect
 ## space, radius) is out of the camera's view, and shows it again when it
 ## comes in; a hidden one keeps its clock but is not redrawn.
@@ -419,17 +425,18 @@ func _cull(effect: Dictionary, frustum: Array[Plane]) -> void:
 	if not frustum.is_empty():
 		var center := (node.global_transform if node.is_inside_tree() else node.transform) * Vector3(sphere.x, sphere.y, sphere.z)
 		var reach := sphere.w + (CULL_MARGIN if node.visible else 0.0)
-		for plane: Plane in frustum:
-			if plane.distance_to(center) > reach:
-				inside = false
-				break
+		inside = not outside_frustum(frustum, center, reach)
 	if inside == node.visible: return
 	node.visible = inside
 	if inside: effect.frame = -1
 
-func _cull_all() -> void:
+func _camera_frustum() -> Array[Plane]:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var frustum: Array[Plane] = camera.get_frustum() if camera != null else []
+	if camera != null: return camera.get_frustum()
+	return []
+
+func _cull_all() -> void:
+	var frustum := _camera_frustum()
 	for effect: Dictionary in effects.values():
 		if effect.has("cull"): _cull(effect, frustum)
 
@@ -563,8 +570,7 @@ func start(name: String, entry: Dictionary, elapsed: float, draw_current := fals
 		var reach := node.custom_aabb
 		var middle := reach.get_center()
 		effects[name].cull = Vector4(middle.x, middle.y, middle.z, reach.size.length() * 0.5 + CULL_MARGIN)
-		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-		_cull(effects[name], camera.get_frustum() if camera != null else [])
+		_cull(effects[name], _camera_frustum())
 	if rain and _rain_on_water and enabled: _publish_rain()
 	if draw_current: _advance(name, 0.0)
 
@@ -694,8 +700,8 @@ func glow_sources(figures_only := false, objects_only := false, frustum: Array[P
 	var result := []
 	for name: String in effects:
 		var effect: Dictionary = effects[name]
-		var file: ELParticleFile = effect.file
-		var node: MultiMeshInstance3D = effect.node
+		# Tracing reads carried lights every frame. Most map effects are
+		# stationary, so filter them before fetching particle and node objects.
 		var figure := effect.has("anchor")
 		if figures_only and not figure: continue
 		if objects_only and figure: continue
@@ -705,21 +711,23 @@ func glow_sources(figures_only := false, objects_only := false, frustum: Array[P
 		if kind == null:
 			var path := ELArchive.key(str(effect.entry.file))
 			var mask := 0 if ELSecondAmbience.is_terrain_effect(path) and path != "terrainpfx/dotsoflight.pfx" \
-				else particle_glow_mask(file, str(effect.entry.get("atlas", "")))
+				else particle_glow_mask(effect.file, str(effect.entry.get("atlas", "")))
 			kind = [mask, name.trim_prefix("spec:").to_int() if name.begins_with("spec:") else -1]
 			effect.glow_class = kind
 		var glow_mask: int = kind[0]
 		if glow_mask == 0 or effect.frame < 0: continue
 		# Native mana-node lamps already own this energy in both renderers.
 		if kind[1] >= 0 and _spec_lights.has(kind[1]): continue
+		var node: MultiMeshInstance3D = effect.node
 		if not node.is_visible_in_tree(): continue
 		if not frustum.is_empty():
 			var bounds: AABB = node.global_transform * node.custom_aabb
-			if frustum.any(func(plane: Plane) -> bool: return plane.distance_to(bounds.get_center()) > bounds.size.length() * 0.5 + CULL_MARGIN): continue
+			if outside_frustum(frustum, bounds.get_center(), bounds.size.length() * 0.5 + CULL_MARGIN): continue
 		var now := Time.get_ticks_msec()
 		if effect.get("glow_frame", -1) != effect.frame and (effect.get("glows", []).is_empty() or now - int(effect.get("glow_at", 0)) >= GLOW_REFRESH_MS):
 			effect.glow_frame = effect.frame
 			effect.glow_at = now
+			var file: ELParticleFile = effect.file
 			var data := _frame_data(file, file.visible_frames(effect.frame, int(effect.entry.get("loops", -1))))
 			var atlas := (node.material_override as ShaderMaterial).get_shader_parameter("atlas") as Texture2D
 			var glow_key := [atlas, glow_mask]
@@ -738,10 +746,15 @@ func glow_sources(figures_only := false, objects_only := false, frustum: Array[P
 			# Local patches are immutable after normalization. World placement,
 			# figure grouping and source annotations below use fresh arrays.
 			effect.glows = data.glow_variants[glow_key]
-		var lit := []
-		for glow: Array in effect.get("glows", []):
-			lit.append([node.global_transform * glow[0], glow[1], glow[2], false, 0])
-		if figure and not lit.is_empty(): lit = ELCombatEffects._figure_lights(lit)
+		var patches: Array = effect.get("glows", [])
+		if patches.is_empty(): continue
+		var placement := node.global_transform
+		# Ordinary traced patches need neither grouping nor source labels.
+		var lit := [] if figure or with_sources else result
+		for glow: Array in patches:
+			lit.append([placement * glow[0], glow[1], glow[2], false, 0])
+		if not figure and not with_sources: continue
+		if figure: lit = ELCombatEffects._figure_lights(lit)
 		# Only the map's bounded raster pool needs logical source ownership.
 		# Annotate world-space copies, never the shared per-frame glow cache.
 		# Index 5 is reserved for the combat fire flag; PT's default arrays and

@@ -15,28 +15,30 @@ const DEFORM_VEC4 := 5
 
 ## Tuning of the addon's programs.
 const DEFINES := """
-#define PT_MATTE 1
 #define PT_RECTS 0
+#define PT_SPOTS 0
+#define PT_REUSE_FALLOFF 1
 #define PT_WORLD_UV 0
 #define PT_FINISH_MAPS 0
-#define PT_SOFT_CARDS 0
+// Blended glow cards need the addon's soft opacity test on bounce rays.
+#define PT_SOFT_CARDS 1
+// Fullbright hits already provided their entire contribution as emission.
+#define PT_STOP_BLACK 1
 #define BOUNCE_REACH 60.0
-#define CUTOUT_STEPS 32
 // A traced tree, re-posed only now and then, can stand a little off the
 // raster's: left untraced, such pixels flickered on moving foliage.
 #define MATCH_FAR(d) max(0.25, 0.005 * (d))
 // Bounces are lit by the effects without shadows, and not clamped.
 #define LAMP_BOUNCE_SHADOWS 0
 #define INDIRECT_CLAMP 1e6
-// Light that moves on (a spell's fire) cuts the history short, but the arena's
+// Light that moves on (a spell) cuts the history short, but the arena's
 // torches and a figure's glow only flicker in place: counted, their light shimmered.
-#define EFFECT_CHANGE (dm_fire > 0.02 ? 0.15 : 1e9)
+#define PT_SECONDARY_LAMP_HISTORY
+#define EFFECT_CHANGE 0.15
 #define EFFECT_FLOOR 0.2
 // No reflections but metal's own (metal_shine), which the surface's light holds.
 // The short history beside a spell leaves noise the usual strength kept.
 #define FILTER_STRENGTH 20.0
-#define SPEC_BLUR_X 0
-#define SPEC_BLUR_Y 0
 """
 
 ## frame.user[], and what the rays and the composite share.
@@ -85,13 +87,10 @@ const HOOKS := COMMON + """
 uint surface_word(uint slot) { return slot == NO_SLOT ? 0u : slots[slot].more.z; }
 bool is_fullbright(uint word) { return (word & (SURFACE_FULLBRIGHT | SURFACE_UNLIT_SHADOWED)) == SURFACE_FULLBRIGHT; }
 
-// The pixel's path so far, which no hook is given.
-vec3 dm_point, dm_normal;          // where the lamps are asked for
-vec3 dm_throughput = vec3(1.0);    // what the bounces have left of a light
+// Separate contributions already counted by the diffuse path.
 vec3 dm_sky_received = vec3(0.0);
 vec3 dm_glow = vec3(0.0);          // light of glowing surfaces and lava the bounces met
 int dm_hits = 0;
-float dm_fire = 0.0;               // what spells' fires give the pixel
 bool dm_sun_ray = false;           // the next shadow ray is the pixel's own to the sun
 float dm_through = 1.0;            // what thin cards on it left of the sun
 float dm_receiver = 0.0;           // the pixel's own surface: 1 the map's ground, 2 a figure; 0 a bounce
@@ -177,7 +176,7 @@ vec3 sunwards(inout uint state) {
 #define PT_HOOK_SKY
 vec3 pt_hook_sky(vec3 direction, bool mirrored) {
 	vec3 light = sky_light(direction);
-	if (!mirrored) dm_sky_received += dm_throughput * light;
+	if (!mirrored) dm_sky_received += pt_path_weight * light;
 	return light;
 }
 
@@ -219,6 +218,19 @@ bool pt_hook_open(Slot look, vec3 p) {
 const float SPELL_LAMP_REFERENCE = 2.5;
 const float SPELL_NEAREST = 1.2;
 
+// Compare the same signal on both sides of a change, even after the
+// last fire goes out. Each fire counts once, independent of the shadow
+// ray's random choice. Collect the unshadowed irradiance for rolloff
+// at the same point and with the same falloff as the lamp selection.
+#define PT_HOOK_LAMP_HISTORY
+float dm_expected = 0.0;
+float pt_hook_lamp_history(vec4 extra, float level) {
+	dm_expected += level;
+	// Ordinary spells track brightness where no moving fire dominates.
+	// Keep them separate from the fire's brightness and colour signal.
+	return extra.y > 1.5 ? level : (extra.y > 0.5 ? -level : 0.0);
+}
+
 #define PT_HOOK_FALLOFF
 float pt_hook_falloff(uint light, float d) {
 	float reach = lights[light * 4u + 1u].w;
@@ -233,9 +245,7 @@ float pt_hook_falloff(uint light, float d) {
 	if (extra.y < -0.5) return dm_receiver == 1.0 ? 0.0 : (dm_receiver == 2.0 ? x * x : x * x / max(d, lights[light * 4u].w));
 	if (extra.y < 0.5) return x * x / max(d, lights[light * 4u].w);
 	float near = SPELL_LAMP_REFERENCE / max(d, max(extra.x, SPELL_NEAREST));
-	float given = x * x * near * near;
-	if (extra.y > 1.5 && pt_first_bounce < 0.0) dm_fire += given * dot(lights[light * 4u + 1u].rgb, vec3(0.3, 0.6, 0.1));
-	return given;
+	return x * x * near * near;
 }
 
 // The effects' light is rolled off before its shadows take it away: past
@@ -248,15 +258,7 @@ const float EFFECT_LIGHT_ROOM = 3.0;
 
 #define PT_HOOK_LAMPS
 vec3 pt_hook_lamps(vec3 received, float level) {
-	// level leans towards lights the point faces edgewise: above what they give.
-	if (level <= EFFECT_LIGHT_KNEE) return received;
-	float expected = 0.0;
-	for (uint i = 0u; i < frame.counts.x; i++) {
-		vec4 colour = lights[i * 4u + 1u];
-		vec3 to = lights[i * 4u].xyz - dm_point;
-		float d = length(to);
-		if (d < colour.w) expected += dot(colour.rgb, vec3(0.3, 0.6, 0.1)) * pt_hook_falloff(i, d) * max(dot(dm_normal, to) / max(d, 1e-4), 0.0);
-	}
+	float expected = dm_expected;
 	if (expected <= EFFECT_LIGHT_KNEE) return received;
 	return received * (EFFECT_LIGHT_KNEE + EFFECT_LIGHT_ROOM * (1.0 - exp(-(expected - EFFECT_LIGHT_KNEE) / EFFECT_LIGHT_ROOM))) / expected;
 }
@@ -410,7 +412,7 @@ vec3 metal_reflection(vec3 origin, PtSurface s, inout uint state) {
 	if (seen.found == 0u) return surroundings(r) * weight;
 	uint slot = instance_slot(seen.instance);
 	Slot look = slots[slot];
-	vec3 colour = look.tint.rgb * surface_albedo(look, seen.uv, 2.0).rgb * float(instance_byte(seen.instance)) / 255.0;
+	vec3 colour = bounce_colour(look, seen.uv, 2.0) * float(instance_byte(seen.instance)) / 255.0;
 	// Unlit map scenery carries painted light, not emission. Its material
 	// flag also identifies it here, so it cannot illuminate night as a lamp.
 	if (is_fullbright(look.more.z)) return colour * weight;
@@ -421,7 +423,7 @@ vec3 metal_reflection(vec3 origin, PtSurface s, inout uint state) {
 	float seen_n_dot_l = dot(seen.normal, sun);
 	if (seen_n_dot_l > 0.0 && frame.sun_color.w > 0.5 && !occluded(at + seen.normal * 0.03, sun, 200.0, RAY_SUN))
 		incoming += pt_hook_sun(seen_n_dot_l, slot);
-	return (colour * incoming * (1.0 - lava.a) + surface_emission(look, seen.uv, 2.0) + lava.rgb) * weight;
+	return (colour * incoming * (1.0 - lava.a) + surface_emission(look, seen.uv, 0.0) + lava.rgb) * weight;
 }
 
 // -- surfaces ------------------------------------------------------------------
@@ -442,8 +444,7 @@ void pt_hook_surface(inout PtSurface s) {
 		s.tag = TAG_LAVA;
 		s.emission = vec3(lava.a);
 	}
-	dm_point = s.position;
-	dm_normal = s.normal;
+	dm_expected = 0.0;
 	dm_receiver = s.tag == TAG_GROUND || s.tag == TAG_PAINTED || s.tag == TAG_LAVA ? 1.0 : (s.tag == TAG_LIT ? 2.0 : 0.0);
 	// A feather or hair card lit from behind passes part of the sun through
 	// (seen from there, its side away from the sun). Lit only from the
@@ -504,13 +505,12 @@ void pt_hook_hit(inout PtHit h) {
 		h.emission += lava.rgb;
 		h.albedo *= 1.0 - lava.a;
 	}
-	dm_glow += dm_throughput * h.emission;
-	dm_throughput *= h.albedo;
-	dm_point = h.position;
-	dm_normal = h.normal;
+	// Use the very same weight as the tracer, including Russian roulette.
+	dm_glow += pt_path_weight * h.emission;
+	dm_expected = 0.0;
 	dm_receiver = 0.0;
 	dm_hits++;
-	if (dm_hits == BOUNCES) dm_sky_received += dm_throughput * frame.ambient.rgb * frame.ambient.w;
+	if (dm_hits == BOUNCES) dm_sky_received += pt_path_weight * h.albedo * frame.ambient.rgb * frame.ambient.w;
 }
 
 // Painted arena scenery already carries its daylight: sun and sky may
@@ -661,6 +661,8 @@ static func setup(lights: int, layers: int, layer_size: int) -> Dictionary:
 		# Figures and trees move all the time: told of it by the raster's motion
 		# vectors, the tracer keeps too short a history of their light to settle.
 		"motion": false,
+		# metal_shine is already included in the lighting.
+		"specular": false,
 		"user_vec4": USER_VEC4, "user_textures": USER_TEXTURES, "deform_vec4": DEFORM_VEC4, "open_flags": 0,
 		"vertices": VERTICES, "corners": CORNERS, "objects": OBJECTS, "lights": lights, "layers": layers, "layer_size": layer_size}
 

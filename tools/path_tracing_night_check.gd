@@ -1,9 +1,22 @@
 extends SceneTree
 ## Asset-free checks for night relighting, material identity and preview
 ## history. A Forward+/Vulkan run also compiles the tracer's programs.
+## Append -- --bench-lights for CPU timings with a crowded map light budget.
 const Look := preload("res://src/render/path_trace_look.gd")
 var failures := 0
 var checks := 0
+
+class FixtureLights extends ELPathTracing:
+	var lamps := PackedFloat32Array()
+	func _effect_lights(_delta := 0.0) -> PackedFloat32Array: return lamps
+
+class CrowdedEffects extends ELAdventureEffects:
+	var fixed := []
+	var carried := []
+	var fixed_reads := 0
+	func glow_sources(figures_only := false, _objects_only := false, _frustum: Array[Plane] = [], _with_sources := false) -> Array:
+		if not figures_only: fixed_reads += 1
+		return carried if figures_only else fixed
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -14,8 +27,13 @@ func check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	_materials()
+	_glow_coverage()
 	_history()
 	_lamps()
+	_light_packing()
+	_crowded_lamps()
+	_ranked_lamps()
+	_map_glow_collection()
 	_fogged_painted_batch()
 	_lava_inputs()
 	_arena_receiver_inputs()
@@ -23,6 +41,7 @@ func _run() -> void:
 	_map_night_share()
 	if ELPathTracing.available():
 		_compile_programs()
+		_fire_history_gpu()
 		_lava_composite()
 		_arena_edge_gpu()
 		_map_night_gpu()
@@ -91,7 +110,7 @@ const USER := 384
 
 ## Runs `main` with one part of the production hooks, from `from` up to `to`:
 ## its vec4s shown[] for each of the frame blocks given.
-func _probe(what: String, from: String, to: String, main: String, frames: Array[PackedByteArray], size: int) -> Array[PackedFloat32Array]:
+func _probe(what: String, from: String, to: String, main: String, frames: Array[PackedByteArray], size: int, extra := "") -> Array[PackedFloat32Array]:
 	var shown: Array[PackedFloat32Array] = []
 	var begin := Look.HOOKS.find(from)
 	var end := Look.HOOKS.find(to, begin)
@@ -101,7 +120,7 @@ func _probe(what: String, from: String, to: String, main: String, frames: Array[
 	check(rd != null, "a local GPU device is available for %s" % what)
 	if rd == null: return shown
 	var source := RDShaderSource.new()
-	source.source_compute = "#version 460\n#define PT_USER_VEC4 %d\n" % Look.USER_VEC4 + ELPathTracing.Effect.SHADERS.FRAME + Look.COMMON + Look.HOOKS.substr(begin, end - begin) \
+	source.source_compute = "#version 460\n#define PT_USER_VEC4 %d\n" % Look.USER_VEC4 + ELPathTracing.Effect.SHADERS.FRAME + Look.COMMON + Look.HOOKS.substr(begin, end - begin) + extra \
 		+ "\nlayout(local_size_x = 1) in;\nlayout(set = 1, binding = 0, std430) buffer Results { vec4 shown[]; };\nvoid main() {\n" + main + "\n}\n"
 	var spirv := rd.shader_compile_spirv_from_source(source)
 	check(spirv.compile_error_compute.is_empty(), "production %s compile: %s" % [what, spirv.compile_error_compute])
@@ -128,6 +147,26 @@ func _probe(what: String, from: String, to: String, main: String, frames: Array[
 	for rid: RID in [common, result_set, pipeline, shader, buffer, output]: rd.free_rid(rid)
 	rd.free()
 	return shown
+
+func _fire_history_gpu() -> void:
+	var frames: Array[PackedByteArray] = []
+	for kind: float in [-1.0, 0.0, 1.0, 2.0]:
+		frames.append(_frame_bytes({USER: Vector4(0, kind, 0, 0)}))
+	var begin := Look.HOOKS.find("const float EFFECT_LIGHT_KNEE")
+	var end := Look.HOOKS.find("// -- lava", begin)
+	var shown := _probe("spell fire history", "#define PT_HOOK_LAMP_HISTORY", "#define PT_HOOK_FALLOFF", """
+	float history = pt_hook_lamp_history(frame.user[0], 0.75);
+	float dim = pt_hook_lamps(vec3(0.75), 0.75).x;
+	history += pt_hook_lamp_history(vec4(0.0), 5.25);
+	shown[0] = vec4(history, dim, dm_expected, pt_hook_lamps(vec3(6.0), 7.0).x);
+""", frames, 1, Look.HOOKS.substr(begin, end - begin))
+	if shown.size() != 4: return
+	check(shown[0][0] == 0.0 and shown[1][0] == 0.0 and shown[2][0] == -0.75 and shown[3][0] == 0.75,
+		"ordinary spells and fire use separate history signals while torches and carried glows stay steady")
+	var correct := true
+	for row in shown:
+		correct = correct and row[1] == 0.75 and row[2] == 6.0 and absf(row[3] - (6.0 - 3.0 * exp(-1.0))) < 0.0001
+	check(correct, "all lamp types contribute once to brightness rolloff without dimming a lone weak lamp")
 
 func _arena_edge_gpu() -> void:
 	var frames: Array[PackedByteArray] = []
@@ -229,6 +268,29 @@ func _materials() -> void:
 	check((int(fire_look.flags) & ELPathTracing.SURFACE_EMISSION) != 0 and (int(fire_look.flags) & ELPathTracing.SURFACE_UNLIT_SHADOWED) == 0, "explicit emission remains a light source even on a fullbright map model")
 	for node: Node in [model, magic, fire, tracer]: node.free()
 
+func _glow_coverage() -> void:
+	var tracer := ELPathTracing.new()
+	var glow := StandardMaterial3D.new()
+	glow.set_meta(ELFigure.AUTHORED_FULLBRIGHT, true)
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.albedo_color = Color(1, 1, 1, 0.25)
+	var model := _model(glow)
+	var part: MeshInstance3D = model.parts.body
+	var record: PackedByteArray = tracer._material(tracer._surface(part, true))[0]
+	var coverage := ELPathTracing.Effect.SURFACE_THIN | ELPathTracing.Effect.SURFACE_ALPHA
+	check((record.decode_u32(8) & coverage) == ELPathTracing.Effect.SURFACE_THIN and record.decode_float(28) == 0.25,
+		"a fading glow sends its opacity to the tracer as a soft card")
+	var source: String = ELPathTracing.Effect.SHADERS.sources(Look.setup(1, 1, 1)).trace
+	check(source.get_slice("#define PT_SOFT_CARDS ", 1).begins_with("1"),
+		"the game trace shader tests blended glow opacity on bounce rays")
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	glow.alpha_scissor_threshold = 0.125
+	record = tracer._material(tracer._surface(part, true))[0]
+	check((record.decode_u32(8) & coverage) == ELPathTracing.Effect.SURFACE_ALPHA and record.decode_float(28) == 0.5,
+		"cutout glow still uses a hard threshold adjusted for tint alpha")
+	model.free()
+	tracer.free()
+
 func _sample(sun: DirectionalLight3D, environment: Environment) -> PackedVector3Array:
 	var direct := sun.light_color.srgb_to_linear() * sun.light_energy
 	var ambient := environment.ambient_light_color.srgb_to_linear() * environment.ambient_light_energy
@@ -288,6 +350,13 @@ func _lamps() -> void:
 	check(records[13] == -1.0 and records[16 + 13] == 0.0 and look.contains("if (extra.y < -0.5) return dm_receiver == 1.0 ? 0.0") and ground.contains("if (ground_light_count > 0) {"), "a node's lamp colours the painted ground while tracing too, and is not traced on it as well")
 	var expected := shrine.light_color.srgb_to_linear() * shrine.light_energy
 	check(Vector3(day[4], day[5], day[6]).is_equal_approx(Vector3(expected.r, expected.g, expected.b)), "authored lamp colour and energy survive registration")
+	var story := scripted.light_color.srgb_to_linear() * scripted.light_energy
+	var packed := PackedFloat32Array([3, 2, -4, 0.15, expected.r, expected.g, expected.b, -shrine.omni_range,
+		-3, 2, 4, 0.15, story.r, story.g, story.b, scripted.omni_range])
+	check(day.to_byte_array() == packed.to_byte_array(), "map and scripted light pairs match the exact compact layout")
+	scripted.light_negative = true
+	check(tracer._effect_lights() == day.slice(0, 8), "a negative scripted lamp cannot add light or occupy a ray budget slot")
+	scripted.light_negative = false
 	tracer._env.set_meta(ELDayNight.LIGHT_GAIN, ELDayNight.NIGHT_AMBIENT)
 	check(tracer._effect_lights() == day, "actual map lamps retain their light energy at night")
 	check(shrine.light_cull_mask != mask and shrine.has_meta("cull_mask"), "registered map lamps leave opaque raster lighting to the tracer")
@@ -309,7 +378,9 @@ func _lamps() -> void:
 	for i in 80:
 		var temporary := OmniLight3D.new()
 		effects.add_child(temporary)
-		tracer._authored_lamp(temporary, [])
+		effects.lights["temporary"] = temporary
+		tracer._effect_lights()
+		effects.lights.erase("temporary")
 		temporary.free()
 	check(tracer._raster_lamps.size() <= held + 1, "scripted light create/free churn cannot grow the PT restoration list through a long session")
 	window.visible = false
@@ -319,6 +390,17 @@ func _lamps() -> void:
 		effects.add_child(extra)
 		effects.lights[str(i)] = extra
 	check(tracer._effect_lights().size() == ELPathTracing.LIGHT_LIMIT * 8, "large maps cannot overflow the fixed authored-light buffer")
+	check(tracer._raster_lamps.size() == held + ELPathTracing.LIGHT_LIMIT + 4,
+		"a batch of lamps drops retired registrations while retaining every live lamp, including those outside the ray budget")
+	if OS.get_cmdline_user_args().has("--bench-lights"):
+		var samples := []
+		for i in 55:
+			tracer._restore_effect_lights()
+			var start := Time.get_ticks_usec()
+			tracer._effect_lights()
+			if i >= 4: samples.append(Time.get_ticks_usec() - start)
+		samples.sort()
+		print("Map lamp registration and packing, %d lamps, median us: %s" % [tracer._raster_lamps.size(), samples[25]])
 	tracer._restore_effect_lights()
 	check(shrine.light_cull_mask == mask and not shrine.has_meta("cull_mask") and tracer._raster_lamps.is_empty(), "turning tracing off restores every authored raster lamp")
 	check(not window.has_meta("cull_mask") and window.light_cull_mask == window_mask, "map object lamps return to raster lighting when tracing stops")
@@ -326,6 +408,275 @@ func _lamps() -> void:
 	map.free()
 	effects.free()
 	tracer.free()
+
+func _light_packing() -> void:
+	var lights := PackedFloat32Array()
+	var expected := PackedFloat32Array()
+	check(ELPathTracing._light_records(lights).is_empty(), "a dark frame has no light records")
+	var radius := ELPathTracing.SPELL_SHADOW_SIZE / 0.7
+	for i in ELPathTracing.LIGHT_LIMIT / 4:
+		# Ordinary lamp, painted map node, narrow spell and broad fire.
+		lights.append_array([i, 1, 2, 0.3, 0.1, 0.2, 0.3, 7,
+			i, 4, 5, 0.1, 1, 2, 3, -9,
+			i, 6, 7, -0.5, 4, 5, 6, 12,
+			i, 8, 9, -1.5, 7, 8, 9, -16])
+		expected.append_array([i, 1, 2, 0.3, 0.1, 0.2, 0.3, 7, 0, 0, 0, -2, 0.3, 0, 0, 0,
+			i, 4, 5, 0.1, 1, 2, 3, 9, 0, 0, 0, -2, 0.1, -1, 0, 0,
+			i, 6, 7, radius, 4, 5, 6, 12, 0, 0, 0, -2, 0.5, 1, ELPathTracing.SPELL_BODY_CLEARANCE, 0,
+			i, 8, 9, radius, 7, 8, 9, 16, 0, 0, 0, -2, 1.5, 2, 1.5, 0])
+	var records := ELPathTracing._light_records(lights)
+	check(records.to_byte_array() == expected.to_byte_array(), "all four lamp types preserve exact packed values, flags, clearance and padding")
+	var tracer := FixtureLights.new()
+	tracer._root = Node3D.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	tracer.lamps = lights.slice(0, 24)
+	tracer._snapshot(0.016)
+	check(not tracer._effect._frame.track_lamp_colour and tracer._effect._frame.lights == expected.slice(0, 48),
+		"ordinary lamps, painted nodes and non-fire spells need no lamp colour history")
+	check(not tracer._effect._frame.has("tracked_lamps"), "untracked lights omit the optional index list")
+	tracer.lamps = lights.slice(0, 32)
+	tracer._snapshot(0.016)
+	var queued: PackedFloat32Array = tracer._effect._frame.lights
+	var queued_indices: PackedInt32Array = tracer._effect._frame.get("tracked_lamps", PackedInt32Array())
+	tracer._snapshot(0.016)
+	check(tracer._effect._frame.track_lamp_colour and queued == expected.slice(0, 64) and tracer._effect._frame.lights == queued,
+		"a fire in the last slot enables colour history even on an unchanged benchmark frame")
+	check(queued_indices == PackedInt32Array([3]) and tracer._effect._frame.get("tracked_lamps") == queued_indices,
+		"sparse fire tracking uses final zero-based lamp indices on first and cached frames")
+	tracer.lamps[31] = 16.0
+	tracer._snapshot(0.016)
+	check(not tracer._effect._frame.track_lamp_colour and tracer._effect._frame.lights[61] == 1.0 and queued[61] == 2.0,
+		"changing a fire to a spell clears history tracking and preserves queued records")
+	check(not tracer._effect._frame.has("tracked_lamps") and queued_indices == PackedInt32Array([3]),
+		"extinguishing the last fire drops the list without mutating queued indices")
+	tracer.lamps = lights.duplicate()
+	tracer._snapshot(0.016)
+	check(tracer._effect._frame.get("tracked_lamps") == PackedInt32Array(range(3, ELPathTracing.LIGHT_LIMIT, 4)),
+		"a full mixed budget reports every fire through the final lamp slot")
+	tracer.lamps = lights.slice(24, 32)
+	tracer._snapshot(0.016)
+	check(tracer._effect._frame.track_lamp_colour and not tracer._effect._frame.has("tracked_lamps"),
+		"an all-fire frame retains full history tracking without an index list")
+	tracer.lamps.clear()
+	tracer._snapshot(0.016)
+	check(not tracer._effect._frame.track_lamp_colour and tracer._effect._frame.lights.is_empty(),
+		"a dark snapshot drops all cached records and tracking")
+	var sun := DirectionalLight3D.new()
+	root.add_child(sun)
+	tracer._sun = sun
+	sun.light_negative = true
+	tracer._snapshot(0.016)
+	check(tracer._effect._frame.sun_color == Vector4.ZERO, "a negative sun contributes no positive radiance")
+	sun.light_negative = false
+	tracer._snapshot(0.016)
+	check(tracer._effect._frame.sun_color == Vector4.ONE, "restoring a positive sun restores traced sunlight")
+	tracer._sun = null
+	sun.free()
+	if OS.get_cmdline_user_args().has("--bench-lights"):
+		var samples := []
+		var cached := []
+		var changing := []
+		var sparse := []
+		var moving := lights.duplicate()
+		var single := lights.duplicate()
+		for i in range(31, single.size() - 1, 32): single[i] = 16.0
+		for i in 55:
+			var start := Time.get_ticks_usec()
+			for j in 100: ELPathTracing._light_records(lights)
+			if i >= 4: samples.append((Time.get_ticks_usec() - start) / 100.0)
+			start = Time.get_ticks_usec()
+			for j in 100: tracer._frame_light_records(lights)
+			if i >= 4: cached.append((Time.get_ticks_usec() - start) / 100.0)
+			start = Time.get_ticks_usec()
+			for j in 100:
+				moving[0] = j
+				tracer._frame_light_records(moving)
+			if i >= 4: changing.append((Time.get_ticks_usec() - start) / 100.0)
+			start = Time.get_ticks_usec()
+			for j in 100:
+				single[0] = j
+				tracer._frame_light_records(single)
+			if i >= 4: sparse.append((Time.get_ticks_usec() - start) / 100.0)
+		samples.sort()
+		cached.sort()
+		changing.sort()
+		sparse.sort()
+		print("Mixed light packing CPU median us/frame: ", samples[25])
+		print("Mixed light unchanged CPU median us/frame: ", cached[25])
+		print("Mixed light changing CPU median us/frame: ", changing[25])
+		print("Mixed light one fire changing CPU median us/frame: ", sparse[25])
+		_bench_moving_lights(tracer, single)
+	tracer._root.free()
+	tracer._effect = null
+	tracer.free()
+
+## Time both CPU stages together, excluding the GPU upload. Alternate
+## between two packets so the compact input and all positions change.
+func _bench_moving_lights(tracer: FixtureLights, packet: PackedFloat32Array) -> void:
+	var other := packet.duplicate()
+	for at in range(0, packet.size(), 8):
+		other[at + 2] += 0.125
+	var effect := tracer._effect
+	effect._light_count = packet.size() / 8
+	effect._lights_sent = tracer._frame_light_records(packet).to_byte_array()
+	var empty := PackedInt32Array()
+	var times := [[], []]
+	for rep in 19:
+		for mode in 2:
+			var start := Time.get_ticks_usec()
+			for j in 100:
+				var records := tracer._frame_light_records(other if j % 2 == 0 else packet).to_byte_array()
+				effect._grid_changed = false
+				effect._lamp_changes(records, effect._light_count, true, empty if mode == 0 else tracer._tracked_lamps)
+				effect._lights_sent = records
+			if rep >= 4: times[mode].append((Time.get_ticks_usec() - start) / 100.0)
+	for samples: Array in times: samples.sort()
+	print("Moving lights with one fire, packing and comparison CPU median us/frame, full %.2f, selected %.2f" % [times[0][7], times[1][7]])
+
+func _map_glow_collection() -> void:
+	var effects := ELAdventureEffects.new()
+	root.add_child(effects)
+	effects.set_process(false)
+	var node := MultiMeshInstance3D.new()
+	effects.add_child(node)
+	node.position = Vector3(3, 0, 0)
+	var patches := [[Vector3.UP, 0.3, Vector3.ONE], [Vector3.BACK, 0.1, Vector3.RIGHT]]
+	var fixed := {"node": node, "file": ELParticleFile.new(), "frame": 1, "glow_frame": 1,
+		"glow_class": [1, -1], "glows": patches, "light_owner": "fort", "light_piece": 2}
+	var carried := fixed.duplicate()
+	carried.anchor = node
+	effects.effects.cast = carried
+	effects.effects.lamp = fixed
+	var world := [[Vector3(3, 1, 0), 0.3, Vector3.ONE, false, 0], [Vector3(3, 0, 1), 0.1, Vector3.RIGHT, false, 0]]
+	var figures := ELCombatEffects._figure_lights(world)
+	check(effects.glow_sources(true) == figures and effects.glow_sources(false, true) == world and effects.glow_sources() == figures + world,
+		"map glow collection preserves carried grouping, object patches and combined order")
+	var labelled := effects.glow_sources(false, true, [], true)
+	check(labelled[0] == world[0] + [false, "fort", "lamp", 2] and patches[0].size() == 3,
+		"raster source labels leave cached local glow patches intact")
+	node.position.y += 1
+	check(effects.glow_sources(false, true)[0][0] == Vector3(3, 2, 0), "cached glow patches follow their current world transform")
+	if OS.get_cmdline_user_args().has("--bench-lights"):
+		var dark := fixed.duplicate()
+		dark.glow_class = [0, -1]
+		for i in 998:
+			effects.effects[str(i)] = carried if i < 23 else (fixed if i < 150 else dark)
+		for figures_only in [true, false]:
+			var samples := []
+			for i in 55:
+				var start := Time.get_ticks_usec()
+				for j in 10: effects.glow_sources(figures_only, not figures_only)
+				if i >= 4: samples.append((Time.get_ticks_usec() - start) / 10.0)
+			samples.sort()
+			print("1000 map effects, figures_only=%s median us/call: %s" % [figures_only, samples[25]])
+	effects.free()
+
+func _ranked_lamps() -> void:
+	var effects := CrowdedEffects.new()
+	root.add_child(effects)
+	effects.set_process(false)
+	var tracer := ELPathTracing.new()
+	tracer._adventure_effects.assign([effects])
+	# Unsorted distances, each shared by two lamps of distinct colours.
+	for i in 256:
+		var lamp := OmniLight3D.new()
+		lamp.position.z = -1 - ((i / 2 * 73) % 128)
+		lamp.light_color = Color.RED if i % 2 == 0 else Color.BLUE
+		effects.add_child(lamp)
+		effects.lights[str(i)] = lamp
+	var lamps := tracer._effect_lights(0.016)
+	var ordered := lamps.size() == ELPathTracing.LIGHT_LIMIT * 8
+	for i in lamps.size() / 8:
+		ordered = ordered and lamps[i * 8 + 2] == -1 - i / 2 and lamps[i * 8 + (4 if i % 2 == 0 else 6)] > 0
+	check(ordered, "equal-distance lamps keep collection order inside the nearest-light budget")
+	if OS.get_cmdline_user_args().has("--bench-lights"):
+		var samples := []
+		for i in 55:
+			var start := Time.get_ticks_usec()
+			for j in 10: tracer._effect_lights(0.016)
+			if i >= 4: samples.append((Time.get_ticks_usec() - start) / 10.0)
+		samples.sort()
+		print("256 map lamps, median us/frame: ", samples[25])
+	for lamp: OmniLight3D in effects.lights.values(): lamp.hide()
+	for i in 128:
+		effects.fixed.append([Vector3(i * 8, 1, -8), 0.4, Vector3.ONE * (0.01 + 0.0001 * (i / 2))])
+	var glows := tracer._effect_lights(0.1)
+	var merged: Array = tracer._merged_glows[effects]
+	var strongest := glows.size() == ELPathTracing.LIGHT_LIMIT * 8
+	for i in glows.size() / 8:
+		strongest = strongest and glows[i * 8] == merged[i][0].x and is_equal_approx(glows[i * 8 + 4], 0.01 + 0.0001 * (63 - i / 2))
+	check(strongest, "brightest particle glows win the remaining budget and retain merged order for equal energy")
+	var mixed := [[Vector3.ZERO, 0.4, Vector3.ZERO], [Vector3.LEFT, 0.4, Vector3.UP],
+		[Vector3.RIGHT, 0.4, Vector3.RIGHT], [Vector3.BACK, 0.4, Vector3.ONE]]
+	check(ELPathTracing._rank_lights(mixed, 2, false) == [mixed[3], mixed[1]],
+		"the first of equally bright glow records wins a tie at the budget boundary")
+	if OS.get_cmdline_user_args().has("--bench-lights"):
+		var samples := []
+		for i in 55:
+			var start := Time.get_ticks_usec()
+			for j in 4: tracer._effect_lights(1.0 / 60.0)
+			if i >= 4: samples.append((Time.get_ticks_usec() - start) / 4.0)
+		samples.sort()
+		print("128 particle glows, median us/frame: ", samples[25])
+	tracer._restore_effect_lights()
+	tracer.free()
+	effects.free()
+
+func _crowded_lamps() -> void:
+	var effects := CrowdedEffects.new()
+	root.add_child(effects)
+	effects.set_process(false)
+	var camera := Camera3D.new()
+	effects.add_child(camera)
+	var tracer := ELPathTracing.new()
+	tracer._camera = camera
+	tracer._adventure_effects.assign([effects])
+	for i in 72:
+		var lamp := OmniLight3D.new()
+		lamp.position.z = -91 + i
+		effects.add_child(lamp)
+		effects.lights[str(i)] = lamp
+	for i in 96:
+		effects.fixed.append([Vector3(i * 4, 1, -8), 0.4, Vector3.ONE * (0.25 + 0.01 * i)])
+	for i in 32:
+		effects.carried.append([Vector3(i * 0.1, 2, -4), 0.3, Vector3.ONE, false, 1])
+	var data := tracer._effect_lights(1.0 / 60.0)
+	var ordered := data.size() == ELPathTracing.LIGHT_LIMIT * 8
+	for i in data.size() / 8: ordered = ordered and data[i * 8 + 2] == -20 - i
+	check(ordered, "the nearest 64 authored lamps take priority over brighter particle glows")
+	if OS.get_cmdline_user_args().has("--bench-lights"):
+		var samples := []
+		for i in 35:
+			var start := Time.get_ticks_usec()
+			# Four 60 Hz frames include one 15 Hz map glow refresh.
+			for frame in 4:
+				var lights := tracer._effect_lights(1.0 / 60.0)
+				ELPathTracing._light_records(lights)
+			if i >= 4: samples.append((Time.get_ticks_usec() - start) / 4.0)
+		samples.sort()
+		print("Crowded lamp CPU median us/frame: ", samples[15])
+	check(effects.fixed_reads == 0, "a full authored budget skips stationary particle collection entirely")
+	for lamp: OmniLight3D in effects.lights.values(): lamp.hide()
+	effects.fixed.clear()
+	effects.carried.clear()
+	data = tracer._effect_lights(0.1)
+	check(data.size() == 32 * 8 and data[2] == -4, "carried glows keep their fade history even while authored lamps fill the budget")
+	for lamp: OmniLight3D in effects.lights.values(): lamp.show()
+	tracer._effect_lights(0.001)
+	effects.fixed.append([Vector3(10, 2, -11), 0.4, Vector3.ONE])
+	for lamp: OmniLight3D in effects.lights.values(): lamp.hide()
+	data = tracer._effect_lights(0.001)
+	check(data.size() == 33 * 8 and data[2] == -11 and effects.fixed_reads == 2,
+		"the first unsaturated frame samples current particle lights even between map refreshes")
+	var held := [[Vector3.ZERO, 0.3, Vector3.ONE, -4.0], [Vector3.LEFT, 0.3, Vector3.ONE, 4.0],
+		[Vector3.RIGHT * 0.25, 0.3, Vector3.ONE, 4.0], [Vector3.LEFT * 0.25, 0.3, Vector3.ONE, 4.0]]
+	var settled := tracer._steady_lights([[Vector3.ZERO, 0.3, Vector3.ONE, 4.0]], held, 0.1, 0.2, 0.25)
+	check(settled.size() == 4 and is_equal_approx(settled[0][0].x, 0.25 * exp(-0.5)) and settled[1][3] < 0.0,
+		"settling skips a coincident fire and keeps the first equally close matching lamp")
+	tracer._restore_effect_lights()
+	tracer.free()
+	effects.free()
 
 func _fogged_painted_batch() -> void:
 	var world := ELAdventureScene.new()
@@ -359,15 +710,7 @@ func _fogged_painted_batch() -> void:
 func _compile_programs() -> void:
 	var rd := RenderingServer.get_rendering_device()
 	var programs: Dictionary = ELPathTracing.Effect.SHADERS.sources(Look.setup(ELPathTracing.LIGHT_LIMIT, ELPathTracing.LAYERS, ELPathTracing.LAYER_SIZE))
-	var rays := RDShaderSource.new()
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_RAYGEN, programs.raygen)
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_CLOSEST_HIT, programs.closest_hit)
-	rays.set_stage_source(RenderingDevice.SHADER_STAGE_MISS, programs.miss)
-	var spirv := rd.shader_compile_spirv_from_source(rays)
-	var errors := ""
-	for stage: int in [RenderingDevice.SHADER_STAGE_RAYGEN, RenderingDevice.SHADER_STAGE_CLOSEST_HIT, RenderingDevice.SHADER_STAGE_MISS]: errors += spirv.get_stage_compile_error(stage)
-	check(errors.is_empty(), "the ray programs compile with this game's hooks: " + errors)
-	for name: String in ["expand", "filter", "composite"]:
+	for name: String in ["trace", "expand", "skin", "lamps", "filter", "composite"]:
 		var source := RDShaderSource.new()
 		source.source_compute = programs[name]
 		var compiled := rd.shader_compile_spirv_from_source(source)

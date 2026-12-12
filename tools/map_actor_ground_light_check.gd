@@ -1,7 +1,6 @@
 extends SceneTree
 ## CPU regression for actual native idle lights reaching the two painted
 ## receivers. The rendered off/on probe separately checks visible response.
-const INSTALL := "C:/Program Files (x86)/Steam/steamapps/common/Etherlords"
 var checks := 0
 var failures := 0
 
@@ -14,9 +13,12 @@ func check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	var saved := ELEffectLook.spell_light
+	var folders := ELContentLibrary.linked_folders()
+	if not folders.has("el1") or not folders.has("el2"):
+		folders.merge(ELContentLibrary.steam_folders())
 	for edition: String in ["el1", "el2"]:
 		var profile := ELProfile.new()
-		check(profile.mount(edition, INSTALL + (" II" if edition == "el2" else "")), edition + " original assets mount")
+		check(profile.mount(edition, folders.get(edition, "")), edition + " original assets mount")
 		if not profile.error.is_empty(): continue
 		await _scene(profile)
 	ELEffectLook.spell_light = saved

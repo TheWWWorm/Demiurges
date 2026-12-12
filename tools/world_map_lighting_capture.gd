@@ -20,6 +20,10 @@ const SOURCES := ["res://src/render/day_night.gd", "res://src/render/adventure_b
 	"res://src/render/first_map_presentation.gd", "res://src/content/adventure_art.gd", "res://src/content/fog.gd",
 	"res://src/render/adventure_view.gd", "res://src/duel/view.gd",
 	"res://src/render/adventure_light_sources.gd", "res://src/render/path_trace_look.gd",
+	"res://src/render/path_trace_reconstruction.gd", "res://src/render/glow_lights.gd",
+	"res://addons/godot_pathtracer/pt_effect.gd", "res://addons/godot_pathtracer/pt_shaders.gd",
+	"res://addons/godot_pathtracer/pt_scene.gd", "res://addons/godot_pathtracer/pt_ranges.gd",
+	"res://addons/godot_pathtracer/pt_compositor.gd",
 	"res://src/render/path_tracing.gd", "res://../tools/world_map_lighting_capture.gd"]
 var view: Node
 var cycle: ELDayNight
@@ -55,14 +59,30 @@ func _hashes() -> Dictionary:
 		if FileAccess.file_exists(path): result[path] = FileAccess.get_sha256(path)
 	return result
 
+func _resume(prior: Dictionary) -> void:
+	report.maps = prior.get("maps", {})
+	report.captures = prior.get("captures", [])
+
+## Called once per captured phase without advancing another frame. Derived
+## probes can attach diagnostics here and keep the normal per-point save.
+func _post_capture(_record: Dictionary) -> void:
+	pass
+
 func _save() -> void:
 	report.failures = failures
 	report.updated_utc = Time.get_datetime_string_from_system(true) + "Z"
-	var file := FileAccess.open(folder.path_join("captures.json"), FileAccess.WRITE)
-	if file == null:
-		printerr("Cannot write capture report")
-		return
-	file.store_string(JSON.stringify(report, "\t"))
+	# Live audits can read the previous checkpoint throughout serialization.
+	# Keep intermediate writes compact and the final manifest readable.
+	var path := folder.path_join("captures.json")
+	var temporary := path + ".tmp"
+	var file := FileAccess.open(temporary, FileAccess.WRITE)
+	if file != null:
+		var saved := file.store_string(JSON.stringify(report, "" if report.run_status == "running" else "\t"))
+		file.close()
+		if saved and DirAccess.rename_absolute(temporary, path) == OK: return
+	var message := "Cannot publish capture report " + path
+	if message not in failures: failures.append(message)
+	printerr(message)
 
 func _run() -> void:
 	folder = _arg("out", ProjectSettings.globalize_path("res://../build/world-map-lighting/captures"))
@@ -110,9 +130,7 @@ func _run() -> void:
 	var prior_path := folder.path_join("captures.json")
 	if FileAccess.file_exists(prior_path):
 		var prior: Variant = JSON.parse_string(FileAccess.get_file_as_string(prior_path))
-		if prior is Dictionary:
-			report.maps = prior.get("maps", {})
-			report.captures = prior.get("captures", [])
+		if prior is Dictionary: _resume(prior)
 	view = load("res://scenes/duel.tscn").instantiate()
 	view.demo = true
 	root.add_child(view)
@@ -265,6 +283,7 @@ func _map(sample: Dictionary) -> bool:
 					"water_reflection": reflection, "lights": _lamps(adventure.world), "source_sha256": report.source_sha256}
 				report.captures = report.captures.filter(func(old: Dictionary) -> bool: return old.id != id)
 				report.captures.append(record)
+				_post_capture(record)
 				print("WORLD_MAP_CAPTURE " + id)
 			_save()
 	return true

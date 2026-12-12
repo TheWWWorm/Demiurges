@@ -53,13 +53,10 @@ layout(set = 1, binding = 8) uniform sampler2D depth_buffer;
 const float TAG_RASTER = 7.0;
 const float TAG_LAVA = 6.0;
 
-// The split-sum environment term (an analytic fit): scale and bias of F0.
-vec2 environment_brdf(float n_dot_v, float roughness) {
-	const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
-	const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
-	vec4 r = roughness * c0 + c1;
-	float a004 = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
-	return vec2(-1.04, 1.04) * a004 + r.zw;
+// At unit F0 the split-sum GGX fit adds its scale and bias. The two
+// view-dependent terms cancel, leaving (1.04 - 0.04) + (-0.572 + 0.022) * r.
+float metal_lobe(float roughness) {
+	return 1.0 - 0.55 * roughness;
 }
 
 void main() {
@@ -88,12 +85,7 @@ void main() {
 				// Metal's shine takes `metal` of the light: that share of the albedo is
 				// specular, weighted by its GGX lobe's directional albedo (the colour
 				// is the reflectance, F0 = 1 scaled by it).
-				vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
-				vec4 view = frame.inv_projection * vec4(uv * 2.0 - 1.0, depth, 1.0);
-				vec3 world = (frame.camera * vec4(view.xyz / view.w, 1.0)).xyz;
-				float n_dot_v = max(dot(normal, normalize(frame.camera_position.xyz - world)), 1e-3);
-				vec2 lobe = environment_brdf(n_dot_v, roughness);
-				specular = albedo * metal * (lobe.x + lobe.y);
+				specular = albedo * metal * metal_lobe(roughness);
 				albedo *= 1.0 - metal;
 				hit = look.w;
 			}
