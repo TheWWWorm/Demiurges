@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.42.1
+
+### Fixes
+
+- With path tracing and NVIDIA DLSS Ray Reconstruction, bright spells and other glowing transparent effects no longer darken where they cross the ground, as a fire spell's flame did at night.
+
 ## 0.42.0
 
 ### Features
