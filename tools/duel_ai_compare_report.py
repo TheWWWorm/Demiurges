@@ -235,10 +235,14 @@ def main():
             run = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
             if not isinstance(run, dict) or ("pairs" in run and type(run["pairs"]) is not int):
                 parser.error(f"invalid {manifest}")
+            if run.get("a_dir") or run.get("opponent"):
+                LABELS["a"] = "A (" + run["candidate"]["combat_search.gd"][:8] + ")"
+                if run.get("opponent"):
+                    LABELS["b"] = "B (" + run["opponent"]["combat_search.gd"][:8] + ")"
             if len(args.folders) > 1:
                 if not all(k in run for k in ("release", "candidate", "pairs", "seed")) or run.get("only"):
                     parser.error("combine only full runs with versioned manifests")
-                config = [run.get(k) for k in ("release", "candidate", "budget", "ms", "workers", "edition", "audit", "el1", "el2")]
+                config = [run.get(k) for k in ("release", "candidate", "opponent", "budget", "ms", "workers", "edition", "audit", "el1", "el2")]
                 if settings is not None and config != settings:
                     parser.error("runs have different AI versions, settings or game data paths")
                 if run["seed"] in seeds:

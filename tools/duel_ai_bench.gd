@@ -79,7 +79,8 @@ func _initialize() -> void:
 	if _arg("release", "") == "1":
 		release_search = load("res://comparison/combat_search.gd")
 		release_sender = load("res://comparison/practice_ai.gd")
-		if not ELCombatBrain.available or release_search == null or release_sender == null:
+		if not ELCombatBrain.available or release_search == null or release_sender == null \
+				or not release_search.can_instantiate() or not release_sender.can_instantiate():
 			printerr("Comparison requires both Smart opponents and the native brain")
 			quit(1)
 			return

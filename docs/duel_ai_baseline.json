@@ -1,0 +1,346 @@
+{
+  "ai_commit": "940a2d0f50d963b21ec43b76512c938d62c07c3e",
+  "godot": "4.8.stable.official.6b1d9928d",
+  "release": "3e8c3046eb40e59a70e84c2099865e14071d0f22",
+  "script_sha256_lf": {
+    "combat_search.gd": "b033b751164a80095773647b96bd3487e90a1bd167c7fb4a3c49b27b9e345b06",
+    "combat_brain.gd": "36c0aff70eea638f5772b1740f11ce2658111b16cb6d2b3ac388193218a0854d",
+    "practice_ai.gd": "66d84efa53cf5f9130f1a87766b90a1907dbd363c4096813d226a1b54e2e8a79"
+  },
+  "editions": [
+    "el1",
+    "el2"
+  ],
+  "runs": [
+    {
+      "purpose": "fresh",
+      "seed": 527479,
+      "pairs_per_edition": 80,
+      "jobs": 32,
+      "workers": 1,
+      "positions": 100000,
+      "deadline_ms": 5000,
+      "games": 320,
+      "smart_wins": 168,
+      "release_wins": 150,
+      "draws": 2,
+      "smart_flags": {
+        "futile": 0,
+        "trade": 3,
+        "chump": 61
+      },
+      "release_flags": {
+        "futile": 22,
+        "trade": 21,
+        "chump": 57
+      },
+      "accepted_commands": {
+        "el1": {
+          "count": 12336,
+          "sha256": "106c51d0d92e144cf645712296f9b290600dad1ccdcf1fecd71a3c075cd60280"
+        },
+        "el2": {
+          "count": 10808,
+          "sha256": "0b9250696a89589749eb0e28b9545e048eefa8a9b0d1d109f13742d092c1af2f"
+        }
+      }
+    },
+    {
+      "purpose": "selection replay",
+      "seed": 351239,
+      "pairs_per_edition": 96,
+      "jobs": 32,
+      "workers": 1,
+      "positions": 100000,
+      "deadline_ms": 5000,
+      "games": 384,
+      "smart_wins": 207,
+      "release_wins": 173,
+      "draws": 4,
+      "smart_flags": {
+        "futile": 0,
+        "trade": 3,
+        "chump": 50
+      },
+      "release_flags": {
+        "futile": 36,
+        "trade": 27,
+        "chump": 49
+      },
+      "accepted_commands": {
+        "el1": {
+          "count": 16110,
+          "sha256": "6620c6fbc33d4388b31ed505277707ca03b4e65493519e4028342dadfc5503f5"
+        },
+        "el2": {
+          "count": 13085,
+          "sha256": "f4eabd5eb0619955fc3cb8f79fee1d5a9fc221e1eab2c36359ec3fb09b3cc7ec"
+        }
+      }
+    },
+    {
+      "purpose": "desktop replay",
+      "seed": 23761,
+      "pairs_per_edition": 8,
+      "jobs": 16,
+      "workers": 2,
+      "positions": 8000000,
+      "deadline_ms": 5000,
+      "games": 32,
+      "smart_wins": 19,
+      "release_wins": 13,
+      "draws": 0,
+      "smart_flags": {
+        "futile": 0,
+        "trade": 0,
+        "chump": 6
+      },
+      "release_flags": {
+        "futile": 0,
+        "trade": 1,
+        "chump": 7
+      },
+      "accepted_commands": {
+        "el1": {
+          "count": 2353,
+          "sha256": "c3db0dc40c8895bcca029a1ec4418ba50c823159234c18ead020bb2177df4670"
+        },
+        "el2": {
+          "count": 1348,
+          "sha256": "763cc4b77d5e4bd7a470b5d32286049dd5c1f96982c65cdbe910354515948e10"
+        }
+      }
+    }
+  ],
+  "tournament": {
+    "positions": 100000,
+    "deadline_ms": 5000,
+    "workers": 1,
+    "versions": {
+      "b033b751": {
+        "combat_search.gd": "b033b751164a80095773647b96bd3487e90a1bd167c7fb4a3c49b27b9e345b06",
+        "combat_brain.gd": "052ea743196b8cac4761dc7f9563c3b92d8a88e0cad512a41a7b5145d520a425",
+        "practice_ai.gd": "a08302de4f2b2a03b01de49bcd5f3d9f831b7026ab4cd37a2409cae7753dfed6"
+      },
+      "51d7baf9": {
+        "combat_search.gd": "51d7baf9df863b4e28a17adcff8c6dc0f4cc4d08f494fcba4c4559b6d2beb165",
+        "combat_brain.gd": "052ea743196b8cac4761dc7f9563c3b92d8a88e0cad512a41a7b5145d520a425",
+        "practice_ai.gd": "a08302de4f2b2a03b01de49bcd5f3d9f831b7026ab4cd37a2409cae7753dfed6"
+      },
+      "8eb47a60": {
+        "combat_search.gd": "8eb47a606d66007fa87af027017bbb2813d3f041de28a4a765537dc291aabfee",
+        "combat_brain.gd": "052ea743196b8cac4761dc7f9563c3b92d8a88e0cad512a41a7b5145d520a425",
+        "practice_ai.gd": "a08302de4f2b2a03b01de49bcd5f3d9f831b7026ab4cd37a2409cae7753dfed6"
+      }
+    },
+    "matches": [
+      {
+        "seed": 1688634428,
+        "pairs_per_edition": 48,
+        "jobs": 6,
+        "a": "b033b751",
+        "b": "51d7baf9",
+        "wins_a": 94,
+        "wins_b": 94,
+        "draws": 4,
+        "verified_commands": 13632,
+        "flags": {
+          "b033b751": {
+            "futile": 0,
+            "trade": 2,
+            "chump": 23
+          },
+          "51d7baf9": {
+            "futile": 0,
+            "trade": 2,
+            "chump": 23
+          }
+        }
+      },
+      {
+        "seed": 1688634428,
+        "pairs_per_edition": 48,
+        "jobs": 6,
+        "a": "b033b751",
+        "b": "8eb47a60",
+        "wins_a": 94,
+        "wins_b": 94,
+        "draws": 4,
+        "verified_commands": 13614,
+        "flags": {
+          "b033b751": {
+            "futile": 0,
+            "trade": 2,
+            "chump": 23
+          },
+          "8eb47a60": {
+            "futile": 0,
+            "trade": 2,
+            "chump": 23
+          }
+        }
+      },
+      {
+        "seed": 1688634428,
+        "pairs_per_edition": 48,
+        "jobs": 6,
+        "a": "51d7baf9",
+        "b": "8eb47a60",
+        "wins_a": 94,
+        "wins_b": 94,
+        "draws": 4,
+        "verified_commands": 13678,
+        "flags": {
+          "51d7baf9": {
+            "futile": 0,
+            "trade": 2,
+            "chump": 23
+          },
+          "8eb47a60": {
+            "futile": 0,
+            "trade": 2,
+            "chump": 23
+          }
+        }
+      },
+      {
+        "seed": 1688634428,
+        "pairs_per_edition": 48,
+        "jobs": 6,
+        "a": "b033b751",
+        "b": "0.41.1",
+        "wins_a": 99,
+        "wins_b": 89,
+        "draws": 4,
+        "verified_commands": 13707,
+        "flags": {
+          "b033b751": {
+            "futile": 0,
+            "trade": 0,
+            "chump": 23
+          },
+          "0.41.1": {
+            "futile": 17,
+            "trade": 13,
+            "chump": 26
+          }
+        }
+      },
+      {
+        "seed": 1688634428,
+        "pairs_per_edition": 48,
+        "jobs": 6,
+        "a": "51d7baf9",
+        "b": "0.41.1",
+        "wins_a": 99,
+        "wins_b": 89,
+        "draws": 4,
+        "verified_commands": 13729,
+        "flags": {
+          "51d7baf9": {
+            "futile": 0,
+            "trade": 0,
+            "chump": 23
+          },
+          "0.41.1": {
+            "futile": 17,
+            "trade": 13,
+            "chump": 26
+          }
+        }
+      },
+      {
+        "seed": 1688634428,
+        "pairs_per_edition": 48,
+        "jobs": 6,
+        "a": "8eb47a60",
+        "b": "0.41.1",
+        "wins_a": 99,
+        "wins_b": 89,
+        "draws": 4,
+        "verified_commands": 13707,
+        "flags": {
+          "8eb47a60": {
+            "futile": 0,
+            "trade": 0,
+            "chump": 23
+          },
+          "0.41.1": {
+            "futile": 17,
+            "trade": 13,
+            "chump": 26
+          }
+        }
+      },
+      {
+        "seed": 129548874,
+        "pairs_per_edition": 64,
+        "jobs": 10,
+        "a": "b033b751",
+        "b": "51d7baf9",
+        "wins_a": 128,
+        "wins_b": 126,
+        "draws": 2,
+        "verified_commands": 18846,
+        "flags": {
+          "b033b751": {
+            "futile": 0,
+            "trade": 3,
+            "chump": 33
+          },
+          "51d7baf9": {
+            "futile": 0,
+            "trade": 3,
+            "chump": 33
+          }
+        }
+      },
+      {
+        "seed": 129548874,
+        "pairs_per_edition": 64,
+        "jobs": 10,
+        "a": "b033b751",
+        "b": "8eb47a60",
+        "wins_a": 127,
+        "wins_b": 127,
+        "draws": 2,
+        "verified_commands": 18879,
+        "flags": {
+          "b033b751": {
+            "futile": 0,
+            "trade": 3,
+            "chump": 33
+          },
+          "8eb47a60": {
+            "futile": 0,
+            "trade": 3,
+            "chump": 33
+          }
+        }
+      },
+      {
+        "seed": 129548874,
+        "pairs_per_edition": 64,
+        "jobs": 10,
+        "a": "51d7baf9",
+        "b": "8eb47a60",
+        "wins_a": 126,
+        "wins_b": 128,
+        "draws": 2,
+        "verified_commands": 18829,
+        "flags": {
+          "51d7baf9": {
+            "futile": 0,
+            "trade": 3,
+            "chump": 33
+          },
+          "8eb47a60": {
+            "futile": 0,
+            "trade": 3,
+            "chump": 33
+          }
+        }
+      }
+    ]
+  }
+}

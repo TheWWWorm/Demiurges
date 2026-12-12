@@ -1,5 +1,8 @@
 """Play the working Smart AI (a) against the 0.41.1 Smart AI (b).
 
+Use --a-dir or --b-dir for a trusted snapshot of the three AI scripts.
+Both sides still use the same release rules and native engine.
+
 Run from the checkout with --godot PATH --output NEW_DIRECTORY. Each
 edition plays --pairs matched pairs. Use --jobs 2 for the shipped search
 limits, or e.g. --jobs 32 --workers 1 --budget 100000 for a fixed-node run.
@@ -32,16 +35,21 @@ def stage(folder, output, args):
     (folder / "tools").mkdir()
     for tool in ["duel_ai_bench.gd"] + (["duel_ai_compare_audit.gd"] if args.audit else []):
         shutil.copyfile(ROOT / "tools" / tool, folder / "tools" / tool)
-    hashes = {}
+    hashes, opponent = {}, {}
     for name in SOURCES:
         target = game / "src/duel" / name
-        text = target.read_text(encoding="utf-8")
+        original = (args.b_dir / name if args.b_dir else target).read_bytes()
+        opponent[name] = hashlib.sha256(original).hexdigest()
+        text = original.decode("utf-8").replace("\r\n", "\n")
         for cls in ["ELCombatSearch", "ELCombatBrain", "ELPracticeAI"]:
             text = text.replace(cls, "Release" + cls)
-        (game / "comparison" / name).write_text(text, encoding="utf-8")
-        shutil.copyfile(ROOT / "game/src/duel" / name, target)
+        (game / "comparison" / name).write_bytes(text.encode("utf-8"))
+        shutil.copyfile((args.a_dir or ROOT / "game/src/duel") / name, target)
         hashes[name] = hashlib.sha256(target.read_bytes()).hexdigest()
-    (output / "run.json").write_text(json.dumps(dict(vars(args), release=commit, candidate=hashes),
+    metadata = dict(vars(args), release=commit, candidate=hashes)
+    if args.b_dir:
+        metadata["opponent"] = opponent
+    (output / "run.json").write_text(json.dumps(metadata,
                                                   indent=2, default=str), encoding="utf-8")
     with (output / "import.txt").open("w") as log:
         subprocess.run([args.godot, "--headless", "--path", game, "--import"],
@@ -73,6 +81,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--a-dir", type=Path, help="Trusted AI script directory for side A")
+    parser.add_argument("--b-dir", type=Path, help="Trusted AI script directory for side B")
     parser.add_argument("--pairs", type=int, default=8)
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--workers", type=int)
