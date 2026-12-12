@@ -40,6 +40,7 @@ func _arena(profile: ELProfile, edition: String, arena_id: String) -> void:
 		arena.free()
 		return
 	arena.set_process(false)
+	_raster_shadows(arena, "%s %s" % [edition, arena_id])
 	var authored := arena.light.light_color
 	var energy := arena.light.light_energy
 	var cycle := ELDayNight.new()
@@ -58,6 +59,32 @@ func _arena(profile: ELProfile, edition: String, arena_id: String) -> void:
 	check(arena.light.light_color == authored and is_equal_approx(arena.light.light_energy, energy), "%s %s: day keeps the authored sun" % [edition, arena_id])
 	cycle.free()
 	arena.free()
+
+func _raster_shadows(arena: ELArena, label: String) -> void:
+	var light := arena.light
+	var authored := light.basis
+	arena.set_shadow_filter(true)
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		check(is_equal_approx(tan(deg_to_rad(light.light_angular_distance)), ELPathTracing.SUN_RADIUS),
+			label + ": the soft raster sun matches the traced disc")
+	else:
+		check(is_zero_approx(light.light_angular_distance) and is_equal_approx(light.shadow_blur, 2.0),
+			label + ": soft shadows widen the filter without contact hardening")
+	arena.set_shadow_filter(false)
+	check(is_zero_approx(light.light_angular_distance) and is_equal_approx(light.shadow_blur, 1.0),
+		label + ": switching soft shadows off restores the standard filter")
+	var opacity := 0.0
+	var fades := true
+	for height: float in [0.05, 0.2, 0.35, 0.6]:
+		var sky := Vector3(1, height, 0).normalized()
+		light.basis = Basis.looking_at(-sky)
+		arena._process(0.0)
+		if light.shadow_opacity <= opacity or not light.basis.z.is_equal_approx(sky): fades = false
+		opacity = light.shadow_opacity
+		if height == 0.05: check(opacity < 0.5, label + ": very long projections stay faint")
+		if height == 0.35: check(opacity > 0.9, label + ": sunset keeps the ground shadow visible")
+	check(fades and is_equal_approx(opacity, 1.0), label + ": grazing shadows fade while the sun keeps its direction")
+	light.basis = authored
 
 func _lamps(node: Node, result: Array) -> void:
 	if node is OmniLight3D or node is SpotLight3D: result.append(node)

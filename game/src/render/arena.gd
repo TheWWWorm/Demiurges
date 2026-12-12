@@ -394,10 +394,24 @@ func _update_secondary_model(model: ELModel, sources: PackedVector4Array) -> voi
 func scenery(id: int) -> ELModel:
 	return _scenery.get(id)
 
+func set_shadow_filter(soft: bool) -> void:
+	# Forward+ supports contact-hardening shadows. Use the traced sun's
+	# angular radius and let distance from the caster widen the penumbra.
+	var disc := soft and RenderingServer.get_current_rendering_method() == "forward_plus"
+	light.light_angular_distance = rad_to_deg(atan(ELPathTracing.SUN_RADIUS)) if disc else 0.0
+	light.shadow_blur = 2.0 if soft and not disc else 1.0
+
 ## Keeps the scenery's light limit in step with the ambient light, which
 ## combat effects dim and restore.
 func _sync_light() -> void:
 	if environment_settings == null: return
+	# At grazing angles a thin limb projects across most of the board.
+	# Fade only its raster silhouette, keeping sky and light direction intact.
+	if light != null and light.shadow_enabled:
+		# Keep the sunset silhouette near full strength until the shadow
+		# extends about three times the caster's height.
+		var opacity := lerpf(0.4, 1.0, smoothstep(0.08, 0.35, light.basis.z.y))
+		if not is_equal_approx(light.shadow_opacity, opacity): light.shadow_opacity = opacity
 	_sync_atmosphere_light()
 	var ambient := environment_settings.ambient_light_color * environment_settings.ambient_light_energy
 	# Only the Compatibility renderer adds a shadowed sun in a display-encoded pass.

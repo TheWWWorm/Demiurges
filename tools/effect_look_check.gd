@@ -211,6 +211,8 @@ void fragment() { ALPHA = sprite_add(1.0); }
 			var whole := ELGlowLights.energy_limit(figure) * (1.0 - exp(-20.0 * ELGlowLights.ENERGY_RISE)) * ELGlowLights.figure_share(1)
 			split_ok = (twin != null and twin.visible and not twin.shadow_enabled and twin.light_size == 0.0
 				and is_equal_approx(lamp.light_size, ELGlowLights.FIGURE_LIGHT_SIZE) and lamp.light_specular == 0.0
+				and lamp.shadow_opacity > 0.0 and lamp.shadow_opacity < 1.0
+				and is_equal_approx(lamp.omni_attenuation, 1.0) and is_equal_approx(twin.omni_attenuation, 1.0)
 				and is_equal_approx(lamp.light_energy + twin.light_energy, whole)
 				and is_equal_approx(twin.light_energy * twin.light_specular, whole * ELGlowLights.WEAPON_SPECULAR))
 		check(split_ok, "a casting weapon lamp is FIGURE_LIGHT_SIZE wide without a highlight; its point twin keeps the glint, and both light as the single lamp did")
@@ -218,12 +220,13 @@ void fragment() { ALPHA = sprite_add(1.0); }
 	var reset := true
 	for lamp: OmniLight3D in lights.get_children():
 		if lamp.visible and lamp.shadow_caster_mask != lights.spell_mask(): reset = false
+		if lamp.visible and lamp.shadow_enabled and not is_equal_approx(lamp.shadow_opacity, 1.0): reset = false
 	check(reset, "a weapon's lamp recycled for a spell takes shadows from every layer but the spell's own figure's again")
 	var joined := true
 	for lamp: OmniLight3D in lights.get_children():
 		if not lamp.visible: continue
 		var twin: OmniLight3D = lamp.get_meta(&"twin") if lamp.has_meta(&"twin") else null
-		if lamp.light_size != 0.0 or (twin != null and twin.visible): joined = false
+		if lamp.light_size != 0.0 or not is_equal_approx(lamp.omni_attenuation, ELGlowLights.FALLOFF) or (twin != null and twin.visible): joined = false
 	check(joined, "and is a point lamp again, its glint twin out")
 	lights.figure_shadows = false
 	for i in 120: lights.show_sources([], 1.0 / 60.0)

@@ -106,7 +106,13 @@ const FIGURE_SHADOW_BLUR := 1.0
 ## only right behind the part that casts it, a short shadow at the feet.
 ## At 0.6 those shadows were gone altogether, and FIGURE_SHADOW_BLUR
 ## widens the softening again (at a blur of 3 even 0.15 left none).
-const FIGURE_LIGHT_SIZE := 0.3
+const FIGURE_LIGHT_SIZE := 0.4
+## A single shadow map cannot see light wrapping around the hero from
+## the rest of the glow. Leave some fill even in fully occluded samples.
+const FIGURE_SHADOW_OPACITY := 0.65
+## Traced figure lamps fall off as 1/d (pt_hook_falloff). The gentler
+## spell falloff keeps even a sliver of shadow visible across the board.
+const FIGURE_FALLOFF := 1.0
 ## The share of a weapon lamp's energy its point twin gives (_split).
 const GLINT_SHARE := 0.05
 ## The render layers of glowing weapons (9 to 16), one each: a figure's own
@@ -298,7 +304,8 @@ func show_sources(sources: Array, delta: float) -> void:
 				lamp.shadow_normal_bias = FIGURE_SHADOW_NORMAL_BIAS
 				lamp.shadow_blur = FIGURE_SHADOW_BLUR
 				lamp.shadow_caster_mask = ALL_LAYERS & ~own_layer
-			lamp.shadow_opacity = 1.0
+			lamp.shadow_opacity = FIGURE_SHADOW_OPACITY
+			lamp.omni_attenuation = FIGURE_FALLOFF
 			lamp.shadow_enabled = true
 			lamp.set_meta(&"weapon_shadow", true)
 			_split(lamp, true)
@@ -306,6 +313,7 @@ func show_sources(sources: Array, delta: float) -> void:
 			_split(lamp, false)
 			lamp.set_meta(&"weapon_shadow", false)
 			lamp.shadow_enabled = false
+			lamp.omni_attenuation = FALLOFF
 			lamp.shadow_bias = SPELL_SHADOW[0]
 			lamp.shadow_normal_bias = SPELL_SHADOW[1]
 			lamp.shadow_blur = SPELL_SHADOW[2]

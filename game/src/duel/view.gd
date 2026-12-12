@@ -816,7 +816,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	if kind == "campaign" and campaign_view.director.encounter.arena_reversed():
 		arena.reverse_sides()
 	arena.light.shadow_enabled = settings.values.shadows
-	arena.light.shadow_blur = 2.0 if settings.values.soft_shadows else 1.0
+	arena.set_shadow_filter(settings.values.soft_shadows)
 	arena.set_detail(bool(settings.values.terrain_detail))
 	arena.set_water(bool(settings.values.enhanced_water))
 	arena.tree_wind.set_enabled(bool(settings.values.get("animated_objects", true)))
@@ -9081,7 +9081,7 @@ func _apply_settings() -> void:
 			arena.light.shadow_enabled = false
 		else:
 			arena.light.shadow_enabled = settings.values.shadows
-		arena.light.shadow_blur = 2.0 if settings.values.soft_shadows else 1.0
+		arena.set_shadow_filter(settings.values.soft_shadows)
 		arena.set_detail(bool(settings.values.terrain_detail))
 		arena.set_water(bool(settings.values.enhanced_water))
 		arena.tree_wind.set_enabled(bool(settings.values.get("animated_objects", true)))
