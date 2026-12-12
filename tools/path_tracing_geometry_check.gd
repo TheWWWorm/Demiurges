@@ -50,6 +50,8 @@ func check(ok: bool, message: String) -> void:
 func _run() -> void:
 	_lighting_options()
 	_snapshot_order()
+	_shadow_transitions()
+	_shifted_parts()
 	_part_changes()
 	_shared_parts()
 	_painted_parts()
@@ -167,6 +169,106 @@ func _snapshot_order() -> void:
 	tracer._effect = null
 	tracer.free()
 	scene.free()
+
+func _shadow_transitions() -> void:
+	var tracer := Probe.new()
+	var queue := _small(QueueEffect.new()) as QueueEffect
+	tracer._effect = queue
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	var actor := _actor(scene, 0)
+	var part: MeshInstance3D = actor.parts.part
+	var fixed := part.duplicate() as MeshInstance3D
+	actor.add_child(fixed)
+	actor.parts.fixed = fixed
+	var id := part.get_instance_id()
+	var arrival := _actor(scene, 4)
+	arrival.hide()
+	var glow := _actor(scene, 5)
+	glow.hide()
+	var paint := glow.parts.part.material_override as StandardMaterial3D
+	paint.set_meta(ELFigure.AUTHORED_FULLBRIGHT, true)
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tracer._snapshot(0.016)
+	queue._apply_ops(queue._ops)
+	queue._ops.clear()
+	check(queue._stirring.is_empty(), "the initial scene needs no shadow invalidation")
+	for i in 24: tracer._snapshot(0.016)
+	check(queue._instances.is_empty() and queue._frame.groups.size() == 1 and queue._ops.is_empty(),
+		"a resting actor has no prior moving placement to compare on its first step")
+	part.position.x += 1.0
+	actor.sample_count += 1
+	tracer._snapshot(0.016)
+	queue._apply_ops(queue._ops)
+	check(queue._instances.size() == 2 and queue._stirring.keys() == [id],
+		"one rigid piece leaving its held group stirs only its own shadow")
+	queue._ops.clear()
+	for i in 24:
+		tracer._snapshot(0.016)
+		queue._settle()
+	check(queue._ops.is_empty() and queue._stirring.is_empty(), "an actor at rest lets shadow history settle again")
+	arrival.show()
+	glow.show()
+	tracer._snapshot(0.016)
+	queue._apply_ops(queue._ops)
+	check(queue._stirring.keys() == [arrival.parts.part.get_instance_id()] and queue._slots.has(glow.parts.part.get_instance_id()),
+		"only the arriving solid actor stirs shadows, never a floating glow")
+	queue._ops.clear()
+	var aura := glow.parts.part.duplicate() as MeshInstance3D
+	actor.add_child(aura)
+	actor.parts.aura = aura
+	actor.sample_count += 1
+	fixed.position.z += 1.0
+	tracer._snapshot(0.016)
+	check(queue._ops.filter(func(op: Array) -> bool: return op[0] == "stir") == [["stir", fixed.get_instance_id()]],
+		"a moving rigid piece leaves its held shadow even when a new glow prevents holding the actor")
+	queue._clear_scene()
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
+func _shifted_parts() -> void:
+	for map in [true, false]:
+		var tracer := Probe.new()
+		tracer._profile_snapshot = true
+		tracer._effect = ELPathTracing.Effect.new()
+		tracer._texture_revision = ELIconUpscale.texture_revision
+		var scene: Node3D = ELAdventureScene.new() if map else ELArena.new()
+		root.add_child(scene)
+		scene.set_process(false)
+		tracer._root = scene
+		if not map: tracer._arena = scene
+		var first := _actor(scene, 0)
+		_actor(scene, 1)
+		_actor(scene, 2)
+		var actor := _actor(scene, 3)
+		var part: MeshInstance3D = actor.parts.part
+		var id := part.get_instance_id()
+		var other := part.duplicate() as MeshInstance3D
+		actor.add_child(other)
+		actor.parts.other = other
+		tracer._snapshot(0.016)
+		tracer._effect._ops.clear()
+		first.hide()
+		actor.sample_count += 1
+		part.position.x = 1.0
+		tracer._snapshot(0.016)
+		var marks := tracer._effect._ops.filter(func(op: Array) -> bool: return op[0] == "stir")
+		check(marks == [["stir", id]] and (not map or tracer.snapshot_profile_counts.model_pose_reuse == 1),
+			"shifted placements stir the moving part alone, including reused poses (map=%s)" % map)
+		tracer._effect._ops.clear()
+		first.show()
+		actor.sample_count += 1
+		part.position.x = 0.0
+		tracer._snapshot(0.016)
+		check(tracer._effect._ops.has(["stir", id]) and not tracer._effect._ops.has(["stir", other.get_instance_id()]),
+			"the return compares against the last placement even when the last full pose matches (map=%s)" % map)
+		tracer._effect = null
+		tracer.free()
+		scene.free()
 
 func _shared_parts() -> void:
 	var tracer := Probe.new()

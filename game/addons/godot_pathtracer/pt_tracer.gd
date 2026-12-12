@@ -76,12 +76,13 @@ class RigPose:
 class TrackedMesh:
 	var id: int
 	var node: MeshInstance3D
-	var mesh_id: int
+	var mesh_version: int
 	var surfaces: Array
 	var shadow_mode: GeometryInstance3D.ShadowCastingSetting
 	var branch: int
 	var transform := Transform3D.IDENTITY
 	var still := 0   # visible frames at the same transform, -1 while hidden
+	var moving_at := -1   # first surface in the previous moving list
 	var held := false
 	var animated := false
 	var rig: RigPose
@@ -210,7 +211,7 @@ func update_cutout(node: MeshInstance3D) -> void:
 		if _scanned and _traceable(mask) and not _waiting.has(node) and not _skipped(node): refresh_materials()
 		return
 	if tracked.surfaces.size() != 1 or node.mesh == null \
-			or node.mesh.get_instance_id() != tracked.mesh_id or not _traceable(mask) \
+			or PtScene.mesh_version(node.mesh) != tracked.mesh_version or not _traceable(mask) \
 			or mask.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or mask.emission_enabled:
 		refresh_materials()
 		return
@@ -223,15 +224,17 @@ func update_cutout(node: MeshInstance3D) -> void:
 	if look.has("glass"):
 		refresh_materials()
 		return
-	var authored := PtScene.look_hash(look)
+	var revision := PtScene.look_revision(look)
+	var authored := look.hash() + revision
 	if surface[4] == authored: return
 	var uv_only := false
 	if tracked.cutout == null:
 		if not _scene.make_private(surface[0]):
 			refresh_materials()
 			return
-	elif PtScene.look_hash(tracked.cutout) == surface[4]:
-		# Compare the rest of the material, including texture revisions.
+	elif tracked.cutout.hash() + revision == surface[4]:
+		# A UV-only edit requires the previous texture revisions. The
+		# dictionary comparison below also checks the resource identities.
 		tracked.cutout.uv_scale = look.uv_scale
 		tracked.cutout.uv_offset = look.uv_offset
 		uv_only = tracked.cutout == look
@@ -375,7 +378,7 @@ func _read(time: float) -> void:
 func _materials_changed(object: TrackedMesh) -> bool:
 	if not is_instance_valid(object.node): return true
 	var mi := object.node
-	if mi.mesh == null or mi.mesh.get_instance_id() != object.mesh_id or _skipped(mi): return true
+	if mi.mesh == null or PtScene.mesh_version(mi.mesh) != object.mesh_version or _skipped(mi): return true
 	var surfaces: Array = object.surfaces
 	var accepted := 0
 	for i in mi.mesh.get_surface_count():
@@ -404,14 +407,16 @@ func _take(mi: MeshInstance3D) -> void:
 	var dynamic := morphs or not binds.is_empty()
 	var surfaces := []   # [surface id, mesh surface, ray mask, material id, authored look hash]
 	var skinned := PackedInt64Array()
+	var version := 0
 	for i in mi.mesh.get_surface_count():
 		var material := mi.get_active_material(i) as BaseMaterial3D
 		if not _traceable(material): continue
+		if version == 0: version = PtScene.mesh_version(mi.mesh)
 		var look := PtScene.look_of(material)
 		var authored := PtScene.look_hash(look)
 		# A new instance can arrive after an in-place edit but before the
 		# other users of that resource have refreshed their old slots.
-		var key := "%d:%d:%d:%d" % [mi.mesh.get_instance_id(), i, material.get_instance_id(), authored]
+		var key := "%d:%d:%d:%d" % [version, i, material.get_instance_id(), authored]
 		if dynamic: key += ":%d" % id
 		var radiance := Color.BLACK
 		if look.has("emission_energy") and glowing_lights and _glow_count < mini(glow_limit, _glow_capacity) and _triangles(mi.mesh, i) <= GLOW_TRIANGLES:
@@ -428,16 +433,19 @@ func _take(mi: MeshInstance3D) -> void:
 			if not _glows.has(id): _glows[id] = []
 			_glows[id].append([made, radiance, PtScene.glow_reach(radiance, area)])   # (as big as it is now)
 			_glow_count += 1
-		surfaces.append([made, i, Effect.RAY_GLASS if Contract.is_glass(material) else mask, material.get_instance_id(), authored])
+		surfaces.append([made, i, Effect.RAY_GLASS if look.has("glass") else mask, material.get_instance_id(), authored])
 		# A rigid surface shares the mesh, but not the other surfaces' weights.
 		if not binds.is_empty() and _scene.skin(made, mi.mesh, i, binds.size()): skinned.append(made)
 	if surfaces.is_empty(): return
 	var object := TrackedMesh.new()
 	object.id = id
 	object.node = mi
-	object.mesh_id = mi.mesh.get_instance_id()
+	object.mesh_version = version
 	object.surfaces = surfaces
 	object.shadow_mode = shadow_mode
+	# After tracing has begun, a newly acquired caster is like one that
+	# was hidden. It can reuse a resting slot without a geometry upload.
+	if _contract.applied and mask != Effect.RAY_SHADELESS: object.still = -1
 	object.branch = _branch(mi)
 	object.animated = not skinned.is_empty() or morphs
 	if not skinned.is_empty():
@@ -547,12 +555,14 @@ func _snapshot() -> Array:
 				if object.held: _changed_branches[object.branch] = true
 		if object.animated: _animate(object, mi)
 		var transform := mi.get_global_transform_interpolated()   # as the raster draws it
-		# A held instance has no previous transform in the moving list.
-		if changed_shadow or (object.held and transform != object.transform):
+		var moved := transform != object.transform
+		# The render thread compares transforms by list position. A held
+		# mesh or one shifted by a preceding departure needs a notification.
+		if changed_shadow or (moved and (object.held or (object.moving_at >= 0 and object.moving_at != moving.size()))):
 			for made: Array in object.surfaces:
 				if made[2] != Effect.RAY_GLASS: _scene.stir(made[0])
 			if object.still < 0: object.still = 0
-		if transform == object.transform:
+		if not moved:
 			# A held mesh may still animate, but its instance is already in the branch.
 			if object.held: continue
 			object.still += 1
@@ -563,6 +573,7 @@ func _snapshot() -> Array:
 			object.held = settled
 			_changed_branches[object.branch] = true
 		if not settled:
+			object.moving_at = moving.size()
 			for made: Array in object.surfaces: moving.append([made[0], transform, made[2]])
 	if not _changed_branches.is_empty(): _hold()
 	var frame := _frame()

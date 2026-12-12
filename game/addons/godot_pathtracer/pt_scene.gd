@@ -54,9 +54,10 @@ var _next_sheet := 0
 var _free_sheets: Array[int] = []
 var _sheet_codes := {}     # layer (from effect.layers on) -> what the shader takes for it
 var _layers_warned := false
-# Mesh instance id -> {surface: arrays}. Reading a mesh back stalls the frame,
+# Mesh instance id -> {version, surface: arrays}. Reading a mesh back stalls the frame,
 # so this outlives the scene: tracing switched off and on again reads nothing.
 static var _arrays_cache := {}
+static var _mesh_version := 0
 static var _arrays_sweep := 256   # how many meshes it may hold before the freed ones go
 static var _average_cache := {}
 static var _finish_cache := {}
@@ -298,16 +299,25 @@ func _define(key: String, arrays: Dictionary, look: Dictionary, dynamic: bool) -
 			_ops.append(["glow", id, glow[0], glow[1], glow[2]])
 	return id
 
-static func _arrays(mesh: Mesh, index: int) -> Dictionary:
+static func _cached_mesh(mesh: Mesh) -> Dictionary:
 	var id := mesh.get_instance_id()
 	if not _arrays_cache.has(id):
 		if _arrays_cache.size() >= _arrays_sweep:
 			for known: int in _arrays_cache.keys():
 				if not is_instance_id_valid(known): _arrays_cache.erase(known)
 			_arrays_sweep = maxi(256, _arrays_cache.size() * 2)
-		_arrays_cache[id] = {}
+		_mesh_version += 1
+		_arrays_cache[id] = {"version": _mesh_version}
 		mesh.changed.connect(_forget.bind(id), CONNECT_ONE_SHOT)
-	var surfaces: Dictionary = _arrays_cache[id]
+	return _arrays_cache[id]
+
+## All surfaces of a mesh share a version. An in-place change retires
+## that version even if another instance immediately reads the new mesh.
+static func mesh_version(mesh: Mesh) -> int:
+	return _cached_mesh(mesh).version
+
+static func _arrays(mesh: Mesh, index: int) -> Dictionary:
+	var surfaces := _cached_mesh(mesh)
 	if not surfaces.has(index): surfaces[index] = read_arrays(mesh, index)
 	return surfaces[index]
 
@@ -613,8 +623,14 @@ static func _texture_changed(id: int) -> void:
 
 ## For the standard collector's material refresh. Each revision only goes up.
 static func look_hash(look: Dictionary) -> int:
-	return look.hash() + _texture_revision(look.get("texture")) + _texture_revision(look.get("emission_texture")) \
-		+ _texture_revision(look.get("finish_texture")) + _texture_revision(look.get("normal_texture"))
+	return look.hash() + look_revision(look)
+
+static func look_revision(look: Dictionary) -> int:
+	var revision := _texture_revision(look.get("texture"))
+	if look.has("emission_texture"): revision += _texture_revision(look.emission_texture)
+	if look.has("finish_texture"): revision += _texture_revision(look.finish_texture)
+	if look.has("normal_texture"): revision += _texture_revision(look.normal_texture)
+	return revision
 
 func _colour_mips(look: Dictionary) -> bool:
 	# Masked cards sample their base level to avoid colour from rejected texels.
@@ -683,7 +699,7 @@ func _layer(texture: Texture2D, native := false, before := [], prepared: Image =
 					if not filtered:
 						var raw := _plain(texture)
 						if raw == null: return [-1, false]
-						_upload_layer(index, raw, false)
+						_upload_layer(index, raw, false, existing[1])
 						_layers.erase(other)
 						_layers[key] = existing
 						_layer_textures[index] = key
@@ -706,14 +722,25 @@ func _layer(texture: Texture2D, native := false, before := [], prepared: Image =
 		else:
 			layer = _next_layer
 			_next_layer += 1
-		_upload_layer(layer, image, filtered)
+		_upload_layer(layer, image, filtered, alpha)
 	_layers[key] = [layer, alpha]
 	_layer_textures[layer] = key
 	_layer_users[layer] = 1
 	return [layer, alpha]
 
-func _upload_layer(layer: int, image: Image, filtered: bool) -> void:
-	image.resize(_effect.layer_size, _effect.layer_size, Image.INTERPOLATE_NEAREST if _effect.nearest_texels else Image.INTERPOLATE_LANCZOS)
+func _upload_layer(layer: int, image: Image, filtered: bool, alpha: bool) -> void:
+	var side := _effect.layer_size
+	var width := image.get_width()
+	var ratio := width / side if side > 0 else 0
+	# Exact halvings match Godot's box-filtered mip footprints. Start
+	# from level zero, never from potentially custom or stale lower mips.
+	if not alpha and not _effect.nearest_texels and width == image.get_height() \
+			and ratio > 1 and width == side * ratio and nearest_po2(ratio) == ratio:
+		while ratio > 1:
+			image.shrink_x2()
+			ratio >>= 1
+	else:
+		image.resize(side, side, Image.INTERPOLATE_NEAREST if _effect.nearest_texels else Image.INTERPOLATE_LANCZOS)
 	image.generate_mipmaps()
 	_effect.queue_layer(layer, image.get_data(), filtered)
 

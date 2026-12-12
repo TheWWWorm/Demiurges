@@ -158,8 +158,11 @@ var _models: Array[ELModel] = []
 ## frame and were read in full each time: about half the snapshot on a dense
 ## map. Each is read on every other frame; between, its last read is placed
 ## where its parts stand now (a pose one frame old, never a stale position).
-## model id -> [snapshot serial, part names, placements, live ids, omitted names].
+## model id -> [snapshot serial, part names, placements, live indices, omitted names, moving offset].
 var _animated_reads := {}
+# The preceding moving list is immutable. A half-rate read can be two
+# frames old, so compare transforms against the actual submission.
+var _previous_moving := []
 var _snapshot_serial := 0
 var _static_nodes: Array[GeometryInstance3D] = []
 var _wind_nodes: Array[MultiMeshInstance3D] = []
@@ -271,6 +274,7 @@ var _label: Label
 var _label_time := 0.0
 # Main-thread snapshot state, cleared together with the GPU side on a reset.
 var _slots := {}          # node id -> {mesh, pose, look, flags}
+var _stir_arrivals := false
 var _layers := {}         # [texture, solid] -> [layer (-1 none), has alpha, optional pending colour mips]
 var _texture_revision := 0
 var _next_layer := 0
@@ -679,6 +683,7 @@ func _snapshot(delta: float) -> void:
 		_scan = 0.0
 	_scan -= delta
 	_rest_bytes = {}
+	_stir_arrivals = not _slots.is_empty()
 	_pinned.clear()
 	_collecting_layers = true
 	var ops := []
@@ -797,6 +802,9 @@ func _snapshot(delta: float) -> void:
 					var transform := part.global_transform
 					instances.append(entry if transform == entry[1] else [id, transform, entry[2], 255])
 				if instances.size() == start + names.size():
+					if read[5] != start:
+						_shift_actor(ops, read, instances, start, start)
+						read[5] = start
 					live.merge(read[3])
 					# Kept with its serial: the next frame reads it in full.
 					animated_now[model_id] = read
@@ -910,7 +918,10 @@ func _snapshot(delta: float) -> void:
 				snapshot_profile_counts.model_slot_calls += 1
 				if ops.size() == op_count: snapshot_profile_counts.model_slot_noops += 1
 			if updated:
-				entry_live[id] = true
+				entry_live[id] = entries.size()
+				if not map_object:
+					var placed: Dictionary = _slots[id]
+					if placed.moving_at != entries.size(): _shift_part(ops, id, placed, entries.size(), transform)
 				entries.append([id, transform, _ray_mask(id), 255])
 				if map_object: entry_names.append(part_name)
 			if _profile_snapshot:
@@ -922,10 +933,11 @@ func _snapshot(delta: float) -> void:
 		if not map_object: continue
 		var assembly_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		live.merge(entry_live)
+		var prior: Array = _animated_reads.get(model_id, EMPTY_PARTS)
+		var before: Array = _held_models.get(model_id, EMPTY_PARTS)
 		if holdable:
 			if _profile_snapshot: snapshot_profile_counts.model_state_rebuilds += 1
 			var nodes := model.parts.values()
-			var before: Array = _held_models.get(model_id, [])
 			if not before.is_empty() and before[5][2] == entries:
 				# Read again in turn (or re-dressed in place): placed as it was.
 				held_now[model_id] = [model.global_transform, model.sample_count, nodes, states, entry_live, before[5]]
@@ -939,14 +951,26 @@ func _snapshot(delta: float) -> void:
 			if _profile_snapshot: snapshot_profile_counts.model_group_new += 1
 			_held_version += 1
 			held_now[model_id] = [model.global_transform, model.sample_count, nodes, states, entry_live, [model_id, _held_version, entries]]
+		# A held actor has no moving row on its first step. Match by ID
+		# even if new equipment or a glow makes the actor ineligible for
+		# grouping this frame.
+		if not before.is_empty() and prior.is_empty():
+			for previous: Array in before[5][2]:
+				var index: int = entry_live.get(previous[0], -1)
+				if index >= 0 and entries[index][1] != previous[1]: ops.append(["stir", previous[0]])
 		# Read anew this frame (likely to change again): traced as moving.
+		var start := instances.size()
+		if not prior.is_empty() and (prior[5] != start or prior[1] != entry_names):
+			_shift_actor(ops, prior, entries, 0, start)
 		instances.append_array(entries)
-		if entries.size() + omitted.size() == model.parts.size():
-			# A rejected surface or failed slot still requires a full read next time.
-			animated_now[model_id] = [_snapshot_serial, entry_names, entries, entry_live, omitted]
+		# Keep the row indices even for a rejected surface, but never reuse
+		# an incomplete pose on the next snapshot.
+		var serial := _snapshot_serial if entries.size() + omitted.size() == model.parts.size() else -1
+		animated_now[model_id] = [serial, entry_names, entries, entry_live, omitted, start]
 		if _profile_snapshot: snapshot_profile_us.model_assembly += Time.get_ticks_usec() - assembly_at
 	_held_models = held_now
 	_animated_reads = animated_now
+	_previous_moving = instances
 	_rest_bytes = null
 	_morph_bytes.clear()
 	if held_key != _held_key:
@@ -1223,7 +1247,9 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 	if data.is_empty(): return false
 	var vertices: PackedVector3Array = data.vertex
 	var record := PackedByteArray()
+	var arrival := false
 	if changed:
+		arrival = _stir_arrivals and slot.is_empty()
 		if not slot.is_empty():
 			_note_layer_release(slot.layers)
 			_retry_layers_pending = true
@@ -1232,7 +1258,7 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 		ops.append_array(_layer_ops)
 		_layer_ops.clear()
 		record = material[0]
-		if not defined: slot = {}
+		if not defined: slot = {"moving_at": -1}
 		slot.look = look
 		slot.flags = material[1]
 		slot.layers = material[2]
@@ -1275,6 +1301,9 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 		slot.wind_pose = wind_pose
 	if not defined:
 		ops.append(["define", id, positions, vertices.size(), data.index_bytes, data.uv_bytes, wind != null or mesh.has_meta("morph_positions")])
+		# A fresh blocker can shadow a resting receiver. Mark it before
+		# the material so its flag rides the normal slot upload.
+		if arrival and (slot.flags & SURFACE_SOFT_EMITTER) == 0: ops.append(["stir", id])
 		if _profile_snapshot and _profile_model_stage: snapshot_profile_counts.model_define_ops += 1
 	if not record.is_empty():
 		ops.append(["material", id, record])
@@ -1333,6 +1362,25 @@ const STILL_POSE := []
 const EMPTY_PARTS := []
 const EMPTY_SLOT := {}
 static var NO_WIND := _wind_parameters(null, Transform3D.IDENTITY)
+
+## The renderer already compares same-index moves. For shifted map actors
+## use the previous read's name-independent indices, including equipment.
+func _shift_actor(ops: Array, prior: Array, entries: Array, first: int, start: int) -> void:
+	var indices: Dictionary = prior[3]
+	var base: int = prior[5]
+	for i in range(first, entries.size()):
+		var entry: Array = entries[i]
+		var index: int = indices.get(entry[0], -1)
+		if index < 0 or index + base == start + i - first or entry[2] == Effect.RAY_GLOW: continue
+		if entry[1] != _previous_moving[index + base][1]: ops.append(["stir", entry[0]])
+
+## Arena parts have no grouped read. Each owns one unique moving slot.
+func _shift_part(ops: Array, id: int, slot: Dictionary, at: int, transform: Transform3D) -> void:
+	var before: int = slot.moving_at
+	slot.moving_at = at
+	if before < 0 or before >= _previous_moving.size(): return
+	var row: Array = _previous_moving[before]
+	if row[0] == id and row[1] != transform and row[2] != Effect.RAY_GLOW: ops.append(["stir", id])
 
 ## Which rays meet an object (Effect.RAY_*).
 func _ray_mask(id: int) -> int:
@@ -1626,6 +1674,7 @@ func _forget_snapshot_slot(id: int) -> void:
 
 func _clear_snapshot_slots() -> void:
 	_slots.clear()
+	_previous_moving = []
 	_fallback_slots.clear()
 	_wind_epoch += 1
 
