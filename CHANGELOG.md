@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.42.0
+
+### Features
+
+- The Smart duel AI plans attacks and blocks across turns: it keeps creatures it will need to defend next turn, guards against lethal attacks from the turn after, and plays spells and blocks in a better order.
+
+### Graphics
+
+- Path tracing uses the shared path tracer's latest version and does less work each frame on the adventure map: unchanged figures, trees and lamps are reused instead of read again, maps with more lamps than the light budget keep those nearest the camera, and camera cuts and scripted scenes no longer leave stale lights or objects behind.
+- Duel figures cast softer shadows with soft shadows on, widening with distance from the figure, and a low sun no longer throws a thin limb's shadow across most of the board at full strength.
+
 ## 0.41.1
 
 ### Fixes
