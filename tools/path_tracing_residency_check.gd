@@ -29,6 +29,7 @@ func _run() -> void:
 	for capacity: int in [ELPathTracing.LAYERS / 2, ELPathTracing.LAYERS]:
 		_camera_return(capacity)
 	_recent_cut()
+	_pressure_cuts()
 	_static_cuts()
 	_material_bytes()
 	_generated_mips()
@@ -326,6 +327,51 @@ func _recent_cut() -> void:
 	tracer._effect = null
 	tracer.free()
 	scene.free()
+
+func _pressure_cuts() -> void:
+	var opening := range(89)
+	var side := range(52, 124)
+	# Both large cuts request 48 new textures. The first would displace
+	# 23 layers that just left the screen. The second fits exactly alongside
+	# the previous view. Also exercise the boundary for smaller batches.
+	var far := range(43) + range(89, 103) + range(124, 172)
+	var near := range(8) + range(75, 172)
+	var crowded := range(72) + range(89, 109) + range(124, 147)
+	var fits := range(56) + range(89, 117) + range(124, 148)
+	var routes := {
+		"dense return": [opening, side, opening, far, opening],
+		"crowded return": [opening, side, opening, crowded, opening],
+		"equal spare": [opening, side, opening, fits],
+		"older idle slots": [opening, side, near, side],
+		"sparse": [range(75), range(75, 150), range(75)],
+	}
+	for label: String in routes:
+		var route: Array = routes[label]
+		var tracer := Probe.new()
+		tracer._effect = ELPathTracing.Effect.new()
+		tracer._texture_revision = ELIconUpscale.texture_revision
+		var scene := ELAdventureScene.new()
+		root.add_child(scene)
+		scene.set_process(false)
+		tracer._root = scene
+		var textures := {}
+		for i in route.size():
+			for key: int in route[i]:
+				if not textures.has(key): textures[key] = _texture(key)
+				var actor := _actor(scene, 100 * i, key)
+				actor.parts.part.material_override.albedo_texture = textures[key]
+		for i in route.size():
+			tracer.region = Rect2(100 * i - 20, -20, 40, 40)
+			tracer._snapshot(0.016)
+		if label.ends_with("return"):
+			check(tracer._next_layer == textures.size() and tracer.image_reads == textures.size() and tracer._layer_counts.evicted == 0,
+				"%s cuts preserve the previous view (%d reads for %d textures)" % [label, tracer.image_reads, textures.size()])
+		else:
+			check(tracer._next_layer == ELPathTracing.LAYERS / 2 and (label == "sparse" or tracer.image_reads == textures.size()),
+				"%s cuts keep the small atlas (%d layers, %d reads)" % [label, tracer._next_layer, tracer.image_reads])
+		tracer._effect = null
+		tracer.free()
+		scene.free()
 
 func _material_bytes() -> void:
 	var tracer := Probe.new()

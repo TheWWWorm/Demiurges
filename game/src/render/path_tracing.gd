@@ -2749,6 +2749,13 @@ func _reuse_before_growth() -> int:
 				_cold_layers[j] -= _layer_released[_cold_layers[j]] * LAYERS
 			_cold_layers.sort()
 			for j in _cold_layers.size(): _cold_layers[j] = posmod(_cold_layers[j], LAYERS)
+			# The batch consumes the tail. If even its newest victim was
+			# visible on the previous cut and another batch this size would
+			# not fit in the remaining idle space, grow before overwriting it.
+			var spare := _cold_layers.size() - _incoming_layers.size()
+			if spare < _incoming_layers.size() and _layer_released[_cold_layers[spare]] == _snapshot_serial:
+				_cold_layers.clear()
+				return -1
 	return _take_idle_layer(_cold_layers)
 
 func _take_idle_layer(idle: Array[int]) -> int:
