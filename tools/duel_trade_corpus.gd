@@ -89,6 +89,16 @@ func _positions() -> Array[Dictionary]:
 		"heroes": [{"health": 6, "mana": 0}, {"health": 20, "mana": 0}],
 		"creatures": [_c(0, 3, 3), _c(1, 4, 1), _c(1, 4, 1)]},
 		"good": func(d: ELDuel, _b: ELDuel) -> bool: return not d.attacks.has(2)})
+	# Non-puzzle searches normally shorten the first pass with no ether.
+	# Both attackers rise next turn. Keep a blocker for their combined six,
+	# but race when a wall cannot contribute its printed power.
+	for wall in [false, true]:
+		list.append({"name": "counterattack with a wall" if wall else "combined lethal counterattack",
+			"side": 0, "phases": 2 if wall else 4, "spec": {"attacker": 0, "fixed": false,
+			"heroes": [{"health": 6, "mana": 0}, {"health": 6, "mana": 0}],
+			"creatures": [_c(0, 3, 4, {"flags": ["Fly"]}), _c(1, 3, 3, {"resting": true}),
+				_c(1, 3, 3, {"resting": true, "flags": ["NoAttack"] if wall else []})]},
+			"good": func(d: ELDuel, _b: ELDuel) -> bool: return d.attacks.has(2) == wall})
 	# 4. Removal on the threat: Rift on the 8/8, not on the 1/1.
 	list.append({"name": "removal on the real threat", "side": 0, "spec": {"attacker": 0,
 		"heroes": [{"health": 12, "mana": 10, "hand": ["RIFT"]}, {"health": 20, "mana": 0}],
@@ -130,15 +140,20 @@ func _play(profile: ELProfile, position: Dictionary, n: int) -> void:
 	var smart: Array[int] = [side]
 	duel.smart_sides = smart
 	ELCombatSearch.reset_caches()
+	var first := {}
 	for steps in 40:
 		if duel.phase != phase or duel.active_side() != side: break
 		var asked := ELCombatSearch.request(duel)
-		var command := ELCombatSearch.think(duel, {}, false, asked)
+		var command := ELCombatSearch.think(duel, first if steps == 0 else {}, false, asked)
 		if command.is_empty():
 			duel.end_phase()
 			continue
 		ELPracticeAI.send(duel, command, false, asked)
 	var good: bool = (position.good as Callable).call(duel, start)
+	if position.has("phases") and ELCombatBrain.available and _arg("set", "").is_empty():
+		if first.get("requested_phases", -1) != position.phases:
+			print("Expected %d phases, requested %s" % [position.phases, str(first.get("requested_phases"))])
+			good = false
 	played += 1
 	if good: passed += 1
 	print("%s %s %s #%d: %s" % ["PASS" if good else "FAIL", profile.id, position.name, n, _said(duel)])

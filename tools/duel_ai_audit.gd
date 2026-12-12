@@ -27,6 +27,12 @@ extends SceneTree
 ##   idle      a turn ended with a creature card in hand that the ether left
 ##             would have paid for (not always a mistake; counted for scale)
 ##
+## raw_futile, raw_trade and raw_chump count disappearing creature IDs as
+## before. The main counts compare against passing instead of attacking or
+## declining a block. expired and replaced count suspect creatures that also
+## disappear on a pass or return in another slot. unverified counts replays
+## where there was no legal, comparable alternative (e.g. a forced attack).
+##
 ##   godot --headless --path game --script ../tools/duel_ai_audit.gd -- \
 ##       [--game=el1|el2] [--ai=<settings>] [--pairs=N] [--seed=N] \
 ##       [--shard=I/N] [--books=starter|preset] [--save=<folder>] [--quiet]
@@ -52,6 +58,9 @@ var settings := {}
 var save := ""
 var quiet := false
 var totals := {"wasted": 0, "surplus": 0, "missed": 0, "unblocked": 0, "futile": 0, "trade": 0, "chump": 0, "asleep": 0, "broke": 0, "idle": 0, "turns": 0, "duels": 0, "commands": 0}
+const CompareAudit := preload("res://../tools/duel_ai_compare_audit.gd")
+var exchange := CompareAudit.new()
+var replay := exchange.replay
 var saved := 0
 
 func _arg(name: String, fallback: String) -> String:
@@ -102,6 +111,7 @@ func _initialize() -> void:
 		var seed_value := int(random.randi() & 0x7fffffff)
 		if pair % int(shard.get_slice("/", 1)) != int(shard.get_slice("/", 0)): continue
 		_play("%s-%s-%d" % [first.deck, second.deck, seed_value], [first, second], seed_value)
+	totals.merge(replay)
 	print("TOTAL " + " ".join(totals.keys().map(func(key: String) -> String: return "%s=%d" % [key, totals[key]])))
 	quit(0)
 
@@ -158,6 +168,7 @@ func _play(game: String, books: Array, seed_value: int) -> void:
 				missed = {}
 				totals.turns += 1
 				sent = {}
+				declared = {}
 				played_since = false
 				winnable = _winning_attack(duel)
 				turn_start = {"state": duel.snapshot(), "board": _board(duel)}
@@ -170,7 +181,7 @@ func _play(game: String, books: Array, seed_value: int) -> void:
 		var kind := String(command.get("kind", "end_phase"))
 		if kind == "ability" and String(command.key) in BREAKS: totals.broke += 1
 		var before := {"state": duel.snapshot(), "board": _board(duel)} if kind in ["cast", "ability"] or duel.phase == ELDuel.Phase.DEFENCE else {}
-		var fight := _fight(duel) if duel.phase == ELDuel.Phase.DEFENCE and kind == "end_phase" else {}
+		var fight := exchange.fight_state(duel) if duel.phase == ELDuel.Phase.DEFENCE and kind == "end_phase" else {}
 		var trace := _mark(duel, side) if kind in ["cast", "ability"] else []
 		var spent := _price(duel, side, command) if kind == "cast" else 0
 		if kind == "end_phase" and duel.phase == ELDuel.Phase.ATTACK:
@@ -264,50 +275,18 @@ func _saving_blocks(d: ELDuel) -> Array:
 	if copy.phase == ELDuel.Phase.FINISHED and copy.winner != side: return []
 	return answer.ids
 
-## The fight about to be resolved: who attacks, who blocks whom, and the
-## defending hero's health.
-func _fight(d: ELDuel) -> Dictionary:
-	var power := 0
-	for id: int in d.attacks:
-		if d.creatures.has(id): power += int(d.creatures[id].power)
-	var foes := 0
-	for c: Dictionary in d.army(1 - d.attacker): foes += 1
-	var cards := {}
-	for c: Dictionary in d.creatures.values(): cards[int(c.id)] = String(c.card)
-	return {"cards": cards, "attacks": d.attacks.duplicate(), "blocks": d.blocks.duplicate(), "defender": 1 - d.attacker, "health": int(d.heroes[1 - d.attacker].health), "power": power, "foes": foes, "board": _board(d)}
-
 func _after_fight(game: String, d: ELDuel, fight: Dictionary, before: Dictionary, sent: Dictionary, played_since: bool, block_start: Dictionary, turn_start: Dictionary, declared: Dictionary) -> void:
 	var defender := int(fight.defender)
 	var finished := d.phase == ELDuel.Phase.FINISHED
 	if finished and d.winner != defender and not block_start.get("saving", []).is_empty():
 		_found("unblocked", game, block_start, defender, "blocks %s save the hero" % str(block_start.saving))
 	if finished: return
-	var hurt := int(fight.health) - int(d.heroes[defender].health)
-	var foes := 0
-	for c: Dictionary in d.army(defender): foes += 1
-	var lost: Array = []
-	for id: int in fight.attacks:
-		if d.creatures.has(id): continue
-		var foreseen := false
-		for blocker: int in fight.blocks:
-			if int(fight.blocks[blocker]) == id and sent.get(id, []).has(blocker) and d.creatures.has(blocker): foreseen = true
-		if foreseen: lost.append(id)
-	if not lost.is_empty() and hurt <= 0 and foes >= int(fight.foes) and not played_since:
-		_found("futile", game, turn_start, 1 - defender, "lost %s for nothing to blocks %s" % [str(lost), str(fight.blocks)])
-	# Worth lost by the attack against worth killed (blockers and others).
-	var given := 0
-	var taken := 0
-	for id: int in fight.cards:
-		if d.creatures.has(id): continue
-		if fight.attacks.has(id): given += ELCombatSearch._worth(d, fight.cards[id])
-		elif fight.blocks.has(id): taken += ELCombatSearch._worth(d, fight.cards[id])
-	if given - taken >= 3 and hurt <= 2 and not declared.is_empty():
-		_found("trade", game, {"state": declared.state, "board": declared.board, "start": turn_start.get("state", {})}, 1 - defender, "attack %s lost %d of worth, killed %d, hurt %d, blocks %s" % [str(fight.attacks), given, taken, hurt, str(fight.blocks)])
-	var thrown: Array = []
-	for blocker: int in fight.blocks:
-		if not d.creatures.has(blocker) and d.creatures.has(int(fight.blocks[blocker])): thrown.append(blocker)
-	if not thrown.is_empty() and int(fight.power) * 2 < int(fight.health):
-		_found("chump", game, before, defender, "threw away %s under an attack of %d at health %d" % [str(thrown), fight.power, fight.health])
+	var notes := exchange.analyse(d, fight, before, sent, played_since, declared)
+	if notes.has("futile"): _found("futile", game, turn_start, 1 - defender, notes.futile)
+	if notes.has("trade"):
+		var position := {"state": declared.state, "board": declared.board, "start": turn_start.get("state", {})}
+		_found("trade", game, position, 1 - defender, notes.trade)
+	if notes.has("chump"): _found("chump", game, before, defender, notes.chump)
 
 ## What a spell could change: the whole battlefield and both heroes but for
 ## the caster's hand and ether, then that ether and the hand's cards.

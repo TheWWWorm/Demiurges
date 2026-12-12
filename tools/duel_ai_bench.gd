@@ -49,6 +49,13 @@ var defaults := {}
 ## decisions, refused commands, engine fall-backs and phases cut off.
 var detail := {}
 var verbose := false
+## duel_ai_compare.py runs this bench in a disposable project with the
+## release's search, command sender and brain under separate class names.
+var release_search: Script
+var release_sender: Script
+var audit_script: Script
+var log_moves := false
+var trades := {"a": {"futile": 0, "trade": 0, "chump": 0}, "b": {"futile": 0, "trade": 0, "chump": 0}}
 
 func _arg(name: String, fallback: String) -> String:
 	for arg: String in OS.get_cmdline_user_args():
@@ -68,6 +75,16 @@ func _initialize() -> void:
 		quit(1)
 		return
 	verbose = _arg("verbose", "") == "1"
+	log_moves = _arg("moves", "") == "1"
+	if _arg("release", "") == "1":
+		release_search = load("res://comparison/combat_search.gd")
+		release_sender = load("res://comparison/practice_ai.gd")
+		if not ELCombatBrain.available or release_search == null or release_sender == null:
+			printerr("Comparison requires both Smart opponents and the native brain")
+			quit(1)
+			return
+		if _arg("audit", "") == "1":
+			audit_script = load("res://../tools/duel_ai_compare_audit.gd")
 	# Static variables are not in the script's property list; its source names them.
 	for line: String in (ELCombatSearch as Script).source_code.split("\n"):
 		line = line.strip_edges(false, true)
@@ -79,6 +96,7 @@ func _initialize() -> void:
 	var b := _settings(_arg("b", "orig"))
 	var pairs := int(_arg("pairs", "16"))
 	var seed_base := int(_arg("seed", "1"))
+	var selected := _arg("only", "").split(",", false)
 	var shard := _arg("shard", "0/1")
 	var books := _books(_arg("books", "preset"))
 	var tally := {"a": 0, "b": 0, "draw": 0, "rounds": 0, "time": 0}
@@ -94,7 +112,7 @@ func _initialize() -> void:
 		var second: Dictionary = matching[random.randi() % matching.size()]
 		var seed_value := int(random.randi() & 0x7fffffff)
 		if pair % int(shard.get_slice("/", 1)) != int(shard.get_slice("/", 0)): continue
-		if not _arg("only", "").is_empty() and pair != int(_arg("only", "")): continue
+		if not selected.is_empty() and not selected.has(str(pair)): continue
 		for swap in 2:
 			var sides := [a, b] if swap == 0 else [b, a]
 			var names := ["a", "b"] if swap == 0 else ["b", "a"]
@@ -113,6 +131,8 @@ func _initialize() -> void:
 		print("SHARE a=%.1f%% 95%%=[%.1f%%, %.1f%%] duels=%d draws: out_of_rounds=%d out_of_time=%d" % [share * 100.0, maxf(0.0, share - margin) * 100.0, minf(1.0, share + margin) * 100.0, n, tally.rounds, tally.time])
 	for name: String in ["a", "b"]:
 		var c: Array = clock[name]
+		if audit_script != null:
+			print("TRADE %s futile=%d trade=%d chump=%d" % [name, trades[name].futile, trades[name].trade, trades[name].chump])
 		print("THINK %s count=%d ms=%.1f positions=%.0f worst_ms=%d" % [name, c[0], float(c[1]) / 1000.0 / maxf(1.0, float(c[0])), float(c[2]) / maxf(1.0, float(c[0])), int(c[3]) / 1000])
 		var thinks: Array = Array(detail[name].thinks)
 		thinks.sort()
@@ -179,6 +199,7 @@ func _books(kind: String) -> Array[Dictionary]:
 
 func _play(books: Array, sides: Array, names: Array, seed_value: int, clock: Dictionary) -> Dictionary:
 	var duel := ELDuel.new()
+	var audit: Variant = audit_script.new() if audit_script != null else null
 	if not duel.start(profile, seed_value, {"players": books}):
 		printerr("Cannot start: " + duel.error)
 		return {"winner": -1, "rounds": 0, "ended": "rounds"}
@@ -195,8 +216,15 @@ func _play(books: Array, sides: Array, names: Array, seed_value: int, clock: Dic
 			if verbose: print(_board(duel))
 		commands += 1
 		var settings: Dictionary = sides[side]
-		for name: String in defaults: (ELCombatSearch as Script).set(name, settings.set.get(name, defaults[name]))
-		ELCombatSearch.original_budget = ELCombatSearch.EASY_BUDGET if settings.easy else ELCombatSearch.BUDGET
+		var release: bool = release_search != null and names[side] == "b"
+		var search: Variant = release_search if release else ELCombatSearch
+		var sender: Variant = release_sender if release else ELPracticeAI
+		if release_search == null:
+			for name: String in defaults: search.set(name, settings.set.get(name, defaults[name]))
+			ELCombatSearch.original_budget = ELCombatSearch.EASY_BUDGET if settings.easy else ELCombatSearch.BUDGET
+		else:
+			# Preserve each opponent's own defaults unless explicitly overridden.
+			for name: String in settings.set: search.set(name, settings.set[name])
 		var smart: Array[int] = []
 		if settings.smart: smart.append(side)
 		duel.smart_sides = smart
@@ -210,10 +238,13 @@ func _play(books: Array, sides: Array, names: Array, seed_value: int, clock: Dic
 		# One decision, as in play: the think and whatever second thought the
 		# command needs as it is sent share one request and its time.
 		var started := Time.get_ticks_usec()
-		var asked := ELCombatSearch.request(duel)
-		var command := ELCombatSearch.think(duel, stats, false, asked)
+		var asked: Dictionary = search.request(duel)
+		var command: Dictionary = search.think(duel, stats, false, asked)
 		var spent := Time.get_ticks_usec() - started
 		var engine := String(stats.get("engine", "?"))
+		if log_moves:
+			print("MOVE r%d s%d %s %s | %s %s" % [duel.round_number, side, names[side],
+				_describe(duel, command), engine, str(stats.get("value", ""))])
 		own.engines[engine] = int(own.engines.get(engine, 0)) + 1
 		if settings.smart and bool(settings.set.get("smart_engine", defaults.smart_engine)) and ELCombatBrain.available and engine == "search": own.unsupported += 1
 		# What the model left out of the position decided on, by reason.
@@ -243,20 +274,36 @@ func _play(books: Array, sides: Array, names: Array, seed_value: int, clock: Dic
 				var t: Dictionary = tried[i]
 				print("         %8.2f  %s%s" % [t.value, _describe(duel, t.command), "" if t.plan == t.command else "  (%s)" % t.plan.kind])
 		# As in play: a refused command is reported and thought over.
-		var refused := ELPracticeAI.refused
-		var cycles := ELPracticeAI.cycles
+		var refused: int = sender.refused
+		var cycles: int = sender.cycles
+		var serial := duel.accepted_serial
+		if audit != null: audit.begin(duel, command)
 		var sending := Time.get_ticks_usec()
-		ELPracticeAI.send(duel, command, false, asked)
+		sender.send(duel, command, false, asked)
 		# The decision's whole time: the think and the sending, with any
 		# second thought.
 		var whole := spent + Time.get_ticks_usec() - sending
+		if log_moves and duel.accepted_serial > serial:
+			for i in range(duel.accepted.size() - (duel.accepted_serial - serial), duel.accepted.size()):
+				var accepted := duel.accepted[i].duplicate()
+				accepted.erase("before")
+				print("ACCEPT ", JSON.stringify(accepted))
+		if audit != null:
+			audit.end(duel)
+			for kind: String in audit.last_notes:
+				var responsible := side if kind == "chump" else 1 - side
+				print("AUDIT r%d %s %s %s" % [here[0], names[responsible], kind, audit.last_notes[kind]])
 		own.thinks.append(whole)
 		var limit := int(asked.get("ms", 0))
 		if limit > 0 and whole > (limit + 300) * 1000:
 			print("LATE %s round=%d phase=%d decision=%d ms think=%d ms limit=%d ms engine=%s status=%s positions=%d stages=%s refused=%d led_back=%d creatures=%d" % [names[side], duel.round_number, duel.phase,
-				whole / 1000, spent / 1000, limit, engine, str(stats.get("status", "")), int(stats.get("positions", 0)), _stages(stats), ELPracticeAI.refused - refused, ELPracticeAI.cycles - cycles, duel.creatures.size()])
-		own.refused += ELPracticeAI.refused - refused
-		own.cycles += ELPracticeAI.cycles - cycles
+				whole / 1000, spent / 1000, limit, engine, str(stats.get("status", "")), int(stats.get("positions", 0)), _stages(stats), sender.refused - refused, sender.cycles - cycles, duel.creatures.size()])
+		own.refused += sender.refused - refused
+		own.cycles += sender.cycles - cycles
+	if audit != null:
+		var counts: Array = audit.summary()
+		for side in 2:
+			for key: String in trades[names[side]]: trades[names[side]][key] += int(counts[side][key])
 	var ended := "won" if duel.phase == ELDuel.Phase.FINISHED else ("rounds" if duel.round_number > ROUND_CAP else "time")
 	return {"winner": duel.winner if duel.phase == ELDuel.Phase.FINISHED else -1, "rounds": duel.round_number, "ended": ended}
 

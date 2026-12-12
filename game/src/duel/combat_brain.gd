@@ -2253,10 +2253,15 @@ static func choose(ctx: ELCombatSearch.Context, s: ELDuel, phases: int, budget: 
 	# After passing defence the next command can belong to the same hero.
 	# Only translate a cast from its existing hand onto an existing target.
 	var follow_cast := ELCombatSearch.smart_line_casts and ELCombatSearch.smart_line_end
-	if follow_cast and s.phase == ELDuel.Phase.DEFENCE and raw[1] == 0 and raw.size() >= 17 and raw[8] >= 2 and raw[13] == 3:
-		var slot := int(raw[14])
-		if slot >= 0 and slot < mini(HAND, s.heroes[s.active_side()].hand.size()) and not _names_newcomer(3, slot, raw[15], raw[16], ids.size()):
-			var cast := _command_of(s, ids, 3, slot, raw[15], raw[16])
+	# Individual blocks preserve the hand and map one-to-one to engine
+	# commands. Stop at any other action, which can change slot numbering.
+	var at := 9 + line.size() * 4
+	if follow_cast and s.phase == ELDuel.Phase.DEFENCE and raw.size() >= at + 4 and raw[8] > line.size() \
+			and raw[at - 4] == 0 and raw[at] == 3 and line.back().kind == "end_phase" \
+			and line.all(func(step: Dictionary) -> bool: return step.kind in ["block", "end_phase"]):
+		var slot := int(raw[at + 1])
+		if slot >= 0 and slot < mini(HAND, s.heroes[s.active_side()].hand.size()) and not _names_newcomer(3, slot, raw[at + 2], raw[at + 3], ids.size()):
+			var cast := _command_of(s, ids, 3, slot, raw[at + 2], raw[at + 3])
 			# Graveyard and enchantment choices refer to lists that combat can change.
 			if cast.get("kind") == "cast" and cast.get("grave", -1) < 0:
 				chosen.next_turn_cast = cast

@@ -853,13 +853,14 @@ static func _think(real: ELDuel, duel: ELDuel, stats: Dictionary, restricted: bo
 		if smart_risk > 0.0: ctx.hope = smart_risk * clampf((0.5 - win_chance(ctx, duel, ctx.ai)) * 2.0, 0.0, 1.0)
 		ctx.threat = smart_threat
 		ctx.lethal = smart_lethal
-		if ELCombatBrain.available:
+		# Don't repeat the native evaluation at every node of the rules
+		# search when it can't represent the acting hero's entire hand.
+		if ELCombatBrain.available and duel.heroes[ctx.ai].hand.size() <= ELCombatBrain.HAND:
 			ctx.brain_turns = smart_brain_turns
 			ctx.brain_moves = smart_brain_moves
 			ctx.brain_cards = smart_brain_cards
 		elif smart_threat <= 0.0 and smart_lethal <= 0.0:
-			# Without the library (the browser version) the coming attack is
-			# estimated from the armies as they stand.
+			# Estimate the coming attack from the armies as they stand.
 			ctx.threat = FALLBACK_THREAT
 			ctx.lethal = FALLBACK_LETHAL
 	if smart and bool(asked.get("engine", false)) and ELCombatBrain.available:
@@ -906,6 +907,18 @@ static func _think(real: ELDuel, duel: ELDuel, stats: Dictionary, restricted: bo
 				best = first
 			elif best != first: runner = maxf(runner, line.value)
 		if best == null: return {"kind": "end_phase"}
+		# With an oversized hand the rules search can spend its horizon
+		# declaring a whole group. If the defender can cover it and take
+		# a creature for free, compare the next candidate before committing.
+		if attempt < 2 and smart and runner > -1e8 and not ctx.restricted and not duel.setup.get("puzzle_goal", {}) \
+				and duel.heroes[ctx.ai].hand.size() > ELCombatBrain.HAND and duel.phase == ELDuel.Phase.ATTACK \
+				and leaf.value < (100000.0 if ctx.second else 10000.0) and best.steps.size() > 1 \
+				and best.steps[0].kind == "attack" and not _late(ctx):
+			var group := best.steps.duplicate()
+			group.append({"kind": "end_phase"})
+			if not _check_attack_exchange(ctx, duel, group, true).is_empty():
+				rejected.append(best)
+				continue
 		if attempt < 2 and smart and best.without >= 0 and duel.heroes[ctx.ai].hand.size() <= 5 and not _needs(duel, leaf, best):
 			rejected.append(best)
 			continue
@@ -970,6 +983,88 @@ static func _temporary_ether_unlocks_card(duel: ELDuel, side: int) -> bool:
 		if shortfall > 0 and shortfall <= extra: return true
 	return false
 
+## Even without ether, firing spores trades a blocker for damage and
+## can give the other hero a creature to revive. Read its reply.
+static func _has_spores(duel: ELDuel, side: int) -> bool:
+	for c: Dictionary in duel.army(side):
+		if c.card in ["SPFG", "CAFG"] and duel.can_use_ability(c.id, "spores"): return true
+	return false
+
+## Mirror automatic recovery at the start of the other hero's turn.
+## A mastery with any chance to free the attacker is a threat. Forecast
+## it without consuming the duel's random rolls.
+static func _can_counterattack(duel: ELDuel, foe: Dictionary) -> bool:
+	var id := int(foe.id)
+	if foe.power <= 0 or duel.has_flag(id, "NoAttack") or duel.in_plane(id): return false
+	if foe.resting and duel.cannot_rise(id): return false
+	if not (foe.resting or foe.sick) or duel.has_flag(id, "NoAffect"): return true
+	if foe.resting and duel.global_enchantment_count("SMOK") > 0 and ELSpecs.expected(duel, foe.owner, "RSMP") <= 0.0:
+		return false
+	if duel.has_flag(id, "Fly"): return duel.global_enchantment_count("CNAR") == 0
+	return duel.global_enchantment_count("FLOD") == 0 or ELSpecs.expected(duel, foe.owner, "UFLP") > 0.0
+
+## Resolve the refresh on a copy so stasis, channel growth and vortex
+## all use the same rules as the next real turn. Only count the attack
+## tax while it is still active after the refresh.
+static func _affordable_attackers(duel: ELDuel, side: int, count: int) -> int:
+	if not duel.attacks.is_empty() or duel.global_enchantment_count("LSDS") == 0: return count
+	var next := duel.search_copy()
+	if next.end_phase() and next.phase == ELDuel.Phase.DEFENCE: next.end_phase()
+	if next.phase == ELDuel.Phase.ATTACK and next.attacker == 1 - side:
+		var tax := next.global_enchantment_count("LSDS")
+		if tax > 0:
+			# Check actual casts so upkeep, depleted pages and Stasis
+			# cannot grant ether that the opponent cannot use.
+			var hand: Array = next.heroes[next.attacker].hand
+			for slot in range(hand.size() - 1, -1, -1):
+				if next.phase != ELDuel.Phase.ATTACK or next.available_mana(next.attacker) >= count * tax: break
+				if slot >= hand.size(): continue
+				var rule := ELCatalog.rule(next.profile, hand[slot])
+				if rule.get("effect") == "mana" and next.effect_amount(rule) > next.cost(hand[slot]) and next.can_cast_from_hand(slot):
+					next.cast(slot, -1)
+			count = mini(count, next.available_mana(next.attacker) / tax)
+	if next.scripts != null and next.scripts.search_only: next.scripts.close()
+	return count
+
+## A ready bodyguard cannot join our attack, so it remains available to
+## absorb a hit on the reply. Count only legal, non-trampling blocks.
+static func _counterattack_lethal(duel: ELDuel, side: int) -> bool:
+	var remaining := int(duel.heroes[side].health)
+	var attackers: Array[int] = []
+	for foe: Dictionary in duel.army(1 - side):
+		if not _can_counterattack(duel, foe): continue
+		attackers.append(foe.id)
+		remaining -= int(foe.power)
+	if remaining > 0: return false
+	var limit := _affordable_attackers(duel, side, attackers.size())
+	if limit < attackers.size():
+		attackers.sort_custom(func(a: int, b: int) -> bool: return duel.creatures[a].power > duel.creatures[b].power)
+		# With spare attackers the opponent can choose an evasive one
+		# instead of the strongest. Keep the upper bound in that case.
+		for i in range(limit, attackers.size()): remaining += int(duel.creatures[attackers[i]].power)
+		return remaining <= 0
+	# Keep reading a lone lethal threat through damage even if it can
+	# currently be blocked. Removing one blocker would open the attack.
+	if attackers.size() <= 1: return true
+	var reply: ELDuel
+	for c: Dictionary in duel.army(side):
+		if not duel.ready(c.id) or not duel.has_flag(c.id, "NoAttack"): continue
+		if reply == null:
+			reply = duel.search_copy()
+			reply.phase = ELDuel.Phase.DEFENCE
+			reply.attacker = 1 - side
+			reply.attacks = attackers
+		var best := -1
+		for id: int in attackers:
+			if duel.has_flag(id, "Trample") or not reply.block_problem(c.id, id).is_empty(): continue
+			if best < 0 or duel.creatures[id].power > duel.creatures[best].power: best = id
+		if best < 0: continue
+		remaining += int(duel.creatures[best].power)
+		if remaining > 0: break
+		attackers.erase(best)
+	if reply != null and reply.scripts != null and reply.scripts.search_only: reply.scripts.close()
+	return remaining <= 0
+
 ## The compiled engine's command (see `think`), or {} when it has none and the
 ## search is to decide.
 ## `duel` is what is read (see `_think`), `real` the duel the decision is
@@ -1012,22 +1107,21 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 		var developing := duel.creatures.size() <= 1 and duel.army(ctx.ai).is_empty()
 		if not developing:
 			phases = 3
-			# If a single enemy can kill this hero on its next attack, include the
-			# full defensive reply when comparing attacks with new blockers.
-			for foe: Dictionary in duel.army(1 - ctx.ai):
-				if foe.power >= duel.heroes[ctx.ai].health and not duel.has_flag(foe.id, "NoAttack") and not duel.in_plane(foe.id):
-					phases = 4
-					break
+			# Compare attacks and new blockers through the full defensive
+			# reply if the opposing army can deal lethal together. Count
+			# creatures that will rise when their hero's turn begins.
+			if _counterattack_lethal(duel, ctx.ai): phases = 4
 			# Spending a temporary ether spell now can leave a better summon
 			# out of reach next turn. Compare both plays through the full reply.
 			if phases == 3 and _temporary_ether_unlocks_card(duel, ctx.ai):
 				phases = 4
-			elif phases == 3 and (duel.available_mana(ctx.ai) == 0 or _can_change_aspect_unopposed(duel, ctx.ai) or _can_revive_in_combat(duel, ctx.ai)):
+			elif phases == 3 and ((duel.available_mana(ctx.ai) == 0 and not _has_spores(duel, ctx.ai)) or _can_change_aspect_unopposed(duel, ctx.ai) or _can_revive_in_combat(duel, ctx.ai)):
 				# Resolve the remaining attacks and free abilities through damage
 				# before extending to the next hero's completed combat.
 				phases = 2
 	# Compare spending the area damage now with developing an attacker through this combat.
 	if phases == 3 and ELCombatBrain.consider_sweep_in_combat(duel, ctx.restricted): phases = 2
+	if not smart_engine_rollouts: stats.requested_phases = phases
 	var found := ELCombatBrain.gamble(ctx, duel, smart_engine_rounds, ctx.budget) if smart_engine_rollouts \
 		else ELCombatBrain.choose(ctx, duel, phases, ctx.budget, smart_engine_steps, smart_engine_width)
 	ctx.rate = float(found.get("positions", 0)) / maxf(1.0, float(Time.get_ticks_usec() - began))
@@ -1084,6 +1178,13 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 			_engine_trace(ctx, duel, stats, {"kind": "end_phase"}, float(found.value))
 			return {"kind": "end_phase"}
 		var won: Array = found.get("line", [])
+		if smart_quiet_proof and duel.phase == ELDuel.Phase.DEFENCE and follow:
+			var spare := _spare_proven_blockers(ctx, duel, won, int(found.proven))
+			stats.positions = ctx.used
+			if not spare.is_empty():
+				won = spare
+				found.command = won[0]
+				stats.engine = "proof_quiet"
 		if follow and won.size() > 1: _remember(real, won, int(asked.get("policy", 0)), true)
 		_engine_trace(ctx, duel, stats, found.command, float(found.value))
 		return found.command
@@ -1101,7 +1202,7 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 	# With the duel read as lost whatever it does, an attack is no better
 	# than holding back; the hero keeps its creatures as a player would.
 	stage_began = Time.get_ticks_usec()
-	if smart_hold_lost and not found.is_empty() and String(found.command.get("kind", "")) == "attack" and float(found.get("value", 0.0)) <= -LOST_VALUE:
+	if smart_hold_lost and not found.is_empty() and float(found.get("value", 0.0)) <= -LOST_VALUE:
 		var held := _hold_when_lost(ctx, duel, found)
 		if not held.is_empty():
 			stats.held = int(stats.get("held", 0)) + 1
@@ -1139,8 +1240,8 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 		stats.engine = "native"
 		var line: Array = found.get("line", [])
 		if duel.phase == ELDuel.Phase.DEFENCE:
-			var refuted: bool = found.get("selective_win", "") == "refuted" and not duel.setup.get("puzzle_goal", {})
-			var rescue := _surviving_defence(ctx, duel, line if not line.is_empty() else [found.command], refuted)
+			var check_trade: bool = (stats.cut or found.get("selective_win", "") == "refuted") and not duel.setup.get("puzzle_goal", {})
+			var rescue := _surviving_defence(ctx, duel, line if not line.is_empty() else [found.command], check_trade)
 			if not rescue.is_empty():
 				line = rescue.line
 				found.command = line[0]
@@ -1152,20 +1253,47 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 			if spend.get("kind") == "attack" and line.size() > 1 and line[1].get("kind") == "cast":
 				spend = line[1]
 			var combat := _save_removal(ctx, duel, spend)
+			if combat.is_empty() and not _late(ctx):
+				combat = _withdraw_after_redraw(ctx, duel, line)
+			if combat.is_empty() and not _late(ctx):
+				combat = _clear_last_army(ctx, duel)
+			if combat.is_empty() and not _late(ctx):
+				combat = _defer_dispel(ctx, duel, line)
+			if combat.is_empty() and not _late(ctx):
+				combat = _pressure_walls(ctx, duel, line)
+			if combat.is_empty() and stats.cut and phases == 4 and not _late(ctx):
+				combat = _race_followup(ctx, duel, line)
+			# Even a completed search can miss a capture when the opponent
+			# has enough blockers to cover the entire group.
+			var covered: bool = line.size() >= 2 and line[0].kind == "attack" \
+				and duel.army(1 - ctx.ai).size() >= line.size() - 1
+			if combat.is_empty() and (stats.cut or covered or spend.get("kind") in ["cast", "ability"]) and not _late(ctx):
+				combat = _check_attack_exchange(ctx, duel, line, stats.cut)
+				if not combat.is_empty() and combat.line.size() == 1 and combat.line[0].kind == "end_phase":
+					var draw := _draw_before_passing(ctx, duel, line)
+					if not draw.is_empty(): combat.line = [draw]
 			if not combat.is_empty() and not _late(ctx) and _holds(ctx, duel, combat.line[0], combat.line):
 				line = combat.line
 				found.command = line[0]
 				stats.engine = "combat_reserve"
 				stats.value = combat.value
-		if follow and stats.engine == "native" and found.has("next_turn_cast") and found.command.get("kind") == "end_phase":
+		if follow and stats.engine == "native" and found.has("next_turn_cast"):
 			if not stats.cut and not ctx.restricted and not duel.setup.get("puzzle_goal", {}):
-				_remember_next_cast(ctx, real, found.next_turn_cast, int(asked.get("policy", 0)))
+				_remember_next_cast(ctx, real, found.next_turn_cast, int(asked.get("policy", 0)), line)
 		if follow and line.size() > 1:
-			var recheck_first_attack: bool = (duel.phase == ELDuel.Phase.ATTACK and line[0].get("kind") == "cast"
-				and stats.cut and line.size() >= int(stats.depth))
+			# A spell or ability may use the last completed search step.
+			# Reconsider the group before committing its first attacker.
+			var recheck_first_attack: bool = (duel.phase == ELDuel.Phase.ATTACK
+				and line[0].kind in ["cast", "ability"]
+				and stats.cut and (line.size() >= int(stats.depth)
+					or (not ctx.restricted and not found.get("terminal", false)
+						and not duel.setup.get("puzzle_goal", {}) and _outnumbered_group(duel, line))))
 			var recheck_blocks: bool = (duel.phase == ELDuel.Phase.DEFENCE and stats.cut
-				and ctx.revise and not found.get("terminal", false))
-			_remember(real, line, int(asked.get("policy", 0)), false, recheck_first_attack, recheck_blocks)
+				and ctx.revise and stats.engine != "survival" and not found.get("terminal", false))
+			var recheck_pass: bool = (duel.phase == ELDuel.Phase.ATTACK and phases == 4
+				and stats.engine == "native" and not found.get("terminal", false)
+				and not ctx.restricted and not duel.setup.get("puzzle_goal", {}))
+			_remember(real, line, int(asked.get("policy", 0)), false, recheck_first_attack, recheck_blocks, recheck_pass, not ctx.restricted)
 		elif follow and duel.phase == ELDuel.Phase.DEFENCE and line.size() == 1 and line[0].get("kind") == "block":
 			# The guard found an alternative on one of its three attempts,
 			# or returned the escape directly (14).
@@ -1174,6 +1302,605 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 		_engine_trace(ctx, duel, stats, found.command, float(stats.value))
 		return found.command
 	return {}
+
+## Reconsider a follow-up summon before walking into a double block.
+## Keep tactical spells in the plan. Draining the opponent's ether,
+## for example, can make the counterattack much weaker.
+static func _outnumbered_group(duel: ELDuel, line: Array) -> bool:
+	if not duel.attacks.is_empty(): return false
+	var attackers := 0
+	var summon := false
+	for step: Dictionary in line:
+		if step.kind == "attack": attackers += 1
+		elif attackers > 0 and step.kind == "cast":
+			if ELCatalog.rule(duel.profile, step.get("card", "")).get("effect") != "summon": return false
+			summon = true
+	if attackers < 2 or not summon: return false
+	var ready := 0
+	for c: Dictionary in duel.army(1 - duel.attacker):
+		if duel.ready(c.id): ready += 1
+	return ready > attackers
+
+## A short search can spend all its steps declaring attackers. Compare
+## complete blocks with passing at the same point in the next turn. Only
+## abandon the attack if the defender can take a creature or open up a
+## counterattack at no cost. Preserve the opening spells and abilities on
+## both branches, including their random rolls.
+static func _check_attack_exchange(ctx: Context, duel: ELDuel, line: Array, check_trade := false) -> Dictionary:
+	if not duel.attacks.is_empty() or line.size() < 2: return {}
+	if duel.army(1 - ctx.ai).is_empty(): return {}
+	# The native line stops at a redraw if its next spell exists only in
+	# the forecast hand. Test the attack without assuming that spell arrives.
+	var redraw := ""
+	if check_trade and line.size() >= 3 and line.back().kind == "cast" and line[0].kind == "attack":
+		var rule := ELCatalog.rule(duel.profile, line.back().card)
+		if rule.get("effect") == "redraw" and rule.get("scope") == "self":
+			redraw = line.back().card
+			line = line.slice(0, -1) + [{"kind": "end_phase"}]
+	# Gnaw removes a grave card without adding combat power. If the
+	# search stopped there, resolve the declared group against blocks
+	# before committing it. Keep Gnaw on both sides of the comparison.
+	if check_trade and line[0].kind == "attack" and line.back().kind == "ability" \
+			and line.back().key == "gnaw":
+		line = line + [{"kind": "end_phase"}]
+	if line.back().kind != "end_phase": return {}
+	var first := 0
+	while line[first].kind in ["cast", "ability"]: first += 1
+	if first == line.size() - 1: return {}
+	if line[first].kind != "attack": return {}
+	var mixed := false
+	for i in range(first + 1, line.size() - 1):
+		if line[i].kind == "attack": continue
+		if not check_trade or not redraw.is_empty() or line[i].kind not in ["cast", "ability"]: return {}
+		mixed = true
+	var hold := duel.search_copy()
+	for i in first:
+		if not apply(hold, line[i]) or hold.phase != ELDuel.Phase.ATTACK:
+			if hold.scripts != null and hold.scripts.search_only: hold.scripts.close()
+			return {}
+	var attack := hold.search_copy()
+	var result := {}
+	var legal := true
+	for i in range(first, line.size()):
+		if not apply(attack, line[i]):
+			legal = false
+			break
+	if legal and attack.phase == ELDuel.Phase.DEFENCE and hold.end_phase():
+		if hold.phase == ELDuel.Phase.DEFENCE: hold.end_phase()
+		if hold.phase == ELDuel.Phase.ATTACK and hold.attacker != ctx.ai:
+			if not redraw.is_empty():
+				result = _develop_before_redraw(ctx, duel, attack, hold, redraw)
+			else:
+				result = _losing_exchange(ctx, attack, hold, check_trade, mixed)
+			if not result.is_empty(): result.line = line.slice(0, first) + result.line
+			elif mixed and not _late(ctx):
+				# Keep the spells on both branches when comparing casualties.
+				# The earlier lethal check can still veto the whole sequence.
+				var retained := line.filter(func(step: Dictionary) -> bool: return step.kind != "attack")
+				var alternative := duel.search_copy()
+				for step: Dictionary in retained:
+					if alternative.phase != ELDuel.Phase.ATTACK or alternative.attacker != ctx.ai \
+							or not alternative.attacks.is_empty() or not apply(alternative, step):
+						legal = false
+						break
+				if legal and alternative.phase == hold.phase and alternative.attacker == hold.attacker:
+					result = _losing_exchange(ctx, attack, alternative, check_trade)
+					if not result.is_empty():
+						result.line = _protect_summon(ctx, duel, retained, alternative)
+				if alternative.scripts != null and alternative.scripts.search_only: alternative.scripts.close()
+	for copy: ELDuel in [attack, hold]:
+		if copy.scripts != null and copy.scripts.search_only: copy.scripts.close()
+	return result
+
+## After cancelling an attack, its toughness bonus may do more for
+## the new summon. Compare a single Sting after the enemy refreshes.
+static func _protect_summon(ctx: Context, duel: ELDuel, retained: Array, next: ELDuel) -> Array:
+	if ctx.restricted or retained.size() != 3 or retained[0].kind != "cast" or retained[1].kind != "cast" or _late(ctx): return retained
+	var buff: Dictionary = retained[0].duplicate()
+	var summon: Dictionary = retained[1].duplicate()
+	var target := int(buff.get("target", -1))
+	var id := duel.next_id
+	if not duel.creatures.has(target) or duel.creatures[target].owner != ctx.ai or not next.creatures.has(id) \
+			or next.creatures[id].owner != ctx.ai or next.creatures[id].card != summon.get("card") \
+			or ELCatalog.rule(duel.profile, buff.get("card", "")).get("toughness", 0) <= 0: return retained
+	var source := -1
+	for c: Dictionary in next.army(1 - ctx.ai):
+		if next.can_use_ability(c.id, "sting", next.abilities(c.id)):
+			source = c.id
+			break
+	if source < 0: return retained
+	var hit := next.search_copy()
+	var vulnerable := hit.use_ability(source, "sting", id) and not hit.creatures.has(id)
+	if hit.scripts != null and hit.scripts.search_only: hit.scripts.close()
+	if not vulnerable or _late(ctx): return retained
+	# Restore the summon slot before casting it first. Removing that
+	# card shifts the enchantment slot only if the summon preceded it.
+	if summon.index >= buff.index: summon.index += 1
+	else: buff.index -= 1
+	buff.target = id
+	var trial := duel.search_copy()
+	var safe := apply(trial, summon) and trial.creatures.has(id) and apply(trial, buff) \
+		and trial.end_phase() and trial.phase == next.phase and trial.attacker == next.attacker
+	for unit: int in [id, target]:
+		if not safe: break
+		var reply := trial.search_copy()
+		safe = reply.use_ability(source, "sting", unit) and reply.creatures.has(unit)
+		if reply.scripts != null and reply.scripts.search_only: reply.scripts.close()
+	if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+	return [summon, buff, retained.back()] if safe else retained
+
+## Committing the army before redrawing can discard a useful summon and
+## expose the hero. Only reconsider when the defender can take a
+## creature for free, keep most of its health and increase the return attack.
+static func _develop_before_redraw(ctx: Context, duel: ELDuel, attack: ELDuel, hold: ELDuel, redraw: String) -> Dictionary:
+	var side := ctx.ai
+	var foe := 1 - side
+	var danger := incoming(hold)
+	var risky := false
+	for plan: Array in BLOCK_PLANS:
+		if _late(ctx): return {}
+		var reply := attack.search_copy()
+		var blocks := Line.new()
+		blocks.command = {"plan": plan[0]}
+		if _block_plan(ctx, blocks, reply) and reply.end_phase() and reply.phase == hold.phase \
+				and reply.attacker == foe and reply.army(side).size() < hold.army(side).size() \
+				and reply.army(foe).size() >= hold.army(foe).size() \
+				and reply.heroes[foe].health >= hold.heroes[foe].health - 2 and incoming(reply) > danger:
+			var loss := side_value(ctx, hold, side) - side_value(ctx, reply, side)
+			risky = loss > 0 and loss > 2 * (side_value(ctx, hold, foe) - side_value(ctx, reply, foe))
+		if reply.scripts != null and reply.scripts.search_only: reply.scripts.close()
+		if risky: break
+	if not risky or _late(ctx): return {}
+	var best := {}
+	var pass_value := -INF
+	var redraw_value := -INF
+	var options := ELCombatBrain.weigh(ctx, duel, 3, 1000, smart_engine_steps, smart_engine_width)
+	for option: Dictionary in options:
+		var action: Dictionary = option.command
+		if action.kind == "end_phase": pass_value = option.value
+		elif action.get("card") == redraw: redraw_value = maxf(redraw_value, option.value)
+		elif action.kind == "cast" and ELCatalog.rule(duel.profile, action.card).get("effect") == "summon":
+			if best.is_empty() or option.value > best.value: best = option
+	if best.is_empty() or redraw_value == -INF or best.value <= maxf(pass_value, redraw_value) + smart_engine_beyond_margin: return {}
+	return {"line": [best.command], "value": best.value}
+
+## A new hand can leave a previously declared attacker without support.
+## Compare the actual redraw on both lines. Withdrawing on the copy
+## respects mandatory attacks and does not pay the attack tax twice.
+static func _withdraw_after_redraw(ctx: Context, duel: ELDuel, line: Array) -> Dictionary:
+	if duel.attacks.size() != 1 or line.size() != 2 or line[0].kind != "cast" or line[1].kind != "end_phase": return {}
+	var rule := ELCatalog.rule(duel.profile, line[0].card)
+	if rule.get("effect") != "redraw" or rule.get("scope") != "self": return {}
+	var withdraw := {"kind": "attack", "id": duel.attacks[0]}
+	var attack := duel.search_copy()
+	var result := {}
+	if apply(attack, line[0]) and attack.phase == ELDuel.Phase.ATTACK and attack.attacks == duel.attacks:
+		var hold := attack.search_copy()
+		if apply(hold, withdraw) and hold.end_phase() and hold.phase == ELDuel.Phase.ATTACK \
+				and hold.attacker != ctx.ai and attack.end_phase() and attack.phase == ELDuel.Phase.DEFENCE:
+			result = _losing_exchange(ctx, attack, hold, true)
+			if not result.is_empty(): result.line = [line[0], withdraw, line[1]]
+		if hold.scripts != null and hold.scripts.search_only: hold.scripts.close()
+	if attack.scripts != null and attack.scripts.search_only: attack.scripts.close()
+	return result
+
+static func _losing_exchange(ctx: Context, attack: ELDuel, hold: ELDuel, check_trade := false, interleaved := false) -> Dictionary:
+	var side := ctx.ai
+	var foe := 1 - side
+	var allied := side_value(ctx, hold, side)
+	var enemy := side_value(ctx, hold, foe)
+	# The first command can be a safe summon while the rest of the line
+	# exhausts its supporting blockers. Declining all blocks is also a legal
+	# reply and can reveal a forced win the proof from defence missed.
+	if smart_engine_guard > 0 and not _late(ctx) and incoming(hold) < hold.heroes[side].health:
+		var unblocked := attack.search_copy()
+		var losing := false
+		if unblocked.end_phase() and unblocked.phase == hold.phase and unblocked.attacker == foe:
+			var damage := incoming(unblocked)
+			if damage >= unblocked.heroes[side].health:
+				losing = _foe_win_proven(ctx, attack, 1, maxi(1000, _share(ctx, 20000)))
+			elif check_trade and unblocked.heroes[side].health < hold.heroes[side].health and not _late(ctx):
+				# A spell or trigger can put us within direct damage range
+				# even when the opponent has no attacking power.
+				losing = _foe_win_proven(ctx, unblocked, 1, 1000)
+			if not losing and check_trade and smart_engine_guard >= 2 and attack.attacks.size() >= 2 \
+					and damage > incoming(hold) and 2 * damage >= unblocked.heroes[side].health and not _late(ctx):
+				losing = _foe_win_proven(ctx, unblocked, 2, 1000)
+		if unblocked.scripts != null and unblocked.scripts.search_only: unblocked.scripts.close()
+		if losing:
+			return {"line": [{"kind": "end_phase"}], "value": allied - enemy}
+	# Spells played between attackers also change the two armies' values.
+	# Those changes aren't a cost of blocking.
+	if interleaved: return {}
+	if _blocked_exchange(ctx, attack, hold, check_trade, allied, enemy):
+		return {"line": [{"kind": "end_phase"}], "value": allied - enemy}
+	if check_trade and attack.attacks.size() >= 2 and not _late(ctx) \
+			and _gaze_exchange(ctx, attack, hold, allied, enemy):
+		return {"line": [{"kind": "end_phase"}], "value": allied - enemy}
+	# Passing skips defence. Attacking can give the opponent time to
+	# spend leftover ether on summons immediately before replenishment.
+	if check_trade and not _late(ctx) and attack.available_mana(foe) > 0:
+		var brood: ELDuel
+		for unit: Dictionary in attack.army(foe):
+			var board := attack if brood == null else brood
+			if not board.ready(unit.id) or not board.can_use_ability(unit.id, "brood", board.abilities(unit.id)): continue
+			if brood == null: brood = attack.search_copy()
+			brood.use_ability(unit.id, "brood", -1)
+		if brood != null:
+			var worse := brood.army(foe).size() > attack.army(foe).size() \
+				and _blocked_exchange(ctx, brood, hold, true, allied, enemy)
+			if brood.scripts != null and brood.scripts.search_only: brood.scripts.close()
+			if worse: return {"line": [{"kind": "end_phase"}], "value": allied - enemy}
+	return {}
+
+static func _mixed_blocks(blocks: Line, reply: ELDuel, weak_first: bool) -> void:
+	_block_scored(blocks, reply, 2, false, weak_first)
+	if not weak_first: _block_scored(blocks, reply, 4, true)
+	_block_smallest(blocks, reply, true)
+
+## Gaze removes an attacker before blocks are assigned. Compare with
+## passing, since using the ability also costs the defender a blocker.
+static func _gaze_exchange(ctx: Context, attack: ELDuel, hold: ELDuel, allied: float, enemy: float) -> bool:
+	var side := ctx.ai
+	var foe := 1 - side
+	for unit: Dictionary in attack.army(foe):
+		if not attack.ready(unit.id) or not attack.can_use_ability(unit.id, "gaze"): continue
+		for target: int in attack.attacks:
+			if _late(ctx): return false
+			var reply := attack.search_copy()
+			var worse := false
+			if reply.use_ability(unit.id, "gaze", target) and reply.phase == ELDuel.Phase.DEFENCE:
+				_mixed_blocks(Line.new(), reply, false)
+				if reply.end_phase() and reply.phase == hold.phase and reply.attacker == foe \
+						and reply.heroes[foe].health >= hold.heroes[foe].health \
+						and reply.heroes[side].health <= hold.heroes[side].health:
+					var lost := hold.army(side).size() - reply.army(side).size()
+					var taken := hold.army(foe).size() - reply.army(foe).size()
+					if lost >= 2 and lost > taken:
+						var loss := allied - side_value(ctx, reply, side)
+						worse = loss > 0.0 and loss > 1.5 * (enemy - side_value(ctx, reply, foe))
+			if reply.scripts != null and reply.scripts.search_only: reply.scripts.close()
+			if worse: return true
+	return false
+
+static func _blocked_exchange(ctx: Context, attack: ELDuel, hold: ELDuel, check_trade: bool, allied: float, enemy: float) -> bool:
+	var side := ctx.ai
+	var foe := 1 - side
+	# The normal plans favor the cheapest blocker. With spare defenders,
+	# also try the toughest one first in each fight. A regenerating unit
+	# can absorb the first hits while the next blocker kills the attacker.
+	var tough_first := attack.army(foe).size() > attack.attacks.size()
+	var mixed := tough_first and attack.attacks.size() > 1
+	var check_counter: bool = check_trade and smart_engine_guard > 0 and attack.attacks.size() > 1 \
+		and incoming(hold) < hold.heroes[side].health
+	for index in BLOCK_PLANS.size() + int(tough_first) + 2 * int(mixed):
+		if _late(ctx): break
+		var reply := attack.search_copy()
+		var blocks := Line.new()
+		if index > BLOCK_PLANS.size():
+			# Try single blocks before grouping the remaining defenders.
+			# Lead groups with a tough blocker so a small one can stop
+			# another attacker instead of absorbing the first hit.
+			# A strong blocker may die facing the largest attacker but
+			# survive a smaller one. Try both assignment orders.
+			_mixed_blocks(blocks, reply, index == BLOCK_PLANS.size() + 2)
+		elif index == BLOCK_PLANS.size():
+			_block_scored(blocks, reply, 4, true)
+		else:
+			blocks.command = {"plan": BLOCK_PLANS[index][0]}
+			_block_plan(ctx, blocks, reply)
+		var resolved: bool = not blocks.sent.is_empty() and reply.end_phase() and reply.phase == hold.phase \
+			and reply.attacker == hold.attacker \
+			and reply.heroes[side].health <= hold.heroes[side].health
+		var no_damage: bool = resolved and reply.heroes[foe].health >= hold.heroes[foe].health
+		var taken := hold.army(foe).size() - reply.army(foe).size() if resolved else 0
+		var unanswered := no_damage and taken <= 0
+		# A fallen leader can weaken both armies. Credit the benefit of
+		# removing its aura from the enemy against the full cost to us.
+		var worse := false
+		if unanswered and reply.army(side).size() < hold.army(side).size():
+			var loss := allied - side_value(ctx, reply, side)
+			worse = loss > 0.0 and loss > enemy - side_value(ctx, reply, foe)
+			if worse and attack.attacks.size() == 1 and _can_recover_attacker(hold, reply, attack.attacks[0]):
+				worse = false
+		elif check_trade and unanswered and taken < 0 and incoming(reply) > incoming(hold):
+			# Expiring creatures can disappear on either line. Even at
+			# equal numbers, avoid giving the defender a stronger army.
+			worse = side_value(ctx, reply, side) <= allied and side_value(ctx, reply, foe) > enemy
+		elif check_trade and resolved and attack.attacks.size() > 1 and taken <= 0 \
+				and reply.heroes[foe].health == hold.heroes[foe].health - 1 \
+				and reply.heroes[foe].health > _army_power(hold, side) \
+				and reply.army(side).size() < hold.army(side).size():
+			# One point of damage rarely pays for losing a formation.
+			# Include the value of lost auras on both armies.
+			var loss := allied - side_value(ctx, reply, side)
+			worse = loss > 0.0 and loss > 1.5 * (enemy - side_value(ctx, reply, foe))
+		elif check_trade and resolved and taken >= 1 and hold.army(side).size() - reply.army(side).size() > taken \
+				and reply.heroes[foe].health >= hold.heroes[foe].health - 2 \
+				and reply.heroes[foe].health > _army_power(hold, side):
+			# A double block can kill a leader and weaken the other attackers
+			# mid-fight. Count the lost bonuses on both sides before accepting
+			# an outnumbered trade for chip damage outside finishing range.
+			var loss := allied - side_value(ctx, reply, side)
+			worse = loss > 0.0 and loss > 1.25 * (enemy - side_value(ctx, reply, foe))
+		elif check_trade and no_damage and taken == attack.attacks.size() and hold.army(side).size() - reply.army(side).size() == taken \
+				and attack.attacks.all(func(id: int) -> bool: return hold.creatures.has(id) and not reply.creatures.has(id)):
+			# A truncated search can miss a double block that trades every
+			# attacker for cheaper defenders. Leave close trades alone.
+			var loss := allied - side_value(ctx, reply, side)
+			worse = loss > 0.0 and loss > 1.25 * (enemy - side_value(ctx, reply, foe))
+		elif unanswered and attack.attacks.size() == 1:
+			# A regenerating blocker may be paid for just before the enemy
+			# refreshes ether. Compare what actually remains next turn.
+			var id := int(attack.attacks[0])
+			worse = hold.ready(id) and reply.creatures.has(id) and not reply.ready(id) \
+				and reply.heroes == hold.heroes and reply.creatures.keys() == hold.creatures.keys() \
+				and side_value(ctx, reply, foe) >= enemy and side_value(ctx, reply, side) <= allied \
+				and (incoming(reply) > incoming(hold) or _free_sting(attack, blocks.steps, reply))
+		# A legal block order can remove the last defenders even when
+		# a proof from the start of defence runs out of search budget.
+		if not worse and check_counter and no_damage and not _late(ctx) \
+				and incoming(reply) >= reply.heroes[side].health:
+			# A wide board needs more room to verify the return attack
+			# after the defender has covered every attacker.
+			worse = _foe_win_proven(ctx, reply, 1, 2000 if blocks.steps.size() > attack.attacks.size() else 1000)
+		if reply.scripts != null and reply.scripts.search_only: reply.scripts.close()
+		if worse: return true
+	return false
+
+static func _army_power(board: ELDuel, side: int) -> int:
+	var total := 0
+	for c: Dictionary in board.army(side): total += maxi(0, c.power)
+	return total
+
+## With two control spells, consider taking a defender now and saving
+## the dispel. The next enemy summon can become our source of reinforcements.
+static func _defer_dispel(ctx: Context, duel: ELDuel, line: Array) -> Dictionary:
+	var side := ctx.ai
+	var foe := 1 - side
+	if line.size() != 3 or line[0].get("card") != "CLNP" or line[0].get("target") != foe \
+			or line[1].get("card") not in ELCatalog.CONTROL or line[2].kind != "end_phase" \
+			or not duel.creatures.has(line[1].get("target", -1)) or not duel.attacks.is_empty() \
+			or duel.heroes[side].hand.count(line[1].card) < 2: return {}
+	if not duel.heroes[foe].enchantments.any(func(e: Dictionary) -> bool: return e.id == line[0].get("grave") and e.card == "MNTX"): return {}
+	var control: Dictionary = line[1].duplicate()
+	control.index = duel.heroes[side].hand.find(control.card)
+	# Compare different creature types. Replaying a whole enemy turn
+	# for every identical token can exhaust the remaining search budget.
+	var seen := {}
+	seen[duel.creatures[line[1].target].card] = true
+	for unit: Dictionary in duel.army(foe):
+		if _late(ctx) or _share(ctx, 40000) < 40000: break
+		if unit.card in seen: continue
+		seen[unit.card] = true
+		control.target = unit.id
+		var trial := duel.search_copy()
+		var plan := [control, {"kind": "end_phase"}]
+		var better := apply(trial, control) and trial.end_phase() and _can_capture_brood(ctx, trial, control.card)
+		if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+		if not better: continue
+		var original := duel.search_copy()
+		for step: Dictionary in line:
+			if not apply(original, step):
+				better = false
+				break
+		if better: better = not _can_capture_brood(ctx, original, control.card)
+		if original.scripts != null and original.scripts.search_only: original.scripts.close()
+		if better and not _late(ctx):
+			return {"line": plan, "value": side_value(ctx, duel, side) - side_value(ctx, duel, foe)}
+		break
+	return {}
+
+## Only evaluate on a private copy. The reply is a prediction, so the
+## proposed opening still goes through the normal forced-loss check.
+static func _can_capture_brood(ctx: Context, board: ELDuel, card: String) -> bool:
+	var foe := 1 - ctx.ai
+	if board.phase != ELDuel.Phase.ATTACK or board.attacker != foe or _late(ctx): return false
+	if not board.heroes[foe].hand.any(func(c: String) -> bool: return ELCatalog.first_ability(board.profile, c).get("key") == "brood"): return false
+	var first := board.next_id
+	var reply := ELCombatBrain.choose(_foe_context(ctx), board, 3, 20000, smart_engine_steps, smart_engine_width)
+	ctx.used += int(reply.get("positions", 0))
+	for step: Dictionary in reply.get("line", []):
+		if not apply(board, step): return false
+	if board.phase == ELDuel.Phase.DEFENCE and board.active_side() == ctx.ai:
+		if not board.end_phase(): return false
+	if board.phase != ELDuel.Phase.ATTACK or board.attacker != ctx.ai or _late(ctx): return false
+	var index: int = board.heroes[ctx.ai].hand.find(card)
+	if index < 0: return false
+	for unit: Dictionary in board.army(foe):
+		if unit.id >= first and ELCatalog.first_ability(board.profile, unit.card).get("key") == "brood":
+			return board.cast(index, unit.id) and board.creatures.has(unit.id) and board.creatures[unit.id].owner == ctx.ai
+	return false
+
+## When a short search ends with a summon behind an unblocked attacker,
+## also test strengthening that attacker. A proof after a predicted
+## reply just ranks the alternatives. It is not a proof from the root.
+static func _race_followup(ctx: Context, duel: ELDuel, line: Array) -> Dictionary:
+	var side := ctx.ai
+	if line.size() < 3 or line.back().kind != "end_phase" or line[-2].kind != "cast" \
+			or not duel.attacks.is_empty() or not duel.heroes[side].hand.has("MGHT") \
+			or not duel.profile.table("CombatCreatures").has(line[-2].card): return {}
+	var prefix := line.slice(0, -2)
+	if not prefix.any(func(c: Dictionary) -> bool: return c.kind == "attack"): return {}
+	var base := duel.search_copy()
+	var legal := true
+	for move: Dictionary in prefix:
+		if not apply(base, move) or base.phase != ELDuel.Phase.ATTACK:
+			legal = false
+			break
+	var index: int = base.heroes[side].hand.find("MGHT")
+	var best := {}
+	if legal and index >= 0 and base.can_cast_from_hand(index) and base.attacks.size() == 1:
+		var buff := {"kind": "cast", "index": index, "card": "MGHT", "target": base.attacks[0], "grave": -1, "power": 0}
+		if _winning_reply(ctx, base, buff) and not _late(ctx) and not _winning_reply(ctx, base, line[-2]):
+			best = {"line": prefix + [buff, line.back()], "value": side_value(ctx, base, side) - side_value(ctx, base, 1 - side)}
+	if base.scripts != null and base.scripts.search_only: base.scripts.close()
+	return best
+
+static func _winning_reply(ctx: Context, base: ELDuel, cast: Dictionary) -> bool:
+	var board := base.search_copy()
+	var win := false
+	if apply(board, cast) and board.end_phase() and _must_end_defence(board, 1 - ctx.ai) \
+			and board.end_phase() and board.phase == ELDuel.Phase.ATTACK and board.attacker == 1 - ctx.ai and not _late(ctx):
+		var foe := _foe_context(ctx)
+		var reply := ELCombatBrain.choose(foe, board, 3, 3000, smart_engine_steps, smart_engine_width)
+		ctx.used += int(reply.get("positions", 0))
+		var complete := true
+		for step: Dictionary in reply.get("line", []):
+			if not apply(board, step):
+				complete = false
+				break
+		if complete and board.phase == ELDuel.Phase.DEFENCE and board.active_side() == ctx.ai and not _late(ctx):
+			var proof := ELCombatBrain.prove(ctx, board, 2, 5000)
+			ctx.used += int(proof.get("positions", 0))
+			win = proof.get("status", "") == "proven"
+	if board.scripts != null and board.scripts.search_only: board.scripts.close()
+	return win
+
+## A cancelled attack can free a fighter to draw. Reconsider the hand
+## after the draw, but first verify we can still survive by passing.
+static func _draw_before_passing(ctx: Context, duel: ELDuel, line: Array) -> Dictionary:
+	var side := ctx.ai
+	if duel.available_mana(side) > 0 or duel.heroes[side].hand.size() >= ELCombatBrain.HAND or _late(ctx): return {}
+	for step: Dictionary in line:
+		if step.kind != "attack" or not duel.can_use_ability(step.id, "draw"): continue
+		var draw := {"kind": "ability", "id": step.id, "key": "draw", "target": -1, "choice": -1, "amount": -1}
+		var hold := duel.search_copy()
+		var trial := duel.search_copy()
+		var safe: bool = hold.end_phase() and hold.phase == ELDuel.Phase.ATTACK and apply(trial, draw) \
+			and trial.heroes[side].hand.size() > duel.heroes[side].hand.size() and trial.end_phase() \
+			and trial.phase == hold.phase and trial.attacker == hold.attacker \
+			and trial.heroes[side].health >= hold.heroes[side].health and incoming(trial) <= incoming(hold)
+		for copy: ELDuel in [hold, trial]:
+			if copy.scripts != null and copy.scripts.search_only: copy.scripts.close()
+		if safe and _holds(ctx, duel, draw, [draw, {"kind": "end_phase"}]): return draw
+	return {}
+
+## When the opposing spellbook is exhausted, returning every fighter
+## to hand and discarding them can remove the last threat permanently.
+## Verify the discard and a playable replacement on the actual rules.
+static func _clear_last_army(ctx: Context, duel: ELDuel) -> Dictionary:
+	var side := ctx.ai
+	var foe := 1 - side
+	var hand: Array = duel.heroes[side].hand
+	if not ctx.second or not hand.has("GRUN") or not hand.has("CURS") or not duel.attacks.is_empty(): return {}
+	if duel.army(foe).is_empty() or ELSpellCharges.available(duel.heroes[foe]).any(func(n: int) -> bool: return n > 0): return {}
+	var trial := duel.search_copy()
+	var plan := []
+	for card: String in ["GRUN", "CURS"]:
+		var command := {"kind": "cast", "index": trial.heroes[side].hand.find(card), "card": card,
+			"target": -1 if card == "GRUN" else foe, "grave": -1, "power": 0}
+		if command.index < 0 or not apply(trial, command) or trial.phase != ELDuel.Phase.ATTACK: break
+		plan.append(command)
+	var best := {}
+	if plan.size() == 2 and trial.army(foe).is_empty() and not trial.heroes[foe].hand.any(func(card: String) -> bool: return duel.profile.table("CombatCreatures").has(card)):
+		for i in trial.heroes[side].hand.size():
+			var card: String = trial.heroes[side].hand[i]
+			if not duel.profile.table("CombatCreatures").has(card) or _late(ctx): continue
+			var copy := trial.search_copy()
+			var summon := {"kind": "cast", "index": i, "card": card, "target": -1, "grave": -1, "power": 0}
+			if apply(copy, summon) and copy.army(side).any(func(c: Dictionary) -> bool: return c.power > 0 and not copy.has_flag(c.id, "NoAttack")):
+				var value := side_value(ctx, copy, side) - side_value(ctx, copy, foe)
+				if best.is_empty() or value > best.value:
+					best = {"line": plan + [summon, {"kind": "end_phase"}], "value": value}
+			if copy.scripts != null and copy.scripts.search_only: copy.scripts.close()
+	if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+	return best
+
+## A lone attack can leave a wall free to stop the next wave. Spread
+## Overload so blocking either small attacker instead of a large one
+## would let lethal damage through. Do not divert a planned spell.
+static func _pressure_walls(ctx: Context, duel: ELDuel, line: Array) -> Dictionary:
+	var side := ctx.ai
+	var foe := 1 - side
+	var index: int = duel.heroes[side].hand.find("OVRL")
+	if index < 0 or not duel.attacks.is_empty() or line.is_empty() or line.back().kind != "end_phase" \
+			or not line.all(func(c: Dictionary) -> bool: return c.kind in ["attack", "end_phase"]): return {}
+	var walls := duel.army(foe)
+	if walls.is_empty() or line.size() - 1 > walls.size() or duel.army(side).size() <= walls.size(): return {}
+	var strongest := 0
+	for wall: Dictionary in walls:
+		if not duel.ready(wall.id) or not duel.has_flag(wall.id, "NoAttack"): return {}
+		strongest = maxi(strongest, wall.power)
+	var threshold := _damage_threshold(duel, foe)
+	if threshold <= 1 or threshold > _army_power(duel, side): return {}
+	var wave := duel.search_copy()
+	var steps := []
+	for c: Dictionary in wave.army(side):
+		if c.power > 0 and wave.can_declare_attack(c.id) and wave.toggle_attack(c.id):
+			steps.append({"kind": "attack", "id": c.id})
+	var best := {}
+	if steps.size() > walls.size() and wave.available_mana(side) >= wave.cost("OVRL"):
+		for id: int in wave.attacks:
+			if _late(ctx): break
+			if _damage_threshold(wave, id) > strongest: continue
+			var trial := wave.search_copy()
+			var cast := {"kind": "cast", "index": index, "card": "OVRL", "target": id, "grave": -1, "power": 0}
+			if apply(trial, cast) and trial.end_phase() and trial.phase == ELDuel.Phase.DEFENCE \
+					and trial.heroes[side].health >= duel.heroes[side].health and trial.attacks.size() == steps.size():
+				var order := trial.attacks.duplicate()
+				order.sort_custom(func(a: int, b: int) -> bool: return trial.creatures[a].power > trial.creatures[b].power)
+				var damage := 0
+				var safe := true
+				for i in order.size():
+					if i < walls.size():
+						if _damage_threshold(trial, order[i]) <= strongest: safe = false
+					else: damage += int(trial.creatures[order[i]].power)
+				var gap := int(trial.creatures[order[walls.size() - 1]].power) - int(trial.creatures[order[walls.size()]].power)
+				# Even the cheapest change of target must let lethal
+				# through. Otherwise a wall can pick off a weak unit.
+				var lethal := _damage_threshold(trial, foe)
+				if safe and damage > 0 and damage < lethal and damage + gap >= lethal:
+					best = {"line": steps + [cast, {"kind": "end_phase"}], "value": side_value(ctx, trial, side) - side_value(ctx, trial, foe)}
+			if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+			if not best.is_empty(): break
+	if wave.scripts != null and wave.scripts.search_only: wave.scripts.close()
+	return best
+
+## A death can unlock a return spell that also damages the opposing hero.
+## Leave that choice to the search only if a quiet reply lets us recover
+## and replay the creature. The normal guard still checks for a forced win.
+static func _can_recover_attacker(hold: ELDuel, reply: ELDuel, id: int) -> bool:
+	var side := 1 - reply.attacker
+	if not hold.creatures.has(id) or reply.creatures.has(id) or not hold.heroes[side].grave.is_empty(): return false
+	var card: String = hold.creatures[id].card
+	if reply.heroes[side].grave != [card] or reply.army(side).size() + 1 != hold.army(side).size(): return false
+	if not reply.heroes[side].hand.has("JRRG") or incoming(reply) >= reply.heroes[side].health: return false
+	var trial := reply.search_copy()
+	var ok := trial.end_phase() and trial.phase == ELDuel.Phase.ATTACK and trial.attacker == side
+	var index: int = trial.heroes[side].hand.find("JRRG")
+	if ok and index >= 0 and trial.heroes[side].grave == [card]:
+		var before: int = trial.heroes[1 - side].health
+		ok = trial.cast(index, -1) and trial.heroes[1 - side].health < before
+		if ok and trial.winner != side:
+			var returned: int = trial.heroes[side].hand.size() - 1
+			ok = returned >= 0 and trial.heroes[side].hand[returned] == card \
+				and trial.cast(returned, -1) and trial.army(side).size() >= hold.army(side).size()
+	else:
+		ok = false
+	if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+	return ok
+
+## Passing without attackers skips defence. An attack stopped by a wall
+## can give a spare creature time to deal damage and ready again for free.
+static func _free_sting(attack: ELDuel, blocks: Array, reply: ELDuel) -> bool:
+	var side := attack.attacker
+	for c: Dictionary in attack.army(1 - side):
+		if not attack.ready(c.id) or not reply.ready(c.id): continue
+		var abilities := attack.abilities(c.id)
+		if not attack.can_use_ability(c.id, "sting", abilities): continue
+		var trial := attack.search_copy()
+		var ok := trial.use_ability(c.id, "sting", side)
+		for step: Dictionary in blocks:
+			if not ok or not apply(trial, step):
+				ok = false
+				break
+		ok = ok and trial.end_phase() and trial.phase == reply.phase and trial.ready(c.id) \
+			and trial.heroes[side].health < reply.heroes[side].health \
+			and trial.heroes[1 - side] == reply.heroes[1 - side] and trial.creatures == reply.creatures
+		if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+		if ok: return true
+	return false
 
 ## Before spending a removal spell on the lone enemy, play out the attack
 ## without it. Its blocker may lose the exchange on either hero's turn.
@@ -1239,22 +1966,55 @@ static func _removal_exchange(ctx: Context, trial: ELDuel, fighter: int, target:
 
 ## A budgeted line can stop assigning blockers too early. If its completed
 ## defence loses this fight under the duel rules, try the whole-army plans.
-static func _surviving_defence(ctx: Context, duel: ELDuel, line: Array, refuted := false) -> Dictionary:
-	if line.back().get("kind") != "end_phase" or duel.army(ctx.ai).is_empty(): return {}
+static func _surviving_defence(ctx: Context, duel: ELDuel, line: Array, check_trade := false) -> Dictionary:
+	# A grouped defence following a block toggle may not translate into
+	# individual commands. Replanning after that lone toggle can alternate
+	# forever between removing and restoring the block that prevents lethal.
+	var undo: bool = line.size() == 1 and line[0].get("kind") == "block" and duel.blocks.get(line[0].id) == line[0].target
+	# A cut line may contain only the last available blocker. Complete
+	# that assignment on the copy, leaving any later actions uncached.
+	if check_trade and line.size() == 1 and line[0].kind == "block" and duel.blocks.is_empty() \
+			and duel.has_flag(line[0].id, "Lifetap") and duel.army(ctx.ai).all(func(c: Dictionary) -> bool: return c.id == line[0].id or not duel.ready(c.id)):
+		line = line + [{"kind": "end_phase"}]
+	if not undo and line.back().get("kind") != "end_phase": return {}
+	if duel.army(ctx.ai).is_empty(): return {}
 	var trial := duel.search_copy()
 	for step: Dictionary in line:
 		if trial.phase != ELDuel.Phase.DEFENCE or not apply(trial, step): break
+	if undo and trial.phase == ELDuel.Phase.DEFENCE: trial.end_phase()
 	var lost := trial.phase == ELDuel.Phase.FINISHED and trial.winner == 1 - ctx.ai
-	# When the predicted win was disproved, compare the actual combat
-	# outcomes of alternative assignments before caching the remaining blocks.
-	var compare := refuted and trial.phase == ELDuel.Phase.ATTACK and line.all(func(m: Dictionary) -> bool: return m.kind in ["block", "end_phase"])
+	# A cut search or a disproved win can leave a dominated assignment.
+	# Resolve the whole fight before caching those blocks.
+	var compare := check_trade and not undo and trial.phase == ELDuel.Phase.ATTACK and line.all(func(m: Dictionary) -> bool: return m.kind in ["block", "end_phase"])
 	var health := int(trial.heroes[ctx.ai].health)
+	var survivors := trial.creatures if compare else {}
 	var own := side_value(ctx, trial, ctx.ai) if compare else 0.0
 	var foe := side_value(ctx, trial, 1 - ctx.ai) if compare else 0.0
+	var deferred := {}
+	if not lost and not ctx.restricted and not duel.setup.get("puzzle_goal", {}) \
+			and trial.phase == ELDuel.Phase.ATTACK and duel.blocks.is_empty() and not _late(ctx):
+		deferred = _omit_redundant_block(ctx, duel, trial, line)
+	if deferred.is_empty() and compare and line.size() == 3 and duel.blocks.is_empty() and not _late(ctx):
+		deferred = _reverse_double_block(ctx, duel, trial, line)
+	if deferred.is_empty() and not lost and not compare and not ctx.restricted and not duel.setup.get("puzzle_goal", {}) \
+			and trial.phase == ELDuel.Phase.ATTACK and duel.blocks.is_empty() and not _late(ctx):
+		deferred = _defer_wall_sacrifice(ctx, duel, trial, line)
 	if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
-	if not lost and not compare: return {}
-	var best := {}
+	if not lost and not compare: return deferred
+	var best := deferred
+	if compare and not _late(ctx) and duel.army(ctx.ai).any(func(c: Dictionary) -> bool: return not survivors.has(c.id)):
+		var reinforced := _reinforce_blocks(ctx, duel, line, survivors, health, own, foe)
+		if not reinforced.is_empty() and (best.is_empty() or reinforced.value > best.value): best = reinforced
+		if best.is_empty() and line.size() == 2 and line[0].kind == "block" and duel.blocks.is_empty() and not _late(ctx):
+			best = _keep_lifetap(ctx, duel, line[0], survivors, health)
+	if undo:
+		trial = duel.search_copy()
+		if trial.end_phase() and trial.winner != 1 - ctx.ai:
+			best = {"line": [{"kind": "end_phase"}], "value": side_value(ctx, trial, ctx.ai) - side_value(ctx, trial, 1 - ctx.ai)}
+		if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+		if not best.is_empty(): return best
 	for plan: Array in BLOCK_PLANS:
+		if not lost and _late(ctx): break
 		trial = duel.search_copy()
 		var blocks := Line.new()
 		blocks.command = {"plan": plan[0], "replan": ctx.revise and not duel.blocks.is_empty()}
@@ -1263,13 +2023,192 @@ static func _surviving_defence(ctx: Context, duel: ELDuel, line: Array, refuted 
 			var allied := side_value(ctx, trial, ctx.ai)
 			var enemy := side_value(ctx, trial, 1 - ctx.ai)
 			var value := allied - enemy
-			var safer := int(trial.heroes[ctx.ai].health) > health and allied >= own and enemy <= foe
+			var remaining := int(trial.heroes[ctx.ai].health)
+			var safer := compare and remaining >= health and allied >= own and value > own - foe \
+				and _better_defence(survivors, trial, ctx.ai, remaining - health)
 			if lost or (safer and (best.is_empty() or value > float(best.value))):
 				blocks.steps.append({"kind": "end_phase"})
 				best = {"line": blocks.steps, "value": value}
 		if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
 		if lost and not best.is_empty(): break
 	return best
+
+## A regenerating attacker can survive a group at the same ether cost
+## as a single block. Only omit the last casualty if every other unit
+## and both heroes reach the same next turn, apart from our graveyard.
+static func _omit_redundant_block(ctx: Context, duel: ELDuel, now: ELDuel, line: Array) -> Dictionary:
+	if line.size() < 3 or line.back().kind != "end_phase": return {}
+	var last: Dictionary = line[-2]
+	if last.kind != "block" or now.creatures.has(last.id) or not now.creatures.has(last.target): return {}
+	var steps := line.slice(0, -2)
+	if not steps.all(func(m: Dictionary) -> bool: return m.kind == "block" and m.id != last.id) \
+			or not steps.any(func(m: Dictionary) -> bool: return m.target == last.target): return {}
+	steps.append(line.back())
+	var trial := duel.search_copy()
+	var result := {}
+	var side := ctx.ai
+	if steps.all(func(m: Dictionary) -> bool: return apply(trial, m)) \
+			and trial.phase == ELDuel.Phase.ATTACK and trial.attacker == side and trial.ready(last.id) \
+			and trial.rng_state == now.rng_state and trial.heroes[1 - side] == now.heroes[1 - side] \
+			and now.heroes[side].keys().all(func(k): return k == "grave" or trial.heroes[side].get(k) == now.heroes[side][k]) \
+			and trial.creatures.size() == now.creatures.size() + 1 \
+			and now.creatures.keys().all(func(id): return trial.creatures.get(id) == now.creatures[id]):
+		result = {"line": steps, "value": side_value(ctx, trial, side) - side_value(ctx, trial, 1 - side)}
+	if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+	return result
+
+## The first blocker may take the entire hit. If two similar fighters
+## cover the same attacker, try keeping the stronger one for our turn.
+static func _reverse_double_block(ctx: Context, duel: ELDuel, now: ELDuel, line: Array) -> Dictionary:
+	if line[0].kind != "block" or line[1].kind != "block" or line[0].target != line[1].target: return {}
+	var front := int(line[0].id)
+	var back := int(line[1].id)
+	if now.creatures.has(front) or not now.creatures.has(back) or duel.race(front) != duel.race(back): return {}
+	var saved: Dictionary = now.creatures[back]
+	if not now.abilities(back).is_empty() or not ELCatalog.creature_aura(now.profile, saved.card).is_empty(): return {}
+	var trial := duel.search_copy()
+	var result := {}
+	if trial.assign_block(back, line[0].target) and trial.assign_block(front, line[0].target) and trial.end_phase() \
+			and trial.phase == ELDuel.Phase.ATTACK and trial.attacker == ctx.ai and trial.ready(front) \
+			and not trial.creatures.has(back) and trial.creatures.size() == now.creatures.size() \
+			and trial.heroes[1 - ctx.ai] == now.heroes[1 - ctx.ai] \
+			and now.heroes[ctx.ai].keys().all(func(key): return key == "grave" or trial.heroes[ctx.ai].get(key) == now.heroes[ctx.ai][key]) \
+			and now.creatures.keys().all(func(id): return id == back or trial.creatures.get(id) == now.creatures[id]):
+		var kept: Dictionary = trial.creatures[front]
+		if kept.power > saved.power and kept.toughness >= saved.toughness and kept.flags == saved.flags \
+				and trial.can_attack(front) and creature_value(ctx, trial, kept) > creature_value(ctx, now, saved):
+			result = {"line": [line[1], line[0], line[2]], "value": side_value(ctx, trial, ctx.ai) - side_value(ctx, trial, 1 - ctx.ai)}
+	if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+	return result
+
+## A wall can absorb the largest attack before we boost its toughness
+## with replenished ether. Check the delayed heal on a copy, then let
+## the next turn choose how to spend the ether with the new hand.
+static func _defer_wall_sacrifice(ctx: Context, duel: ELDuel, now: ELDuel, line: Array) -> Dictionary:
+	var side := ctx.ai
+	var wall := -1
+	for move: Dictionary in line:
+		match move.kind:
+			"cast":
+				if move.card != "CNBL" or wall >= 0: return {}
+				wall = move.target
+			"ability":
+				if move.key != "hellfire_health": return {}
+			"block", "end_phase": pass
+			_: return {}
+	if wall < 2 or now.creatures.has(wall) or not duel.ready(wall) or duel.creatures[wall].card != "WLIF": return {}
+	var best := {}
+	for target: int in duel.attacks:
+		if _late(ctx): break
+		if not _can_block(duel, target, wall): continue
+		var later := duel.search_copy()
+		var blocks := Line.new()
+		if _block_now(blocks, later, wall, target):
+			_block_scored(blocks, later, 2, false, true)
+			_block_smallest(blocks, later, true)
+			if later.end_phase() and later.phase == ELDuel.Phase.ATTACK and later.attacker == side \
+					and later.ready(wall) and now.army(side).all(func(c: Dictionary) -> bool: return later.creatures.has(c.id)):
+				var index: int = later.heroes[side].hand.find("CNBL")
+				var boost := later.available_mana(side) - later.cost("CNBL")
+				if index >= 0 and boost > 0 and later.use_ability(wall, "hellfire_health", -1, -1, boost) \
+						and later.cast(index, wall) and later.phase == ELDuel.Phase.ATTACK \
+						and later.heroes[side].health > now.heroes[side].health \
+						and later.heroes[1 - side].health <= now.heroes[1 - side].health \
+						and later.army(1 - side).all(func(c: Dictionary) -> bool: return now.creatures.has(c.id)):
+					var value := side_value(ctx, later, side) - side_value(ctx, later, 1 - side)
+					if value > side_value(ctx, now, side) - side_value(ctx, now, 1 - side) and (best.is_empty() or value > best.value):
+						blocks.steps.append({"kind": "end_phase"})
+						best = {"line": blocks.steps, "value": value}
+		if later.scripts != null and later.scripts.search_only: later.scripts.close()
+	return best
+
+## Before sacrificing a Lifetap fighter, check whether its allies can
+## recover the damage while leaving it ready for the next defence.
+static func _keep_lifetap(ctx: Context, duel: ELDuel, block: Dictionary, survivors: Dictionary, health: int) -> Dictionary:
+	var side := ctx.ai
+	var id := int(block.id)
+	if survivors.has(id) or not survivors.has(block.target) or not duel.has_flag(id, "Lifetap"): return {}
+	var reserve := duel.search_copy()
+	var result := {}
+	if reserve.end_phase() and reserve.phase == ELDuel.Phase.ATTACK and reserve.attacker == side and reserve.ready(id) \
+			and reserve.creatures.size() == survivors.size() + 1 and survivors.keys().all(func(k): return reserve.creatures.has(k)):
+		var remaining := int(reserve.heroes[side].health)
+		var cost := health - remaining
+		if cost > 0 and remaining >= _army_power(reserve, 1 - side) and remaining > 2 * cost:
+			var value := side_value(ctx, reserve, side) - side_value(ctx, reserve, 1 - side)
+			var powers: Array[int] = []
+			for unit: Dictionary in reserve.army(side):
+				if unit.id != id and unit.power > 0 and reserve.has_flag(unit.id, "Lifetap") \
+						and reserve.can_attack(unit.id) and reserve.toggle_attack(unit.id):
+					powers.append(unit.power)
+			# Allow each ready defender to stop the largest remaining hit.
+			# This estimates healing against visible blockers only.
+			if not powers.is_empty() and reserve.end_phase() and reserve.phase == ELDuel.Phase.DEFENCE:
+				powers.sort()
+				for unit: Dictionary in reserve.army(1 - side):
+					if powers.is_empty(): break
+					if reserve.ready(unit.id): powers.pop_back()
+				for power: int in powers: cost -= power
+				if cost <= 0: result = {"line": [{"kind": "end_phase"}], "value": value}
+	if reserve.scripts != null and reserve.scripts.search_only: reserve.scripts.close()
+	return result
+
+## Keep the front blocker when it absorbs the first strike. Rebuilding
+## the whole defence can put the supporting creature in front instead.
+static func _reinforce_blocks(ctx: Context, duel: ELDuel, line: Array, survivors: Dictionary, health: int, own: float, foe: float) -> Dictionary:
+	var side := ctx.ai
+	var pending := duel.search_copy()
+	for step: Dictionary in line:
+		if step.kind == "end_phase": break
+		if not apply(pending, step):
+			if pending.scripts != null and pending.scripts.search_only: pending.scripts.close()
+			return {}
+	var best := {}
+	var targets := {}
+	for id: int in pending.blocks:
+		var target := int(pending.blocks[id])
+		if not survivors.has(id) and survivors.has(target): targets[target] = true
+	var defenders := pending.army(side)
+	for target: int in targets:
+		for unit: Dictionary in defenders:
+			if _late(ctx): break
+			var spare := int(unit.id)
+			if not _free(pending, unit) or not _can_block(pending, target, spare): continue
+			var trial := pending.search_copy()
+			if trial.assign_block(spare, target) and trial.end_phase() and trial.phase == ELDuel.Phase.ATTACK \
+					and trial.attacker == side and trial.ready(spare):
+				var gain := int(trial.heroes[side].health) - health
+				if gain >= 0 and _better_defence(survivors, trial, side, gain):
+					var allied := side_value(ctx, trial, side)
+					var value := allied - side_value(ctx, trial, 1 - side)
+					if allied >= own and value > own - foe and (best.is_empty() or value > best.value):
+						var steps := line.slice(0, -1)
+						steps.append({"kind": "block", "id": spare, "target": target})
+						steps.append({"kind": "end_phase"})
+						best = {"line": steps, "value": value}
+			if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+	if pending.scripts != null and pending.scripts.search_only: pending.scripts.close()
+	return best
+
+## Keep every surviving ally. To spare an enemy it must rest through
+## our counterattack, and we must save more health now than its next
+## unblocked attack would cost. At equal health require a strict gain
+## in survivors without sparing any additional enemy.
+static func _better_defence(survivors: Dictionary, trial: ELDuel, side: int, gain: int) -> bool:
+	var better := false
+	for c: Dictionary in survivors.values():
+		if trial.creatures.has(c.id): continue
+		if c.owner == side: return false
+		better = true
+	for c: Dictionary in trial.creatures.values():
+		if survivors.has(c.id): continue
+		if c.owner == side:
+			better = true
+		else:
+			if trial.ready(c.id): return false
+			gain -= maxi(0, c.power)
+			if gain <= 0: return false
+	return better or gain > 0
 
 ## Measuring aid: for a caller that asks for a trace, the commands the engine
 ## weighs at the root with their worth, the chosen one first. The engine
@@ -1301,6 +2240,9 @@ static func _engine_trace(ctx: Context, duel: ELDuel, stats: Dictionary, command
 ## guard the engine holds its own choice to (`_holds`).
 static func _likely(ctx: Context, duel: ELDuel, found: Dictionary, stats: Dictionary) -> Dictionary:
 	stats.unlikely = int(stats.get("unlikely", 0)) + 1
+	# _right_side must replace this spell anyway. Spending the remaining
+	# search here leaves it no budget to find a productive alternative.
+	if _wrong_side(ctx, duel, found.command): return found
 	if bool(found.get("terminal", false)) or String(found.get("status", "")) == "proven": return found
 	var budget := _share(ctx, ctx.budget)
 	if _late(ctx) or budget < 2000: return found
@@ -1320,6 +2262,44 @@ static func _likely(ctx: Context, duel: ELDuel, found: Dictionary, stats: Dictio
 		return found
 	stats.likely = int(stats.get("likely", 0)) + 1
 	return {"command": better.command, "line": better.line, "value": better.value, "positions": found.get("positions", 0), "status": "heuristic"}
+
+## A winning line can feed a whole group to one attacker. Try just
+## the weakest ready blocker and prove the counterattack again from
+## the actual next turn, including its draw and replenished ether.
+static func _spare_proven_blockers(ctx: Context, duel: ELDuel, line: Array, turns: int) -> Array:
+	if ctx.restricted or not duel.blocks.is_empty() or duel.setup.get("puzzle_goal", {}) \
+			or line.size() < 3 or line.back().kind != "end_phase" or _late(ctx): return []
+	var single := {}
+	var target := -1
+	var count := 0
+	for move: Dictionary in line.slice(0, -1):
+		if move.kind == "ability" and move.key == "wake": continue
+		if move.kind != "block" or (target >= 0 and move.target != target): return []
+		target = move.target
+		count += 1
+		if _can_block(duel, target, move.id) and (single.is_empty() or duel.creatures[move.id].power < duel.creatures[single.id].power):
+			single = move
+	if single.is_empty() or count < 2: return []
+	var original := duel.search_copy()
+	var trial := duel.search_copy()
+	var result := []
+	if line.all(func(step: Dictionary) -> bool: return apply(original, step)) \
+			and original.phase == ELDuel.Phase.ATTACK and original.creatures.has(target) \
+			and apply(trial, single) and trial.end_phase() and trial.phase == ELDuel.Phase.ATTACK \
+			and trial.attacker == ctx.ai and trial.heroes[ctx.ai].health >= original.heroes[ctx.ai].health \
+			and trial.heroes[1 - ctx.ai].health <= original.heroes[1 - ctx.ai].health \
+			and _better_defence(original.creatures, trial, ctx.ai, 0) \
+			and trial.army(ctx.ai).size() > original.army(ctx.ai).size():
+		var budget := _share(ctx, mini(ctx.budget, 100000))
+		if budget > 0 and not _late(ctx):
+			var reply := ELCombatBrain.choose(ctx, trial, smart_engine_phases, budget, smart_engine_steps, smart_engine_width)
+			ctx.used += int(reply.get("positions", 0))
+			var win := int(reply.get("proven", 0))
+			if win > 0 and win <= turns and not reply.has("error") and not _late(ctx):
+				result = [single, {"kind": "end_phase"}]
+	for copy: ELDuel in [original, trial]:
+		if copy.scripts != null and copy.scripts.search_only: copy.scripts.close()
+	return result
 
 ## Whether ending the attack phase now still wins within `turns` of the
 ## hero's own turns (the proof after it counts from the other hero's move).
@@ -1383,6 +2363,41 @@ static func defends_puzzle(duel: ELDuel, side: int) -> bool:
 static func _hold_when_lost(ctx: Context, duel: ELDuel, found: Dictionary) -> Dictionary:
 	if duel.phase != ELDuel.Phase.ATTACK: return {}
 	if defends_puzzle(duel, ctx.ai): return {}
+	# A terminal loss may leave no budget for weighing alternatives.
+	# Keep a lone attacker if a free capture is the only result and
+	# passing survives the guard. If the guard found no escape, distinguish
+	# losing immediately from a position the short proof cannot settle.
+	var line: Array = found.get("line", [])
+	# The engine can also queue a losing attack behind a summon. Keep
+	# the opening actions when the lone attacker would be taken for free
+	# and the resulting board passes the opponent's win check.
+	if found.command.kind != "attack":
+		if found.get("guarded", 0) != 15 or ctx.restricted or _late(ctx) or duel.setup.get("puzzle_goal", {}): return {}
+		if line.size() < 3 or line[-2].kind != "attack" or line.back().kind != "end_phase" \
+				or not line.slice(0, -2).all(func(m: Dictionary) -> bool: return m.kind in ["cast", "ability"]): return {}
+		var reserve := _check_attack_exchange(ctx, duel, line)
+		if reserve.is_empty() or _late(ctx) or not _holds(ctx, duel, found.command, reserve.line): return {}
+		var retained := found.duplicate()
+		retained.line = reserve.line
+		return retained
+	if line.size() == 2 and not _late(ctx) and not ctx.restricted and not duel.setup.get("puzzle_goal", {}) \
+			and not _check_attack_exchange(ctx, duel, line).is_empty():
+		var pass_step := {"kind": "end_phase"}
+		var doomed: bool = found.get("guarded", 0) == 15
+		var keep := _foe_win_proven(ctx, duel, 1, 1000) if doomed else _holds(ctx, duel, pass_step)
+		if doomed and not keep and not _late(ctx):
+			# The attack can give the defender a free capture and a forced
+			# win before we act again. Compare both lines at equal depth.
+			var attack := duel.search_copy()
+			var lethal := apply(attack, line[0]) and attack.end_phase() and _foe_win_proven(ctx, attack, 1, 10000)
+			if attack.scripts != null and attack.scripts.search_only: attack.scripts.close()
+			if lethal and not _late(ctx):
+				var hold := duel.search_copy()
+				keep = hold.end_phase() and hold.phase == ELDuel.Phase.ATTACK and hold.attacker != ctx.ai \
+					and not _foe_win_proven(ctx, hold, 1, 10000) and not _late(ctx)
+				if hold.scripts != null and hold.scripts.search_only: hold.scripts.close()
+		if keep:
+			return {"command": pass_step, "value": found.value, "positions": found.positions, "status": "heuristic"}
 	for item: Dictionary in ELCombatBrain.weigh(ctx, duel, smart_engine_phases, _share(ctx, ctx.budget), smart_engine_steps, smart_engine_width):
 		if String(item.command.get("kind", "")) != "end_phase" or not bool(item.get("complete", true)): continue
 		if float(item.value) >= float(found.value): return {"command": item.command, "value": item.value, "positions": found.get("positions", 0), "status": "heuristic"}
@@ -1447,26 +2462,34 @@ static func _holds(ctx: Context, duel: ELDuel, command: Dictionary, line: Array 
 		ok = apply(copy, line[i])
 	if ok and copy.phase == ELDuel.Phase.FINISHED: ok = copy.winner == ctx.ai or (accept_draw and copy.winner < 0)
 	elif ok and smart_engine_guard > 0:
-		var foe := Context.new()
-		foe.ai = 1 - ctx.ai
-		foe.edition = ctx.edition
-		foe.second = ctx.second
-		foe.w = ctx.w
-		foe.remember = ctx.remember
-		foe.foe_health = ctx.foe_health
-		foe.income = ctx.income
-		foe.restricted = false
-		foe.revise = false
-		# The other hero's reply is read with what this hero knows.
-		foe.viewer = ctx.viewer if ctx.viewer >= 0 else ctx.ai
-		foe.deadline_usec = ctx.deadline_usec
 		var budget := _share(ctx, maxi(2000, ctx.budget * maxi(1, smart_engine_guard_share) / 100))
 		var reach := smart_engine_guard if turns < 0 else mini(turns, smart_engine_guard)
-		var proof := ELCombatBrain.prove(foe, copy, reach, maxi(1000, budget))
-		ctx.used += int(proof.get("positions", 0))
-		ok = String(proof.get("status", "")) != "proven"
+		ok = not _foe_win_proven(ctx, copy, reach, maxi(1000, budget))
 	if copy.scripts != null and copy.scripts.search_only: copy.scripts.close()
 	return ok
+
+static func _foe_context(ctx: Context) -> Context:
+	var foe := Context.new()
+	foe.ai = 1 - ctx.ai
+	foe.edition = ctx.edition
+	foe.second = ctx.second
+	foe.w = ctx.w
+	foe.remember = ctx.remember
+	foe.foe_health = ctx.foe_health
+	foe.income = ctx.income
+	foe.restricted = false
+	foe.revise = false
+	# The other hero's reply is read with what this hero knows.
+	foe.viewer = ctx.viewer if ctx.viewer >= 0 else ctx.ai
+	foe.deadline_usec = ctx.deadline_usec
+	foe.cancel = ctx.cancel
+	return foe
+
+static func _foe_win_proven(ctx: Context, board: ELDuel, reach: int, budget: int) -> bool:
+	var foe := _foe_context(ctx)
+	var proof := ELCombatBrain.prove(foe, board, reach, budget)
+	ctx.used += int(proof.get("positions", 0))
+	return proof.get("status", "") == "proven"
 
 ## Remake option (`smart_second`): the compiled engine's opinion of the first
 ## moves the search likes best. The search reads few positions with the
@@ -1651,7 +2674,7 @@ static func _must_end_defence(duel: ELDuel, side: int) -> bool:
 
 ## Compare the best remaining plays through this combat, with the same
 ## allowance for each hand. A partial reading cannot veto a longer line.
-static func _immediate_combat_value(ctx: Context, duel: ELDuel, budget: int) -> float:
+static func _immediate_combat_value(ctx: Context, duel: ELDuel, budget: int, passing := false) -> float:
 	if _late(ctx): return NAN
 	var choices := ELCombatBrain.weigh(ctx, duel, 2, budget, 8, smart_engine_width)
 	ctx.used += budget
@@ -1660,16 +2683,29 @@ static func _immediate_combat_value(ctx: Context, duel: ELDuel, budget: int) -> 
 	var best := -INF
 	for choice: Dictionary in choices:
 		if not choice.complete: return NAN
+		if passing and choice.command.kind != "end_phase": continue
 		best = maxf(best, float(choice.value))
 	return best
 
-## A spell that replaces both hands can hand the other hero a stronger army.
-## Before it displaces a competing cast, compare the two concrete successors.
-static func _redraw_loses_combat(ctx: Context, duel: ELDuel, redrawn: ELDuel, move: Dictionary, planned: Dictionary) -> bool:
+## A shared redraw can strengthen the enemy. Even a personal redraw
+## can strand an attacker by discarding the spell it was counting on.
+static func _redraw_loses_combat(ctx: Context, duel: ELDuel, redrawn: ELDuel, move: Dictionary, planned: Dictionary, passing := false) -> bool:
 	if move.get("kind") != "cast" or planned.get("kind") != "cast" or move == planned: return false
 	var rule := ELCatalog.rule(duel.profile, move.card)
-	if rule.get("effect") != "redraw" or rule.get("scope") != "both": return false
+	if rule.get("effect") != "redraw": return false
+	if rule.get("scope") != "both" and not (rule.get("scope") == "self" \
+			and duel.phase == ELDuel.Phase.ATTACK and not duel.attacks.is_empty()): return false
 	if redrawn.phase == ELDuel.Phase.FINISHED or redrawn.active_side() != ctx.ai: return false
+	if rule.get("scope") == "self" and passing:
+		# A mass return saves our attacker but gives the opponent the
+		# first chance to replay a larger army. The combat-only score
+		# stops before that opportunity, so keep the longer evaluation.
+		if ELCatalog.rule(duel.profile, planned.card).get("effect") == "bounce_all" \
+				and duel.army(1 - ctx.ai).size() > duel.army(ctx.ai).size(): return false
+		var fight := redrawn.search_copy()
+		var unopposed := fight.end_phase() and _must_end_defence(fight, 1 - ctx.ai)
+		if fight.scripts != null and fight.scripts.search_only: fight.scripts.close()
+		if unopposed: return false
 	var budget := _share(ctx, ctx.budget / 10) / 2
 	if budget < 2000 or _late(ctx): return false
 	var kept := duel.search_copy(ctx.second)
@@ -1677,7 +2713,9 @@ static func _redraw_loses_combat(ctx: Context, duel: ELDuel, redrawn: ELDuel, mo
 	if apply(kept, planned) and kept.phase == redrawn.phase and kept.active_side() == ctx.ai:
 		var retained_value := _immediate_combat_value(ctx, kept, budget)
 		if is_finite(retained_value) and _share(ctx, budget) >= budget:
-			var redrawn_value := _immediate_combat_value(ctx, redrawn, budget)
+			# A replacement hand may still contain the rescue spell, but
+			# give it no credit if the proposed continuation would pass.
+			var redrawn_value := _immediate_combat_value(ctx, redrawn, budget, passing and not duel.attacks.is_empty())
 			loses = is_finite(redrawn_value) and redrawn_value < retained_value
 	if kept.scripts != null and kept.scripts.search_only: kept.scripts.close()
 	return loses
@@ -1743,6 +2781,7 @@ static func _beyond(ctx: Context, duel: ELDuel, found: Dictionary) -> Dictionary
 		if _late(ctx) or budget < 2000: break
 		var copy := duel.search_copy(ctx.second)
 		var value := -1e9
+		var passing := false
 		# A spell that did nothing but spend its card is never worth it, and
 		# one that only gained ether must earn its place like any command.
 		var spent := 1
@@ -1756,9 +2795,11 @@ static func _beyond(ctx: Context, duel: ELDuel, found: Dictionary) -> Dictionary
 				ctx.revise = revise
 				ctx.used += int(after.get("positions", 0))
 				if not after.is_empty():
+					var continuation: Array = after.get("line", [])
+					passing = not continuation.is_empty() and continuation[0].kind == "end_phase"
 					value = float(after.value)
 					positions += int(after.get("positions", 0))
-		var worse: bool = value > best_value and not found.get("terminal", false) and _redraw_loses_combat(ctx, duel, copy, extra[i].command, found.get("command", {}))
+		var worse: bool = value > best_value and not found.get("terminal", false) and _redraw_loses_combat(ctx, duel, copy, extra[i].command, found.get("command", {}), passing)
 		if copy.scripts != null and copy.scripts.search_only: copy.scripts.close()
 		if worse or (spent == 2 and value <= strict): continue
 		# The pass allowance accounts for effects the engine cannot value.
@@ -1797,7 +2838,7 @@ static func _place(d: ELDuel) -> Array:
 ## Remembers the steps of a chosen plan after its first, for the opponent
 ## with the settings `policy` (the request's): another opponent's plan is not
 ## followed. `won`: the plan is a proved win's line.
-static func _remember(duel: ELDuel, steps: Array, policy := 0, won := false, recheck_first_attack := false, recheck_blocks := false) -> void:
+static func _remember(duel: ELDuel, steps: Array, policy := 0, won := false, recheck_first_attack := false, recheck_blocks := false, recheck_pass := false, full_info := false) -> void:
 	var copy := duel.search_copy()
 	_plans_lock.lock()
 	if _plans.size() > 256: _plans.clear()
@@ -1809,6 +2850,16 @@ static func _remember(duel: ELDuel, steps: Array, policy := 0, won := false, rec
 	for i in steps.size():
 		if copy.phase != duel.phase or copy.turn_serial != duel.turn_serial: break
 		var step: Dictionary = steps[i]
+		# A summon can cover the counterattack that kept a ready attacker
+		# home. Give the decision a full search from the developed board.
+		if recheck_pass and i > 0 and step.kind == "end_phase" and copy.attacks.is_empty():
+			var allies := copy.army(copy.attacker)
+			# Keep the planned defence if attacking would leave every
+			# available fighter unable to rise on the next turn.
+			if allies.size() > duel.army(duel.attacker).size() and allies.any(func(c: Dictionary) -> bool: return c.power > 0 and copy.can_attack(c.id) and not copy.cannot_rise(c.id)):
+				var key := hash(_place(copy))
+				if not _plans.get(key, {}).get("won", false): _plans.erase(key)
+				break
 		# The spell and our own moves used the search's entire completed
 		# depth. Read the opposing blocks afresh before sending the first attacker.
 		if recheck_first_attack and step.get("kind") == "attack" and copy.attacks.is_empty():
@@ -1824,19 +2875,50 @@ static func _remember(duel: ELDuel, steps: Array, policy := 0, won := false, rec
 			if index < 0 or index >= hand.size() or String(hand[index]) != String(step.card): break
 		var look_again: bool = i > 0 and recheck_blocks and step.get("kind") == "end_phase" and _spare_block(copy)
 		if not apply(copy, step): break
-		if i > 0: _plans[hash(from)] = {"at": from, "command": steps[i], "policy": policy, "won": won, "recheck_blocks": look_again}
+		if i > 0:
+			var entry := {"at": from, "command": steps[i], "policy": policy, "won": won, "recheck_blocks": look_again}
+			if full_info and i == steps.size() - 2 and step.kind == "cast" and steps.back().kind == "end_phase":
+				entry.final_cast = true
+			_plans[hash(from)] = entry
+		# The native line models a representative discard. Even a legal
+		# follow-up can be wrong once the actual cards lost are known.
+		if step.kind == "cast" and ELCatalog.rule(copy.profile, step.get("card", "")).get("effect") in ["discard_creatures", "random_discard"]:
+			# When every eligible card was discarded, the order cannot
+			# change which threats remain. Only keep the final pass of
+			# an attack that is already committed.
+			if full_info and step.card in ["CURS", "MALS"] and step.target == 1 - copy.attacker \
+					and copy.phase == ELDuel.Phase.ATTACK and not copy.attacks.is_empty() \
+					and i == steps.size() - 2 and steps.back().kind == "end_phase":
+				var spells := copy.profile.table("CombatSpells")
+				var creatures: bool = step.card == "CURS"
+				if not copy.heroes[step.target].hand.any(func(card: String) -> bool:
+						return (spells.get(card, {}).get("Class") == "Creature") == creatures):
+					continue
+			var key := hash(_place(copy))
+			if not _plans.get(key, {}).get("won", false): _plans.erase(key)
+			break
 	_plans_lock.unlock()
 	if copy.scripts != null and copy.scripts.search_only: copy.scripts.close()
 
 ## A completed defence search may already have chosen the opening spell of
 ## the same hero's attack. Keep only that cast, keyed to the resulting duel.
-static func _remember_next_cast(ctx: Context, duel: ELDuel, cast: Dictionary, policy: int) -> void:
+static func _remember_next_cast(ctx: Context, duel: ELDuel, cast: Dictionary, policy: int, defence: Array = []) -> void:
 	var after := duel.search_copy()
-	if after.end_phase() and after.phase == ELDuel.Phase.ATTACK and after.active_side() == ctx.ai:
+	var legal := true
+	for step: Dictionary in defence:
+		if step.kind == "end_phase": break
+		if step.kind != "block" or not apply(after, step):
+			legal = false
+			break
+	if legal and after.end_phase() and after.phase == ELDuel.Phase.ATTACK and after.active_side() == ctx.ai:
 		var reserve := _ether_for_draw(duel, after, ctx.ai, cast.card)
 		if reserve >= 0 and not _wrong_side(ctx, after, cast):
 			var place := _place(after).duplicate(true)
-			if apply(after, cast) and after.winner != 1 - ctx.ai and (after.winner == ctx.ai or after.available_mana(ctx.ai) >= reserve):
+			# A blocker may be worth more over several turns than an immediate
+			# sacrifice. Reconsider that cost with the next turn's full horizon.
+			var allies := after.army(ctx.ai).size()
+			if apply(after, cast) and after.winner != 1 - ctx.ai and (after.winner == ctx.ai
+					or (after.available_mana(ctx.ai) >= reserve and after.army(ctx.ai).size() >= allies)):
 				var key := hash(place)
 				_plans_lock.lock()
 				if _plans.size() > 256: _plans.clear()
@@ -1846,8 +2928,8 @@ static func _remember_next_cast(ctx: Context, duel: ELDuel, cast: Dictionary, po
 	if after.scripts != null and after.scripts.search_only: after.scripts.close()
 
 ## A changed page or an immediately payable extra copy calls for a fresh
-## search (-1). Otherwise keep enough ether to start a spell that can pay
-## for the new draw. Check the reserve against the actual result of the cast.
+## search (-1). Otherwise reserve the payment for an ether spell plus any
+## shortfall its gain leaves. Compare that with the actual result of the cast.
 static func _ether_for_draw(before: ELDuel, after: ELDuel, side: int, planned_card: String) -> int:
 	var held: Dictionary = before.heroes[side]
 	var now: Dictionary = after.heroes[side]
@@ -1861,15 +2943,24 @@ static func _ether_for_draw(before: ELDuel, after: ELDuel, side: int, planned_ca
 		if needed <= ether: return -1
 		if card == planned_card: continue
 		var cheapest := -1
+		var funded := ether
+		var drainable := after.available_mana(1 - side)
 		for slot in now.hand.size():
 			var source: String = now.hand[slot]
 			var rule := ELCatalog.rule(after.profile, source)
 			if rule.get("effect") not in ["mana", "drain_mana"] or source == card: continue
+			if not after.can_cast_from_hand(slot): continue
 			var gain := after.effect_amount(rule)
-			if rule.effect == "drain_mana": gain = mini(gain, int(after.heroes[1 - side].mana))
+			if rule.effect == "drain_mana": gain = mini(gain, drainable)
 			var price := after.cost(source)
-			if ether - price + gain >= needed and after.can_cast_from_hand(slot):
-				if cheapest < 0 or price < cheapest: cheapest = price
+			if gain <= price: continue
+			if rule.effect == "drain_mana": drainable -= gain
+			funded += gain - price
+			var required := price + maxi(0, needed - gain)
+			if required <= ether and (cheapest < 0 or required < cheapest): cheapest = required
+		# If the draw depends on chaining sources, reconsider any spend
+		# before the chain starts. A planned Ether Drop can still proceed.
+		if cheapest < 0 and funded >= needed: cheapest = ether
 		reserve = maxi(reserve, cheapest)
 	return reserve
 
@@ -1897,6 +2988,38 @@ static func _spare_block(d: ELDuel) -> bool:
 			if not d.blocks.has(unit.id) and d.block_problem(unit.id, attacker).is_empty(): return true
 	return false
 
+## Dropping a misplaced enchantment need not cancel the attack it follows.
+## Resolve both ordinary replies when only one enemy can block Lifetap.
+## Leave combinations of blockers and other attacks to the full search.
+static func _keep_drain_attack(duel: ELDuel) -> bool:
+	if duel.phase != ELDuel.Phase.ATTACK or duel.attacks.size() != 1 or duel.setup.get("puzzle_goal", {}): return false
+	var id := int(duel.attacks[0])
+	if not duel.has_flag(id, "Lifetap"): return false
+	var side := duel.attacker
+	var foe := 1 - side
+	var defence := duel.search_copy()
+	var good := defence.end_phase() and defence.phase == ELDuel.Phase.DEFENCE
+	var blocker := -1
+	if good:
+		for unit: Dictionary in defence.army(foe):
+			if not _can_block(defence, id, unit.id): continue
+			if blocker >= 0:
+				good = false
+				break
+			blocker = unit.id
+	if good and blocker >= 0:
+		var blocked := defence.search_copy()
+		good = blocked.assign_block(blocker, id) and blocked.end_phase() \
+			and blocked.creatures.has(id) and not blocked.creatures.has(blocker) \
+			and blocked.heroes[side].health >= duel.heroes[side].health and blocked.winner != foe
+		if blocked.scripts != null and blocked.scripts.search_only: blocked.scripts.close()
+	if good:
+		good = defence.end_phase() and defence.creatures.has(id) \
+			and defence.heroes[side].health > duel.heroes[side].health \
+			and defence.heroes[foe].health < duel.heroes[foe].health
+	if defence.scripts != null and defence.scripts.search_only: defence.scripts.close()
+	return good
+
 ## The remembered step for the duel's position, once the rules take it there
 ## and only for the opponent that chose it (null: any). `kept` receives
 ## whether the line is a proved win, a cached pass needs a final block check,
@@ -1915,6 +3038,13 @@ static func _recall(duel: ELDuel, policy: Variant = null, kept: Dictionary = {})
 	if planned.get("from_defence", false): kept.from_defence = true
 	if planned.get("keep_blocks", false):
 		kept.keep_blocks = true
+		return {}
+	# Follow-up casts need the same target check as the first command.
+	if not planned.get("won", false) and planned.command.get("kind") == "cast" and planned.command.get("target", -1) >= 2 \
+			and _wrong_side(plain_context(duel, duel.active_side()), duel, planned.command):
+		forget(duel)
+		if planned.get("final_cast", false) and _keep_drain_attack(duel):
+			return {"kind": "end_phase"}
 		return {}
 	var trial := duel.search_copy()
 	var taken := apply(trial, planned.command)
@@ -2187,7 +3317,11 @@ static func _allot(line: Line, child: Line, width := 0) -> bool:
 	var d := line.depth
 	var e := line.explored
 	if width > 0:
-		if (d > 0 and e >= width) or (d > 4 and e >= maxi(2, width / 2)) or (d > 9 and e > 0): return false
+		# Passing is normally tried first. A long attack can look lethal
+		# if depth pruning never lets the opponent assign blockers.
+		# Leave room for one block plan and its phase-ending command.
+		var defence := e == 1 and d < 19 and (child.move & MOVE_BLOCK_PLANS) != 0
+		if (d > 0 and e >= width) or (d > 4 and e >= maxi(2, width / 2)) or (d > 9 and e > 0 and not defence): return false
 	elif (d > 0 and e > 2) or (d > 4 and e > 1) or (d > 9 and e > 0): return false
 	var share := line.budget / 5 if d == 0 else (line.budget / 3 if e != 0 else line.budget / 2)
 	child.budget = maxi(0, mini(share, line.budget - line.used))
@@ -2724,11 +3858,35 @@ static func _block_plan(ctx: Context, line: Line, s: ELDuel) -> bool:
 	if line.command.get("replan", false): return _block_replan(ctx, line, s)
 	line.used += 2
 	match int(line.command.plan):
-		0x200: _block_smallest(line, s)
+		0x200:
+			_block_smallest(line, s)
+			if ctx.smart: _absorb_trample(line, s)
 		0x400: _block_scored(line, s, 2)
 		0x800: _block_scored(line, s, 3)
 		0x1000: _block_scored(line, s, 4)
 	return not line.sent.is_empty()
+
+## Cover the other attackers first. A single block can still let
+## lethal damage through, even with several unused defenders.
+static func _absorb_trample(line: Line, s: ELDuel) -> void:
+	for id: int in s.attacks:
+		if not s.has_flag(id, "Trample") or not s.blocks.values().has(id): continue
+		var remaining := int(s.creatures[id].power)
+		for blocker: int in s.blocks:
+			if s.blocks[blocker] == id:
+				var unit: Dictionary = s.creatures[blocker]
+				remaining -= maxi(0, unit.toughness - unit.damage) + 2 * s._enchantment_count(blocker, "STSK")
+		while remaining > 0:
+			var best := -1
+			var absorbed := 0
+			for unit: Dictionary in s.army(s.active_side()):
+				if not _free(s, unit) or not _can_block(s, id, unit.id): continue
+				var capacity := maxi(0, unit.toughness - unit.damage) + 2 * s._enchantment_count(unit.id, "STSK")
+				if (capacity > absorbed and absorbed < remaining) or (capacity >= remaining and capacity < absorbed):
+					best = unit.id
+					absorbed = capacity
+			if best < 0 or not _block_now(line, s, best, id): break
+			remaining -= absorbed
 
 ## A block plan made with every blocker free (`replan`): the plan is drawn
 ## up on a copy with the blocks lifted, then set here by lifting, moving or
@@ -2763,7 +3921,7 @@ static func _can_block(s: ELDuel, attacker: int, blocker: int) -> bool:
 
 ## Strongest attackers first: the least tough blocker that can stop each, or
 ## the toughest one against trample. Unblockable attackers are left alone.
-static func _block_smallest(line: Line, s: ELDuel) -> void:
+static func _block_smallest(line: Line, s: ELDuel, uncovered_only := false) -> void:
 	var blockers: Array[Dictionary] = []
 	for c: Dictionary in s.army(s.active_side()):
 		if _free(s, c): blockers.append(c)
@@ -2776,6 +3934,7 @@ static func _block_smallest(line: Line, s: ELDuel) -> void:
 	attackers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.power) > int(b.power))
 	for a: Dictionary in attackers:
 		if blockers.is_empty(): break
+		if uncovered_only and s.blocks.values().has(a.id): continue
 		if s.has_flag(a.id, "UB"): continue
 		var order := blockers.duplicate()
 		if s.has_flag(a.id, "Trample"): order.reverse()
@@ -2808,7 +3967,7 @@ static func _with_blocker(s: ELDuel, f: Dictionary, b: Dictionary) -> void:
 ## Scored block plans: 2 stops each attacker with one blocker that survives or
 ## kills it; 3 gangs up while the blockers can still kill; 4 gangs up only
 ## when the attacker dies.
-static func _block_scored(line: Line, s: ELDuel, plan: int) -> void:
+static func _block_scored(line: Line, s: ELDuel, plan: int, tough_first := false, weak_first := false) -> void:
 	var side := s.active_side()
 	var fights: Array[Dictionary] = []
 	for id: int in s.attacks:
@@ -2823,7 +3982,9 @@ static func _block_scored(line: Line, s: ELDuel, plan: int) -> void:
 	while not fights.is_empty() and not free.is_empty():
 		var at := 0
 		for i in fights.size():
-			if int(fights[i].power) > int(fights[at].power): at = i
+			if weak_first:
+				if int(fights[i].power) < int(fights[at].power): at = i
+			elif int(fights[i].power) > int(fights[at].power): at = i
 		var f: Dictionary = fights[at]
 		fights.remove_at(at)
 		if plan == 2 and f.stopped: continue
@@ -2841,6 +4002,10 @@ static func _block_scored(line: Line, s: ELDuel, plan: int) -> void:
 				if plan == 2:
 					_with_blocker(s, trial, b)
 					if trial.toughness < 1: score = 3000.0 - float(b.power) * 1.5 - float(b.toughness)
+					elif trial.power < 0 and weak_first:
+						# Swarm bonuses can disappear with the first casualty.
+						# Prefer a blocker with health to spare.
+						score = 2000.0 + float(b.toughness) - float(b.damage)
 					elif trial.power < 0: score = 2000.0 - float(b.power) * 1.5 - float(b.toughness) - (2.5 if s.has_flag(b.id, "FS") else 0.0)
 				else:
 					if not (f.power > 0 or int(b.power) > 0): continue
@@ -2852,6 +4017,8 @@ static func _block_scored(line: Line, s: ELDuel, plan: int) -> void:
 						elif trial.power == 0: score = 1000.0 - float(b.power) * 1.5 - float(b.toughness)
 						else: score = float(b.toughness) - float(b.power) * 1.5
 						if s.has_flag(b.id, "FS"): score -= 2.5
+				if tough_first and f.count == 0:
+					score = float(b.toughness) - float(b.damage)
 				if score > best:
 					best = score
 					pick = b

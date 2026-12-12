@@ -56,6 +56,7 @@ func _initialize() -> void:
 	if _wanted("cached summon"): _cached_summon()
 	if _wanted("spell payments"): _spell_payments()
 	if _wanted("ability routes"): _ability_routes()
+	if _wanted("counterattack"): _counterattack()
 	if _wanted("phase routes"): _phase_routes()
 	if _wanted("forecast intuition"): _intuition_draws()
 	if _wanted("information book"): _fair_book()
@@ -76,6 +77,23 @@ func _initialize() -> void:
 	if _wanted("forecast rune charges"): _forecast_charges()
 	if _wanted("protected forecast"): _protected_forecast()
 	if _wanted("block coverage"): _block_coverage()
+	if _wanted("wall pressure"): _wall_pressure()
+	if _wanted("final discard"): _final_discard()
+	if _wanted("gaze exchange"): _gaze_exchange()
+	if _wanted("third blocker"): _third_blocker()
+	if _wanted("double block order"): _double_block_order()
+	if _wanted("queen exchange"): _queen_exchange()
+	if _wanted("cut gnaw"): _cut_gnaw()
+	if _wanted("defer dispel"): _defer_dispel()
+	if _wanted("deep defence"): _deep_defence()
+	if _wanted("committed redraw"): _committed_redraw()
+	if _wanted("withdraw after redraw"): _withdraw_after_redraw()
+	if _wanted("finish lifetap"): _finish_lifetap()
+	if _wanted("spare proven blockers"): _spare_proven_blockers()
+	if _wanted("protect summon"): _protect_summon()
+	if _wanted("cover trample"): _cover_trample()
+	if _wanted("single discard"): _single_discard()
+	if _wanted("spell discard"): _spell_discard()
 	if _wanted("disturbance forecast"): _disturbance_forecast()
 	if _wanted("disturbance onset"): _disturbance_onset()
 	if _wanted("attack order"): _attack_order()
@@ -83,10 +101,13 @@ func _initialize() -> void:
 	if _wanted("crowded"): _crowded()
 	if _wanted("repeated cards"): _repeated_cards()
 	if _wanted("curse hand order"): _curse_hand_order()
-	if _wanted("next turn cast"): _next_turn_cast()
+	if _wanted("next turn cast"):
+		_next_turn_cast()
+		_cast_after_block()
 	if _wanted("pruned"): _pruned()
 	if _wanted("comet"): _comet()
 	if _wanted("place"): _place()
+	if _wanted("recovery"): _recovery()
 	if _wanted("reblock"): _reblock()
 	if _wanted("information"): _information()
 	print("%d failures" % failures.size())
@@ -108,22 +129,35 @@ func _disturbance_forecast() -> void:
 			var score := ELCombatBrain.reckon(Fixtures.context(profile, 0), duel)
 			for turn in 12:
 				if duel.winner >= 0 or not duel.end_phase(): break
-			var expected := 1 if protection == "none" else 0
+			# Ether disturbance bypasses wards. Only Regeneration changes
+			# this race by healing between surviving hits.
+			var expected := 0 if protection == "REGN" else 1
 			check(duel.winner == expected and not score.is_empty() and (score.worth > 0 if expected == 0 else score.worth < 0),
 				"disturbance forecast: %s with %s favours the hero that survives when both pass" % [edition, protection])
 		if edition == "el2":
-			# Energy Barrier absorbs successive small hits. Lifeguard can stop a single fatal hit.
-			for race: Dictionary in [{"turns": 12, "foe_health": 7, "ward": "ENBR"}, {"turns": 20, "foe_health": 12, "ward": "LFGR"}]:
+			# Healing to twelve wins both the slow race and the race against
+			# a hero also at twelve who takes each disturbance hit first.
+			for race: Dictionary in [{"turns": 12, "foe_health": 7}, {"turns": 20, "foe_health": 12}]:
 				var duel := Fixtures.build(profile, {"heroes": [
-					{"health": 3, "maximum": 22, "mana": 4, "turns": race.turns, "level": 4, "spec": "NONE", "skills": {}, "hand": ["LFGR", "ENBR"]},
+					{"health": 3, "maximum": 24, "mana": 4, "turns": race.turns, "level": 4, "spec": "NONE", "skills": {}, "hand": ["LFGR", "ENBR", "HEAL"]},
 					{"health": race.foe_health, "maximum": 22, "mana": 0, "turns": race.turns, "level": 4, "spec": "NONE", "skills": {}}]})
+				_wards_lose_race(duel)
 				_play_side(duel, 0)
 				var move := ELCombatSearch.think(duel)
 				var played := ELCombatSearch.apply(duel, move)
 				for turn in 24:
 					if duel.winner >= 0 or not duel.end_phase(): break
-				check(played and move.get("card") == race.ward and duel.winner == 0,
-					"disturbance forecast: chooses %s and wins when both heroes then pass" % race.ward)
+				check(played and move.get("card") == "HEAL" and duel.winner == 0,
+					"disturbance forecast: heals on turn %d to win when both heroes then pass" % race.turns)
+
+func _wards_lose_race(duel: ELDuel) -> void:
+	for slot in 2:
+		var trial := duel.search_copy()
+		var ward: String = trial.heroes[0].hand[slot]
+		var cast := trial.cast(slot, 0)
+		for turn in 32:
+			if trial.winner >= 0 or not trial.end_phase(): break
+		check(cast and trial.winner == 1, "disturbance forecast: %s cannot save the hero on turn %d" % [ward, duel.heroes[0].turns])
 
 func _disturbance_onset() -> void:
 	var profile := _profile("el2")
@@ -140,16 +174,17 @@ func _disturbance_onset() -> void:
 		check(duel.winner == 1 - recipient and not score.is_empty() and (score.worth < 0 if recipient == 0 else score.worth > 0),
 			"disturbance onset: the Gift on side %d's wall brings that hero's loss into view" % recipient)
 	# No Gift at the root. Disturbance enters the forecast as the search plays future turns.
-	var own := {"health": 2, "maximum": 22, "mana": 4, "turns": 8, "level": 4, "spec": "NONE", "skills": {}, "hand": ["LFGR", "ENBR"]}
+	var own := {"health": 2, "maximum": 22, "mana": 4, "turns": 8, "level": 4, "spec": "NONE", "skills": {}, "hand": ["LFGR", "ENBR", "HEAL"]}
 	var foe := {"health": 4, "maximum": 22, "mana": 0, "turns": 8, "level": 4, "spec": "NONE", "skills": {}}
 	var race := Fixtures.build(profile, {"heroes": [own, foe]})
+	_wards_lose_race(race)
 	_play_side(race, 0)
 	var move := ELCombatSearch.think(race)
 	var played := ELCombatSearch.apply(race, move)
 	for turn in 32:
 		if race.winner >= 0 or not race.end_phase(): break
-	check(played and move.get("card") == "ENBR" and race.winner == 0,
-		"disturbance onset: chooses the lasting barrier before either hero is taking damage")
+	check(played and move.get("card") == "HEAL" and race.winner == 0,
+		"disturbance onset: chooses healing before either hero is taking damage")
 	own.merge({"mana": 2, "turns": 9, "hand": ["GIFT"]}, true)
 	foe.turns = 9
 	var gift_race := Fixtures.build(profile, {"heroes": [own, foe], "creatures": [{"card": "WLWD", "owner": 0}]})
@@ -182,6 +217,76 @@ func _resolve_clear_attack(duel: ELDuel) -> bool:
 
 func _wins_clear_attack(duel: ELDuel) -> bool:
 	return _resolve_clear_attack(duel) and duel.winner == 0
+
+func _counterattack() -> void:
+	for edition: String in ["el1", "el2"]:
+		var profile := _profile(edition)
+		if profile == null: continue
+		for weather: String in ["SMOK", "FLOD", "CNAR"]:
+			var duel := Fixtures.build(profile, {"heroes": [{"enchantments": [weather]}, {"spec": "NONE"}],
+				"creatures": [{"card": "GROG", "owner": 1, "resting": true},
+					{"card": "BEHD", "owner": 1, "resting": true},
+					{"card": "GROG", "owner": 1, "resting": true, "flags": ["NoAffect"]},
+					{"card": "GROG", "owner": 1, "sick": true}]})
+			check(duel != null, "counterattack: %s %s fixture restores" % [edition, weather])
+			if duel == null: continue
+			var forecast := []
+			for creature: Dictionary in duel.army(1):
+				forecast.append(ELCombatSearch._can_counterattack(duel, creature))
+			duel.end_phase()
+			if duel.phase == ELDuel.Phase.DEFENCE: duel.end_phase()
+			var ready := []
+			for creature: Dictionary in duel.army(1):
+				ready.append(duel.ready(creature.id) and not creature.sick)
+			check(duel.attacker == 1 and forecast == ready, "counterattack: %s %s forecast %s matches recovery %s" % [edition, weather, forecast, ready])
+		var reply := Fixtures.build(profile, {"heroes": [{"health": 5}, {}],
+			"creatures": [{"card": "WLWD", "owner": 0, "flags": ["NoAttack"]},
+				{"card": "GROG", "owner": 1, "power": 3},
+				{"card": "GROG", "owner": 1, "power": 3}]})
+		if reply == null:
+			check(false, "counterattack: %s bodyguard fixture restores" % edition)
+			continue
+		var before := reply.snapshot()
+		check(not ELCombatSearch._counterattack_lethal(reply, 0), "counterattack: %s a ready bodyguard covers one hit" % edition)
+		check(reply.snapshot() == before, "counterattack: %s forecast preserves the board" % edition)
+		reply.creatures[2].resting = true
+		check(ELCombatSearch._counterattack_lethal(reply, 0), "counterattack: %s a resting bodyguard cannot help" % edition)
+		reply.creatures[2].resting = false
+		reply.creatures[3].flags.append("Fly")
+		reply.creatures[4].flags.append("Trample")
+		check(ELCombatSearch._counterattack_lethal(reply, 0), "counterattack: %s no safe cover against flight and trample" % edition)
+		# Three attackers cost six ether. After the refresh only the two
+		# strongest can attack, unless the hero has another ether source.
+		for source: String in ["none", "vortex", "temporary", "stasis", "stasis and temporary"]:
+			var enemy := {"mana": 6, "channels": 5, "turns": 4, "hand": [], "enchantments": []}
+			match source:
+				"vortex": enemy.enchantments = ["MNVR"]
+				"temporary": enemy.hand = ["MNDP"]
+				"stasis": enemy.enchantments = ["STSI"]
+				"stasis and temporary":
+					enemy.hand = ["MNDP"]
+					enemy.enchantments = ["STSI"]
+			var taxed := Fixtures.build(profile, {"heroes": [{"health": 10, "enchantments": ["LSDS", "LSDS"]}, enemy],
+				"creatures": [{"card": "GROG", "owner": 1, "power": 1},
+					{"card": "GROG", "owner": 1, "power": 4},
+					{"card": "GROG", "owner": 1, "power": 5}]})
+			if taxed == null:
+				check(false, "counterattack: %s tax fixture restores" % edition)
+				continue
+			var initial := taxed.snapshot()
+			# Play the actual reply. Stasis upkeep differs by edition.
+			var actual := taxed.search_copy()
+			actual.end_phase()
+			if actual.phase == ELDuel.Phase.DEFENCE: actual.end_phase()
+			if actual.can_cast_from_hand(0): actual.cast(0, -1)
+			var damage := 0
+			for id in [4, 3, 2]:
+				if actual.toggle_attack(id): damage += int(actual.creatures[id].power)
+			check(ELCombatSearch._counterattack_lethal(taxed, 0) == (damage >= 10),
+				"counterattack: %s attack tax uses next turn's ether with %s" % [edition, source])
+			check(taxed.snapshot() == initial, "counterattack: %s %s forecast leaves the duel unchanged" % [edition, source])
+			taxed.heroes[0].health = 9
+			check(ELCombatSearch._counterattack_lethal(taxed, 0) == (damage >= 9), "counterattack: %s %s pays for the strongest attackers first" % [edition, source])
 
 func _ability_routes() -> void:
 	var saved_engine := ELCombatSearch.smart_engine
@@ -316,7 +421,9 @@ func _protected_forecast() -> void:
 		var cases := [
 			["FDBK", ["GROG"], [2], 6, 5],
 			["LNRD", ["GROG"], [2], 6, 5],
-			["ETCH", ["GROG"], [2], 0 if edition == "el2" else 6, 0],
+			# Resonance mirrors only the five health actually lost, doubled in EL2.
+			["ETCH", ["GROG"], [2], 2 if edition == "el2" else 7, 0],
+			["ETCH", ["GROG"], [2], 0, 0, 10 if edition == "el2" else 5],
 			["REDR", ["GROG"], [2], 12, 5],
 			["REDR", ["BEHD", "BEHD"], [2, 3], 12, 2],
 			["STSK", ["KBWR", "GROG"], [2, 3], 12, 1],
@@ -332,12 +439,12 @@ func _protected_forecast() -> void:
 			if charm == "REDR":
 				army.append({"card": "KBWR", "owner": 1, "resting": true, "enchantments": [charm]})
 			var worn := [] if charm in ["", "REDR"] else [charm]
-			var duel := Fixtures.build(profile, {"heroes": [{"health": 12}, {"health": 5, "enchantments": worn}], "creatures": army})
+			var duel := Fixtures.build(profile, {"heroes": [{"health": row[5] if row.size() > 5 else 12}, {"health": 5, "enchantments": worn}], "creatures": army})
 			var legal := true
 			for id: int in row[2]: legal = duel.toggle_attack(id) and legal
 			legal = duel.end_phase() and legal
 			var score := ELCombatBrain.reckon(ctx, duel)
-			if edition == "el2" and charm == "ETCH":
+			if charm == "ETCH" and row[3] == 0:
 				var pass_step := {"kind": "end_phase"}
 				check(ELCombatSearch._holds(ctx, duel, pass_step, [], 1, true) and not ELCombatSearch._holds(ctx, duel, pass_step),
 					"protected forecast: a pass that draws does not require an escape from defeat")
@@ -349,6 +456,424 @@ func _protected_forecast() -> void:
 				and (bonus >= 30.0) == wins and (bonus > 0.001) == deals_damage,
 				"protected forecast: %s %s attack %s, health %s/%s, bonus %.2f" % [
 					edition, charm if not charm.is_empty() else "committed", row[2], duel.heroes[0].health, duel.heroes[1].health, bonus])
+
+func _spell_discard() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el2_save_cleave_after_discard.json"))
+	var line := [{"kind": "ability", "id": 5, "key": "sinister", "target": 1, "choice": 0, "amount": -1},
+		{"kind": "attack", "id": 5}, {"kind": "cast", "index": 2, "card": "MALS", "target": 1, "grave": -1, "power": 0},
+		{"kind": "end_phase"}]
+	for mode in ["last spell", "creature remains", "spell remains", "hidden hand"]:
+		var duel := ELDuel.new()
+		if not duel.restore(profile, document.duplicate(true)):
+			check(false, "spell discard: " + duel.error)
+			return
+		if mode == "creature remains": duel._give_card(1, "SMWB")
+		if mode == "spell remains":
+			for card in ["OVRL", "OCLV", "CLFR"]: duel._give_card(1, card)
+		var before := duel.snapshot()
+		ELCombatSearch._remember(duel, line, 0, false, false, false, false, mode != "hidden hand")
+		check(duel.snapshot() == before, "spell discard: preserve both hands and random state (%s)" % mode)
+		check(line.slice(0, -1).all(func(m): return ELCombatSearch.apply(duel, m)), "spell discard: play the opening (%s)" % mode)
+		var next := ELCombatSearch._recall(duel)
+		var keep: bool = mode in ["last spell", "creature remains"]
+		check(next == line.back() if keep else next.is_empty(), "spell discard: keep the pass only if the result is known (%s)" % mode)
+
+func _single_discard() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el2_follow_single_discard.json"))
+	var line := [{"kind": "attack", "id": 2}, {"kind": "cast", "index": 4, "card": "CURS", "target": 1, "grave": -1, "power": 0}, {"kind": "end_phase"}]
+	for full_info in [true, false]:
+		var duel := ELDuel.new()
+		if not duel.restore(profile, document):
+			check(false, "single discard: " + duel.error)
+			return
+		var before := duel.snapshot()
+		ELCombatSearch._remember(duel, line, 0, false, false, false, false, full_info)
+		check(duel.snapshot() == before, "single discard: planning preserves both hands and the draw order")
+		var legal := ELCombatSearch.apply(duel, line[0]) and ELCombatSearch.apply(duel, line[1])
+		var next := ELCombatSearch._recall(duel)
+		check(legal and not duel.heroes[1].hand.has("GRDG") and (next == line[2] if full_info else next.is_empty()),
+			"single discard: keep the final pass only with full information (%s)" % full_info)
+
+func _cover_trample() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var duel := ELDuel.new()
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el2_cover_trample.json"))
+	if not duel.restore(profile, document):
+		check(false, "cover trample: " + duel.error)
+		return
+	for id in [2, 7, 10, 12, 14]:
+		check(duel.toggle_attack(id), "cover trample: declare #%d" % id)
+	check(duel.use_ability(4, "sting", 0) and duel.end_phase(), "cover trample: set up the projected attack")
+	var ctx := Fixtures.context(profile, 0)
+	for smart in [false, true]:
+		ctx.smart = smart
+		var trial := duel.search_copy()
+		var blocks := ELCombatSearch.Line.new()
+		blocks.command = {"plan": 0x200}
+		check(ELCombatSearch._block_plan(ctx, blocks, trial), "cover trample: find the defence (%s)" % smart)
+		check(duel.attacks.all(func(id): return trial.blocks.values().has(id)), "cover trample: cover every attacker first (%s)" % smart)
+		check(trial.blocks.size() == (6 if smart else 5), "cover trample: commit only the needed blockers (%s)" % smart)
+		check(trial.end_phase() and int(trial.heroes[0].health) == (2 if smart else 0), "cover trample: resolve spill damage (%s)" % smart)
+		if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+
+func _protect_summon() -> void:
+	var profile := _profile("el1")
+	if profile == null: return
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el1_protect_shaman.json"))
+	for mode in ["normal", "reverse", "restricted", "no sting", "weak elder"]:
+		var duel := ELDuel.new()
+		if not duel.restore(profile, document.duplicate(true)):
+			check(false, "protect summon: " + duel.error)
+			return
+		var ctx := Fixtures.context(profile, 1)
+		ctx.smart = true
+		ctx.restricted = mode == "restricted"
+		if mode == "reverse":
+			duel.heroes[1].hand[0] = "KBSH"
+			duel.heroes[1].hand[3] = "LSST"
+		if mode == "weak elder": duel.creatures[4].toughness = 1
+		var buff := {"kind": "cast", "index": 3 if mode == "reverse" else 0, "card": "LSST", "target": 4, "power": 0, "grave": -1}
+		var summon := {"kind": "cast", "index": 0 if mode == "reverse" else 2, "card": "KBSH", "target": -1, "power": 0, "grave": -1}
+		var line := [buff, summon, {"kind": "end_phase"}]
+		var next := duel.search_copy()
+		check(line.all(func(m): return ELCombatSearch.apply(next, m)), "protect summon: play the retained spells (%s)" % mode)
+		if mode == "no sting":
+			for id in [2, 5]: next.creatures[id].resting = true
+		var before := duel.snapshot()
+		var plan := ELCombatSearch._protect_summon(ctx, duel, line, next)
+		if mode in ["normal", "reverse"]:
+			check(plan[0].card == "KBSH" and plan[1].target == 8, "protect summon: enchant the new creature (%s)" % mode)
+		else:
+			check(plan == line, "protect summon: keep the original plan (%s)" % mode)
+		check(before == duel.snapshot(), "protect summon: preserve the position (%s)" % mode)
+		if next.scripts != null and next.scripts.search_only: next.scripts.close()
+
+func _spare_proven_blockers() -> void:
+	var profile := _profile("el1")
+	if profile == null or not ELCombatBrain.available: return
+	var duel := ELDuel.new()
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el1_spare_proven_blockers.json"))
+	if not duel.restore(profile, document):
+		check(false, "spare proven blockers: " + duel.error)
+		return
+	var ctx := Fixtures.context(profile, 1)
+	ctx.smart = true
+	ctx.budget = 100000
+	var line := [{"kind": "ability", "id": 7, "key": "wake", "target": -1, "amount": -1, "choice": -1}]
+	for id in [7, 10, 11]: line.append({"kind": "block", "id": id, "target": 8})
+	line.append({"kind": "end_phase"})
+	var before := duel.snapshot()
+	var spare := ELCombatSearch._spare_proven_blockers(ctx, duel, line, 3)
+	check(spare == [line[2], line.back()], "spare proven blockers: one blocker preserves the three-turn win")
+	check(ctx.used > 0 and ctx.used <= ctx.budget, "spare proven blockers: count the extra search")
+	ctx.used = 0
+	check(ELCombatSearch._spare_proven_blockers(ctx, duel, line, 2).is_empty(), "spare proven blockers: reject a slower win")
+	ctx.used = ctx.budget
+	check(ELCombatSearch._spare_proven_blockers(ctx, duel, line, 3).is_empty(), "spare proven blockers: keep the original proof at the budget limit")
+	check(duel.snapshot() == before, "spare proven blockers: leave the live duel untouched")
+
+func _finish_lifetap() -> void:
+	var profile := _profile("el1")
+	if profile == null: return
+	var duel := ELDuel.new()
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el1_finish_lifetap_attack.json"))
+	if not duel.restore(profile, document):
+		check(false, "finish lifetap: " + duel.error)
+		return
+	var summon := {"kind": "cast", "index": 3, "card": "WTEL", "target": -1, "grave": -1, "power": 0}
+	var link := {"kind": "cast", "index": 0, "card": "AILK", "target": 4, "grave": -1, "power": 0}
+	check(ELCombatSearch.apply(duel, summon) and duel.toggle_attack(4), "finish lifetap: declare the dragon")
+	check(not ELCombatSearch._keep_drain_attack(duel), "finish lifetap: leave ordinary attacks to search")
+	check(ELCombatSearch.apply(duel, link), "finish lifetap: enchant the attacker")
+	var before := duel.snapshot()
+	check(ELCombatSearch._keep_drain_attack(duel), "finish lifetap: take the blocker or drain the hero")
+	check(duel.snapshot() == before, "finish lifetap: preserve the position and random state")
+	duel.creatures[3].flags.append("Fly")
+	check(not ELCombatSearch._keep_drain_attack(duel), "finish lifetap: multiple legal blockers require search")
+	duel.creatures[3].flags.erase("Fly")
+	duel.creatures[5].toughness += 30
+	check(not ELCombatSearch._keep_drain_attack(duel), "finish lifetap: do not assume the block wins material")
+
+func _withdraw_after_redraw() -> void:
+	var profile := _profile("el1")
+	if profile == null: return
+	var ctx := Fixtures.context(profile, 0)
+	ctx.smart = true
+	ctx.budget = 100000
+	var duel := ELDuel.new()
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el1_withdraw_after_redraw.json"))
+	if not duel.restore(profile, document):
+		check(false, "withdraw after redraw: " + duel.error)
+		return
+	var line := [{"kind": "cast", "index": 2, "card": "AWAK", "target": -1, "grave": -1, "power": 0}, {"kind": "end_phase"}]
+	var before := duel.snapshot()
+	var plan := ELCombatSearch._withdraw_after_redraw(ctx, duel, line)
+	check(plan.get("line", []) == [line[0], {"kind": "attack", "id": 11}, line[1]], "withdraw after redraw: keep the spell and cancel only the attack")
+	check(before == duel.snapshot(), "withdraw after redraw: preserve the declared attack and random state")
+	duel.creatures[11].flags.append("Berserk")
+	check(ELCombatSearch._withdraw_after_redraw(ctx, duel, line).is_empty(), "withdraw after redraw: never recall a mandatory attacker")
+	duel.creatures[11].flags.erase("Berserk")
+	for unit: Dictionary in duel.army(1): unit.resting = true
+	check(ELCombatSearch._withdraw_after_redraw(ctx, duel, line).is_empty(), "withdraw after redraw: leave an unopposed attack alone")
+
+func _deep_defence() -> void:
+	var position := ELCombatSearch.Line.new()
+	position.depth = 10
+	position.explored = 1
+	var reply := ELCombatSearch.Line.new()
+	reply.move = ELCombatSearch.BLOCK_PLANS[0][0]
+	check(ELCombatSearch._allot(position, reply, 6), "deep defence: examine a blocking plan after passing")
+	check(not ELCombatSearch._allot(position, reply, 0), "deep defence: leave original AI limits alone")
+	check(not ELCombatSearch._allot(position, reply, 1), "deep defence: respect a single-reply width")
+	position.explored = 2
+	check(not ELCombatSearch._allot(position, reply, 6), "deep defence: reserve just one additional reply")
+	position.explored = 1
+	position.depth = 19
+	check(not ELCombatSearch._allot(position, reply, 6), "deep defence: skip a block that cannot finish combat")
+	position.depth = 10
+	reply.move = ELCombatSearch.MOVE_NEXT
+	check(not ELCombatSearch._allot(position, reply, 6), "deep defence: do not extend other moves")
+
+func _committed_redraw() -> void:
+	var profile := _profile("el1")
+	if profile == null: return
+	var ctx := Fixtures.context(profile, 1)
+	ctx.smart = true
+	ctx.budget = 100000
+	var duel := ELDuel.new()
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el1_keep_spell_after_attack.json"))
+	if not duel.restore(profile, document):
+		check(false, "committed redraw: " + duel.error)
+		return
+	var redraw := {"kind": "cast", "index": 0, "card": "AWAK", "target": -1, "grave": -1, "power": 0}
+	var rescue := {"kind": "cast", "index": 3, "card": "GRUN", "target": -1, "grave": -1, "power": 0}
+	var before := duel.snapshot()
+	var drawn := duel.search_copy()
+	check(ELCombatSearch.apply(drawn, redraw) and drawn.heroes[1].hand.has("GRUN"), "committed redraw: the replacement hand still contains the rescue")
+	var after := drawn.snapshot()
+	check(ELCombatSearch._immediate_combat_value(ctx, drawn, 5000, true) < ELCombatSearch._immediate_combat_value(ctx, drawn, 5000),
+		"committed redraw: passing costs material even when a rescue is available")
+	check(not ELCombatSearch._redraw_loses_combat(ctx, duel, drawn, redraw, rescue, true),
+		"committed redraw: the opponent can replay a larger army first after a mass return")
+	check(not ELCombatSearch._redraw_loses_combat(ctx, duel, drawn, redraw, rescue), "committed redraw: allow a follow-up that can still rescue the dragon")
+	check(duel.snapshot() == before and drawn.snapshot() == after, "committed redraw: compare both hands without changing either")
+	ctx.used = ctx.budget
+	check(not ELCombatSearch._redraw_loses_combat(ctx, duel, drawn, redraw, rescue, true), "committed redraw: no veto without a search budget")
+	check(ELCombatSearch.apply(duel, rescue) and duel.attacks.is_empty() and duel.heroes[1].hand.has("GRDG"),
+		"committed redraw: the planned spell returns the dragon to hand")
+	if drawn.scripts != null and drawn.scripts.search_only: drawn.scripts.close()
+
+func _defer_dispel() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var ctx := Fixtures.context(profile, 1)
+	ctx.smart = true
+	ctx.budget = 100000
+	var duel := ELDuel.new()
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el2_defer_dispel.json"))
+	if not duel.restore(profile, document):
+		check(false, "defer dispel: " + duel.error)
+		return
+	var line := [{"kind": "cast", "index": 0, "card": "CLNP", "target": 0, "grave": 6, "power": 0},
+		{"kind": "cast", "index": 1, "card": "CHCM", "target": 10, "grave": -1, "power": 0}, {"kind": "end_phase"}]
+	var before := duel.snapshot()
+	# Match the fixed-position replay even under concurrent benchmark load.
+	var saved_ms := ELCombatSearch.smart_engine_ms
+	var saved_workers := ELCombatSearch.smart_engine_workers
+	ELCombatSearch.smart_engine_ms = 0
+	ELCombatSearch.smart_engine_workers = 1
+	var plan := ELCombatSearch._defer_dispel(ctx, duel, line)
+	ELCombatSearch.smart_engine_workers = saved_workers
+	ELCombatSearch.smart_engine_ms = saved_ms
+	check(not plan.is_empty() and plan.line[0].target == 12 and plan.line.size() == 2,
+		"defer dispel: predict a second control target after taking the queen")
+	check(duel.snapshot() == before and line[1].target == 10, "defer dispel: preserve the position and original line")
+	var reply := duel.search_copy()
+	var legal := not plan.is_empty()
+	for step: Dictionary in plan.get("line", []): legal = legal and ELCombatSearch.apply(reply, step)
+	var empty := reply.search_copy()
+	empty.heroes[0].hand.clear()
+	check(not ELCombatSearch._can_capture_brood(ctx, empty, "CHCM"), "defer dispel: no second target when the opponent cannot summon")
+	if empty.scripts != null and empty.scripts.search_only: empty.scripts.close()
+	for id in [10, 11, 13]: legal = legal and reply.toggle_attack(id)
+	legal = legal and reply.cast(reply.heroes[0].hand.find("MOTI"), -1) and reply.end_phase() and reply.end_phase()
+	legal = legal and reply.toggle_attack(12) and reply.cast(reply.heroes[1].hand.find("CLNP"), 0, 6)
+	check(legal and reply.cast(reply.heroes[1].hand.find("CHCM"), 14) and reply.creatures[14].owner == 1,
+		"defer dispel: the next turn can pay for both dispelling Mana Vortex and taking the new summoner")
+	if reply.scripts != null and reply.scripts.search_only: reply.scripts.close()
+	ctx.used = ctx.budget
+	check(ELCombatSearch._defer_dispel(ctx, duel, line).is_empty(), "defer dispel: respect the remaining search budget")
+	ctx.used = 0
+	duel.heroes[1].hand.pop_back()
+	check(ELCombatSearch._defer_dispel(ctx, duel, line).is_empty(), "defer dispel: one control spell cannot take both creatures")
+
+func _cut_gnaw() -> void:
+	var profile := _profile("el1")
+	if profile == null: return
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el1_gnaw_before_attack.json"))
+	var duel := ELDuel.new()
+	if not duel.restore(profile, document):
+		check(false, "cut gnaw: " + duel.error)
+		return
+	var ctx := Fixtures.context(profile, 1)
+	var gnaw := {"kind": "ability", "id": 15, "key": "gnaw", "target": 0, "choice": 0, "amount": -1}
+	var line := [{"kind": "attack", "id": 3}, {"kind": "attack", "id": 12}, gnaw]
+	var before := duel.snapshot()
+	var response := ELCombatSearch._check_attack_exchange(ctx, duel, line, true)
+	check(response.get("line", []) == [gnaw, {"kind": "end_phase"}], "cut gnaw: preserve the grave action without the losing attacks")
+	check(line.size() == 3 and duel.snapshot() == before, "cut gnaw: the trial pass changes neither the position nor the supplied line")
+	check(ELCombatSearch._check_attack_exchange(ctx, duel, line, false).is_empty(), "cut gnaw: respect a completed search")
+	var grave: Array = duel.heroes[0].grave.duplicate()
+	grave.remove_at(0)
+	var legal := true
+	for step: Dictionary in response.get("line", []): legal = legal and ELCombatSearch.apply(duel, step)
+	check(legal and duel.attacker == 0 and duel.heroes[0].grave == grave and duel.ready(3) and duel.ready(12),
+		"cut gnaw: remove the chosen card and cover the counterattack")
+
+func _queen_exchange() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el2_hold_queens.json"))
+	var duel := ELDuel.new()
+	if not duel.restore(profile, document):
+		check(false, "queen exchange: " + duel.error)
+		return
+	var ctx := Fixtures.context(profile, 0)
+	var summons := [{"kind": "cast", "index": 3, "card": "TIQN", "target": -1, "grave": -1, "power": 0},
+		{"kind": "cast", "index": 0, "card": "MOTI", "target": -1, "grave": -1, "power": 0}, {"kind": "end_phase"}]
+	var line := [{"kind": "attack", "id": 4}, {"kind": "attack", "id": 5}, {"kind": "attack", "id": 9}] + summons
+	var before := duel.snapshot()
+	var response := ELCombatSearch._check_attack_exchange(ctx, duel, line, true)
+	check(response.get("line", []) == summons, "queen exchange: keep both summons after dropping the attack")
+	check(ELCombatSearch._check_attack_exchange(ctx, duel, line, false).is_empty(), "queen exchange: respect a completed search")
+	check(duel.snapshot() == before, "queen exchange: evaluating both branches preserves the duel")
+	duel.heroes[1].health = 9
+	check(ELCombatSearch._check_attack_exchange(ctx, duel, line, true).is_empty(), "queen exchange: allow pressure in finishing range")
+	duel.heroes[1].health = 32
+	var legal := true
+	for step: Dictionary in line: legal = legal and ELCombatSearch.apply(duel, step)
+	check(legal and duel.assign_block(3, 4) and duel.assign_block(7, 4) and duel.assign_block(10, 5) and duel.end_phase()
+		and not duel.creatures.has(4) and not duel.creatures.has(5) and duel.heroes[1].health == 30
+		and duel.army(1).size() == 2, "queen exchange: losing both leaders leaves only two damage for one worker")
+
+func _double_block_order() -> void:
+	var profile := _profile("el1")
+	if profile == null: return
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el1_double_block_order.json"))
+	var duel := ELDuel.new()
+	if not duel.restore(profile, document):
+		check(false, "double block order: " + duel.error)
+		return
+	var ctx := Fixtures.context(profile, 1)
+	var large := {"kind": "block", "id": 8, "target": 5}
+	var small := {"kind": "block", "id": 9, "target": 5}
+	var finish := {"kind": "end_phase"}
+	var before := duel.snapshot()
+	var response := ELCombatSearch._surviving_defence(ctx, duel, [large, small, finish], true)
+	check(response.get("line", []) == [small, large, finish], "double block order: keep the 4/2 ready instead of the 3/1")
+	check(ELCombatSearch._surviving_defence(ctx, duel, [small, large, finish], true).is_empty(),
+		"double block order: leave the stronger survivor in place")
+	check(duel.snapshot() == before, "double block order: trying both orders preserves the position")
+	var legal := true
+	for step: Dictionary in response.get("line", []): legal = legal and ELCombatSearch.apply(duel, step)
+	check(legal and duel.attacker == 1 and duel.can_attack(8) and not duel.creatures.has(9)
+		and duel.heroes[1].health == 16 and duel.heroes[0].mana == 0,
+		"double block order: drain the last ether through regeneration and counterattack with the larger Velos")
+
+func _third_blocker() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el2_hold_third_blocker.json"))
+	var duel := ELDuel.new()
+	if not duel.restore(profile, document):
+		check(false, "third blocker: " + duel.error)
+		return
+	var ctx := Fixtures.context(profile, 0)
+	var attack := duel.search_copy()
+	check(attack.toggle_attack(6) and attack.end_phase() and ELCombatSearch._foe_win_proven(ctx, attack, 1, 10000),
+		"third blocker: the attack gives the opponent a forced win next turn")
+	if attack.scripts != null and attack.scripts.search_only: attack.scripts.close()
+	var legal := duel.end_phase()
+	for id in [7, 8, 9, 12, 13, 14]: legal = legal and duel.toggle_attack(id)
+	for id in [10, 11]: legal = legal and duel.use_ability(id, "brood", -1)
+	legal = legal and duel.end_phase() and duel.assign_block(6, 12) and duel.assign_block(15, 13) and duel.assign_block(16, 14)
+	check(legal and duel.end_phase() and duel.heroes[0].health == 2 and duel.phase != ELDuel.Phase.FINISHED,
+		"third blocker: passing survives the six-creature counterattack at two health")
+
+func _gaze_exchange() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var ctx := Fixtures.context(profile, 1)
+	ctx.smart = true
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el2_gaze_before_blocks.json"))
+	for rested in [[], [5, 7, 9, 11], [7, 9, 10, 11]]:
+		var duel := ELDuel.new()
+		if not duel.restore(profile, document):
+			check(false, "gaze exchange: " + duel.error)
+			return
+		for id in rested: duel.creatures[id].resting = true
+		var hold := duel.search_copy()
+		var attack := duel.search_copy()
+		var legal := hold.end_phase() and attack.toggle_attack(6) and attack.toggle_attack(8) and attack.toggle_attack(12) and attack.end_phase()
+		check(legal and attack.phase == ELDuel.Phase.DEFENCE, "gaze exchange: legal group attack with %s resting" % [rested])
+		var before := attack.snapshot()
+		var veto := ELCombatSearch._gaze_exchange(ctx, attack, hold, ELCombatSearch.side_value(ctx, hold, 1), ELCombatSearch.side_value(ctx, hold, 0))
+		check(veto == rested.is_empty(), "gaze exchange: needs both Gaze and a follow-up block with %s resting" % [rested])
+		check(attack.snapshot() == before, "gaze exchange: retain the original attackers and defenders with %s resting" % [rested])
+		for board in [attack, hold]:
+			if board.scripts != null and board.scripts.search_only: board.scripts.close()
+
+func _final_discard() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var ctx := Fixtures.context(profile, 0)
+	ctx.smart = true
+	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../tools/duel_ai_positions/el2_clear_last_flyer.json"))
+	var duel := ELDuel.new()
+	if not duel.restore(profile, document):
+		check(false, "final discard: " + duel.error)
+		return
+	var before := duel.snapshot()
+	var plan := ELCombatSearch._clear_last_army(ctx, duel)
+	check(not plan.is_empty() and duel.snapshot() == before, "final discard: plan without changing cards, creatures or random state")
+	var enemy: Dictionary = duel.heroes[1]
+	var slot: int = enemy.deck.find("BLDG")
+	check(slot >= 0, "final discard: the opposing spellbook has a flyer")
+	if slot < 0: return
+	enemy.spell_uses[slot] += 1
+	check(ELCombatSearch._clear_last_army(ctx, duel).is_empty(), "final discard: a remaining charge lets the opponent draw another flyer")
+	enemy.spell_uses[slot] -= 1
+	duel.heroes[0].mana = duel.cost("GRUN") + duel.cost("CURS")
+	check(ELCombatSearch._clear_last_army(ctx, duel).is_empty(), "final discard: keep the army when there is no ether to redeploy")
+
+func _wall_pressure() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var ctx := Fixtures.context(profile, 0)
+	ctx.smart = true
+	var line := [{"kind": "attack", "id": 2}, {"kind": "end_phase"}]
+	for hp in [3, 4]:
+		var duel := Fixtures.build(profile, {"heroes": [{"mana": 10, "hand": ["OVRL"]}, {"health": hp}],
+			"creatures": [{"card": "HOPR", "owner": 0}, {"card": "MNHP", "owner": 0},
+				{"card": "MNHP", "owner": 0}, {"card": "MNHP", "owner": 0},
+				{"card": "RKWL", "owner": 1}, {"card": "WLMG", "owner": 1}]})
+		var before := duel.snapshot()
+		var plan := ELCombatSearch._pressure_walls(ctx, duel, line)
+		check(duel.snapshot() == before, "wall pressure: planning preserves the live board at %d HP" % hp)
+		if hp == 4:
+			check(plan.is_empty(), "wall pressure: at 4 HP a wall could pick off a small attacker")
+			continue
+		var legal := not plan.is_empty()
+		for step: Dictionary in plan.get("line", []):
+			legal = legal and ELCombatSearch.apply(duel, step)
+		legal = legal and duel.assign_block(6, 3) and duel.assign_block(7, 2) and duel.end_phase()
+		check(legal and duel.heroes[1].health == 1 and duel.army(0).size() == 4,
+			"wall pressure: covering both large attackers leaves the hero at one and all four attackers alive")
 
 ## Compare the horizon estimate with a legal defence in declaration order.
 func _block_coverage() -> void:
@@ -582,8 +1107,8 @@ func _repeated_cards() -> void:
 	ELCombatSearch.smart_engine_ms = saved_ms
 	ELCombatSearch.reset_caches()
 
-## Curse takes creatures from the front of the displayed hand. Newly drawn
-## cards can be at the front even when they occupy the last storage slots.
+## The native estimate discards from the front of the displayed hand.
+## The duel draws random victims, so the next move must be reconsidered.
 func _curse_hand_order() -> void:
 	for edition: String in ["el1", "el2"]:
 		var profile := _profile(edition)
@@ -601,30 +1126,61 @@ func _curse_hand_order() -> void:
 		var after := duel.search_copy()
 		check(after.cast(0, 0), "curse hand order: %s Curse resolves" % edition)
 		var ctx := Fixtures.context(profile, 0)
-		for slot in [12, 15]:
-			var survivor: int = after.heroes[0].hand_slots.find(slot)
-			var legal := survivor >= 0 and after.search_copy().cast(survivor, -1)
+		for slot in [12, 13, 14, 15]:
 			var model := ELCombatBrain.fight(ctx, duel, 4, [[3, 0, -1, 0], [3, slot, -99, 0]])
-			check(model.get("played", 0) == (2 if legal else 1),
-				"curse hand order: %s follow-up summon from page %d agrees with duel rules" % [edition, slot])
+			check(model.get("played", 0) == (2 if slot == 12 else 1),
+				"curse hand order: %s native estimate uses display rank for page %d" % [edition, slot])
+		var cast := {"kind": "cast", "index": 0, "card": "CURS", "target": 0, "grave": -1, "power": 0}
+		ELCombatSearch.reset_caches()
+		ELCombatSearch._remember(duel, [cast, {"kind": "end_phase"}])
+		check(after.heroes[0].hand.size() == 12 and ELCombatSearch._recall(after).is_empty(),
+			"curse hand order: %s replan after three random discards instead of passing" % edition)
+
+## This search sees an uncontested summon after blocking. Keep that plan
+## only for the board reached by actually making the chosen block.
+func _cast_after_block() -> void:
+	for edition: String in ["el1", "el2"]:
+		var profile := _profile(edition)
+		if profile == null: continue
+		var duel := Fixtures.build(profile, {"phase": "defence", "attacks": [2],
+			"heroes": [{"health": 20, "mana": 0}, {"health": 15, "mana": 0, "channels": 5, "hand": ["KBWR"]}],
+			"creatures": [{"card": "ORSH", "owner": 0, "power": 2, "toughness": 1, "flags": []},
+				{"card": "ORSH", "owner": 1, "power": 3, "toughness": 4, "flags": []}]})
+		duel.smart_sides = [1]
+		ELCombatSearch.reset_caches()
+		var block := ELCombatSearch.think(duel)
+		var declined := duel.search_copy()
+		check(declined.end_phase() and ELCombatSearch._recall(declined).is_empty(), edition + ": declining the block invalidates the summon")
+		check(block.get("kind") == "block" and ELCombatSearch.apply(duel, block) and duel.end_phase(),
+			edition + ": block before the planned summon")
+		var stats := {}
+		var summon := ELCombatSearch.think(duel, stats)
+		check(stats.get("engine") == "defence_plan" and summon.get("card") == "KBWR" and ELCombatSearch.apply(duel, summon),
+			edition + ": carry the legal summon through combat into the next turn")
+	ELCombatSearch.reset_caches()
 
 ## A second Zap wins with two ether, or with one ether and Ether Drop.
+## For three Zaps the same Drop needs one ether left after paying for it.
 ## Keep the defence plan when it still leaves the winning sequence open.
 func _next_turn_cast() -> void:
 	var profile := _profile("el2")
 	if profile == null: return
 	for scenario: Array in [["ZAPP", 2, "KBWR"], ["GBAT", 2, "KBWR"],
-			["ZAPP", 1, "KBWR"], ["ZAPP", 1, "MNDP"], ["GBAT", 1, "KBWR"]]:
+			["ZAPP", 1, "KBWR"], ["ZAPP", 1, "MNDP"], ["GBAT", 1, "KBWR"],
+			["ZAPP", 2, "KBWR", 3], ["ZAPP", 2, "MNDP", 3],
+			["ZAPP", 1, "KBWR", 3], ["ZAPP", 1, "MNDP", 3]]:
 		var draw: String = scenario[0]
 		var ether: int = scenario[1]
 		var forecast: String = scenario[2]
-		var hand := ["KBWR", "ZAPP"]
-		if ether == 1: hand.append("MNDP")
+		var damage := int(scenario[3]) if scenario.size() > 3 else 2
+		var hand := ["KBWR"]
+		for i in damage - 1: hand.append("ZAPP")
+		for i in damage - ether: hand.append("MNDP")
 		var uses := []
 		uses.resize(hand.size() + 1)
 		uses.fill(1)
 		var duel := Fixtures.build(profile, {"phase": "defence", "heroes": [
-			{"health": 2, "mana": 0}, {"health": 15, "channels": ether, "mana": ether,
+			{"health": damage, "mana": 0}, {"health": 15, "channels": ether, "mana": ether,
 			"hand": hand, "deck": hand + [draw], "pages": range(hand.size()), "spell_uses": uses}]})
 		duel.setup.puzzle_fixed_hands = false
 		duel.smart_sides = [1]
@@ -638,13 +1194,13 @@ func _next_turn_cast() -> void:
 			check(planned == cast and ELCombatSearch.apply(duel, planned), "next turn cast: an unaffordable draw preserves the legal summon")
 		else:
 			if forecast == "MNDP":
-				check(planned == cast, "next turn cast: the planned Ether Drop still funds both Zaps")
+				check(planned == cast, "next turn cast: the planned Ether Drop still funds %d Zaps" % damage)
 			else:
-				check(planned.is_empty(), "next turn cast: reconsider the summon with %d starting ether" % ether)
+				check(planned.is_empty(), "next turn cast: reconsider the summon with %d starting ether for %d Zaps" % [ether, damage])
 			for step in hand.size():
 				if duel.phase == ELDuel.Phase.FINISHED: break
 				ELCombatSearch.apply(duel, ELCombatSearch.think(duel))
-			check(duel.winner == 1, "next turn cast: both Zaps deal lethal under the duel rules")
+			check(duel.winner == 1, "next turn cast: %d Zaps deal lethal under the duel rules" % damage)
 	ELCombatSearch.reset_caches()
 
 ## A hand of one card more than the model holds: that last card wins.
@@ -672,6 +1228,7 @@ func _crowded() -> void:
 		check(String(command.get("kind", "")) == "cast" and String(command.get("card", "")) == "COMT" and int(command.get("target", 0)) == 1,
 			"crowded: %s the last card's Comet is cast at the hero (%s, by %s)" % [edition, str(command), stats.get("engine", "-")])
 		check(String(stats.get("unsupported", "")) == "hand0", "crowded: %s the decision tells what the model left out" % edition)
+		check(stats.get("fights", -1) == 0, "crowded: skip native lookahead on an incomplete hand")
 		break
 
 ## Ten unblockable attackers deal 14 to a hero at 14 with a heal for 2, and
@@ -748,6 +1305,30 @@ func _comet() -> void:
 		if next.is_empty() or not ELCombatSearch.apply(copy, next): copy.end_phase()
 	check(not (copy.phase == ELDuel.Phase.FINISHED and copy.winner == 1), "comet: the hero survives the 5/5's turn")
 
+func _recovery() -> void:
+	var profile := _profile("el2")
+	if profile == null: return
+	var path := ProjectSettings.globalize_path("res://").path_join("../tools/duel_ai_positions/el2_attack_for_jury_rigs.json").simplify_path()
+	var board := ELDuel.new()
+	if not board.restore(profile, JSON.parse_string(FileAccess.get_file_as_string(path))):
+		check(false, "recovery: restore taxed worm attack")
+		return
+	var hold := board.search_copy()
+	var reply := board.search_copy()
+	check(hold.end_phase() and reply.toggle_attack(2) and reply.end_phase() and reply.assign_block(3, 2)
+		and reply.end_phase() and not reply.creatures.has(2), "recovery: the block kills the worm")
+	var original := reply.snapshot()
+	check(ELCombatSearch._can_recover_attacker(hold, reply, 2) and reply.snapshot() == original,
+		"recovery: Jury Rigs restores the worm on a copy")
+	var unsafe := reply.search_copy()
+	unsafe.heroes[0].health = 1
+	check(not ELCombatSearch._can_recover_attacker(hold, unsafe, 2), "recovery: no credit through lethal damage")
+	var missing := reply.search_copy()
+	missing.heroes[0].hand[missing.heroes[0].hand.find("JRRG")] = "TWEN"
+	check(not ELCombatSearch._can_recover_attacker(hold, missing, 2), "recovery: no credit for a possible future draw")
+	hold.heroes[0].grave.append("MCWO")
+	check(not ELCombatSearch._can_recover_attacker(hold, reply, 2), "recovery: a prior grave already enables the spell")
+
 ## What is remembered between thinks is kept by the whole duel.
 func _place() -> void:
 	var el1 := _profile("el1")
@@ -769,6 +1350,38 @@ func _place() -> void:
 	ELCombatSearch._remember(duel, [sent, {"kind": "end_phase"}], 11)
 	ELCombatSearch.apply(after, sent)
 	check(not ELCombatSearch._recall(after, 11).is_empty() and ELCombatSearch._recall(after, 12).is_empty(), "place: a plan belongs to the opponent that chose it")
+	var board := Fixtures.build(el1, {"heroes": [{"health": 20, "mana": 20, "hand": ["GROG"]}, {"health": 20}],
+		"creatures": [{"card": "GROG", "owner": 0}]})
+	var summon := {"kind": "cast", "index": 0, "card": "GROG", "target": -1, "grave": -1, "power": 0}
+	var developed := board.search_copy()
+	var plan := [summon, {"kind": "end_phase"}]
+	ELCombatSearch._remember(board, plan, 11)
+	check(ELCombatSearch.apply(developed, summon) and not ELCombatSearch._recall(developed, 11).is_empty(),
+		"place: cached pass after summoning")
+	ELCombatSearch._remember(board, plan, 11, false, false, false, true)
+	check(ELCombatSearch._recall(developed, 11).is_empty(), "place: reconsidering a pass removes the old plan")
+	ELCombatSearch._remember(board, plan, 11, true)
+	ELCombatSearch._remember(board, plan, 11, false, false, false, true)
+	check(not ELCombatSearch._recall(developed, 11).is_empty(), "place: reconsidering a pass preserves a proven win")
+	var buffs := Fixtures.build(el1, {"heroes": [{"health": 20, "mana": 20, "hand": ["SHCL", "SHCL"]}, {"health": 20}],
+		"creatures": [{"card": "GROG", "owner": 0}, {"card": "GROG", "owner": 1}]})
+	var buff := {"kind": "cast", "index": 0, "card": "SHCL", "target": 2, "grave": -1, "power": 0}
+	var misplaced := buff.duplicate()
+	misplaced.target = 3
+	ELCombatSearch._remember(buffs, [buff, misplaced], 11)
+	check(ELCombatSearch.apply(buffs, buff) and buffs.search_copy().cast(0, 3) and ELCombatSearch._recall(buffs, 11).is_empty(),
+		"place: don't follow a buff on our fighter with a cached buff on the enemy")
+	var swarm := ELDuel.new()
+	var path := ProjectSettings.globalize_path("res://").path_join("../tools/duel_ai_positions/el1_keep_mixed_swarm.json").simplify_path()
+	if swarm.restore(el1, JSON.parse_string(FileAccess.get_file_as_string(path))):
+		var line := [{"kind": "attack", "id": 6}, {"kind": "attack", "id": 17}, {"kind": "end_phase"}]
+		var context := Fixtures.context(el1, 1)
+		context.smart = true
+		context.budget = 100000
+		check(not ELCombatSearch._check_attack_exchange(context, swarm, line, true).is_empty(),
+			"place: cover the Queen and reserve the strongest blocker to kill the Worker")
+	else:
+		check(false, "place: restore the swarm")
 	# And to the hero that chose it: the steps of a line past the end of
 	# that hero's phase are the other hero's, and no plan for it.
 	ELCombatSearch.reset_caches()

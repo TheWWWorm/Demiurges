@@ -10,9 +10,16 @@ extends SceneTree
 ##   move and what must come of its play:
 ##     win      it wins the duel before the turn passes on
 ##     survive  its hero lives through the fight, with min_health if specified
+##              include_opening also checks the defender's next command
+##              and min_army sets the minimum surviving army size
 ##     attack   it attacks and retains min_ether if specified
 ##     spare    it keeps the named card this phase and attacks if requested
-##     keep     it does not lose a creature in a fight that hurts nobody
+##     keep     it does not lose a creature in a fight that hurts nobody.
+##     hold     it ends the phase immediately, even if a creature will expire.
+##              min_army includes creatures summoned before the fight.
+##              ready names a creature needed for the counterattack.
+##              retain lists spells or abilities to keep in an attack plan.
+##              hold_back requires no attack declaration.
 ##     use      it uses the named ability this phase
 ##     cast     it casts the named card this phase
 ##     aim      it aims no harm at its own side (a damaging or crippling
@@ -70,6 +77,7 @@ func _initialize() -> void:
 	if only.is_empty() or "forecast".contains(only): _forecast()
 	if only.is_empty() or "leaf_cache".contains(only): _leaf_cache()
 	if only.is_empty() or "aftershock".contains(only): _aftershock()
+	if only.is_empty() or "defensive_trade".contains(only): _defensive_trade()
 	_positions(only)
 	print("%d failures" % failures.size())
 	quit(1 if not failures.is_empty() else 0)
@@ -310,6 +318,48 @@ func _passing() -> void:
 		_defensive_ether(profile)
 	ELCombatSearch.smart_engine = previous
 
+## A short search used to lose the 1/3 without killing either attacker.
+## More blockers on the 6/4 take it down for the same cost.
+func _defensive_trade() -> void:
+	var profile := _profile("el1")
+	if profile == null: return
+	var duel := Fixtures.build(profile, {
+		"attacker": 1, "phase": "defence", "attacks": [6, 7],
+		"heroes": [{"health": 30, "mana": 0}, {"health": 30, "mana": 0}],
+		"creatures": [{"owner": 0, "card": "KBWR"}, {"owner": 0, "card": "PRAT"},
+			{"owner": 0, "card": "KBGD"}, {"owner": 0, "card": "ORGD"},
+			{"owner": 1, "card": "OREL"}, {"owner": 1, "card": "PRAT"}],
+	})
+	if duel == null:
+		check(false, "el1: defensive trade fixture loads")
+		return
+	var line := [{"kind": "block", "id": 3, "target": 7}, {"kind": "block", "id": 4, "target": 6},
+		{"kind": "block", "id": 5, "target": 6}, {"kind": "end_phase"}]
+	var improved := ELCombatSearch._surviving_defence(Fixtures.context(profile, 0), duel, line, true)
+	for step: Dictionary in improved.get("line", line):
+		if not ELCombatSearch.apply(duel, step): break
+	check(duel.phase == ELDuel.Phase.ATTACK and duel.heroes[0].health == 30
+		and duel.army(0).size() >= 3 and not duel.creatures.has(6),
+		"el1: a short defence kills the 6/4 while preserving three blockers and all hero health")
+	# The 1/1 stays ready after attacking. Blocking the 6/4 instead saves
+	# five health but lets the 1/1 stop the winning counterattack.
+	duel = Fixtures.build(profile, {
+		"attacker": 1, "phase": "defence", "attacks": [3, 4],
+		"heroes": [{"health": 20, "mana": 0}, {"health": 6, "mana": 0}],
+		"creatures": [{"owner": 0, "card": "WLBL", "flags": []},
+			{"owner": 1, "card": "OREL", "flags": []}, {"owner": 1, "card": "STRT", "flags": ["Restless"]}],
+	})
+	if duel == null:
+		check(false, "el1: restless counterattack fixture loads")
+		return
+	line = [{"kind": "block", "id": 2, "target": 4}, {"kind": "end_phase"}]
+	improved = ELCombatSearch._surviving_defence(Fixtures.context(profile, 0), duel, line, true)
+	for step: Dictionary in improved.get("line", line):
+		if not ELCombatSearch.apply(duel, step): break
+	check(duel.toggle_attack(2) and duel.end_phase() and not duel.block_problem(4, 2).is_empty()
+		and duel.end_phase() and duel.winner == 0,
+		"el1: the only ready blocker is removed for the winning counterattack")
+
 func _defensive_ether(profile: ELProfile) -> void:
 	var duel := Fixtures.build(profile, {
 		"heroes": [{"health": 12, "mana": 1, "hand": ["MNTP", "FOGG"]}, {"health": 20, "mana": 0}],
@@ -406,12 +456,15 @@ func _positions(only: String) -> void:
 			continue
 		var budget := ELCombatSearch.smart_engine_budget
 		var time_cap := ELCombatSearch.smart_engine_ms
+		var workers := ELCombatSearch.smart_engine_workers
+		ELCombatSearch.smart_engine_workers = int(document.expect.get("workers", workers))
 		if document.expect.has("engine_budget"):
 			ELCombatSearch.smart_engine_budget = int(document.expect.engine_budget)
 			ELCombatSearch.smart_engine_ms = 0
 		var result := _play(duel, document.expect)
 		ELCombatSearch.smart_engine_budget = budget
 		ELCombatSearch.smart_engine_ms = time_cap
+		ELCombatSearch.smart_engine_workers = workers
 		check(result.is_empty(), "%s: %s%s" % [name.get_basename(), document.get("about", ""), "" if result.is_empty() else " -- " + result])
 
 ## Plays the position until the expectation is settled; "" when it is met.
@@ -425,6 +478,7 @@ func _play(duel: ELDuel, expect: Dictionary) -> String:
 	var foes := duel.army(1 - side).size()
 	var health := int(duel.heroes[1 - side].health)
 	var said: Array[String] = []
+	var retain: Array = expect.get("retain", []).duplicate()
 	# An ability or spell may be given turns of its hero to be used in (`within`): one
 	# that costs health is as well used a turn later as at once.
 	var within := int(expect.get("within", 1))
@@ -438,7 +492,11 @@ func _play(duel: ELDuel, expect: Dictionary) -> String:
 			if duel.attacker == side: own_turns += 1
 		match kind:
 			"win", "keep", "aim": if over: break
-			"survive": if over or duel.phase != ELDuel.Phase.DEFENCE: break
+			"survive":
+				if over or duel.phase != ELDuel.Phase.DEFENCE:
+					if not expect.get("include_opening", false): break
+					if not over or duel.active_side() != side or duel.phase != ELDuel.Phase.ATTACK:
+						return "expected defender's next attack phase: " + ", ".join(said)
 			"attack", "spare", "develop": if over or duel.phase != phase: break
 			"use", "cast":
 				if within > 1:
@@ -451,9 +509,20 @@ func _play(duel: ELDuel, expect: Dictionary) -> String:
 		var harm := own_harm(duel, acting, command)
 		# A command counts only once the rules have taken it.
 		var applied := not command.is_empty() and ELCombatSearch.apply(duel, command)
+		if kind == "hold":
+			return "" if applied and acting == side and command.kind == "end_phase" else "expected a pass, got " + str(command)
+		if kind == "survive" and over:
+			if not applied: return "invalid opening command: " + _describe(command)
+			said.append(_describe(command))
+			break
 		if acting == side:
 			said.append(_describe(command) + ("" if applied or command.is_empty() else " (refused)"))
+			if applied and not retain.is_empty():
+				if command.kind == "cast": retain.erase(command.card)
+				if command.kind == "ability": retain.erase(command.key)
 			if applied and command.get("kind", "") == "attack": attacked = true
+			if attacked and kind == "keep" and expect.get("hold_back", false):
+				return "committed to the attack: " + ", ".join(said)
 			if applied and kind == "spare" and command.get("kind", "") == "cast" and command.get("card", "") == expect.card: return "cast it: " + ", ".join(said)
 			if applied and kind == "use" and attacked and expect.get("before_attack", false): return "attacked first: " + ", ".join(said)
 			if applied and kind == "use" and command.get("kind", "") == "ability" and command.get("key", "") == expect.ability: return ""
@@ -468,12 +537,22 @@ func _play(duel: ELDuel, expect: Dictionary) -> String:
 			if duel.phase == ELDuel.Phase.DEFENCE and [duel.round_number, duel.attacker] == turn:
 				return "defence never ended: " + line
 			if finished and duel.winner != side: return "the hero died: " + line
+			if expect.has("remove") and duel.creatures.has(int(expect.remove)):
+				return "left the attacker alive: " + line
+			for id in expect.get("ready_ids", []):
+				if not duel.ready(int(id)): return "lost or exhausted #%d: %s" % [int(id), line]
+			if duel.army(side).size() < int(expect.get("min_army", 0)):
+				return "too few defenders left: " + line
 			if expect.has("army_card") and not duel.army(side).any(func(unit: Dictionary) -> bool: return unit.card == expect.army_card):
 				return "missing %s after defending: %s" % [expect.army_card, line]
 			if expect.has("min_health") and int(duel.heroes[side].health) < int(expect.min_health):
 				return "defended with %d health: %s" % [int(duel.heroes[side].health), line]
 			return ""
 		"develop":
+			if not retain.is_empty(): return "dropped planned actions %s: %s" % [str(retain), line]
+			if expect.get("clear_creatures", false) and (not duel.army(1 - side).is_empty() \
+					or duel.heroes[1 - side].hand.any(func(card: String) -> bool: return duel.profile.table("CombatCreatures").has(card))):
+				return "opponent can still field a creature: " + line
 			if duel.creatures.has(int(expect.remove)): return "left the opposing creature alive: " + line
 			if not duel.army(side).any(func(unit: Dictionary) -> bool: return unit.card == expect.army_card):
 				return "missing %s after development: %s" % [expect.army_card, line]
@@ -481,16 +560,43 @@ func _play(duel: ELDuel, expect: Dictionary) -> String:
 		"attack":
 			if finished and duel.winner == side: return ""
 			if not attacked: return "no attack: " + line
+			if duel.attacks.size() < int(expect.get("min_attackers", 0)): return "too few attackers: " + line
+			if not retain.is_empty(): return "dropped planned actions %s: %s" % [str(retain), line]
+			if expect.has("min_second_power"):
+				var powers := duel.attacks.map(func(id: int) -> int: return duel.creatures[id].power)
+				powers.sort()
+				if powers.size() < 2 or powers[-2] < expect.min_second_power: return "only one strong attacker: " + line
+			if duel.global_enchantment_count("LSDS") < int(expect.get("min_attack_tax", 0)):
+				return "lifted the attack tax before the counterattack: " + line
 			if int(duel.heroes[side].mana) < int(expect.get("min_ether", 0)):
 				return "only %d ether left after declaring attackers: %s" % [duel.heroes[side].mana, line]
 			return ""
-		"spare": return "no attack: " + line if expect.get("attack", false) and not attacked else ""
+		"spare":
+			if expect.has("army_card") and not duel.army(side).any(func(unit: Dictionary) -> bool: return unit.card == expect.army_card):
+				return "missing %s after saving the spell: %s" % [expect.army_card, line]
+			return "no attack: " + line if expect.get("attack", false) and not attacked else ""
 		"use": return "not used: " + line
 		"cast": return "not cast: " + line
 		"aim": return "" if not expect.get("win", false) or (finished and duel.winner == side) else "no win: " + line
 		"keep":
 			if finished: return ""
-			var lost := duel.army(side).size() < army
+			if not retain.is_empty(): return "dropped planned actions %s: %s" % [str(retain), line]
+			for target in expect.get("withstand_sting", []):
+				var tested := false
+				for unit: Dictionary in duel.army(1 - side):
+					if not duel.can_use_ability(unit.id, "sting", duel.abilities(unit.id)): continue
+					var trial := duel.search_copy()
+					tested = trial.use_ability(unit.id, "sting", int(target))
+					var alive := trial.creatures.has(int(target))
+					if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
+					if tested and not alive: return "one Sting kills #%d: %s" % [int(target), line]
+					if tested: break
+				if not tested: return "could not test Sting on #%d: %s" % [int(target), line]
+			for id in expect.get("ready_ids", []):
+				if not duel.ready(int(id)): return "lost or exhausted #%d: %s" % [int(id), line]
+			if expect.has("ready") and not duel.ready(int(expect.ready)):
+				return "left the counterattack uncovered: " + line
+			var lost := duel.army(side).size() < int(expect.get("min_army", army))
 			var gained := duel.army(1 - side).size() < foes or int(duel.heroes[1 - side].health) < health
 			return "" if not lost or gained else "lost a creature for nothing: " + line
 	return ""
