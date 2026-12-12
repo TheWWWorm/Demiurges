@@ -23,7 +23,7 @@ const SOURCES := ["res://src/render/day_night.gd", "res://src/render/adventure_b
 	"res://src/render/path_trace_reconstruction.gd", "res://src/render/glow_lights.gd",
 	"res://addons/godot_pathtracer/pt_effect.gd", "res://addons/godot_pathtracer/pt_shaders.gd",
 	"res://addons/godot_pathtracer/pt_scene.gd", "res://addons/godot_pathtracer/pt_ranges.gd",
-	"res://addons/godot_pathtracer/pt_compositor.gd",
+	"res://addons/godot_pathtracer/pt_compositor.gd", "res://addons/godot_pathtracer/pt_mips.gd",
 	"res://src/render/path_tracing.gd", "res://../tools/world_map_lighting_capture.gd"]
 var view: Node
 var cycle: ELDayNight

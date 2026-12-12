@@ -37,6 +37,8 @@ extends CompositorEffect
 ##        float32 xyz, count, uint32, float32 xy bytes; dynamic: it will be posed;
 ##        box (optional): the AABB it stays in, for frame.reach
 ##   ["material", id, record]                pt_scene.gd record()
+##   ["uv", id, bytes]                       the slot's vec4 atlas scale and offset
+##   ["stir", id]                            a shadow caster appeared, moved or disappeared
 ##   ["pose", id, positions]                 new vertex positions (empty: only
 ##                                           run the deform hook again)
 ##   ["glow", id, alias table, area, bounds] it lights its surroundings, see
@@ -60,6 +62,7 @@ extends CompositorEffect
 
 const SHADERS := preload("pt_shaders.gd")
 const Ranges := preload("pt_ranges.gd")
+const Mips := preload("pt_mips.gd")
 
 const SLOT_BYTES := 80
 const STIRS := 1 << 20   # pt_shaders.gd SLOT_STIRS (where the record, until it is sent, has SURFACE_PRIMARY_CULL_BACK)
@@ -126,6 +129,8 @@ var _vertex_capacity := 1 << 20
 var _corner_capacity := 2 << 20
 var _layer_mipmaps := 9
 var nearest_texels := false
+var perceptual_f0 := false   # PtScene packs sqrt(F0) for ordinary materials
+var linear_mips := false     # correct generated colour levels for secondary rays
 var _user_vec4 := 1
 var _user_textures := 0
 var _deform_vec4 := 0
@@ -207,6 +212,8 @@ var _lamp_sorts := 0
 var _grid_changed := false
 var _lamp_set := RID()
 var _albedo := RID()
+var _mip_shader := RID()
+var _mips: Mips
 var _sheets := RID()
 var _layer_storage := 0
 var _sheet_storage := 0
@@ -298,6 +305,8 @@ func _init(setup := {}) -> void:
 	sheets = mini(int(setup.get("sheets", sheets)), 255)
 	_layer_mipmaps = 1 + int(floor(log(float(layer_size)) / log(2.0) + 0.001))
 	nearest_texels = bool(setup.get("nearest", false))
+	perceptual_f0 = bool(setup.get("perceptual_f0", false))
+	linear_mips = bool(setup.get("linear_mips", true)) and not nearest_texels and layer_size >= 4 and layer_size % 4 == 0
 	_user_vec4 = maxi(int(setup.get("user_vec4", 0)), 1)
 	_user_textures = int(setup.get("user_textures", 0))
 	if String(setup.get("deform", "")) != "": _deform_vec4 = maxi(int(setup.get("deform_vec4", 0)), 1)
@@ -313,6 +322,7 @@ func _init(setup := {}) -> void:
 	_frame_bytes = SHADERS.FRAME_BYTES + _user_vec4 * 16 + ((light_limit + 31) / 32) * 4
 	_auto_glass = SHADERS.auto_glass(setup)
 	_sources = SHADERS.sources(setup)
+	if linear_mips: _sources["mips"] = Mips.SOURCE
 	if _with_glows: _sources["posed_glow"] = SHADERS.POSED_GLOW
 	# Small direct loops never read the grid. Keep it for overrides and
 	# custom hooks, which can read the cell buffer independently.
@@ -381,15 +391,28 @@ func _take_uploads() -> Array:
 	return pending
 
 # Initial loads allocate in ascending order. Build the lookup only when
-# recycling starts, and replace payloads only in the unpublished batch.
-func _replace_upload(key: int, data: PackedByteArray) -> bool:
+# recycling starts or a second use changes the role of a layer. Only
+# unpublished uploads can be replaced.
+func _upload_index(key: int) -> int:
 	if _pending_slots.is_empty():
 		for i in _pending_ops.size():
 			var op: Array = _pending_ops[i]
 			_pending_slots[(int(op[1]) << 1) | int(op[0] == "sheet")] = i
-	var at: int = _pending_slots.get_or_add(key, _pending_ops.size())
+	return _pending_slots.get_or_add(key, _pending_ops.size())
+
+func _replace_upload(key: int, data: PackedByteArray, colour := false) -> bool:
+	var at := _upload_index(key)
 	if at == _pending_ops.size(): return false
-	_pending_ops[at][2] = data
+	var pending: Array = _pending_ops[at]
+	if pending[0] == "colour_mips":
+		# The layer has been recycled since a request to filter it in place.
+		pending[0] = "layer"
+		pending.append(data)
+	else:
+		pending[2] = data
+	# Recycling may change a normal map to an albedo, or the reverse.
+	if colour and pending.size() == 3: pending.append(true)
+	elif not colour and pending.size() == 4: pending.resize(3)
 	return true
 
 ## One sheet: sheet_size square RGBA8.
@@ -400,13 +423,26 @@ func queue_sheet(sheet: int, data: PackedByteArray) -> void:
 	elif _replace_upload((sheet << 1) | 1, data): return
 	_pending_ops.append(["sheet", sheet, data])
 
-## One texture layer: layer_size square RGBA8 with every mipmap.
-func queue_layer(layer: int, data: PackedByteArray) -> void:
+## One texture layer: layer_size square RGBA8 with every mipmap. Set colour
+## for generated sRGB mips only. Authored chains and data maps stay verbatim.
+func queue_layer(layer: int, data: PackedByteArray, colour := false) -> void:
 	if _closed or state() == FAILED: return
+	colour = colour and linear_mips
 	if _pending_slots.is_empty() and layer > _last_layer:
 		_last_layer = layer
-	elif _replace_upload(layer << 1, data): return
-	_pending_ops.append(["layer", layer, data])
+	elif _replace_upload(layer << 1, data, colour): return
+	_pending_ops.append(["layer", layer, data, true] if colour else ["layer", layer, data])
+
+## A generated layer previously used only at level zero is now also used
+## as sRGB colour. Leave the base intact and avoid a second texture upload.
+func queue_colour_mips(layer: int) -> void:
+	if not linear_mips or _closed or state() == FAILED or layer < 0 or layer >= layers: return
+	var at := _upload_index(layer << 1)
+	if at == _pending_ops.size():
+		_pending_ops.append(["colour_mips", layer])
+	else:
+		var pending: Array = _pending_ops[at]
+		if pending.size() == 3: pending.append(true)
 
 ## `full`: everything, history included; otherwise the geometry only (every
 ## object must be sent again right after it).
@@ -543,7 +579,7 @@ func _compile_programs() -> void:
 	var compiled := {}
 	var device := RenderingServer.get_rendering_device()
 	if device != null:
-		for program: String in ["expand", "skin", "lamps", "posed_glow", "filter", "composite", "trace"]:
+		for program: String in ["expand", "skin", "lamps", "posed_glow", "mips", "filter", "composite", "trace"]:
 			if not _sources.has(program): continue
 			var source := RDShaderSource.new()
 			source.language = RenderingDevice.SHADER_LANGUAGE_GLSL
@@ -651,6 +687,10 @@ func _prepare() -> bool:
 		if not _lamp_shader.is_valid(): return false
 		_lamp_pipeline = _rd.compute_pipeline_create(_lamp_shader)
 		if not _lamp_pipeline.is_valid(): return false
+	if linear_mips:
+		_mip_shader = _create(programs.get("mips"), COMPUTE_STAGE, "PT colour mips")
+		_mips = Mips.new()
+		if not _mips.prepare(_rd, _mip_shader, layer_size): _disable_mips()
 	_filter_shader = _create(programs.get("filter"), COMPUTE_STAGE, "PT filter")
 	_composite_shader = _create(programs.get("composite"), COMPUTE_STAGE, "PT composite")
 	_trace_shader = _create(programs.get("trace"), COMPUTE_STAGE, "PT trace")
@@ -863,10 +903,16 @@ func _grow_textures(ops: Array, native: bool) -> bool:
 	_rd.free_rid(old)
 	return true
 
+func _disable_mips() -> void:
+	_mips.clear()
+	_mips = null
+	push_warning("Path tracing: colour mip filtering unavailable, using the uploaded mipmaps")
+
 func _apply_ops(ops: Array) -> void:
 	# Pose, skin and material updates leave allocation counts unchanged.
 	# Avoid scanning every skipped object on each animation frame.
 	var limits_changed := _stats.is_empty() and not ops.is_empty()
+	var colours: Variant   # allocated only when a colour layer arrives
 	# A level can arrive in a single packet. Allocate for its initial batch
 	# once, before there is data to copy or any skin bindings to rebuild.
 	if _rd != null and _slots.is_empty() and ops.size() > 1:
@@ -887,6 +933,11 @@ func _apply_ops(ops: Array) -> void:
 			"reset":
 				_clear_scene(op[1])
 				limits_changed = true
+			"colour_mips":
+				var index: int = op[1]
+				if _mips != null and index >= 0 and index < _layer_storage:
+					if colours == null: colours = {}
+					colours[index] = true
 			"sheet", "layer":
 				var native: bool = op[0] == "sheet"
 				var index: int = op[1]
@@ -900,11 +951,21 @@ func _apply_ops(ops: Array) -> void:
 					limits_changed = true
 				if _rd.texture_update(_sheets if native else _albedo, index, op[2]) != OK:
 					push_warning("Path tracing: texture upload failed")
+				elif not native and _mips != null:
+					# Multiple submissions can reach one render callback. Use
+					# the role of the final successful upload of each layer.
+					if op.size() > 3 and op[3]:
+						if colours == null: colours = {}
+						colours[index] = true
+					elif colours != null: colours.erase(index)
 			"define":
 				_define(op)
 				limits_changed = true
 				if _ready_state == FAILED: return
 			"material": _update_material(op[1], op[2])
+			"uv": _update_uv(op[1], op[2])
+			"stir":
+				if _slots.has(op[1]): _stir(op[1])
 			"pose": _pose(op[1], op[2])
 			"deform": _deform(op[1], op[2])
 			"glow":
@@ -920,9 +981,11 @@ func _apply_ops(ops: Array) -> void:
 			"bones": _bones(op[1], op[2])
 			"free":
 				limits_changed = true
-				if _free_slot(op[1]): _capacity_released = true
+				if _free_slot(op[1], true): _capacity_released = true
 				_skipped.erase(op[1])
 				_capacity_skips.erase(op[1])
+	if colours != null and not colours.is_empty():
+		if not _mips.correct(_albedo, _sampler, PackedInt32Array(colours.keys())): _disable_mips()
 	# Something went: does anything left out fit now?
 	if _capacity_released:
 		_capacity_released = false
@@ -1015,7 +1078,7 @@ func _grow_geometry(vertices: int, corners: int) -> bool:
 
 func _define(op: Array) -> void:
 	var id: int = op[1]
-	if _free_slot(id): _capacity_released = true
+	if _free_slot(id, true): _capacity_released = true
 	_skipped.erase(id)
 	_capacity_skips.erase(id)
 	var positions: PackedByteArray = op[2]
@@ -1039,7 +1102,11 @@ func _define(op: Array) -> void:
 		if not _grow_geometry(vertex + vertices, corner + corners):
 			_fail("could not grow the geometry buffers")
 			return
-	var slot_index: int = _free_indices.pop_back() if not _free_indices.is_empty() else _next_slot
+	var recycled := not _free_indices.is_empty()
+	var slot_index: int = _free_indices.pop_back() if recycled else _next_slot
+	# The previous frame may still refer to the former occupant. Keep the
+	# movement flag through the first draw (_settle runs before tracing).
+	if recycled: _stirring[id] = _stir_clock + 2
 	if slot_index == _next_slot: _next_slot += 1
 	# The slot's last holder may have left its own.
 	if _deform_vec4 > 0: _rd.buffer_clear(_deforms, slot_index * _deform_vec4 * 16, _deform_vec4 * 16)
@@ -1105,6 +1172,10 @@ func _update_material(id: int, record: PackedByteArray) -> void:
 	var slot: Dictionary = _slots.get(id, {})
 	if slot.is_empty(): return
 	var flags := record.decode_u32(8)
+	# A different frame in an alpha atlas can change the entire silhouette.
+	# Set the bit as part of this upload, without a second buffer update.
+	if not _new_geometry.has(id) and ((flags | int(slot.get("flags", 0))) & SURFACE_ALPHA) != 0:
+		_stirring[id] = _stir_clock + STIR_FOR
 	# Vulkan's ray-facing test sees Godot's raster fronts with reversed winding.
 	var facing := RenderingDevice.ACCELERATION_STRUCTURE_INSTANCE_TRIANGLE_FLIP_FACING_BIT if (flags & SURFACE_PRIMARY_CULL_BACK) != 0 else DOUBLE_SIDED
 	var cut := _all_open or (flags & _open_flags) != 0
@@ -1121,6 +1192,12 @@ func _update_material(id: int, record: PackedByteArray) -> void:
 	slot.flags = flags & ~SURFACE_PRIMARY_CULL_BACK
 	record.encode_u32(8, slot.flags | (STIRS if _stirring.has(id) else 0))
 	_rd.buffer_update(_slot_buffer, slot.index * SLOT_BYTES, SLOT_BYTES, record)
+
+func _update_uv(id: int, bytes: PackedByteArray) -> void:
+	var slot: Dictionary = _slots.get(id, {})
+	if not slot.has("flags") or bytes.size() != 16: return
+	_rd.buffer_update(_slot_buffer, slot.index * SLOT_BYTES + 48, 16, bytes)
+	if slot.cut: _stir(id)
 
 ## Something moved or bent: the light under its shadow keeps up with it (pt_shaders.gd STIR_HISTORY).
 func _stir(id: int) -> void:
@@ -1263,6 +1340,9 @@ func _deform(id: int, bytes: PackedByteArray) -> void:
 	var slot: Dictionary = _slots.get(id, {})
 	if slot.is_empty() or _deform_vec4 == 0 or bytes.size() != _deform_vec4 * 16: return
 	_rd.buffer_update(_deforms, slot.index * bytes.size(), bytes.size(), bytes)
+	# Wind can move a shadow without changing either pose or transform.
+	# The initial constants only establish the shape of a new mesh.
+	if not _new_geometry.has(id): _stir(id)
 	_dirty[id] = true
 
 func _skin(op: Array) -> void:
@@ -1356,9 +1436,12 @@ func _free_skin(slot: Dictionary) -> void:
 			if rid.is_valid(): _rd.free_rid(rid)
 	slot.skin = {}
 
-func _free_slot(id: int) -> bool:
+func _free_slot(id: int, notify_shadow := false) -> bool:
 	var slot: Dictionary = _slots.get(id, {})
 	if slot.is_empty(): return false
+	# A vacated slot can be the last blocker of a now unshadowed pixel.
+	if notify_shadow and not _stirring.has(id) and not _new_geometry.has(id):
+		_mark_stirring(id, true)
 	_changed[id] = true
 	_cut.erase(id)
 	_glass_slots.erase(id)
@@ -2045,10 +2128,13 @@ static func _image(binding: int, texture: RID) -> RDUniform:
 func _free_all() -> void:
 	if _rd == null: return
 	_clear_scene()
+	if _mips != null:
+		_mips.clear()
+		_mips = null
 	_expand_set = RID()
 	_expand_frame_set = RID()
 	var owned: Array[RID] = [_tlas, _sbt, _expand_pipeline, _skin_pipeline, _lamp_pipeline, _mirror_pipeline, _trace_pipeline, _hit_pipeline, _filter_pipeline, _composite_pipeline,
-		_expand_shader, _skin_shader, _lamp_shader, _glow_pipeline, _glow_shader, _trace_shader, _hit_shader, _filter_shader, _composite_shader,
+		_expand_shader, _skin_shader, _lamp_shader, _glow_pipeline, _glow_shader, _mip_shader, _trace_shader, _hit_shader, _filter_shader, _composite_shader,
 		_source, _source_uv, _indices, _corner_uv, _jobs, _corners, _slot_buffer, _frame_buffer, _light_buffer, _lamp_cells, _albedo, _sheets, _sampler, _nearest, _smooth, _black, _sky, _deforms, _glows]
 	_sky_image = null
 	_free_images()
@@ -2060,6 +2146,7 @@ func _free_all() -> void:
 	_tlas_capacity = 0
 	_light_count = -1
 	_glow_shader = RID()
+	_mip_shader = RID()
 	_glow_pipeline = RID()
 	_glow_set = RID()
 	_lamp_set = RID()

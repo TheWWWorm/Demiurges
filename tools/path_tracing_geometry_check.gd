@@ -52,6 +52,7 @@ func _run() -> void:
 	_snapshot_order()
 	_part_changes()
 	_shared_parts()
+	_painted_parts()
 	_arena_parts()
 	_anchor_reuse()
 	if OS.get_cmdline_user_args().has("--bench-models"):
@@ -233,6 +234,48 @@ func _shared_parts() -> void:
 	tracer.free()
 	scene.free()
 
+func _painted_parts() -> void:
+	var tracer := Probe.new()
+	tracer._profile_snapshot = true
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	var actor := _actor(scene, 0)
+	var body: MeshInstance3D = actor.parts.part
+	var source := body.material_override as StandardMaterial3D
+	source.set_meta(ELFigure.AUTHORED_FULLBRIGHT, true)
+	source.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	var baked := ELAdventureBakedLight.new()
+	body.material_override = baked.material_for(source)
+	for key in ["wing", "plain"]:
+		var part := body.duplicate() as MeshInstance3D
+		actor.add_child(part)
+		actor.parts[key] = part
+	actor.parts.plain.material_override = source
+	tracer._snapshot(0.016)
+	check(tracer.snapshot_profile_counts.get("model_pose_reuse", -1) == 0,
+		"a full read contributes a zero to the pose reuse profile")
+	check(tracer.snapshot_profile_counts.model_surface_calls == 2 and tracer._slots.size() == 3,
+		"two painted parts share a classification distinct from their unwrapped base")
+	var paint := ELPathTracing.SURFACE_UNLIT_SHADOWED
+	var thin := ELPathTracing.SURFACE_THIN
+	var flags := []
+	for part: MeshInstance3D in actor.parts.values():
+		flags.append(tracer._slots[part.get_instance_id()].flags & (paint | thin))
+	check(flags == [paint, paint | thin, 0], "painted and thin flags remain local to each part")
+	source.albedo_color = Color.RED
+	tracer._snapshot(0.016)
+	var fresh := true
+	for slot: Dictionary in tracer._slots.values(): fresh = fresh and slot.look.tint == Color.RED
+	check(fresh and tracer.snapshot_profile_counts.model_surface_calls == 2,
+		"an in-place change to the shared base reaches every part on the next full read")
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
 func _arena_parts() -> void:
 	var tracer := Probe.new()
 	tracer._profile_snapshot = true
@@ -280,6 +323,34 @@ func _arena_parts() -> void:
 			correct = correct and slot.look.tint == Color.RED and (slot.flags & sun) == 0
 			correct = correct and ((slot.flags & ELPathTracing.SURFACE_SOFT_EMITTER) != 0) == (actor == actors[2])
 	check(correct, "Reclassifying a shared material in place refreshes effect eligibility, tint and shadow flags")
+	var wing: MeshInstance3D = actors[0].parts.wing
+	var wing_id := wing.get_instance_id()
+	var previous := tracer._effect._instances
+	wing.position.y += 1.0
+	tracer._effect._ops.clear()
+	tracer._snapshot(0.016)
+	var moved := tracer._effect._instances
+	var order := previous.map(func(row: Array) -> int: return row[0])
+	var index := order.find(wing_id)
+	check(index >= 0 and moved.size() == 6 and order == moved.map(func(row: Array) -> int: return row[0])
+		and previous[index][1] != moved[index][1] and moved[index][1] == wing.global_transform and tracer._effect._ops.is_empty(),
+		"Rigid actor movement preserves combat effect order and previous placements without uploading unchanged meshes")
+	wing.mesh = _mesh()
+	var rest: PackedVector3Array = wing.mesh.get_meta("source_arrays")[Mesh.ARRAY_VERTEX]
+	var posed := PackedVector3Array([Vector3.UP, Vector3.LEFT, Vector3.FORWARD])
+	wing.mesh.set_meta("morph_positions", [rest, posed])
+	actors[0]._previous_morphs.wing = [1, 1]
+	tracer._snapshot(0.016)
+	check(tracer._slots[wing_id].mesh == wing.mesh and tracer._slots[wing_id].pose.x == 1,
+		"A linked actor accepts replacement geometry and its current morph")
+	tracer._effect._ops.clear()
+	actors[0]._previous_morphs.clear()
+	actors[1].parts.wing.hide()
+	tracer._snapshot(0.016)
+	check(tracer._effect._ops.has(["pose", wing_id, rest.to_byte_array()]) and tracer._effect._instances.size() == 5
+		and not tracer._slots.has(actors[1].parts.wing.get_instance_id()),
+		"Leaving a morph uploads the rest pose while hidden arena parts retire")
+	actors[1].parts.wing.show()
 	paint.remove_meta(ELFigure.AUTHORED_FULLBRIGHT)
 	tracer._snapshot(0.016)
 	check(tracer._slots.size() == 4 and not tracer._slots.has(actors[2].parts.part.get_instance_id()),
@@ -454,7 +525,7 @@ func _bench_arena_models() -> void:
 			var part := actor.parts.part.duplicate() as MeshInstance3D
 			actor.add_child(part)
 			actor.parts[key] = part
-	for mode in ["linked", "linked cutouts", "linked cutouts near side", "unique"]:
+	for mode in ["linked", "linked cutouts", "linked cutouts near side", "unique", "changing paint", "mixed visibility"]:
 		for actor in actors:
 			if mode == "linked cutouts": actor.parts.part.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			if mode == "linked cutouts near side": arena._near_side[actor] = true
@@ -463,14 +534,21 @@ func _bench_arena_models() -> void:
 				for part: MeshInstance3D in actor.parts.values(): part.material_override = StandardMaterial3D.new()
 		var times := PackedInt64Array()
 		for frame in 110:
-			for actor in actors: actor.parts.part.position.x = frame * 0.001
+			for actor in actors:
+				actor.parts.part.position.x = frame * 0.001
+				if mode == "changing paint":
+					for part: MeshInstance3D in actor.parts.values():
+						part.material_override.albedo_color = Color.RED if frame % 2 else Color.BLUE
+				elif mode == "mixed visibility":
+					actor.parts.wing.visible = frame % 2 == 0
+					actor.parts.cloth.visible = not actor.parts.wing.visible
 			var start := Time.get_ticks_usec()
 			tracer._snapshot(1.0 / 60.0)
 			if frame >= 10: times.append(Time.get_ticks_usec() - start)
 			tracer._effect._ops.clear()
 		times.sort()
 		print("128 arena models x 8 parts, %s, median %d us, p95 %d us" % [mode, times[50], times[94]])
-		check(tracer._slots.size() == 1024, "all arena benchmark parts stay resident")
+		check(tracer._slots.size() == (896 if mode == "mixed visibility" else 1024), "all visible arena benchmark parts stay resident")
 	tracer._effect = null
 	tracer.free()
 	arena.free()

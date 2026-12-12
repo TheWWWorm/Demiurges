@@ -271,12 +271,13 @@ var _label: Label
 var _label_time := 0.0
 # Main-thread snapshot state, cleared together with the GPU side on a reset.
 var _slots := {}          # node id -> {mesh, pose, look, flags}
-var _layers := {}         # [texture, solid] -> [layer (-1 none), has alpha]
+var _layers := {}         # [texture, solid] -> [layer (-1 none), has alpha, optional pending colour mips]
 var _texture_revision := 0
 var _next_layer := 0
 var _layer_keys := []     # layer -> its [texture, solid] key (null when free)
 var _free_layers: Array[int] = [] # reusable at full capacity, may still hold cached keys
 var _cold_layers: Array[int] = [] # unused at the last growth check, still cached
+var _layer_released := PackedInt64Array() # snapshot of the last departing holder
 const PENDING_LAYER := -2
 var _collecting_layers := false
 var _incoming_layers := {} # distinct new keys at an atlas boundary
@@ -656,7 +657,7 @@ func _snapshot(delta: float) -> void:
 		snapshot_profile_us.merge({"model_surface": 0, "model_update_slot": 0, "model_classification": 0,
 			"model_parts": 0, "model_held_append": 0, "model_assembly": 0, "model_morph_diagnostics": 0})
 		snapshot_profile_counts.merge({"model_visible": 0, "model_in_region": 0, "model_full": 0,
-			"model_held_hits": 0, "model_held_misses": 0, "model_parts_seen": 0, "model_surface_calls": 0,
+			"model_held_hits": 0, "model_held_misses": 0, "model_pose_reuse": 0, "model_parts_seen": 0, "model_surface_calls": 0,
 			"model_parts_accepted": 0, "model_slot_calls": 0, "model_slot_noops": 0,
 			"model_define_ops": 0, "model_material_ops": 0, "model_pose_ops": 0,
 			"model_state_rebuilds": 0, "model_group_reuse": 0, "model_group_new": 0,
@@ -748,7 +749,8 @@ func _snapshot(delta: float) -> void:
 		model_index += 1
 		if not is_instance_valid(model) or not model.is_visible_in_tree(): continue
 		if _profile_snapshot: snapshot_profile_counts.model_visible += 1
-		var map_object := model.get_parent() is ELAdventureScene
+		var parent := model.get_parent()
+		var map_object := parent is ELAdventureScene
 		var model_id := model.get_instance_id()
 		if map_object and region.has_area() and not region.has_point(Vector2(model.global_position.x, model.global_position.z)):
 			# Like wind placements, off-region figures release their GPU slots.
@@ -798,7 +800,7 @@ func _snapshot(delta: float) -> void:
 					live.merge(read[3])
 					# Kept with its serial: the next frame reads it in full.
 					animated_now[model_id] = read
-					if _profile_snapshot: snapshot_profile_counts.model_pose_reuse = int(snapshot_profile_counts.get("model_pose_reuse", 0)) + 1
+					if _profile_snapshot: snapshot_profile_counts.model_pose_reuse += 1
 					continue
 				instances.resize(start) # A stale part requires a full read of this model.
 		if _profile_snapshot:
@@ -806,15 +808,17 @@ func _snapshot(delta: float) -> void:
 			snapshot_profile_counts.model_parts_seen += model.parts.size()
 		var classify_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		var morphs: Dictionary = model._previous_morphs
-		var effect := model.get_parent() is ELCombatEffects
+		var effect := parent is ELCombatEffects
 		var looks := effect_looks if effect else model_looks
-		var entries := []
-		var entry_names := []
-		var entry_live := {}
+		# Only map actors can be held as a group. Arena actors and effects
+		# always submit every visible placement, directly in traversal order.
+		var entries := [] if map_object else instances
+		var entry_names: Array = [] if map_object else EMPTY_PARTS
+		var entry_live := {} if map_object else live
 		var no_sun_shadow := is_instance_valid(_arena) and not _arena.shades_from_sun(model)
 		var parts_us := 0
-		var omitted := []
-		var states := []
+		var omitted: Array = [] if map_object else EMPTY_PARTS
+		var states: Array = [] if map_object else EMPTY_PARTS
 		var state_index := 0
 		if map_object: states.resize(model.parts.size() * 4)
 		# Soft (blended) looks can fade in place, unseen by _still_held.
@@ -848,7 +852,12 @@ func _snapshot(delta: float) -> void:
 			else:
 				windy = ELTreeWind.moving(material)
 				look = _surface(node, effect)
-				if material is BaseMaterial3D and not windy and not material.has_meta("day_night_base"):
+				# Painted scenery shares a shader wrapper. Its standard base
+				# fully determines the look, but the wrapper adds a shadow flag.
+				# Key by the wrapper itself and keep wind and mesh fallbacks out.
+				if not windy and (material is BaseMaterial3D and not material.has_meta(ELAdventureBakedLight.BASE) \
+						or material is ShaderMaterial and material.has_meta(ELAdventureBakedLight.BASE) \
+						and material.get_meta(ELAdventureBakedLight.BASE) is BaseMaterial3D):
 					looks[material] = look
 				if _profile_snapshot:
 					snapshot_profile_counts.surface += 1
@@ -884,7 +893,15 @@ func _snapshot(delta: float) -> void:
 			var op_count := ops.size() if _profile_snapshot else 0
 			var slot_at := Time.get_ticks_usec() if _profile_snapshot else 0
 			var transform := node.global_transform
-			var updated := _update_slot(ops, id, mesh, frame, look, next_frame, weight, wind, transform)
+			# A linked rigid part can move without any slot work. Cached looks
+			# exclude wind. An old morph or wind pose still needs a reset.
+			var updated := false
+			if cached != null and pair == null:
+				var slot: Dictionary = _slots.get(id, EMPTY_SLOT)
+				updated = not slot.is_empty() and slot.mesh == mesh and slot.pose == Vector3(-1, -1, 0) \
+					and slot.wind_pose.is_empty() and slot.look == look and not slot.has("wind_owner")
+			if not updated:
+				updated = _update_slot(ops, id, mesh, frame, look, next_frame, weight, wind, transform)
 			if _profile_snapshot:
 				var slot_us := Time.get_ticks_usec() - slot_at
 				snapshot_profile_us.update_slot += slot_us
@@ -902,6 +919,7 @@ func _snapshot(delta: float) -> void:
 		if _profile_snapshot:
 			snapshot_profile_us.model_parts += parts_us
 			snapshot_profile_us.model_classification += Time.get_ticks_usec() - classify_at - parts_us
+		if not map_object: continue
 		var assembly_at := Time.get_ticks_usec() if _profile_snapshot else 0
 		live.merge(entry_live)
 		if holdable:
@@ -923,7 +941,7 @@ func _snapshot(delta: float) -> void:
 			held_now[model_id] = [model.global_transform, model.sample_count, nodes, states, entry_live, [model_id, _held_version, entries]]
 		# Read anew this frame (likely to change again): traced as moving.
 		instances.append_array(entries)
-		if map_object and entries.size() + omitted.size() == model.parts.size():
+		if entries.size() + omitted.size() == model.parts.size():
 			# A rejected surface or failed slot still requires a full read next time.
 			animated_now[model_id] = [_snapshot_serial, entry_names, entries, entry_live, omitted]
 		if _profile_snapshot: snapshot_profile_us.model_assembly += Time.get_ticks_usec() - assembly_at
@@ -1206,7 +1224,9 @@ func _update_slot(ops: Array, id: int, mesh: Mesh, frame: int, look: Dictionary,
 	var vertices: PackedVector3Array = data.vertex
 	var record := PackedByteArray()
 	if changed:
-		if not slot.is_empty(): _retry_layers_pending = true
+		if not slot.is_empty():
+			_note_layer_release(slot.layers)
+			_retry_layers_pending = true
 		var material := _material(look, id)
 		# Records of slots whose texture gave its layer up here, in order.
 		ops.append_array(_layer_ops)
@@ -1310,6 +1330,7 @@ func _pose_bytes(mesh: Mesh, frame: int, next_frame: int, weight: float, rest: V
 
 ## Slots without wind share immutable defaults, including ordinary morphs.
 const STILL_POSE := []
+const EMPTY_PARTS := []
 const EMPTY_SLOT := {}
 static var NO_WIND := _wind_parameters(null, Transform3D.IDENTITY)
 
@@ -1599,6 +1620,7 @@ func _invalidate_wind_owner(owner: int, id: int) -> void:
 func _forget_snapshot_slot(id: int) -> void:
 	var slot: Dictionary = _slots.get(id, EMPTY_SLOT)
 	if slot.has("wind_owner"): _invalidate_wind_owner(slot.wind_owner, id)
+	if not slot.is_empty(): _note_layer_release(slot.layers)
 	_fallback_slots.erase(id)
 	_slots.erase(id)
 
@@ -2456,13 +2478,18 @@ func _arrays(mesh: Mesh) -> Dictionary:
 ## that does not (that one is traced in its average colour from then on, and
 ## its slots' records are sent again), so cutout shadows stay right. A
 ## texture left without a layer keeps its alpha classification.
-func _layer(texture: Texture2D, solid := false, needs_average := true) -> Array:
+func _layer(texture: Texture2D, solid := false, colour := true) -> Array:
 	if texture == null: return [-1, false]
 	var key := [texture, solid]
 	if _layers.has(key):
 		var known: Array = _layers[key]
 		if known[0] >= 0:
 			_pin_cached_layer(known[0])
+			if colour and known.size() > 2:
+				# Metal masks only sample level zero. If a colour user turns
+				# up later, filter the existing layer once without a reupload.
+				_effect.queue_colour_mips(known[0])
+				known.resize(2)
 		else: _retry_layers_pending = true
 		return known
 	# Wait until all returning textures, including later wind batches
@@ -2478,20 +2505,28 @@ func _layer(texture: Texture2D, solid := false, needs_average := true) -> Array:
 		var layer := _free_layer(alpha)
 		entry = [layer, alpha]
 		if layer >= 0:
-			if not image.has_mipmaps(): image.generate_mipmaps()
 			_layer_keys[layer] = key
 			_pinned[layer] = true
-			_effect.queue_layer(layer, image.get_data())
+			_upload_layer(entry, image, solid, colour)
 		else:
 			# _material falls back to this prepared image's linear average.
 			# Reuse it before discarding it to avoid a second texture read
 			# and resize. Metal masks have no average-colour fallback.
-			if needs_average and not _averages.has(key):
+			if colour and not _averages.has(key):
 				_averages[key] = PtScene.linear_mean(image)
 			_layer_counts.without_layer += 1
 			_retry_layers_pending = true
 	_layers[key] = entry
 	return entry
+
+## Authored levels already carry the game's colour and alpha coverage.
+## Only generated, nonuniform colour maps need the linear mip filter.
+func _upload_layer(entry: Array, image: Image, solid: bool, colour: bool) -> void:
+	var generated := not image.has_mipmaps()
+	if generated: image.generate_mipmaps()
+	var filter := generated and not solid and not bool(entry[1]) and _effect.linear_mips
+	if filter and not colour: entry.append(true)
+	_effect.queue_layer(entry[0], image.get_data(), filter and colour)
 
 func _pin_cached_layer(layer: int) -> void:
 	_pinned[layer] = true
@@ -2516,16 +2551,18 @@ func _admit_layers(ops: Array) -> void:
 	_incoming_layers.clear()
 
 ## Most slots need no repair. Allocate texture keys only for missing bindings.
-## A single key may be shared by both bindings or by many different slots.
+## Each value says whether any binding needs the texture as colour.
 static func _missing_layers(look: Dictionary, layers: Array, missing: Dictionary) -> int:
 	var count := 0
 	if layers[0] < 0 and look.texture != null:
 		missing[[look.texture, bool(look.get("solid", false))]] = true
 		count += 1
 	if layers[1] < 0 and (look.has("emission_texture") or look.has("metal_texture")):
-		var second: Texture2D = look.get("emission_texture") if (int(look.get("flags", 0)) & SURFACE_EMISSION) != 0 else look.get("metal_texture")
+		var colour := (int(look.get("flags", 0)) & SURFACE_EMISSION) != 0
+		var second: Texture2D = look.get("emission_texture") if colour else look.get("metal_texture")
 		if second != null:
-			missing[[second, false]] = true
+			if colour: missing[[second, false]] = true
+			else: missing.get_or_add([second, false], false)
 			count += 1
 	return count
 
@@ -2565,11 +2602,10 @@ func _retry_layers(ops: Array) -> void:
 		if image == null:
 			_free_layers.append(layer)
 			continue
-		if not image.has_mipmaps(): image.generate_mipmaps()
 		_layers[key] = [layer, known[1]]
 		_layer_keys[layer] = key
 		_pinned[layer] = true
-		_effect.queue_layer(layer, image.get_data())
+		_upload_layer(_layers[key], image, key[1], missing[key])
 		_layer_counts.recovered += 1
 		repaired[key] = true
 	if not repaired.is_empty():
@@ -2629,6 +2665,15 @@ func _held_layers(held: Dictionary, stop_at: int) -> Dictionary:
 		if layers[1] >= 0: held[layers[1]] = true
 	return held
 
+## Unchanged materials can stay visible for many cuts without another
+## texture request. Date departures instead of touching every live slot.
+## Shared layers remain protected by the live set until the last release.
+func _note_layer_release(layers: Array) -> void:
+	if _next_layer > LAYERS / 2: return
+	if _layer_released.is_empty(): _layer_released.resize(LAYERS / 2)
+	if layers[0] >= 0: _layer_released[layers[0]] = _snapshot_serial
+	if layers[1] >= 0: _layer_released[layers[1]] = _snapshot_serial
+
 ## The last doubling adds 42.7 MiB. If at least 16 layers are idle
 ## after a camera move, spend those layers first. Evict on demand
 ## so a return to a cached region can still reuse its uploads.
@@ -2648,6 +2693,13 @@ func _reuse_before_growth() -> int:
 		if held.size() > threshold: return -1
 		for i in range(_next_layer - 1, -1, -1):
 			if not held.has(i): _cold_layers.append(i)
+		if not _layer_released.is_empty():
+			# Pop oldest first with a deterministic layer tie break. Pack
+			# both into one integer to sort only on idle-list replenishment.
+			for j in _cold_layers.size():
+				_cold_layers[j] -= _layer_released[_cold_layers[j]] * LAYERS
+			_cold_layers.sort()
+			for j in _cold_layers.size(): _cold_layers[j] = posmod(_cold_layers[j], LAYERS)
 	return _take_idle_layer(_cold_layers)
 
 func _take_idle_layer(idle: Array[int]) -> int:
@@ -2740,6 +2792,7 @@ func _reset() -> void:
 	_layer_keys.clear()
 	_free_layers.clear()
 	_cold_layers.clear()
+	_layer_released.clear()
 	_averages.clear()
 	_pinned.clear()
 	_layer_ops.clear()

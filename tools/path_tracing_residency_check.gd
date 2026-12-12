@@ -28,8 +28,10 @@ func _run() -> void:
 	_regions()
 	for capacity: int in [ELPathTracing.LAYERS / 2, ELPathTracing.LAYERS]:
 		_camera_return(capacity)
+	_recent_cut()
 	_static_cuts()
 	_material_bytes()
+	_generated_mips()
 	for kind: String in ["opaque", "cutout", "emission", "metal"]: _retry(kind)
 	_shared_fallback()
 	_sparse_fallbacks()
@@ -289,6 +291,42 @@ func _camera_return(capacity: int) -> void:
 	tracer.free()
 	scene.free()
 
+func _recent_cut() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	tracer._texture_revision = ELIconUpscale.texture_revision
+	var scene := ELAdventureScene.new()
+	root.add_child(scene)
+	scene.set_process(false)
+	tracer._root = scene
+	var half := ELPathTracing.LAYERS / 2
+	var recent := _batch(scene, tracer, 0, 0)
+	var material := recent.material_override as StandardMaterial3D
+	material.emission_enabled = true
+	material.emission_texture = _texture(1)
+	for i in range(2, half): _actor(scene, 200, i)
+	_actor(scene, 400, half)
+	_actor(scene, 400, half + 1)
+	tracer._snapshot(0.016)
+	var original: Array = tracer._slots[recent.get_instance_id()].layers
+	# Visit another region, then return to the original pair of layers.
+	# Both must be warmer than those just left, regardless of layer number.
+	for x in [200, 0]:
+		tracer.region = Rect2(x - 20, -20, 40, 40)
+		tracer._snapshot(0.016)
+	var uploads := _uploads(tracer)
+	var reads := tracer.image_reads
+	for x in [400, 0, 400, 0]:
+		tracer.region = Rect2(x - 20, -20, 40, 40)
+		tracer._snapshot(0.016)
+	check(reads == half and tracer.image_reads == half + 2 and _uploads(tracer) == uploads + 2,
+		"return cuts retain recent albedo and emission with only two compulsory uploads (%d uploads)" % (_uploads(tracer) - uploads))
+	check(tracer._next_layer == half and tracer._layer_counts.evicted == 2 and tracer._slots[recent.get_instance_id()].layers == original,
+		"recently released layers keep their indices without growing a sparse atlas")
+	tracer._effect = null
+	tracer.free()
+	scene.free()
+
 func _material_bytes() -> void:
 	var tracer := Probe.new()
 	tracer._effect = ELPathTracing.Effect.new()
@@ -366,6 +404,11 @@ func _retry(kind: String) -> void:
 	_repair(tracer, ops)
 	var slot: Dictionary = tracer._slots[id]
 	check(slot.layers[0] >= 0 and (not second or slot.layers[1] >= 0), kind + ": the same previously failed texture key recovers after old slots leave")
+	var recovered := {}
+	for upload: Array in tracer._effect._pending_ops:
+		if upload[0] == "layer": recovered[upload[1]] = upload.size() > 3 and upload[3]
+	check(recovered.get(slot.layers[0]) == (not cut) and (not second or recovered.get(slot.layers[1]) == (kind == "emission")),
+		kind + ": repaired layers preserve the filtering policy of their original binding")
 	var changed := ops.filter(func(op: Array) -> bool: return op[0] == "material" and op[1] == id)
 	check(changed.size() == 1 and ops.all(func(op: Array) -> bool: return op[0] == "material"), kind + ": cached target receives one corrected material record without redefining geometry")
 	if not changed.is_empty():
@@ -381,6 +424,50 @@ func _retry(kind: String) -> void:
 	for i in 20: _repair(tracer, ops)
 	check(ops.is_empty() and tracer.image_reads == reads and _uploads(tracer) == uploads, kind + ": settled recovery is idempotent")
 	check(tracer._next_layer <= ELPathTracing.LAYERS and tracer._layer_keys.size() == ELPathTracing.LAYERS, kind + ": the atlas remains bounded to %d layers" % ELPathTracing.LAYERS)
+	tracer._effect = null
+	tracer.free()
+
+func _generated_mips() -> void:
+	var tracer := Probe.new()
+	tracer._effect = ELPathTracing.Effect.new()
+	var authored := Image.create_empty(ELPathTracing.LAYER_SIZE, ELPathTracing.LAYER_SIZE, false, Image.FORMAT_RGBA8)
+	authored.fill(Color.WHITE)
+	authored.generate_mipmaps()
+	var bytes := authored.get_data()
+	bytes[authored.get_mipmap_offset(1)] = 17
+	var atlas := ImageTexture.create_from_image(Image.create_from_data(authored.get_width(), authored.get_height(), true, Image.FORMAT_RGBA8, bytes))
+	atlas.set_meta(ELTexture.AUTHORED_MASK_MIPS, 3)
+	var metal := _texture(1)
+	_use(tracer, 1, {"texture": _texture(0), "flags": ELPathTracing.SURFACE_METAL, "metal_texture": metal})
+	_use(tracer, 2, {"texture": _texture(2, true), "cutoff": 0.5})
+	_use(tracer, 3, {"texture": _texture(3), "solid": true})
+	_use(tracer, 4, {"texture": atlas})
+	var ops := tracer._effect._take_uploads()
+	check(ops.size() == 5 and ops[0].size() == 4 and ops[0][3], "generated opaque albedo requests linear colour mip filtering")
+	check(ops.size() == 5 and ops[1].size() == 3 and ops[2].size() == 3 and ops[3].size() == 3,
+		"metal data, alpha coverage and solid terrain skip the colour mip pass")
+	check(ops.size() == 5 and ops[4].size() == 3 and ops[4][2] == bytes, "authored chains reach the device unchanged even when their base is opaque")
+	# The metal shader only samples level zero. An opaque texture may also
+	# appear later as paint or emission, even in a different snapshot.
+	var reads := tracer.image_reads
+	var record := _use(tracer, 5, {"texture": metal})
+	_use(tracer, 6, {"texture": metal})
+	var promoted := tracer._effect._take_uploads()
+	check(record.decode_s32(4) == 1 and promoted == [["colour_mips", 1]] and tracer.image_reads == reads,
+		"first colour use of a resident mask filters in place once without another read or upload")
+	check(ops[1].size() == 3, "promoting a resident mask cannot mutate a submitted upload")
+	var paint := _texture(5)
+	for colour_first: bool in [true, false]:
+		var shared := _texture(6)
+		var mask_look := {"texture": paint, "flags": ELPathTracing.SURFACE_METAL, "metal_texture": shared}
+		var lit_look := {"texture": paint, "flags": ELPathTracing.SURFACE_EMISSION, "emission_texture": shared}
+		var first := _use(tracer, 7, lit_look if colour_first else mask_look)
+		var last := _use(tracer, 8, mask_look if colour_first else lit_look)
+		var pending := tracer._effect._take_uploads()
+		var layer := first.decode_s32(12)
+		var matching := pending.filter(func(op: Array) -> bool: return op[1] == layer)
+		check(layer == last.decode_s32(12) and matching.size() == 1 and matching[0][0] == "layer" and matching[0].size() == 4 and matching[0][3],
+			"shared mask and emission use one filtered upload for colour_first=%s" % colour_first)
 	tracer._effect = null
 	tracer.free()
 

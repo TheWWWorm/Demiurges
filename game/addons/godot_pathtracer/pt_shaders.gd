@@ -106,7 +106,7 @@ const uint SLOT_USER_A = 256u;
 const uint SLOT_USER_B = 512u;
 const uint SLOT_USER_C = 2048u;
 const uint SLOT_STIRS = 1048576u;         // it moved or bent lately (pt_effect.gd sets it)
-// Bits 12-19: specular reflectance F0 (0..1); bits 21-23: metallic; bits 24-31: roughness.
+// Bits 12-19: F0 (sqrt(F0) with PT_PERCEPTUAL_F0); bits 21-23: metallic; bits 24-31: roughness.
 
 // Instance masks: geometry the raster also draws, stand-in shapes (proxies), then the viewer's own
 // proxies and geometry, which the viewer's own lights (a flashlight held inside the body) ignore.
@@ -560,7 +560,8 @@ layout(set = 1, binding = 6, rgba16f) uniform writeonly image2D primary_out; // 
 layout(set = 1, binding = 12, rgba16f) uniform writeonly image2D surface_out; // as guide_out (where w is 0, x = distance)
 // The sun's visibility over recent frames (r), how many (g), the lights'
 // unshadowed level (b). Where it changes, the lighting history is cut short.
-// (g also holds how long the shadow of something that moves still counts, times 16.)
+// g also holds how long a moving shadow counts, times 16. Negative g
+// stores a resting lamp blocker alongside the sun sample (see below).
 layout(set = 1, binding = 7, rgba16f) uniform readonly image2D previous_sun;
 layout(set = 1, binding = 8, rgba16f) uniform writeonly image2D sun_out;
 // The raster colour: albedo + emission while tracing (the specular share below).
@@ -706,6 +707,9 @@ const bool pt_has_glass = PT_GLASS != 0;
 #endif
 #ifndef PT_STIRS
 #define PT_STIRS 1   // 0: such shadows trail behind
+#endif
+#ifndef PT_LAST_BLOCKER
+#define PT_LAST_BLOCKER PT_STIRS
 #endif
 #ifndef STREAK_HISTORY
 #define STREAK_HISTORY 24.0
@@ -973,6 +977,7 @@ Payload closest(vec3 origin, vec3 direction, float max_distance, uint mask, uint
 
 // Whether something that moves shadows what the camera sees (rays from there: pt_at_first).
 bool pt_stirred = false, pt_at_first = false;
+uint pt_blocker = NO_SLOT;
 
 bool occluded(vec3 origin, vec3 direction, float max_distance, uint mask) {
 	// Where nothing in the scene is cut away, the first touch is the answer.
@@ -980,8 +985,10 @@ bool occluded(vec3 origin, vec3 direction, float max_distance, uint mask) {
 	payload.shadow_ray = true;
 	pass_through(solid ? gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT : gl_RayFlagsTerminateOnFirstHitEXT, mask, origin, direction, max_distance);
 	if (payload.found == 0u) return false;
-	if (PT_STIRS != 0 && pt_at_first && (slots[instance_slot(uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, true)))].geometry.z & SLOT_STIRS) != 0u)
-		pt_stirred = true;
+	if (PT_STIRS != 0 && pt_at_first) {
+		pt_blocker = instance_slot(uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, true)));
+		if ((slots[pt_blocker].geometry.z & SLOT_STIRS) != 0u) pt_stirred = true;
+	}
 	return true;
 }
 
@@ -1320,10 +1327,12 @@ vec3 mapped_normal(inout Payload hit, Slot look) {
 	vec3 t = normalize((ab * uc.y - ac * ub.y) / turn);
 	vec3 bt = normalize((ac * ub.x - ab * uc.x) / turn);
 	// The layers decode sRGB and a normal map is not: encode it back. Godot's have green up, against V.
-	vec3 m = undecoded(sample_layer(look.more.y, hit.uv, 1.0, look.geometry.z).rgb) * 2.0 - 1.0;
+	uint layer = look.more.y & 65535u;
+	float strength = 1.0 + float(int(look.more.y) >> 16) / 1024.0;
+	vec3 m = undecoded(sample_layer(layer, hit.uv, 1.0, look.geometry.z).rgb) * 2.0 - 1.0;
 	// Compressed normal maps hold no blue.
-	m.z = sqrt(max(1.0 - dot(m.xy, m.xy), 0.01));
-	vec3 mapped = normalize(hit.normal * m.z + t * m.x - bt * m.y);
+	m.z = sqrt(max(1.0 - dot(m.xy, m.xy), 0.0));
+	vec3 mapped = normalize(mix(hit.normal, hit.normal * m.z + t * m.x - bt * m.y, strength));
 	return dot(mapped, mapped) > 0.5 ? mapped : hit.normal;
 }
 
@@ -1811,6 +1820,9 @@ void main() {
 		surface.tag = (look.geometry.z & SLOT_GLASS) != 0u ? 2.0 : 1.0;
 		surface.roughness = float(look.geometry.z >> 24u) / 255.0;
 		surface.f0 = float((look.geometry.z >> 12u) & 255u) / 255.0;
+#ifdef PT_PERCEPTUAL_F0
+		surface.f0 *= surface.f0;
+#endif
 		surface.metal = float((look.geometry.z >> 21u) & 7u) / 7.0;
 		if (PT_FINISH_MAPS != 0 && look.more.x != NO_TEXTURE) {
 			// The layers decode sRGB and these are no colours: encode them back.
@@ -1918,6 +1930,8 @@ void main() {
 		}
 		float level;
 		vec3 sample_specular;
+		// The sun already tracks its own visibility. Keep the lamp's hit.
+		pt_blocker = NO_SLOT;
 		if (!seen_through) {
 			gathered.lamps += point_light(origin, normal, mask, state, level, v, fallback ? 0.0 : sheen_roughness, sheen_f0, sample_specular);
 			specular += sample_specular;
@@ -2091,6 +2105,16 @@ void main() {
 			if (abs(guide.w - expected) > 0.03 * expected + 0.05 || dot(guide.xyz, normal) < 0.85) continue;
 			sum += imageLoad(previous_light, q) * w;
 			vec4 kept = imageLoad(previous_sun, q);
+#if PT_LAST_BLOCKER
+			// A blocker that starts moving after a long rest can leave the
+			// ray completely. Its old slot still tells us that it moved.
+			if (kept.g < 0.0) {
+				uint tag = uint(-kept.g) - 1u;
+				uint old = uint(kept.r) | ((tag & 31u) << 11u);
+				if (old != pt_blocker && (slots[old].geometry.z & SLOT_STIRS) != 0u) pt_stirred = true;
+				kept.rg = vec2(float(tag >> 9u), float((tag >> 5u) & 15u));
+			}
+#endif
 			if (PT_STIRS != 0) {
 				// (kept above the sun's frames, see below)
 				float frames_left = floor(kept.g / 16.0);
@@ -2182,6 +2206,15 @@ void main() {
 	// (kept within what the image holds: an infinity would stay for good)
 	sun_kept.a = half_floats(vec3(mix(moment, min(bright * bright, 6e4), 1.0 / history))).x;
 	if (PT_STIRS != 0) sun_kept.g += stirred * 16.0;
+#if PT_LAST_BLOCKER
+	// With the sun fully visible or fully hidden, its visibility needs
+	// one bit. Two exact half-float integers then hold the 16-bit slot,
+	// visibility and frame count. Leave penumbra samples untouched.
+	if (pt_blocker != NO_SLOT && stirred == 0.0 && (sun_kept.r == 0.0 || sun_kept.r == 1.0) && sun_kept.g <= 15.0) {
+		uint tag = (pt_blocker >> 11u) | (uint(round(sun_kept.g)) << 5u) | (uint(sun_kept.r) << 9u);
+		sun_kept.rg = vec2(float(pt_blocker & 2047u), -float(tag + 1u));
+	}
+#endif
 	imageStore(sun_out, cell, sun_kept);
 #if PT_SEPARATE_SURFACES
 	imageStore(mark_out, cell, uvec4(own_mark));
@@ -2439,8 +2472,7 @@ void add_shine(inout ShineFilter f, vec3 rgb, float w) {
 	f.weight += w;
 #if PT_SPEC_OUTLIERS
 	float l = dot(rgb, vec3(0.3, 0.6, 0.1));
-	// Reduced-resolution taps are already bounded above. Applying the
-	// discrete peak test there would make its footprint visible again.
+	// Stable cells limit the source texels before reconstruction below.
 	if ((PT_STABLE_CELLS == 0 || pt_scale() == 1) && w > 0.035) {
 		f.next_peak = max(f.next_peak, min(l, f.peak));
 		if (l > f.peak) {
@@ -2482,6 +2514,65 @@ bool shared_blur() {
 	return PT_SPECULAR_HISTORY != 0 && SPEC_BLUR_X == 1 && SPEC_BLUR_Y == 1;
 }
 
+#if PT_STABLE_CELLS && PT_SPEC_OUTLIERS && PT_SPECULAR_HISTORY && SPEC_BLUR_X == 1 && SPEC_BLUR_Y == 1
+#define PT_FILTER_STABLE_SHINE
+// A workgroup covers at most 4x4 lighting cells at reduced resolution.
+// One ring for reconstruction and one for detecting outliers fit in 8x8.
+shared vec4 shine_guide[64];
+shared float shine_luma[64];
+shared vec3 shine_rgb[64];
+#if PT_SEPARATE_SURFACES
+shared uint shine_mark[64];
+#endif
+
+ivec2 shine_origin() { return ivec2(gl_WorkGroupID.xy) * 8 / pt_scale() - 2; }
+
+// Limit each cell against its own neighbours, independent of the output
+// pixel. A diagonal highlight has the same support all the way to the
+// edge of its footprint, even where only one bright tap contributes.
+void prepare_shine() {
+	ivec2 pos = ivec2(gl_LocalInvocationID.xy);
+	int i = int(gl_LocalInvocationIndex);
+	ivec2 q = shine_origin() + pos;
+	bool inside = all(lessThan(uvec2(q), uvec2(pt_trace_size())));
+	shine_guide[i] = inside ? imageLoad(guide, q) : vec4(0.0);
+#if PT_SEPARATE_SURFACES
+	shine_mark[i] = inside ? imageLoad(cell_mark, q).r : 0u;
+#endif
+	vec3 rgb = inside ? imageLoad(specular, q).rgb : vec3(0.0);
+	float l = dot(rgb, vec3(0.3, 0.6, 0.1));
+	rgb /= 1.0 + l;
+	l /= 1.0 + l;
+	shine_luma[i] = l;
+	barrier();
+	vec4 g = shine_guide[i];
+	if (l > 0.01 && g.w > 0.0 && all(greaterThan(pos, ivec2(0))) && all(lessThan(pos, ivec2(7)))) {
+		float neighbour = 0.0, weight = 0.0;
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				int j = i + y * 8 + x;
+				vec4 other = shine_guide[j];
+				if (i == j || other.w == 0.0) continue;
+#if PT_SEPARATE_SURFACES
+				if (shine_mark[i] != shine_mark[j]) continue;
+#endif
+				// Quadratic kernel at the cell centre, excluding its own 9/16.
+				float depth = abs(other.w - g.w) / (0.01 * g.w + 0.02);
+				float w = pow(max(dot(other.xyz, g.xyz), 0.0), 16.0) * exp(-depth);
+				w *= x == 0 || y == 0 ? 6.0 / 64.0 : 1.0 / 64.0;
+				weight += w;
+				neighbour = max(neighbour, shine_luma[j] * smoothstep(0.0, 0.008, w));
+			}
+		}
+		// Fade the correction away where the surface itself is narrow.
+		float limit = 2.5 * neighbour + 0.01;
+		rgb *= 1.0 - max(1.0 - limit / l, 0.0) * smoothstep(0.04, 0.34, weight);
+	}
+	shine_rgb[i] = rgb;
+	barrier();
+}
+#endif
+
 // The lighting of a pixel whose cell lit another one: from the cells around
 // it, by how near they are and how like its surface theirs is.
 vec3 upsampled(ivec2 pixel, vec4 g, inout vec3 spec) {
@@ -2514,7 +2605,13 @@ vec3 upsampled(ivec2 pixel, vec4 g, inout vec3 spec) {
 #else
 				float sw = exp(-dot(away, away)) * (alignment * exp(-depth));
 #endif
+#ifdef PT_FILTER_STABLE_SHINE
+				ivec2 local = q - shine_origin();
+				shine.sum += shine_rgb[local.y * 8 + local.x] * sw;
+				shine.weight += sw;
+#else
 				add_shine(shine, imageLoad(specular, q).rgb, sw);
+#endif
 			}
 			float unlike = depth + 4.0 * (1.0 - cosine);
 			float w = max(1.2 - away.x, 0.0) * max(1.2 - away.y, 0.0) * exp(-unlike) * alignment;
@@ -2530,6 +2627,11 @@ vec3 upsampled(ivec2 pixel, vec4 g, inout vec3 spec) {
 void main() {
 	ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
 	ivec2 size = ivec2(frame.info.yz);
+#ifdef PT_FILTER_STABLE_SHINE
+	// All lanes, including off-screen lanes of partial groups, must meet
+	// the barriers before any pixel can take an early exit.
+	if (pt_scale() > 1 && (frame.info.w & 6u) == 0u) prepare_shine();
+#endif
 	if (pixel.x >= size.x || pixel.y >= size.y) return;
 	vec4 g = imageLoad(surface, pixel);
 	vec4 c = imageLoad(color, pixel);
@@ -2620,6 +2722,7 @@ static func sources(setup: Dictionary) -> Dictionary:
 		int(many), int(plain), FEW_LAMPS, int(setup.get("sheets", 0)), int(bool(setup.get("glows", false))), int(bool(setup.get("motion", true))), maxi(int(setup.get("user_vec4", 0)), 1), int(setup.get("user_textures", 0)), maxi(int(setup.get("deform_vec4", 0)), 1), int(bool(setup.get("guides", false))), setup.get("defines", "")]
 	if mark_images(setup): defines += "#define PT_MARK_IMAGES\n"
 	if bool(setup.get("nearest", false)): defines += "#define PT_NEAREST_TEXELS\n"
+	if bool(setup.get("perceptual_f0", false)): defines += "#define PT_PERCEPTUAL_F0\n"
 	if bool(setup.get("specular", true)):
 		defines += "#define PT_SPECULAR_HISTORY 1\n"
 	else:

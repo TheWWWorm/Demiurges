@@ -11,6 +11,7 @@ relights the picture.
 | `pt_effect.gd` | The GPU half: a `CompositorEffect` that takes a snapshot each frame |
 | `pt_compositor.gd` | Attaches the tracer to one camera while preserving existing effects. Call `attach(camera, effect)` while active and `detach()` before releasing the effect. |
 | `pt_scene.gd` | Meshes, materials, textures and lights turned into what the GPU half takes |
+| `pt_mips.gd` | GPU filtering of colour textures in linear light at upload time |
 | `pt_contract.gd` | The changes the raster needs while tracing, and undoing them |
 | `pt_shaders.gd` | The GLSL, with hooks for a game's own look |
 | `pt_quality.gd` | Quality levels: low, medium, high, ultra |
@@ -29,7 +30,7 @@ Nothing registers a global class or an autoload: `preload` what you need.
     tracer.start(world, camera, environment, sun)   # stop() puts the raster light back
 
 It traces `MeshInstance3D`s with lit, opaque, cutout or glass
-`StandardMaterial3D`s, omni and spot lights and one sun. Skinned meshes are
+`StandardMaterial3D`s or `ORMMaterial3D`s, omni and spot lights and one sun. Skinned meshes are
 skinned on the GPU with four or eight weights per vertex. Instances of the
 same surface share rest positions, bone indices and weights. Each keeps its
 own bind matrices and animated vertices. Active blend shapes are baked
@@ -43,7 +44,22 @@ does anything that cannot be traced.
     tracer.read_time = 6.0               # milliseconds a frame for reading new meshes, so that none stalls it long
     tracer.refresh_sky()                 # after changing the environment's sky
     tracer.refresh_materials()           # after editing a material or replacing an override
+    tracer.update_cutout(sprite)         # after changing the atlas frame on an alpha-scissored mesh
     tracer.reset_history()               # after a cut to somewhere else
+
+For an animated sprite, use a single-surface `MeshInstance3D` with its own
+non-emissive alpha-scissor material override. Call `update_cutout` after
+setting `uv1_scale` and `uv1_offset`. Once the mask is private, frame changes
+send only the four UV values. Shared surfaces use a material refresh.
+
+The fifth argument to `tracer.start` is a setup dictionary. Along with the
+effect settings below, the ordinary scene collector accepts these keys.
+
+| Key | What it does |
+| --- | --- |
+| `sun_radius` | Sun angular radius in radians. Defaults to 0.02. |
+| `keep_layers` | Bit mask of layers that still receive raster light, for example on sprites. Defaults to zero. |
+| `light_gain_meta` | Optional name of a numeric metadata field on omni and spot lights. The tracer multiplies the light's energy by this value. Missing values default to 1. Zero or negative values leave the traced light slot free. |
 
 The collector also checks materials when its camera becomes current again.
 If a texture changes its pixels without emitting `changed`, call
@@ -56,7 +72,9 @@ edit it while tracing is paused so the collector can distinguish the edit.
 | --- | --- |
 | Lights with `light_negative` enabled | Ignored by the tracer. Subtractive lighting is unsupported. Negative omni and spot lights leave their lamp slots available to other lights. |
 | Emission | Up to `glow_limit` eligible surfaces act as lamps. Samples inside alpha-scissor holes contribute no light. Reach is measured from the sampled point on the surface. Other surfaces still emit light when a ray hits them. |
-| Normal, roughness and metallic maps | The same, in what reflections show too |
+| Normal, roughness and metallic maps | Reflections use the authored normal strength, including zero and negative values. Materials share the same texture layer at different strengths. |
+| Metallic specular | The dielectric reflectance at normal incidence is `0.16 * metallic_specular²`, matching Godot 4.8 Forward+. |
+| Packed ORM texture | Roughness comes from green and metallic from blue. The raster uses a temporary neutral texture while tracing. Stopping tracing restores the original map unless the game replaced it. |
 | A sky in the environment | What escaping rays and mirrors see |
 | The material meta `pt_glass` | Glass or water of that refractive index (1.5, 1.33); 0 is a flat pane. Its albedo colours what is behind it. Refraction switched on in a transparent material does the same |
 | The material meta `pt_native` | Its textures kept at their own size rather than resized to `layer_size`; the setup needs `sheets` |
@@ -91,6 +109,8 @@ The look is changed from outside, by the setup given to `Effect.new(setup)`:
 | `specular` | Defaults to `true`. Set to `false` for matte scenes or games that include highlights in their own lighting. This enables `PT_MATTE`, skips the reflection blur and saves 16 bytes per lighting cell. The `specular` image is unavailable and the `SHINE` and `HAZE` hooks cannot be used. |
 | `sheets`, `sheet_size` | Room for that many textures kept at their own size (sprite sheets) |
 | `nearest` | For pixel art, mirror and diffuse rays read the nearest base-level albedo texel. Hooks can still request coarser mip levels explicitly. |
+| `linear_mips` | Defaults to `true`. Filter colour levels 1 and 2 in linear light for reflections and diffuse bounces. Applies to ordinary layers with a side divisible by four and linear sampling. |
+| `perceptual_f0` | Pack the square root of the reflectance in bits 12–19 for more precision on dark materials. On by default with `tracer.start` and off with `Effect.new`. The `f0` value in looks and shader hooks stays linear. |
 
 Vertex inputs, indices and UV buffers grow up to the configured budgets.
 Their allocated bytes are `20 * vertex_storage + 12 * corner_storage` using
@@ -110,6 +130,19 @@ the configured limits. Arrays grow in powers of two up to those limits.
 Existing maps and mip levels stay on the GPU during growth. The old and
 new arrays briefly coexist. `layer_storage` and `sheet_storage` in
 `tracer.stats()` give allocated counts excluding placeholders.
+
+For custom collectors, `effect.queue_layer(index, bytes)` keeps every mip
+as supplied. Pass `true` as a third argument for generated colour chains.
+The filter preserves alpha, the base image and levels past 2. Scratch
+textures are allocated on the first such upload, up to 1.25 MiB or one
+layer's two mip levels, whichever is larger. If filtering is unavailable
+the tracer uses the uploaded mipmaps. Native sheets and nearest sampling
+skip the filter.
+
+`PtScene` keeps separate layers when one texture provides both filtered
+colour and raw data. When only one fits, both use the original chain.
+Cutout and soft-card colours use the accepted base texel to avoid bleeding
+from transparent neighbours.
 
 For one-sided panels, `PtScene.rect_record` measures reach from each point
 on the emitter. Its third row ends in `-3.25` and the second row stores
@@ -173,7 +206,7 @@ Their parameters are described where the structs stand in `pt_shaders.gd`.
 | `STIR_HISTORY` | 3.0 | Frames of light kept where something that moves throws its shadow. More is smoother and trails longer |
 | `PT_STIRS` | 1 | Set to 0 to skip tracking shadows of moving objects, at the cost of longer shadow trails under lamps |
 | `PT_REUSE_FALLOFF` | 0 | Set to 1 to reuse the selected lamp's falloff during shading. Use this when the falloff hook has no side effects and returns the same value throughout each lamp search. |
-| `PT_SPEC_OUTLIERS` | 1 | Limit isolated bright specular samples in the composite. Set to 0 to keep single-pixel glints. Raw specular history and guides remain available to custom denoisers. |
+| `PT_SPEC_OUTLIERS` | 1 | Limit isolated bright specular samples in the composite. At reduced resolution with `PT_STABLE_CELLS`, the default 3×3 blur checks each cell against its neighbours before reconstruction, preserving narrow highlights. Custom blur radii skip that check on this path. Set to 0 to keep single-cell glints. Raw specular history and guides remain available to custom denoisers. |
 | `SPEC_HISTORY` | 12.0 | Maximum accumulated samples for glossy reflections and stationary mirrors |
 | `MIRROR_HISTORY` | 4.0 | Maximum accumulated samples for moving mirrors and glass, before angular rejection |
 | `FILTER_STRENGTH` | 3.0 | How hard noise is smoothed |
