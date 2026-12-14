@@ -23,6 +23,7 @@ signal spells_opened
 ## DiplomacyMode opens the full Diplomacy screen and leaves the column alone.
 signal diplomacy_opened
 const DESIGN_HEIGHT := 768.0
+const RESEARCH_RESOURCE_ICON := preload("res://assets/ui/research-resource.png")
 const PANEL_SHIFT := 224
 const BOTTOM_SHIFT := 168
 const SLOT_COUNT := 8
@@ -711,20 +712,11 @@ class ResearchCell extends BaseButton:
 			draw_texture_rect_region(piece.texture, Rect2(30, 0, cap, size.y), Rect2(source.position, Vector2(cap, source.size.y)))
 			draw_texture_rect_region(piece.texture, Rect2(30 + cap, 0, size.x - 30 - cap * 2, size.y), Rect2(source.position + Vector2(cap, 0), Vector2(source.size.x - cap * 2, source.size.y)))
 			draw_texture_rect_region(piece.texture, Rect2(size.x - cap, 0, cap, size.y), Rect2(Vector2(source.end.x - cap, source.position.y), Vector2(cap, source.size.y)))
-		# The original has no picture for research: a flask, in the dark round
-		# frame the resources' pictures have.
+		# The original has no research resource picture; give it a matching frame.
 		var centre := Vector2(15, size.y / 2.0)
 		draw_circle(centre, 12.5, Color("3d3323"))
 		draw_circle(centre, 11.5, Color("0b0d0c"))
-		var at := centre - Vector2(8, 9)
-		var glass := PackedVector2Array([Vector2(6, 1), Vector2(10, 1), Vector2(10, 7), Vector2(15, 16), Vector2(1, 16), Vector2(6, 7)])
-		var liquid := PackedVector2Array([Vector2(4.3, 10), Vector2(11.7, 10), Vector2(15, 16), Vector2(1, 16)])
-		for index in glass.size(): glass[index] += at
-		for index in liquid.size(): liquid[index] += at
-		draw_colored_polygon(liquid, ELFirstResearch.FREE_INK)
-		glass.append(glass[0])
-		draw_polyline(glass, Color("d9f2e4"), 1.2, true)
-		draw_line(at + Vector2(4.5, 1), at + Vector2(11.5, 1), Color("d9f2e4"), 1.4, true)
+		draw_texture_rect(RESEARCH_RESOURCE_ICON, Rect2(centre - Vector2(11, 11), Vector2(22, 22)), false)
 		hud.draw_digits(self, Vector2(35, 8), str(income))
 		hud.draw_digits(self, Vector2(35, 17), str(points))
 		if is_hovered(): draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.12))
