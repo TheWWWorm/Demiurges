@@ -2,6 +2,20 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.44.0
+
+### Features
+
+- The Research screen is easier to read: both panels sit in the game's frame under titled bars, the nodes fill the tree panel for every people, researched nodes and the links walked from them are green, nodes the lord can research and pay for now glow, and the side panel shows the node's spells, what it needs, its cost and the spells it unlocks.
+- After a won battle the result box lists the research points the win paid, under the loot (Research rules).
+- The map's research cell glows while a node can be researched and paid for.
+- Research has its own picture in the map's resource bar.
+
+### Fixes
+
+- Computer lords research toward the spells they will use instead of always taking the cheapest node, so their heroes replace their starting spells (a Synthet's 1/1 Mech Worms, for one) with researched creatures as the game goes on.
+- The Research screen's links no longer run behind other nodes, where one could look as if it led out of the selected node; only the selected node's own prerequisites are picked out.
+
 ## 0.43.0
 
 ### Features
