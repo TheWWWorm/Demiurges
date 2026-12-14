@@ -10264,6 +10264,11 @@ func _strip_abilities() -> Array[Dictionary]:
 		# enfeeblement is no enchantment, so its break ability is listed here.
 		var granted_by: String = ENCHANTMENT_ABILITIES.find_key(ability.key) if ENCHANTMENT_ABILITIES.values().has(ability.key) else ""
 		if granted_by.is_empty() or duel._enchantment_count(subject, granted_by) == 0: result.append(ability)
+		# Stacked first-game enfeeblements each show their own break, as the
+		# original lists one ability per enfeeblement.
+		if ability.key == "wake":
+			var status := int(duel.creatures[subject].get("enfeebled", 0))
+			for k in (status if duel._enchantment_count(subject, "ENFL") > 0 else status - 1): result.append(ability)
 	return result
 
 ## The CombatSpells row whose ability icon and text stand for `ability`.

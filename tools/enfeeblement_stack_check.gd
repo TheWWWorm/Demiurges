@@ -33,8 +33,27 @@ func _run() -> void:
 			continue
 		_stack(profile)
 		if profile.metal_masks != null: profile.metal_masks.stop()
+	_names()
 	print("ENFEEBLEMENT STACK: %d failure(s)" % failures)
 	quit(int(failures > 0))
+
+## The ability names read in Russian (the strip's tooltip used to show them in English).
+func _names() -> void:
+	for pair: Array in [["Break enfeeblement", "Снять бессилие"], ["Break paralysis", "Снять паралич"], ["Awaken", "Пробудиться"],
+			["Shadows of the dead", "Тени мёртвых"], ["Piercing gaze", "Пронзающий взгляд"]]:
+		_check(ELRemakeText.russian(pair[0]) == pair[1], "%s reads %s in Russian" % pair)
+
+## Break icons on creature 3's strip, through the battle view's own list.
+func _strip_breaks(d: ELDuel) -> Variant:
+	var view: Variant = load("res://src/duel/view.gd").new()
+	view.duel = d
+	view.selected_creature = 3
+	var count := 0
+	var listed: Array = view._strip_abilities() if view.has_method("_strip_subject") else []
+	for ability: Dictionary in listed:
+		if ability.key == "wake": count += 1
+	view.free()
+	return count
 
 func _stack(profile: ELProfile) -> void:
 	var game := profile.id
@@ -53,6 +72,8 @@ func _stack(profile: ELProfile) -> void:
 		var raw: Variant = JSON.parse_string(JSON.stringify(d.snapshot()))
 		var back := ELMatchSave.decode(profile, raw)
 		_check(not back.has("error") and int(back.creatures.get(3, back.creatures.get("3", {})).get("enfeebled", 0)) == 3, "el1: a battle save keeps the count %s" % back.get("error", ""))
+		var strip: Variant = _strip_breaks(d)
+		if strip != null: _check(strip == 3, "el1: the creature's strip shows one break per enfeeblement (%d)" % strip)
 		d.creatures[3].enfeebled = true
 		_check(d.enfeeblements(3) == 1, "el1: an older save's true reads as one enfeeblement")
 		d.creatures[3].enfeebled = 3
