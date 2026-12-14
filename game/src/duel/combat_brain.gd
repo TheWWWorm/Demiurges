@@ -1789,7 +1789,8 @@ static func _unit(ctx: ELCombatSearch.Context, s: ELDuel, c: Dictionary) -> Arra
 	if s.in_plane(id): flags |= F_PLANE
 	# What frees it from what holds it down: enfeeblement, or else a
 	# paralysis or immobility laid on it.
-	var wake := WAKE_COST if s.enfeebled(id) else 0
+	# Stacked enfeeblements are broken one at a time, each for its own price.
+	var wake := WAKE_COST * s.enfeeblements(id)
 	if wake == 0:
 		for held: String in ["WNPZ", "IMMB"]:
 			if s._enchantment_count(id, held) > 0:

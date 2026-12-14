@@ -513,7 +513,8 @@ static func heuristic_step(duel: ELDuel) -> void:
 	for ally: Dictionary in allies:
 		for ability: Dictionary in duel.abilities(ally.id):
 			if int(ability.cost) >= 0 and hero.health <= int(ability.cost) * duel.global_enchantment_count("MNTH") + int(ability.get("health_cost", 0)): continue
-			if ability.key == "wake" and duel.available_mana(side) >= 3 and duel.use_ability(ally.id, "wake"): return
+			# Stacked enfeeblements each take their own break: only start what it can finish.
+			if ability.key == "wake" and duel.available_mana(side) >= 3 * duel.enfeeblements(ally.id) and duel.use_ability(ally.id, "wake"): return
 			if ability.key in ["awaken", "unparalyze"] and hero.health > int(ability.health_cost) and (ally.power > 0 or not duel.attacks.is_empty()) and duel.can_use_ability(ally.id, ability.key) and duel.use_ability(ally.id, ability.key): return
 			if ability.key == "illusion" and hero.grave.size() + 1 > int(duel.profile.table("CombatCreatures")[ally.card].Toughness) and duel.can_use_ability(ally.id, ability.key) and duel.use_ability(ally.id, ability.key): return
 			if ability.key == "spores" and duel.ready(ally.id):

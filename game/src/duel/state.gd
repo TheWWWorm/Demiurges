@@ -708,7 +708,14 @@ func _spend_ether(side: int, amount: int) -> void:
 ## Enfeeblement holds creature `id` resting until broken (an enchantment in
 ## the second game, a creature status in the first).
 func enfeebled(id: int) -> bool:
-	return creatures.has(id) and (bool(creatures[id].get("enfeebled", false)) or _enchantment_count(id, "ENFL") > 0)
+	return enfeeblements(id) > 0
+
+## How many enfeeblements lie on creature `id`. They stack in both originals:
+## each brings its own 3-ether break, and the creature rises only once every
+## one is broken. The first game's status is a count (older saves hold true).
+func enfeeblements(id: int) -> int:
+	if not creatures.has(id): return 0
+	return int(creatures[id].get("enfeebled", 0)) + _enchantment_count(id, "ENFL")
 
 func cannot_rise(id: int) -> bool:
 	return enfeebled(id) or _enchantment_count(id, "IMMB") > 0 or has_flag(id, "NoUntap")
@@ -2670,12 +2677,17 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 		"wake":
 			if available_mana(side) < 3: return _fail("Breaking enfeeblement costs 3 ether.")
 			_spend_ether(side, 3)
-			c.erase("enfeebled")
-			c.erase("witched")
-			for ench: Dictionary in c.enchantments.duplicate():
-				if ench.card == "ENFL":
-					_remove_enchantment(id, ench.id, false)
-					break
+			# One break throws off one enfeeblement.
+			var status := int(c.get("enfeebled", 0))
+			if status > 1: c.enfeebled = status - 1
+			elif status == 1:
+				c.erase("enfeebled")
+				c.erase("witched")
+			else:
+				for ench: Dictionary in c.enchantments.duplicate():
+					if ench.card == "ENFL":
+						_remove_enchantment(id, ench.id, false)
+						break
 			if not enfeebled(id): c.resting = false
 			_emit({"kind": "ability", "source": id, "side": side, "ability": ability, "target": id})
 		"disenchant":
@@ -2931,7 +2943,7 @@ func _enchant(card: String, side: int, target: int, rule: Dictionary) -> void:
 	if card == "ENFL" and target >= 2 and not second_rules(card):
 		# First-game enfeeblement is no enchantment: a stat modifier and the creature's own break ability,
 		# so nothing can dispel it.
-		creatures[target].enfeebled = true
+		creatures[target].enfeebled = int(creatures[target].get("enfeebled", 0)) + 1
 		creatures[target].resting = true
 		attacks.erase(target)
 		_emit({"kind": "enchant", "target": target, "card": card, "power": 0, "toughness": 0})

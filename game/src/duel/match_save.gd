@@ -152,7 +152,7 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 		# Second-game battle scripts may rewrite a new creature's base vector.
 		if c.has("script_base") and (c.script_base is not bool or profile.id != "el2" or not c.has("base")): return _bad("Invalid creature base stats.")
 		if c.has("base") and ((c.card not in ["OSJ2", "OSJ3"] and not c.get("script_base", false)) or c.base is not Array or c.base.size() != 2 or c.base.any(func(v: Variant) -> bool: return v is not int)): return _bad("Invalid creature base stats.")
-		if c.has("enfeebled") and (c.enfeebled is not bool or profile.id != "el1"): return _bad("Invalid creature status.")
+		if c.has("enfeebled") and ((c.enfeebled is not bool and (c.enfeebled is not int or c.enfeebled < 1)) or profile.id != "el1"): return _bad("Invalid creature status.")
 		if c.has("witched") and (c.witched is not bool or profile.id != "el1"): return _bad("Invalid creature status.")
 		if c.has("decay") and (c.decay is not int or c.decay < 1): return _bad("Invalid creature decay.")
 		if c.has("twisted") and (c.twisted is not int or c.twisted < 1): return _bad("Invalid creature decay.")

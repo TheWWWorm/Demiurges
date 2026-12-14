@@ -10374,7 +10374,7 @@ func _fill_strip() -> void:
 		var owned: bool = subject >= 2 and int(entity.get("owner", -1)) == duel.active_side()
 		for ability: Dictionary in _strip_abilities():
 			var card := _ability_card(ability)
-			var tip := String(ability.name)
+			var tip := _t(String(ability.name))
 			var about := profile.text(str(profile.table("CombatSpells").get(card, {}).get("AbilityText", "")))
 			if profile.id == "el2" and int(ability.get("cost", -1)) >= 0 and profile.text("T_ENCHANTMENT_COST_TT").count("%") == 2:
 				tip = profile.text("T_ENCHANTMENT_COST_TT") % [tip, int(ability.cost)]
