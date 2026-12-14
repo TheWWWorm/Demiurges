@@ -3556,7 +3556,7 @@ func _refresh_research_button() -> void:
 	research_button.tooltip_text = ELRemakeText.t("Research: %d points, +%d a day. Open the Research screen to spend them (Research rules).", state.map.profile) % [ELFirstResearch.points(state, local), ELFirstResearch.income(state, local)]
 	# Research stands in the bar with the resources; the button above the map
 	# remains where the bar has no free place, and as the larger touch target.
-	if hud != null: hud.set_research(true, ELFirstResearch.points(state, local), ELFirstResearch.income(state, local), research_button.icon, research_button.tooltip_text)
+	if hud != null: hud.set_research(true, ELFirstResearch.points(state, local), ELFirstResearch.income(state, local), research_button.icon, research_button.tooltip_text, ELFirstResearch.affordable(state, local))
 	research_button.visible = hud == null or not hud.research_fits() or ELTouchInput.wanted()
 
 ## First-game Diplomacy screen (DiplomacyMode).

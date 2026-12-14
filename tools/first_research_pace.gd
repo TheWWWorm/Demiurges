@@ -2,7 +2,7 @@ extends SceneTree
 ## Pacing of the optional research ruleset (ELFirstResearch): computer lords
 ## play a single mission for N days with the ruleset on, the human idle, and
 ## each lord's research is printed at the marked days.
-##   godot --headless --path game --script ../tools/first_research_pace.gd -- --map=<id end> [--days=60] [--marks=20,40,60] [--research=false] [--list]
+##   godot --headless --path game --script ../tools/first_research_pace.gd -- --map=<id end> [--days=60] [--marks=20,40,60] [--research=false] [--list] [--books]
 ## Needs the original game's files (user://profiles.json). Nothing is saved.
 var state: ELAdventureSession
 var director: ELAdventureDirector
@@ -64,6 +64,22 @@ func _initialize() -> void:
 			print("PACE %s day %d P%d %s%s: earned %d (%d a day now), nodes %d/%d, deepest row %d, spells unlocked %d, heroes %d, book slots with a loaded spell %d/%d" % [
 				entry.id, int(state.day) - 1, player, state.players[player].color, " (human, idle)" if player == state.current_player else "",
 				int(record.earned), ELFirstResearch.income(state, player), record.done.size(), ELFirstResearch.branch(state, player).size(), depth, spells, heroes.size(), runed, slots])
+			# --books: each hero's book, "*" a researched spell, with its value.
+			if "--books" in OS.get_cmdline_user_args():
+				var mastered := ELFirstResearch.unlocked(state, player)
+				print("  researched: " + ", ".join(record.done.map(func(id: int) -> String: return str(nodes[id].name))))
+				for hero: Dictionary in heroes:
+					var line: Array[String] = []
+					for index in hero.cards.size():
+						var code := str(hero.cards[index])
+						line.append("%s%s %.1f r%d" % ["*" if mastered.has(code) else "", profile.text(profile.table("CombatSpells")[code].Name) if profile.table("CombatSpells").has(code) else code, ELFirstAIEconomy.spell_value(profile, code), int(hero.rune_uses[index])])
+					print("  hero %d L%d: %s" % [int(hero.uid), int(hero.get("level", 0)), " | ".join(line)])
+					var left: Array[String] = []
+					var stock := ELFirstResearch.stocked(state, hero)
+					for code: String in mastered:
+						if hero.cards.has(code): continue
+						left.append("%s %.1f%s" % [profile.text(profile.table("CombatSpells")[code].Name), ELFirstAIEconomy.spell_value(profile, code), "" if stock.has(code) else " (not allowed)"])
+					print("    not taken: " + ", ".join(left))
 	if not director.error.is_empty(): print("ERROR ", director.error)
 	state.close()
 	quit()

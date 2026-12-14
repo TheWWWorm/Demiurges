@@ -30,6 +30,9 @@ const FONT_SIZE := 15
 const RESOURCE_CELL := 23.0
 const RESOURCE_FRAME := Rect2(9, 20, 26, 27)
 const ROW_STEP := 28.0
+## A row of research points (Research rules): the remake's research picture
+## in the resources' frame.
+const RESEARCH_ROW := "research"
 const INLINE := "@1"
 
 var hud: ELAdventureHud
@@ -145,7 +148,7 @@ func setup(panel: ELAdventureHud, text: String, box_mode := OK_ONLY, extras: Dic
 		resource_hint.position = at
 		resource_hint.size = RESOURCE_FRAME.size
 		resource_hint.mouse_filter = Control.MOUSE_FILTER_PASS
-		resource_hint.tooltip_text = ELAdditionalBuildings.resource_name(profile, kind)
+		resource_hint.tooltip_text = ELRemakeText.t("Research points", profile) if kind == RESEARCH_ROW else ELAdditionalBuildings.resource_name(profile, kind)
 		canvas.add_child(resource_hint)
 		var amount := Label.new()
 		amount.text = str(int(rows[index][1]))
@@ -182,6 +185,9 @@ func setup(panel: ELAdventureHud, text: String, box_mode := OK_ONLY, extras: Dic
 func _resource_icon(at: Vector2, kind: String) -> void:
 	var index := resource_index(kind)
 	if _frame_texture != null: pieces.append({"texture": _frame_texture, "rect": Rect2(at, RESOURCE_FRAME.size), "source": RESOURCE_FRAME})
+	if kind == RESEARCH_ROW:
+		pieces.append({"texture": ELAdventureHud.RESEARCH_RESOURCE_ICON, "rect": Rect2(at + Vector2(2, 2), Vector2(RESOURCE_CELL, RESOURCE_CELL))})
+		return
 	if _resources != null and index >= 0: pieces.append({"texture": _resources, "rect": Rect2(at + Vector2(2, 2), Vector2(RESOURCE_CELL, RESOURCE_CELL)), "source": Rect2(index * RESOURCE_CELL, 233, RESOURCE_CELL, RESOURCE_CELL)})
 
 ## The inline icon over the spaces that replaced "@1" (the first line that

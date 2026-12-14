@@ -661,8 +661,9 @@ func _build_bar() -> void:
 	canvas.add_child(research_cell)
 
 ## Shows (or hides, with `shown` false) the research cell of the bar.
-func set_research(shown: bool, points := 0, income := 0, icon: Texture2D = null, tip := "") -> void:
+func set_research(shown: bool, points := 0, income := 0, icon: Texture2D = null, tip := "", ready := false) -> void:
 	research_cell.shown = shown
+	research_cell.glowing = shown and ready
 	research_cell.points = points
 	research_cell.income = income
 	research_cell.icon = icon
@@ -697,6 +698,11 @@ class ResearchCell extends BaseButton:
 	var points := 0
 	var income := 0
 	var icon: Texture2D
+	## A node can be researched and paid for now: a soft glow rises from
+	## the cell's bottom edge, pulsing as the Research screen's nodes do.
+	var glowing := false
+	func _process(_delta: float) -> void:
+		if glowing and visible: queue_redraw()
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -714,8 +720,19 @@ class ResearchCell extends BaseButton:
 			draw_texture_rect_region(piece.texture, Rect2(size.x - cap, 0, cap, size.y), Rect2(Vector2(source.end.x - cap, source.position.y), Vector2(cap, source.size.y)))
 		# The original has no research resource picture; give it a matching frame.
 		var centre := Vector2(15, size.y / 2.0)
-		draw_circle(centre, 12.5, Color("3d3323"))
+		# A node can be researched now: the picture glows, a halo around its
+		# frame and a light behind it, pulsing as the Research screen's nodes do.
+		var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 1000.0 * ELFirstResearchView.GLOW_SPEED) if glowing else 0.0
+		if glowing:
+			var reach := 8
+			for step in range(reach, 0, -1):
+				var fade := 1.0 - float(step) / float(reach + 1)
+				draw_circle(centre, 12.5 + step, Color(ELFirstResearchView.READY_GLOW, 0.3 * pulse * fade * fade))
+		draw_circle(centre, 12.5, Color(ELFirstResearchView.READY_GLOW, 0.6 + 0.4 * pulse) if glowing else Color("3d3323"))
 		draw_circle(centre, 11.5, Color("0b0d0c"))
+		if glowing:
+			for step in 6:
+				draw_circle(centre, 11.5 - step * 1.5, Color(ELFirstResearchView.READY_GLOW, 0.07 * pulse))
 		draw_texture_rect(RESEARCH_RESOURCE_ICON, Rect2(centre - Vector2(11, 11), Vector2(22, 22)), false)
 		hud.draw_digits(self, Vector2(35, 8), str(income))
 		hud.draw_digits(self, Vector2(35, 17), str(points))

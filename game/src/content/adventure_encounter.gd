@@ -428,7 +428,7 @@ func finish() -> bool:
 			var before := {"health": int(victor.get("health", 0)), "level": int(victor.get("level", 1))}
 			# First-game neutral heroes never gain experience.
 			var granted := 0 if state.map.profile.id == "el1" and int(victor.get("owner", 0)) <= 0 else state.add_experience(winner_id, maxi(0, reward))
-			ELFirstResearch.award_win(state, victor, loser)
+			var research_won := ELFirstResearch.award_win(state, victor, loser)
 			if state.map.profile.id == "el2":
 				# Second game: a player-owned winner takes the loser's
 				# template trophies; the local winner's battle is journaled with
@@ -442,7 +442,7 @@ func finish() -> bool:
 			# The last step's White Lord battles show no after-battle box: the
 			# experience is granted, and the next battle (or the result) follows.
 			if state.map.profile.id == "el1" and victor.get("type") == "hero" and state.players.has(int(victor.get("owner", -1))) and not ELFirstScenario.white_lord_battle(state, hero_id, opponent_id):
-				report = {"hero": winner_id, "opponent": defeated[0], "experience": maxi(0, granted), "resources": [], "monster": loser.get("type") == "monster", "artifacts": ELFirstAI.take_artifacts(victor, loser)}
+				report = {"hero": winner_id, "opponent": defeated[0], "experience": maxi(0, granted), "resources": [], "monster": loser.get("type") == "monster", "artifacts": ELFirstAI.take_artifacts(victor, loser), "research": research_won}
 				if loser.get("type") == "monster": report.resources = loot(state, victor, loser)
 		# The kill runs Hook_OnHeroKill before the figure leaves the map.
 		for id: int in defeated:

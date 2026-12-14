@@ -319,11 +319,24 @@ static func new_day(state: ELAdventureSession) -> void:
 	if not enabled(state): return
 	for player: int in state.players: earn(state, player, income(state, player))
 
-## A lord's hero won a battle that killed its opponent.
-static func award_win(state: ELAdventureSession, victor: Dictionary, loser: Dictionary) -> void:
+## A lord's hero won a battle that killed its opponent: the points earned
+## (0 where the ruleset is off or the winner is no lord's hero), which the
+## after-battle box shows beside the loot.
+static func award_win(state: ELAdventureSession, victor: Dictionary, loser: Dictionary) -> int:
 	var owner := int(victor.get("owner", -1))
-	if owner < 1 or victor.get("type") != "hero": return
-	earn(state, owner, WIN_MONSTER if loser.get("type") == "monster" else WIN_HERO)
+	if owner < 1 or victor.get("type") != "hero" or not enabled(state) or branch(state, owner).is_empty(): return 0
+	var amount := WIN_MONSTER if loser.get("type") == "monster" else WIN_HERO
+	earn(state, owner, amount)
+	return amount
+
+## Whether the lord can research a node now: one open to it that its points pay for.
+static func affordable(state: ELAdventureSession, player: int) -> bool:
+	if not enabled(state): return false
+	var nodes: Dictionary = tree(state.map.profile).nodes
+	var have := points(state, player)
+	for id: int in open(state, player):
+		if int(nodes[id].cost) <= have: return true
+	return false
 
 # --- Taking spells ---------------------------------------------------------------
 
@@ -427,13 +440,63 @@ static func runes_after(state: ELAdventureSession, actor: Dictionary, before: Ar
 ## (a spell only known from a shop comes without runes or a free cast).
 static func ai_daily(state: ELAdventureSession, player: int) -> void:
 	if not enabled(state) or not state.players.has(player): return
-	var nodes: Dictionary = tree(state.map.profile).nodes
 	while true:
-		var best := -1
-		for id: int in open(state, player):
-			if best < 0 or int(nodes[id].cost) < int(nodes[best].cost): best = id
-		if best < 0 or not research(state, player, best).is_empty(): break
+		var next := ai_next(state, player)
+		if next < 0 or not research(state, player, next).is_empty(): break
 	for hero: Dictionary in ELFirstAI.heroes_of(state, player): ai_take(state, hero)
+
+## The node a computer lord researches next, or -1 to save its points. It
+## aims at the node whose spells, with the steps still before it, bring the
+## most worth (ELFirstAIEconomy.spell_value: only spells worth taking count,
+## and none the lord knows already) for the points they cost, and takes the
+## cheapest open step on the way there. Cheapest-first research filled the
+## Synthets' early rows with spells their heroes then left in the reserve
+## (the gases, the small velos, repair, all rated below the starting spells)
+## while the mechos and pteros waited. With nothing worth aiming at, the
+## cheapest open node, as before.
+static func ai_next(state: ELAdventureSession, player: int) -> int:
+	var profile := state.map.profile
+	var nodes: Dictionary = tree(profile).nodes
+	var available := open(state, player)
+	if available.is_empty(): return -1
+	var knows := known(state, player)
+	var gain := {}
+	for id: int in branch(state, player):
+		var worth := 0.0
+		for code: String in nodes[id].spells:
+			if not knows.has(code): worth += maxf(0.0, ELFirstAIEconomy.spell_value(profile, code))
+		gain[id] = worth
+	var best_score := 0.0
+	var best_step := -1
+	for id: int in branch(state, player):
+		if done(state, player, id) or float(gain[id]) <= 0.0: continue
+		# The node and every step before it not yet researched.
+		var path := {}
+		var stack: Array[int] = [id]
+		while not stack.is_empty():
+			var at: int = stack.pop_back()
+			if path.has(at) or done(state, player, at): continue
+			path[at] = true
+			for parent: int in nodes[at].parents: stack.append(parent)
+		var cost := 0
+		var worth := 0.0
+		var step := -1
+		for at: int in path:
+			cost += int(nodes[at].cost)
+			worth += float(gain[at])
+			if available.has(at) and (step < 0 or int(nodes[at].cost) < int(nodes[step].cost)): step = at
+		if step < 0: continue
+		var score := worth / float(maxi(1, cost))
+		if score > best_score:
+			best_score = score
+			best_step = step
+	if best_step >= 0:
+		# Too dear today: the points are saved for it.
+		return best_step if points(state, player) >= int(nodes[best_step].cost) else -1
+	var cheapest := -1
+	for id: int in available:
+		if cheapest < 0 or int(nodes[id].cost) < int(nodes[cheapest].cost): cheapest = id
+	return cheapest
 
 ## A taken spell goes over the book's weakest slot (a spell out of runes
 ## first, then the least of the starting spells) when it is worth more, or

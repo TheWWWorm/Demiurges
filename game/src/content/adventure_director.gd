@@ -1391,6 +1391,12 @@ func finish_encounter() -> bool:
 					taken.append(str(item.get("name", "")))
 				message.text = "\n".join(PackedStringArray([text.strip_edges(), profile.text("T_MB_LOOT_HERO_2").strip_edges()]) + names)
 				message.artifacts = taken
+			# Research rules: the points the win paid, as one more row
+			# under the loot (ELFirstMessageBox draws its picture).
+			if int(report.get("research", 0)) > 0:
+				var rows: Array = message.get("rows", []).duplicate()
+				rows.append([ELFirstMessageBox.RESEARCH_ROW, int(report.research)])
+				message.rows = rows
 		else:
 			message.key = "T_MB_LOOT_MONSTER_OR_HERO_1"
 			message.resources = []
