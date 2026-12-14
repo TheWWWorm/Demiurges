@@ -1665,10 +1665,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://demiurges.wwworm.com/wiki/en/spec-umbd"/>
     <xhtml:link rel="alternate" hreflang="ru" href="https://demiurges.wwworm.com/wiki/ru/spec-umbd"/>
   </url>
-  <url><loc>https://demiurges.wwworm.com/wiki/en/spec-none</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://demiurges.wwworm.com/wiki/en/spec-none"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://demiurges.wwworm.com/wiki/ru/spec-none"/>
-  </url>
   <url><loc>https://demiurges.wwworm.com/wiki/en/spec-gslo</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://demiurges.wwworm.com/wiki/en/spec-gslo"/>
     <xhtml:link rel="alternate" hreflang="ru" href="https://demiurges.wwworm.com/wiki/ru/spec-gslo"/>
@@ -3580,10 +3576,6 @@
   <url><loc>https://demiurges.wwworm.com/wiki/ru/spec-bfgl</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://demiurges.wwworm.com/wiki/en/spec-bfgl"/>
     <xhtml:link rel="alternate" hreflang="ru" href="https://demiurges.wwworm.com/wiki/ru/spec-bfgl"/>
-  </url>
-  <url><loc>https://demiurges.wwworm.com/wiki/ru/spec-none</loc>
-    <xhtml:link rel="alternate" hreflang="en" href="https://demiurges.wwworm.com/wiki/en/spec-none"/>
-    <xhtml:link rel="alternate" hreflang="ru" href="https://demiurges.wwworm.com/wiki/ru/spec-none"/>
   </url>
   <url><loc>https://demiurges.wwworm.com/wiki/ru/spec-uocr</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://demiurges.wwworm.com/wiki/en/spec-uocr"/>

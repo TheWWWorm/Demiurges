@@ -5754,8 +5754,8 @@
       "sha256": "1f5280240a58ef4e2dcba3f6c1d58919f1ce3765150976508d7ea88d2aa1abdd"
     },
     "en/spec-none.html": {
-      "bytes": 3756,
-      "sha256": "5f409b616cd34774d0532b4a8fbe75a8fb2da24d373dc485234176e4a59d38a0"
+      "bytes": 3797,
+      "sha256": "477758841210b43f8053114afa6f3aa7ffc569a838805f431ac0e3f148d33fa8"
     },
     "en/spec-qihn.html": {
       "bytes": 3942,
@@ -10646,8 +10646,8 @@
       "sha256": "b99b3a55eea58babca10452d25d920256bb44152cbb9c275b83f2e717282a154"
     },
     "ru/spec-none.html": {
-      "bytes": 4307,
-      "sha256": "25d6e70bb49ca9a8389a203e56faa13e9b1cd101165d517b5296f87b2dfa11a2"
+      "bytes": 4348,
+      "sha256": "7377f96862531898e8939b3b46ff191d05872f69de9743b72bfcbf6322e7707e"
     },
     "ru/spec-qihn.html": {
       "bytes": 4579,
@@ -10786,8 +10786,8 @@
       "sha256": "767a2b03178be742b489310dfd680c8c79ed6885ccd978f3bc860c8e752bbd45"
     },
     "sitemap.xml": {
-      "bytes": 273513,
-      "sha256": "6080d71de9b6e7c89e8d5e7cbbb19645d582602e0cc3dba88e97c5081b23cdae"
+      "bytes": 272957,
+      "sha256": "c27e251c5d19c62791e40a931fdcdb2bc04801aef9f17e502cb5a91eddcba160"
     },
     "wiki.css": {
       "bytes": 7988,
@@ -10798,5 +10798,5 @@
       "sha256": "5c9e96a170ae1196d302c0a7af34d12f3f7dc4f9395ff4d54a69be498eaedb2e"
     }
   },
-  "bytes": 21420175
+  "bytes": 21419701
 }

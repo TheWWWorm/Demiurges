@@ -457,6 +457,9 @@ SITE = 'https://demiurges.wwworm.com'
 LOCALES = {'en': 'en_US', 'ru': 'ru_RU'}
 LANGUAGE_NAMES = {'en': 'English', 'ru': 'Русский'}
 TAG = re.compile(r'<[^>]+>')
+# Placeholder pages that stay readable but are kept out of search: "No specialization" (NONE)
+# has no content of its own, so Google reported it as a soft 404.
+NOINDEX = {'spec-none'}
 
 
 def page_path(lang, key):
@@ -514,6 +517,8 @@ def static_page(template, lang, row, body, keys, labels, version):
                   for other in LANGUAGES if key in keys[other]]
     if key in keys['en']:
         alternates.append(f'  <link rel="alternate" hreflang="x-default" href="{SITE}{page_path("en", key)}">')
+    if key in NOINDEX:
+        alternates.append('  <meta name="robots" content="noindex">')
     page_title = row['title']
     title = labels['title'] if key == 'home' else f'{page_title} · {labels["title"]}'
     values = {
@@ -535,6 +540,8 @@ def sitemap(keys):
             f'  <url><loc>{SITE}/</loc></url>']
     for lang in LANGUAGES:
         for key in keys[lang]:
+            if key in NOINDEX:
+                continue
             rows.append(f'  <url><loc>{SITE}{page_path(lang, key)}</loc>')
             for other in LANGUAGES:
                 if key in keys[other]:
