@@ -33,6 +33,10 @@ extends Node
 ##   map drawn for several frames from the same camera) and screen-NN-<when>.png
 ##   (the window), and a "[probe] save picture ... PASS|FAIL" line with the
 ##   save picture's difference from the reference.
+## - "battle": the first campaign's first chapter, then two of its battles
+##   opened as the pre-battle panel's Begin opens them: the frame times of
+##   each battle's opening ("u": not yet traced, "s": traced before DLSS Ray
+##   Reconstruction was trusted), any loading screen and the duel's turns.
 ## "--probe-size=WxH" sets a borderless window of that size first.
 
 var view: Node
@@ -115,6 +119,7 @@ func _run() -> void:
 		"duel": await _duel(menu)
 		"ai": await _ai_choices(menu)
 		"save-picture": await _save_pictures(menu)
+		"battle": await _battle_openings(menu)
 		_: log_line("unknown mode " + mode)
 	ELBriefingVoice.log_events = false
 	log_line("done")
@@ -358,6 +363,89 @@ func _loading(menu: ELFrontMenu) -> void:
 	var map_audio: Variant = view.get("campaign_view").get("audio")
 	log_line("music after: " + music_state(menu) + ", map theme '%s' playing %s" % [map_audio.theme if map_audio != null else "", str(map_audio != null and map_audio.background != null and map_audio.background.playing)])
 	await shot("loaded")
+
+## The first chapter's map, then two of its battles opened as the pre-battle
+## panel's Begin opens them (view._begin_map_encounter), back on the map
+## between them: when each battle's first frames came, how long any loading
+## screen stood over it and when the duel's turns began ("[probe] battle ...").
+func _battle_openings(menu: ELFrontMenu) -> void:
+	await _open_campaigns(menu)
+	menu.select_campaign(menu.cards[0].campaign if not menu.cards.is_empty() else "", true)
+	await wait(0.3)
+	menu._confirm_campaign()
+	if menu.edition == "el1": menu.show_screen("mission")
+	await wait(1.0)
+	if menu._first_scenario().is_empty():
+		log_line("no first chapter")
+		return
+	var began := Time.get_ticks_msec()
+	menu.start_campaign()
+	for frame in 1200:
+		await get_tree().process_frame
+		if view.get_node_or_null("ChapterLoading") == null and view.get("campaign_view") != null: break
+	log_line("battle: map up after %d ms" % (Time.get_ticks_msec() - began))
+	var map: ELAdventureView = view.get("campaign_view")
+	if map == null: return
+	await wait(3.0)
+	if map.tutorial_panel != null and map.tutorial_panel.visible: map.tutorial_panel.close()
+	var state := map.state
+	# The first two of the map's creatures or guards a battle can be set up with.
+	var opponents := []
+	for id: int in state.objects:
+		var item: Dictionary = state.objects[id]
+		if id == state.main_hero or not item.get("alive", false) or item.get("type") == "hero" and int(item.get("owner", -1)) == state.current_player: continue
+		if item.get("type") not in ["monster", "hero"]: continue
+		if ELAdventureEncounter.new().prepare(state, state.main_hero, id): opponents.append(id)
+		if opponents.size() == 2: break
+	log_line("battle: %d opponents" % opponents.size())
+	for round in opponents.size():
+		var encounter := ELAdventureEncounter.new()
+		if not encounter.prepare(state, state.main_hero, opponents[round]):
+			log_line("battle %d: not set up (%s)" % [round + 1, encounter.error])
+			continue
+		map.director.encounter = encounter
+		var start := Time.get_ticks_usec()
+		var at := func() -> int: return (Time.get_ticks_usec() - start) / 1000
+		var covered := [-1, -1]
+		var watch := func(node: Node) -> void:
+			if node.name != "ChapterLoading": return
+			covered[0] = at.call()
+			node.tree_exited.connect(func() -> void: covered[1] = at.call())
+		view.child_entered_tree.connect(watch)
+		view.call("_begin_map_encounter", state.main_hero, opponents[round])
+		var frames: Array[String] = []
+		var turns: Array[String] = []
+		var last := Time.get_ticks_usec()
+		var turn := ""
+		while at.call() < 12000 and (frames.size() < 60 or (covered[0] >= 0 and covered[1] < 0)):
+			await RenderingServer.frame_post_draw
+			var now := Time.get_ticks_usec()
+			# A frame not yet drawn traced is marked "u", one drawn before DLSS
+			# Ray Reconstruction was trusted (where it was asked for) "s".
+			var tracer: Node = view.get("path_tracing")
+			var mark := ""
+			if tracer != null and tracer.get("enabled"):
+				if not tracer.call("traced"): mark = "u"
+				elif tracer.get("_reconstruction") != null and tracer.call("_ray_reconstruction") and not tracer.get("_rr_trusted"): mark = "s"
+			frames.append(str((now - last) / 1000) + mark)
+			last = now
+			var duel: ELDuel = view.get("duel")
+			if duel != null and "%d/%d" % [duel.active_side(), duel.phase] != turn:
+				turn = "%d/%d" % [duel.active_side(), duel.phase]
+				turns.append("%s@%d" % [turn, at.call()])
+		view.child_entered_tree.disconnect(watch)
+		var tracing: Node = view.get("path_tracing")
+		log_line("battle %d: loading screen %s, traced %s" % [round + 1, ("%d..%d ms" % covered) if covered[0] >= 0 else "none", str(tracing != null and tracing.call("traced"))])
+		log_line("battle %d: frames %s" % [round + 1, ", ".join(frames.slice(0, 40))])
+		log_line("battle %d: duel turns %s" % [round + 1, ", ".join(turns.slice(0, 10))])
+		if round == 0:
+			view.call("_drop_battle")
+			await wait(1.0)
+			map = view.get("campaign_view")
+			if map == null: return
+			map.director.encounter = null
+			map.paused = false
+			await wait(2.0)
 
 ## The first chapter's map, then its save picture as each kind of save takes
 ## it, compared with the map drawn without hurry (player report #430).
