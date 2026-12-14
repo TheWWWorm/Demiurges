@@ -2,6 +2,22 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.43.0
+
+### Features
+
+- Etherlords I campaign missions can use the Research rules too: choose them on the mission screen or in Options (not in the tutorial). Each mission's research starts from nothing.
+
+### Fixes
+
+- Battles open at once, with no loading screen. A path-traced battle no longer keeps a loading screen up for several seconds while the duel and the computer's turns run behind it, and the first battle of a session no longer freezes while its shaders compile: that work now happens once, under the chapter's loading screen and behind the main menu.
+- The Research screen shows its node names in the game's language (Russian names for Russian games) and with the original's spelling mistakes fixed.
+- Every research node teaches spells its own people's heroes can take: nodes that held another people's spells (Vital spells among the Synthets', Synthet spells among the Vitals') or spells missing from the game now hold unused spells of their own people, Mountains wings is shown as Mountain Walls, Life Synthesis returns, and no node is empty.
+
+### Graphics
+
+- Path tracing uses the shared path tracer's latest version: textures and materials of figures that return to view are reused instead of read again, shadows refresh as figures arrive, leave or change rows, a large camera cut keeps the textures it will need again, and overlapping lights no longer leave stale flashes.
+
 ## 0.42.1
 
 ### Fixes
