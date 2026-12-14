@@ -1,6 +1,7 @@
 class_name ELFirstResearch
 extends RefCounted
-## Optional remake ruleset for solo Etherlords I missions outside the campaign:
+## Optional remake ruleset for single-player Etherlords I missions, in the
+## campaigns and outside them (not the tutorial):
 ## the original's unused ResearchTree table (74 nodes; the laboratory that made
 ## its research points was cut with the gold economy) put to work. A lord earns
 ## research points each day and for won battles, spends them on the nodes of
@@ -36,17 +37,43 @@ const KNOWN_TIP := "Known to your lord: always in the reserve, without runes."
 const FREE_TIP := "Researched: its first cast in each battle spends no rune."
 ## The computer takes a spell over a book slot only for this much gain.
 const AI_GAIN := 0.5
-const HELP := "A ruleset built from the research tree cut from the original, for solo Etherlords I missions outside the campaign. Each lord earns research points every day (more for each spell shop held, by its level) and for won battles, and spends them in the Research screen. The lord knows every researched spell and every spell one of its heroes has bought in a spell shop, and those spells are always in the reserve of all its heroes' spellbooks, without runes. A researched spell in a hero's book can also be cast once in each battle without spending a rune; runes pay for every other cast. Computer lords research too. The Kinets' branch is the remake's own: the original table has none. Off by default; saved with the game."
+const HELP := "A ruleset built from the research tree cut from the original, for single-player Etherlords I missions, in the campaigns and outside them (not the tutorial). Each lord earns research points every day (more for each spell shop held, by its level) and for won battles, and spends them in the Research screen. The lord knows every researched spell and every spell one of its heroes has bought in a spell shop, and those spells are always in the reserve of all its heroes' spellbooks, without runes. A researched spell in a hero's book can also be cast once in each battle without spending a rune; runes pay for every other cast. Computer lords research too. The Kinets' branch is the remake's own: the original table has none. Off by default; saved with the game."
 ## Requirements that name no node: the likely intended one (as the wiki shows).
 const INFERRED := {"wings of caves": "wing of caves", "natures venm": "natures venom"}
+## The original nodes' spells where the table names a spell of another
+## people (a branch's lord could research it but no hero of its colour could
+## ever hold it: Vital spells among the Synthets' and Synthet spells among the
+## Vitals') or codes the game has no working spell for (the eagles, the cave
+## dwellers, Life Synthesis' broken list, the unused gas, mushrooms and
+## reset). Each such node takes the spells of its own people that no node
+## held, or a family neighbour's, so every node of every branch teaches
+## spells its heroes can take. By node ID: [spells].
+const SPELL_FIXES := {
+	4: ["WLBR"], # Mountains wings (the eagles): Wall of Burning Stone, shown as Mountain Walls
+	7: ["BATT", "GBAT"], # Wing of Caves passes its Vampire Bat on
+	12: ["VBAT"], # Cave Dwellers: the cave's Vampire Bat
+	32: ["NOIS", "PRFY"], # Unstable Energy: Purify for the Vital Thief
+	34: ["DPGS", "SFGS"], # Gas Chemistry, without the unused gas
+	36: ["SLRP", "ENAL"], # Improvements, without the Vital Blessing of the Woods
+	40: ["MNHP", "HOPR", "MXHP", "MDWP"], # Mind Disruption: Mind Wipe for the Vital Ether Draw
+	49: ["WKHR"], # Life Synthesis: Walking Horror
+	58: ["MNDW", "CHNL", "ETTD"], # Hidden Reserves: Purifying Sacrifice for the Synthet Data Impulse
+	61: ["SNCR", "SNHG"], # Natures Treasures, without the unused mushrooms
+	65: ["CLSN"], # Clarity: Cleansing for the Synthet Data Surge and the unused reset
+	69: ["ENLH", "ASLT"], # Inner Sight: Assault for the Synthet Data Attraction
+}
+## Node names the table misspells, as shown (and Mountains wings, whose
+## eagles the game lacks, named for the wall it teaches instead). Every name is also shown
+## in capitals and with the possessive (title); the translations look the
+## shown name up (ELRemakeText).
+const TITLES := {"Mountains wings": "Mountain Walls", "Energy Absorbtion": "Energy Absorption", "Focussed Powers": "Focused Powers"}
 static var _trees := {}
 
 ## Whether the ruleset may be switched on for this game at all.
+## Campaign missions take it as single missions do: each mission's lords
+## start their research from nothing.
 static func allowed(state: ELAdventureSession) -> bool:
-	if state == null or state.map == null or state.map.profile.id != "el1" or state.tutorial: return false
-	# A campaign's mission names its campaign (or, in tests, is flagged).
-	var campaign: Variant = state.scenario.get("campaign", false)
-	return not ((campaign is bool and campaign) or (campaign is String and not campaign.is_empty()) or state.scenario.has("number"))
+	return state != null and state.map != null and state.map.profile.id == "el1" and not state.tutorial
 
 static func enabled(state: ELAdventureSession) -> bool:
 	return allowed(state) and bool(state.research.get("enabled", false))
@@ -84,8 +111,10 @@ static func tree(profile: ELProfile) -> Dictionary:
 			var wanted := requirement.to_lower()
 			var parent := int(by_name.get(str(INFERRED.get(wanted, wanted)), -1))
 			if parent >= 0 and parent != node.id and not node.parents.has(parent): node.parents.append(parent)
-		for code: String in _list(row.get("Spells")):
-			if _takeable(profile, code):
+		var codes: Array = SPELL_FIXES.get(node.id, _list(row.get("Spells")))
+		for code: String in codes:
+			# A spell of another people is left out: no hero of the branch could hold it.
+			if _takeable(profile, code) and not _foreign(profile, code, node.color):
 				if not node.spells.has(code): node.spells.append(code)
 			elif not node.dead.has(code): node.dead.append(code)
 		if node.id >= 0: nodes[node.id] = node
@@ -120,6 +149,20 @@ static func _list(value: Variant) -> Array[String]:
 		for item: Variant in value: result.append(str(item))
 	elif value != null and not str(value).is_empty(): result.append(str(value))
 	return result
+
+## The name a node is shown by, in English (the translations key on it).
+static func title(node: Dictionary) -> String:
+	var name := str(node.get("name", ""))
+	name = str(TITLES.get(name, name)).replace("Natures ", "Nature's ")
+	var words := name.split(" ")
+	for i in words.size():
+		if i > 0 and words[i] in ["of", "the"]: continue
+		words[i] = words[i].left(1).to_upper() + words[i].substr(1)
+	return " ".join(words)
+
+## A spell of another people than `color`'s.
+static func _foreign(profile: ELProfile, code: String, color: String) -> bool:
+	return str(profile.table("CombatSpells")[code].get("Color", "")) != color
 
 ## A spell a hero can hold in the reserve: a working card that is no cantrip.
 static func _takeable(profile: ELProfile, code: String) -> bool:

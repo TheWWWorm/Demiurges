@@ -1450,7 +1450,7 @@ func add_ai_choices(top := CHOICE_TOP, research_choice := false) -> Control:
 		_weekly_checkbox.toggled.connect(func(on: bool): _weekly_events = on)
 		rules.add_child(_weekly_checkbox)
 		labels["weekly_events"] = _weekly_checkbox
-		# The single-mission screen only: a campaign mission has no research.
+		# First-game missions, campaign or single, but not the tutorial.
 		if research_choice:
 			var research := CheckBox.new()
 			research.name = "ResearchRules"
@@ -1897,7 +1897,8 @@ func _build_mission() -> void:
 		if radio == null: continue
 		radio.active = index == difficulty
 		radio.pressed.connect(func(): set_difficulty(index))
-	add_ai_choices()
+	# A campaign mission may take the Research rules too; the tutorial not.
+	add_ai_choices(CHOICE_TOP, edition == "el1" and not bool(scenario.get("tutorial", false)))
 	var start := _square("CIStart")
 	if start != null:
 		start.pressed.connect(start_campaign)
@@ -2055,7 +2056,7 @@ func with_ai(row: Dictionary) -> Dictionary:
 	if edition == "el1":
 		if _weekly_events == null and row.has("astronomical_events"): _weekly_events = bool(row.astronomical_events)
 		result.astronomical_events = weekly_events_choice()
-		if not row.has("number"): result.research_rules = research_rules_choice()
+		if not bool(row.get("tutorial", false)): result.research_rules = research_rules_choice()
 	return result
 
 # --- Second game: campaign map -------------------------------------------------

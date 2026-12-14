@@ -56,7 +56,22 @@ func _tree() -> void:
 			if spells[code].get("Color") != node.color: line.foreign += 1
 	for color: String in summary: print("  %s: %s" % [color, summary[color]])
 	check(sound, "every node has working spells or is a free step to one; prerequisites stay in the branch and run downwards")
-	check(int(summary.Red.nodes) == 25 and int(summary.Black.nodes) == 24 and int(summary.Green.nodes) == 24, "the original branches keep their nodes, less the empty end of the Synthets'")
+	check(int(summary.Red.nodes) == 25 and int(summary.Black.nodes) == 25 and int(summary.Green.nodes) == 24, "the original branches keep all their nodes")
+	var empty := 0
+	var dead := 0
+	var foreign := 0
+	for color: String in summary:
+		empty += int(summary[color].free)
+		foreign += int(summary[color].foreign)
+	for node: Dictionary in nodes.values(): dead += node.dead.size()
+	check(empty == 0 and dead == 0 and foreign == 0, "every node teaches spells its own people's heroes can take (%d empty, %d missing codes, %d of another people)" % [empty, dead, foreign])
+	var titles := {}
+	var untranslated: Array[String] = []
+	for node: Dictionary in nodes.values():
+		var title := ELFirstResearch.title(node)
+		titles[title] = true
+		if ELRemakeText.russian(title) == title: untranslated.append(title)
+	check(titles.size() == nodes.size() and untranslated.is_empty() and ELFirstResearch.title(nodes[0]) == "Careless Powers", "every node has its own shown name and a Russian one (%s)" % [untranslated])
 	var cave := -1
 	var vitality := -1
 	for id: int in nodes:
@@ -96,12 +111,14 @@ func _off() -> void:
 	for player: int in state.players:
 		if state.players[player].has("research"): untouched = false
 	check(untouched and ELFirstResearch.stocked(state, hero).is_empty() and not ELFirstResearch.research(state, a, int(ELFirstResearch.branch(state, a)[0])).is_empty(), "off: no points, no research, nothing to take")
-	state.scenario.campaign = true
+	state.tutorial = true
 	ELFirstResearch.configure(state, true)
-	check(not ELFirstResearch.enabled(state), "a campaign mission refuses the ruleset")
+	check(not ELFirstResearch.enabled(state), "the tutorial refuses the ruleset")
+	state.tutorial = false
 	state.scenario.campaign = "campaign01"
 	ELFirstResearch.configure(state, true)
-	check(not ELFirstResearch.enabled(state), "a mission that names its campaign refuses the ruleset")
+	check(ELFirstResearch.enabled(state), "a campaign mission accepts it")
+	ELFirstResearch.configure(state, false)
 	state.scenario.campaign = false
 	check(not ELSettings.new().values.research_rules, "the global preference is off at first")
 	ELFirstResearch.configure(state, true)
@@ -151,7 +168,7 @@ func _income_and_research() -> void:
 		while not ELFirstResearch.open(state, player).is_empty() and guard < 200:
 			ELFirstResearch.research(state, player, ELFirstResearch.open(state, player)[0])
 			guard += 1
-		check(ELFirstResearch.data(state, player).done.size() == ELFirstResearch.branch(state, player).size(), "the whole Chaot branch can be researched past its empty steps")
+		check(ELFirstResearch.data(state, player).done.size() == ELFirstResearch.branch(state, player).size(), "the whole Chaot branch can be researched")
 		ELFirstResearch.data(state, player).done = [] if player != a else [root]
 		ELFirstResearch.data(state, player).points = 0
 

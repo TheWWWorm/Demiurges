@@ -173,7 +173,7 @@ func refresh() -> void:
 	if node.is_empty(): return
 	var profile := state.map.profile
 	var done := ELFirstResearch.done(state, player, selected)
-	_detail.add_child(_caption(str(node.name), done))
+	_detail.add_child(_caption(_t(ELFirstResearch.title(node)), done))
 	if node.remake:
 		var note := _label(_t("A remake branch: the original tree has none for the Kinets."), 11, ELMenuKit.NOTE_INK)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -293,7 +293,13 @@ func _draw_tree() -> void:
 		var ink := ELMenuKit.HOVER_INK if done else (ELMenuKit.TITLE_INK if ready else ELMenuKit.DISABLED_INK)
 		var price := "" if done else (_t("free") if int(node.cost) == 0 else str(int(node.cost)))
 		var price_width := _font.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x if not price.is_empty() else 0.0
-		_canvas.draw_string(_font, bar.position + Vector2(5, 14), str(node.name), HORIZONTAL_ALIGNMENT_LEFT, bar.size.x - 14 - price_width, 11, ink)
+		# A long name (most are longer in Russian) gives up a point or two of
+		# size before it is cut.
+		var name := _t(ELFirstResearch.title(node))
+		var room := bar.size.x - 14 - price_width
+		var font_size := 11
+		while font_size > 9 and _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room: font_size -= 1
+		_canvas.draw_string(_font, bar.position + Vector2(5, 14), name, HORIZONTAL_ALIGNMENT_LEFT, room, font_size, ink)
 		if not price.is_empty():
 			_canvas.draw_string(_font, bar.position + Vector2(bar.size.x - 5 - price_width, 14), price, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ELMenuKit.HOVER_INK if affordable else (ELMenuKit.BODY_INK if ready else ELMenuKit.DISABLED_INK))
 		var count: int = node.spells.size()

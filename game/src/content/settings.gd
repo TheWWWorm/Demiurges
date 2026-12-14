@@ -44,8 +44,8 @@ extends RefCounted
 ## ("astronomical_events_on": a file saved before they were on by default
 ## lacks it and turns them on once). New games inherit this preference;
 ## saved games retain their own choice.
-## "research_rules": the optional research ruleset (ELFirstResearch) in solo
-## EL1 missions outside the campaign, off by default; inherited and retained
+## "research_rules": the optional research ruleset (ELFirstResearch) in
+## single-player EL1 missions (not the tutorial), off by default; inherited and retained
 ## as the weekly events are.
 ## "battle_interface": the battle panel's size (0 automatic, the sharpest
 ## size near the panel's former one; 1..4 one, one and a half, two or three
