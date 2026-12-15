@@ -1,6 +1,6 @@
 'use strict';
 // Filled in with content hashes and the engine files by the Web build tool.
-const ENGINE_CACHE = 'demiurges-engine-e92e01b59a99045bfbac';
+const ENGINE_CACHE = 'demiurges-engine-de8be778b878b308324e';
 // Hosts may redirect /index.html to / (Cloudflare Workers assets do). A
 // redirected response must never answer a navigation (the browser fails it
 // with ERR_FAILED), so the shell is fetched and stored as "./".
@@ -37,7 +37,7 @@ const FILES = {
 "size": 7298
 },
 "index.html": {
-"sha256": "202076411b36a86b5b5523830de3338876e91a956e7e2af0da9305ded77e84a7",
+"sha256": "2ed3d8c3755f771e1cac7f50196d3a3a706c78e8b6df1a456d557cd730d79752",
 "size": 5716
 },
 "index.icon.png": {
@@ -49,8 +49,8 @@ const FILES = {
 "size": 282825
 },
 "index.pck": {
-"sha256": "958761b30841e7bca81c5c61cbd6a9f851bc776936b3c7221892be4845e56933",
-"size": 21104572
+"sha256": "c0d3a29e84452b23c41f17d2d9fa2abbbed8d9e21e35b316f576e33ba8ad580b",
+"size": 26758836
 },
 "index.png": {
 "sha256": "fe70f220ab59b7a0bbbb3128edf94d6676254762eec168899b1c4de8f6e76ea5",

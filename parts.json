@@ -1,4 +1,8 @@
 {
+  "/index.pck": {
+    "count": 2,
+    "size": 26758836
+  },
   "/index.wasm": {
     "count": 2,
     "size": 32012415
