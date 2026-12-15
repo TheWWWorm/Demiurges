@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.46.1
+
+- Kinet City has a round cobbled plaza, new stonework, two Kinet hero statues and falling snow. The roads now continue beyond the gates.
+- Improved shaded buildings and night lighting. Look beyond the city walls for two Easter eggs.
+- The four scripted city battles in Etherlords II mission 3-3 now use Kinet City.
+- Fixed waves clipping through ship decks with Enhanced Water enabled.
+
 ## 0.46.0
 
 - Adventure maps have lower waterlines and sloping banks. Enhanced Water adds depth shading, moving waves and shoreline foam. Ship arenas have rolling seas, and streams in the blue arenas catch the light.

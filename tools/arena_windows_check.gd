@@ -35,6 +35,48 @@ func _run() -> void:
 				ok = ok and id in ELDuelMatch.arenas(profile) and ELDayNight.outdoor_arena(id)
 				ok = ok and arena._ground != null and arena._camera_obstacles.size() >= 4
 				ok = ok and arena._window_lamps.size() <= 24 and not arena._backdrop_materials.is_empty()
+				for hero in ["BlueWingedMale1","BlueWingedFemale1"]:
+					var guardian := arena.get_node_or_null("HallTerrace/Guardian"+hero) as ELModel
+					ok = ok and guardian != null and not guardian.is_processing()
+					ok = ok and guardian.template == ELArchive.key(profile.table("HeroTemplates")[hero].Model)
+				# Gate towers must leave enough lamps for every townhouse.
+				var leaded := 0
+				for mat in arena._window_materials:
+					if mat.get_shader_parameter("leaded_glass") == true: leaded += 1
+				ok = ok and leaded >= 3
+				ok = ok and arena._window_lamps.any(func(lamp): return lamp.get_parent().name == "Vigil")
+				for actor in ["Romeo","Juliet"]:
+					var figure := arena.get_node_or_null("Vigil/"+actor) as ELModel
+					ok = ok and figure != null and not figure.is_processing() and figure not in arena._solid_models
+				var chase = arena.get_node_or_null("GibberlingRun")
+				ok = ok and is_instance_valid(chase) and not chase.is_queued_for_deletion()
+				if is_instance_valid(chase) and not chase.is_queued_for_deletion():
+					var lap: float = chase.path.get_baked_length()
+					for runner in chase.runners:
+						ok = ok and runner.clip == "crun" and runner not in arena._solid_models
+					for i in 4:
+						chase.distance = lap*i/4.0
+						chase._process(0.0)
+						var lead: Vector3 = chase.runners[0].position
+						var gap := lead.distance_to(chase.runners[1].position)
+						ok = ok and absf(gap-chase.GAP) < 0.01 and lead.length() > 35
+						chase._process(lap/chase.SPEED)
+						ok = ok and lead.distance_to(chase.runners[0].position) < 0.01
+				var houses: Array[AABB] = []
+				var trees: Array[AABB] = []
+				var tree_models := [profile.table("TerrObj").BluePine1_1.Model, profile.table("TerrObj").BlueEl_1.Model].map(ELArchive.key)
+				for model in arena._camera_obstacles:
+					if String(model.name).begins_with("Townhouse"):
+						houses.append(model.transform * ELTreeWind.local_bounds(model))
+						ok = ok and arena._window_lamps.any(func(lamp): return lamp.get_parent() == model)
+					elif model.template in tree_models:
+						trees.append(model.transform * ELTreeWind.local_bounds(model))
+				ok = ok and not houses.is_empty() and not trees.is_empty()
+				for tree in trees:
+					for house in houses:
+						if tree.intersects(house):
+							printerr("Tree intersects Kinet house at ", tree.get_center())
+							ok = false
 				# The widest sampled idle pose (EL2 BLDG) reaches about 2.97
 				# units from its anchor. Include both ranks and the advance.
 				for side in 2:
@@ -48,6 +90,12 @@ func _run() -> void:
 								ok = false
 				arena.clear_camera_view(Vector3(0, 5, -24), Vector3.ZERO)
 				ok = ok and not arena.get_node("Hall").visible
+				var terrace := arena.get_node("HallTerrace") as ELModel
+				for part: MeshInstance3D in terrace.parts.values():
+					ok = ok and part.is_visible_in_tree() and part not in arena._hall_shell
+				arena.clear_camera_view(Vector3(26,15,-9), Vector3.ZERO)
+				ok = ok and arena.get_node("HallTerrace/GuardianBlueWingedMale1").is_visible_in_tree()
+				ok = ok and arena.definition.Particles[0].ends_with("BlueSnow.pfx")
 				arena.clear_camera_view(Vector3(0, 5, 24), Vector3.ZERO)
 				ok = ok and arena.get_node("Hall").visible
 			if city:

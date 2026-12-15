@@ -167,8 +167,11 @@ func adopt_table(name: String, parsed: Dictionary) -> Dictionary:
 		# terrain and props. The mountain waterfall has no place in town.
 		for key in ["Sounds", "SoundsParams", "ParticlesCP", "Particles", "DetailTextureName"]:
 			city.erase(key)
+		# Use the mountain arena's ambient snowfall without its waterfall.
+		city["Particles"] = ["CombatArenas/BlueSnow.pfx"]
+		city["ParticlesCP"] = [0.0, 0.0, 0.0]
 		city.merge({"CustomCity": true, "TerrainType": "snow", "Objects": [], "Textures": [], "PosRot": [], "ObjectTypes": [],
-			"SunDirection": [4.0, 3.0, -7.0], "AmbColor": [219, 228, 245], "SunColor": [255, 247, 232]}, true)
+			"SunDirection": [6.0, 1.3, -5.5], "AmbColor": [182, 198, 226], "SunColor": [255, 247, 232]}, true)
 		parsed["KinetsCity.001"] = city
 	tables[name] = parsed
 	return parsed

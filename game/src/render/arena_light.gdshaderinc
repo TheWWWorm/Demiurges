@@ -53,6 +53,15 @@ vec3 arena_lamp(vec3 albedo, vec3 lamp, vec3 so_far) {
 	return max(after - taken, vec3(0.0)) / colour;
 }
 
+// Apply the same ceiling and display encoding to direct and indirect sunlight.
+vec3 arena_directional(vec3 sun, vec3 albedo) {
+	sun = min(sun, max(vec3(light_limit) - ambient_light, vec3(0.0)));
+	if (!encoded_sun_pass) return sun;
+	vec3 base = clamp(albedo * ambient_light, 0.0, 1.0);
+	vec3 lit = clamp(albedo * (ambient_light + sun), 0.0, 1.0);
+	return arena_to_linear(arena_to_srgb(lit) - arena_to_srgb(base)) / max(albedo, vec3(0.0001));
+}
+
 // `directional`: only the sun has that pass; lamps (effect lights) are lit
 // in the base pass with the ambient light, in linear terms on every
 // renderer. The texture's own brightness limits the daylight, which the
@@ -64,9 +73,5 @@ vec3 arena_lamp(vec3 albedo, vec3 lamp, vec3 so_far) {
 vec3 arena_sun(vec3 light_color, float attenuation, vec3 normal, vec3 light_dir, vec3 albedo, bool directional, vec3 so_far) {
 	vec3 sun = light_color / PI * attenuation * max(dot(normal, light_dir), 0.0);
 	if (!directional) return arena_lamp(albedo, min(sun, vec3(light_limit)), so_far);
-	sun = min(sun, max(vec3(light_limit) - ambient_light, vec3(0.0)));
-	if (!encoded_sun_pass) return sun;
-	vec3 base = clamp(albedo * ambient_light, 0.0, 1.0);
-	vec3 lit = clamp(albedo * (ambient_light + sun), 0.0, 1.0);
-	return arena_to_linear(arena_to_srgb(lit) - arena_to_srgb(base)) / max(albedo, vec3(0.0001));
+	return arena_directional(sun, albedo);
 }

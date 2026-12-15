@@ -812,12 +812,19 @@ func _solid_list() -> Array:
 	if not _solids.is_empty() or _solid_models.is_empty(): return _solids
 	for model: ELModel in _solid_models:
 		if not is_instance_valid(model): continue
+		# Attached scenery (such as the Kinet guardians) inherits the
+		# building transform. Collision triangles stay in arena space.
+		var placement := model.transform
+		var parent := model.get_parent()
+		while parent is Node3D and parent != self:
+			placement = (parent as Node3D).transform * placement
+			parent = parent.get_parent()
 		var triangles := PackedVector3Array()
 		var low := Vector2.INF
 		var high := -Vector2.INF
 		for part: MeshInstance3D in model.parts.values():
 			if part.mesh == null: continue
-			var place := model.transform * part.transform
+			var place := placement * part.transform
 			for surface in part.mesh.get_surface_count():
 				var arrays := part.mesh.surface_get_arrays(surface)
 				var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -857,16 +864,18 @@ func _build_background(profile: ELProfile) -> void:
 	var indices := PackedInt32Array()
 	vertices.resize(32)
 	uvs.resize(32)
+	var city := bool(definition.get("CustomCity", false))
+	var radius := preload("res://src/render/kinet_city.gd").RADIUS if city else 28.5
 	for panel in 4:
 		var section := 3 - panel
 		var quad: Array = corners[panel]
 		for j in 4:
 			var angle := (section * 3 + j) * PI / 6.0
-			var x := cos(angle) * 28.5
-			var z := -sin(angle) * 28.5
+			var x := cos(angle) * radius
+			var z := -sin(angle) * radius
 			var index := section * 4 + j
-			vertices[index] = _backdrop_foot(Vector3(x, 0, z))
-			vertices[index + 16] = vertices[index] + Vector3(0, 26 if definition.get("CustomCity", false) else 20, 0)
+			vertices[index] = _backdrop_foot(Vector3(x, -2.0 if city else 0.0, z))
+			vertices[index + 16] = vertices[index] + Vector3(0, radius*1.12 if city else 20, 0)
 			var f := j / 3.0
 			uvs[index] = Vector2(lerpf(quad[2].x, quad[3].x, f) / 1024.0, 1 - lerpf(quad[3].y, quad[2].y, f) / 1024.0)
 			uvs[index + 16] = Vector2(lerpf(quad[1].x, quad[0].x, f) / 1024.0, 1 - lerpf(quad[0].y, quad[1].y, f) / 1024.0)
@@ -1144,6 +1153,9 @@ func _build_hall_shell() -> void:
 	if not is_finite(camera_radius()): return
 	for model: ELModel in _solid_models:
 		if model in _camera_obstacles or model == _ground or not is_instance_valid(model): continue
+		# Low walkable foundations are solid, but should never be sliced
+		# into camera-facing wall sectors.
+		if model.has_meta("keep_foundation"): continue
 		for part_name: String in model.parts.keys():
 			var part: MeshInstance3D = model.parts[part_name]
 			var to_arena := model.transform * part.transform
@@ -1273,6 +1285,9 @@ func _windows(part: MeshInstance3D, atlas: String, material: ShaderMaterial) -> 
 		if graves: material.set_shader_parameter("glyph_light", Vector3(0.15, 1.35, 1.05))
 		elif runes: material.set_shader_parameter("glyph_light", Vector3(0.13, 0.88, 3.0))
 		_window_materials.append(material)
+	# Kinet gatehouses already have lanterns on both sides of each arch.
+	# Reserve the remaining local lights for the houses around the square.
+	if definition.get("CustomCity", false): return
 	# Keep the emitting panes on every wall. Group nearby windows for the
 	# more expensive light spill and parent each light to its visible mesh.
 	var points: Array = WINDOWS.get(atlas, [])

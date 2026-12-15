@@ -1,5 +1,6 @@
 .godot/
 *.import
+!game/assets/arena/kinet-*.webp.import
 game/.godot/
 game/.local_profiles.json
 build/

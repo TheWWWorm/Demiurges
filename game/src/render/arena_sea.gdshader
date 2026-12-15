@@ -21,8 +21,11 @@ float off_hull(vec2 at) {
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// Pin the transition to the deck and the painted horizon.
-	float open = off_hull(VERTEX.xz) * (1.0 - smoothstep(24.0, 28.0, length(VERTEX.xz)));
+	// Separate deck meshes cover the flat sea at both ends of the ship.
+	// Keep every vertex under the rails at its authored height, including
+	// a full subdivision edge (1.2 units) beyond the widest hull section.
+	float open = smoothstep(12.45, 14.5, abs(VERTEX.z - 0.0095));
+	open *= 1.0 - smoothstep(24.0, 28.0, length(VERTEX.xz));
 	float lift = water_swell(world_position.xz).x * 1.65 * open;
 	VERTEX.y += lift;
 	world_position.y += lift;
