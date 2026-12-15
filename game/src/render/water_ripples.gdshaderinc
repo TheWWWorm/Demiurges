@@ -20,16 +20,28 @@ vec3 ripple_field(vec2 point) {
 		+ ripple_corner(lattice + 1.0, offset - 1.0 + 2.0 * UNSKEW));
 }
 
-// Crest height, two slope components and the water's brightness variation.
+// Long crossing swells. Return height and its horizontal derivatives so
+// the moving silhouette and the reflected sky travel together.
+vec3 water_swell(vec2 point) {
+	vec2 a = vec2(0.39, 0.81);
+	vec2 b = vec2(-0.88, 0.57);
+	float u = dot(point, a) - 1.18 * TIME;
+	float v = dot(point, b) - 0.91 * TIME;
+	return vec3(0.12 * sin(u) + 0.065 * sin(v), 0.12 * cos(u) * a + 0.065 * cos(v) * b);
+}
+
+// Crest height, two upward-normal components and the brightness variation.
 vec4 water_ripples(vec2 point) {
 	mat2 swell_basis = mat2(vec2(0.92, 0.39), vec2(-0.39, 0.92));
 	mat2 chop_basis = mat2(vec2(0.61, -0.79), vec2(0.79, 0.61));
 	vec2 swell_scale = vec2(0.44, 1.20);
 	vec2 chop_scale = vec2(1.45, 3.20);
-	vec3 swell = ripple_field((transpose(swell_basis) * point) * swell_scale + TIME * vec2(0.12, -0.38));
+	vec2 bent = point + 0.42 * sin(point.yx * vec2(0.44, 0.63) + vec2(0.17, -0.25) * TIME);
+	vec3 swell = ripple_field((transpose(swell_basis) * bent) * swell_scale + TIME * vec2(0.12, -0.38));
 	vec3 chop = ripple_field((transpose(chop_basis) * point) * chop_scale + vec2(17.3, 8.9) + TIME * vec2(-0.33, 0.71));
-	float crest_height = 0.70 * swell.x + 0.30 * chop.x;
-	vec2 slope = 0.030 * (swell_basis * (swell.yz * swell_scale))
-		+ 0.009 * (chop_basis * (chop.yz * chop_scale));
-	return vec4(crest_height, slope, 0.08 * swell.x + 0.04 * chop.x);
+	vec3 long_wave = water_swell(point);
+	float crest_height = 1.55 * long_wave.x + 0.64 * swell.x + 0.24 * chop.x;
+	vec2 slope = 0.048 * (swell_basis * (swell.yz * swell_scale))
+		+ 0.011 * (chop_basis * (chop.yz * chop_scale));
+	return vec4(crest_height, -slope - long_wave.yz, 0.18 * swell.x + 0.06 * chop.x + 0.86 * long_wave.x);
 }

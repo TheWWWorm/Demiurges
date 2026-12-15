@@ -11,6 +11,7 @@ const INFERRED_GLOW := &"pt_inferred_glow"
 const LIGHT_OWNER := &"map_light_owner"
 const LIGHT_PRIMARY := &"map_light_primary"
 const SOURCE_REGISTRY := preload("res://src/render/adventure_light_sources.gd")
+const NIGHT_WINDOWS := &"map_night_windows"
 const LIMIT := 8
 const UPDATE_STEP := 0.1
 ## Lights entering or leaving the pool fade over this many seconds. Switched
@@ -33,6 +34,57 @@ var _receivers: Array[Dictionary] = []
 var _receiver_buffer := PackedVector4Array()
 ## Pool members by source key: {"source", "weight", "target", "slot"}.
 var _shown: Dictionary = {}
+
+# Opening centres in the intact native atlases, in 512px coordinates
+# (forts use 256px). Ruins, scaffolding and detached flags stay dark.
+static func night_regions(model: String, part: String, texture: String) -> Array[Rect2]:
+	var skin := ELArchive.key(texture).get_file().trim_suffix(".mmp")
+	var pixels: Array[Rect2] = []
+	var size := 512.0
+	match ELArchive.key(model) + "/" + part + "/" + skin:
+		"tebuca1/greencastle/greencastle00":
+			pixels = [Rect2(72, 49, 11, 19), Rect2(95, 128, 10, 17), Rect2(113, 209, 11, 18)]
+		"tebuca2/redcastle/redcastle00":
+			for x: int in [34, 48, 129, 144, 168, 197, 250, 300, 313]: pixels.append(Rect2(x - 3, 199, 6, 9))
+			for x: int in [17, 34, 72, 145, 194, 205, 267, 279, 293, 318]: pixels.append(Rect2(x - 3, 273, 6, 9))
+			for x: int in [221, 242]: pixels.append(Rect2(x - 3, 348, 6, 9))
+			for x: int in [285, 315, 344]: pixels.append(Rect2(x - 3, 405, 6, 8))
+			for x: int in [476, 492]: pixels.append(Rect2(x - 3, 84, 6, 9))
+		"tebuca3/blackcastle/blackcastle00":
+			pixels = [Rect2(395, 245, 4, 25), Rect2(225, 260, 14, 15), Rect2(297, 94, 9, 9)]
+		"tebuca4/castle/bluecastle00":
+			pixels = [Rect2(27, 56, 7, 11), Rect2(26, 144, 9, 19), Rect2(172, 90, 8, 11),
+				Rect2(237, 90, 8, 13), Rect2(222, 170, 8, 12), Rect2(215, 374, 6, 28)]
+			for x: int in [83, 110]:
+				for y: int in [212, 262]: pixels.append(Rect2(x - 4, y, 8, 13))
+			for x: int in [311, 336, 360]: pixels.append(Rect2(x - 3, 304, 6, 13))
+			for x: int in [115, 140, 165, 209, 234, 259]: pixels.append(Rect2(x - 4, 473, 8, 12))
+		_:
+			if not part in ["level1_fort", "level2_fort", "level3_fort"]: return []
+			if not skin in ["guardtower00", "guardtower01", "guardtowerred", "guardtowerblue", "guardtowerblack", "guardtowergreen"]: return []
+			size = 256.0
+			pixels = [Rect2(95, 150, 6, 21), Rect2(123, 150, 6, 21), Rect2(107, 129, 7, 10)]
+			if skin == "guardtowerblue": pixels.append(Rect2(109, 72, 4, 14))
+			if skin == "guardtowergreen":
+				pixels.append(Rect2(194, 42, 7, 21))
+				for x: int in [34, 47, 60]: pixels.append(Rect2(x - 3, 73, 6, 6))
+			else: pixels.append(Rect2(44, 81, 6, 13))
+	for i in pixels.size(): pixels[i] = Rect2(pixels[i].position / size, pixels[i].size / size)
+	return pixels
+
+var _windows: Dictionary = {}
+var _night := 0.0
+
+func remember_windows(material: StandardMaterial3D) -> void:
+	if not material.has_meta(NIGHT_WINDOWS): return
+	_windows[material] = true
+	material.emission_energy_multiplier = _night
+
+func set_gain(gain: float) -> void:
+	var strength := 1.0 - smoothstep(0.15, 0.65, gain)
+	if is_equal_approx(strength, _night): return
+	_night = strength
+	for material: StandardMaterial3D in _windows: material.emission_energy_multiplier = _night
 
 ## The small luminous details have different atlas positions in each edition.
 ## These rectangles cover only the glass/furnace opening, never the walls.
@@ -70,7 +122,11 @@ func dress(model: ELModel, definition: Dictionary) -> void:
 		whole = whole or bool(patch.get("whole", false))
 		var regions: Array[Rect2] = []
 		regions.assign(patch.get("regions", window_regions(model.profile.id, model.template, name, skin)))
-		var modes: Array = patch.get("modes", [])
+		var modes: Array = patch.get("modes", []).duplicate()
+		var windows := night_regions(model.template, name, skin)
+		for window: Rect2 in windows:
+			regions.append(window)
+			modes.append("window")
 		if not whole and regions.is_empty(): continue
 		if not skin.is_empty() and model.profile.texture(skin) != source.albedo_texture: continue
 		var key := [source.albedo_texture, source.albedo_color, source.transparency, source.cull_mode, source.alpha_scissor_threshold, source.texture_repeat,
@@ -80,6 +136,7 @@ func dress(model: ELModel, definition: Dictionary) -> void:
 		var prepared: Dictionary = _materials[key]
 		if prepared.is_empty(): continue
 		part.material_override = prepared.material
+		if not windows.is_empty(): remember_windows(prepared.material)
 		var positions: Array[Dictionary] = []
 		if whole:
 			positions.append({"at": part.transform * part.get_aabb().get_center(), "colour": prepared.colour})
@@ -109,7 +166,7 @@ func dress(model: ELModel, definition: Dictionary) -> void:
 						if not points.is_empty(): break
 				for point: Vector3 in points: positions.append({"at": point, "colour": lobe.colour})
 		for source_point: Dictionary in positions:
-			sources.append({"at": source_point.at, "colour": source_point.colour, "range": 8.0 if whole else 6.0, "energy": (1.0 if whole else 1.4) if patch.get("lamp", true) else 0.0, "part": name})
+			sources.append({"at": source_point.at, "night": not windows.is_empty(), "colour": source_point.colour, "range": 8.0 if whole else 6.0, "energy": (1.0 if whole else 1.4) if patch.get("lamp", true) else 0.0, "part": name})
 	model.set_meta(SOURCES, sources)
 	model.set_meta(UNIT_SOURCE, bool(definition.get("unit", false)))
 	if definition.get("unit", false) and not sources.is_empty():
@@ -140,30 +197,40 @@ static func _emission_material(source: StandardMaterial3D, regions: Array[Rect2]
 	var weight := 0.0
 	var lobes: Array[Dictionary] = []
 	for i in maxi(1, regions.size()): lobes.append({"uv": Vector2.ZERO, "colour": Color(0, 0, 0, 0), "weight": 0.0, "samples": [], "region": regions[i] if not regions.is_empty() else Rect2(0, 0, 1, 1)})
+	var windows := modes.has("window")
+	# Index sparse slits once instead of testing every texel against every slit.
+	var mask := PackedByteArray()
+	if not whole:
+		mask.resize(image.get_width() * image.get_height())
+		var size := Vector2(image.get_size())
+		for i in regions.size():
+			var rect := regions[i]
+			for y in range(maxi(0, ceili(rect.position.y * size.y - 0.5)), mini(image.get_height(), ceili(rect.end.y * size.y - 0.5))):
+				for x in range(maxi(0, ceili(rect.position.x * size.x - 0.5)), mini(image.get_width(), ceili(rect.end.x * size.x - 0.5))):
+					var at := y * image.get_width() + x
+					if mask[at] == 0: mask[at] = i + 1
 	var sample_step := maxi(1, maxi(image.get_width(), image.get_height()) / 64)
 	for y in image.get_height():
 		for x in image.get_width():
-			var uv := (Vector2(x, y) + Vector2.ONE * 0.5) / Vector2(image.get_size())
-			var region := 0 if whole else -1
-			if not whole:
-				for i in regions.size():
-					if regions[i].has_point(uv):
-						region = i
-						break
+			var region := 0 if whole else mask[y * image.get_width() + x] - 1
 			if region < 0: continue
+			var uv := (Vector2(x, y) + Vector2.ONE * 0.5) / Vector2(image.get_size())
 			var colour := image.get_pixel(x, y)
 			var mode := str(modes[region]) if region < modes.size() else "warm"
 			var amount := colour.a if whole else source_amount(colour, mode)
 			if not whole and mode == "round_warm":
 				var relative := (uv - regions[region].position) / regions[region].size - Vector2.ONE * 0.5
 				amount *= 1.0 - smoothstep(0.35, 0.48, relative.length())
+			if mode == "window":
+				var radius := ((uv - regions[region].get_center()) / regions[region].size).length()
+				amount = colour.a * (1.0 - smoothstep(0.24, 0.56, radius)) * (1.0 - smoothstep(0.14, 0.38, colour.v))
 			if amount <= 0.0: continue
-			var linear := colour.srgb_to_linear()
+			var linear := Color(1.0, 0.42, 0.105) if mode == "window" else colour.srgb_to_linear()
 			var emission := (linear * amount).linear_to_srgb()
 			emitted.set_pixel(x, y, emission)
 			var remainder := (linear * (1.0 - amount)).linear_to_srgb()
 			remainder.a = colour.a
-			diffuse.set_pixel(x, y, remainder)
+			if not windows: diffuse.set_pixel(x, y, remainder)
 			var brightness := maxf(linear.r, maxf(linear.g, linear.b)) * amount
 			sum += linear * brightness
 			uv_sum += uv * brightness
@@ -181,7 +248,8 @@ static func _emission_material(source: StandardMaterial3D, regions: Array[Rect2]
 	diffuse.generate_mipmaps()
 	emitted.generate_mipmaps()
 	var material := source.duplicate() as StandardMaterial3D
-	material.albedo_texture = ImageTexture.create_from_image(diffuse)
+	if windows: material.set_meta(NIGHT_WINDOWS, true)
+	else: material.albedo_texture = ImageTexture.create_from_image(diffuse)
 	material.emission_enabled = true
 	material.emission = source.albedo_color
 	material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
@@ -304,9 +372,11 @@ func sync(instant := true) -> void:
 			for index in entry.sources.size():
 				var source: Dictionary = entry.sources[index]
 				if float(source.energy) <= 0.0: continue
+				if _night <= 0.0 and source.get("night", false): continue
 				var at: Vector3 = placement * source.at
 				if ELAdventureEffects.outside_frustum(frustum, at, float(source.range)): continue
 				var light := source.duplicate()
+				if source.get("night", false): light.energy *= _night
 				light.at = at
 				light.rank = eye.distance_squared_to(at)
 				light.owner = entry.owner

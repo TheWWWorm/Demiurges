@@ -19,6 +19,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_selection()
 	_map_materials()
+	_waterline()
 	_baked_night_light()
 	_fog_and_pickups()
 	if OS.get_cmdline_user_args().has("--render"):
@@ -119,8 +120,40 @@ func _map_fixture(wet := false) -> ELAdventureMap:
 	var plans: Array[Dictionary] = [{"offset": 0, "frames": 1, "water": wet, "layers": []}]
 	map.profile.adventure_terrain_cache = {"map": map.id, "material": material, "atlas": atlas, "frames": 1, "combinations": 1,
 		"cells": cells, "plans": plans, "water_format": Image.FORMAT_R8 if wet else Image.FORMAT_MAX}
-	if wet: map.profile.adventure_terrain_cache.water_weights = _solid(Color(1, 0, 0, 1), 34)
+	if wet:
+		map.terrain.resize((map.width+1)*(map.height+1))
+		map.terrain.fill(16)
+		map.profile.adventure_terrain_cache.water_weights = _solid(Color(1, 0, 0, 1), 34)
 	return map
+
+func _waterline() -> void:
+	var map := _map_fixture(true)
+	for y in 5: map.terrain[5*y] = 4
+	map.terrain[18] = 16 | ELTileSet.GREY
+	map.terrain[24] = ELTileSet.BOG_KIND
+	var depths := ELAdventureTerrain.shore_depth(map.terrain, Vector2i(5,5)).get_data()
+	check(depths[0] == 0 and depths[1] == 8 and depths[2] == 16 and depths[18] == 11 and depths[24] == 0, "depth follows shore distance, including grey water and bog edges")
+	var surface := ELAdventureScene.new()
+	surface.map = map
+	var terrain := ELAdventureTerrain.new()
+	surface.add_child(terrain)
+	terrain.build(map)
+	var lake := surface.ground_position(2, 1)
+	check(is_equal_approx(lake.y, ELAdventureMap.WATER_LEVEL), "water sits below the original land grade")
+	check(map.surface_height(Vector2(0,1)) == 0 and map.surface_height(Vector2(4,4)) == 0, "land and bog retain their original grade")
+	var ray := Vector3(1, -6, -2)
+	var picked: Variant = surface.ground_intersection(lake-ray, ray.normalized())
+	check(picked is Vector3 and picked.distance_to(lake) < 0.002, "an oblique click reaches the lowered water surface")
+	var arrays := (terrain.get_child(0) as MeshInstance3D).mesh.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var aligned := true
+	for i in range(0,ids.size(),3):
+		var mid := (positions[ids[i]] + positions[ids[i+1]] + positions[ids[i+2]])/3.0
+		var cell := Vector2(mid.x,-mid.z)/ELAdventureTerrain.CELL
+		aligned = aligned and absf(mid.y-map.surface_height(cell)) < 0.001
+	check(aligned and ids.size() > 4*4*6, "bank and water mesh triangles agree with object placement")
+	surface.free()
 
 func _map_materials() -> void:
 	var map := _map_fixture()
@@ -437,6 +470,7 @@ func _reflection_render() -> void:
 	if terrain._reflection != null:
 		check(terrain._reflection.msaa_3d == Viewport.MSAA_2X and terrain._reflection.size.x <= 1024 and terrain._reflection.size.y <= 1024, "reflection AA is capped at 2x and resolution stays bounded")
 		check(terrain._mirror_camera.frustum_offset == Vector2(-0.12, -0.08), "asymmetric camera projection mirrors its horizontal frustum offset")
+		check(is_equal_approx(terrain._mirror_camera.global_position.y + camera.global_position.y, 2.0 * ELAdventureMap.WATER_LEVEL), "reflections mirror around the waterline")
 		var reflected := terrain._reflection.get_texture().get_image()
 		var visible_pixels := 0
 		for y in range(0, reflected.get_height(), 2):
@@ -528,6 +562,15 @@ func _night_render() -> void:
 	var night_added := lamp_night.get_pixel(480, 320).r - ground_night.get_pixel(480, 320).r
 	var day_added := lamp_day.get_pixel(480, 320).r - ground_day.get_pixel(480, 320).r
 	check(night_added > 0.15 and absf(night_added - day_added) < 0.025, "an authored ground lamp keeps its brightness as the daylight fades")
+	# Painted ground lights remain active with tracing. Object lamps do not.
+	scene.terrain.material.set_shader_parameter("ground_light_count", 0)
+	lamps.resize(16)
+	lamps[0] = Vector4(4, 2, -4, 10)
+	lamps[1] = Vector4(0.7, 0, 0, 0)
+	scene.terrain.material.set_shader_parameter("object_light_count", 1)
+	scene.terrain.material.set_shader_parameter("object_lights", lamps)
+	var object_day := await _frame("map_terrain_object_lamp")
+	check(object_day.get_pixel(480, 320).r > ground_day.get_pixel(480, 320).r + 0.05, "an object lamp lights the raster terrain")
 	scene.sun = DirectionalLight3D.new()
 	scene.add_child(scene.sun)
 	scene.sun.set_meta("traced_shadow", false)

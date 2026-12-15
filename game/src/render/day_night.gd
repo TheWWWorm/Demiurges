@@ -76,7 +76,7 @@ enum Context { HIDDEN, OUTDOOR_PAUSED, OUTDOOR_PLAYING, ENCLOSED_PLAYING, ENCLOS
 ## Surface battlefields have a solar cycle. Dungeon and White are enclosed
 ## halls, and Ether is another plane. Unknown/custom arena families retain
 ## their authored lighting until explicitly classified as outdoors.
-const OUTDOOR_ARENAS := ["green", "red", "black", "blue", "fort", "ship", "chaotscity", "vitalscity", "synthetscity"]
+const OUTDOOR_ARENAS := ["green", "red", "black", "blue", "fort", "ship", "chaotscity", "vitalscity", "synthetscity", "kinetscity"]
 var settings: ELSettings
 ## Context separates illumination from the shared clock: time still passes
 ## while playing underground, without changing the enclosed scene's lighting.

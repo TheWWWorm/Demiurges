@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.46.0
+
+- Adventure maps have lower waterlines and sloping banks. Enhanced Water adds depth shading, moving waves and shoreline foam. Ship arenas have rolling seas, and streams in the blue arenas catch the light.
+- Duel in a new Kinet city square with a columned hall, Aviak statues and blue-roofed houses.
+- At night, windows glow on the adventure map and in arenas. Look for fireflies, glowing runes and occasional spirits around graves and walls.
+- In Etherlords I, trading spells between heroes no longer resets the price of extra copies. The shop counts transferable copies held by your other heroes, excluding their locked research grants.
+- AI heroes evaluate their whole spellbook when choosing researched cards. Duel AI can use attack costs to spend mana when its creatures have zero attack.
+
 ## 0.45.0
 
 - Research gives every eligible hero one copy of each unlocked spell. Shops sell individual copies. Each distinct researched spell gets one free cast per battle. When you draw that spell, its free copy comes before paid copies. Victory rewards now scale with enemy level, from 10 to 30 points for monsters and 18 to 50 for heroes.

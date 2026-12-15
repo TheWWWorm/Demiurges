@@ -94,6 +94,7 @@ func build(source: ELAdventureMap) -> void:
 		model.set_process(false)
 		add_child(model)
 		model.position = ELAdventureScene.world_position(land.x, land.y)
+		model.position.y = map.surface_height(Vector2(land) + Vector2.ONE * 0.5)
 		var direction := ELAdventureScene.world_position(water.x, water.y) - model.position
 		model.rotation.y = atan2(direction.x, direction.z)
 		# A narrow pier reaches from the land-cell center to the sea-cell
@@ -102,7 +103,7 @@ func build(source: ELAdventureMap) -> void:
 		if quay == 0:
 			_part(model, "pier", _box(Vector3(0.82, 0.11, 2.16)), Color("9b784e"), Vector3(0, 0.11, 0.9))
 			for at: Vector3 in [Vector3(-0.5, 0.28, 0.15), Vector3(0.5, 0.28, 0.15), Vector3(-0.5, 0.28, 1.65), Vector3(0.5, 0.28, 1.65)]:
-				_part(model, "post_%d" % model.parts.size(), _box(Vector3(0.12, 0.65, 0.12)), Color("5e4930"), at)
+				_part(model, "post_%d" % model.parts.size(), _box(Vector3(0.12, 0.65-ELAdventureMap.WATER_LEVEL, 0.12)), Color("5e4930"), at+Vector3.UP*ELAdventureMap.WATER_LEVEL*0.5)
 		# The quay lies on local +X for side 1 (-X for side -1).
 		var away := -1.0 if quay >= 0 else 1.0
 		_part(model, "beacon", _box(Vector3(0.10, 1.75, 0.10)), Color("5e4930"), Vector3(0.62 * away, 0.87, -0.24))

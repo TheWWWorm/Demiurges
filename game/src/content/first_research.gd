@@ -421,7 +421,11 @@ static func ai_next(state: ELAdventureSession, player: int) -> int:
 	for id: int in branch(state, player):
 		var worth := 0.0
 		for code: String in nodes[id].spells:
-			if not knows.has(code): worth += maxf(0.0, ELFirstAIEconomy.spell_value(profile, code))
+			if knows.has(code): continue
+			worth += maxf(0.0, ELFirstAIEconomy.spell_value(profile, code))
+			# Brood and army bonuses work together even when their
+			# standalone duel ratings would leave the route unexplored.
+			if code in ["STWO", "MOBE"]: worth += 8.0
 		gain[id] = worth
 	var best_score := 0.0
 	var best_step := -1
@@ -455,31 +459,184 @@ static func ai_next(state: ELAdventureSession, player: int) -> int:
 		if cheapest < 0 or int(nodes[id].cost) < int(nodes[cheapest].cost): cheapest = id
 	return cheapest
 
-## A taken spell goes over the book's weakest slot (a spell out of runes
-## first, then the least of the starting spells) when it is worth more, or
-## onto the end of a book with room. Returns the number taken.
+## Compress the duel ratings so that a high-rated finisher cannot buy its
+## way out of the need for an opening hand. Cache card data across trials.
+static func _option(profile: ELProfile, code: String, known: Array) -> Dictionary:
+	var row: Dictionary = profile.table("CombatSpells")[code]
+	var unit: Dictionary = profile.table("CombatCreatures").get(code, {})
+	var rating := ELFirstAIEconomy.spell_value(profile, code)
+	var flags := ELCatalog.flags(unit)
+	return {"code": code, "mastered": known.has(code), "fly": "Fly" in flags,
+		"power": int(unit.get("Power", 0)), "first_strike": "FS" in flags, "cost": int(row.get("Cost", 0)),
+		"body": row.get("Class") == "Creature",
+		"attacker": int(unit.get("Power", 0)) > 0 and "NoAttack" not in flags,
+		"rating": signf(rating) * sqrt(absf(rating)) * 2.0}
+
+## Evaluate the resulting book in slot order. Replacing the first of two
+## researched copies transfers the free cast to the next surviving copy.
+static func _book_score(book: Array[Dictionary], uses: Array, color: String) -> float:
+	var seen := {}
+	var value := 0.0
+	var early := 0
+	var bodies := 0
+	var spells := 0
+	var attackers := 0
+	var heavy := 0
+	var gas := 0
+	var toxins := 0
+	var support := 0
+	var lamias := 0
+	var summoner := false
+	var flyers := 0
+	var quick := 0
+	var first_strike := 0
+	var brood := 0
+	var has_stinger := false
+	var removal := 0
+	var symbiosis := false
+	var bees := false
+	var buffs := 0
+	var flood := false
+	var control := 0
+	var rising := 0
+	for i in book.size():
+		var card := book[i]
+		var code: String = card.code
+		var copies := int(seen.get(code, 0))
+		seen[code] = copies + 1
+		if int(uses[i]) == 0 and (copies > 0 or not card.mastered):
+			value -= 20.0
+			continue
+		value += float(card.rating) + (0.75 if int(uses[i]) > 0 else 0.0)
+		if copies > 0: value -= 1.5 if copies < ELFirstAIEconomy.MAX_COPIES else 6.0
+		if card.cost <= 2: early += 1
+		if card.cost >= ELFirstAIEconomy.HEAVY_COST: heavy += 1
+		if card.body: bodies += 1
+		else: spells += 1
+		if card.attacker:
+			attackers += 1
+			if card.fly: flyers += 1
+			if card.first_strike:
+				first_strike += 1
+				if color == "Green" and card.cost <= 2: value += float(card.power)
+			if card.cost <= 3: quick += 1
+			if code in ELCatalog.FIRST_RISING: rising += 1
+		match code:
+			"DRGS", "DPGS": gas += 1
+			"WETX", "STTX", "SFGS": toxins += 1
+			"MGHT", "WTLK", "AILK": support += 1
+			"LMMN", "LMWA", "LMWK": lamias += 1
+			"LMWD": summoner = true
+			"MOBE", "MOTI":
+				brood += 1
+				if code == "MOBE": bees = true
+			"GIFG", "GRFG": has_stinger = true
+			"TWST", "HRCN": removal += 1
+			"SYMB": symbiosis = true
+			"STWO", "DOMN": buffs += 1
+			"FLOD": flood = true
+			"CHCM", "CURS", "AMNS": control += 1
+	value -= 12.0 * maxi(0, heavy - ELFirstAIEconomy.MAX_HEAVY)
+	var early_target := 4 if color in ["Green", "Blue", "Red"] else 5
+	value += 8.0 * mini(early_target, early) + 6.0 * mini(7, bodies) + 5.0 * mini(5, attackers)
+	match color:
+		"Green":
+			# Swarm producers turn team buffs into repeatable pressure.
+			# First strike and flying let smaller attackers use that power.
+			value += 3.0 * mini(3, quick) + 2.0 * mini(4, first_strike) + 2.5 * mini(4, flyers)
+			# Bees cost less ether to produce. A second defensive Fingus
+			# adds less to the swarm than another attacker.
+			if brood > 0: value += 2.0 + (2.0 if bees else 0.0)
+			value += mini(2, buffs) * minf(6.0, 0.45 * attackers + 1.5 * brood)
+			# A swarm needs answers to large blockers and enemy flyers.
+			# Symbiosis scales with the whole board, including spawned bees.
+			if has_stinger: value += 2.0
+			value += 7.0 * mini(2, removal)
+			if symbiosis: value += minf(8.0, 0.6 * bodies + 2.0 * brood)
+			value -= 3.0 * maxi(0, bodies - attackers - mini(1, brood) - 2)
+		"Red":
+			# Cheap attackers and bats backed by direct damage.
+			value += 4.0 * mini(4, quick) + 3.0 * mini(3, flyers) + 4.0 * mini(3, spells)
+			value += 3.0 * mini(5, early)
+		"Black":
+			# Creatures that return from the grave buy time for toxins.
+			value += 4.0 * mini(4, spells)
+			value += 1.5 * mini(2, rising) + 1.5 * mini(rising, toxins)
+		"Blue":
+			# Flood favours flyers. Disruption buys time to cast finishers.
+			value += 3.0 * mini(4, flyers) + 2.5 * mini(3, control)
+			value += 4.0 * mini(5, spells) + (mini(4, flyers) if flood else 0)
+		_: value += 4.0 * mini(4, spells)
+	value += 4.0 * mini(gas, toxins) + 1.5 * mini(lamias, 3 if summoner else 0)
+	value -= 5.0 * maxi(0, support * 2 - bodies)
+	return value
+
+## Take the best improvement across the whole reserve, then reassess every
+## exchange against the new curve. Only actual inventory moves spend copies.
 static func ai_take(state: ELAdventureSession, hero: Dictionary) -> int:
+	if not enabled(state): return 0
 	var profile := state.map.profile
-	var cards := stocked(state, hero).filter(func(code: String) -> bool: return not hero.cards.has(code))
-	cards.sort_custom(func(a: String, b: String) -> bool: return ELFirstAIEconomy.spell_value(profile, a) > ELFirstAIEconomy.spell_value(profile, b))
+	if not ELRunes.restore(profile, hero): return 0
+	var known := unlocked(state, int(hero.owner))
+	var color := ELFirstSpellShop.hero_color(profile, hero)
+	# Put a depleted copy first so research covers it and a paid copy
+	# keeps all its own casts. Slot movement also carries the cantrip below.
 	var taken := 0
-	for card: String in cards:
-		if not ELRunes.restore(profile, hero): break
-		var slot := -1
-		if hero.cards.size() >= ELSpellInventory.book_size(profile):
-			var least := INF
-			var free := free_slots(state, hero, hero.cards)
-			for index in hero.cards.size():
-				var held := str(hero.cards[index])
-				var worth := ELFirstAIEconomy.spell_value(profile, held)
-				# Out of runes a researched spell is still cast once a battle
-				# (the rune floor); any other is dead weight.
-				if not ELRunes.unlimited(profile, hero, held): worth = worth + 1.0 if int(hero.rune_uses[index]) > 0 else (worth - 1.0 if free[index] else -1000.0)
-				if worth < least:
-					least = worth
-					slot = index
-			if slot < 0 or ELFirstAIEconomy.spell_value(profile, card) < least + AI_GAIN: continue
-		if ELSpellInventory.equip(profile, hero, card, 0, slot).is_empty(): taken += 1
+	for i in hero.cards.size():
+		if int(hero.rune_uses[i]) != 0 or not known.has(hero.cards[i]): continue
+		var first: int = hero.cards.find(hero.cards[i])
+		if first < i and int(hero.rune_uses[first]) > 0 and ELSpellInventory.reorder_book(profile, hero, first, i): taken += 1
+	var options := {}
+	var playable := {}
+	var book: Array[Dictionary] = []
+	for slot in hero.cards.size():
+		var code: String = hero.cards[slot]
+		options[code] = _option(profile, code, known)
+		book.append(options[code])
+		if int(hero.rune_uses[slot]) != 0 or options[code].mastered: playable[code] = true
+	for code: String in hero.spell_stock:
+		if not ELSpellInventory.allows(profile, hero, code): continue
+		options[code] = _option(profile, code, known)
+		if options[code].mastered or int(hero.rune_stock[code].max()) != 0: playable[code] = true
+	# Keep a balanced opening until the arsenal can support a specialist
+	# plan. Early Kinets in particular still need their defensive walls.
+	if color == "Green" and not playable.has("STWO") and not playable.has("DOMN"): color = ""
+	if color == "Blue" and not playable.has("FLOD") and not playable.has("CHCM"): color = ""
+	var limit := ELSpellInventory.book_size(profile)
+	while taken < limit * 2:
+		var uses: Array = hero.rune_uses.duplicate()
+		var best := _book_score(book, uses, color) + AI_GAIN
+		var choice := ""
+		var target := -1
+		var reserve := -1
+		var room := book.size() < limit
+		if room: uses.append(0)
+		for code: String in hero.spell_stock:
+			if not options.has(code): continue
+			var loads: Array = hero.rune_stock[code]
+			var load_count := int(loads.max())
+			if load_count == 0 and (not options[code].mastered or hero.cards.has(code)): continue
+			for i in range(book.size() if room else 0, uses.size()):
+				if room:
+					book.append(options[code])
+				else:
+					if load_count < 0 and (int(uses[i]) < 0 or not str(ELRunes.under(hero)[i]).is_empty()): continue
+					book[i] = options[code]
+				uses[i] = load_count
+				var score := _book_score(book, uses, color)
+				if score > best:
+					best = score
+					choice = code
+					target = i
+					reserve = loads.find(load_count)
+				if room: book.pop_back()
+				else:
+					book[i] = options[hero.cards[i]]
+					uses[i] = hero.rune_uses[i]
+		if choice.is_empty() or not ELSpellInventory.equip(profile, hero, choice, reserve, target).is_empty(): break
+		if room: book.append(options[choice])
+		else: book[target] = options[choice]
+		taken += 1
 	if taken > 0: state.event.emit({"kind": "inventory_changed", "id": int(hero.uid)})
 	return taken
 

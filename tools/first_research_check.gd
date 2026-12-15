@@ -26,6 +26,9 @@ func _run() -> void:
 	_computer()
 	_floor()
 	_saves()
+	_paid_reserve()
+	_full_books()
+	_burn()
 	_finish()
 
 func _finish() -> void:
@@ -233,6 +236,15 @@ func _trades() -> void:
 	receiver.x -= 1
 	check(ELHeroExchange.trade_spell(director, receiver.uid, 0, giver.uid, -1, a).is_empty() and giver.rune_stock[card] == [0, 4], "give to reserve with runes intact")
 	check(ELRunes.restore(profile, giver) and ELRunes.restore(profile, receiver), "both inventories remain valid")
+	ELSpellInventory.add(profile, receiver, card)
+	state.move_spell(receiver.uid, card, -1, 0, a, 0)
+	var before := int(ELFirstSpellShop.other_copies(state, giver).get(card, 0))
+	check(before == 1, "other heroes' research grants do not inflate shop prices")
+	check(ELHeroExchange.trade_spell(director, receiver.uid, 0, giver.uid, -1, a).is_empty() and giver.rune_stock[card] == [0, 4, 0], "two stacks of two can trade a third copy to reserve")
+	check(ELFirstSpellShop.other_copies(state, receiver).get(card, 0) == 2, "the donor still pays for both transferred extras")
+	state.move_spell(receiver.uid, card, -1, 0, a, 0)
+	state.move_spell(giver.uid, card, -1, 1, a, 0)
+	check(ELHeroExchange.trade_spell(director, receiver.uid, 0, giver.uid, 0, a).is_empty() and receiver.rune_uses[0] == 4, "identical spells can still exchange rune charges")
 
 func _computer() -> void:
 	var hero := _hero(b)
@@ -250,6 +262,7 @@ func _computer() -> void:
 	for index in hero.cards.size():
 		if gained.has(hero.cards[index]) and int(hero.rune_uses[index]) != 0: loaded = false
 	check(loaded, "they arrive without runes")
+	check(ELFirstAIEconomy.empty_copies(hero, state) == 0, "free research casts do not trigger an emergency rune trip")
 	var again: Array = hero.cards.duplicate()
 	ELFirstResearch.ai_daily(state, b)
 	check(hero.cards == again, "a second day takes nothing twice")
@@ -366,3 +379,78 @@ func _saves() -> void:
 	var bad: Variant = JSON.parse_string(text)
 	bad.world.research = {"version": 99, "enabled": true}
 	check(codec.decode(bad, {"el1": profile}).is_empty(), "save: an unknown ruleset version is refused")
+
+func _paid_reserve() -> void:
+	var record := ELFirstResearch.data(state, b)
+	var done: Array = record.done
+	record.done = []
+	var hero := _hero(b)
+	var code := ""
+	for candidate: String in profile.table("CombatSpells"):
+		if ELSpellInventory.allows(profile, hero, candidate) and ELFirstAIEconomy.spell_value(profile, candidate) > 10:
+			code = candidate
+			break
+	ELSpellInventory.add(profile, hero, code, 2)
+	hero.rune_stock[code] = [0, 3]
+	ELFirstResearch.ai_take(state, hero)
+	var index: int = hero.cards.find(code)
+	check(index >= 0 and hero.rune_uses[index] == 3 and hero.rune_stock[code] == [0], "the planner takes the loaded shop copy and leaves the empty one")
+	record.done = done
+
+func _full_books() -> void:
+	for color: String in ELFirstResearch.tree(profile).colors:
+		state.players[b].color = color
+		ELFirstResearch.data(state, b).done = ELFirstResearch.branch(state, b).duplicate()
+		var hero := _hero(b)
+		ELFirstResearch.grant(state, hero, [], true)
+		ELFirstResearch.ai_take(state, hero)
+		var early := 0
+		var heavy := 0
+		var bodies := 0
+		var free := ELFirstResearch.free_slots(state, hero, hero.cards)
+		var playable := true
+		for i in hero.cards.size():
+			var row: Dictionary = profile.table("CombatSpells")[hero.cards[i]]
+			if row.Cost <= 2: early += 1
+			if row.Cost >= 5: heavy += 1
+			if row.Class == "Creature": bodies += 1
+			if hero.rune_uses[i] == 0 and not free[i]: playable = false
+		check(playable and early >= 4 and bodies >= 6 and heavy <= 5 and hero.cards.size() == 15 and ELRunes.restore(profile, hero), "%s full arsenal: %d early, %d creatures, %d heavy (%s)" % [color, early, bodies, heavy, hero.cards])
+		var cards: Array = hero.cards
+		match color:
+			"Green":
+				check((cards.has("STWO") or cards.has("DOMN")) and (cards.has("MOTI") or cards.has("MOBE")), "Vitals support their brood with an army bonus")
+				check(cards.has("SYMB") and (cards.has("TWST") or cards.has("HRCN")), "Vitals can heal off a crowded board and remove a blocker")
+			"Red":
+				check(cards.has("BATT") and (cards.has("GBAT") or cards.has("VBAT")) and cards.has("COMT"), "Chaots pair flying attackers with direct damage")
+			"Black":
+				check(cards.has("MNHP") and (cards.has("STTX") or cards.has("WETX")), "Synthets combine recurring creatures and toxins")
+			"Blue":
+				check(cards.has("FLOD") and cards.has("CHCM") and cards.has("BUDG"), "Kinets use disruption alongside flying finishers")
+		check(ELFirstResearch.ai_take(state, hero) == 0, color + " book is stable on reconsideration")
+
+func _burn() -> void:
+	var fixtures := preload("res://../tools/duel_fixtures.gd")
+	var spec := {"heroes": [{"health": 2, "mana": 4, "hand": ["LSDS"], "spec": "NONE"},
+		{"health": 1, "level": 1, "turns": 12, "skills": {}, "enchantments": ["MNBN", "DRGS", "DRGS"]}],
+		"creatures": [{"card": "TIWR", "owner": 0, "power": 0}]}
+	var duel := fixtures.build(profile, spec)
+	check(duel.creature_stats(duel.creatures[2]).x == 0, "gas shuts down the attacker")
+	for i in 10:
+		if duel.phase == ELDuel.Phase.FINISHED or duel.attacker != 0: break
+		ELPracticeAI.step(duel)
+	check(duel.winner == 0 and duel.heroes[0].health > 0 and duel.attacks.is_empty(), "Timidity spends excess ether and wins on disturbance")
+	spec.heroes[0].hand = []
+	spec.heroes[0].enchantments = ["LSDS", "LSDS"]
+	spec.heroes[0].mana = 5
+	spec.heroes[1].turns = 1
+	duel = fixtures.build(profile, spec)
+	for i in 4: ELPracticeAI.step(duel)
+	check(duel.heroes[0].mana == 1 and duel.attacks.is_empty() and ELCombatSearch.burn_response(duel, false, true).is_empty(), "two taxes per declaration, free recall, no loop at one ether")
+	spec.heroes[0].enchantments.append("MNTH")
+	duel = fixtures.build(profile, spec)
+	check(ELCombatSearch.burn_response(duel, false, true).is_empty(), "no lethal thorn payments")
+	spec.heroes[0].enchantments = ["LSDS"]
+	spec.creatures[0].flags = ["Berserk"]
+	duel = fixtures.build(profile, spec)
+	check(ELCombatSearch.burn_response(duel, false, true).is_empty(), "a forced attacker cannot be recycled")

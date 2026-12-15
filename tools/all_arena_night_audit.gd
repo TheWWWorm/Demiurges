@@ -282,7 +282,8 @@ func _moon_state() -> Dictionary:
 	var omnis := []
 	_omni_lights(view.arena, omnis)
 	return {"colour": [light.light_color.r, light.light_color.g, light.light_color.b], "energy": light.light_energy,
-		"toward": [toward.x, toward.y, toward.z], "shadows": light.shadow_enabled, "arena_omni_lights": omnis.size()}
+		"toward": [toward.x, toward.y, toward.z], "shadows": light.shadow_enabled, "arena_omni_lights": omnis.size(),
+		"unregistered_lamps": omnis.filter(func(lamp): return lamp not in view.arena._window_lamps).size()}
 
 func _omni_lights(node: Node, result: Array) -> void:
 	if node is OmniLight3D and node.is_visible_in_tree() and (node as OmniLight3D).light_energy > 0.0: result.append(node)
@@ -394,7 +395,8 @@ func _capture(record: Dictionary, mode: String, bearing: String, preview: int, t
 	shown.image_size = [image.get_width(), image.get_height()]
 	shown.heroes = _hero_state()
 	shown.moon = _moon_state()
-	if shown.moon.arena_omni_lights != 0: failures.append(record.id + ": the arena added its own local lamps")
+	if preview == 1 and shown.moon.arena_omni_lights != 0: failures.append(record.id + ": daytime scenery lamp")
+	if shown.moon.unregistered_lamps != 0: failures.append(record.id + ": unregistered local lamps")
 	if record.outdoor and preview == 3 and not Color(shown.moon.colour[0], shown.moon.colour[1], shown.moon.colour[2]).is_equal_approx(ELDayNight.ARENA_MOON_COLOUR): failures.append(record.id + ": night light is not moonlight")
 	if not hero_fixture.is_empty() and not shown.heroes.no_hero_light: failures.append(record.id + ": hero light appeared during capture")
 	record.captures.append(shown)

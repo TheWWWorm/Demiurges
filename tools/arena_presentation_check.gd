@@ -105,6 +105,15 @@ func _run() -> void:
 	check(ELArena.atmosphere_gain(Vector3(8, 0, 0.3), Vector3(0, 0.2, 0.3)).is_finite(), "a black authored light channel produces finite atmosphere colour")
 	check(ELArena.atmosphere_gain(Vector3(8, 8, 8), Vector3.ONE).is_equal_approx(Vector3.ONE * 2.0), "an extreme light flash is bounded")
 	check(ELArena.atmosphere_gain(Vector3.ZERO, Vector3.ZERO).is_equal_approx(Vector3.ONE), "an all-black reference has a stable neutral ratio")
+	var ocean := ELArena._sea_surface(PackedVector3Array([Vector3.ZERO, Vector3.RIGHT*4, Vector3.BACK*4]),
+		PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]), PackedInt32Array([0,1,2]))
+	var sea_vertices: PackedVector3Array = ocean[Mesh.ARRAY_VERTEX]
+	var sea_uv: PackedVector2Array = ocean[Mesh.ARRAY_TEX_UV]
+	var matches := sea_vertices.size() > 3
+	for i in sea_vertices.size():
+		var vertex := sea_vertices[i]
+		matches = matches and (sea_uv[i]*4).is_equal_approx(Vector2(vertex.x,vertex.z))
+	check(matches, "sea subdivision preserves the painted mapping under moving waves")
 	var deck := MeshInstance3D.new()
 	var authored := PlaneMesh.new()
 	var split := ArrayMesh.new()

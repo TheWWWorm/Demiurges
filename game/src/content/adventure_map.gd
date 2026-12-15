@@ -16,6 +16,12 @@ var colorless := PackedByteArray()
 ## the scenario's terrain and road bytes.
 const RELIEF_UNIT := 1.0 / 16.0
 var relief := PackedByteArray()
+# Open water sits below the original shoreline. Bog and lava retain their
+# authored grades. No changes to the saved terrain, relief or travel grid.
+const WATER_LEVEL := -0.55
+
+# The terrain descends to this depth before clipping at the waterline.
+const WATER_BED := -1.04
 var players: Array[Dictionary] = []
 var objects: Array[Dictionary] = []
 var castle_tiles: Array[Vector2i] = []
@@ -24,28 +30,34 @@ var mobs: Dictionary = {}
 var document: Dictionary = {}
 var error := ""
 
+func _corner_height(index: int) -> float:
+	if index < terrain.size() and (terrain[index] & ~ELTileSet.GREY) == ELTileSet.OPEN_WATER_KIND:
+		return WATER_BED
+	return 0.0 if relief.is_empty() else float(relief[index]) * RELIEF_UNIT
+
 static func is_trail_cache(item: Dictionary) -> bool:
 	return item.get("group") == "resource_cuts" and item.get("node", {}).get("attrs", {}).get("trail_cache", "") == "1"
 
 ## Fractional corner coordinates. The mesh splits cells from (+0,+0) to
 ## (+1,+1), so figures, ground clicks and the mesh sample the same plane.
 func surface_height(at: Vector2) -> float:
-	if relief.is_empty() or at.x < 0.0 or at.y < 0.0 or at.x > width or at.y > height: return 0.0
+	if (relief.is_empty() and terrain.is_empty()) or at.x < 0.0 or at.y < 0.0 or at.x > width or at.y > height: return 0.0
 	var x := mini(floori(at.x), width - 1)
 	var y := mini(floori(at.y), height - 1)
 	var u := at.x - x
 	var v := at.y - y
 	var cell := y * (width + 1) + x
-	var a := float(relief[cell])
-	var c := float(relief[cell + width + 2])
+	var a := _corner_height(cell)
+	if u == 0.0 and v == 0.0: return maxf(a, WATER_LEVEL)
+	var c := _corner_height(cell + width + 2)
 	if u >= v:
-		var b := float(relief[cell + 1])
-		return (a + (b - a) * u + (c - b) * v) * RELIEF_UNIT
-	var d := float(relief[cell + width + 1])
-	return (a + (c - d) * u + (d - a) * v) * RELIEF_UNIT
+		var b := _corner_height(cell + 1)
+		return maxf(WATER_LEVEL, a + (b - a) * u + (c - b) * v)
+	var d := _corner_height(cell + width + 1)
+	return maxf(WATER_LEVEL, a + (c - d) * u + (d - a) * v)
 
 func surface_normal(at: Vector2, cell_size: float, radius := 0.75) -> Vector3:
-	if relief.is_empty(): return Vector3.UP
+	if relief.is_empty() and terrain.is_empty(): return Vector3.UP
 	var dx := surface_height(at + Vector2(radius, 0)) - surface_height(at - Vector2(radius, 0))
 	var dy := surface_height(at + Vector2(0, radius)) - surface_height(at - Vector2(0, radius))
 	return Vector3(-dx, 2.0 * cell_size * radius, dy).normalized()

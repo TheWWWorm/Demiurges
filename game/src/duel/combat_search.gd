@@ -752,7 +752,18 @@ static func think(duel: ELDuel, stats: Dictionary = {}, restricted := false, ask
 	# (plans, proofs) is still kept by the duel itself.
 	var seen := duel
 	if bool(asked.get("smart", false)) and info_policy(duel) == "fair": seen = fair_view(duel, duel.active_side())
-	var command := _think(duel, seen, stats, restricted, asked)
+	var limited := bool(asked.get("restricted", restricted))
+	var command := burn_response(seen, limited, false)
+	if command.is_empty():
+		command = _think(duel, seen, stats, restricted, asked)
+		if command.get("kind") == "end_phase":
+			var spend := burn_response(seen, limited, true)
+			if not spend.is_empty(): command = spend
+	else:
+		stats.engine = "burn_response"
+		stats.positions = 0
+		stats.fights = 0
+		stats.value = 0.0
 	if seen != duel and seen.scripts != null and seen.scripts.search_only: seen.scripts.close()
 	# How long the decision has been thought over, for a second thought.
 	var took := Time.get_ticks_usec() - began
@@ -761,6 +772,47 @@ static func think(duel: ELDuel, stats: Dictionary = {}, restricted := false, ask
 	if first is Dictionary and not is_same(first, asked): first.spent_usec = int(first.get("spent_usec", 0)) + took
 	stats.think_usec = took
 	return command
+
+## In a gas lock Timidity converts spare ether into avoided Ether Burn.
+## Send ordinary replayable commands: each declaration strictly reduces mana,
+## and the free recall preserves the blocker even after the last payment.
+static func burn_response(d: ELDuel, restricted: bool, passing: bool) -> Dictionary:
+	if d.phase != ELDuel.Phase.ATTACK or d.gate is ELCombatTutorial or d.setup.get("puzzle_goal", {}): return {}
+	var burn := d.global_enchantment_count("MNBN")
+	if burn == 0: return {}
+	var side := d.attacker
+	var hero: Dictionary = d.heroes[side]
+	var tax := d.global_enchantment_count("LSDS")
+	if not d.attacks.is_empty():
+		if tax > 0 and d.attacks.size() == 1:
+			var id := int(d.attacks[0])
+			if d.can_attack(id) and d.creatures[id].power <= 0 and not d.has_flag(id, "Berserk"):
+				return {"kind": "attack", "id": id}
+		return {}
+	# An empty attack skips defence. Confirm the whole transition, including
+	# our own end-of-turn burn, before relying on lethal ether disturbance.
+	var foe := 1 - side
+	var enemy: Dictionary = d.heroes[foe]
+	if not passing and ELHeroEffects.disturbance(d.second_battle(), enemy, hero, d.gift_turns(foe) + 1) >= int(enemy.health):
+		var next := d.search_copy()
+		var wins := next.end_phase() and next.phase == ELDuel.Phase.FINISHED and next.winner == side
+		if next.scripts != null and next.scripts.search_only: next.scripts.close()
+		if wins: return {"kind": "end_phase"}
+	if hero.mana <= 0 or d.global_enchantment_count("MNTH") > 0 or ELSpecs.expected(d, side, "RMBD") >= 1.0: return {}
+	if not passing:
+		# Give normal search first choice of spells, abilities and real attacks.
+		if not d.abilities(side).is_empty(): return {}
+		for i in hero.hand.size():
+			if hero.hand[i] != "LSDS" and d.can_cast_from_hand(i): return {}
+		for unit: Dictionary in d.army(side):
+			if unit.power > 0 and d.can_declare_attack(unit.id): return {}
+	for unit: Dictionary in d.army(side):
+		if unit.power > 0 or d.has_flag(unit.id, "Berserk") or not d.can_declare_attack(unit.id): continue
+		if tax > 0: return {"kind": "attack", "id": unit.id}
+		for i in hero.hand.size():
+			if hero.hand[i] != "LSDS" or (restricted and int(hero.hand_slots[i]) >= 0): continue
+			if d.can_cast_from_hand(i): return {"kind": "cast", "index": i, "card": "LSDS", "target": -1, "grave": -1, "power": 0}
+	return {}
 
 ## `think` for the duel `real`, read ahead on `duel`: the same duel, or what
 ## its hero to move could know of it (`fair_view`).

@@ -393,10 +393,10 @@ func _map_water_render() -> void:
 	stage.add_child(world)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 6.0
+	camera.size = 9.0
 	stage.add_child(camera)
-	camera.position = Vector3(4.0, 8.0, -2.0)
-	camera.look_at(Vector3(4.0, 0.0, -2.0), Vector3.FORWARD)
+	camera.position = Vector3(4.0, 8.0, -3.0)
+	camera.look_at(Vector3(4.0, 0.0, -3.0), Vector3.FORWARD)
 	camera.current = true
 	var material := ShaderMaterial.new()
 	material.shader = load("res://src/render/adventure_terrain.gdshader")
@@ -438,9 +438,10 @@ func _map_water_render() -> void:
 	material.set_shader_parameter("water_rain_areas", rain)
 	material.set_shader_parameter("water_rain_count", 1)
 	material.set_shader_parameter("detail_sun", Vector3(0.18, 0.96, -0.22).normalized())
-	var fog := Image.create_empty(64, 64, false, Image.FORMAT_R8)
-	for y in 64:
-		for x in 64: fog.set_pixel(x, y, Color.WHITE if y >= 32 else Color.BLACK)
+	var fog := Image.create_empty(5, 4, false, Image.FORMAT_R8)
+	# Fog interpolates between cell corners. Leave one transition row.
+	for y in 4:
+		for x in 5: fog.set_pixel(x, y, Color.WHITE if y >= 2 else Color.BLACK)
 	var fog_texture := ImageTexture.create_from_image(fog)
 	var mist_colour := Color(0.18, 0.22, 0.29)
 	var mist := Image.create_empty(4, 4, false, Image.FORMAT_RGB8)
@@ -448,13 +449,13 @@ func _map_water_render() -> void:
 	material.set_shader_parameter("fog_enabled", true)
 	material.set_shader_parameter("fog_from", fog_texture)
 	material.set_shader_parameter("fog_to", fog_texture)
-	material.set_shader_parameter("fog_size", Vector2i(4, 2))
+	material.set_shader_parameter("fog_size", Vector2i(4, 3))
 	material.set_shader_parameter("fog_mist", ImageTexture.create_from_image(mist))
 	var vertices := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var indices := PackedInt32Array()
-	for row in 2:
+	for row in 3:
 		for tile in 4:
 			var offset := vertices.size()
 			var x := float(tile * 2)
@@ -484,7 +485,7 @@ func _map_water_render() -> void:
 	overlay.add_child(title)
 	var description := Label.new()
 	description.position = Vector2(24, 50)
-	description.text = "Generated dry ground / clear water / shoreline / bog · rain enabled · second row hidden by fog"
+	description.text = "Generated dry ground / clear water / shoreline / bog · rain enabled · third row hidden by fog"
 	description.add_theme_font_size_override("font_size", 14)
 	overlay.add_child(description)
 	material.set_shader_parameter("water_enabled", false)
@@ -498,8 +499,8 @@ func _map_water_render() -> void:
 	check(_patch_delta(plain, enhanced, camera, Rect2(5.68, 0.4, 0.2, 1.2)) > 0.02, "the wet side of the blended shoreline receives water shading")
 	var bog := _patch_colour(enhanced, camera, Rect2(6.4, 0.4, 1.2, 1.2))
 	check(bog.g > bog.r and bog.g > bog.b, "the bog and rain branches retain the green painted bog palette")
-	check(_patch_delta(plain, enhanced, camera, Rect2(2.4, 2.4, 1.2, 1.2)) < 0.004, "complete fog cover still hides enhanced water and its rain ripples")
-	var covered := _patch_colour(enhanced, camera, Rect2(2.4, 2.4, 1.2, 1.2))
+	check(_patch_delta(plain, enhanced, camera, Rect2(2.4, 4.4, 1.2, 1.2)) < 0.004, "complete fog cover still hides enhanced water and its rain ripples")
+	var covered := _patch_colour(enhanced, camera, Rect2(2.4, 4.4, 1.2, 1.2))
 	check(_colour_delta(covered, mist_colour) < 0.025, "fully fogged water renders the mist colour without leaking surface highlights")
 	stage.free()
 	await process_frame

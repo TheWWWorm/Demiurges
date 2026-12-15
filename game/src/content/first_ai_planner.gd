@@ -647,7 +647,7 @@ static func utility(director: ELAdventureDirector, hero: Dictionary, role: int, 
 				if walk < 0.0: return -INF
 				if exact and ELFirstAIEconomy.trip_cost(state, hero, item, int(walk), count) < 0: return -INF
 				gain = 12.0 * count if item.get("type") == "el1_spell_shop" else 3.0 * mini(count, RUNE_COUNT)
-				if item.get("type") == "rune_shop" and ELFirstAIEconomy.empty_copies(hero) > 0: gain += 60.0
+				if item.get("type") == "rune_shop" and ELFirstAIEconomy.empty_copies(hero, state) > 0: gain += 60.0
 		"explore":
 			var tile := Vector2i(int(task.tile[0]), int(task.tile[1]))
 			gain = reveal(state, player_of(hero), tile) / 4.0

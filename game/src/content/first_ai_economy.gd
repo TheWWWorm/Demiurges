@@ -268,12 +268,13 @@ static func matchup_purchase(director: ELAdventureDirector, hero: Dictionary, sh
 	stock.sort_custom(func(a: String, b: String): return spell_value(profile, a) > spell_value(profile, b))
 	var portals: Variant = null
 	var checked := {}
+	var elsewhere := ELFirstSpellShop.other_copies(state, hero)
 	for card: String in stock:
 		if checked.has(card) or hero.cards.count(card) >= MAX_COPIES or ELCatalog.rule(profile, card).is_empty(): continue
 		checked[card] = true
 		var slot := _replacement_slot(state, hero, card)
 		if slot < 0: continue
-		var price := ELFirstSpellShop.price(profile, hero, hero.cards, card, slot, state.map.id.begins_with("mission17") or state.map.id.begins_with("mission27"))
+		var price := ELFirstSpellShop.price(profile, hero, hero.cards, card, slot, state.map.id.begins_with("mission17") or state.map.id.begins_with("mission27"), 0, elsewhere)
 		if not ELResources.can_pay("el1", budget, price): continue
 		var after := budget.duplicate()
 		ELResources.pay("el1", after, price)
@@ -313,10 +314,11 @@ static func _affordable_runes(budget: Dictionary, unit: Dictionary, limit: int) 
 static func _replacement_slot(state: ELAdventureSession, hero: Dictionary, card: String) -> int:
 	var slot := -1
 	var weakest := INF
+	var free := ELFirstResearch.free_slots(state, hero, hero.cards)
 	for index in hero.cards.size():
 		if hero.cards[index] == card: continue
 		var points := spell_value(state.map.profile, hero.cards[index])
-		if int(hero.rune_uses[index]) == 0: points -= EMPTY
+		if int(hero.rune_uses[index]) == 0 and not free[index]: points -= EMPTY
 		elif int(hero.rune_uses[index]) > 0: points += KEEP
 		if points < weakest:
 			weakest = points
@@ -470,9 +472,10 @@ static func _spells(state: ELAdventureSession, hero: Dictionary, shop: Dictionar
 	var loaded: Array[bool] = []
 	var empty := 0
 	var heavy := 0
+	var free := ELFirstResearch.free_slots(state, hero, trade.cards)
 	for slot in trade.cards.size():
 		var card: String = trade.cards[slot]
-		var live := ELRunes.unlimited(profile, hero, card) or int(trade.uses[slot]) > 0
+		var live := free[slot] or ELRunes.unlimited(profile, hero, card) or int(trade.uses[slot]) > 0
 		loaded.append(live)
 		if not live: empty += 1
 		if int(spells.get(card, {}).get("Cost", 0)) >= HEAVY_COST: heavy += 1
@@ -540,13 +543,14 @@ static func _runes(state: ELAdventureSession, hero: Dictionary, portal: Dictiona
 	var slots: Array = range(hero.cards.size())
 	slots.sort_custom(func(a: int, b: int): return spell_value(profile, hero.cards[a]) > spell_value(profile, hero.cards[b]))
 	var capacity := ELRunes.capacity(hero)
+	var free := ELFirstResearch.free_slots(state, hero, hero.cards)
 	var total := 0
 	for slot: int in slots:
 		var uses := int(hero.rune_uses[slot])
 		if uses < 0 or uses >= capacity: continue
 		var here := _total(trade.quote(slot))
 		var best := _total(_rune_price(state, hero, portals, hero.cards[slot]))
-		if here > best * (DEAR_EMPTY if uses == 0 else DEAR_TOP_UP): continue
+		if here > best * (DEAR_EMPTY if uses == 0 and not free[slot] else DEAR_TOP_UP): continue
 		var amount := capacity - uses
 		while amount > 0:
 			if trade.set_amount(slot, amount) and ELResources.can_pay("el1", budget, trade.bill()): break
@@ -598,10 +602,13 @@ static func _rune_price(state: ELAdventureSession, hero: Dictionary, portals: Ar
 	return best
 
 ## Copies of the hero's book that need runes and have none.
-static func empty_copies(hero: Dictionary) -> int:
+static func empty_copies(hero: Dictionary, state: ELAdventureSession = null) -> int:
+	var uses: Array = hero.get("rune_uses", [])
+	if not ELFirstResearch.enabled(state): return uses.count(0)
+	var free := ELFirstResearch.free_slots(state, hero, hero.cards)
 	var count := 0
-	for uses: Variant in hero.get("rune_uses", []):
-		if int(uses) == 0: count += 1
+	for slot in uses.size():
+		if int(uses[slot]) == 0 and not free[slot]: count += 1
 	return count
 
 ## Whether the book holds nothing but spells that need no runes.
@@ -614,11 +621,12 @@ static func starting_book(hero: Dictionary) -> bool:
 static func rune_health(state: ELAdventureSession, hero: Dictionary) -> float:
 	var used := 0
 	var total := 0
+	var free := ELFirstResearch.free_slots(state, hero, hero.get("cards", []))
 	for slot in hero.get("cards", []).size():
 		var uses := int(hero.rune_uses[slot]) if slot < hero.get("rune_uses", []).size() else -1
 		if uses < 0: continue
 		total += ELRunes.capacity(hero)
-		used += mini(uses, ELRunes.capacity(hero))
+		used += mini(uses + int(free[slot]), ELRunes.capacity(hero))
 	return 1.0 if total == 0 else float(used) / total
 
 ## Planning cost of a trip `route` movement points long to a shop that would
@@ -633,7 +641,7 @@ static func trip_cost(state: ELAdventureSession, hero: Dictionary, shop: Diction
 		# A few runes are worth a stop on the spot or close by, and within a
 		# day when they bring an empty spell back.
 		if count <= 0: return -1
-		if empty_copies(hero) > 0:
+		if empty_copies(hero, state) > 0:
 			if count < MIN_RUNES and route > day: return -1
 			return route / 8 if route <= URGENT_DAYS * day else -1
 		if route <= day / 2: return route / 4
@@ -650,13 +658,14 @@ static func trip_cost(state: ELAdventureSession, hero: Dictionary, shop: Diction
 ## ELSpellCharges.choose_el1), so a refill that cannot happen yet changes no
 ## errand.
 static func urgent(director: ELAdventureDirector, hero: Dictionary) -> bool:
-	if not applies(director) or empty_copies(hero) == 0: return false
+	if not applies(director) or empty_copies(hero, director.state) == 0: return false
 	var state := director.state
 	var portals := _portals(state, int(hero.owner), hero)
 	if portals.is_empty(): return false
 	var budget := _budget(state, hero)
+	var free := ELFirstResearch.free_slots(state, hero, hero.cards)
 	for slot in hero.get("cards", []).size():
-		if slot >= hero.rune_uses.size() or int(hero.rune_uses[slot]) != 0: continue
+		if slot >= hero.rune_uses.size() or int(hero.rune_uses[slot]) != 0 or free[slot]: continue
 		var price := _rune_price(state, hero, portals, str(hero.cards[slot]))
 		if _total(price) > 0 and ELResources.can_pay("el1", budget, price): return true
 	return false

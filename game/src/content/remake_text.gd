@@ -701,6 +701,7 @@ const RU := {
 	"Weekly events": "Еженедельные события",
 	"Drag a spell onto another spell to swap, a cantrip to give, or the portrait for reserve.": "Перетащите на заклинание для обмена, на примитив для передачи, на портрет в запас.",
 	"Move the heroes within three tiles of each other.": "Между героями должно быть не больше трёх клеток.",
+	"Copies held by your other heroes that raise this price: %d": "Копий у других ваших героев, повышающих цену: %d",
 	"Cantrips cannot be traded.": "Примитивы нельзя передавать.",
 	"Each hero keeps one copy of each researched spell.": "У каждого героя должна остаться одна копия изученного заклинания.",
 	"Spell moved to reserve.": "Заклинание передано в запас.",

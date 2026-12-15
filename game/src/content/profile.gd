@@ -157,6 +157,19 @@ func adopt_table(name: String, parsed: Dictionary) -> Dictionary:
 		# Release 1.01 tables are brought up to the 1.03 values (ELPatch103).
 		if name.to_lower() == "combatspells" and second_release.is_empty(): second_release = ELPatch103.release(parsed)
 		if ELPatch103.TABLES.has(name.to_lower()): ELPatch103.upgrade_table(name, parsed, release_is_old())
+	# Append the extra arena without changing existing scene indices.
+	if name == "ScenesNames" and parsed.has("Blue.001") and not parsed.has("KinetsCity.001"):
+		parsed["KinetsCity.001"] = {"ELKName": "ArenaKinetsCity"}
+	elif name == "CombatSceneDB" and parsed.has("Blue.001") and not parsed.has("KinetsCity.001"):
+		var blue: Dictionary = parsed["Blue.001"]
+		var city := blue.duplicate(true)
+		# Keep the mountain backdrop, clouds and music. The city owns its
+		# terrain and props. The mountain waterfall has no place in town.
+		for key in ["Sounds", "SoundsParams", "ParticlesCP", "Particles", "DetailTextureName"]:
+			city.erase(key)
+		city.merge({"CustomCity": true, "TerrainType": "snow", "Objects": [], "Textures": [], "PosRot": [], "ObjectTypes": [],
+			"SunDirection": [4.0, 3.0, -7.0], "AmbColor": [219, 228, 245], "SunColor": [255, 247, 232]}, true)
+		parsed["KinetsCity.001"] = city
 	tables[name] = parsed
 	return parsed
 
@@ -333,6 +346,7 @@ func finish_textures() -> bool:
 	return true
 
 func text(key: String) -> String:
+	if key == "ArenaKinetsCity": return "Город кинетов" if ELRemakeText.language(self) == "ru" else "Kinet City"
 	return ELTextFixes.apply(id, key, String(texts.get(key, key))).strip_edges()
 
 func card_icon(card: String) -> Texture2D:

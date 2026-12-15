@@ -1,6 +1,6 @@
 extends SceneTree
 ## Outdoor battles at night are lit by the moon: the arena's own directional
-## light, in a cool colour, with no added local lamps or hovering sprites.
+## light, in a cool colour. Only authored scenery may add local lamps.
 ## The battle moon rides high on the viewer's side and overlaps the sun
 ## through both twilights, so dusk and dawn are never darker than the night.
 ## Uses installed games from user://profiles.json when present.
@@ -51,7 +51,10 @@ func _arena(profile: ELProfile, edition: String, arena_id: String) -> void:
 	arena._process(0.0)
 	var lamps := []
 	_lamps(arena, lamps)
-	check(lamps.is_empty(), "%s %s: night adds no local lamps or glowing sprites to the arena" % [edition, arena_id])
+	if arena_id == "Red.001":
+		check(not lamps.is_empty() and lamps.all(func(lamp): return lamp in arena._window_lamps and lamp.light_color.b > lamp.light_color.r and lamp.visible), "%s Red Sands: only blue rune lights supplement the moon" % edition)
+	else:
+		check(lamps.is_empty(), "%s %s: no local lamps" % [edition, arena_id])
 	check(arena.light.light_color == ELDayNight.ARENA_MOON_COLOUR and arena.light.light_energy > 0.0 and arena.light.basis.z.y > 0.0,
 		"%s %s: the moon is the arena's directional light, above the horizon" % [edition, arena_id])
 	cycle.apply(true, 1, 0.0, ELDayNight.Context.OUTDOOR_PAUSED)

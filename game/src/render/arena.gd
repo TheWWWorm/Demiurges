@@ -19,6 +19,7 @@ var _ground: ELModel:
 		_ground_height_index = null
 var _ground_height_index: ELGroundHeightIndex
 var _sea: MeshInstance3D
+var _streams: Array[ShaderMaterial] = []
 var _ship_surface: MeshInstance3D
 var _ship_original_mesh: Mesh
 var _ship_deck_mesh: ArrayMesh
@@ -68,11 +69,17 @@ var _lit_materials: Array[ShaderMaterial] = []
 # Window centres and radii on the 512px combat atlases. Repeated UVs
 # illuminate every instance, including towers assembled from wall segments.
 const WINDOWS := {
+	"bluesettlement": [[113,120,7,13],[294,91,7,13],[28,232,6,12],[44,348,4,7],[375,171,2,6],[489,131,4,8],[472,41,8,4],[408,314,14,7],[123,446,7,12],[162,455,4,7],[205,455,4,7],[159,495,4,8],[237,496,4,8],[344,463,6,6],[428,396,4,8],[470,398,4,7],[471,440,4,7],[489,440,4,7]],
+	"destroyedtownblue": [[60,313,8,11],[176,313,8,11],[239,117,2,7],[269,117,2,7],[322,117,2,7],[381,117,2,7]],
 	"fortobject00": [[167,39,6,22], [42,191,2,5], [93,186,2,5], [143,194,2,5], [112,386,9,24,1], [321,382,9,26,1], [374,96,3,7], [404,96,3,7]],
 	"vitals_obj00": [[414,196,21,4], [423,26,3,6], [42,191,2,5], [93,186,2,5], [112,386,9,24,1], [321,382,9,26,1], [286,282,3,5], [318,282,3,5], [367,282,3,5]],
 	"chaots_obj00": [[33,28,3,4], [82,28,3,4], [146,113,3,5], [29,190,3,4], [179,189,3,4], [198,189,3,4], [250,158,3,4], [300,158,3,4], [149,413,3,4], [206,416,3,4], [165,492,3,4], [195,492,3,4], [262,493,3,4], [302,491,3,4]],
 	"synth_obj01": [[280,446,10,23], [198,240,2,2], [215,240,2,2], [231,240,2,2], [275,240,2,2], [295,240,2,2], [335,240,2,2], [355,240,2,2], [372,240,2,2], [384,240,2,2], [399,240,2,2], [415,240,2,2]],
 }
+const Night := preload("res://src/render/arena_night.gd")
+var _fireflies: MultiMeshInstance3D
+const GraveSpirits := preload("res://src/render/arena_grave_spirits.gd")
+var _spirits: GraveSpirits
 var _window_masks := {}
 var _window_materials: Array[ShaderMaterial] = []
 var _window_lamps: Array[OmniLight3D] = []
@@ -150,7 +157,7 @@ const MASKED_ALPHA_CUTOFF := 201.0 / 255.0
 ## ring, the arches on its side of the hall are hidden, since from there it
 ## sees their backs and cut pillars across the front of the picture (player
 ## report #71).
-const CAMERA_RADIUS := {"Dungeon.001": 18.0}
+const CAMERA_RADIUS := {"Dungeon.001": 18.0, "KinetsCity.001": 12.0}
 ## Beyond the ring, an arch is hidden while its bearing from the hall's centre
 ## lies within this angle of the camera's (radians).
 const NEAR_SIDE_ANGLE := deg_to_rad(75.0)
@@ -182,7 +189,7 @@ var _water_sun_seen := Vector3.ZERO
 static func title(id: String) -> String:
 	var names := {"Green": "Vital forest", "Red": "Chaot desert", "Black": "Synthet wasteland", "Blue": "Kinet mountains",
 		"Fort": "Fortress", "Ether": "Ether plane", "Dungeon": "Dungeon", "White": "White Lord's arena",
-		"Ship": "Ship", "ChaotsCity": "Chaot city", "VitalsCity": "Vital city", "SynthetsCity": "Synthet city"}
+		"Ship": "Ship", "ChaotsCity": "Chaot city", "VitalsCity": "Vital city", "SynthetsCity": "Synthet city", "KinetsCity": "Kinet city"}
 	var key := id.get_slice(".", 0)
 	return String(names.get(key, key)) + (" · " + str(int(id.get_slice(".", 1))) if key in ["Green", "Red", "Black", "Blue"] else "")
 
@@ -193,7 +200,10 @@ func build(profile: ELProfile, arena_id := "Green.001") -> bool:
 	if definition.is_empty():
 		errors.append("Missing arena " + arena_id)
 		return false
-	_ground = _add_model(profile, "cosu%d" % int(definition.SurfaceFigure), "CombatScenes/" + definition.SurfaceTexture)
+	if definition.get("CustomCity", false):
+		preload("res://src/render/kinet_city.gd").new().build(self)
+	else:
+		_ground = _add_model(profile, "cosu%d" % int(definition.SurfaceFigure), "CombatScenes/" + definition.SurfaceTexture)
 	var ids: Array = definition.Objects
 	var textures: Array = definition.Textures
 	var transforms: Array = definition.PosRot
@@ -266,6 +276,13 @@ func build(profile: ELProfile, arena_id := "Green.001") -> bool:
 		_ground_fog.name = "GroundFog"
 		_ground_fog.build(GROUND_FOG_TINTS[arena_id], ground_height(0.0, 0.0))
 		add_child(_ground_fog)
+	if arena_id == "Black.002" and not _window_lamps.is_empty():
+		_spirits = GraveSpirits.new()
+		add_child(_spirits)
+		_spirits.build(profile, _window_lamps)
+	if arena_id in ["Green.001", "Green.002", "VitalsCity.001"]:
+		_fireflies = Night.fireflies(self)
+		add_child(_fireflies)
 	_sync_light()
 	return errors.is_empty()
 
@@ -315,10 +332,10 @@ func _build_sea(sun_direction: Vector3) -> void:
 	arrays[Mesh.ARRAY_INDEX] = deck
 	_ship_deck_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var sea_mesh := ArrayMesh.new()
-	arrays[Mesh.ARRAY_INDEX] = water
-	sea_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	sea_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _sea_surface(vertices, uvs, water))
 	_sea = MeshInstance3D.new()
 	_sea.mesh = sea_mesh
+	_sea.extra_cull_margin = 0.4
 	_sea.transform = part.transform
 	_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material := ShaderMaterial.new()
@@ -329,7 +346,53 @@ func _build_sea(sun_direction: Vector3) -> void:
 	_ground.add_child(_sea)
 	set_water(false)
 
+# Split long water edges at their midpoints. Both adjacent triangles split
+# the same edge, preserving the original UV seams and hull outline.
+static func _sea_surface(vertices: PackedVector3Array, uvs: PackedVector2Array, water: PackedInt32Array) -> Array:
+	var points := vertices.duplicate()
+	var tex := uvs.duplicate()
+	var indices := PackedInt32Array()
+	var pending := water.duplicate()
+	var midpoints := {}
+	while not pending.is_empty():
+		var count := pending.size()
+		var a := pending[count-3]
+		var b := pending[count-2]
+		var c := pending[count-1]
+		pending.resize(count-3)
+		var ab := points[a].distance_squared_to(points[b])
+		var bc := points[b].distance_squared_to(points[c])
+		var ca := points[c].distance_squared_to(points[a])
+		if maxf(ab,maxf(bc,ca)) <= 1.44:
+			indices.append(a)
+			indices.append(b)
+			indices.append(c)
+			continue
+		var first := a
+		if bc > ab and bc >= ca:
+			a = b
+			b = c
+			c = first
+		elif ca > ab:
+			a = c
+			c = b
+			b = first
+		var edge := Vector2i(mini(a,b),maxi(a,b))
+		if not midpoints.has(edge):
+			midpoints[edge] = points.size()
+			points.append((points[a]+points[b])*0.5)
+			tex.append((tex[a]+tex[b])*0.5)
+		var mid: int = midpoints[edge]
+		pending.append_array(PackedInt32Array([a,mid,c,mid,b,c]))
+	var result := []
+	result.resize(Mesh.ARRAY_MAX)
+	result[Mesh.ARRAY_VERTEX] = points
+	result[Mesh.ARRAY_TEX_UV] = tex
+	result[Mesh.ARRAY_INDEX] = indices
+	return result
+
 func set_water(enabled: bool) -> void:
+	for stream in _streams: stream.set_shader_parameter("running_water", enabled)
 	if _sea == null: return
 	_ship_surface.mesh = _ship_deck_mesh if enabled else _ship_original_mesh
 	_sea.visible = enabled
@@ -591,7 +654,8 @@ func _load_sky_mask(profile: ELProfile) -> void:
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if parsed is Dictionary: _sky_mask_paths = parsed.get("scenes", parsed)
 		_sky_mask_manifest_read = true
-	var name := str(_sky_mask_paths.get(profile.id + ":" + scene_id, ""))
+	var sky_id := "Blue.001" if definition.get("CustomCity", false) else scene_id
+	var name := str(_sky_mask_paths.get(profile.id + ":" + sky_id, ""))
 	if name.is_empty(): return
 	var key := "__sky_mask__/" + name
 	if not profile._textures.has(key): profile._textures[key] = load("res://assets/sky_masks/" + name)
@@ -690,7 +754,7 @@ func ground_height(x: float, z: float) -> float:
 	# Presentation helpers and cached arenas need not keep the ground as
 	# child zero. Use the actual surface, including a partially built arena.
 	var surface := _ground
-	if not is_instance_valid(surface): return 0.0
+	if not is_instance_valid(surface) or surface.figures.is_empty(): return 0.0
 	if _ground_height_index == null:
 		_ground_height_index = ELGroundHeightIndex.new()
 		_ground_height_index.build(surface.figures)
@@ -767,7 +831,7 @@ func _solid_list() -> Array:
 	return _solids
 
 func _backdrop_foot(point: Vector3) -> Vector3:
-	if _ground == null: return point
+	if _ground == null or _ground.figures.is_empty(): return point
 	var nearest := Vector3.ZERO
 	var distance := INF
 	for figure: Dictionary in _ground.figures.values():
@@ -802,7 +866,7 @@ func _build_background(profile: ELProfile) -> void:
 			var z := -sin(angle) * 28.5
 			var index := section * 4 + j
 			vertices[index] = _backdrop_foot(Vector3(x, 0, z))
-			vertices[index + 16] = vertices[index] + Vector3(0, 20, 0)
+			vertices[index + 16] = vertices[index] + Vector3(0, 26 if definition.get("CustomCity", false) else 20, 0)
 			var f := j / 3.0
 			uvs[index] = Vector2(lerpf(quad[2].x, quad[3].x, f) / 1024.0, 1 - lerpf(quad[3].y, quad[2].y, f) / 1024.0)
 			uvs[index + 16] = Vector2(lerpf(quad[1].x, quad[0].x, f) / 1024.0, 1 - lerpf(quad[0].y, quad[1].y, f) / 1024.0)
@@ -873,6 +937,8 @@ func _sky_material(texture: Texture2D, blend := false) -> ShaderMaterial:
 	material.set_shader_parameter("uv_offset", Vector2.ZERO)
 	material.set_shader_parameter("scene_light_gain", Vector3.ONE)
 	_sky_material_palette(material)
+	if not blend and scene_id == "VitalsCity.001":
+		_village_windows(material)
 	_backdrop_materials.append(material)
 	return material
 
@@ -891,6 +957,7 @@ func _background_layer(arrays: Array, texture: Texture2D, order: int) -> ShaderM
 func _process(delta: float) -> void:
 	if is_visible_in_tree(): tree_wind.step(delta)
 	_sync_light()
+	if _spirits != null and is_visible_in_tree(): _spirits.step(delta, _window_gain)
 	for i in moving_layers.size():
 		var material := moving_layers[i]
 		var offset: Vector2 = material.get_shader_parameter("uv_offset")
@@ -1175,8 +1242,19 @@ static func reflected_scenery(model_name: String, texture_name: String, material
 	if reflected_water(model_name, texture_name, material): return true
 	return ELArchive.key(model_name).begins_with("coob") and ELArchive.key(texture_name) in REFLECTED_CITY_ATLASES
 
+func _village_windows(material: ShaderMaterial) -> void:
+	if not _window_masks.has("village"): _window_masks.village = Night.village_mask()
+	material.set_shader_parameter("window_mask", _window_masks.village)
+	_window_materials.append(material)
+
 func _windows(part: MeshInstance3D, atlas: String, material: ShaderMaterial) -> void:
-	if not WINDOWS.has(atlas) or material.shader != LIT_SHADER or part.mesh == null: return
+	var runes := atlas == "redobjects00"
+	var graves := atlas == "blackobject02"
+	if (not runes and not graves and not WINDOWS.has(atlas)) or material.shader != LIT_SHADER or part.mesh == null: return
+	if graves and not _window_masks.has(atlas):
+		_window_masks[atlas] = Night.grave_mask(material.get_shader_parameter("albedo_texture"))
+	if runes and not _window_masks.has(atlas):
+		_window_masks[atlas] = Night.rune_mask()
 	if not _window_masks.has(atlas):
 		var mask := Image.create_empty(512, 512, false, Image.FORMAT_RG8)
 		for pane: Array in WINDOWS[atlas]:
@@ -1192,12 +1270,18 @@ func _windows(part: MeshInstance3D, atlas: String, material: ShaderMaterial) -> 
 		_window_masks[atlas] = ImageTexture.create_from_image(mask)
 	if not _window_materials.has(material):
 		material.set_shader_parameter("window_mask", _window_masks[atlas])
+		if graves: material.set_shader_parameter("glyph_light", Vector3(0.15, 1.35, 1.05))
+		elif runes: material.set_shader_parameter("glyph_light", Vector3(0.13, 0.88, 3.0))
 		_window_materials.append(material)
 	# Keep the emitting panes on every wall. Group nearby windows for the
 	# more expensive light spill and parent each light to its visible mesh.
-	for pane: Array in WINDOWS[atlas]:
+	var points: Array = WINDOWS.get(atlas, [])
+	if runes: points = [[184, 406]]
+	if graves: points = [[127, 269], [305, 165]]
+	for pane: Array in points:
 		for at in ELAdventureObjectLights._source_points(part, Vector2(pane[0], pane[1]) / 512.0):
 			if _window_lamps.size() >= 24: return
+			if atlas in ["bluesettlement", "destroyedtownblue"] and _window_lamps.any(func(l: OmniLight3D) -> bool: return l.get_parent() == part): return
 			var nearby := false
 			for lamp in _window_lamps:
 				if lamp.get_parent() == part and (part.transform * lamp.position).distance_squared_to(at) < 6.25:
@@ -1205,9 +1289,10 @@ func _windows(part: MeshInstance3D, atlas: String, material: ShaderMaterial) -> 
 					break
 			if nearby: continue
 			var lamp := OmniLight3D.new()
-			lamp.light_color = Color("ffae60")
+			lamp.light_color = Color("529aff") if runes else Color("ffae60")
+			if graves: lamp.light_color = Color("63ead3")
 			lamp.light_energy = 0.0
-			lamp.omni_range = 4.5
+			lamp.omni_range = 2.4 if graves else 4.5
 			lamp.omni_attenuation = 1.25
 			lamp.visible = false
 			lamp.position = part.transform.affine_inverse() * at
@@ -1215,14 +1300,19 @@ func _windows(part: MeshInstance3D, atlas: String, material: ShaderMaterial) -> 
 			_window_lamps.append(lamp)
 
 func _sync_windows() -> void:
-	if _window_materials.is_empty(): return
+	if _window_materials.is_empty() and _fireflies == null: return
 	var gain := sky_phase_weights(float(environment_settings.get_meta(ELDayNight.LIGHT_PHASE, -1.0))).z
 	if is_equal_approx(gain, _window_gain): return
 	_window_gain = gain
+	if scene_id == "Green.002" and _ground_fog != null:
+		_ground_fog.material_override.set_shader_parameter("mist_glow", gain)
+	if _fireflies != null:
+		_fireflies.visible = gain > 0.001
+		_fireflies.material_override.set_shader_parameter("night", gain)
 	for material in _window_materials: material.set_shader_parameter("window_gain", gain)
 	for lamp in _window_lamps:
 		lamp.visible = gain > 0.001
-		lamp.light_energy = gain * 1.6
+		lamp.light_energy = gain * (0.45 if _spirits != null else 1.6)
 
 func _add_model(profile: ELProfile, model_name: String, texture_name: String, backdrop := false) -> ELModel:
 	var model := ELModel.new()
@@ -1243,12 +1333,13 @@ func _add_model(profile: ELProfile, model_name: String, texture_name: String, ba
 				var far := ShaderMaterial.new()
 				far.shader = BACKDROP_SHADER
 				far.set_shader_parameter("albedo_texture", standard.albedo_texture)
+				if scene_id == "VitalsCity.001": _village_windows(far)
 				_unlit[standard] = far
 			part.material_override = _unlit[standard]
 			continue
-		if model_name.begins_with("coob") and standard.albedo_texture != null and standard.albedo_texture.has_meta(ELTexture.ONE_BIT_ALPHA):
+		if (model_name.begins_with("coob") or definition.get("CustomCity", false)) and standard.albedo_texture != null and standard.albedo_texture.has_meta(ELTexture.ONE_BIT_ALPHA):
 			standard.alpha_scissor_threshold = MASKED_ALPHA_CUTOFF
-		if standard.has_meta(ELFigure.AUTHORED_FULLBRIGHT) and not reflected_scenery(model_name, texture_name, standard):
+		if not definition.get("CustomCity", false) and standard.has_meta(ELFigure.AUTHORED_FULLBRIGHT) and not reflected_scenery(model_name, texture_name, standard):
 			# Unclassified Magic parts keep their authored light. Match the
 			# one-sided scenery while preserving genuine emission and effects.
 			standard.cull_mode = BaseMaterial3D.CULL_BACK
@@ -1260,9 +1351,11 @@ func _add_model(profile: ELProfile, model_name: String, texture_name: String, ba
 		if not _lit.has(standard):
 			var lit := ShaderMaterial.new()
 			# Soft-alpha sheets (Alpha32: the Mines' running water) blend.
-			var soft := standard.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+			var soft: bool = not definition.get("CustomCity", false) and standard.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 			lit.shader = LIT_BLEND_SHADER if soft else LIT_SHADER
-			if soft: lit.render_priority = -1
+			if soft:
+				lit.render_priority = -1
+				if reflected_water(model_name, texture_name, standard): _streams.append(lit)
 			lit.set_shader_parameter("albedo_texture", standard.albedo_texture)
 			lit.set_shader_parameter("albedo_tint", standard.albedo_color)
 			if not soft: lit.set_shader_parameter("alpha_cutoff", standard.alpha_scissor_threshold)

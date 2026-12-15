@@ -109,6 +109,24 @@ func _prices(profile: ELProfile) -> void:
 	check(trade.quote(card, 1) == price.call(1), "one copy in another book slot (staged): the second price")
 	check(trade.bill() == price.call(0), "bill of one copy: the base price")
 	check(trade.commit(), "the first copy is bought")
+	# A second hero has the same price, even after the first sends the
+	# purchased copy away. A simultaneous draft must not lock in a cheap buy.
+	var peer := hero.duplicate(true)
+	peer.uid = int(state.objects.keys().max()) + 1
+	state.objects[peer.uid] = peer
+	ELSpellInventory.unequip(profile, peer, 0)
+	ELSpellInventory.remove(peer, card)
+	var peer_shop := ELFirstSpellShop.new()
+	check(peer_shop.open(state, peer.uid, session.shop, true) and peer_shop.quote(card, 0) == expected(profile, peer, card, 1), "switching heroes keeps the second price")
+	peer_shop.replace(0, card)
+	var stale := _open(session)
+	stale.replace(1, card)
+	check(peer_shop.commit() and not stale.commit(), "a second buyer invalidates an older quote")
+	ELSpellInventory.unequip(profile, peer, 0)
+	check(_open(session).quote(card, 1) == price.call(2), "a second hero's reserve raises the price at the shop")
+	peer.owner = -1
+	check(_open(session).quote(card, 1) == price.call(1), "another lord's copies are independent")
+	state.objects.erase(peer.uid)
 	trade = _open(session)
 	check(trade.quote(card, 1) == price.call(1), "one copy in the book: the second price")
 	trade.replace(1, other)

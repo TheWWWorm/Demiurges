@@ -10,7 +10,9 @@ func _run() -> void:
 		var profile := ELProfile.new()
 		if not profile.mount(edition, paths[edition]): continue
 		for id: String in profile.table("CombatSceneDB"):
-			if id.get_slice(".", 0).to_lower() not in ["fort", "chaotscity", "vitalscity", "synthetscity"]: continue
+			var forest := id in ["Green.001", "Green.002"]
+			var city := id == "VitalsCity.001"
+			if not forest and id not in ["Red.001", "Black.002"] and id.get_slice(".", 0).to_lower() not in ["fort", "chaotscity", "vitalscity", "synthetscity", "kinetscity"]: continue
 			tested += 1
 			var arena := ELArena.new()
 			root.add_child(arena)
@@ -19,15 +21,81 @@ func _run() -> void:
 			env.set_meta(ELDayNight.LIGHT_PHASE, 0.0)
 			arena._sync_light()
 			print(edition, " ", id, " materials ", arena._window_materials.size(), " lamps ", arena._window_lamps.size())
-			ok = ok and not arena._window_materials.is_empty() and not arena._window_lamps.is_empty()
+			if not forest: ok = ok and not arena._window_materials.is_empty() and not arena._window_lamps.is_empty()
+			if forest or city:
+				ok = ok and arena._fireflies != null and arena._fireflies.visible and arena._fireflies.multimesh.instance_count > 0
+			if id == "Green.001":
+				var swarm := arena._fireflies.multimesh
+				ok = ok and swarm.instance_count == 132
+				# The headless dummy renderer returns identity for every instance.
+				if DisplayServer.get_name() != "headless":
+					ok = ok and swarm.get_instance_transform(96).origin.z < -14.0
+			if id == "Green.002": ok = ok and arena._ground_fog.material_override.get_shader_parameter("mist_glow") == 1.0
+			if id == "KinetsCity.001":
+				ok = ok and id in ELDuelMatch.arenas(profile) and ELDayNight.outdoor_arena(id)
+				ok = ok and arena._ground != null and arena._camera_obstacles.size() >= 4
+				ok = ok and arena._window_lamps.size() <= 24 and not arena._backdrop_materials.is_empty()
+				# The widest sampled idle pose (EL2 BLDG) reaches about 2.97
+				# units from its anchor. Include both ranks and the advance.
+				for side in 2:
+					for slot in ELMeleePlayback.SLOTS:
+						var home := ELMeleePlayback.slot_position(side, slot, ELMeleePlayback.Line.HOME)
+						var front := ELMeleePlayback.slot_position(side, slot, ELMeleePlayback.Line.FRONT)
+						for step in 5:
+							var spot := home.lerp(front, step / 4.0)
+							if not arena.clear_spot(Vector2(spot.x, spot.z), 3.1, 5.0):
+								print("Blocked Kinet city slot ", side, "/", slot, " at ", spot)
+								ok = false
+				arena.clear_camera_view(Vector3(0, 5, -24), Vector3.ZERO)
+				ok = ok and not arena.get_node("Hall").visible
+				arena.clear_camera_view(Vector3(0, 5, 24), Vector3.ZERO)
+				ok = ok and arena.get_node("Hall").visible
+			if city:
+				ok = ok and arena._backdrop_materials[0] in arena._window_materials and arena._window_masks.has("village")
+			if id == "Red.001":
+				ok = ok and arena._window_materials[0].get_shader_parameter("glyph_light").z > 1.0 and arena._window_masks.has("redobjects00")
+			if id == "Black.002":
+				ok = ok and _check_spirits(arena)
 			for lamp in arena._window_lamps: ok = ok and lamp.visible and lamp.light_energy > 0.0
 			for material in arena._window_materials: ok = ok and material.get_shader_parameter("window_gain") == 1.0
 			env.set_meta(ELDayNight.LIGHT_PHASE, 0.5)
 			arena._sync_light()
 			for lamp in arena._window_lamps: ok = ok and not lamp.visible and lamp.light_energy == 0.0
 			for material in arena._window_materials: ok = ok and material.get_shader_parameter("window_gain") == 0.0
-			if not ok: failures += 1
+			if id == "Black.002":
+				arena._process(0.1)
+				ok = ok and arena._spirits._active == null
+			if forest or city: ok = ok and not arena._fireflies.visible
+			if id == "Green.002": ok = ok and arena._ground_fog.material_override.get_shader_parameter("mist_glow") == 0.0
+			if not ok:
+				printerr("FAIL: ", edition, " ", id)
+				failures += 1
 			arena.free()
 	if tested == 0: failures += 1
 	print("ARENA WINDOWS: ", tested, " arenas, ", failures, " failures")
 	quit(1 if failures else 0)
+
+func _check_spirits(arena: ELArena) -> bool:
+	var spirits := arena._spirits
+	if spirits == null or spirits._graves.size() != 9 or spirits._pool.size() != 5 or spirits._wall_skins.size() != 4: return false
+	if not arena._window_masks.has("blackobject02"): return false
+	spirits._rng.seed = 15
+	if spirits._wall == null or spirits._materials[spirits._wall].is_empty(): return false
+	var pool := spirits._pool.duplicate()
+	spirits._pool.assign([spirits._wall])
+	spirits._wait = 0.05
+	arena._process(0.1)
+	spirits._pool.assign(pool)
+	var ghost := spirits._active
+	if ghost != spirits._wall or spirits._materials[ghost][0].get_shader_parameter("skin") not in spirits._wall_skins: return false
+	if ghost == null or not ghost.visible or ghost.global_position.y >= spirits._source.global_position.y: return false
+	var start := ghost.position
+	arena._process(3.0)
+	if ghost.position.y <= start.y or Vector2(ghost.position.x - start.x, ghost.position.z - start.z).length() < 0.1: return false
+	arena._process(12.0)
+	if spirits._active != null or ghost.visible or ghost.is_processing(): return false
+	arena._process(1.0)
+	if spirits._active != null: return false
+	spirits._wait = 0.0
+	arena._process(1.0)
+	return spirits._active != null and spirits._pool.filter(func(m): return m.visible).size() == 1

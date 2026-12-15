@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_back, fog_disabled;
 
 uniform vec4 fog_colour : source_color;
+uniform float mist_glow = 0.0;
 uniform float fog_size;
 uniform float fog_height;
 uniform sampler2D mist_noise : filter_linear, repeat_enable;
@@ -43,5 +44,12 @@ void fragment() {
 	float camera_fade = smoothstep(1.0, 4.0, length(VERTEX));
 	vec3 world = (MODEL_MATRIX * vec4(ground_point.x, 0.0, ground_point.y, 1.0)).xyz;
 	ALBEDO = arena_atmosphere_gain(fog_colour.rgb, scene_light_gain * arena_edge_factor(world));
+	// Lost City moonlit mist. Brighten the wisps along moving feet
+	// without filling the open trail or increasing the fog opacity.
+	if (mist_glow > 0.0) {
+		vec3 light = vec3(0.026, 0.095, 0.081) * mist_glow * (0.45 + wisps + 1.4 * rim);
+		vec3 linear = OUTPUT_IS_SRGB ? arena_display_to_linear(ALBEDO) : ALBEDO;
+		ALBEDO = OUTPUT_IS_SRGB ? arena_linear_to_display(linear + light) : linear + light;
+	}
 	ALPHA = (1.0 - exp(-2.0 * thickness)) * density * edge * centre_fade * camera_fade * fog_colour.a;
 }

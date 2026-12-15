@@ -376,7 +376,10 @@ func tooltip_at(point: Vector2) -> String:
 		var card: String = trade.stock[index]
 		# Type, name, ether cost and description as the original shows them,
 		# then the price in resources (player report #125).
-		return ELCombatTooltip.spell_text(profile, card) + "\n" + ELResources.price_tooltip(profile, trade.quote(card, slot)) \
+		var price := ELResources.price_tooltip(profile, trade.quote(card, slot))
+		var others := trade.priced_elsewhere(card)
+		if others > 0: price += "\n" + ELRemakeText.t("Copies held by your other heroes that raise this price: %d", profile) % others
+		return ELCombatTooltip.spell_text(profile, card) + "\n" + price \
 			+ "\n\n" + ELRemakeText.t("Click to pick it up, then click a book slot, or double click it to buy it into the selected slot.", profile)
 	for name: String in TIPS:
 		if name == ("SpellTt3" if rune_price else "SpellTt4"): continue

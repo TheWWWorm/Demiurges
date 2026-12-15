@@ -15,8 +15,17 @@ varying vec3 world_position;
 #include "res://src/render/arena_atmosphere.gdshaderinc"
 #include "res://src/render/arena_sky_palette.gdshaderinc"
 
+float off_hull(vec2 at) {
+	return max(smoothstep(10.15, 11.1, abs(at.y - 0.0095)), smoothstep(13.0, 18.0, abs(at.x)));
+}
+
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// Pin the transition to the deck and the painted horizon.
+	float open = off_hull(VERTEX.xz) * (1.0 - smoothstep(24.0, 28.0, length(VERTEX.xz)));
+	float lift = water_swell(world_position.xz).x * 1.65 * open;
+	VERTEX.y += lift;
+	world_position.y += lift;
 }
 
 void fragment() {
@@ -28,7 +37,8 @@ void fragment() {
 	float footprint = max(length(dFdx(world_position.xz)), length(dFdy(world_position.xz)));
 	float ripple_fade = distance_fade * (1.0 - smoothstep(0.08, 0.42, footprint));
 	vec4 ripple = water_ripples(world_position.xz);
-	vec3 normal = normalize(vec3(ripple.y * ripple_fade, 1.0, ripple.z * ripple_fade));
+	vec2 slope = ripple.yz - 0.65 * water_swell(world_position.xz).yz;
+	vec3 normal = normalize(vec3(slope.x * ripple_fade, 1.0, slope.y * ripple_fade));
 	vec3 reflected = reflect(-view, normal);
 	vec3 surface_gain = scene_light_gain * arena_edge_factor(world_position);
 	float fresnel = 0.10 + 0.56 * pow(1.0 - max(dot(view, normal), 0.0), 4.0);
@@ -44,19 +54,23 @@ void fragment() {
 	float variance = dot(dFdx(normal), dFdx(normal)) + dot(dFdy(normal), dFdy(normal));
 	float shininess = 1.0 / (1.0 / 85.0 + variance * 2.0);
 	float glint = pow(max(dot(normal, half_vector / half_length), 0.0), shininess) * (shininess / 85.0) * ripple_fade;
-	vec3 water = mix(arena_atmosphere_gain(water_colour, surface_gain), sky, fresnel) + surface_highlight * (0.12 * crest + 0.18 * glint);
+	float sun_face = clamp(dot(normal,sun_direction) - sun_direction.y, -0.42, 0.42);
+	vec3 body = arena_atmosphere_gain(water_colour, surface_gain);
+	body *= 1.0 + ripple_fade * (ripple.w + sun_face * 0.93);
+	vec3 water = mix(body, sky, fresnel) + surface_highlight * (0.16 * crest + 0.54 * glint);
 	// The original panorama continues beyond the edge of the authored sea.
 	float rim = smoothstep(22.0, 28.5, length(world_position.xz));
 	water = mix(water, horizon_light, rim * 0.55);
 	// Fade through the authored narrow strip under the rails. Some texels
 	// here include the hull's painted edge and contact shading.
-	float open_sea = max(smoothstep(10.15, 11.1, abs(world_position.z - 0.0095)),
-		smoothstep(13.0, 18.0, abs(world_position.x)));
+	float open_sea = off_hull(world_position.xz);
 	// Broken, low-contrast foam in the existing hull transition. Its mask
 	// never extends onto the deck or replaces the painted contact shading.
-	float foam_band = 4.0 * open_sea * (1.0 - open_sea);
+	float hull_distance = abs(world_position.z) - 11.0 + 0.46 * ripple.x;
+	float wash = (1.0 - smoothstep(0.0, 1.8, abs(hull_distance))) * (1.0 - smoothstep(11.0, 16.0, abs(world_position.x)));
+	float foam_band = max(wash, 4.0 * open_sea * (1.0 - open_sea));
 	float foam = foam_band * smoothstep(-0.08, 0.52, ripple.x) * ripple_fade;
-	water = mix(water, surface_highlight, foam * 0.16);
+	water = mix(water, surface_highlight, foam * 0.53);
 	// Broad, very faint interference catches angled sun without adding a
 	// second texture or making a regular tile pattern. Filter toward zero
 	// at the same grazing/distant footprints that suppress undersampled chop.

@@ -161,6 +161,7 @@ func _installed() -> void:
 		if not profile.mount(edition, paths[edition]):
 			print("SKIP: installed " + edition + " source-art checks")
 			continue
+		_windows(profile)
 		var lighting := ELAdventureObjectLights.new()
 		for sample: Array in [["1", "tebumash2"], ["10" if edition == "el1" else "7", "tebumash5"]]:
 			var row: Dictionary = profile.table("NewBuildings")[sample[0]]
@@ -298,3 +299,38 @@ func _registry(profile: ELProfile, lighting: ELAdventureObjectLights) -> void:
 	for error: String in errors: print("SOURCE DETAIL: " + error)
 	for model: ELModel in models.values(): model.free()
 	tracer.free()
+
+func _windows(profile: ELProfile) -> void:
+	var world := ELAdventureScene.new()
+	root.add_child(world)
+	world.set_process(false)
+	var lights := world.object_lights
+	var tracer := ELPathTracing.new()
+	var cases := [["tebuca1", "greencastle00", "greencastle"], ["tebuca2", "redcastle00", "redcastle"],
+		["tebuca3", "alpha/blackcastle00", "blackcastle"], ["tebuca4", "alpha/bluecastle00", "castle"]]
+	var forts := ["alpha/guardtower00", "alpha/guardtower01"] if profile.id == "el1" else ["guardtowerred", "guardtowerblue", "guardtowergreen", "guardtowerblack"]
+	for skin: String in forts:
+		for level in range(1, 4): cases.append(["tebumagu%d" % level, skin, "level%d_fort" % level])
+	for sample: Array in cases:
+		var model := ELModel.new()
+		var skin := "TerrainObjects/" + str(sample[1])
+		var label := profile.id + " " + str(sample)
+		if not model.build(profile, sample[0], skin):
+			check(false, label + " builds")
+			model.free()
+			continue
+		lights.dress(model, {"texture": skin})
+		world.baked_light.dress(model)
+		var part: MeshInstance3D = model.parts[sample[2]]
+		var base := ELAdventureBakedLight.base(part.material_override) as StandardMaterial3D
+		lights.remember(1, {}, model, Transform3D.IDENTITY)
+		world.sync_time_of_day(0.1)
+		lights.sync()
+		var lit := lights.lamps.any(func(lamp: OmniLight3D) -> bool: return lamp.visible and lamp.light_energy > 0 and lamp.light_color.r > lamp.light_color.b)
+		check(lit and base.emission_energy_multiplier == 1 and (tracer._surface(part).flags & ELPathTracing.SURFACE_NIGHT_WINDOWS) != 0, label + " warm mesh windows and lamp at night")
+		world.sync_time_of_day(1.0)
+		lights.sync()
+		check(base.emission_energy_multiplier == 0 and lights.lamps.all(func(lamp: OmniLight3D) -> bool: return not lamp.visible), label + " windows off by day")
+		model.free()
+	tracer.free()
+	world.free()

@@ -555,9 +555,11 @@ static func heuristic_step(duel: ELDuel) -> void:
 	if duel.phase == ELDuel.Phase.ATTACK:
 		for ally: Dictionary in allies:
 			if hero.health <= duel.attack_cost(ally.id) * duel.global_enchantment_count("MNTH"): continue
-			# Only creatures with positive current power are ever sent in.
+			# Keep harmless bodies home unless paying the attack tax saves health.
 			if int(ally.power) <= 0: continue
 			if duel.can_attack(ally.id) and not duel.attacks.has(ally.id): duel.toggle_attack(ally.id)
+		var spend := ELCombatSearch.burn_response(duel, false, true)
+		if not spend.is_empty() and ELCombatSearch.apply(duel, spend): return
 	else:
 		# Prefer a surviving blocker, then a trade, then absorbing a lethal hero hit.
 		var available := allies.duplicate()

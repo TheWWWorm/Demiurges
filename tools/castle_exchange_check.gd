@@ -46,6 +46,9 @@ func _run() -> void:
 	screen.dragging = true
 	screen.release(Vector2(367, 408))
 	check(first.cards[0] == codes[1] and second.cards[0] == codes[0] and first.rune_uses[0] == 3 and second.rune_uses[0] == 2, "drag swaps both spells with runes")
+	ELSpellInventory.add(profile, first, codes[0])
+	var result := ELHeroExchange.trade_spell(director, first.uid, 0, second.uid, 0, a)
+	check(result.is_empty() and first.cards[0] == codes[0] and second.cards[0] == codes[1], "the return side can trade a duplicate over a reserve copy")
 	screen.free()
 	hud.free()
 	state.close()

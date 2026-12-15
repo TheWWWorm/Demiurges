@@ -18,6 +18,7 @@ uniform bool emission_enabled = false;
 uniform sampler2D emission_texture : source_color, filter_linear_mipmap_anisotropic;
 uniform vec4 emission_tint : source_color = vec4(1.0);
 uniform float emission_energy = 1.0;
+uniform bool night_windows = false;
 vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
@@ -48,7 +49,7 @@ void fragment() {
 	}
 	if (emission_enabled) {
 		vec3 glow = texture(emission_texture, UV * skin_uv.xy + skin_uv.zw).rgb * emission_tint.rgb;
-		lit += (OUTPUT_IS_SRGB ? to_linear(glow) : glow) * emission_energy;
+		lit += (OUTPUT_IS_SRGB ? to_linear(glow) : glow) * emission_energy * (night_windows ? 1.0 - smoothstep(0.15, 0.65, time_of_day_gain) : 1.0);
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? to_display(lit) : lit;
 #ifdef BAKED_ALPHA
@@ -111,7 +112,9 @@ func material_for(source: StandardMaterial3D) -> ShaderMaterial:
 	material.set_shader_parameter("emission_enabled", source.emission_enabled and source.emission_texture != null)
 	material.set_shader_parameter("emission_texture", source.emission_texture)
 	material.set_shader_parameter("emission_tint", source.emission)
-	material.set_shader_parameter("emission_energy", source.emission_energy_multiplier)
+	var windows := source.has_meta(ELAdventureObjectLights.NIGHT_WINDOWS)
+	material.set_shader_parameter("night_windows", windows)
+	material.set_shader_parameter("emission_energy", 1.0 if windows else source.emission_energy_multiplier)
 	_copies[source] = material
 	remember(material)
 	return material

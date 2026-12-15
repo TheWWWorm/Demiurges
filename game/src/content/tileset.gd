@@ -17,7 +17,8 @@ const BORDER := 4
 ## Water and bog share the liquid terrain treatment. Lava has its own tile.
 const BOG_KIND := 19
 const LAVA_KIND := 17
-const WATER_KINDS := [16, BOG_KIND]
+const OPEN_WATER_KIND := 16
+const WATER_KINDS := [OPEN_WATER_KIND, BOG_KIND]
 var side := 0
 var types: Dictionary = {}
 var pixels: Array[PackedByteArray] = []

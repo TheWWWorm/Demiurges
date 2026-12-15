@@ -47,6 +47,7 @@ const SURFACE_FULLBRIGHT := 64
 const SURFACE_SOFT_EMITTER := 128
 const SURFACE_SOFT_CUTOUT := 256
 const SURFACE_ARENA_RECEIVER := 131072
+const SURFACE_NIGHT_WINDOWS := 262144
 const SURFACE_PRIMARY_CULL_BACK := 2048
 ## Painted map scenery, which receives night illumination, shadows and lamps.
 const SURFACE_UNLIT_SHADOWED := 8192
@@ -2060,6 +2061,8 @@ func _authored_lamps() -> Array:
 		if not is_instance_valid(source): continue
 		for item: Dictionary in source._spec_lights.values(): _authored_lamp(item.node, authored, frustum, true)
 		for omni: OmniLight3D in source.lights.values(): _authored_lamp(omni, authored, frustum)
+	if is_instance_valid(_arena):
+		for omni: OmniLight3D in _arena._window_lamps: _authored_lamp(omni, authored, frustum)
 	if is_instance_valid(_root) and _root is ELAdventureScene:
 		for omni: OmniLight3D in _root.object_lights.lamps: _authored_lamp(omni, authored, frustum)
 	if previous_lamps > 0 and _raster_lamps.size() > previous_lamps:
@@ -2444,7 +2447,8 @@ func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
 		var fullbright := base.has_meta(ELFigure.AUTHORED_FULLBRIGHT)
 		if effect and not fullbright: return {}
 		if base.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and not fullbright: return {}
-		var emitting := base.emission_enabled and base.emission_energy_multiplier > 0.0
+		var windows := base.has_meta(ELAdventureObjectLights.NIGHT_WINDOWS)
+		var emitting := base.emission_enabled and (windows or base.emission_energy_multiplier > 0.0)
 		var transparency := base.transparency
 		var cutout := transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		var soft := (fullbright or emitting) and base.blend_mode == BaseMaterial3D.BLEND_MODE_MIX and (
@@ -2473,7 +2477,8 @@ func _surface(node: GeometryInstance3D, effect := false) -> Dictionary:
 			look.flags |= SURFACE_EMISSION
 			if base.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY: look.flags |= SURFACE_EMISSION_MULTIPLY
 			look.emission = base.emission.srgb_to_linear()
-			look.emission_energy = base.emission_energy_multiplier
+			if windows: look.flags |= SURFACE_NIGHT_WINDOWS
+			look.emission_energy = 1.0 if windows else base.emission_energy_multiplier
 			look.emission_texture = base.emission_texture
 		return look
 	if material is ShaderMaterial and node.has_meta("albedo"):

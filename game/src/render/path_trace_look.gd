@@ -84,6 +84,7 @@ const HOOKS := COMMON + """
 #define SURFACE_METAL 16384u
 #define SURFACE_THIN 32768u
 #define SURFACE_ARENA_RECEIVER 131072u
+#define SURFACE_NIGHT_WINDOWS 262144u
 uint surface_word(uint slot) { return slot == NO_SLOT ? 0u : slots[slot].more.z; }
 bool is_fullbright(uint word) { return (word & (SURFACE_FULLBRIGHT | SURFACE_UNLIT_SHADOWED)) == SURFACE_FULLBRIGHT; }
 
@@ -306,6 +307,10 @@ vec4 lava_texel(ivec2 at) {
 	return c;
 }
 
+float window_gain(uint word) {
+	return (word & SURFACE_NIGHT_WINDOWS) != 0u ? 1.0 - smoothstep(0.15, 0.65, DM_GAIN) : 1.0;
+}
+
 vec4 ground_emission(uint word, vec3 point) {
 	if ((word & SURFACE_GROUND) == 0u || any(lessThanEqual(DM_LAVA_MAP, vec2(0.0)))) return vec4(0.0);
 	vec2 north = vec2(point.x, -point.z);
@@ -423,7 +428,7 @@ vec3 metal_reflection(vec3 origin, PtSurface s, inout uint state) {
 	float seen_n_dot_l = dot(seen.normal, sun);
 	if (seen_n_dot_l > 0.0 && frame.sun_color.w > 0.5 && !occluded(at + seen.normal * 0.03, sun, 200.0, RAY_SUN))
 		incoming += pt_hook_sun(seen_n_dot_l, slot);
-	return (colour * incoming * (1.0 - lava.a) + surface_emission(look, seen.uv, 0.0) + lava.rgb) * weight;
+	return (colour * incoming * (1.0 - lava.a) + surface_emission(look, seen.uv, 0.0) * window_gain(look.more.z) + lava.rgb) * weight;
 }
 
 // -- surfaces ------------------------------------------------------------------
@@ -434,6 +439,7 @@ const float THIN_TRANSMISSION = 0.5;
 #define PT_HOOK_SURFACE
 void pt_hook_surface(inout PtSurface s) {
 	uint word = surface_word(s.slot);
+	s.emission *= window_gain(word);
 	vec4 lava = ground_emission(word, s.position);
 	if ((word & SURFACE_FULLBRIGHT) != 0u) s.tag = (word & SURFACE_UNLIT_SHADOWED) != 0u ? TAG_PAINTED : TAG_RASTER;
 	else if ((word & SURFACE_GROUND) != 0u) s.tag = TAG_GROUND;
@@ -495,6 +501,7 @@ vec3 pt_hook_mirror(PtSurface s, vec3 origin, uint mask, inout uint state) {
 #define PT_HOOK_HIT
 void pt_hook_hit(inout PtHit h) {
 	uint word = surface_word(h.slot);
+	h.emission *= window_gain(word);
 	h.albedo *= float(h.instance_byte) / 255.0;
 	if (is_fullbright(word)) {
 		h.emission = h.albedo;

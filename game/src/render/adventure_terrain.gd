@@ -16,6 +16,8 @@ var animation_frames := 0
 var build_usec := 0
 var _tiles: ELTileSet
 var _cache: Dictionary
+var _corners: PackedByteArray
+var _grid_size: Vector2i
 var _water_bounds: Array[AABB] = []
 var _reflection: SubViewport
 var _mirror_camera: Camera3D
@@ -39,6 +41,8 @@ func _exit_tree() -> void:
 
 func build(map: ELAdventureMap) -> bool:
 	var started := Time.get_ticks_usec()
+	_corners = map.terrain
+	_grid_size = Vector2i(map.width+1, map.height+1)
 	if map.profile.terrain_tiles == null:
 		var tiles := ELTileSet.new()
 		if not tiles.load_file(map.profile.file("Resources/tileset.tsr")):
@@ -168,6 +172,7 @@ static func _scene_material(source: ShaderMaterial) -> ShaderMaterial:
 	# dimensions come from integer atlas layout calculations.
 	var copy := ShaderMaterial.new()
 	copy.shader = source.shader
+	copy.set_shader_parameter("water_level", ELAdventureMap.WATER_LEVEL)
 	copy.set_shader_parameter("tiles", source.get_shader_parameter("tiles"))
 	copy.set_shader_parameter("columns", int(source.get_shader_parameter("columns")))
 	copy.set_shader_parameter("tile_side", float(source.get_shader_parameter("tile_side")))
@@ -242,6 +247,31 @@ static func atlas_format() -> Image.Format:
 func set_detail(enabled: bool) -> void:
 	if material != null: material.set_shader_parameter("detail_enabled", enabled)
 
+# Two passes over the corner grid approximate distance from land in eighths
+# of a tile. One channel, independent of atlas rotations and animation frames.
+static func shore_depth(corners: PackedByteArray, size: Vector2i) -> Image:
+	var depth := PackedByteArray()
+	depth.resize(size.x * size.y)
+	for i in depth.size():
+		if i >= corners.size() or (corners[i] & ~ELTileSet.GREY) == ELTileSet.OPEN_WATER_KIND: depth[i] = 255
+	for direction: int in [1,-1]:
+		var stride := direction * size.x
+		for n in depth.size():
+			var i := n if direction > 0 else depth.size()-1-n
+			if depth[i] == 0: continue
+			var x := i % size.x
+			var prev := i-stride
+			var left := x-direction >= 0 and x-direction < size.x
+			var right := x+direction >= 0 and x+direction < size.x
+			var d := int(depth[i])
+			if left: d = mini(d,depth[i-direction]+8)
+			if prev >= 0 and prev < depth.size():
+				d = mini(d,depth[prev]+8)
+				if left: d = mini(d,depth[prev-direction]+11)
+				if right: d = mini(d,depth[prev+direction]+11)
+			depth[i] = d
+	return Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,depth)
+
 func set_water(enabled: bool) -> void:
 	if material == null: return
 	if enabled and not _cache.has("water_format"):
@@ -273,6 +303,9 @@ func set_water(enabled: bool) -> void:
 			var task := WorkerThreadPool.add_group_task(weigh, liquid.size(), -1, true, "Terrain water")
 			WorkerThreadPool.wait_for_group_task_completion(task)
 			_cache.water_weights = ImageTexture.create_from_image(weights)
+		if not _cache.has("shore_depth"):
+			_cache.shore_depth = ImageTexture.create_from_image(shore_depth(_corners,_grid_size))
+		material.set_shader_parameter("shore_depth", _cache.shore_depth)
 		material.set_shader_parameter("water_weights", _cache.water_weights)
 		material.set_shader_parameter("water_atlas_size", Vector2(_cache.water_weights.get_size()))
 	material.set_shader_parameter("water_enabled", enabled)
@@ -324,10 +357,10 @@ func _update_water_reflection() -> void:
 	_mirror_camera.environment = source.environment
 	var pose := source.get_camera_transform()
 	var flip := Vector3(1.0, -1.0, 1.0)
-	# Reflect around the map's y = 0 plane, then reverse the horizontal axis
+	# Reflect around the lowered water plane, then reverse the horizontal axis
 	# to keep the camera right-handed. The water sampler flips its U back.
 	_mirror_camera.global_transform = Transform3D(
-		Basis(-pose.basis.x * flip, pose.basis.y * flip, pose.basis.z * flip), pose.origin * flip)
+		Basis(-pose.basis.x * flip, pose.basis.y * flip, pose.basis.z * flip), pose.origin * flip + Vector3.UP * (2.0 * ELAdventureMap.WATER_LEVEL))
 	_show_water_reflection(true)
 
 func _show_water_reflection(on: bool) -> void:
@@ -368,6 +401,40 @@ func set_ground_lights(lights: PackedVector4Array, falloff: Texture2D) -> void:
 		material.set_shader_parameter("ground_lights", lights)
 		material.set_shader_parameter("ground_light_falloff", falloff)
 
+# On mixed triangles, split the two edges crossing the waterline. The
+# submerged section is level and the bank follows the same plane sampled
+# by ELAdventureMap.surface_height. Keep both pieces in the same atlas cell.
+static func _bank_triangle(a: int, b: int, c: int, vertices: PackedVector3Array, normals: PackedVector3Array,
+		uvs: PackedVector2Array, data: PackedVector2Array, indices: PackedInt32Array) -> void:
+	var wet_a := vertices[a].y < 0.0
+	var wet_b := vertices[b].y < 0.0
+	var wet_c := vertices[c].y < 0.0
+	if wet_a == wet_b and wet_b == wet_c:
+		indices.append_array(PackedInt32Array([a,b,c]))
+		return
+	# Rotate the lone wet (or dry) vertex to the front without flipping winding.
+	var first := a
+	if wet_a == wet_c:
+		a = b
+		b = c
+		c = first
+	elif wet_a == wet_b:
+		a = c
+		c = b
+		b = first
+	var cut := vertices.size()
+	for other: int in [b,c]:
+		var from := a if vertices[a].y >= 0.0 else other
+		var to := other if from == a else a
+		var t := inverse_lerp(vertices[from].y, ELAdventureMap.WATER_BED, ELAdventureMap.WATER_LEVEL)
+		var cut_point := vertices[from].lerp(vertices[to], t)
+		cut_point.y = ELAdventureMap.WATER_LEVEL
+		vertices.append(cut_point)
+		normals.append(normals[from].lerp(normals[to], t).normalized())
+		uvs.append(uvs[from].lerp(uvs[to], t))
+		data.append(data[from])
+	indices.append_array(PackedInt32Array([a,cut,cut+1, cut,b,c, cut,c,cut+1]))
+
 func _build_chunk(map: ELAdventureMap, origin: Vector2i, cells: PackedInt32Array, plans: Array[Dictionary], material: Material) -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -390,7 +457,11 @@ func _build_chunk(map: ELAdventureMap, origin: Vector2i, cells: PackedInt32Array
 				normals.append(map.surface_normal(at, CELL))
 				uvs.append(Vector2(corners[posmod(i - cell % 4, 4)]))
 				data.append(Vector2(plan.offset, plan.frames))
-			indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+			if plan.water:
+				_bank_triangle(base, base+1, base+2, vertices, normals, uvs, data, indices)
+				_bank_triangle(base, base+2, base+3, vertices, normals, uvs, data, indices)
+			else:
+				indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -406,8 +477,8 @@ func _build_chunk(map: ELAdventureMap, origin: Vector2i, cells: PackedInt32Array
 	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(chunk)
 	if contains_water:
-		_water_bounds.append(AABB(Vector3(origin.x, 0, -limit.y) * CELL,
-			Vector3(limit.x - origin.x, 0, limit.y - origin.y) * CELL))
+		_water_bounds.append(AABB(Vector3(origin.x, 0, -limit.y) * CELL + Vector3.UP * ELAdventureMap.WATER_LEVEL,
+			Vector3(limit.x - origin.x, 0, limit.y - origin.y) * CELL - Vector3.UP * ELAdventureMap.WATER_LEVEL))
 
 ## Etherlords II colourless zones: per-level grey data for the terrain shader.
 ## Cells whose four corners are grey show the greyscale of their tile, cells

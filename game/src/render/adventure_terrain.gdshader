@@ -35,6 +35,8 @@ uniform sampler2D wilderness_detail : filter_linear, repeat_disable;
 uniform vec2 wilderness_size = vec2(1.0);
 // The optional water surface uses the original liquid masks for its shores.
 uniform bool water_enabled = false;
+uniform float water_level = 0.0;
+uniform sampler2D shore_depth : filter_linear, repeat_disable;
 uniform sampler2D water_weights : filter_linear, repeat_disable;
 uniform vec2 water_atlas_size = vec2(1.0);
 uniform bool water_reflection_enabled = false;
@@ -78,9 +80,11 @@ uniform ivec2 clrless_size = ivec2(1, 1);
 const float CLRLESS_SIDE = 32.0;
 const float CLRLESS_PITCH = 34.0;
 varying vec2 cell;
+varying float terrain_height;
 
 void vertex() {
 	cell = vec2(VERTEX.x, -VERTEX.z) / 2.0;
+	terrain_height = VERTEX.y;
 	if (!relief_enabled) {
 		NORMAL = vec3(0.0, 1.0, 0.0);
 	}
@@ -135,15 +139,20 @@ vec2 rain_ring_slope(vec2 point) {
 }
 
 vec3 water_surface(vec3 original, vec2 weights, vec3 view, vec2 screen_uv, mat3 view_basis, float ripple_fade, float pixel_footprint, bool srgb) {
-	float coverage = weights.r;
-	float bog = clamp(weights.g / coverage, 0.0, 1.0);
+	float bog = clamp(weights.g / weights.r, 0.0, 1.0);
+	// Leave the exposed slope as wet earth above the moving water.
+	float bank_height = terrain_height - water_level;
+	float coverage = weights.r * (1.0 - smoothstep(0.06, 0.41, bank_height) * (1.0 - bog));
 	// Drift broad ripples and smaller chop in different directions through
 	// world space. Both continue across the original terrain tile edges.
 	vec2 point = cell * 2.0;
 	vec4 ripple = water_ripples(point);
 	float crest_height = ripple.x;
 	float wind = ripple_fade * mix(1.0, 0.36, bog);
-	vec2 slope = ripple.yz * wind;
+	vec2 slope = ripple.yz * vec2(1.0, -1.0) * wind;
+	vec2 depth_uv = (cell + 0.5) / vec2(textureSize(shore_depth, 0));
+	float coast = textureLod(shore_depth, depth_uv, 0.0).r * (255.0 / 8.0);
+	float channel = smoothstep(0.4, 4.8, coast + ripple.x * 0.22);
 	vec2 rain = vec2(0.0);
 	if (water_rain_count > 0 && ripple_fade > 0.0 && coverage > 0.4) {
 		rain = rain_ring_slope(point) * vec2(1.0, -1.0) * ripple_fade * smoothstep(0.4, 0.95, coverage) * 0.24;
@@ -153,7 +162,7 @@ vec3 water_surface(vec3 original, vec2 weights, vec3 view, vec2 screen_uv, mat3 
 	vec3 sun = normalize(detail_sun);
 	float grazing = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
 	// Clear water still reflects the sky from the map's steep default view.
-	float fresnel = mix(0.075 + 0.24 * pow(grazing, 3.0), 0.18 * pow(grazing, 4.0), bog);
+	float fresnel = mix(0.055 + 0.48 * pow(grazing, 2.5), 0.18 * pow(grazing, 4.0), bog);
 	// Bog's duckweed has no sun glint. Keep it on the water share of mixed tiles.
 	// Broaden undersampled glints and reduce their peak to keep their energy
 	// bounded. The footprint was measured before the water coverage branch:
@@ -165,8 +174,10 @@ vec3 water_surface(vec3 original, vec2 weights, vec3 view, vec2 screen_uv, mat3 
 	float glint = pow(max(dot(normal, half_vector / max(length(half_vector), 0.0001)), 0.0), shininess)
 		* (shininess / 45.0) * ripple_fade * (1.0 - bog);
 	float crest = smoothstep(0.12, 0.62, crest_height) * ripple_fade * (1.0 - bog);
-	float shore = 4.0 * coverage * (1.0 - coverage);
-	float foam = shore * smoothstep(0.04, 0.56, crest_height) * ripple_fade * (1.0 - bog);
+	// Short washes recede from the bank, broken up along the shore.
+	float wash = coast + 0.20 * crest_height + 0.13 * sin(1.9 * TIME + ripple.x);
+	float shore = (1.0 - smoothstep(0.12, 0.39, abs(wash - 0.83))) * coverage;
+	float foam = shore * smoothstep(-0.19, 0.45, crest_height) * ripple_fade * (1.0 - bog);
 	// Rain rings catch the sky even at steep view angles. Foam masks the reflection.
 	fresnel += min(length(rain) * 0.6, 0.18) * (1.0 - foam);
 	// Match the linear water lighting in both renderers. Compatibility
@@ -175,7 +186,7 @@ vec3 water_surface(vec3 original, vec2 weights, vec3 view, vec2 screen_uv, mat3 
 	float sky_height = clamp(reflect(-view, normal).y, 0.0, 1.0);
 	vec3 sky = to_linear(mix(vec3(0.63, 0.72, 0.77), vec3(0.39, 0.61, 0.80), sky_height));
 	if (water_reflection_enabled && bog < 1.0) {
-		vec2 offset = (view_basis * vec3(slope.x, 0.0, slope.y)).xy * 0.055;
+		vec2 offset = (view_basis * vec3(slope.x, 0.0, slope.y)).xy * 0.043;
 		vec2 uv = vec2(1.0 - screen_uv.x, screen_uv.y) + offset;
 		vec2 edge = min(uv, 1.0 - uv);
 		vec4 mirror = texture(water_reflection, uv);
@@ -191,14 +202,21 @@ vec3 water_surface(vec3 original, vec2 weights, vec3 view, vec2 screen_uv, mat3 
 	}
 	vec3 sparkle = to_linear(vec3(0.66, 0.79, 0.85));
 	float ring_light = dot(rain, sun.xz);
-	vec3 shallows = to_linear(vec3(0.30, 0.46, 0.45));
-	vec3 deep = to_linear(vec3(0.10, 0.21, 0.27));
-	vec3 liquid = mix(shallows, deep, smoothstep(0.15, 1.0, coverage));
-	// Only the bog's duckweed uses the painted colour within the water.
-	liquid = mix(liquid, base, bog);
-	vec3 waves = liquid * (1.0 + ripple.w * wind + ring_light);
-	vec3 water = mix(waves, sky, fresnel) + sparkle * (0.14 * glint + 0.016 * crest + 0.15 * foam + 0.4 * max(ring_light, 0.0));
-	vec3 enhanced = mix(base, water, coverage);
+	vec3 shallows = to_linear(vec3(0.24, 0.52, 0.49));
+	vec3 deep = to_linear(vec3(0.064, 0.195, 0.265));
+	vec3 liquid = mix(shallows, deep, sqrt(channel));
+	float clear = 1.0 - bog;
+	// A shallow shelf catches moving bands of refracted light. Slope
+	// shading keeps the swells visible outside the sun reflection.
+	float caustic = smoothstep(0.56, 0.96, 1.0 - abs(ripple.x * 2.7 + ripple.y));
+	float facing = clamp(dot(normal, sun) - sun.y, -0.5, 0.5);
+	liquid *= 1.0 + wind * (ripple.w + facing * 1.4 + (1.0 - channel) * caustic * 0.28);
+	liquid = mix(liquid, base * (1.0 + ripple.w * wind * 0.36), bog);
+	vec3 waves = liquid * (1.0 + ring_light);
+	vec3 water = mix(waves, sky, fresnel) + sparkle * (0.32 * glint + 0.062 * crest + 0.26 * foam + 0.4 * max(ring_light, 0.0));
+	// Contact shadow on the wet bank follows the authored shore mask.
+	float bank = 4.0 * coverage * (1.0 - coverage) * clear;
+	vec3 enhanced = mix(base, water, coverage) * (1.0 - 0.45 * bank);
 	return srgb ? to_srgb(enhanced) : enhanced;
 }
 
@@ -264,6 +282,9 @@ void fragment() {
 			ALBEDO = mix(ALBEDO, enhanced * (1.0 + light), fade);
 		}
 	}
+	// Wet earth darkens where the bank dips below the inland grade.
+	float wet_bank = smoothstep(0.015, 0.34, -terrain_height) * smoothstep(0.0, 0.14, terrain_height - water_level);
+	ALBEDO *= 1.0 - wet_bank * (OUTPUT_IS_SRGB ? 0.24 : 0.45);
 	if (water_enabled) {
 		vec2 water_start = vec2(float(index % columns), float(index / columns)) * WATER_PITCH + vec2(1.0);
 		vec2 weights = texture(water_weights, (water_start + UV * WATER_SIDE) / water_atlas_size).rg;

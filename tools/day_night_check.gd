@@ -31,7 +31,7 @@ func _run() -> void:
 	check(is_equal_approx(ELDayNight.ambient_strength(0.5), 1.0), "noon preserves authored ambient illumination")
 	check(is_equal_approx(ELDayNight.ambient_strength(0.99999), ELDayNight.ambient_strength(0.00001)), "midnight illumination wraps continuously")
 	check(cycle.get_child_count() == 0, "time of day installs no full-screen colour filter")
-	for arena_id: String in ["Green.001", "Red.002", "Black.002", "Blue.001", "Fort.001", "Ship.001", "ChaotsCity.001", "VitalsCity.001", "SynthetsCity.001"]:
+	for arena_id: String in ["Green.001", "Red.002", "Black.002", "Blue.001", "Fort.001", "Ship.001", "ChaotsCity.001", "VitalsCity.001", "SynthetsCity.001", "KinetsCity.001"]:
 		check(ELDayNight.outdoor_arena(arena_id), arena_id + " is outdoors")
 	for arena_id: String in ["Dungeon.001", "White.001", "Ether.001", "CustomInterior.001", ""]:
 		check(not ELDayNight.outdoor_arena(arena_id), arena_id + " retains its authored lighting")

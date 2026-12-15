@@ -12,6 +12,8 @@ render_mode unshaded, cull_disabled;
 // included, stays in front of them and they only fill what lies behind.
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 albedo_tint : source_color = vec4(1.0);
+uniform sampler2D window_mask : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform float window_gain = 0.0;
 uniform vec2 uv_offset = vec2(0.0);
 #include "res://src/render/arena_atmosphere.gdshaderinc"
 #include "res://src/render/arena_sky_palette.gdshaderinc"
@@ -37,6 +39,9 @@ void fragment() {
 	vec3 lit = arena_atmosphere_light(base.rgb);
 	float mask = sky_mask_enabled && sky_palette_strength > 0.0 ? texture(sky_mask, sky_atlas_uv).r : 0.0;
 	ALBEDO = arena_sky_palette(lit, sky_atlas_height(sky_atlas_uv), sky_world_position - sky_origin, mask);
+	if (window_gain > 0.0) {
+		ALBEDO += vec3(2.4, 1.0, 0.22) * texture(window_mask, UV).r * window_gain;
+	}
 #ifdef BACKDROP_RING
 	ALPHA = base.a;
 #ifndef BACKDROP_BLEND

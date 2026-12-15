@@ -986,6 +986,7 @@ func _look_material(base: Material, dim: float, grey: bool, alpha := 1.0) -> Mat
 			if copy.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR, BaseMaterial3D.TRANSPARENCY_ALPHA_HASH]:
 				copy.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		if grey and lit.albedo_texture != null: copy.albedo_texture = _grey_texture(lit.albedo_texture)
+		object_lights.remember_windows(copy)
 		_look_materials[key] = copy
 	return _look_materials[key]
 
@@ -1562,9 +1563,13 @@ func _placement(item: Dictionary, row: Dictionary) -> Vector3:
 
 func ground_intersection(origin: Vector3, direction: Vector3) -> Variant:
 	var flat: Variant = Plane(Vector3.UP, 0).intersects_ray(origin, direction)
-	if flat == null or map == null or map.relief.is_empty() or direction.y >= -0.0001: return flat
-	var bottom := -origin.y / direction.y
-	var top := maxf(0.0, (255.0 * ELAdventureMap.RELIEF_UNIT - origin.y) / direction.y)
+	if flat == null or map == null or direction.y >= -0.0001: return flat
+	var ceiling := 255.0 * ELAdventureMap.RELIEF_UNIT
+	if map.relief.is_empty():
+		if _surface_at(flat) >= 0.0: return flat
+		ceiling = 0.0
+	var bottom := (ELAdventureMap.WATER_LEVEL - 0.001 - origin.y) / direction.y
+	var top := maxf(0.0, (ceiling - origin.y) / direction.y)
 	var previous := top
 	var steps := maxi(1, ceili((bottom - top) / (ELAdventureTerrain.CELL * 0.5)))
 	for step in range(1, steps + 1):
@@ -1700,7 +1705,7 @@ func _sync_blob(uid: int, present: bool) -> void:
 		var shrinking := base
 		shrinking.basis = shrinking.basis.scaled(Vector3.ONE * shrink)
 		placed = shrinking * (slot.local as Transform3D)
-	if not map.relief.is_empty():
+	if not map.relief.is_empty() or base.origin.y < 0.0:
 		var ground := Vector2(placed.origin.x, -placed.origin.z) / ELAdventureTerrain.CELL
 		placed.origin.y = map.surface_height(ground)
 		placed.basis = Basis(Quaternion(Vector3.UP, map.surface_normal(ground, ELAdventureTerrain.CELL))) * placed.basis
@@ -1745,6 +1750,7 @@ func sync_sun_direction(strength := 1.0) -> void:
 func sync_time_of_day(gain: float) -> void:
 	_time_of_day_gain = clampf(gain, 0.0, 1.0)
 	baked_light.set_gain(_time_of_day_gain)
+	object_lights.set_gain(_time_of_day_gain)
 	var traced := is_instance_valid(sun) and sun.has_meta("traced_shadow")
 	baked_light.set_traced(traced)
 	var material := _terrain_material()

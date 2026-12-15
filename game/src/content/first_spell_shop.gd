@@ -26,6 +26,7 @@ var preview := false
 var _commander := -1
 var _before: Dictionary
 var _bill: Dictionary
+var _elsewhere: Dictionary
 
 static func hero_color(profile: ELProfile, hero: Dictionary) -> String:
 	var row: Dictionary = profile.table("Shapes").get(hero.get("shape", ""), {}) if not str(hero.get("shape", "")).is_empty() else profile.table("HeroTemplates").get(hero.get("name", ""), {})
@@ -45,15 +46,32 @@ static func authored_stock(profile: ELProfile, building: Dictionary, color: Stri
 static func on_sale(profile: ELProfile, code: String) -> bool:
 	return profile.id != "el1" or str(profile.table("CombatSpells").get(code, {}).get("Use", "+")) == "+"
 
-## The price rises with every other copy the hero keeps. The original counts
+## A trade moves value between heroes without changing the next shop tier.
+## Other heroes' locked research grants and cantrips cannot be pooled. The
+## buyer's own grant already counts in their book or reserve.
+static func other_copies(session: ELAdventureSession, buyer: Dictionary) -> Dictionary:
+	var counts := {}
+	var profile := session.map.profile
+	var mastered := ELFirstResearch.unlocked(session, buyer.owner) if ELFirstResearch.enabled(session) else ([] as Array[String])
+	for actor: Dictionary in session.objects.values():
+		if actor.get("type") != "hero" or actor.get("owner") != buyer.owner or actor.uid == buyer.uid or not actor.get("alive", false): continue
+		var stock: Dictionary = actor.spell_stock.duplicate()
+		for code: String in actor.cards: stock[code] = int(stock.get(code, 0)) + 1
+		for code: String in stock:
+			if ELRunes.unlimited(profile, actor, code): continue
+			var extra := int(stock[code]) - int(mastered.has(code))
+			if extra > 0: counts[code] = int(counts.get(code, 0)) + extra
+	return counts
+
+## The price rises with every other copy the lord keeps. The original counts
 ## the book's copies except the replaced slot, which its purchase overwrites;
 ## here the reserve keeps copies too, so its copies count as well, and
 ## `displaced` adds the copies this purchase draft sends from the book to the
 ## reserve (the replaced slot's own copy among them).
-static func price(profile: ELProfile, hero: Dictionary, book: Array, card: String, slot: int, free_exchange := false, displaced := 0) -> Dictionary:
+static func price(profile: ELProfile, hero: Dictionary, book: Array, card: String, slot: int, free_exchange := false, displaced := 0, elsewhere: Dictionary = {}) -> Dictionary:
 	var result := ELResources.empty("el1")
 	if free_exchange: return result
-	var copies := int(hero.get("spell_stock", {}).get(card, 0)) + displaced
+	var copies := int(hero.get("spell_stock", {}).get(card, 0)) + displaced + int(elsewhere.get(card, 0))
 	for index in book.size():
 		if index != slot and book[index] == card: copies += 1
 	var multiplier: int = COPY_MULTIPLIERS[mini(copies, COPY_MULTIPLIERS.size() - 1)]
@@ -78,7 +96,8 @@ func open(session: ELAdventureSession, actor: int, building: int, remote := fals
 	var shop := state.object(building)
 	stock = authored_stock(state.map.profile, shop, hero_color(state.map.profile, hero))
 	if not remote: ELBuildings.capture(state, shop, hero.owner)
-	_before = {"cards": hero.cards.duplicate(), "uses": hero.rune_uses.duplicate(), "skills": hero.skills.duplicate(), "color": hero_color(state.map.profile, hero), "level": shop.level, "owner": shop.owner, "name": shop.name}
+	_elsewhere = other_copies(state, hero)
+	_before = {"reserve": hero.spell_stock.duplicate(), "cards": hero.cards.duplicate(), "uses": hero.rune_uses.duplicate(), "skills": hero.skills.duplicate(), "color": hero_color(state.map.profile, hero), "level": shop.level, "owner": shop.owner, "name": shop.name}
 	pending.resize(hero.cards.size())
 	pending.fill("")
 	_rebuild()
@@ -100,14 +119,17 @@ func _stale_problem() -> String:
 	if not access.is_empty(): return access
 	var hero := state.object(hero_id)
 	var shop := state.object(shop_id)
-	if hero.cards != _before.cards or hero.rune_uses != _before.uses or hero.skills != _before.skills or hero_color(state.map.profile, hero) != _before.color or shop.level != _before.level or shop.owner != _before.owner or shop.name != _before.name: return "The hero or shop changed. Reopen the shop to buy spells."
+	if hero.spell_stock != _before.reserve or hero.cards != _before.cards or hero.rune_uses != _before.uses or hero.skills != _before.skills or hero_color(state.map.profile, hero) != _before.color or shop.level != _before.level or shop.owner != _before.owner or shop.name != _before.name: return "The hero or shop changed. Reopen the shop to buy spells."
 	return ""
 
 func free_exchange() -> bool:
 	return state.map.id.begins_with("mission17") or state.map.id.begins_with("mission27")
 
+func priced_elsewhere(card: String) -> int:
+	return 0 if free_exchange() else int(_elsewhere.get(card, 0))
+
 func quote(card: String, slot: int) -> Dictionary:
-	return price(state.map.profile, state.object(hero_id), cards, card, slot, free_exchange(), _displaced(card, slot))
+	return price(state.map.profile, state.object(hero_id), cards, card, slot, free_exchange(), _displaced(card, slot), _elsewhere)
 
 ## Copies of `card` the draft sends to the reserve from other slots, plus the
 ## copy in `slot` before the draft when buying over it sends it there.
@@ -146,7 +168,7 @@ func _rebuild() -> void:
 	for slot in pending.size():
 		var card := pending[slot]
 		if card.is_empty(): continue
-		var cost := price(state.map.profile, hero, cards, card, slot, free_exchange(), _displaced(card, slot))
+		var cost := price(state.map.profile, hero, cards, card, slot, free_exchange(), _displaced(card, slot), _elsewhere)
 		for kind: String in _bill: _bill[kind] += int(cost[kind])
 		var old := cards[slot]
 		if ELRunes.unlimited(state.map.profile, hero, old):
@@ -170,6 +192,7 @@ func commit(order: Array = []) -> bool:
 	error = problem()
 	if not error.is_empty(): return false
 	var hero := state.object(hero_id)
+	if other_copies(state, hero) != _elsewhere: return _fail("The hero or shop changed. Reopen the shop to buy spells.")
 	if not ELSpellInventory.valid_slot_order(order, hero.cards.size()): return _fail("Invalid spellbook order.")
 	if not ELResources.pay("el1", state.players[hero.owner].resources, _bill): return _fail("Not enough resources for these spells.")
 	hero.cards.assign(cards)
