@@ -226,6 +226,11 @@ func _prepare_duel(state: ELAdventureSession, defender: int, seed_value := -1, f
 		var chosen := state.vm.invoke("Hook_OnGetArena", [float(attacker()), float(target())])
 		if not state.vm.error.is_empty(): return _fail(state.vm.error)
 		if not chosen.is_empty() and chosen[0] is String: scripted_arena = chosen[0]
+	# Mission 3-3 registers its four city defenders with AddHeroArena
+	# using the mountain scene. Only replace that explicit script choice,
+	# never a Blue.002 rolled for ordinary terrain or requested by other maps.
+	if scripted_arena == "Blue.002" and ELArchive.key(state.script_name) == "maps/e2mission33" and profile.table("CombatSceneDB").has("KinetsCity.001"):
+		scripted_arena = "KinetsCity.001"
 	if not scripted_arena.is_empty(): options.arena = scripted_arena
 	elif profile.id == "el2":
 		# The automatic selector draws its variant roll for every battle.
