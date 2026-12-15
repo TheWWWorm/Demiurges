@@ -22,6 +22,7 @@ func _run() -> void:
 	_off()
 	_income_and_research()
 	_taking()
+	_trades()
 	_computer()
 	_floor()
 	_saves()
@@ -159,7 +160,9 @@ func _income_and_research() -> void:
 	ELFirstResearch.award_win(state, hero, {"type": "monster"})
 	ELFirstResearch.award_win(state, hero, {"type": "hero"})
 	ELFirstResearch.award_win(state, {"type": "monster", "owner": 0}, hero)
-	check(ELFirstResearch.points(state, a) == before + ELFirstResearch.WIN_MONSTER + ELFirstResearch.WIN_HERO, "won battles pay; neutral winners earn nothing")
+	check(ELFirstResearch.points(state, a) == before + 28, "won battles pay; neutral winners earn nothing")
+	for row in [["monster", 5, 18], ["monster", 20, 30], ["hero", 5, 30], ["hero", 20, 50]]:
+		check(ELFirstResearch.award_win(state, hero, {"type": row[0], "level": row[1]}) == row[2], "level reward %s" % [row])
 	# Free steps: everything researched in a red branch passes the empty nodes.
 	for player: int in state.players:
 		if state.players[player].color != "Red": continue
@@ -179,42 +182,57 @@ func _taking() -> void:
 	check(not cards.is_empty(), "the researched spells of its colour are in a hero's reserve (%s)" % [cards])
 	if cards.is_empty(): return
 	var card: String = cards[0]
-	check(not hero.spell_stock.has(card), "the endless copy is no stored copy: nothing is added to the hero")
-	check(not state.move_spell(int(hero.uid), card, -1, -1, b, 0) and hero.cards == book, "only its lord moves a hero's spells")
-	check(state.move_spell(int(hero.uid), card, -1, -1, a, 0) and hero.cards[0] == card and int(hero.rune_uses[0]) == 0 and ELRunes.under(hero)[0] == book[0] and not hero.spell_stock.has(card) and ELRunes.restore(profile, hero), "put over a starting spell it comes without runes and keeps that spell under it; the book stays valid %s" % state.error)
-	check(state.move_spell(int(hero.uid), card, -1, -1, a, 1) and hero.cards[1] == card and ELFirstResearch.stocked(state, hero).has(card), "a second copy comes as freely: the reserve does not run out")
-	check(state.move_spell(int(hero.uid), "", 1, 0, a) and hero.cards[1] == book[1] and not hero.spell_stock.has(card), "put away without runes it leaves no stored copy behind")
+	check(hero.spell_stock[card] == 1, "one stored copy")
+	check(not state.move_spell(int(hero.uid), card, -1, 0, b, 0) and hero.cards == book, "only its lord moves a hero's spells")
+	check(state.move_spell(int(hero.uid), card, -1, 0, a, 0) and hero.cards[0] == card and int(hero.rune_uses[0]) == 0 and ELRunes.under(hero)[0] == book[0] and not hero.spell_stock.has(card) and ELRunes.restore(profile, hero), "put over a starting spell it comes without runes and keeps that spell under it; the book stays valid %s" % state.error)
+	check(not state.move_spell(int(hero.uid), card, -1, 0, a, 1) and hero.cards[1] == book[1], "the grant cannot be duplicated")
+	check(state.move_spell(int(hero.uid), "", 0, 0, a) and hero.rune_stock[card] == [0], "an empty copy stays in reserve")
+	check(state.move_spell(int(hero.uid), card, -1, 0, a, 0), "re-equip the grant")
 	hero.rune_uses[0] = 2
 	check(state.move_spell(int(hero.uid), "", 0, 0, a) and hero.rune_stock.get(card, []) == [2] and hero.cards == book, "put away with runes the copy is kept with them")
 	check(state.move_spell(int(hero.uid), card, -1, 0, a, 0) and int(hero.rune_uses[0]) == 2 and not hero.spell_stock.has(card), "and goes back into the book with them")
 	hero.rune_uses[0] = 0
-	check(not state.move_spell(int(hero.uid), "ZZZZ", -1, -1, a, 0) and hero.spell_stock.is_empty(), "a spell the lord does not know is not in the reserve")
+	check(not state.move_spell(int(hero.uid), "ZZZZ", -1, -1, a, 0) and not hero.spell_stock.has("ZZZZ"), "a spell the lord does not know is not in the reserve")
 	var other := _hero(a)
 	check(ELFirstResearch.stocked(state, other).has(card), "a later hero of the lord has it as well")
 	var rival := _hero(b)
 	check(ELFirstResearch.stocked(state, rival).is_empty(), "a rival's hero has none of it")
-	# Shops teach: a bought spell is known to the lord, not mastered.
+	# Purchases belong only to the buyer.
 	var mastered := ELFirstResearch.unlocked(state, a)
 	var bought := ""
 	var nodes: Dictionary = ELFirstResearch.tree(profile).nodes
 	for id: int in ELFirstResearch.branch(state, a):
 		for code: String in nodes[id].spells:
 			if bought.is_empty() and not mastered.has(code) and ELSpellInventory.allows(profile, hero, code): bought = code
-	ELFirstResearch.learn(state, a, [bought, book[0]])
-	check(not bought.is_empty() and ELFirstResearch.known(state, a).has(bought) and not ELFirstResearch.unlocked(state, a).has(bought) and ELFirstResearch.stocked(state, other).has(bought) and not ELFirstResearch.known(state, b).has(bought), "a spell learnt in a shop is known to every hero of that lord alone (%s)" % bought)
-	check(not ELFirstResearch.known(state, a).has(book[0]) or not ELRunes.unlimited(profile, hero, str(book[0])), "a starting spell is not learnt")
 	check(ELFirstResearch.free_slots(state, hero, [card, card, bought]) == ([true, false, false] as Array[bool]), "only the first copy of a researched spell carries the free cast")
 	for shop: Dictionary in _shops():
 		var trade := ELFirstSpellShop.new()
 		if not trade.open(state, int(other.uid), int(shop.uid), true, a) or trade.stock.is_empty(): continue
 		var sold := ""
 		for code: String in trade.stock:
-			if sold.is_empty() and not ELFirstResearch.known(state, a).has(code) and not ELRunes.unlimited(profile, other, code): sold = code
+			if sold.is_empty() and not ELFirstResearch.unlocked(state, a).has(code) and not ELRunes.unlimited(profile, other, code): sold = code
 		if sold.is_empty(): continue
 		for kind: String in state.players[a].resources: state.players[a].resources[kind] = 100000
-		check(trade.replace(0, sold) and trade.commit() and ELFirstResearch.known(state, a).has(sold) and not ELFirstResearch.unlocked(state, a).has(sold), "a shop purchase teaches the lord (%s) %s" % [sold, trade.error])
-		ELFirstResearch.data(state, a).known.erase(sold)
+		check(trade.replace(0, sold) and trade.commit() and other.cards[0] == sold and not hero.spell_stock.has(sold) and not ELFirstResearch.unlocked(state, a).has(sold), "only buyer receives spell")
 		break
+
+func _trades() -> void:
+	var giver := _hero(a)
+	var receiver := _hero(a)
+	var card := ELFirstResearch.stocked(state, giver)[0]
+	var basic: String = giver.cards[0]
+	receiver.x = giver.x + 3
+	receiver.y = giver.y
+	check(state.move_spell(giver.uid, card, -1, 0, a, 0), "equip the research grant")
+	check(not ELHeroExchange.trade_spell(director, giver.uid, 0, receiver.uid, 0, a).is_empty(), "cannot pool free copies")
+	ELSpellInventory.add(profile, giver, card)
+	giver.rune_uses[0] = 4
+	check(ELHeroExchange.trade_spell(director, giver.uid, 0, receiver.uid, 0, a).is_empty() and giver.cards[0] == basic and receiver.cards[0] == card and receiver.rune_uses[0] == 4, "give a duplicate with runes over a cantrip at range three")
+	receiver.x += 1
+	check(not ELHeroExchange.trade_spell(director, receiver.uid, 0, giver.uid, -1, a).is_empty(), "cannot trade beyond range")
+	receiver.x -= 1
+	check(ELHeroExchange.trade_spell(director, receiver.uid, 0, giver.uid, -1, a).is_empty() and giver.rune_stock[card] == [0, 4], "give to reserve with runes intact")
+	check(ELRunes.restore(profile, giver) and ELRunes.restore(profile, receiver), "both inventories remain valid")
 
 func _computer() -> void:
 	var hero := _hero(b)
@@ -240,15 +258,17 @@ func _floor() -> void:
 	var hero := _hero(a)
 	var rival := _hero(b)
 	var mastered := ELFirstResearch.unlocked(state, a)
-	var learnt: Array = ELFirstResearch.stocked(state, hero).filter(func(code: String) -> bool: return not mastered.has(code))
+	var learnt: Array = profile.table("CombatSpells").keys().filter(func(code: String) -> bool: return not mastered.has(code) and ELFirstResearch._takeable(profile, code) and ELSpellInventory.allows(profile, hero, code))
 	if mastered.is_empty() or learnt.is_empty() or not ELFirstResearch.stocked(state, hero).has(mastered[0]):
 		check(false, "the rune floor case needs a researched spell and one learnt in a shop")
 		return
 	# Slot 0: a researched spell with three runes; slot 1: a spell only known
 	# from a shop; slot 2: a second copy of the researched one.
 	var cards := [mastered[0], learnt[0], mastered[0]]
+	ELSpellInventory.add(profile, hero, learnt[0])
+	ELSpellInventory.add(profile, hero, mastered[0])
 	for slot in 3:
-		state.move_spell(int(hero.uid), cards[slot], -1, -1, a, slot)
+		state.move_spell(int(hero.uid), cards[slot], -1, 0, a, slot)
 	hero.rune_uses[0] = 3
 	var map_runes: Array = hero.rune_uses.duplicate()
 	var encounter := ELAdventureEncounter.new()
@@ -261,6 +281,7 @@ func _floor() -> void:
 	check(hero.cards.slice(0, 3) == cards and int(uses[0]) == 4 and int(uses[1]) == 0 and int(uses[2]) == 0 and cantrips_kept and hero.rune_uses == map_runes, "floor: a researched spell enters the battle with one cast beyond its runes, once for the spell; a shop spell and a second copy get none (%s); the map's runes are unchanged" % [uses.slice(0, 3)])
 	var marks: Array = encounter.battle.heroes[0].get("free_casts", [])
 	check(marks.size() == uses.size() and marks[0] == true and marks.count(true) == 1 and ELFirstResearch.free_slots(state, hero, hero.cards)[0], "floor: the battle and the book know which slot carries the free cast, to mark it")
+	_draw_priority(encounter.battle.heroes[0])
 	var kept_battle := ELDuel.new()
 	var saved: Variant = JSON.parse_string(JSON.stringify({"format": "etherlords-duel", "version": 1, "state": encounter.battle.snapshot(), "session": {}}, "", true, true))
 	check(kept_battle.restore(profile, saved) and kept_battle.heroes[0].get("free_casts", []).count(true) == 1, "floor: a saved battle loads with the mark (%s)" % kept_battle.error)
@@ -282,6 +303,29 @@ func _floor() -> void:
 	check(int(hero.rune_uses[0]) == 0, "floor: off, the battle's count is written back as before")
 	state.research.enabled = true
 
+func _draw_priority(actor: Dictionary) -> void:
+	var hero := actor.duplicate(true)
+	var spells := profile.table("CombatSpells")
+	var pick_paid := func(_size: int) -> int: return 2
+	hero.hand_slots.clear()
+	hero.drawn.clear()
+	hero.spell_uses[2] = 2
+	var first := ELSpellCharges.choose_el1(hero, spells, pick_paid)
+	check(first.slot == 0 and hero.drawn == [0] and hero.spell_uses[2] == 2, "drawing the paid duplicate gives the free copy first")
+	hero.hand_slots.append(first.slot)
+	var second := ELSpellCharges.choose_el1(hero, spells, func(_size: int) -> int: return 1)
+	check(second.slot == 2 and hero.drawn == [0, 2], "the paid copy remains available in the same cycle")
+	hero.drawn.clear()
+	check(ELSpellCharges.choose_el1(hero, spells, pick_paid).slot == 2, "a held free copy cannot be claimed again next cycle")
+	hero.hand_slots.clear()
+	hero.drawn.clear()
+	hero.spell_uses[2] = 0
+	check(ELSpellCharges.choose_el1(hero, spells, pick_paid).slot == -1 and hero.drawn == [2], "a spent slot still draws its own cantrip")
+	hero.drawn.clear()
+	hero.spell_uses[2] = 2
+	hero.free_casts[0] = false
+	check(ELSpellCharges.choose_el1(hero, spells, pick_paid).slot == 2, "normal random order resumes after the free cast")
+
 func _saves() -> void:
 	var codec := ELAdventureSave.new()
 	var document := codec.encode(director, {})
@@ -293,6 +337,23 @@ func _saves() -> void:
 	if not restored.is_empty():
 		var next: ELAdventureSession = restored.state
 		check(ELFirstResearch.enabled(next) and ELFirstResearch.data(next, a) == ELFirstResearch.data(state, a) and ELFirstResearch.unlocked(next, b) == ELFirstResearch.unlocked(state, b) and typeof(ELFirstResearch.data(next, a).done[0]) == TYPE_INT, "save: the ruleset, points and research survive")
+		next.close()
+	var legacy: Variant = JSON.parse_string(text)
+	for player in legacy.players:
+		if player.has("research"): player.research.known = ["TIWR"]
+	var migrated := codec.decode(legacy, {"el1": profile})
+	check(not migrated.is_empty(), "old virtual reserves load")
+	if not migrated.is_empty():
+		var next: ELAdventureSession = migrated.state
+		var sound := true
+		for actor: Dictionary in next.objects.values():
+			if actor.get("type") != "hero" or actor.owner != a: continue
+			for code in ELFirstResearch.unlocked(next, a):
+				if not ELSpellInventory.allows(profile, actor, code): continue
+				var previous := state.object(actor.uid)
+				var count: int = previous.cards.count(code) + previous.spell_stock.get(code, 0)
+				if actor.cards.count(code) + actor.spell_stock.get(code, 0) != maxi(1, count): sound = false
+		check(sound and not ELFirstResearch.data(next, a).has("known"), "legacy migration retains owned copies and removes endless shop stock")
 		next.close()
 	var old: Variant = JSON.parse_string(text)
 	old.world.erase("research")

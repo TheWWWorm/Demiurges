@@ -321,12 +321,15 @@ func tooltip_at(point: Vector2) -> String:
 		if not offer.is_empty(): return offer
 	return ""
 
+func _book_cell(side: int, index: int) -> Rect2:
+	return Rect2(Vector2(29 + 53 * (index % 5), 389 + 52 * (index / 5)) + RIGHT * side, ICON)
+
 ## (side, slot) of the spellbook card under `point`, or [-1, -1].
 func book_at_point(point: Vector2) -> Array:
 	for side in heroes.size():
 		var cards := book_cards(side)
 		for index in mini(15, cards.size()):
-			if not str(cards[index]).is_empty() and Rect2(Vector2(29 + 53 * (index % 5), 389 + 52 * (index / 5)) + RIGHT * side, ICON).has_point(point): return [side, index]
+			if not str(cards[index]).is_empty() and _book_cell(side, index).has_point(point): return [side, index]
 	return [-1, -1]
 
 ## The lines naming the cantrip under a book slot and, under the Research
@@ -428,7 +431,12 @@ func press(point: Vector2) -> void:
 		drag = {"hero": heroes[hit[0]], "index": int(hit[1]), "at": point}
 		sheet.queue_redraw()
 		return
-	if exchange: return
+	if exchange:
+		var book := book_at_point(point)
+		if book[0] >= 0:
+			var code := str(book_cards(book[0])[book[1]])
+			held = {"kind": "spell", "side": book[0], "index": book[1], "code": code, "icon": profile.card_icon(code)}
+		return
 	var spells := attached(heroes[0])
 	for slot in 3:
 		if Rect2(362 + STEP * slot, 138, 50, 50).has_point(point) and gs_scroll + slot < spells.size():
@@ -460,6 +468,23 @@ func release(point: Vector2) -> void:
 ## A held item dropped at a point: a level-up offer on the skills is learned,
 ## as with AcceptLevelUp; anywhere else nothing happens.
 func drop_held(item: Dictionary, point: Vector2) -> void:
+	if exchange and item.kind == "spell":
+		var side := 1 - int(item.side)
+		if not Rect2(RIGHT * side, Vector2(317, 548)).has_point(point): return
+		var dest := -1
+		for i in 15:
+			if _book_cell(side, i).has_point(point): dest = i
+		if dest < 0 and not Rect2(Vector2(51, 28) + RIGHT * side, Vector2(73, 52)).has_point(point): return
+		var source := heroes[int(item.side)]
+		var target := heroes[side]
+		var other := str(book_cards(side)[dest]) if dest >= 0 and dest < book_cards(side).size() else ""
+		if strategic_session != null:
+			_manage_online(["trade_spell", source, item.index, target, dest, item.code, other])
+			return
+		var problem := ELHeroExchange.trade_spell(director, source, int(item.index), target, dest)
+		_online_message.text = ELRemakeText.t(problem if not problem.is_empty() else "Spell moved to reserve." if dest < 0 else "Spellbooks updated.", profile)
+		refresh()
+		return
 	if item.kind != "offer" or exchange or not SKILLS_AREA.has_point(point): return
 	offer_pick = int(item.index)
 	refresh()
@@ -468,6 +493,13 @@ func drop_held(item: Dictionary, point: Vector2) -> void:
 ## The held item's icon under the pointer while it is dragged.
 func _draw_held() -> void:
 	if not dragging or held.get("icon") == null: return
+	if exchange and held.kind == "spell":
+		var side := 1 - int(held.side)
+		var portrait := Rect2(Vector2(51, 28) + RIGHT * side, Vector2(73, 52))
+		sheet.draw_rect(portrait.grow(1), Color("e8e0cc"), false, 2.0)
+		for index in 15:
+			var cell := _book_cell(side, index)
+			if cell.has_point(held_at): sheet.draw_rect(cell.grow(1), Color("e8e0cc"), false, 2.0)
 	var rect := Rect2(held_at - ICON * 0.5, ICON)
 	sheet.draw_texture_rect(held.icon, rect, false)
 	sheet.draw_rect(rect, Color("e8e0cc"), false, 1.5)
@@ -494,8 +526,9 @@ func _accept_skill() -> void:
 	refresh()
 
 func _build_online_message() -> void:
-	if strategic_session != null:
-		_online_message = _label(Rect2(12, 603, 613, 20), "", 13, TEXT, hud._bold)
+	if strategic_session != null or exchange:
+		_online_message = _label(Rect2(12, 578 if exchange else 603, 613, 20), "", 13, TEXT, hud._bold)
+		if exchange: _online_message.text = ELRemakeText.t("Drag a spell onto another spell to swap, a cantrip to give, or the portrait for reserve.", profile)
 
 func _manage_online(order: Array, purchase := false) -> bool:
 	var queued := strategic_session.manage_hero(order, _online_result.bind(order[0]))
@@ -570,7 +603,7 @@ func _draw_sheet() -> void:
 		var uses := book_uses(side)
 		var free := book_free(side)
 		for index in 15:
-			var rect := Rect2(Vector2(29 + 53 * (index % 5), 389 + 52 * (index / 5)) + at, ICON)
+			var rect := _book_cell(side, index)
 			if index >= cards.size() or str(cards[index]).is_empty():
 				ELFirstSpellCells.draw_empty(sheet, profile, rect)
 				continue

@@ -1546,7 +1546,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				second_hud.hide_map_tooltip()
 		elif event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			var hit: Variant = _ground_hit(event.position)
-			if hit != null and hud != null and ELHeroExchange.applies(state) and (event.ctrl_pressed or event.double_click) and _hero_click(Vector2i(floori(hit.x / 2.0), floori(-hit.z / 2.0)), event.ctrl_pressed): return
+			if hit != null and hud != null and ELHeroExchange.applies(state) and (event.ctrl_pressed or event.double_click) and _hero_click(Vector2i(floori(hit.x / 2.0), floori(-hit.z / 2.0)), event.ctrl_pressed, _object_at(Vector2(hit.x, -hit.z) / ELAdventureTerrain.CELL, event.position)): return
 			if hit != null and hud != null and event.double_click and not event.ctrl_pressed and castle_double_click(event.position, hit): return
 			if hit != null:
 				var corpse := _corpse_under_pointer(event.position) if second_hud != null else -1
@@ -3496,6 +3496,7 @@ func open_global_spells(prompt := false) -> void:
 	global_spells.strategic_session = strategic_session
 	scrim.add_child(global_spells)
 	global_spells.build(state, state.current_player)
+	if audio != null: global_spells.card_selected.connect(audio.effect_sound.bind("Buttons/CardTurn.wav"))
 	global_spells.closed.connect(_close_global_spells)
 	global_spells.hero_requested.connect(_hero_over_global_spells)
 	global_spells.shop_requested.connect(_shop_over_global_spells)
@@ -3856,10 +3857,11 @@ func _cancel_order_at(at: Vector2) -> void:
 			_refresh_hero_info()
 			return
 
-func _hero_click(tile: Vector2i, exchange: bool) -> bool:
+func _hero_click(tile: Vector2i, exchange: bool, picked := -1) -> bool:
 	if strategic_session != null and not strategic_session.can_plan(): return false
-	var clicked := -1
+	var clicked := picked if state.object(picked).get("type") == "hero" else -1
 	for item: Dictionary in state.objects.values():
+		if clicked >= 0: break
 		if item.get("type") == "hero" and item.alive and item.visible and item.get("placed", true) and not item.get("fortified", false) and Vector2i(item.x, item.y) == tile and not _fogged(item): clicked = int(item.uid)
 	if not exchange:
 		if clicked < 0 or clicked != _hero_id(): return false
@@ -3874,10 +3876,13 @@ func _hero_click(tile: Vector2i, exchange: bool) -> bool:
 			if item.alive and item.get("type") != "hero" and int(item.get("owner", -1)) == state.current_player and Rect2i(item.x, item.y, size.x, size.y).has_point(tile): site = id
 		if site >= 0: _click_ground(tile)
 		return true
+	return _exchange_with(clicked)
+
+func _exchange_with(clicked: int) -> bool:
 	if clicked == _hero_id(): return true
 	var problem := ELHeroExchange.exchange_problem(director, _hero_id(), clicked)
 	if not problem.is_empty():
-		_remark(problem)
+		_remark(ELRemakeText.t(problem, state.map.profile))
 		return true
 	_open_hero_view([_hero_id(), clicked], true)
 	return true
@@ -4298,7 +4303,9 @@ func _build_second_dialogue() -> void:
 ## Commands mapped onto the original panel; remake-only actions keep a compact
 ## strip at the top-left of the map.
 func _build_first_controls() -> void:
-	hud.hero_selected.connect(_select_hero)
+	hud.hero_selected.connect(func(id: int):
+		if ELHeroExchange.applies(state) and Input.is_key_pressed(KEY_CTRL) and not paused and (strategic_session == null or strategic_session.can_plan()): _exchange_with(id)
+		else: _select_hero(id))
 	hud.hero_opened.connect(open_hero_screen)
 	hud.building_selected.connect(func(id: int): if not paused: _focus_object(id))
 	hud.building_opened.connect(open_building_screen)

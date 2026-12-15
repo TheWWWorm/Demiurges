@@ -412,6 +412,7 @@ func create_hero(owner: int, template: String, x: int, y: int, visible := true) 
 		item.skills[str(skill.attrs.get("type", ""))] = int(skill.attrs.get("level", 0))
 	ELHeroProgression.initialize(map.profile, item)
 	if map.profile.id == "el2": ELAdventureClock.initialize(item)
+	ELFirstResearch.grant(self, item)
 	objects[id] = item
 	_mob_ids.append(id)
 	event.emit({"kind": "object_created", "id": id})
@@ -481,12 +482,8 @@ func move_spell(hero_id: int, card: String, index := -1, reserve_index := 0, com
 	if hero.is_empty() or not hero.alive or hero.owner != owner or hero.type != "hero": return _fail("This hero's spellbook is unavailable.")
 	var problem := ""
 	if index >= 0: problem = ELSpellInventory.unequip(map.profile, hero, index)
-	# Research rules: a negative reserve index is the endless copy of a spell
-	# the lord knows.
-	elif reserve_index < 0: problem = ELFirstResearch.equip(self, hero, card, slot)
 	else: problem = ELSpellInventory.equip(map.profile, hero, card, reserve_index, slot)
 	if not problem.is_empty(): return _fail(problem)
-	ELFirstResearch.tidy(self, hero)
 	if not hook("Hook_OnInventorySpellMoved"): return false
 	event.emit({"kind": "inventory_changed", "id": hero_id})
 	return true
@@ -1031,6 +1028,7 @@ func _native(args: Array, name: String) -> Array:
 			if not item.is_empty() and args.size() > 2 and str(args[1]) in ELSpellInventory.MAGIC_COLORS:
 				if not item.has("allowed_colors"): item.allowed_colors = {}
 				item.allowed_colors[str(args[1])] = args[2] != null and args[2] != 0
+				if item.allowed_colors[str(args[1])]: ELFirstResearch.grant(self, item, [], true)
 		"ExIsCardColorAllowed":
 			if not item.is_empty() and args.size() > 1: return [1.0 if ELSpellInventory.color_enabled(item, str(args[1])) else null]
 			return [null]

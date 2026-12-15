@@ -1217,6 +1217,7 @@ func refresh(selected_hero: int, budget: Dictionary, can_act: bool) -> void:
 		var id: int = roster[index] if index < roster.size() else -1
 		slots[slot_index].disabled = not can_act or id < 0
 		slots[slot_index].set_hero(id, profile.portrait(int(_art.portrait_row(state.object(id)).get("Face", 0))) if id >= 0 and slots[slot_index].hero != id else null, id == selected)
+		if profile.id == "el1": slots[slot_index].tooltip_text = ELRemakeText.t("Ctrl+click to trade items and spells within three tiles.", profile) if id >= 0 and id != selected else ""
 		var walker := state.object(id) if id >= 0 else {}
 		slots[slot_index].set_steps("%d/%d" % [int(walker.get("ap", 0)), int(walker.get("strategy_capacity", walker.get("base_ap", 0)))] if free_steps and not walker.is_empty() else "")
 		slots[slot_index].set_states(_states_sheet, hero_states(state, walker))

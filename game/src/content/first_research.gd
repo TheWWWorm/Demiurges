@@ -5,22 +5,12 @@ extends RefCounted
 ## the original's unused ResearchTree table (74 nodes; the laboratory that made
 ## its research points was cut with the gold economy) put to work. A lord earns
 ## research points each day and for won battles, spends them on the nodes of
-## its colour's branch. The lord knows a spell once it is researched or once a
-## hero of the lord buys it in a spell shop; a known spell is in the reserve
-## of every hero of the lord, without runes and without end. Shops
-## teach, research masters: only a researched spell is cast once a battle
-## without spending a rune, so a shop is the quick way to know a spell and
-## research the way to use it cheaply (measured: one free cast for every book
-## slot paid for 87% of all casts and left the rune portals without a job).
-## The original has no rule for any of this: the income, the shared knowledge,
-## the free cast and the Kinets' branch (the table has none) are remake rules.
+## its colour's branch. Each eligible hero gets one real copy per spell.
+## A free cast per slot once covered 87% of casts. Keep one per spell.
 const VERSION := 1
 ## Points a day: for the castle, and for each held spell shop by its level.
 const BASE_POINTS := 5
 const SHOP_POINTS := [3, 6, 9]
-## Points for a won battle, against a creature and against a hero.
-const WIN_MONSTER := 10
-const WIN_HERO := 25
 ## The rune floor: every researched spell of a hero's book enters each battle
 ## with this many casts beyond its runes, once for the spell however many
 ## copies the book holds. They are spent first and never written back, so a
@@ -31,13 +21,10 @@ const RUNE_FLOOR := 1
 ## its book cell, and this line in its tooltip.
 const FREE_INK := Color("9fe08a")
 const FREE_MARK := "+1"
-## The reserve's mark on a spell the lord knows: it never runs out.
-const ENDLESS_MARK := "∞"
-const KNOWN_TIP := "Known to your lord: always in the reserve, without runes."
 const FREE_TIP := "Researched: its first cast in each battle spends no rune."
 ## The computer takes a spell over a book slot only for this much gain.
 const AI_GAIN := 0.5
-const HELP := "A ruleset built from the research tree cut from the original, for single-player Etherlords I missions, in the campaigns and outside them (not the tutorial). Each lord earns research points every day (more for each spell shop held, by its level) and for won battles, and spends them in the Research screen. The lord knows every researched spell and every spell one of its heroes has bought in a spell shop, and those spells are always in the reserve of all its heroes' spellbooks, without runes. A researched spell in a hero's book can also be cast once in each battle without spending a rune; runes pay for every other cast. Computer lords research too. The Kinets' branch is the remake's own: the original table has none. Off by default; saved with the game."
+const HELP := "A ruleset built from the research tree cut from the original, for single-player Etherlords I missions, in the campaigns and outside them (not the tutorial). Each lord earns research points every day (more for each spell shop held, by its level) and for won battles, and spends them in the Research screen. Each eligible hero gets one copy of each researched spell. Shops sell individual copies. A researched spell in a hero's book can also be cast once in each battle without spending a rune; runes pay for every other cast. Computer lords research too. The Kinets' branch is the remake's own: the original table has none. Off by default; saved with the game."
 ## Requirements that name no node: the likely intended one (as the wiki shows).
 const INFERRED := {"wings of caves": "wing of caves", "natures venm": "natures venom"}
 ## The original nodes' spells where the table names a spell of another
@@ -245,7 +232,7 @@ static func branch(state: ELAdventureSession, player: int) -> Array:
 static func data(state: ELAdventureSession, player: int) -> Dictionary:
 	var owner: Dictionary = state.players.get(player, {})
 	if owner.is_empty(): return {}
-	if not owner.has("research"): owner.research = {"version": VERSION, "points": 0, "earned": 0, "done": [], "known": []}
+	if not owner.has("research"): owner.research = {"version": VERSION, "points": 0, "earned": 0, "done": []}
 	return owner.research
 
 static func points(state: ELAdventureSession, player: int) -> int:
@@ -276,7 +263,11 @@ static func research(state: ELAdventureSession, player: int, id: int) -> String:
 	if not failure.is_empty(): return failure
 	var record := data(state, player)
 	record.points = int(record.points) - int(node(state.map.profile, id).cost)
+	var old := unlocked(state, player)
 	record.done.append(id)
+	for hero: Dictionary in state.objects.values():
+		if hero.get("owner") == player and hero.get("type") == "hero":
+			grant(state, hero, old)
 	_pass_free(state, player)
 	state.event.emit({"kind": "research_changed", "player": player, "node": id})
 	return ""
@@ -325,7 +316,8 @@ static func new_day(state: ELAdventureSession) -> void:
 static func award_win(state: ELAdventureSession, victor: Dictionary, loser: Dictionary) -> int:
 	var owner := int(victor.get("owner", -1))
 	if owner < 1 or victor.get("type") != "hero" or not enabled(state) or branch(state, owner).is_empty(): return 0
-	var amount := WIN_MONSTER if loser.get("type") == "monster" else WIN_HERO
+	var level := maxi(1, int(loser.get("level", 1)))
+	var amount := mini(30, 8 + 2 * level) if loser.get("type") == "monster" else mini(50, 15 + 3 * level)
 	earn(state, owner, amount)
 	return amount
 
@@ -350,53 +342,20 @@ static func unlocked(state: ELAdventureSession, player: int) -> Array[String]:
 			if not result.has(code): result.append(code)
 	return result
 
-## Every spell the lord knows: the researched ones, then those its heroes
-## bought in spell shops.
-static func known(state: ELAdventureSession, player: int) -> Array[String]:
-	var result := unlocked(state, player)
-	for code: Variant in state.players.get(player, {}).get("research", {}).get("known", []):
-		if not result.has(str(code)): result.append(str(code))
-	return result
+## Called on recruitment and on a new unlock. Existing paid copies stay separate.
+static func grant(state: ELAdventureSession, hero: Dictionary, previous: Array = [], missing_only := false) -> void:
+	if not enabled(state) or hero.get("type") != "hero": return
+	for code: String in unlocked(state, int(hero.owner)):
+		if previous.has(code) or not ELSpellInventory.allows(state.map.profile, hero, code): continue
+		if missing_only and (hero.cards.has(code) or hero.spell_stock.has(code)): continue
+		ELSpellInventory.add(state.map.profile, hero, code)
 
-## A hero of the lord bought these spells in a shop: the lord knows them.
-static func learn(state: ELAdventureSession, player: int, cards: Array) -> void:
-	if not enabled(state) or not state.players.has(player): return
-	var record := data(state, player)
-	if not record.has("known"): record.known = []
-	var added := false
-	for card: Variant in cards:
-		if not _takeable(state.map.profile, str(card)) or record.known.has(str(card)): continue
-		record.known.append(str(card))
-		added = true
-	if added: state.event.emit({"kind": "research_changed", "player": player, "node": -1})
-
-## Known spells this hero casts: each is in its reserve at all times, without
-## runes and without end, so no hero has to fetch a spell its lord knows.
 static func stocked(state: ELAdventureSession, hero: Dictionary) -> Array[String]:
 	var result: Array[String] = []
-	if not enabled(state) or hero.get("type") != "hero" or not hero.get("alive", false): return result
-	for code: String in known(state, int(hero.get("owner", -1))):
-		if ELSpellInventory.allows(state.map.profile, hero, code): result.append(code)
+	if not enabled(state): return result
+	for code: String in unlocked(state, int(hero.owner)):
+		if hero.spell_stock.has(code) and ELSpellInventory.allows(state.map.profile, hero, code): result.append(code)
 	return result
-
-## A known spell goes from the reserve's endless stock into the book, onto
-## the end or over `slot`, without runes.
-static func equip(state: ELAdventureSession, hero: Dictionary, card: String, slot := -1) -> String:
-	if not stocked(state, hero).has(card): return "There is no copy of that spell in reserve."
-	var profile := state.map.profile
-	if not ELSpellInventory.add(profile, hero, card): return "That spell cannot be added to the reserve."
-	var last := int(hero.spell_stock[card]) - 1
-	var problem := ELSpellInventory.equip(profile, hero, card, last, slot)
-	if not problem.is_empty(): ELSpellInventory.remove(hero, card, 1, last)
-	return problem
-
-## A copy of a known spell put away without runes is not kept: the reserve
-## has that spell anyway. Copies with runes stay.
-static func tidy(state: ELAdventureSession, hero: Dictionary) -> void:
-	for card: String in stocked(state, hero):
-		var counts: Array = hero.get("rune_stock", {}).get(card, [])
-		for index in range(counts.size() - 1, -1, -1):
-			if int(counts[index]) == 0: ELSpellInventory.remove(hero, card, 1, index)
 
 # --- The rune floor ---------------------------------------------------------------
 
@@ -435,9 +394,7 @@ static func runes_after(state: ELAdventureSession, actor: Dictionary, before: Ar
 
 # --- Computer lords -------------------------------------------------------------
 
-## Once a day: the cheapest open research while the points last, then every
-## hero takes what improves its book: researched spells not in it
-## (a spell only known from a shop comes without runes or a free cast).
+## Each day, research towards useful spells and equip upgrades from reserve.
 static func ai_daily(state: ELAdventureSession, player: int) -> void:
 	if not enabled(state) or not state.players.has(player): return
 	while true:
@@ -459,7 +416,7 @@ static func ai_next(state: ELAdventureSession, player: int) -> int:
 	var nodes: Dictionary = tree(profile).nodes
 	var available := open(state, player)
 	if available.is_empty(): return -1
-	var knows := known(state, player)
+	var knows := unlocked(state, player)
 	var gain := {}
 	for id: int in branch(state, player):
 		var worth := 0.0
@@ -503,8 +460,7 @@ static func ai_next(state: ELAdventureSession, player: int) -> int:
 ## onto the end of a book with room. Returns the number taken.
 static func ai_take(state: ELAdventureSession, hero: Dictionary) -> int:
 	var profile := state.map.profile
-	var mastered := unlocked(state, int(hero.get("owner", -1)))
-	var cards := stocked(state, hero).filter(func(code: String) -> bool: return mastered.has(code) and not hero.cards.has(code))
+	var cards := stocked(state, hero).filter(func(code: String) -> bool: return not hero.cards.has(code))
 	cards.sort_custom(func(a: String, b: String) -> bool: return ELFirstAIEconomy.spell_value(profile, a) > ELFirstAIEconomy.spell_value(profile, b))
 	var taken := 0
 	for card: String in cards:
@@ -523,8 +479,7 @@ static func ai_take(state: ELAdventureSession, hero: Dictionary) -> int:
 					least = worth
 					slot = index
 			if slot < 0 or ELFirstAIEconomy.spell_value(profile, card) < least + AI_GAIN: continue
-		if equip(state, hero, card, slot).is_empty(): taken += 1
-	tidy(state, hero)
+		if ELSpellInventory.equip(profile, hero, card, 0, slot).is_empty(): taken += 1
 	if taken > 0: state.event.emit({"kind": "inventory_changed", "id": int(hero.uid)})
 	return taken
 
@@ -545,12 +500,10 @@ static func restore(state: ELAdventureSession) -> String:
 			# A node a later version of the tree no longer has is dropped.
 			if nodes.has(int(id)) and not finished.has(int(id)): finished.append(int(id))
 		raw.done = finished
-		var learnt: Array = []
+		# Older saves used virtual copies and shared shop knowledge.
 		if raw.has("known"):
-			if not raw.known is Array or raw.known.size() > 10000: return "Invalid saved research."
-			for code: Variant in raw.known:
-				if not code is String: return "Invalid saved research."
-				if _takeable(state.map.profile, code) and not learnt.has(code): learnt.append(code)
-		raw.known = learnt
+			raw.erase("known")
+			for hero: Dictionary in state.objects.values():
+				if hero.get("owner") == player: grant(state, hero, [], true)
 		raw.version = VERSION
 	return ""

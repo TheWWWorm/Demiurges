@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.45.0
+
+- Research gives every eligible hero one copy of each unlocked spell. Shops sell individual copies. Each distinct researched spell gets one free cast per battle. When you draw that spell, its free copy comes before paid copies. Victory rewards now scale with enemy level, from 10 to 30 points for monsters and 18 to 50 for heroes.
+- In Etherlords I, Ctrl+click a friendly hero or roster portrait within three tiles to exchange items and spells. Drag a spell onto another spell to swap, onto a cantrip to give it, or onto the other portrait to send it to reserve. Runes travel with the spell. Each hero keeps one copy of each researched spell.
+- Fort and city windows light up nearby walls at night in outdoor duels.
+- The White Lord’s health numbers stay hidden during his descent (#466). Water Link returns a creature to its old slot when it stays on the same side (#467).
+- Castle spell lists support the mouse wheel. The castle opens on Summon Recruit when available. Selecting a card highlights it, presses it down and plays the card sound (#468, #469).
+- Enfeeblement stacks in both games. Etherlords I shows each stack separately in the creature strip, and the tooltip uses translated ability names.
+
 ## 0.44.0
 
 ### Features

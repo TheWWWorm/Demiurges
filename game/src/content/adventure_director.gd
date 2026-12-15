@@ -674,6 +674,13 @@ func manage_strategy_hero(player: int, day: int, order: Array) -> String:
 			if order.size() != 3 or not _strategy_code(order[2]): return "Invalid skill order."
 			ELHeroSkills.prepare(state.map.profile, hero)
 			applied = state.choose_skill(id, order[2], player)
+		"trade_spell":
+			if order.size() != 7 or not ELLuaSave._integer(order[2], 0, hero.cards.size() - 1) or not _strategy_number(order[3]) or not ELLuaSave._integer(order[4], -1, 14): return "Invalid spellbook order."
+			var target := state.object(int(order[3]))
+			var dest := int(order[4])
+			var other: String = target.cards[dest] if dest >= 0 and dest < target.get("cards", []).size() else ""
+			if hero.cards[int(order[2])] != order[5] or other != order[6]: return "That spellbook slot has changed."
+			return ELHeroExchange.trade_spell(self, id, int(order[2]), int(order[3]), dest, player)
 		"transfer":
 			if order.size() != 5 or not _strategy_number(order[2]) or not _strategy_number(order[3]) or not _strategy_number(order[4]): return "Invalid equipment order."
 			var target := int(order[3])

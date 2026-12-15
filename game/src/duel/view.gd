@@ -1155,6 +1155,10 @@ func _process(delta: float) -> void:
 			var model: ELModel = models[id]
 			var top := _numbers_point(model)
 			if id < 2:
+				# The column hides the White Lord during his entrance (#466).
+				if is_instance_valid(white_lord) and id == white_lord.side and model.playing and model.clip == model.clip_for_code(ELWhiteLordArmour.INCOMING_CODE):
+					label.text = ""
+					continue
 				# The hero panels show health; the floating readout is helper-only.
 				label.text = "%d HP" % shown_health(id) if helper_overlay() and ending.is_empty() else ""
 				var hero := shown_hero(id)
@@ -2326,7 +2330,7 @@ func _auto_attack_own(attacking: int, creatures: Dictionary) -> void:
 	if slots.is_empty(): return
 	auto_camera.attack_own(side, middle / slots.size(), int(settings.values.get("auto_camera_dynamics", 50)), slots)
 
-func _spawn_creature(c: Dictionary) -> void:
+func _spawn_creature(c: Dictionary, previous := -1) -> void:
 	var original: Dictionary = profile.table("CombatCreatures")[c.card]
 	var model := ELModel.new()
 	stage.add_child(model)
@@ -2338,7 +2342,7 @@ func _spawn_creature(c: Dictionary) -> void:
 	model.set_meta("skin_sound", original.get("SkinSndType", ""))
 	model.set_meta("blood", original.get("Blood", ""))
 	models[c.id] = model
-	_assign_creature_home(int(c.id), int(c.owner))
+	_assign_creature_home(int(c.id), int(c.owner), previous)
 	model.position = homes[c.id]
 	# A new creature faces the centre of the arena.
 	model.rotation.y = atan2(-model.position.x, -model.position.z)
@@ -2353,12 +2357,16 @@ func _spawn_creature(c: Dictionary) -> void:
 	_add_label(c.id)
 
 ## Assigns a free slot on the side currently shown by the battle playback.
-func _assign_creature_home(id: int, side: int) -> void:
+func _assign_creature_home(id: int, side: int, previous := -1) -> void:
 	var occupied: Array[int] = []
 	for other: int in models:
-		if other != id and not models[other].get_meta("dying", false) and int(models[other].get_meta("slot_side", -1)) == side:
+		if other != id and other != previous and not models[other].get_meta("dying", false) and int(models[other].get_meta("slot_side", -1)) == side:
 			occupied.append(int(models[other].get_meta("slot", 0)))
+	# Water Link can return before the old figure starts falling (#467).
 	var slot := 0
+	if models.has(previous) and models[previous].get_meta("slot_side", -1) == side:
+		slot = int(models[previous].get_meta("slot", 0))
+		if occupied.has(slot): slot = 0
 	while occupied.has(slot): slot += 1
 	var model: ELModel = models[id]
 	model.set_meta("slot", slot)
@@ -3015,7 +3023,7 @@ func _show_event(data: Dictionary) -> void:
 				melee.change_side(id, side)
 		"summon":
 			var c: Dictionary = data.creature
-			_spawn_creature(c)
+			_spawn_creature(c, int(data.get("after_death", -1)))
 			# The second game's summoning hero finishes its gesture first, the
 			# first game's reaches its gesture's mark; the creature then appears
 			# in the card's effect at its own spot.

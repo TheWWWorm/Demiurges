@@ -485,6 +485,7 @@ static func spawn_hero(state: ELAdventureSession, name: String, owner: int, x: i
 		"cards": [], "spell_stock": {}, "stock_separate": true, "skills": {}, "inventory": [], "orders": [], "node": {}, "fortified": false, "fort": -1, "temp_buffs": []}
 	if ELFirstNaval.enabled(state.map): actor.ship = ELFirstNaval.is_water(state.map, Vector2i(x, y))
 	apply_template(state.map.profile, actor, name)
+	ELFirstResearch.grant(state, actor)
 	state.objects[id] = actor
 	state._mob_ids.append(id)
 	refresh_heroes(state, owner)

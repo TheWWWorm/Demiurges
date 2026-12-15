@@ -119,21 +119,14 @@ func refresh() -> void:
 	var cards: Array[String] = []
 	for card: String in hero.spell_stock:
 		if int(hero.spell_stock[card]) > 0: cards.append(card)
-	var stocked := ELFirstResearch.stocked(state, hero)
-	for card: String in stocked:
-		if not cards.has(card): cards.append(card)
 	cards.sort_custom(func(a: String, b: String): return _name(a).naturalnocasecmp_to(_name(b)) < 0)
 	for card: String in cards:
 		if profile.id == "el1":
 			var counts: Array = hero.rune_stock.get(card, [])
 			var shown: Array[int] = []
-			if stocked.has(card):
-				_reserve_cards.append(card)
-				_reserve_indices.append(-1)
-				reserve.add_item("%s  ·  %s  %s" % [_name(card), _runes(0), ELFirstResearch.ENDLESS_MARK], profile.card_icon(card))
 			for index in counts.size():
 				var uses := int(counts[index])
-				if shown.has(uses) or (stocked.has(card) and uses == 0): continue
+				if shown.has(uses): continue
 				shown.append(uses)
 				_reserve_cards.append(card)
 				_reserve_indices.append(index)

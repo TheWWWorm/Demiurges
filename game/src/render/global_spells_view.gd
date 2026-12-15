@@ -98,6 +98,8 @@ var sheet: Canvas
 var buttons: Dictionary = {}
 ## Entries per list: availability entries, controlled spells, acting spells.
 var entries: Array = [[], [], []]
+signal card_selected
+var pressed_cell: Array = []
 var picks: Array[int] = [-1, -1, -1]
 var scrolls: Array[int] = [0, 0, 0]
 var extra := 0
@@ -124,6 +126,8 @@ func build(session: ELAdventureSession, owner: int) -> void:
 	sheet = Canvas.new()
 	sheet.draw_call = _draw_sheet
 	sheet.press_call = _press
+	sheet.release_call = _release_card
+	sheet.wheel_call = _wheel
 	sheet.tip_call = _tooltip
 	sheet.content_call = tip_content
 	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -152,6 +156,13 @@ func build(session: ELAdventureSession, owner: int) -> void:
 	resized.connect(_layout)
 	_layout()
 	refresh()
+	for index in entries[0].size():
+		var code := str(entries[0][index].code)
+		if code in ELGlobalSpells.SUMMONS and code.ends_with("WR"):
+			picks[0] = index
+			scrolls[0] = maxi(0, index - VISIBLE + 1)
+			refresh()
+			break
 
 ## Panel art: generic pieces, the 1024 set, then the "Last" layers in order.
 static func compose(panel: ELAdventureHud, controls: Array) -> Array[Dictionary]:
@@ -312,6 +323,22 @@ func entry_at(point: Vector2) -> Array:
 			if index < entries[list].size() and cell(list, slot).has_point(point): return [list, index]
 	return [-1, -1]
 
+func _wheel(point: Vector2, delta: int) -> void:
+	for list in LIST_AREAS.size():
+		if LIST_AREAS[list].has_point(point):
+			_scroll(list, delta)
+			return
+
+func _wheel_prompt(point: Vector2, delta: int) -> void:
+	for list in _targets.size():
+		if prompt_cell(list, 0).merge(prompt_cell(list, VISIBLE - 1)).has_point(point):
+			_scroll_prompt(list, delta)
+			return
+
+func _release_card() -> void:
+	pressed_cell.clear()
+	sheet.queue_redraw()
+
 func _press(point: Vector2) -> void:
 	# The ready spell's picture opens its prompt again.
 	if Rect2(PRODUCTION, CELL).has_point(point) and int(production().get("state", 0)) == 2 and not _pending:
@@ -320,6 +347,8 @@ func _press(point: Vector2) -> void:
 	var hit := entry_at(point)
 	if int(hit[0]) < 0: return
 	if int(hit[0]) == 0: extra = 0
+	pressed_cell = hit
+	card_selected.emit()
 	picks[hit[0]] = int(hit[1])
 	refresh()
 
@@ -360,9 +389,10 @@ func _draw_sheet() -> void:
 			if index >= entries[list].size(): break
 			var picture := _list_icon(list, entries[list][index])
 			var rect := cell(list, slot)
+			if pressed_cell == [list, index]: rect = rect.grow(-3)
 			var dim := list == 0 and not castable(entries[list][index])
 			if picture != null: sheet.draw_texture_rect(picture, rect, false, Color(0.5, 0.5, 0.5) if dim else WHITE)
-			if index == picks[list]: sheet.draw_rect(rect.grow(1), PICK, false, 2.0)
+			if index == picks[list]: sheet.draw_rect(rect, Color(1, 1, 1, 0.26))
 	var code := selected_code()
 	var price := ELGlobalSpells.resources(profile, code) if not code.is_empty() else {}
 	var wallet: Dictionary = state.players[player].resources
@@ -538,6 +568,7 @@ func _build_prompt() -> void:
 	prompt = Canvas.new()
 	prompt.draw_call = _draw_prompt
 	prompt.press_call = _press_prompt
+	prompt.wheel_call = _wheel_prompt
 	prompt.right_call = _right_prompt
 	prompt.tip_call = _prompt_tooltip
 	prompt.content_call = prompt_tip_content
@@ -756,6 +787,8 @@ func _button(canvas: Canvas, into: Dictionary, control: String) -> ELAdventureHu
 class Canvas extends Control:
 	var draw_call: Callable
 	var press_call: Callable
+	var release_call: Callable
+	var wheel_call: Callable
 	var right_call: Callable
 	var tip_call: Callable
 	var content_call: Callable
@@ -764,8 +797,12 @@ class Canvas extends Control:
 		draw_call.call()
 
 	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			press_call.call(event.position)
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed: press_call.call(event.position)
+			elif release_call.is_valid(): release_call.call()
+			accept_event()
+		elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and wheel_call.is_valid():
+			wheel_call.call(event.position, -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 			accept_event()
 		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and right_call.is_valid():
 			right_call.call(event.position)

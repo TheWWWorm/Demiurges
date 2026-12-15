@@ -44,6 +44,7 @@ func _run() -> void:
 		quit(0)
 		return
 	view.settings.values.auto_camera = false
+	view.settings.values.creature_numbers = true
 	view._start("el1", options())
 	check(view.duel != null and view.duel.error.is_empty(), "the White Lord II battle starts (%s)" % (view.duel.error if view.duel != null else ""))
 	var armour: ELWhiteLordArmour = view.white_lord
@@ -57,6 +58,7 @@ func _run() -> void:
 	var tube_start: float = lord.parts["tube"].position.y
 	await frames(view, 2)
 	check(armour.worn().size() == 6, "at full health he wears all six shells")
+	check(view.symbols.figures.any(func(f: Dictionary) -> bool: return f.id == 0) and not view.symbols.figures.any(func(f: Dictionary) -> bool: return f.id == 1), "only the White Lord's numbers are hidden behind the column")
 	await capture(view, "descent")
 	await frames(view, 60)
 	check(lord.clip == "uincoming" and lord.parts["tube"].position.y < tube_start, "the column slides down as he descends")
@@ -89,6 +91,7 @@ func _run() -> void:
 	armour = view.white_lord
 	check(armour != null and armour.lord.clip != "uincoming", "a loaded battle does not repeat the descent")
 	if armour != null: check(armour.worn().size() == 4, "a loaded battle on 70 health dresses him in four shells")
+	check(view.symbols.figures.any(func(f: Dictionary) -> bool: return f.id == 1), "the lord shows his numbers outside the descent")
 	await capture(view, "loaded70")
 	print("DONE: %d failures" % fails)
 	quit(0 if fails == 0 else 1)

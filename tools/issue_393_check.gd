@@ -113,6 +113,14 @@ func _run() -> void:
 		# The old figure finishes its fall as any death does after a skip.
 		check((not view.models.has(2) or view.models[2].get_meta("dying", false)) and view.models[4].visible and view._arrivals.is_empty(),
 			edition + " skipping a delayed impact cannot leave duplicate figures")
+		# Leave an earlier hole open so first-free cannot pass by accident (#467).
+		var linked := Fixtures.build(view.profiles[edition], {"heroes": [{"health": 20}, {"health": 20}],
+			"creatures": [{"card": "TIWR", "owner": 0}, {"card": "TIWR", "owner": 0, "enchantments": ["WTLK"], "caster": 0}]})
+		view._start(edition, {}, linked, 467)
+		var home: Vector3 = view.homes[3]
+		linked._kill(2)
+		linked._kill(3)
+		check(view.homes.has(4) and view.homes[4] == home, edition + " Water Link keeps the fallen creature's slot")
 		await _sequence(view, edition)
 		await _cast_sequence(view, edition)
 	view.queue_free()

@@ -65,6 +65,18 @@ var _solid_models: Array[ELModel] = []
 var _solids: Array = []
 ## Scenery materials whose ambient plus sun light is limited to full brightness.
 var _lit_materials: Array[ShaderMaterial] = []
+# Window centres and radii on the 512px combat atlases. Repeated UVs
+# illuminate every instance, including towers assembled from wall segments.
+const WINDOWS := {
+	"fortobject00": [[167,39,6,22], [42,191,2,5], [93,186,2,5], [143,194,2,5], [112,386,9,24,1], [321,382,9,26,1], [374,96,3,7], [404,96,3,7]],
+	"vitals_obj00": [[414,196,21,4], [423,26,3,6], [42,191,2,5], [93,186,2,5], [112,386,9,24,1], [321,382,9,26,1], [286,282,3,5], [318,282,3,5], [367,282,3,5]],
+	"chaots_obj00": [[33,28,3,4], [82,28,3,4], [146,113,3,5], [29,190,3,4], [179,189,3,4], [198,189,3,4], [250,158,3,4], [300,158,3,4], [149,413,3,4], [206,416,3,4], [165,492,3,4], [195,492,3,4], [262,493,3,4], [302,491,3,4]],
+	"synth_obj01": [[280,446,10,23], [198,240,2,2], [215,240,2,2], [231,240,2,2], [275,240,2,2], [295,240,2,2], [335,240,2,2], [355,240,2,2], [372,240,2,2], [384,240,2,2], [399,240,2,2], [415,240,2,2]],
+}
+var _window_masks := {}
+var _window_materials: Array[ShaderMaterial] = []
+var _window_lamps: Array[OmniLight3D] = []
+var _window_gain := -1.0
 var _ambient_seen := Color(-1, -1, -1)
 var _daylight_seen := Vector3(-1, -1, -1)
 const EDGE_FADE_START := 16.0
@@ -405,6 +417,7 @@ func set_shadow_filter(soft: bool) -> void:
 ## combat effects dim and restore.
 func _sync_light() -> void:
 	if environment_settings == null: return
+	_sync_windows()
 	# At grazing angles a thin limb projects across most of the board.
 	# Fade only its raster silhouette, keeping sky and light direction intact.
 	if light != null and light.shadow_enabled:
@@ -1162,6 +1175,55 @@ static func reflected_scenery(model_name: String, texture_name: String, material
 	if reflected_water(model_name, texture_name, material): return true
 	return ELArchive.key(model_name).begins_with("coob") and ELArchive.key(texture_name) in REFLECTED_CITY_ATLASES
 
+func _windows(part: MeshInstance3D, atlas: String, material: ShaderMaterial) -> void:
+	if not WINDOWS.has(atlas) or material.shader != LIT_SHADER or part.mesh == null: return
+	if not _window_masks.has(atlas):
+		var mask := Image.create_empty(512, 512, false, Image.FORMAT_RG8)
+		for pane: Array in WINDOWS[atlas]:
+			var center := Vector2(pane[0], pane[1])
+			var radius := Vector2(pane[2], pane[3])
+			for y in range(pane[1] - pane[3], pane[1] + pane[3] + 1):
+				for x in range(pane[0] - pane[2], pane[0] + pane[2] + 1):
+					var distance := ((Vector2(x, y) - center) / radius).length()
+					var strength := 1.0 - smoothstep(0.55, 1.15, distance)
+					# The second channel marks windows with an iron grille.
+					mask.set_pixel(x, y, Color(strength, strength if pane.size() > 4 else 0.0, 0))
+		mask.generate_mipmaps()
+		_window_masks[atlas] = ImageTexture.create_from_image(mask)
+	if not _window_materials.has(material):
+		material.set_shader_parameter("window_mask", _window_masks[atlas])
+		_window_materials.append(material)
+	# Keep the emitting panes on every wall. Group nearby windows for the
+	# more expensive light spill and parent each light to its visible mesh.
+	for pane: Array in WINDOWS[atlas]:
+		for at in ELAdventureObjectLights._source_points(part, Vector2(pane[0], pane[1]) / 512.0):
+			if _window_lamps.size() >= 24: return
+			var nearby := false
+			for lamp in _window_lamps:
+				if lamp.get_parent() == part and (part.transform * lamp.position).distance_squared_to(at) < 6.25:
+					nearby = true
+					break
+			if nearby: continue
+			var lamp := OmniLight3D.new()
+			lamp.light_color = Color("ffae60")
+			lamp.light_energy = 0.0
+			lamp.omni_range = 4.5
+			lamp.omni_attenuation = 1.25
+			lamp.visible = false
+			lamp.position = part.transform.affine_inverse() * at
+			part.add_child(lamp)
+			_window_lamps.append(lamp)
+
+func _sync_windows() -> void:
+	if _window_materials.is_empty(): return
+	var gain := sky_phase_weights(float(environment_settings.get_meta(ELDayNight.LIGHT_PHASE, -1.0))).z
+	if is_equal_approx(gain, _window_gain): return
+	_window_gain = gain
+	for material in _window_materials: material.set_shader_parameter("window_gain", gain)
+	for lamp in _window_lamps:
+		lamp.visible = gain > 0.001
+		lamp.light_energy = gain * 1.6
+
 func _add_model(profile: ELProfile, model_name: String, texture_name: String, backdrop := false) -> ELModel:
 	var model := ELModel.new()
 	add_child(model)
@@ -1207,6 +1269,7 @@ func _add_model(profile: ELProfile, model_name: String, texture_name: String, ba
 			_lit[standard] = lit
 			_lit_materials.append(lit)
 		part.material_override = _lit[standard]
+		_windows(part, ELArchive.key(texture_name).get_file(), _lit[standard])
 		part.set_meta("albedo", standard.albedo_texture)
 	objects_loaded += 1
 	return model

@@ -7,6 +7,8 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 // backs; drawn double-sided, the near wall filled the screen with darkness.
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 albedo_tint : source_color = vec4(1.0);
+uniform sampler2D window_mask : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform float window_gain = 0.0;
 uniform float alpha_cutoff = 0.5;
 #include "res://src/render/arena_light.gdshaderinc"
 
@@ -17,6 +19,15 @@ void vertex() {
 void fragment() {
 	vec4 base = texture(albedo_texture, UV) * albedo_tint;
 	ALBEDO = arena_receiver_albedo(base.rgb, arena_world_position);
+	if (window_gain > 0.0) {
+		vec2 pane = texture(window_mask, UV).rg;
+		// Retain the painted grille in front of the light.
+		vec3 linear_base = OUTPUT_IS_SRGB ? arena_to_linear(base.rgb) : base.rgb;
+		float shade = dot(linear_base, vec3(0.3333));
+		float glass = (pane.r - pane.g) * (1.0 - smoothstep(0.018, 0.16, shade));
+		glass += pane.g * (1.0 - smoothstep(0.001, 0.012, shade));
+		EMISSION = vec3(1.65, 0.65, 0.15) * (glass * window_gain);
+	}
 	ALPHA = base.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
 	ROUGHNESS = 1.0;

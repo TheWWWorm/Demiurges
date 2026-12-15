@@ -67,8 +67,17 @@ static func choose_el1(hero: Dictionary, spells: Dictionary, random_index: Calla
 	for index in hero.deck.size():
 		if not hero.drawn.has(index): eligible.append(index)
 	var slot: int = eligible[random_index.call(eligible.size())]
-	hero.drawn.append(slot)
 	var card: String = hero.deck[slot]
+	# Roll the spell normally. For an actual paid draw, take its undrawn
+	# research copy first and leave the paid slot in this cycle. A spent
+	# slot must still draw its own underlying cantrip.
+	var free: Array = hero.get("free_casts", [])
+	if free.size() == hero.deck.size() and not free[slot] and hero.spell_uses[slot] > hero.hand_slots.count(slot):
+		for other in eligible:
+			if free[other] and hero.deck[other] == card and hero.spell_uses[other] > 0 and not hero.hand_slots.has(other):
+				slot = other
+				break
+	hero.drawn.append(slot)
 	var spell: Dictionary = spells[card]
 	if spell.get("Rarity") == "Cantrip": return {"card": card, "slot": -1}
 	if hero.spell_uses[slot] > hero.hand_slots.count(slot): return {"card": card, "slot": slot}

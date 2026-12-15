@@ -136,7 +136,7 @@ func build(session: ELAdventureSession, lord: int) -> void:
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice.custom_minimum_size.x = SIDE_WIDTH
 	side.add_child(_notice)
-	var where := _label(_t("Every spell your lord knows is in the reserve of each hero's spellbook, without runes. Put it into the book there."), 12, ELMenuKit.NOTE_INK)
+	var where := _label(_t("Each eligible hero gets one copy of each researched spell in reserve."), 12, ELMenuKit.NOTE_INK)
 	where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	where.custom_minimum_size.x = SIDE_WIDTH
 	side.add_child(where)
@@ -218,7 +218,7 @@ func _fit() -> void:
 
 func refresh() -> void:
 	var record := ELFirstResearch.data(state, player)
-	_points.text = _t("Research points: %d   (+%d a day; battles won: +%d, against a hero +%d)") % [int(record.get("points", 0)), ELFirstResearch.income(state, player), ELFirstResearch.WIN_MONSTER, ELFirstResearch.WIN_HERO]
+	_points.text = _t("Research points: %d   (+%d/day, monsters +10–30, heroes +18–50)") % [int(record.get("points", 0)), ELFirstResearch.income(state, player)]
 	_points.tooltip_text = _income_tip()
 	_canvas.queue_redraw()
 	for child: Node in _detail.get_children(): child.queue_free()
@@ -226,7 +226,7 @@ func refresh() -> void:
 	if node.is_empty(): return
 	var profile := state.map.profile
 	var done := ELFirstResearch.done(state, player, selected)
-	var known := ELFirstResearch.known(state, player)
+	var known := ELFirstResearch.unlocked(state, player)
 	# The node as the tree shows it: its spells side by side, then its name.
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
@@ -300,7 +300,6 @@ func refresh() -> void:
 		spell.mouse_filter = Control.MOUSE_FILTER_STOP
 		words.add_child(spell)
 		var facts := _t("Ether: %d") % int(row.get("Cost", 0))
-		if learnt and not done: facts += "   " + _t("Known from a shop")
 		words.add_child(_label(facts, 12, ELMenuKit.NOTE_INK))
 		line.add_child(words)
 		_detail.add_child(_inset(line))
@@ -342,7 +341,7 @@ func _income_tip() -> String:
 		if item.get("type") == "el1_spell_shop" and item.get("alive", false) and int(item.get("owner", -1)) == player:
 			lines.append("%s (%s %d): +%d" % [ELBuildingScreen.title(state.map.profile, item), state.map.profile.text("T_LEVEL"), int(item.get("level", 0)) + 1, ELFirstResearch.shop_income(item)])
 	lines.append(_t("A spell shop gives +%d, +%d or +%d a day by its level.") % ELFirstResearch.SHOP_POINTS)
-	lines.append(_t("A won battle: +%d, against a hero +%d.") % [ELFirstResearch.WIN_MONSTER, ELFirstResearch.WIN_HERO])
+	lines.append(_t("Per enemy level: monsters 8 + 2 × level (max 30), heroes 15 + 3 × level (max 50)."))
 	return "\n".join(lines)
 
 func _tree_input(event: InputEvent) -> void:
