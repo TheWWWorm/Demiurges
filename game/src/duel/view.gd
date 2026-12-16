@@ -127,6 +127,8 @@ var graphics_sdk: ELGraphicsSDK
 var _ray_reconstruction_refresh := Callable()
 ## The game and mode shown in the Discord desktop app (optional).
 var discord: ELDiscordPresence
+const TwitchChat := preload("res://src/twitch/chat.gd")
+var twitch: TwitchChat
 var hud: ELHudFrame
 ## Original Hand / Artifacts radio pair and the side counters (ELCombatRail).
 var rail: ELCombatRail
@@ -429,6 +431,8 @@ func _ready() -> void:
 	discord = ELDiscordPresence.new()
 	discord.source = _discord_activity
 	add_child(discord)
+	twitch = TwitchChat.new()
+	add_child(twitch)
 	# The game chosen last time starts again (unless the command line picks one).
 	if settings.edition in ELContentLibrary.EDITIONS: launch_profile = settings.edition
 	for arg in OS.get_cmdline_user_args():
@@ -1148,6 +1152,9 @@ func _process(delta: float) -> void:
 		var blocks: Dictionary = presentation.snapshot.blocks if _display_active() else duel.blocks
 		# The White Lord's shells follow the health the screen shows (#409).
 		if is_instance_valid(white_lord): white_lord.show_health(shown_health(white_lord.side))
+		var adopt := twitch != null and not twitch.roster.viewers.is_empty() and not demo and replay_player == null
+		var eligible := []
+		var side := _history_side() if adopt else -1
 		for id: int in labels:
 			if not models.has(id) or not is_instance_valid(models[id]):
 				continue
@@ -1187,6 +1194,9 @@ func _process(delta: float) -> void:
 					model.set_opacity(1.0)
 					model.set_meta("pale", false)
 				# Options ShowCreatureNumbers (all rows), ShowIcons, ShowOrder.
+				if adopt and model.visible and int(c.owner) == side:
+					eligible.append(id)
+					if not numbers: figures.append({"id": id, "top": top})
 				if numbers and model.visible:
 					var blocked := int(blocks.get(id, -1))
 					var stats := _shown_creature_stats(id, c)
@@ -1195,6 +1205,10 @@ func _process(delta: float) -> void:
 						"icons": creature_icons(id) if bool(settings.values.get("ability_icons", true)) else [],
 						"order": ELCombatSymbols.order_row(attacks.find(id) + 1, attacks.find(blocked) + 1 if blocked >= 0 else 0) if bool(settings.values.get("attack_order", true)) else []})
 			label.position = top + Vector3(0, 0.35, 0)
+		if adopt:
+			twitch.roster.update(duel.get_instance_id(), eligible)
+			for figure: Dictionary in figures:
+				if twitch.roster.assigned.has(figure.id): figure.viewer = twitch.roster.tag(figure.id)
 		if is_instance_valid(symbols): symbols.figures = figures
 		if is_instance_valid(selection_ring):
 			# As in the original, the selected character keeps its ring while
@@ -8431,6 +8445,12 @@ func _gameplay_page(page: VBoxContainer) -> void:
 		if is_instance_valid(discord): discord.enabled = enabled)
 	_settings_row(sharing, "Discord activity", "Shows in the Discord desktop app which game you play and what you are doing: the menu screen, the mission, day and hero on a map, the kind of battle with its opponent, turn and both heroes' life, or the remake mode and its progress. Player and save names are never shared; off clears it.", discord_toggle)
 
+	if twitch != null:
+		var section := _settings_box(page, "Twitch · Adopt a Creature")
+		var panel := preload("res://src/twitch/panel.gd").new()
+		panel.build(twitch, _t)
+		section.add_child(panel)
+
 const HISTORY_HELP := "In battle, a column at the left edge lists every play of the battle, the newest on top: spells, abilities, artifacts and attacks, framed blue for yours and red for the opponent's. Point at one (or tap it) to see the card and what it did to each character; the mouse wheel or a drag scrolls back. It replaces the icons of the turn's spells at the top left. Off: those icons, as in the original."
 
 ## The battle screen's rows: the battle panel's size (setting
@@ -11449,6 +11469,7 @@ func _open_autochess() -> void:
 func _autochess_screen_ready() -> void:
 	if _autochess_screen != null: return
 	_autochess_screen = ELAutochessScreen.new()
+	if twitch != null: _autochess_screen.adoptions = twitch.roster
 	_autochess_layer.add_child(_autochess_screen)
 	_autochess_layer.move_child(_autochess_screen, 0)
 	_autochess_screen.path_tracing = path_tracing

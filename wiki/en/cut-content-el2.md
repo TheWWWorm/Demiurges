@@ -4,9 +4,9 @@ category: story
 order: 91
 summary: Pale cards, buildings, heroes, scripts and sounds left unused in the second game's files
 ---
-Etherlords II was built on the first game, and its archives keep both its own unfinished content and much of Etherlords that the sequel no longer uses. Nothing on this page appears in a normal game. The pictures are rendered by Demiurges from the original files; models with no texture of their own are shown in plain white.
+Etherlords II was built on the first game, and its archives keep both its own unfinished content and much of Etherlords that the sequel no longer uses. Most things on this page do not appear as playable content. The eagle is included as a possible clue to an unfinished research branch, although its use in play has not been established. The pictures are rendered by Demiurges from the original files; models with no texture of their own are shown in plain white.
 
-The evidence for each item is that no table, map, script, campaign or text of the game refers to it, or that the program never reads it. Where only the names suggest what something was, the text says "probably". The card names are those of the English texts in the game's tables.
+For most entries, no table, map, script, campaign or text of the game refers to the content, or the program never reads it. Where only the names suggest what something was, the text says "probably". The card names are those of the English texts in the game's tables.
 
 See also [Cut content of Etherlords](cut-content-el1).
 
@@ -81,11 +81,11 @@ The maps of Etherlords II describe each hero in the map itself, so the campaign 
 !objects el2/HeroTemplates/A6M14GreeDragon = Green Dragon | el2/HeroTemplates/A6M12GreenBetrayer = Aelan | el2/HeroTemplates/A6M13Suicider = Delta-220C "Mistress" | el2/HeroTemplates/MainHeroRed1 = Red main hero | el2/HeroTemplates/MainHeroBlack2 = Black main hero | el2/HeroTemplates/Diamanda1Blue = Blue Diamanda
 
 - Four map figures are never placed: the Wall of Burning Rock, the Wall of Blades, a night wolf and the Basic Maggot.
-- **cr500**, a winged flier with a tail and two animations, is in both games and used by neither; no texture for it is known. Two map models of the same shape are unused too.
+- **cr500** is an eagle with two animations, present in both games. Their programs pair the model with an eagle texture, but no record connects it to the eagle-like spell codes in the first game's [research tree](research-tree). Two map models of the same shape are unused.
 - A crossbow-carrying map figure is probably the Huntress, who has no map figure in the game.
 - Six pieces of a shell (top, mask, chest, bottom, left and right) are probably armour breaking off one of the Lords.
 
-!objects el2/Model/cr500@none = cr500 (no texture) | el2/Model/ad502@Creatures/Alpha/Hunter00 = Huntress figure, with her battle skin
+!objects el2/Model/cr500@Creatures/Alpha/Eagle00 = Eagle (cr500) | el2/Model/ad502@Creatures/Alpha/Hunter00 = Huntress figure, with her battle skin
 
 ## Scripts and tables
 

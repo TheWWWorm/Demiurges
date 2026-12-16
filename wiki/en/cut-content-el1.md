@@ -46,10 +46,10 @@ These are candidates for additional map rewards, not missing spell implementatio
 ## Unused creatures and figures
 
 - **Basic Maggot** (`BSMG`) is a switched-off black creature: 0/1, flying, with the Maggot's model. Its card has no name or description, and it is only in two test decks.
-- **cr213** is a complete creature with no table, texture or name, probably of the Chaots, whose models are numbered like it: a long body with six forelimbs, eight legs, a five-part tail and a full set of combat animations (idle, walk, run, attack, hit, death). It sits in the gap between the Rat and the Orc Shaman in the model numbering.
+- **cr213** is an unused tiger model with no creature-table entry, name or known texture. Its 24 parts share their mesh layout and texture coordinates with the tiger in *Evil Islands*, and it has a full set of combat animations (idle, walk, run, attack, hit, death). Its number sits between the Chaot Rat and Orc Shaman. It could be related to the missing Cave Dwellers spells in the [research tree](research-tree), but no record links them to the model.
 - **cr601** is a cone with three stub animations, a placeholder.
 
-!objects el1/CombatCreatures/BSMG = Basic Maggot | el1/Model/cr213@none = cr213 (no texture) | el1/Model/cr601@none = Placeholder cone
+!objects el1/CombatCreatures/BSMG = Basic Maggot | el1/Model/cr213@none = Unused tiger (no texture) | el1/Model/cr601@none = Placeholder cone
 
 Five creatures have adventure-map figures and small map textures, but no map monster uses them:
 

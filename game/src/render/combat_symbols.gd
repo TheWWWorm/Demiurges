@@ -291,7 +291,14 @@ func _draw() -> void:
 		var top: Vector3 = figure.get("top", Vector3.ZERO)
 		if camera.is_position_behind(top): continue
 		var rows := figure_rows(figure)
-		if not view.intersects(_figure_bounds(figure, rows).grow(margin)): continue
+		var bounds := _figure_bounds(figure, rows)
+		if not view.intersects(bounds.grow(margin)): continue
+		if figure.has("viewer"):
+			var font := get_theme_default_font()
+			var height := clampi(roundi(rows.size), 15, 21)
+			var pos := Vector2(rows.anchor.x - 150, bounds.position.y - 5)
+			draw_string_outline(font, pos, figure.viewer, HORIZONTAL_ALIGNMENT_CENTER, 300, height, 5, Color.BLACK)
+			draw_string(font, pos, figure.viewer, HORIZONTAL_ALIGNMENT_CENTER, 300, height, Color("ffe3a1"))
 		var size: float = rows.size
 		var x: float = rows.anchor.x
 		var icons: Array = figure.get("icons", [])

@@ -13,7 +13,7 @@ ALLOWED = re.compile(
     r"scenes/[^\n]+\.(?:tscn|tscn\.remap)|\.godot/[^\n]+|project\.binary|icon\.(?:svg|png)(?:\.import)?|"
     r"assets/branding/(?:(?:splash|splash-graphics|expedition-highland|expedition-citadel|expedition-reliquary|"
     r"expedition-warden)\.png(?:\.import)?|icon\.ico|vendors/[a-z-]+\.png\.import|vendors/nvidia-geforce-rtx\.tres\.remap)|"
-    r"assets/arena/(?:draft-arena|kinet-(?:ashlar|door|limestone))\.webp(?:\.import)?|"
+    r"assets/arena/(?:draft-arena|kinet-(?:ashlar|door|limestone|market|metals-stone|roof-glass))\.webp(?:\.import)?|"
     r"assets/blazon/el1_(?:extra|starter)_logos\.png(?:\.import)?|"
     r"assets/ui/gibberling-run\.webp(?:\.import)?|"
     r"assets/ui/research-resource\.png(?:\.import)?|"

@@ -1,0 +1,247 @@
+extends Node
+## Session-only public client. Neither the OAuth credentials nor chat are saved.
+signal changed
+
+const AUTH := "https://id.twitch.tv/oauth2/"
+const EVENTS := "https://api.twitch.tv/helix/eventsub/subscriptions"
+const SOCKET := "wss://eventsub.wss.twitch.tv/ws"
+const SCOPE := "user:read:chat"
+
+var roster := preload("res://src/twitch/adoptions.gd").new()
+var client_id := OS.get_environment("DEMIURGES_TWITCH_CLIENT_ID").strip_edges()
+var status := "Offline"
+var channel := ""
+var active := false
+var activation := ""
+var _http: HTTPRequest
+var _peer: WebSocketPeer
+var _handover: WebSocketPeer
+var _device := ""
+var _access := ""
+var _refresh := ""
+var _user := ""
+var _interval := 5
+var _expires := 0
+var _validate_at := 0
+var _refresh_at := 0
+var _next := 0
+var _deadline := 0
+var _timeout := 15
+var _retry := 1
+var _recent := {}
+
+func _init() -> void:
+	if client_id.is_empty(): client_id = ProjectSettings.get_setting("twitch/client_id", "")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _ready() -> void:
+	set_process(active)
+
+func _now() -> int:
+	return Time.get_ticks_msec() / 1000
+
+func _status(text: String) -> void:
+	status = text
+	changed.emit()
+
+func start() -> void:
+	if active or client_id.is_empty(): return
+	roster.clear()
+	active = true
+	set_process(true)
+	_status("Connecting to Twitch…")
+	_request("device", {"client_id": client_id, "scopes": SCOPE})
+
+func stop(reason := "Offline") -> void:
+	active = false
+	set_process(false)
+	_close_sockets()
+	if _http:
+		_http.cancel_request()
+		_http.queue_free()
+		_http = null
+	_access = ""
+	_refresh = ""
+	_device = ""
+	_user = ""
+	channel = ""
+	activation = ""
+	_recent.clear()
+	_next = 0
+	_retry = 1
+	roster.clear()
+	_status(reason)
+
+func _request(kind: String, data := {}) -> void:
+	var url := AUTH + kind
+	var headers := PackedStringArray()
+	var method := HTTPClient.METHOD_POST
+	var body := ""
+	match kind:
+		"validate":
+			method = HTTPClient.METHOD_GET
+			headers.append("Authorization: OAuth " + _access)
+		"subscribe":
+			url = EVENTS
+			headers.append("Authorization: Bearer " + _access)
+			headers.append("Client-Id: " + client_id)
+			headers.append("Content-Type: application/json")
+			body = JSON.stringify(data)
+		_:
+			headers.append("Content-Type: application/x-www-form-urlencoded")
+			body = HTTPClient.new().query_string_from_dict(data)
+	_http = HTTPRequest.new()
+	add_child(_http)
+	_http.timeout = 12
+	_http.max_redirects = 0
+	_http.request_completed.connect(_completed.bind(kind, _http), CONNECT_ONE_SHOT)
+	if _http.request(url, headers, method, body) != OK: stop("Twitch request failed")
+
+func _completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, kind: String, request: HTTPRequest) -> void:
+	if request != _http: return
+	_http.queue_free()
+	_http = null
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	var data: Dictionary = parsed if parsed is Dictionary else {}
+	if kind == "token" and not _device.is_empty() and data.get("message") in ["authorization_pending", "slow_down"]:
+		if data.message == "slow_down": _interval += 5
+		_next = _now() + _interval
+		return
+	if result != HTTPRequest.RESULT_SUCCESS or code >= 500 or code == 429:
+		if kind in ["subscribe", "validate"]:
+			_reconnect()
+			_validate_at = _next
+		else: stop("Twitch request failed")
+		return
+	if code == 401 and kind in ["subscribe", "validate"] and not _refresh.is_empty():
+		renew()
+		return
+	if code < 200 or code >= 300:
+		stop("Twitch authorization failed")
+		return
+	match kind:
+		"device":
+			_device = data.get("device_code", "")
+			activation = data.get("verification_uri", "")
+			if _device.is_empty() or not activation.begins_with("https://www.twitch.tv/activate"):
+				stop("Twitch request failed")
+				return
+			_interval = maxi(1, int(data.get("interval", 5)))
+			_expires = _now() + int(data.get("expires_in", 0))
+			_next = _now() + _interval
+			_status("Approve in your browser")
+			open_browser()
+		"token":
+			_device = ""
+			activation = ""
+			_access = data.get("access_token", "")
+			_refresh = data.get("refresh_token", "")
+			if _access.is_empty():
+				stop("Twitch authorization failed")
+				return
+			_refresh_at = _now() + maxi(30, int(data.get("expires_in", 14400)) - 120)
+			_status("Connecting to Twitch…")
+			_request("validate")
+		"validate":
+			_user = data.get("user_id", "")
+			channel = data.get("login", "")
+			if _user.is_empty() or data.get("client_id") != client_id or SCOPE not in data.get("scopes", []):
+				stop("Twitch authorization failed")
+				return
+			_validate_at = _now() + 3540
+			if not _peer: _open()
+		"subscribe":
+			_retry = 1
+			_status("Connected")
+
+func open_browser() -> void:
+	if not activation.is_empty(): OS.shell_open(activation)
+
+func _close_sockets() -> void:
+	if _peer: _peer.close()
+	if _handover: _handover.close()
+	_peer = null
+	_handover = null
+
+func renew() -> void:
+	if _refresh.is_empty():
+		stop("Twitch authorization failed")
+		return
+	_close_sockets()
+	_request("token", {"client_id": client_id, "grant_type": "refresh_token", "refresh_token": _refresh})
+
+func _open() -> void:
+	_peer = WebSocketPeer.new()
+	_peer.heartbeat_interval = 0
+	_deadline = _now() + 20
+	if _peer.connect_to_url(SOCKET) != OK: _reconnect()
+
+func _reconnect() -> void:
+	_close_sockets()
+	_next = _now() + _retry
+	_retry = mini(60, _retry * 2)
+	_status("Reconnecting…")
+
+func _process(_delta: float) -> void:
+	var now := _now()
+	if not active or _http: return
+	if not _device.is_empty():
+		if now >= _expires: stop("Twitch authorization expired")
+		elif now >= _next:
+			_request("token", {"client_id": client_id, "scopes": SCOPE, "device_code": _device,
+				"grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+		return
+	if now >= _refresh_at: renew()
+	elif now >= _validate_at: _request("validate")
+	elif not _peer:
+		if now >= _next: _open()
+	else:
+		# During Twitch maintenance the old socket keeps delivering chat
+		# until the replacement welcomes us with subscriptions intact.
+		if _handover:
+			_handover.poll()
+			if _handover.get_available_packet_count():
+				var welcome: Variant = JSON.parse_string(_handover.get_packet().get_string_from_utf8())
+				if welcome is Dictionary and welcome.get("metadata", {}).get("message_type") == "session_welcome":
+					_peer.close()
+					_peer = _handover
+					_handover = null
+					_deadline = now + _timeout
+			elif _handover.get_ready_state() == WebSocketPeer.STATE_CLOSED:
+				_reconnect()
+				return
+		_peer.poll()
+		if _peer.get_ready_state() == WebSocketPeer.STATE_CLOSED or now > _deadline:
+			_reconnect()
+			return
+		while _peer and not _http and _peer.get_available_packet_count():
+			var packet: Variant = JSON.parse_string(_peer.get_packet().get_string_from_utf8())
+			if packet is Dictionary: _receive(packet)
+
+func _receive(packet: Dictionary) -> void:
+	var meta: Dictionary = packet.get("metadata", {})
+	var payload: Dictionary = packet.get("payload", {})
+	_deadline = _now() + _timeout
+	match meta.get("message_type"):
+		"session_welcome":
+			var session: Dictionary = payload.session
+			_timeout = int(session.keepalive_timeout_seconds) + 5
+			_deadline = _now() + _timeout
+			_request("subscribe", {"type": "channel.chat.message", "version": "1",
+				"condition": {"broadcaster_user_id": _user, "user_id": _user},
+				"transport": {"method": "websocket", "session_id": session.id}})
+		"session_reconnect":
+			var url: String = payload.session.reconnect_url
+			_handover = WebSocketPeer.new()
+			if not url.begins_with("wss://") or _handover.connect_to_url(url) != OK: _reconnect()
+		"revocation": stop("Twitch authorization failed")
+		"notification":
+			if meta.get("subscription_type") != "channel.chat.message": return
+			var event: Dictionary = payload.get("event", {})
+			if event.get("broadcaster_user_id") != _user: return
+			if event.get("source_broadcaster_user_id", _user) not in [null, _user]: return
+			var id: String = meta.get("message_id", "")
+			if id.is_empty() or _recent.has(id): return
+			_recent[id] = true
+			if _recent.size() > 256: _recent.erase(_recent.keys()[0])
+			roster.command(event.chatter_user_id, event.chatter_user_login, event.message.text)

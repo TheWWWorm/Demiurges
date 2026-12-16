@@ -1002,7 +1002,8 @@ func clear_camera_view(camera_position: Vector3, target: Vector3, framed: Array 
 			centre += (part.global_transform * part.mesh.get_aabb()).get_center()
 			pieces += 1
 		if pieces > 0: bearing = Vector2(centre.x, centre.z) / pieces
-		if bearing.length() > 0.01 and absf(bearing.angle_to(outside)) < NEAR_SIDE_ANGLE:
+		# Slender street lamps only need the intersection tests below.
+		if not child.has_meta("sightline_only") and bearing.length() > 0.01 and absf(bearing.angle_to(outside)) < NEAR_SIDE_ANGLE:
 			_near_side[child] = true
 			if beyond: obscures = true
 		# A box crossing the line of sight is only a hint: a city quarter or a

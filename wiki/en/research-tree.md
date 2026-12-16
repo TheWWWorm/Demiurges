@@ -22,4 +22,12 @@ Two references do not match an existing node. A dashed arrow and **†** mark th
 
 Seven spell codes have no definition in either game's spell table: **EAGL, GEAG, AEAG, EAGP, CVTG, STTG and WLHR**. Their places show the code instead of an invented picture or spell. Ether Flash, Reset and Somnolent Gas have icons and disabled spell records; their links lead to the [cut cards](cut-content-el1).
 
+The Chaots' **Mountains wings** lists EAGL, GEAG, AEAG and EAGP. Both games contain an eagle model and texture that their programs pair together, but no record connects the model to any of these codes.
+
+**Cave Dwellers** lists CVTG and STTG. The first game has an unused tiger model whose mesh matches the tiger from *Evil Islands*. CVTG could mean "Cave Tiger", and STTG could be another tiger, but neither code is linked to the model and their names are unknown.
+
+The Synthets' **Life Synthesis** lists WLHR. It differs by one letter from [Walking Horror](card-wkhr) (`WKHR`), a Synthet creature absent from the tree. WLHR could be an older code or a typo, but the data does not establish that it is Walking Horror.
+
+!objects el1/Model/cr500@Creatures/Eagle00 = Eagle model (not linked to a card) | el1/Model/cr213@none = Unused tiger (no texture)
+
 Some branches also name spells whose faction differs in the released game. Those assignments are preserved. The same research table remains unchanged in Etherlords II. It lets us reconstruct the surviving design, but does not establish a complete or balanced research system.

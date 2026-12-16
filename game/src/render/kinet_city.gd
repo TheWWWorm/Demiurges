@@ -16,7 +16,9 @@ const TERRAIN_RINGS := [34.0,37.0,40.0,43.0,46.0,50.0,RADIUS]
 const HALL_OFFSET := Vector3(0.9,0,-6.07)
 const HALL_SCALE := Vector3(1.62,0.86,0.86)*BUILDING_SCALE
 
-enum { WALL, TILE, FLOOR, TIMBER, TRIM, DOOR, GLASS, SLATE, FLAG, IRON, PLINTH, COBALT, DIM, MEDIUM, LANTERN, STONE, BRASS, EFFIGY, WAX, FLAME }
+enum { WALL, TILE, FLOOR, TIMBER, TRIM, DOOR, GLASS, SLATE, FLAG, IRON, PLINTH, COBALT, DIM, MEDIUM, LANTERN, STONE, BRASS, EFFIGY, WAX, FLAME,
+	INDIGO, LINEN, OCHRE, JADE, MADDER, GILT, OAK, WICKER, CLAY, LEAF, APPLE, CONTACT }
+var _contact_material: StandardMaterial3D
 var _stone_aspect := 1.0
 var _stage: ELArena
 var _materials: Array[ShaderMaterial] = []
@@ -25,22 +27,28 @@ var _batch := {}
 func build(stage: ELArena) -> void:
 	_stage = stage
 	var profile := stage._profile
-	var castle := ELTexture.uncompressed(profile.texture("TerrainObjects/Alpha/BlueCastle00").get_image())
 	var paving := _square(profile)
 	if paving == null:
 		stage.errors.append("Cannot load Kinet city terrain")
 		return
 	var wall := ASHLAR
-	var roof := _patch(castle, Rect2i(292,345,84,48))
-	var beam := _patch(castle, Rect2i(132,155,33,130))
+	var atlas := ELTexture.uncompressed(preload("res://assets/arena/kinet-market.webp").get_image())
+	var beam := _patch(atlas,Rect2i(4,4,248,248))
+	var masonry := ELTexture.uncompressed(preload("res://assets/arena/kinet-metals-stone.webp").get_image())
+	var brass := _patch(masonry,Rect2i(4,4,248,248))
+	var iron := _patch(masonry,Rect2i(260,4,248,248))
+	var slate := _patch(masonry,Rect2i(4,260,248,248))
+	var marble := _patch(masonry,Rect2i(260,260,248,248))
+	var blue := ELTexture.uncompressed(preload("res://assets/arena/kinet-roof-glass.webp").get_image())
+	var roof := _patch(blue,Rect2i(1,1,254,249))
+	var glass := _patch(blue,Rect2i(260,4,248,248))
+	var cobalt := _patch(blue,Rect2i(4,260,248,248))
+	var lantern := _patch(blue,Rect2i(260,260,248,248))
 	var door := preload("res://assets/arena/kinet-door.webp")
 	var keep := ELTexture.uncompressed(profile.texture("CombatScenes/Mask/FortObject00").get_image())
 	var flag := _patch(keep, Rect2i(450,252,52,256))
-	var marble := LIMESTONE
-	# Diamond leadwork from the castle windows doubles as the transmission mask.
-	var glass := _patch(castle,Rect2i(171,7,12,30))
-	var textures := [wall, roof, paving, beam, marble, door, glass, marble, flag, beam, wall, marble, glass, glass, marble, marble, marble, marble]
-	var colours := ["e4efff","739cee","ffffff","91785e","eef7ff","c2c8d2","ffffff","818fa2","ffffff","49495a","667982","3466b2","ffffff","ffffff","e6ba71","aba99e","d6ac62","f8f2e7"]
+	var textures := [wall, roof, paving, beam, marble, door, glass, slate, flag, iron, wall, cobalt, glass, glass, lantern, LIMESTONE, brass, marble]
+	var colours := ["e4efff","e3efff","ffffff","baa694","eef7ff","c2c8d2","8a95bb","ccd6df","ffffff","d5d9e4","667982","efffff","8a95bb","8a95bb","fff1d2","aba99e","fff2d6","f8f2e7"]
 	for i in colours.size():
 		var mat := ShaderMaterial.new()
 		mat.shader = ELArena.LIT_SHADER
@@ -65,6 +73,16 @@ func build(stage: ELArena) -> void:
 		mat.set_shader_parameter("flame",key == FLAME)
 		stage._window_materials.append(mat)
 		_materials.append(mat)
+	var weave := _patch(atlas,Rect2i(260,4,248,248))
+	var finishes := {OAK:beam,WICKER:_patch(atlas,Rect2i(4,260,248,248)),
+			CLAY:_patch(atlas,Rect2i(260,260,248,248))}
+	var tints := ["5277ae","fff5dd","d99852","438e87","a44b43","f2bf75","b9afa1","dec59e","ffd3b7","669343","d23f28"]
+	for i in tints.size():
+		var mat := _materials[TRIM].duplicate() as ShaderMaterial
+		mat.set_shader_parameter("albedo_texture",finishes.get(INDIGO+i,weave))
+		mat.set_shader_parameter("albedo_tint",Color(tints[i]))
+		_materials.append(mat)
+		stage._lit_materials.append(mat)
 	# Keep the entire fighting circle on a single mesh so the Compatibility
 	# renderer never drops a hero's light halfway across the mosaic. Split
 	# only the surrounding streets, which have separate local light budgets.
@@ -98,26 +116,27 @@ func build(stage: ELArena) -> void:
 	# Roof outlines in the 1083 x 793 plan. The inn's two wings meet
 	# along the west side of its long street-facing range.
 	_row(Rect2(420,144,95,120),PI,3)
-	var inn := _row(Rect2(333,196,87,91),PI/2,3)
-	var cottage := _row(Rect2(632,110,62,69),PI/2,1)
-	var lodge := _row(Rect2(700,169,61,83),PI/2,1)
-	var west := _row(Rect2(296,429,141,78),-PI/2,2)
-	_row(Rect2(433,514,88,152),PI,2)
+	_row(Rect2(333,196,87,91),PI/2,3)
+	_row(Rect2(618,110,68,69),PI/2,1,0,INDIGO)
+	_row(Rect2(706,169,61,83),PI/2,1,3,OCHRE)
+	_row(Rect2(296,429,141,78),-PI/2,2)
+	# Recess the shop entrance to keep the canopy clear of the front rank.
+	_row(Rect2(433,535,88,131),PI,2,1,MADDER)
 	_row(Rect2(579,513,144,73),-PI/2,2)
 	_tower(_plan(Vector2(369,593)),true)
-	_walk(inn,Vector2(376,289),Vector2(376,363))
-	_walk(cottage,Vector2(663,180),Vector2(663,363))
-	_walk(lodge,Vector2(738,263),Vector2(671,263))
-	_walk(west,Vector2(366,428),Vector2(366,407))
+	_walk(Vector2(376,289),Vector2(376,363))
+	_walk(Vector2(652,180),Vector2(652,363))
+	_walk(Vector2(706,211),Vector2(660,211))
+	_walk(Vector2(366,428),Vector2(366,407))
 	_street_details()
 	# Keep the entire crown off the eaves and leave both entrances clear.
 	for point: Vector2 in [Vector2(302,414),Vector2(407,538),Vector2(588,616),
-			Vector2(515,127),Vector2(314,254),Vector2(604,160),Vector2(685,237)]:
+			Vector2(515,127),Vector2(314,254),Vector2(595,160),Vector2(710,264)]:
 		_prop("BluePine1_1",_plan(point),0.0,3.0)
 	# Sheltered groups of firs and half-buried rocks in the rear yards.
 	for grove: Vector3 in [Vector3(318,310,4.2),Vector3(407,312,3.8),Vector3(776,285,4.7),
 			Vector3(310,181,4.2),Vector3(363,151,6.1),Vector3(402,128,3.7),
-			Vector3(620,220,4.8),Vector3(743,133,4.0),Vector3(784,221,4.5),
+			Vector3(583,218,4.8),Vector3(743,133,4.0),Vector3(784,221,4.5),
 			Vector3(317,557,5.4),Vector3(343,643,4.6),Vector3(398,654,6.2),
 			Vector3(615,615,4.4),Vector3(659,632,6.8),Vector3(703,610,4.1),
 			Vector3(747,638,5.6),Vector3(764,552,6.0)]:
@@ -146,6 +165,7 @@ func build(stage: ELArena) -> void:
 			at *= 41.0/maxf(absf(at.x),absf(at.z))
 		at.y = _surface_height(at.length())-0.1
 		_prop("BlueEl_1" if tall else "BluePine1_1",at,point.y,7 if tall else 5)
+	_outer_houses()
 	_build_chase(stage,profile)
 	_vigil(profile)
 
@@ -212,8 +232,8 @@ func _candle(foot: Vector3, height: float, phase: float) -> void:
 		var b := (i+1)*TAU/16
 		var rim_a := top+_rad(a,0.095,0.013*sin(3*a+phase)+0.006*cos(5*a))
 		var rim_b := top+_rad(b,0.095,0.013*sin(3*b+phase)+0.006*cos(5*b))
-		_quad(WAX,base+_rad(a,0.098,0),base+_rad(b,0.098,0),rim_b,rim_a,Rect2(phase,0,0,height))
-		_quad(WAX,rim_a,rim_b,top+_rad(b,0.02,-0.038),top+_rad(a,0.02,-0.038),Rect2(phase,0.04,0,-0.04))
+		_quad(WAX,base+_rad(a,0.098,0),base+_rad(b,0.098,0),rim_b,rim_a,Rect2(phase+i/16.0,0,1.0/16,height))
+		_quad(WAX,rim_a,rim_b,top+_rad(b,0.02,-0.038),top+_rad(a,0.02,-0.038),Rect2(phase+i/16.0,0.04,1.0/16,-0.04))
 	for i in 5:
 		var angle := phase+i*TAU/5
 		var drop := 0.08+0.18*absf(sin(angle*1.7))
@@ -295,7 +315,7 @@ func _build_chase(stage: ELArena, profile: ELProfile) -> void:
 	chase._process(0.0)
 
 # Short walks of uneven stone slabs between the doorsteps and the roads.
-func _walk(house: ELModel, start: Vector2, end: Vector2) -> void:
+func _walk(start: Vector2, end: Vector2) -> void:
 	var a := _plan(start)
 	var delta := _plan(end)-a
 	var count := maxi(1,roundi(delta.length()/0.76))
@@ -310,29 +330,293 @@ func _walk(house: ELModel, start: Vector2, end: Vector2) -> void:
 			var size := across*(width-0.035)+along*(delta.length()/count-0.04)
 			_box(STONE if (i+int(side))%3 else TRIM,foot,size+Vector3.UP*0.045)
 
-	var path := _finish("DoorstepPath",false)
-	path.reparent(house,true)
+	# Paving stays visible when the orbit camera cuts away a nearby house.
+	_finish("DoorstepPath",false)
+
+func _outer_houses() -> void:
+	# Batch the distant gables by street. Keep the chase lane and gate axes open.
+	for street in 4:
+		for i in 6:
+			var variant := (i+street*2)%5
+			var half := 3.2+0.18*(variant%3)
+			var height := 9.6+variant*0.94
+			var base := Vector3((i-2.5)*7.9,-1.9,-45.5-(variant%2)*1.6)
+			_box(WALL,base,Vector3(half*2,height,5.6))
+			var eave := base+Vector3.UP*height
+			_box(COBALT,eave-Vector3.UP*0.25,Vector3(half*2+0.2,0.26,5.8))
+			_roof(eave,half+0.32,3.15,2.4+variant*0.27)
+			var stack := eave+Vector3(half*0.61,0,-1.3)
+			_box(PLINTH,stack,Vector3(0.74,3.2,0.72))
+			_box(TRIM,stack+Vector3.UP*3.2,Vector3(0.88,0.21,0.86))
+			_lancet(eave+Vector3(0,0.32,3.17),Vector3.LEFT,0.43,1.35,DIM)
+			for bay in 3:
+				_lancet(eave+Vector3((bay-1)*1.86,-2.8,2.83),Vector3.LEFT,0.48,1.94,
+						MEDIUM if (bay+variant)%3 == 0 else DIM)
+		var row := _finish("OuterStreet",false)
+		row.rotation.y = street*PI/2
+
+# Round spars and lashings follow the tension lines of the canvas.
+func _spar(key: int, start: Vector3, end: Vector3, radius: float) -> void:
+	var axis := (end-start).normalized()
+	var u := axis.cross(Vector3.BACK if absf(axis.z) < 0.9 else Vector3.UP).normalized()*radius
+	var v := axis.cross(u)
+	for i in 8:
+		var a := u*cos(i*TAU/8)+v*sin(i*TAU/8)
+		var b := u*cos((i+1)*TAU/8)+v*sin((i+1)*TAU/8)
+		_quad(key,start+a,end+a,end+b,start+b,Rect2(0,i/16.0,start.distance_to(end)/2,0.07))
+		_quad(key,end,end,end+b,end+a)
+
+func _canvas(x: float, t: float, width: float) -> Vector3:
+	var fold := 0.037*sin(x*14)+0.018*cos(x*23)
+	var dip := 0.12*cos(x*PI/width)
+	return Vector3(x,4.55-0.8*t-0.29*sin(PI*t)-t*dip+fold*(0.2+t),0.14+2.35*t)
+
+func _awning(width: float, stripe: int) -> void:
+	var panels := 9 if width > 7 else 7
+	var cuts := panels*6
+	_box(OAK,Vector3(0,4.32,0.2),Vector3(width,0.21,0.36))
+	for i in cuts:
+		var x := width*(float(i)/cuts-0.5)
+		var right := x+width/cuts
+		var fabric := stripe if i%12 < 6 else LINEN
+		var a := _canvas(x,0,width)
+		var b := _canvas(right,0,width)
+		for j in 8:
+			var c := _canvas(x,(j+1)/8.0,width)
+			var d := _canvas(right,(j+1)/8.0,width)
+			_quad(fabric,d,c,a,b,Rect2((i%6)/6.0,j/8.0,1.0/6,0.125))
+			a = c
+			b = d
+		var hem_a := a+Vector3(0,-0.23+0.03*cos(x*7),0.045)
+		var hem_b := b+Vector3(0,-0.23+0.03*cos(right*7),0.045)
+		_quad(fabric,hem_b,hem_a,a,b,Rect2((i%6)/6.0,0.85,1.0/6,0.15))
+		_quad(OCHRE,hem_b-Vector3.UP*0.033,hem_a-Vector3.UP*0.033,hem_a,hem_b)
+	_spar(OAK,Vector3(-width/2,3.54,2.38),Vector3(width/2,3.54,2.38),0.073)
+	for side: float in [-1,1]:
+		var post := Vector3(side*(width/2-0.1),0,2.36)
+		_spar(OAK,post,post+Vector3.UP*3.94,0.084)
+		_spar(OAK,post+Vector3(0,2.47,-0.02),post+Vector3(0,3.8,-1.23),0.056)
+		_spar(OAK,post+Vector3(0,3.56,0.22),post+Vector3(0,4.37,-2.16),0.06)
+		for j in 4:
+			_course(WICKER,post+Vector3.UP*(3.34+j*0.054),0.119,0.119,0.048,10)
+		_box(STONE,post,Vector3(0.26,0.28,0.26))
+
+# Turn the body, flared lip and recessed mouth from a single profile.
+func _vessel(foot: Vector3, glaze: int, height: float, radius: float, handles: bool) -> void:
+	var profile := [Vector2(0.54,0),Vector2(0.59,0.08),Vector2(0.77,0.19),
+		Vector2(0.98,0.36),Vector2(1,0.49),Vector2(0.99,0.54),Vector2(0.86,0.65),
+		Vector2(0.52,0.75),Vector2(0.38,0.83),Vector2(0.38,0.93),Vector2(0.53,0.97),
+		Vector2(0.53,1),Vector2(0.33,1),Vector2(0.3,0.88),Vector2(0.0,0.86)]
+	for i in profile.size()-1:
+		var a: Vector2 = profile[i]
+		var b: Vector2 = profile[i+1]
+		var key := GILT if i in [0,4,9,10,11] else IRON if i >= 12 else glaze
+		_course(key,foot+Vector3.UP*a.y*height,radius*a.x,radius*b.x,height*(b.y-a.y),14)
+	if handles:
+		for side: float in [-1,1]:
+			var last := foot+Vector3(side*radius*0.39,height*0.86,0)
+			for i in range(1,9):
+				var angle := i*PI/8
+				var next := foot+Vector3(side*radius*(0.39+0.62*i/8+0.58*sin(angle)),height*(0.68+0.18*cos(angle)),0)
+				var tangent := (next-last).normalized()
+				var across := tangent.cross(Vector3.BACK)*0.036
+				var depth := Vector3.BACK*0.036
+				for offset: Vector3 in [across,depth,-across,-depth]:
+					var edge := tangent.cross(offset)
+					_quad(GILT,last+offset-edge,last+offset+edge,next+offset+edge,next+offset-edge)
+				last = next
+
+# The bolts lie end-on, so the hollow cores and binding bands face the street.
+func _bolt(at: Vector3, dye: int, radius: float) -> void:
+	for i in 12:
+		var a := Vector3(cos(i*TAU/12),sin(i*TAU/12),0)*radius
+		var b := Vector3(cos((i+1)*TAU/12),sin((i+1)*TAU/12),0)*radius
+		var back := Vector3.FORWARD*0.88
+		_quad(dye,at+a,at+b,at+b+back,at+a+back)
+		for depth: float in [0.14,0.65]:
+			var band := at+Vector3.FORWARD*depth
+			var end := band+Vector3.FORWARD*0.046
+			_quad(GILT,band+a*1.03,band+b*1.03,end+b*1.03,end+a*1.03)
+		for ring in 4:
+			var outer: float = [1.0,0.83,0.44,0.27][ring]
+			var inner: float = [0.83,0.44,0.27,0.0][ring]
+			var key: int = [dye,LINEN,OCHRE,IRON][ring]
+			_quad(key,at+b*outer,at+a*outer,at+a*inner,at+b*inner)
+
+# A shallow woven rim with a filled interior, so the top reads from the orbit camera.
+func _basket(foot: Vector3, r: float, fruit: int) -> void:
+	_contact(foot,r*1.6,r*1.45)
+	_course(WICKER,foot,r*0.68,r,r*0.91,16)
+	var rim := foot+Vector3.UP*r*0.91
+	_course(WICKER,rim,r,r*1.04,r*0.1,16)
+	_course(WICKER,rim+Vector3.UP*r*0.1,r*1.04,r*0.89,0.008,16)
+	_course(OAK,rim+Vector3.UP*r*0.08,r,0,0.01,16)
+	for layer in 3:
+		var count := 9-layer*4
+		for i in count:
+			var p := rim+_rad(i*TAU/count+layer*0.51,r*(0.68-0.34*layer),r*(0.05+layer*0.3))
+			var size := r*(0.19+0.02*sin(i*3.4))
+			var skin := OCHRE if i%5 == 3 else fruit
+			_course(skin,p,size*0.72,size,size,7)
+			_course(skin,p+Vector3.UP*size,size,size*0.67,size*0.68,7)
+			_course(skin,p+Vector3.UP*size*1.68,size*0.67,0,size*0.15,7)
+
+func _herbs(hook: Vector3, peppers: bool) -> void:
+	var knot := hook-Vector3.UP*0.32
+	_spar(WICKER,hook,knot,0.017)
+	for i in 12:
+		var a := i*2.4
+		var tip := knot+_rad(a,0.08+0.13*sin(a*3),-0.28-i*0.046)
+		var x := _rad(a+PI/2,0.071,0)
+		var mid := knot.lerp(tip,0.65)+_rad(a,0.07,0)
+		_quad(LEAF,tip,mid-x,knot,mid+x)
+		_quad(LEAF,tip,mid+x,knot,mid-x)
+		if peppers:
+			_course(APPLE,tip,0.008,0.064,0.19,6)
+			_course(APPLE,tip+Vector3.UP*0.19,0.064,0,0.055,6)
+	_course(WICKER,knot-Vector3.UP*0.11,0.062,0.045,0.082)
+
+func _cloth_stack(base: Vector3, dye: int) -> void:
+	for i in 5:
+		var centre := base+Vector3(0.038*sin(i*3.7),i*0.114,0.038*cos(i*2.4))
+		var fabric: int = [MADDER,JADE,LINEN,INDIGO,dye][i]
+		_box(fabric,centre,Vector3(0.66,0.11,0.69))
+		var fold := centre+Vector3(0,0.055,0.344)
+		_spar(fabric,fold-Vector3.RIGHT*0.33,fold+Vector3.RIGHT*0.33,0.055)
+
+func _table(centre: Vector3, span: float) -> void:
+	_contact(centre,span*0.96,1.43)
+	for side: float in [-1,1]:
+		for end: float in [-1,1]:
+			var leg := centre+Vector3(side*(span/2-0.16),0,end*0.44)
+			_box(OAK,leg,Vector3(0.13,1.12,0.13))
+			_box(IRON,leg+Vector3.UP*0.81,Vector3(0.15,0.065,0.15))
+		_box(OAK,centre+Vector3(0,0.91,side*0.51),Vector3(span,0.19,0.11))
+	for j in 4:
+		_box(OAK,centre+Vector3(0,1.1,(j-1.5)*0.303),Vector3(span,0.105,0.294))
+
+# Keep the soft contact pass with the facade, out of the solid geometry.
+func _contact(at: Vector3, width: float, depth: float) -> void:
+	var x := Vector3.RIGHT*width
+	var z := Vector3.BACK*depth
+	var centre := at+Vector3.UP*0.014
+	_quad(CONTACT,centre-x-z,centre+x-z,centre+x+z,centre-x+z)
+
+func _flush_contacts(row: ELModel, placement: Transform3D) -> void:
+	if _contact_material == null:
+		var mask := Image.create_empty(64,64,false,Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var r := Vector2(x-31.5,y-31.5).length()/32
+				mask.set_pixel(x,y,Color(0.035,0.023,0.02,0.65*(1.0-smoothstep(0.24,1.0,r))))
+		mask.generate_mipmaps()
+		_contact_material = StandardMaterial3D.new()
+		_contact_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_contact_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_contact_material.albedo_texture = ImageTexture.create_from_image(mask)
+	var shade := MeshInstance3D.new()
+	shade.mesh = _commit(_batch[CONTACT])
+	_batch.erase(CONTACT)
+	shade.material_override = _contact_material
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shade.transform = placement
+	row.add_child(shade)
+
+func _drape(at: Vector3, fabric: int) -> void:
+	for i in 16:
+		var a := at+Vector3((i-8)*0.051,0,0.04*sin(i*1.22))
+		var b := at+Vector3((i-7)*0.051,0,0.04*sin((i+1)*1.22))
+		var c := a+Vector3(0,-0.73+0.06*cos(i*0.42),0.065)
+		var d := b+Vector3(0,-0.73+0.06*cos((i+1)*0.42),0.065)
+		var hem := Vector3.UP*0.044
+		var uv := Rect2(i/16.0,0,1.0/16,1)
+		_quad(fabric,b,a,a+Vector3.FORWARD,b+Vector3.FORWARD,uv)
+		_quad(fabric,d+hem,c+hem,a,b,uv)
+		_quad(OCHRE,d,c,c+hem,d+hem)
+
+func _wares(centre: Vector3, side: float, dye: int) -> void:
+	var table := centre+Vector3.UP*1.205
+	if side < 0:
+		_drape(table+Vector3(0.13,0.012,0.66),LINEN if dye != INDIGO else JADE)
+	var pottery := dye == INDIGO or (dye == MADDER and side < 0)
+	if pottery:
+		_vessel(table+Vector3(0.32*side,0,-0.23),CLAY,1.06,0.32,true)
+		_vessel(table+Vector3(-0.33*side,0,-0.22),JADE,0.76,0.27,false)
+		for j in 3:
+			var glaze: int = [CLAY,LINEN,OCHRE][j]
+			_vessel(table+Vector3((j-1)*0.42,0,0.32),glaze,0.43+j*0.089,0.17,j==1)
+		var jar := centre+Vector3(side*0.39,0,0.77)
+		_contact(jar,0.51,0.48)
+		_vessel(jar,CLAY,0.92,0.3,true)
+	else:
+		_cloth_stack(table+Vector3(side*0.43,0,0.08),dye)
+		for j in 3:
+			var bolt := table+Vector3(-side*(0.14+0.31*j),0.16,0.56-0.05*j)
+			var fabric: int = [MADDER,JADE,INDIGO][j]
+			_bolt(bolt,fabric,0.154)
+			if j < 2:
+				_bolt(bolt+Vector3(-side*0.15,0.263,-0.1),LINEN if j == 0 else dye,0.154)
+		_basket(centre+Vector3(side*0.41,0,0.79),0.34,LEAF)
+	_basket(centre+Vector3(-side*0.33,0,1.13),0.44,APPLE if side > 0 else OCHRE)
+
+# Open timber stalls straddle the original threshold. Keep them in the house
+# mesh group so camera cutaways remove the whole storefront together.
+func _storefront(width: float, dye: int) -> void:
+	_awning(width-0.08,dye)
+	var inner := 1.15
+	var outer := width*0.5-0.23
+	var span := outer-inner
+	for side: float in [-1,1]:
+		var centre := Vector3(side*(inner+outer)*0.5,0,0)
+		_box(OAK,centre,Vector3(span,3.54,0.25))
+		_box(DIM,centre+Vector3(0,1.11,0.15),Vector3(span-0.16,2.2,0.06))
+		for bar in 3:
+			_box(OAK,centre+Vector3((bar-1)*span/4,1.11,0.19),Vector3(0.054,2.2,0.09))
+		_box(OAK,centre+Vector3(0,2.86,0.22),Vector3(span,0.11,0.09))
+		_box(OAK,centre+Vector3(0,1.76,0.46),Vector3(span,0.11,0.59))
+		for j in 3:
+			var at := centre+Vector3((j-1)*span*0.29,1.87,0.48)
+			if dye == OCHRE:
+				_bolt(at+Vector3(0,0.24,0.38),MADDER if j == 1 else JADE,0.24)
+			else:
+				_vessel(at,CLAY if j != 1 else LINEN,0.65+j*0.12,0.215,false)
+		var table := centre+Vector3.BACK*1.66
+		_table(table,span)
+		_wares(table,side,dye)
+		_herbs(centre+Vector3(0.17*side,3.52,2.38),side > 0)
+		_herbs(centre+Vector3(-0.46*side,3.52,2.38),side < 0)
 
 func _street_details() -> void:
-	# Timber seats and iron lanterns at the street corners.
-	for site: Vector3 in [Vector3(339,314,0),Vector3(378,538,PI),Vector3(613,260,PI/2)]:
+	# Hewn limestone benches on flared piers beside the lanterns.
+	for site: Vector3 in [Vector3(339,314,0),Vector3(378,538,PI),Vector3(611,250,-PI/2)]:
 		for side: float in [-1,1]:
-			_box(SLATE,Vector3(side,0,0),Vector3(0.26,0.62,0.8))
-			_box(IRON,Vector3(side,0,-0.32),Vector3(0.11,1.39,0.12))
-		for i in 3:
-			_box(TIMBER,Vector3(0,0.62,i*0.28-0.28),Vector3(2.78,0.13,0.26))
-		for i in 2:
-			_box(TIMBER,Vector3(0,0.89+i*0.25,-0.37),Vector3(2.78,0.21,0.1))
+			var pier := Vector3(side*0.91,0,0)
+			_course(STONE,pier,0.52,0.32,0.23)
+			_course(TRIM,pier+Vector3.UP*0.23,0.32,0.45,0.39)
+			_course(COBALT,pier+Vector3.UP*0.26,0.35,0.37,0.07)
+		_box(SLATE,Vector3.UP*0.62,Vector3(2.8,0.1,0.92))
+		_box(BRASS,Vector3.UP*0.69,Vector3(2.88,0.04,0.98))
+		_box(TRIM,Vector3.UP*0.72,Vector3(2.97,0.24,1.05))
 		var post := Vector3(1.95,0,0)
 		_box(PLINTH,post,Vector3(0.55,0.39,0.55))
+		_box(SLATE,post+Vector3.UP*0.38,Vector3(0.62,0.09,0.62))
+		_course(BRASS,post+Vector3.UP*0.47,0.26,0.15,0.24)
 		_course(IRON,post+Vector3.UP*0.39,0.16,0.08,2.48)
+		for height: float in [0.71,2.62,2.79]:
+			_course(BRASS,post+Vector3.UP*height,0.18,0.17,0.066)
 		_course(BRASS,post+Vector3.UP*2.87,0.15,0.39,0.18,4)
 		_box(LANTERN,post+Vector3.UP*3.05,Vector3(0.44,0.61,0.44))
+		for height: float in [3.05,3.54,3.64]:
+			_box(IRON,post+Vector3.UP*height,Vector3(0.51,0.04,0.51))
 		for x: float in [-0.22,0.22]:
 			for z: float in [-0.22,0.22]:
 				_box(IRON,post+Vector3(x,3.05,z),Vector3(0.045,0.61,0.045))
+				_spar(BRASS,post+Vector3(x,3.06,z),post+Vector3(-x,3.54,z),0.018)
+				_spar(BRASS,post+Vector3(x,3.06,z),post+Vector3(x,3.54,-z),0.018)
 		_course(COBALT,post+Vector3.UP*3.66,0.55,0,0.42,4)
+		_course(BRASS,post+Vector3.UP*4.01,0.1,0.04,0.19)
 		var bench := _finish("StreetBench")
+		bench.set_meta("sightline_only",true)
 		bench.position = _plan(Vector2(site.x,site.y))
 		bench.rotation.y = site.z
 
@@ -367,7 +651,9 @@ func _rampart(turn: float, distance: float, extent: float, opening: float) -> vo
 		_box(COBALT,base+Vector3.UP*6.2,Vector3(span,0.44,3.5))
 		_box(TRIM,base+Vector3.UP*6.64,Vector3(span,0.28,3.7))
 		for j in int(span/2.5):
-			_box(WALL,Vector3(side*(opening+1.25+j*2.5),6.92,-distance),Vector3(1.4,1.1,3.3))
+			var merlon := Vector3(side*(opening+1.25+j*2.5),6.92,-distance)
+			_box(WALL,merlon,Vector3(1.4,1.1,3.3))
+			_box(SLATE,merlon+Vector3.UP*1.1,Vector3(1.54,0.17,3.44))
 		var wall := _finish("CurtainWall")
 		wall.rotation.y = turn
 		wall.scale.y = 0.58
@@ -384,7 +670,8 @@ func _tower(spot: Vector3, belfry: bool) -> void:
 	_course(TRIM,Vector3.UP*(h+0.52),2.65,2.65,0.22)
 	_course(TILE,Vector3.UP*(h+0.74),2.8,1.55,1.45)
 	_course(TILE,Vector3.UP*(h+2.19),1.55,0.12,4.1)
-	_course(TRIM,Vector3.UP*(h+6.29),0.19,0,1.2)
+	_course(BRASS,Vector3.UP*(h+6.29),0.19,0,1.2)
+	_course(BRASS,Vector3.UP*(h+2.17),1.63,1.55,0.12)
 	var tower := _finish("Belfry" if belfry else "Watchtower")
 	tower.position = spot
 	tower.scale = (Vector3(1.0,0.8,1.0) if belfry else Vector3(1.68,0.94,1.68))*BUILDING_SCALE
@@ -553,10 +840,11 @@ func _finish(label: String, tall := true) -> ELModel:
 	_stage.objects_loaded += 1
 	return model
 
-func _flush(model: ELModel, tall: bool) -> void:
+func _flush(model: ELModel, tall: bool, placement := Transform3D.IDENTITY) -> void:
 	for key: int in _batch:
 		var mesh := _commit(_batch[key])
 		var part := MeshInstance3D.new()
+		part.transform = placement
 		part.mesh = mesh
 		var material := _materials[key] as ShaderMaterial
 		if model.name in ["Hall","HallTerrace"] and key in [WALL,TRIM,STONE,SLATE,PLINTH,BRASS,DOOR]:
@@ -609,9 +897,25 @@ func _rad(angle: float, radius: float, y: float) -> Vector3:
 	return Vector3(cos(angle) * radius, y, sin(angle) * radius)
 
 func _course(key: int, centre: Vector3, r0: float, r1: float, height: float, sides := 8) -> void:
+	# Project each shingled face along the pitch. The apex shares the
+	# centre of the base UV span so the courses stay level on tapered roofs.
+	var half := maxf(r0,r1)*sin(PI/sides)
+	var slope := Vector2(height,(r0-r1)*cos(PI/sides)).length()
 	for i in sides:
 		var a := TAU * (i - 0.5) / sides
 		var b := TAU * (i + 0.5) / sides
+		if key == TILE:
+			var surface := _tool(TILE)
+			var rim := centre+_rad(a,r0,0)
+			var peak := centre+_rad(b,r1,height)
+			var points := [rim,centre+_rad(b,r0,0),peak]
+			if r1 > 0: points.append_array([rim,peak,centre+_rad(a,r1,height)])
+			var tangent := _rad(i*TAU/sides+PI/2,1,0)
+			for point: Vector3 in points:
+				var u := ((point-centre).dot(tangent)+half)/2.5
+				surface.set_uv(Vector2(u,slope/1.6 if point.y == centre.y else 0.0))
+				surface.add_vertex(point)
+			continue
 		var width := maxf(r0,r1) * TAU / sides
 		var uv := Rect2(i * width / 4.0, 0, width / 4.0, maxf(0.13, height / 4.0))
 		_quad(key, centre + _rad(a,r0,0), centre + _rad(b,r0,0), centre + _rad(b,r1,height), centre + _rad(a,r1,height), uv)
@@ -644,14 +948,21 @@ func _box(key: int, foot: Vector3, size: Vector3) -> void:
 	var z := Vector3.BACK * size.z * 0.5
 	var y := Vector3.UP * size.y
 	# Compensate for the hall’s wider local X axis on the masonry.
-	var uv := Rect2(0,0,size.x*_stone_aspect/2.5,size.y/2.5)
+	var repeat_size := 1.1 if key in [IRON,BRASS,COBALT,WICKER] else 2.5
+	var uv := Rect2(0,0,size.x*_stone_aspect/repeat_size,size.y/repeat_size)
+	var side_uv := Rect2(0,0,size.z/repeat_size,size.y/repeat_size)
+	var cap_uv := Rect2(0,0,uv.size.x,side_uv.size.x)
+	if key == LANTERN:
+		uv = Rect2(0,0,1,1)
+		side_uv = uv
+		cap_uv = uv
 	if foot.y > 0.0:
-		_quad(key,foot-x+z,foot+x+z,foot+x-z,foot-x-z,Rect2(0,0,size.x*_stone_aspect/2.5,size.z/2.5))
+		_quad(key,foot-x+z,foot+x+z,foot+x-z,foot-x-z,cap_uv)
 	_quad(key,foot+x+z,foot-x+z,foot-x+z+y,foot+x+z+y,uv)
 	_quad(key,foot-x-z,foot+x-z,foot+x-z+y,foot-x-z+y,uv)
-	_quad(key,foot+x-z,foot+x+z,foot+x+z+y,foot+x-z+y,Rect2(0,0,size.z/2.5,size.y/2.5))
-	_quad(key,foot-x+z,foot-x-z,foot-x-z+y,foot-x+z+y,Rect2(0,0,size.z/2.5,size.y/2.5))
-	_quad(key,foot-x-z+y,foot+x-z+y,foot+x+z+y,foot-x+z+y,Rect2(0,0,size.x*_stone_aspect/2.5,size.z/2.5))
+	_quad(key,foot+x-z,foot+x+z,foot+x+z+y,foot+x-z+y,side_uv)
+	_quad(key,foot-x+z,foot-x-z,foot-x-z+y,foot-x+z+y,side_uv)
+	_quad(key,foot-x-z+y,foot+x-z+y,foot+x+z+y,foot-x+z+y,cap_uv)
 
 func _roof(foot: Vector3, half: float, deep: float, height: float) -> void:
 	var x := Vector3.RIGHT * half
@@ -693,7 +1004,7 @@ func _crest(at: Vector3, size: float) -> void:
 
 # Model the frontages in world units. The plan determines the bay count,
 # never the scale of doors, windows or masonry.
-func _row(outline: Rect2, turn: float, floors: int) -> ELModel:
+func _row(outline: Rect2, turn: float, floors: int, shop_face := -1, dye := INDIGO) -> void:
 	var centre := _plan(outline.get_center())
 	var size := outline.size/PLAN_SCALE
 	var span := (size.y if turn == PI else size.x)-0.44
@@ -718,7 +1029,8 @@ func _row(outline: Rect2, turn: float, floors: int) -> ELModel:
 		var width := span if i%2 == 0 else depth
 		var face := normal*body*0.5
 		var street_end := i%2 == 1 and floors == 2 and centre.dot(normal.rotated(Vector3.UP,turn)) < 0
-		_frontage(face,normal,width,levels,i == 0 or street_end,lamps)
+		var entrance := i == shop_face if floors == 1 and shop_face >= 0 else i == 0 or street_end
+		_frontage(face,normal,width,levels,entrance,lamps,i == shop_face)
 	# A projecting central gable breaks up the long eave above the front door.
 	if floors == 2:
 		_roof(Vector3(0,height+0.12,depth/2-0.7),1.53,1.16,1.58)
@@ -730,14 +1042,16 @@ func _row(outline: Rect2, turn: float, floors: int) -> ELModel:
 	var right := left+Vector3.RIGHT*(span+0.44)
 	var slope := Vector3(0,rise,-half)
 	var back := Vector3.FORWARD*(2*half)
-	var uv := Rect2(0,0,span/2.5,slope.length()/1.6)
 	# Hip the ends of the long street houses so slate faces the square too.
 	var hip := half*0.78 if floors == 2 else 0.0
 	var inset := Vector3.RIGHT*hip
 	var ridge_left := left+slope+inset
 	var ridge_right := right+slope-inset
-	_quad(TILE,right,left,ridge_left,ridge_right,uv)
-	_quad(TILE,left+back,right+back,ridge_right,ridge_left,uv)
+	var tiles := _tool(TILE)
+	for point: Vector3 in [right,left,ridge_left,right,ridge_left,ridge_right,
+			left+back,right+back,ridge_right,left+back,ridge_right,ridge_left]:
+		tiles.set_uv(Vector2(point.x/2.5,0.0 if point.y > left.y else slope.length()/1.6))
+		tiles.add_vertex(point)
 	_box(SLATE,Vector3.UP*(height+rise+0.08),Vector3(span+0.58-2*hip,0.12,0.16))
 	for side: float in [-1,1]:
 		var end := left if side < 0 else right
@@ -767,6 +1081,12 @@ func _row(outline: Rect2, turn: float, floors: int) -> ELModel:
 			_lancet(foot+Vector3(0,0.19,0.025),Vector3.LEFT,0.44,1.24,DIM)
 			_box(SLATE,foot+Vector3(0,0.09,0),Vector3(1.25,0.1,0.2))
 	var row := _finish("Townhouse")
+	if shop_face >= 0:
+		var basis := Basis(Vector3.UP,shop_face*PI/2)
+		_storefront(span if shop_face%2 == 0 else depth,dye)
+		var placement := Transform3D(basis,basis.z*body*0.5)
+		_flush_contacts(row,placement)
+		_flush(row,true,placement)
 	row.rotation.y = turn
 	row.scale = Vector3.ONE*BUILDING_SCALE
 	# Scale both wings about their shared corner to preserve the L.
@@ -775,9 +1095,8 @@ func _row(outline: Rect2, turn: float, floors: int) -> ELModel:
 		centre = join+(centre-join)*BUILDING_SCALE
 	row.position = centre
 	for lamp in lamps: _lamp(row,lamp)
-	return row
 
-func _frontage(face: Vector3, normal: Vector3, width: float, levels: int, entry: bool, lamps: Array[Vector3]) -> void:
+func _frontage(face: Vector3, normal: Vector3, width: float, levels: int, entry: bool, lamps: Array[Vector3], shop: bool) -> void:
 	var across := normal.cross(Vector3.UP)
 	var height := GROUND_STOREY+(levels-1)*UPPER_STOREY
 	for side: float in [-1,1]:
@@ -804,7 +1123,7 @@ func _frontage(face: Vector3, normal: Vector3, width: float, levels: int, entry:
 		_course(IRON,lantern+Vector3.UP*0.32,0.26,0.06,0.14,4)
 		_box(LANTERN,lantern,Vector3(0.24,0.32,0.24))
 		_box(IRON,lantern-Vector3.UP*0.07,Vector3(0.32,0.07,0.32))
-		lamps.append(lantern+normal*0.86)
+		lamps.append(face+normal*2.85+Vector3.UP*2.64 if shop else lantern+normal*0.86)
 		if width > 12:
 			lamps.append(face-across*3.6+normal*1.24+Vector3.UP*2.35)
 	# Plan both storeys on the same axes. Reserve a full bay above the
@@ -820,6 +1139,7 @@ func _frontage(face: Vector3, normal: Vector3, width: float, levels: int, entry:
 			for y: float in [0.42,GROUND_STOREY,height-0.38]:
 				_box(STONE,pier+Vector3.UP*y,across.abs()*0.32+normal.abs()*0.33+Vector3.UP*0.18)
 	for level in levels:
+		if shop and level == 0: continue
 		var sill := face+normal*0.025+Vector3.UP*(1.12 if level == 0 else GROUND_STOREY+0.34)
 		var pane_height := 2.82 if level == 0 else UPPER_STOREY-0.68
 		var half_width := minf(0.49,pitch*0.31)
@@ -963,6 +1283,44 @@ func _carving(profile: ELProfile, texture: String) -> Texture2D:
 	profile._textures[key] = ImageTexture.create_from_image(image)
 	return profile._textures[key]
 
+# Some narrow side faces in the source figures share an entire UV edge.
+# Unfold only those triangles into a small patch of the carving, leaving
+# the shared animated mesh and its painted front faces untouched.
+func _carved_mesh(source: ArrayMesh, frame: int) -> ArrayMesh:
+	var arrays: Array = source.get_meta("source_arrays")
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var seams := {}
+	for i in range(0,indices.size(),3):
+		var a := uv[indices[i]]
+		var b := uv[indices[i+1]]
+		var c := uv[indices[i+2]]
+		if absf((b-a).cross(c-a)) < 1e-10: seams[i] = true
+	if seams.is_empty(): return source
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	if source.has_meta("morph_positions"):
+		var frames: Array = source.get_meta("morph_positions")
+		var pose := mini(frame,frames.size()-1)
+		vertices = frames[pose]
+		normals = source.surface_get_blend_shape_arrays(0)[pose][Mesh.ARRAY_NORMAL]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0,indices.size(),3):
+		var origin := uv[indices[i]]
+		for j in 3:
+			var index := indices[i+j]
+			var tex := uv[index]
+			if seams.has(i):
+				tex = origin+Vector2(0.009 if j == 1 else 0.0,0.009 if j == 2 else 0.0)
+			surface.set_uv(tex)
+			surface.set_normal(normals[index])
+			surface.add_vertex(vertices[index])
+	surface.index()
+	var mesh := surface.commit()
+	mesh.set_meta("source_arrays",mesh.surface_get_arrays(0))
+	return mesh
+
 # Pose each winged Kinet once, independently of the live combatants.
 func _guardian(terrace: ELModel, pedestal: Vector3, side: float) -> void:
 	var profile := _stage._profile
@@ -979,8 +1337,10 @@ func _guardian(terrace: ELModel, pedestal: Vector3, side: float) -> void:
 	var stone := _carving(profile,texture)
 	material.set_shader_parameter("albedo_texture",stone)
 	_stage._lit_materials.append(material)
+	var pose := 0
 	if statue.play("cidle"):
-		statue.apply_frame(floorf(statue.clip_frames()*0.25))
+		pose = floori(statue.clip_frames()*0.25)
+		statue.apply_frame(pose)
 	statue.set_process(false)
 	var bounds := ELTreeWind.local_bounds(statue)
 	statue.scale = Vector3.ONE * (4.25 / bounds.size.y)
@@ -988,6 +1348,7 @@ func _guardian(terrace: ELModel, pedestal: Vector3, side: float) -> void:
 	statue.position = terrace.transform*pedestal-Vector3.UP*(bounds.position.y*statue.scale.y+0.02)
 	for part: MeshInstance3D in statue.parts.values():
 		if part.mesh == null: continue
+		part.mesh = _carved_mesh(part.mesh,pose)
 		part.material_override = material
 		part.set_meta("albedo",stone)
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

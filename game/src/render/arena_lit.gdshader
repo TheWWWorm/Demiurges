@@ -46,12 +46,16 @@ void fragment() {
 	if (city_pane > 0.0) {
 		float transmission = 1.0;
 		if (leaded_glass) {
-			// The dark lead strips in the castle atlas interrupt the light.
+			// The dark lead strips interrupt the light.
 			float blue = OUTPUT_IS_SRGB ? arena_to_linear(base.rgb).b : base.b;
 			float edge = min(UV.x, 1.0 - UV.x);
 			transmission = mix(0.065, 0.89, smoothstep(0.004, 0.13, blue))
 				* mix(0.28, 1.0, smoothstep(0.0, 0.25, edge))
 				* smoothstep(0.0, 0.35, UV.y) * (1.0 - smoothstep(0.8, 1.0, UV.y));
+		} else {
+			// Preserve the variation of amber lantern glass after dark.
+			float amber = OUTPUT_IS_SRGB ? arena_to_linear(base.rgb).g : base.g;
+			transmission = mix(0.32, 1.0, smoothstep(0.18, 0.69, amber));
 		}
 		vec3 candle = vec3(1.48, 0.61, 0.17) * city_pane * window_gain * transmission;
 		EMISSION = OUTPUT_IS_SRGB ? arena_to_srgb(candle) : candle;

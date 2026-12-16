@@ -108,6 +108,10 @@ Spend a camp action rehearsing one spell from your active book, and it can occup
 
 **Resume expedition** restores the current room and combat state, including future battle randomness. A failed save pauses play until **Retry Save** succeeds. Active duels cannot be restarted. Versions 1–14 retain their saved rules; start a new run for artifact projects and recharging. See the [Expedition guide](docs/expedition_expansion.md) and [lore sources](docs/expedition_lore_sources.md).
 
+## Adopt a Creature
+
+Open **Options → Gameplay → Twitch · Adopt a Creature** to add up to five names by hand or connect a Twitch channel on a configured desktop build. Viewers type `!join` once to follow a friendly creature in duels and Autochess. Type `!leave` to drop out. [Setup and rotation rules](docs/twitch.md).
+
 ## Autochess
 
 With Etherlords II installed, select **Autochess** on the main menu. Nine heroes recruit Etherlords II creatures from one shared pool, evolve three copies into stronger forms, combine faction alliances and fight real-time battles on the game's battlefields; the last hero standing wins. Creature stats come from the originals' Power and Toughness, their abilities are adapted to real time, and rewards after neutral rounds are the game's own enchantments and artifacts. Play against eight computer heroes or online with a room code or by address. See [Autochess](https://demiurges.wwworm.com/wiki/en/autochess) in the wiki.

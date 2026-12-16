@@ -22,6 +22,8 @@ const BOLTS_LAND := 1.6
 
 var profile: ELProfile
 var settings: Dictionary = {}
+const Adoptions := preload("res://src/twitch/adoptions.gd")
+var adoptions: Adoptions
 var game: ELAutochessMatch
 var me := 0
 var watched := 0
@@ -2300,6 +2302,11 @@ func _draw_overlay() -> void:
 	if game == null or not is_instance_valid(board) or _overview.visible: return
 	var font := get_theme_default_font()
 	var s := ui_scale
+	if adoptions != null and watched == me and not adoptions.viewers.is_empty():
+		var eligible := []
+		for unit: Dictionary in company().army:
+			if unit.deployed: eligible.append(int(unit.uid))
+		adoptions.update(game.get_instance_id(), eligible, game.round_number)
 	if board.battle == null:
 		var prepared := _placed(board.preparation_rows(viewed().army), s, FLAG_ROW)
 		for row: Dictionary in prepared:
@@ -2308,6 +2315,7 @@ func _draw_overlay() -> void:
 			var at: Vector2 = row.screen
 			var values := _stats(String(row.code), int(row.family), int(row.rank))
 			_draw_head(font, at, int(row.rank), H.line_accent(int(row.family)), "%d/%d" % [int(values.health), int(values.health)], 1.0, Color("5aa6c8"), s)
+			_draw_viewer(font, row, s)
 			_draw_item(at, viewed().item_for(int(row.uid)), s)
 			_draw_flags(at, values, viewed().item_for(int(row.uid)), s)
 			var outline := board.screen_rect(camera, row.model)
@@ -2318,6 +2326,7 @@ func _draw_overlay() -> void:
 		var at: Vector2 = row.screen
 		var color := Color("5aa6c8") if row.friend else Color("c8574f")
 		_draw_head(font, at, int(row.rank), H.cost_accent(int(row.tier)), str(ceili(float(row.hp))), float(row.hp) / maxf(1.0, float(row.max)), color, s, float(row.shield) / maxf(1.0, float(row.max)))
+		_draw_viewer(font, row, s)
 		var carrier := viewed() if row.friend else (game.companies[rival] if rival >= 0 else null)
 		if carrier != null: _draw_item(at, carrier.item_for(int(row.uid)), s, float(row.get("pop", 0.0)))
 	# The heroes on the sideline: their name and the tournament health left.
@@ -2345,6 +2354,10 @@ func _draw_overlay() -> void:
 
 ## Rows with their head marks' screen points ("screen"), the nearer
 ## figures' first; a mark that would cover another is lifted above it.
+func _draw_viewer(font: Font, row: Dictionary, s: float) -> void:
+	if row.has("viewer"):
+		H.centered(overlay, font, row.viewer, row.screen - Vector2(0, 42 * s), roundi(15 * s), Color("ffe3a1"), 4)
+
 func _placed(rows: Array, s: float, below := 0.0) -> Array:
 	var result := []
 	for row: Dictionary in rows:
@@ -2353,12 +2366,23 @@ func _placed(rows: Array, s: float, below := 0.0) -> Array:
 		result.append(row)
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.screen.y > b.screen.y)
 	var taken: Array[Rect2] = []
-	var size := Vector2(58, 42 + below) * s
-	var anchor := Vector2(29, 38) * s
 	# Beside the figure first, then above it: a mark stays close to its owner.
 	var moves := [Vector2.ZERO, Vector2(-0.55, 0), Vector2(0.55, 0), Vector2(0, -1), Vector2(-0.55, -1), Vector2(0.55, -1)]
+	if adoptions != null and watched == me and not adoptions.assigned.is_empty():
+		# Keep the taller nameplates below the shop in a crowded melee.
+		taken.append(Rect2(0, 0, 820 * s, 170 * s))
+		moves.append_array([Vector2(-1, 0), Vector2(1, 0), Vector2(-1, -1), Vector2(1, -1),
+			Vector2(0, 1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1.6, 0), Vector2(1.6, 0),
+			Vector2(-1.6, 1), Vector2(1.6, 1), Vector2(0, 2), Vector2(-1, 2), Vector2(1, 2)])
 	for row: Dictionary in result:
 		var at: Vector2 = row.screen
+		var size := Vector2(58, 42 + below) * s
+		var anchor := Vector2(29, 38) * s
+		if adoptions != null and watched == me and row.get("friend", true) and adoptions.assigned.has(row.uid):
+			row.viewer = adoptions.tag(row.uid)
+			size.x = maxf(size.x, get_theme_default_font().get_string_size(row.viewer, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(15 * s)).x + 8)
+			size.y += 20 * s
+			anchor = Vector2(size.x * 0.5, 58 * s)
 		var chosen := Rect2(at - anchor, size)
 		for move: Vector2 in moves:
 			var mark := Rect2(at - anchor + move * size, size)

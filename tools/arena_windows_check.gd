@@ -2,6 +2,46 @@ extends SceneTree
 ## Installed combat atlases: actual window meshes and their day/night transition.
 func _initialize() -> void: _run.call_deferred()
 
+func _check_city_surfaces(arena: ELArena) -> bool:
+	var checked := 0
+	var failures := 0
+	var textures := {}
+	for part: MeshInstance3D in arena.find_children("*","MeshInstance3D",true,false):
+		if part.mesh == null: continue
+		var shader := part.material_override as ShaderMaterial
+		if shader == null or shader.shader not in [ELArena.LIT_SHADER,preload("res://src/render/kinet_candle.gdshader")]: continue
+		# Flame UVs encode animation phase and height rather than texture coordinates.
+		if shader.shader != ELArena.LIT_SHADER and shader.get_shader_parameter("flame"): continue
+		var texture := shader.get_shader_parameter("albedo_texture") as Texture2D
+		if texture == null:
+			printerr("Missing city texture on ",part.get_path())
+			failures += 1
+			continue
+		textures[texture] = true
+		if not part.mesh.has_meta("source_arrays"): continue
+		var arrays: Array = part.mesh.get_meta("source_arrays")
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		checked += 1
+		if uv.is_empty() or indices.is_empty():
+			printerr("Missing UVs or indices on ",part.get_path())
+			failures += 1
+			continue
+		for i in range(0,indices.size(),3):
+			var a := uv[indices[i]]
+			var b := uv[indices[i+1]]
+			var c := uv[indices[i+2]]
+			var area := (b-a).cross(c-a)
+			if not is_finite(area) or absf(area) < 1e-10:
+				var p := vertices[indices[i]]
+				if (vertices[indices[i+1]]-p).cross(vertices[indices[i+2]]-p).length_squared() < 1e-16: continue
+				printerr("Collapsed city UVs on ",part.get_path()," ",a,b,c)
+				failures += 1
+				break
+	print("KINET MATERIALS: ",checked," meshes, ",textures.size()," textures, ",failures," failures")
+	return checked > 0 and failures == 0
+
 func _run() -> void:
 	var paths: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://profiles.json"))
 	var failures := 0
@@ -32,6 +72,7 @@ func _run() -> void:
 					ok = ok and swarm.get_instance_transform(96).origin.z < -14.0
 			if id == "Green.002": ok = ok and arena._ground_fog.material_override.get_shader_parameter("mist_glow") == 1.0
 			if id == "KinetsCity.001":
+				ok = _check_city_surfaces(arena) and ok
 				ok = ok and id in ELDuelMatch.arenas(profile) and ELDayNight.outdoor_arena(id)
 				ok = ok and arena._ground != null and arena._camera_obstacles.size() >= 4
 				ok = ok and arena._window_lamps.size() <= 24 and not arena._backdrop_materials.is_empty()
@@ -98,6 +139,17 @@ func _run() -> void:
 				ok = ok and arena.definition.Particles[0].ends_with("BlueSnow.pfx")
 				arena.clear_camera_view(Vector3(0, 5, 24), Vector3.ZERO)
 				ok = ok and arena.get_node("Hall").visible
+				# At high elevation the sightline clears all street lamps.
+				var streets := arena.find_children("DoorstepPath*", "Node3D", true, false)
+				var benches := arena.find_children("StreetBench*", "Node3D", true, false)
+				ok = ok and streets.size() == 4 and benches.size() == 3
+				for step in 12:
+					var eye := Vector3(27,24,0).rotated(Vector3.UP,step*TAU/12)
+					arena.clear_camera_view(eye,Vector3.ZERO)
+					for detail in streets + benches:
+						if not detail.is_visible_in_tree():
+							printerr("Hidden Kinet street detail ",detail.name," at ",eye)
+							ok = false
 			if city:
 				ok = ok and arena._backdrop_materials[0] in arena._window_materials and arena._window_masks.has("village")
 			if id == "Red.001":

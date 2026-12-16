@@ -59,6 +59,8 @@ func _untranslated(text: String) -> bool:
 ## The remake's pages built in Russian, merged into Options and in the dialog.
 func _built_pages() -> void:
 	var view: Node = load("res://src/duel/view.gd").new()
+	view.twitch = preload("res://src/twitch/chat.gd").new()
+	view.add_child(view.twitch)
 	view.settings = ELSettings.new()
 	view.settings.use_edition("el1")
 	var menu := ELFrontMenu.new()

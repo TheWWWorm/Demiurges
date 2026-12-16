@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.47.0
+
+- **Adopt a Creature:** add up to five viewer names locally or connect Twitch from Options. Viewers can use `!join` and `!leave` to follow friendly creatures in duels and Autochess. Names rotate when creatures leave, and Twitch credentials stay in memory for the session.
+- Kinet City has detailed storefronts, more homes beyond the walls, medieval stone benches and improved materials. Small props no longer disappear unnecessarily at some camera angles.
+- The wiki identifies the unused tiger model and shows the eagle with its original texture. It describes the possible connections to the missing research-tree spells without treating them as confirmed cards.
+
 ## 0.46.1
 
 - Kinet City has a round cobbled plaza, new stonework, two Kinet hero statues and falling snow. The roads now continue beyond the gates.
