@@ -86,7 +86,9 @@ func _roster_changed() -> void:
 	var remaining := [1, 2, 3, 4, 5, 6]
 	remaining.erase(first)
 	pool.update(1, remaining)
-	# Any free survivor can be adopted before the newly added creature.
+	# No second creature in the same battle; one again in the next.
+	var kept: bool = pool.assigned.find_key(id) == first
+	pool.update(2, remaining)
 	var replacement: Variant = pool.assigned.find_key(id)
-	joined = replacement in remaining and pool.tag(first).is_empty() and pool.tag(replacement) == tag
-	if joined: print("PASS: broadcaster joined and tag moved to a replacement creature. Send !leave.")
+	joined = kept and replacement in remaining and pool.tag(replacement) == tag
+	if joined: print("PASS: broadcaster joined and got a new creature in the next battle only. Send !leave.")

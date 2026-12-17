@@ -432,6 +432,7 @@ func _ready() -> void:
 	discord.source = _discord_activity
 	add_child(discord)
 	twitch = TwitchChat.new()
+	twitch.translate = _t
 	add_child(twitch)
 	# The game chosen last time starts again (unless the command line picks one).
 	if settings.edition in ELContentLibrary.EDITIONS: launch_profile = settings.edition
@@ -4229,6 +4230,7 @@ func _show_hit(data: Dictionary) -> void:
 		_float_number(id, int(data.amount))
 		return
 	_bleed(id)
+	if twitch != null and not demo and replay_player == null: twitch.roster.died(id)
 	model.set_meta("dying", true)
 	# A figure that dies on its way (a blocker the beholder mastery destroys
 	# while it steps out) falls where it stands.

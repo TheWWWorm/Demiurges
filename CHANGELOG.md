@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+- **Adopt a Creature:** each viewer gets one creature per battle. If it dies, they wait for the next battle. The game counts the creatures each viewer loses during the session: `!deaths` in chat shows the number on the game screen, and Options lists it.
+
 ## 0.47.0
 
 - **Adopt a Creature:** add up to five viewer names locally or connect Twitch from Options. Viewers can use `!join` and `!leave` to follow friendly creatures in duels and Autochess. Names rotate when creatures leave, and Twitch credentials stay in memory for the session.

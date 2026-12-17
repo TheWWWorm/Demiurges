@@ -7,7 +7,13 @@ const EVENTS := "https://api.twitch.tv/helix/eventsub/subscriptions"
 const SOCKET := "wss://eventsub.wss.twitch.tv/ws"
 const SCOPE := "user:read:chat"
 
+const NOTE_SECONDS := 6.0
+
 var roster := preload("res://src/twitch/adoptions.gd").new()
+## Localizes the on-screen answer to !deaths.
+var translate := func(text: String) -> String: return text
+var note: Label
+var _note_timer: Timer
 var client_id := OS.get_environment("DEMIURGES_TWITCH_CLIENT_ID").strip_edges()
 var status := "Offline"
 var channel := ""
@@ -33,6 +39,7 @@ var _recent := {}
 func _init() -> void:
 	if client_id.is_empty(): client_id = ProjectSettings.get_setting("twitch/client_id", "")
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	roster.deaths_asked.connect(show_deaths)
 
 func _ready() -> void:
 	set_process(active)
@@ -43,6 +50,31 @@ func _now() -> int:
 func _status(text: String) -> void:
 	status = text
 	changed.emit()
+
+## The game only reads chat, so !deaths is answered on the screen.
+func show_deaths(login: String, count: int) -> void:
+	if note == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 90
+		add_child(layer)
+		note = Label.new()
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		note.add_theme_color_override("font_color", Color("ffe3a1"))
+		note.add_theme_color_override("font_outline_color", Color.BLACK)
+		layer.add_child(note)
+		_note_timer = Timer.new()
+		_note_timer.one_shot = true
+		_note_timer.timeout.connect(note.hide)
+		add_child(_note_timer)
+	var height := note.get_viewport_rect().size.y
+	note.add_theme_font_size_override("font_size", roundi(height / 36.0))
+	note.add_theme_constant_override("outline_size", roundi(height / 120.0))
+	note.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	note.offset_top = height * 0.24
+	note.text = translate.call("@%s · Deaths: %d") % [login, count]
+	note.show()
+	_note_timer.start(NOTE_SECONDS)
 
 func start() -> void:
 	if active or client_id.is_empty(): return

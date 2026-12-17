@@ -903,6 +903,8 @@ func _process(delta: float) -> void:
 	if game == null: return
 	if online == null or online.is_host: game.process(delta)
 	else: online.process_guest(delta)
+	if game == null: return
+	_update_adoptions()
 	if _message_left > 0.0:
 		_message_left -= delta
 		if _message_left <= 0.0: _message.text = ""
@@ -2295,6 +2297,26 @@ func _stats(code: String, line: int, rank: int) -> Dictionary:
 	if not _stats_cache.has(key): _stats_cache[key] = ELAutochessRules.stats(profile, code, ELAutochessRules.tier(line), rank, line)
 	return _stats_cache[key]
 
+## Viewers follow the player's own deployed creatures, also while another
+## board is watched. One that is down when the battle ends is a death; those
+## that rose again are not.
+func _update_adoptions() -> void:
+	if adoptions == null or adoptions.viewers.is_empty(): return
+	var info := game.board_of(me) if game.stage != "prepare" else {}
+	var eligible := []
+	var fallen := []
+	if info.is_empty():
+		for unit: Dictionary in company().army:
+			if unit.deployed: eligible.append(int(unit.uid))
+	else:
+		var battle: ELAutochessBattle = game.boards[int(info.index)].battle
+		for u: ELAutochessBattle.Fighter in battle.units:
+			if u.team != int(info.team) or u.echo or u.creep or u.uid <= 0: continue
+			if not u.dead: eligible.append(u.uid)
+			elif battle.finished: fallen.append(u.uid)
+	adoptions.update(game.get_instance_id(), eligible, game.round_number, game.stage != "prepare")
+	for uid: int in fallen: adoptions.died(uid)
+
 ## Above every creature: its stars, its health as a number and a thin bar
 ## (blue for the watched hero's side, red for the other); the deployment
 ## area while preparing; evolution marks; floating damage numbers.
@@ -2302,11 +2324,6 @@ func _draw_overlay() -> void:
 	if game == null or not is_instance_valid(board) or _overview.visible: return
 	var font := get_theme_default_font()
 	var s := ui_scale
-	if adoptions != null and watched == me and not adoptions.viewers.is_empty():
-		var eligible := []
-		for unit: Dictionary in company().army:
-			if unit.deployed: eligible.append(int(unit.uid))
-		adoptions.update(game.get_instance_id(), eligible, game.round_number)
 	if board.battle == null:
 		var prepared := _placed(board.preparation_rows(viewed().army), s, FLAG_ROW)
 		for row: Dictionary in prepared:

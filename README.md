@@ -110,7 +110,7 @@ Spend a camp action rehearsing one spell from your active book, and it can occup
 
 ## Adopt a Creature
 
-Open **Options → Gameplay → Twitch · Adopt a Creature** to add up to five names by hand or connect a Twitch channel on a configured desktop build. Viewers type `!join` once to follow a friendly creature in duels and Autochess. Type `!leave` to drop out. [Setup and rotation rules](docs/twitch.md).
+Open **Options → Gameplay → Twitch · Adopt a Creature** to add up to five names by hand or connect a Twitch channel on a configured desktop build. Viewers type `!join` once to follow a friendly creature in duels and Autochess, one per battle. `!deaths` shows how many they have lost, and `!leave` drops out. [Setup and rotation rules](docs/twitch.md).
 
 ## Autochess
 
