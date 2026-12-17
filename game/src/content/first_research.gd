@@ -1,21 +1,28 @@
 class_name ELFirstResearch
 extends RefCounted
 ## Optional remake ruleset for single-player Etherlords I missions, in the
-## campaigns and outside them (not the tutorial):
-## the original's unused ResearchTree table (74 nodes; the laboratory that made
-## its research points was cut with the gold economy) put to work. A lord earns
-## research points each day and for won battles, spends them on the nodes of
-## its colour's branch. Each eligible hero gets one real copy per spell.
-## A free cast per slot once covered 87% of casts. Keep one per spell.
-const VERSION := 1
+## campaigns and outside them (not the tutorial). A lord earns research points
+## each day and for won battles and spends them on single spells of its people,
+## set in three banners of five layers (ELFirstResearchTree). Layers open by
+## points spent: those spent in a banner, and half of those spent in the other
+## two. Each eligible hero gets a real copy of every researched spell; a lord
+## can buy a second and a third copy for all its heroes, each at double the
+## price of the last. One free spell is found at the start and one more when
+## layers II, III and IV first open in any banner.
+## Version 1 was built on the original's unused ResearchTree; its saves are
+## converted (restore).
+const VERSION := 2
 ## Points a day: for the castle, and for each held spell shop by its level.
 const BASE_POINTS := 5
 const SHOP_POINTS := [3, 6, 9]
-## The rune floor: every researched spell of a hero's book enters each battle
-## with this many casts beyond its runes, once for the spell however many
-## copies the book holds. They are spent first and never written back, so a
-## researched spell without runes is still cast once a battle and runes add
-## to that.
+## The most copies of a spell research gives each hero.
+const COPIES := 3
+## Free spells: one for each of this many layers, from the first.
+const FINDS := 4
+## The rune floor: every researched copy in a hero's book enters each battle
+## with this many casts beyond its runes. They are spent first and never
+## written back, so a researched copy without runes is still cast once a
+## battle and runes add to that. Copies from shops get none.
 const RUNE_FLOOR := 1
 ## How the free cast is shown on a spell: a "+1" in this ink in the corner of
 ## its book cell, and this line in its tooltip.
@@ -24,37 +31,11 @@ const FREE_MARK := "+1"
 const FREE_TIP := "Researched: its first cast in each battle spends no rune."
 ## The computer takes a spell over a book slot only for this much gain.
 const AI_GAIN := 0.5
-const HELP := "A ruleset built from the research tree cut from the original, for single-player Etherlords I missions, in the campaigns and outside them (not the tutorial). Each lord earns research points every day (more for each spell shop held, by its level) and for won battles, and spends them in the Research screen. Each eligible hero gets one copy of each researched spell. Shops sell individual copies. A researched spell in a hero's book can also be cast once in each battle without spending a rune; runes pay for every other cast. Computer lords research too. The Kinets' branch is the remake's own: the original table has none. Off by default; saved with the game."
-## Requirements that name no node: the likely intended one (as the wiki shows).
-const INFERRED := {"wings of caves": "wing of caves", "natures venm": "natures venom"}
-## The original nodes' spells where the table names a spell of another
-## people (a branch's lord could research it but no hero of its colour could
-## ever hold it: Vital spells among the Synthets' and Synthet spells among the
-## Vitals') or codes the game has no working spell for (the eagles, the cave
-## dwellers, Life Synthesis' broken list, the unused gas, mushrooms and
-## reset). Each such node takes the spells of its own people that no node
-## held, or a family neighbour's, so every node of every branch teaches
-## spells its heroes can take. By node ID: [spells].
-const SPELL_FIXES := {
-	4: ["WLBR"], # Mountains wings (the eagles): Wall of Burning Stone, shown as Mountain Walls
-	7: ["BATT", "GBAT"], # Wing of Caves passes its Vampire Bat on
-	12: ["VBAT"], # Cave Dwellers: the cave's Vampire Bat
-	32: ["NOIS", "PRFY"], # Unstable Energy: Purify for the Vital Thief
-	34: ["DPGS", "SFGS"], # Gas Chemistry, without the unused gas
-	36: ["SLRP", "ENAL"], # Improvements, without the Vital Blessing of the Woods
-	40: ["MNHP", "HOPR", "MXHP", "MDWP"], # Mind Disruption: Mind Wipe for the Vital Ether Draw
-	49: ["WKHR"], # Life Synthesis: Walking Horror
-	58: ["MNDW", "CHNL", "ETTD"], # Hidden Reserves: Purifying Sacrifice for the Synthet Data Impulse
-	61: ["SNCR", "SNHG"], # Natures Treasures, without the unused mushrooms
-	65: ["CLSN"], # Clarity: Cleansing for the Synthet Data Surge and the unused reset
-	69: ["ENLH", "ASLT"], # Inner Sight: Assault for the Synthet Data Attraction
-}
-## Node names the table misspells, as shown (and Mountains wings, whose
-## eagles the game lacks, named for the wall it teaches instead). Every name is also shown
-## in capitals and with the possessive (title); the translations look the
-## shown name up (ELRemakeText).
-const TITLES := {"Mountains wings": "Mountain Walls", "Energy Absorbtion": "Energy Absorption", "Focussed Powers": "Focused Powers"}
-static var _trees := {}
+## What a further copy is worth to the computer beside the first.
+const AI_COPY := 0.6
+## How much a computer lord prefers the banner it has chosen as its own.
+const AI_FOCUS := 1.5
+const HELP := "A remake ruleset for single-player Etherlords I missions, in the campaigns and outside them (not the tutorial). Each lord earns research points every day (more for each spell shop held, by its level) and for won battles (more with the winning hero's Looting skill), and spends them on spells in the Research screen. Each people has three banners of five layers, which open as points are spent. Each eligible hero gets a copy of each researched spell, and you can research a second and a third copy for all heroes. Four spells are found for free. Each researched copy in a hero's book can be cast once in each battle without spending a rune; runes pay for every other cast. Shops still sell single copies. Computer lords research too. Off by default; saved with the game."
 
 ## Whether the ruleset may be switched on for this game at all.
 ## Campaign missions take it as single missions do: each mission's lords
@@ -67,226 +48,152 @@ static func enabled(state: ELAdventureSession) -> bool:
 
 static func configure(state: ELAdventureSession, on: bool) -> void:
 	if not allowed(state): return
-	if on: state.research = {"version": VERSION, "enabled": true}
-	else: state.research = {}
+	state.research = {"version": VERSION, "enabled": true} if on else {}
+	if not on: return
+	# The first free spell is there from the start.
+	for player: int in state.players: _find(state, player)
 
 ## A saved session flag: absent in saves from before the ruleset (off).
 static func valid(raw: Variant, edition: String) -> bool:
 	if raw is Dictionary and raw.is_empty(): return true
-	return edition == "el1" and raw is Dictionary and raw.get("version") == VERSION and raw.get("enabled") is bool
-
-# --- The tree ------------------------------------------------------------------
-
-## {nodes: {id: node}, colors: {colour: [ids]}}. A node: id, name, color, cost,
-## x, y, parents, children, spells (takeable codes), dead (codes the game has
-## no working spell for), depth and remake (the Kinet branch, which the
-## original table lacks).
-## Nodes with no working spell stay as free steps where a later node needs
-## them, and are left out where nothing follows.
-static func tree(profile: ELProfile) -> Dictionary:
-	var key := profile.get_instance_id()
-	if _trees.has(key): return _trees[key]
-	var nodes := {}
-	var table: Dictionary = profile.table("ResearchTree") if profile.id == "el1" else {}
-	var by_name := {}
-	for name: Variant in table: by_name[str(name).to_lower()] = int(table[name].get("ID", -1))
-	for name: Variant in table:
-		var row: Dictionary = table[name]
-		var node := {"id": int(row.get("ID", -1)), "name": str(name), "color": str(row.get("Color", "")), "cost": int(row.get("Cost", 0)),
-			"x": int(row.get("X", 0)), "y": int(row.get("Y", 0)), "parents": [], "children": [], "spells": [], "dead": [], "remake": false}
-		for requirement: String in _list(row.get("Requirements")):
-			var wanted := requirement.to_lower()
-			var parent := int(by_name.get(str(INFERRED.get(wanted, wanted)), -1))
-			if parent >= 0 and parent != node.id and not node.parents.has(parent): node.parents.append(parent)
-		var codes: Array = SPELL_FIXES.get(node.id, _list(row.get("Spells")))
-		for code: String in codes:
-			# A spell of another people is left out: no hero of the branch could hold it.
-			if _takeable(profile, code) and not _foreign(profile, code, node.color):
-				if not node.spells.has(code): node.spells.append(code)
-			elif not node.dead.has(code): node.dead.append(code)
-		if node.id >= 0: nodes[node.id] = node
-	for node: Dictionary in nodes.values():
-		node.parents = node.parents.filter(func(id: int) -> bool: return nodes.has(id) and nodes[id].color == node.color)
-	_add_blue(profile, nodes)
-	_link(nodes)
-	# An empty node nothing follows is no research at all (Life Synthesis).
-	var trimmed := true
-	while trimmed:
-		trimmed = false
-		for id: int in nodes.keys():
-			if nodes[id].spells.is_empty() and nodes[id].children.is_empty():
-				nodes.erase(id)
-				trimmed = true
-		if trimmed: _link(nodes)
-	var colors := {}
-	for id: int in nodes:
-		var node: Dictionary = nodes[id]
-		if node.spells.is_empty(): node.cost = 0
-		node.depth = _depth(nodes, id, {})
-		if not colors.has(node.color): colors[node.color] = []
-		colors[node.color].append(id)
-	for color: String in colors: colors[color].sort()
-	var result := {"nodes": nodes, "colors": colors}
-	_trees[key] = result
-	return result
-
-static func _list(value: Variant) -> Array[String]:
-	var result: Array[String] = []
-	if value is Array:
-		for item: Variant in value: result.append(str(item))
-	elif value != null and not str(value).is_empty(): result.append(str(value))
-	return result
-
-## The name a node is shown by, in English (the translations key on it).
-static func title(node: Dictionary) -> String:
-	var name := str(node.get("name", ""))
-	name = str(TITLES.get(name, name)).replace("Natures ", "Nature's ")
-	var words := name.split(" ")
-	for i in words.size():
-		if i > 0 and words[i] in ["of", "the"]: continue
-		words[i] = words[i].left(1).to_upper() + words[i].substr(1)
-	return " ".join(words)
-
-## A spell of another people than `color`'s.
-static func _foreign(profile: ELProfile, code: String, color: String) -> bool:
-	return str(profile.table("CombatSpells")[code].get("Color", "")) != color
+	return edition == "el1" and raw is Dictionary and ELLuaSave._integer(raw.get("version"), 1, VERSION) and raw.get("enabled") is bool
 
 ## A spell a hero can hold in the reserve: a working card that is no cantrip.
 static func _takeable(profile: ELProfile, code: String) -> bool:
 	return ELSpellInventory.is_spell(profile, code) and ELFirstSpellShop.on_sale(profile, code) and profile.table("CombatSpells")[code].get("Rarity") != "Cantrip"
 
-static func _link(nodes: Dictionary) -> void:
-	for node: Dictionary in nodes.values():
-		node.children = []
-		node.parents = node.parents.filter(func(id: int) -> bool: return nodes.has(id))
-	for node: Dictionary in nodes.values():
-		for parent: int in node.parents: nodes[parent].children.append(node.id)
-
-static func _depth(nodes: Dictionary, id: int, seen: Dictionary) -> int:
-	if seen.has(id): return 0
-	seen[id] = true
-	var deepest := -1
-	for parent: int in nodes[id].parents: deepest = maxi(deepest, _depth(nodes, parent, seen))
-	seen.erase(id)
-	return deepest + 1
-
-## The table has no Kinet branch, so this one is the remake's: every Kinet
-## shop spell once, its families kept together as the original branches keep
-## theirs (walls, aviaks, lamias, gibberlings, spirits, halos, elementals and
-## dragons; hand disruption, balance, hunger, unsummoning), on the original's
-## price ladder of 20 to 400. [id, name, cost, x, y, prerequisites, spells].
-const KINET_BRANCH := [
-	[74, "Breath of Order", 20, 2, 0, [], ["WLAR", "FOGG"]],
-	[75, "Sky Watch", 30, 5, 0, [], ["AVAS", "AVMK"]],
-	[76, "Simple Wards", 20, 8, 0, [], ["SCSK", "CLNP"]],
-	[77, "Forgetfulness", 30, 0, 1, ["Breath of Order"], ["BANN", "CURS", "MALS"]],
-	[78, "Walls of Wind", 50, 3, 1, ["Breath of Order", "Sky Watch"], ["WLBZ", "WLWD"]],
-	[79, "Scales of Balance", 40, 6, 1, ["Breath of Order", "Simple Wards"], ["BLNC", "HUNG"]],
-	[80, "Aviak Council", 40, 9, 1, ["Sky Watch", "Simple Wards"], ["AVEL", "SGHT"]],
-	[81, "Mischief", 50, 0, 2, ["Forgetfulness"], ["GBBR", "GBIN", "GBGN"]],
-	[82, "Still Waters", 75, 3, 2, ["Walls of Wind", "Scales of Balance"], ["FLOD", "CNAR", "HOAM"]],
-	[83, "Lamia Brotherhood", 60, 7, 2, ["Scales of Balance", "Aviak Council"], ["LMMN", "LMWA"]],
-	[84, "Hardening", 55, 10, 2, ["Aviak Council"], ["SHSK", "MGHT"]],
-	[85, "Oblivion", 75, 0, 3, ["Forgetfulness", "Mischief"], ["AMNS", "AWAK", "ENFR"]],
-	[86, "Banishment", 90, 3, 3, ["Scales of Balance", "Still Waters"], ["UNSM", "FURY", "ERBN"]],
-	[87, "Lamia Warfare", 100, 7, 3, ["Lamia Brotherhood", "Hardening"], ["LMWD", "LMWK", "SPWR"]],
-	[88, "Force Barrier", 80, 10, 3, ["Walls of Wind", "Hardening"], ["WLFC", "SHFR"]],
-	[89, "Mind Storm", 125, 0, 4, ["Oblivion", "Banishment"], ["MDBL", "FRWN", "FDBK"]],
-	[90, "Ancestor Spirits", 120, 4, 4, ["Oblivion", "Lamia Warfare"], ["SHSP", "WRSP", "COPL"]],
-	[91, "Frozen Calm", 100, 7, 4, ["Banishment", "Force Barrier"], ["ICST", "SPTR"]],
-	[92, "Ether Thieves", 150, 10, 4, ["Banishment", "Force Barrier"], ["RVHL", "SEHL"]],
-	[93, "Great Hunger", 175, 1, 5, ["Mind Storm", "Frozen Calm"], ["RVHG", "CRHG"]],
-	[94, "Spirit Council", 200, 4, 5, ["Ancestor Spirits"], ["CLSP", "WZSP", "AILK"]],
-	[95, "Living Links", 150, 7, 5, ["Frozen Calm", "Ether Thieves"], ["WTLK", "PSBR"]],
-	[96, "Higher Balance", 200, 10, 5, ["Mind Storm", "Ether Thieves"], ["JUST", "STSI", "SWHL"]],
-	[97, "Elemental Planes", 300, 2, 6, ["Great Hunger", "Spirit Council"], ["AREL", "EREL", "FREL", "WTEL"]],
-	[98, "Great Unmaking", 250, 5, 6, ["Great Hunger", "Higher Balance"], ["GRUN", "DECN"]],
-	[99, "Dominion", 300, 8, 6, ["Living Links", "Higher Balance"], ["CHCM"]],
-	[100, "Dragon Lore", 400, 5, 7, ["Elemental Planes", "Great Unmaking", "Dominion"], ["BLDG", "BUDG", "GRDG", "RDDG"]],
-]
-
-static func _add_blue(profile: ELProfile, nodes: Dictionary) -> void:
-	for node: Dictionary in nodes.values():
-		if node.color == "Blue": return
-	var ids := {}
-	for entry: Array in KINET_BRANCH: ids[str(entry[1])] = int(entry[0])
-	for entry: Array in KINET_BRANCH:
-		var node := {"id": int(entry[0]), "name": str(entry[1]), "color": "Blue", "cost": int(entry[2]), "x": int(entry[3]), "y": int(entry[4]),
-			"parents": [], "children": [], "spells": [], "dead": [], "remake": true}
-		for parent: String in entry[5]: node.parents.append(int(ids[parent]))
-		for code: String in entry[6]:
-			if _takeable(profile, code): node.spells.append(code)
-			else: node.dead.append(code)
-		nodes[node.id] = node
-
-static func node(profile: ELProfile, id: int) -> Dictionary:
-	return tree(profile).nodes.get(id, {})
-
 # --- A lord's research ---------------------------------------------------------
 
-## The branch a lord researches: its colour's.
-static func branch(state: ELAdventureSession, player: int) -> Array:
-	return tree(state.map.profile).colors.get(str(state.players.get(player, {}).get("color", "")), [])
+static func _color(state: ELAdventureSession, player: int) -> String:
+	return str(state.players.get(player, {}).get("color", ""))
 
-## Per-player record, created on first use.
+## The banners a lord researches: its people's. Empty for neutral players.
+static func banners(state: ELAdventureSession, player: int) -> Array:
+	return ELFirstResearchTree.banners(_color(state, player))
+
+## A spell's place in the lord's banners; empty for another people's.
+static func place(state: ELAdventureSession, player: int, code: String) -> Dictionary:
+	return ELFirstResearchTree.place(_color(state, player), code)
+
+## Per-player record, created on first use: points to spend and ever earned,
+## the known spells in order, their copies beyond the first, the free ones
+## among them (one entry for each layer dealt), and the luck of those still
+## to come, kept so that loading a save does not change it.
 static func data(state: ELAdventureSession, player: int) -> Dictionary:
 	var owner: Dictionary = state.players.get(player, {})
 	if owner.is_empty(): return {}
-	if not owner.has("research"): owner.research = {"version": VERSION, "points": 0, "earned": 0, "done": []}
+	if not owner.has("research"): owner.research = _blank()
 	return owner.research
 
+static func _blank() -> Dictionary:
+	return {"version": VERSION, "points": 0, "earned": 0, "learned": [], "copies": {}, "found": [], "seed": randi() & 0x7fffffff}
+
+static func _record(state: ELAdventureSession, player: int) -> Dictionary:
+	return state.players.get(player, {}).get("research", {})
+
 static func points(state: ELAdventureSession, player: int) -> int:
-	return int(state.players.get(player, {}).get("research", {}).get("points", 0))
+	return int(_record(state, player).get("points", 0))
 
-static func done(state: ELAdventureSession, player: int, id: int) -> bool:
-	return state.players.get(player, {}).get("research", {}).get("done", []).has(id)
+## How many copies of a spell the lord's research gives each hero.
+static func copies(state: ELAdventureSession, player: int, code: String) -> int:
+	var record := _record(state, player)
+	return 1 + int(record.copies.get(code, 0)) if record.get("learned", []).has(code) else 0
 
-## Nodes the lord can research now: of its branch, with every parent done.
-static func open(state: ELAdventureSession, player: int) -> Array[int]:
-	var result: Array[int] = []
-	var nodes: Dictionary = tree(state.map.profile).nodes
-	for id: int in branch(state, player):
-		if done(state, player, id): continue
-		if nodes[id].parents.all(func(parent: int) -> bool: return done(state, player, parent)): result.append(id)
+static func found(state: ELAdventureSession, player: int, code: String) -> bool:
+	return _record(state, player).get("found", []).has(code)
+
+## The price of the next copy of a spell (the first, when it is not known).
+static func price(state: ELAdventureSession, player: int, code: String) -> int:
+	var at := place(state, player, code)
+	return 0 if at.is_empty() else int(ELFirstResearchTree.PRICE[at.layer]) << copies(state, player, code)
+
+## Points spent in each banner. A found spell cost nothing; a copy of it
+## costs what a second copy does.
+static func spent(state: ELAdventureSession, player: int) -> Array[int]:
+	var result: Array[int] = [0, 0, 0]
+	var record := _record(state, player)
+	for code: String in record.get("learned", []):
+		var at := place(state, player, code)
+		if at.is_empty(): continue
+		var first := int(ELFirstResearchTree.PRICE[at.layer])
+		var total := first * ((1 << (1 + int(record.copies.get(code, 0)))) - 1)
+		result[at.banner] += total - (first if record.found.has(code) else 0)
 	return result
 
-static func problem(state: ELAdventureSession, player: int, id: int) -> String:
+## Points that count towards a banner's layers: its own and half the others'.
+static func reach(state: ELAdventureSession, player: int, banner: int) -> int:
+	var sums := spent(state, player)
+	return (2 * sums[banner] + sums[0] + sums[1] + sums[2] - sums[banner]) / 2
+
+## Points still missing before a spell's layer opens.
+static func missing(state: ELAdventureSession, player: int, code: String) -> int:
+	var at := place(state, player, code)
+	return 0 if at.is_empty() else maxi(0, int(ELFirstResearchTree.NEED[at.layer]) - reach(state, player, at.banner))
+
+## Whether only points can keep the lord from researching the next copy.
+static func is_open(state: ELAdventureSession, player: int, code: String) -> bool:
+	var at := place(state, player, code)
+	if at.is_empty(): return false
+	var owned := copies(state, player, code)
+	if owned > 0: return owned < COPIES
+	return (at.after.is_empty() or copies(state, player, at.after) > 0) and missing(state, player, code) == 0
+
+static func problem(state: ELAdventureSession, player: int, code: String) -> String:
 	if not enabled(state) or not state.players.has(player): return "Research is not part of this game."
-	if not branch(state, player).has(id): return "This research belongs to another people."
-	if done(state, player, id): return "Already researched."
-	if not open(state, player).has(id): return "Research what leads to it first."
-	if points(state, player) < int(node(state.map.profile, id).cost): return "Not enough research points."
+	var at := place(state, player, code)
+	if at.is_empty(): return "This research belongs to another people."
+	if copies(state, player, code) >= COPIES: return "All copies are researched."
+	if not is_open(state, player, code): return "This layer is still closed." if missing(state, player, code) > 0 else "Research the spell before it first."
+	if points(state, player) < price(state, player, code): return "Not enough research points."
 	return ""
 
-static func research(state: ELAdventureSession, player: int, id: int) -> String:
-	var failure := problem(state, player, id)
+## Buys a spell, or the next copy of a known one, for every hero of the lord.
+static func research(state: ELAdventureSession, player: int, code: String) -> String:
+	var failure := problem(state, player, code)
 	if not failure.is_empty(): return failure
 	var record := data(state, player)
-	record.points = int(record.points) - int(node(state.map.profile, id).cost)
-	var old := unlocked(state, player)
-	record.done.append(id)
-	for hero: Dictionary in state.objects.values():
-		if hero.get("owner") == player and hero.get("type") == "hero":
-			grant(state, hero, old)
-	_pass_free(state, player)
-	state.event.emit({"kind": "research_changed", "player": player, "node": id})
+	record.points = int(record.points) - price(state, player, code)
+	if record.learned.has(code): record.copies[code] = int(record.copies.get(code, 0)) + 1
+	else: record.learned.append(code)
+	_give(state, player, code)
+	_find(state, player)
+	state.event.emit({"kind": "research_changed", "player": player, "spell": code})
 	return ""
 
-## Steps with no working spell cost nothing and are passed at once.
-static func _pass_free(state: ELAdventureSession, player: int) -> void:
+static func _give(state: ELAdventureSession, player: int, code: String) -> void:
+	for hero: Dictionary in state.objects.values():
+		if hero.get("owner") == player and hero.get("type") == "hero" and ELSpellInventory.allows(state.map.profile, hero, code):
+			ELSpellInventory.add(state.map.profile, hero, code)
+
+## The free spells: one from each layer as it first opens in any banner, the
+## first at once, drawn from what the lord does not know yet in any banner.
+static func _find(state: ELAdventureSession, player: int) -> void:
+	var sets := banners(state, player)
+	if sets.is_empty(): return
 	var record := data(state, player)
-	var nodes: Dictionary = tree(state.map.profile).nodes
-	var passed := true
-	while passed:
-		passed = false
-		for id: int in open(state, player):
-			if nodes[id].spells.is_empty():
-				record.done.append(id)
-				passed = true
+	while record.found.size() < FINDS:
+		var layer: int = record.found.size()
+		var most := 0
+		for banner in sets.size(): most = maxi(most, reach(state, player, banner))
+		if most < int(ELFirstResearchTree.NEED[layer]): return
+		var pool: Array[String] = []
+		for banner: Dictionary in sets:
+			for code: String in banner.spells:
+				if int(banner.spells[code].layer) == layer and not record.learned.has(code): pool.append(code)
+		if pool.is_empty():
+			record.found.append("")
+			continue
+		# A private generator: no script, strategy or battle roll is spent.
+		var random := RandomNumberGenerator.new()
+		random.seed = hash([int(record.seed), layer])
+		var code := pool[random.randi_range(0, pool.size() - 1)]
+		record.found.append(code)
+		record.learned.append(code)
+		_give(state, player, code)
 
 ## Points a lord earns each day.
 static func income(state: ELAdventureSession, player: int) -> int:
-	if branch(state, player).is_empty(): return 0
+	if banners(state, player).is_empty(): return 0
 	var total := BASE_POINTS
 	for item: Dictionary in state.objects.values():
 		if item.get("type") == "el1_spell_shop" and item.get("alive", false) and int(item.get("owner", -1)) == player:
@@ -298,12 +205,12 @@ static func shop_income(shop: Dictionary) -> int:
 	return int(SHOP_POINTS[clampi(int(shop.get("level", 0)), 0, SHOP_POINTS.size() - 1)])
 
 static func earn(state: ELAdventureSession, player: int, amount: int) -> void:
-	if amount <= 0 or not enabled(state) or not state.players.has(player) or branch(state, player).is_empty(): return
+	if amount <= 0 or not enabled(state) or not state.players.has(player) or banners(state, player).is_empty(): return
+	_find(state, player)
 	var record := data(state, player)
 	record.points = int(record.points) + amount
 	record.earned = int(record.earned) + amount
-	_pass_free(state, player)
-	state.event.emit({"kind": "research_changed", "player": player, "node": -1})
+	state.event.emit({"kind": "research_changed", "player": player, "spell": ""})
 
 ## Night end, after the day's other income.
 static func new_day(state: ELAdventureSession) -> void:
@@ -312,43 +219,45 @@ static func new_day(state: ELAdventureSession) -> void:
 
 ## A lord's hero won a battle that killed its opponent: the points earned
 ## (0 where the ruleset is off or the winner is no lord's hero), which the
-## after-battle box shows beside the loot.
+## after-battle box shows beside the loot. The winner's Looting skill
+## multiplies them as it does a creature's loot, over the level caps too.
 static func award_win(state: ELAdventureSession, victor: Dictionary, loser: Dictionary) -> int:
 	var owner := int(victor.get("owner", -1))
-	if owner < 1 or victor.get("type") != "hero" or not enabled(state) or branch(state, owner).is_empty(): return 0
+	if owner < 1 or victor.get("type") != "hero" or not enabled(state) or banners(state, owner).is_empty(): return 0
 	var level := maxi(1, int(loser.get("level", 1)))
 	var amount := mini(30, 8 + 2 * level) if loser.get("type") == "monster" else mini(50, 15 + 3 * level)
+	amount = int(float(amount) * ELFirstMonsters.loot_multiplier(victor))
 	earn(state, owner, amount)
 	return amount
 
-## Whether the lord can research a node now: one open to it that its points pay for.
+## Whether the lord's points pay for a spell it does not know yet. Further
+## copies do not count: nearly always one could be had.
 static func affordable(state: ELAdventureSession, player: int) -> bool:
 	if not enabled(state): return false
-	var nodes: Dictionary = tree(state.map.profile).nodes
 	var have := points(state, player)
-	for id: int in open(state, player):
-		if int(nodes[id].cost) <= have: return true
+	for banner: Dictionary in banners(state, player):
+		for code: String in banner.spells:
+			if copies(state, player, code) == 0 and price(state, player, code) <= have and is_open(state, player, code): return true
 	return false
 
 # --- Taking spells ---------------------------------------------------------------
 
-## Every spell the lord's research has unlocked, in research order: the
-## spells it has mastered.
+## Every spell the lord knows from research, in order.
 static func unlocked(state: ELAdventureSession, player: int) -> Array[String]:
 	var result: Array[String] = []
-	var nodes: Dictionary = tree(state.map.profile).nodes
-	for id: Variant in state.players.get(player, {}).get("research", {}).get("done", []):
-		for code: String in nodes.get(int(id), {}).get("spells", []):
-			if not result.has(code): result.append(code)
+	result.assign(_record(state, player).get("learned", []))
 	return result
 
-## Called on recruitment and on a new unlock. Existing paid copies stay separate.
-static func grant(state: ELAdventureSession, hero: Dictionary, previous: Array = [], missing_only := false) -> void:
+## The researched copies for a hero that joins the lord, or (`missing_only`)
+## those a hero lacks. Copies from shops stay separate.
+static func grant(state: ELAdventureSession, hero: Dictionary, missing_only := false) -> void:
 	if not enabled(state) or hero.get("type") != "hero": return
-	for code: String in unlocked(state, int(hero.owner)):
-		if previous.has(code) or not ELSpellInventory.allows(state.map.profile, hero, code): continue
-		if missing_only and (hero.cards.has(code) or hero.spell_stock.has(code)): continue
-		ELSpellInventory.add(state.map.profile, hero, code)
+	var player := int(hero.owner)
+	for code: String in unlocked(state, player):
+		if not ELSpellInventory.allows(state.map.profile, hero, code): continue
+		var count := copies(state, player, code)
+		if missing_only: count -= hero.cards.count(code) + int(hero.spell_stock.get(code, 0))
+		ELSpellInventory.add(state.map.profile, hero, code, count)
 
 static func stocked(state: ELAdventureSession, hero: Dictionary) -> Array[String]:
 	var result: Array[String] = []
@@ -359,20 +268,19 @@ static func stocked(state: ELAdventureSession, hero: Dictionary) -> Array[String
 
 # --- The rune floor ---------------------------------------------------------------
 
-## For each slot of `cards`, whether it carries its spell's free cast: the
-## first slot of every researched spell.
+## For each slot of `cards`, whether it carries a free cast: as many slots of
+## a spell, from the first, as research gave copies of it.
 static func free_slots(state: ELAdventureSession, actor: Dictionary, cards: Array) -> Array[bool]:
 	var result: Array[bool] = []
 	result.resize(cards.size())
 	result.fill(false)
 	if not enabled(state) or actor.get("type") != "hero": return result
-	var mastered := unlocked(state, int(actor.get("owner", -1)))
+	var player := int(actor.get("owner", -1))
 	var seen := {}
 	for index in cards.size():
 		var card := str(cards[index])
-		if seen.has(card) or not mastered.has(card): continue
-		seen[card] = true
-		result[index] = true
+		seen[card] = int(seen.get(card, 0)) + 1
+		result[index] = int(seen[card]) <= copies(state, player, card)
 	return result
 
 ## The casts a hero's book enters a battle with: its runes and the floor.
@@ -397,76 +305,106 @@ static func runes_after(state: ELAdventureSession, actor: Dictionary, before: Ar
 ## Each day, research towards useful spells and equip upgrades from reserve.
 static func ai_daily(state: ELAdventureSession, player: int) -> void:
 	if not enabled(state) or not state.players.has(player): return
+	_find(state, player)
 	while true:
 		var next := ai_next(state, player)
-		if next < 0 or not research(state, player, next).is_empty(): break
+		if next.is_empty() or not research(state, player, next).is_empty(): break
 	for hero: Dictionary in ELFirstAI.heroes_of(state, player): ai_take(state, hero)
 
-## The node a computer lord researches next, or -1 to save its points. It
-## aims at the node whose spells, with the steps still before it, bring the
-## most worth (ELFirstAIEconomy.spell_value: only spells worth taking count,
-## and none the lord knows already) for the points they cost, and takes the
-## cheapest open step on the way there. Cheapest-first research filled the
-## Synthets' early rows with spells their heroes then left in the reserve
-## (the gases, the small velos, repair, all rated below the starting spells)
-## while the mechos and pteros waited. With nothing worth aiming at, the
-## cheapest open node, as before.
-static func ai_next(state: ELAdventureSession, player: int) -> int:
-	var profile := state.map.profile
-	var nodes: Dictionary = tree(profile).nodes
-	var available := open(state, player)
-	if available.is_empty(): return -1
-	var knows := unlocked(state, player)
-	var gain := {}
-	for id: int in branch(state, player):
-		var worth := 0.0
-		for code: String in nodes[id].spells:
-			if knows.has(code): continue
-			worth += maxf(0.0, ELFirstAIEconomy.spell_value(profile, code))
-			# Brood and army bonuses work together even when their
-			# standalone duel ratings would leave the route unexplored.
-			if code in ["STWO", "MOBE"]: worth += 8.0
-		gain[id] = worth
-	var best_score := 0.0
-	var best_step := -1
-	for id: int in branch(state, player):
-		if done(state, player, id) or float(gain[id]) <= 0.0: continue
-		# The node and every step before it not yet researched.
-		var path := {}
-		var stack: Array[int] = [id]
-		while not stack.is_empty():
-			var at: int = stack.pop_back()
-			if path.has(at) or done(state, player, at): continue
-			path[at] = true
-			for parent: int in nodes[at].parents: stack.append(parent)
-		var cost := 0
-		var worth := 0.0
-		var step := -1
-		for at: int in path:
-			cost += int(nodes[at].cost)
-			worth += float(gain[at])
-			if available.has(at) and (step < 0 or int(nodes[at].cost) < int(nodes[step].cost)): step = at
-		if step < 0: continue
-		var score := worth / float(maxi(1, cost))
-		if score > best_score:
-			best_score = score
-			best_step = step
-	if best_step >= 0:
-		# Too dear today: the points are saved for it.
-		return best_step if points(state, player) >= int(nodes[best_step].cost) else -1
-	var cheapest := -1
-	for id: int in available:
-		if cheapest < 0 or int(nodes[id].cost) < int(nodes[cheapest].cost): cheapest = id
-	return cheapest
+## What a spell is worth to a computer lord's heroes; 0 for one they would
+## leave in the reserve.
+static func _worth(profile: ELProfile, code: String) -> float:
+	# Brood and army bonuses work together even when their standalone duel
+	# ratings would leave the route unexplored.
+	return maxf(0.0, ELFirstAIEconomy.spell_value(profile, code)) + (8.0 if code in ["STWO", "MOBE"] else 0.0)
 
+## The banner a computer lord makes its own: the one worth most to it, under
+## a leaning of the lord's own, so that lords of one people differ between
+## games. It follows from the saved luck and never changes within a game.
+static func ai_focus(state: ELAdventureSession, player: int) -> int:
+	var random := RandomNumberGenerator.new()
+	random.seed = hash([int(data(state, player).seed), "banner"])
+	var best := -1
+	var most := -1.0
+	var sets := banners(state, player)
+	for banner in sets.size():
+		var total := 0.0
+		for code: String in sets[banner].spells: total += _worth(state.map.profile, code)
+		total *= random.randf_range(0.6, 1.4)
+		if total > most:
+			most = total
+			best = banner
+	return best
+
+## The spell a computer lord researches next (the next copy of it, when it is
+## known), or "" to save its points. It aims at the spell that brings the most
+## worth for the points it and the steps before it still cost, its own banner
+## first. Where the spell's layer is closed, the points that open it go to the
+## best buy in that banner: a new spell, or another copy of a good one, since
+## a people's early layers hold spells its heroes would leave in the reserve.
+static func ai_next(state: ELAdventureSession, player: int) -> String:
+	var profile := state.map.profile
+	var sets := banners(state, player)
+	var focus := ai_focus(state, player)
+	var aim := {}
+	var best := 0.0
+	for banner in sets.size():
+		for code: String in sets[banner].spells:
+			if copies(state, player, code) > 0 or _worth(profile, code) <= 0.0: continue
+			# The unknown spells of its line, the first one last.
+			var cost := 0
+			var worth := 0.0
+			var step := code
+			var at := code
+			while not at.is_empty() and copies(state, player, at) == 0:
+				cost += price(state, player, at)
+				worth += _worth(profile, at)
+				step = at
+				at = sets[banner].spells[at].after
+			# Points spent to open the layer buy something too.
+			var short := maxi(0, missing(state, player, code) - (cost - price(state, player, code)))
+			var score := worth * (AI_FOCUS if banner == focus else 1.0) / float(cost + short * 0.5)
+			if score > best:
+				best = score
+				aim = {"step": step, "banner": banner}
+	var buy := str(aim.get("step", ""))
+	if buy.is_empty() or not is_open(state, player, buy): buy = _ai_buy(state, player, int(aim.get("banner", -1)))
+	if buy.is_empty(): buy = _ai_buy(state, player, -1)
+	# Too dear today: the points are saved for it.
+	return buy if not buy.is_empty() and price(state, player, buy) <= points(state, player) else ""
+
+## The best buy for its price among the open spells and further copies of a
+## banner (-1: of all). A spell not worth a book slot counts a little: it
+## still opens layers.
+static func _ai_buy(state: ELAdventureSession, player: int, only: int) -> String:
+	var profile := state.map.profile
+	var best := ""
+	var most := 0.0
+	var sets := banners(state, player)
+	for banner in sets.size():
+		if only >= 0 and banner != only: continue
+		for code: String in sets[banner].spells:
+			if not is_open(state, player, code): continue
+			var worth := _worth(profile, code)
+			var owned := copies(state, player, code)
+			# The book planner holds no third copy (ELFirstAIEconomy.MAX_COPIES).
+			if owned >= ELFirstAIEconomy.MAX_COPIES: continue
+			worth = worth * pow(AI_COPY, owned) if owned > 0 else maxf(worth, 0.5)
+			var score := worth / float(price(state, player, code))
+			if score > most:
+				most = score
+				best = code
+	return best
+
+## `mastered`: the researched copies, each with a free cast.
 ## Compress the duel ratings so that a high-rated finisher cannot buy its
 ## way out of the need for an opening hand. Cache card data across trials.
-static func _option(profile: ELProfile, code: String, known: Array) -> Dictionary:
+static func _option(profile: ELProfile, code: String, mastered: int) -> Dictionary:
 	var row: Dictionary = profile.table("CombatSpells")[code]
 	var unit: Dictionary = profile.table("CombatCreatures").get(code, {})
 	var rating := ELFirstAIEconomy.spell_value(profile, code)
 	var flags := ELCatalog.flags(unit)
-	return {"code": code, "mastered": known.has(code), "fly": "Fly" in flags,
+	return {"code": code, "mastered": mastered, "fly": "Fly" in flags,
 		"power": int(unit.get("Power", 0)), "first_strike": "FS" in flags, "cost": int(row.get("Cost", 0)),
 		"body": row.get("Class") == "Creature",
 		"attacker": int(unit.get("Power", 0)) > 0 and "NoAttack" not in flags,
@@ -504,7 +442,7 @@ static func _book_score(book: Array[Dictionary], uses: Array, color: String) -> 
 		var code: String = card.code
 		var copies := int(seen.get(code, 0))
 		seen[code] = copies + 1
-		if int(uses[i]) == 0 and (copies > 0 or not card.mastered):
+		if int(uses[i]) == 0 and copies >= int(card.mastered):
 			value -= 20.0
 			continue
 		value += float(card.rating) + (0.75 if int(uses[i]) > 0 else 0.0)
@@ -577,27 +515,31 @@ static func ai_take(state: ELAdventureSession, hero: Dictionary) -> int:
 	if not enabled(state): return 0
 	var profile := state.map.profile
 	if not ELRunes.restore(profile, hero): return 0
-	var known := unlocked(state, int(hero.owner))
+	var player := int(hero.owner)
 	var color := ELFirstSpellShop.hero_color(profile, hero)
-	# Put a depleted copy first so research covers it and a paid copy
-	# keeps all its own casts. Slot movement also carries the cantrip below.
+	# Research covers a spell's first copies: put the depleted ones there, so
+	# a paid copy keeps all its own casts. Slot movement also carries the
+	# cantrip below.
 	var taken := 0
+	var free := free_slots(state, hero, hero.cards)
 	for i in hero.cards.size():
-		if int(hero.rune_uses[i]) != 0 or not known.has(hero.cards[i]): continue
-		var first: int = hero.cards.find(hero.cards[i])
-		if first < i and int(hero.rune_uses[first]) > 0 and ELSpellInventory.reorder_book(profile, hero, first, i): taken += 1
+		if int(hero.rune_uses[i]) != 0 or free[i]: continue
+		for first in i:
+			if hero.cards[first] == hero.cards[i] and free[first] and int(hero.rune_uses[first]) > 0:
+				if ELSpellInventory.reorder_book(profile, hero, first, i): taken += 1
+				break
 	var options := {}
 	var playable := {}
 	var book: Array[Dictionary] = []
 	for slot in hero.cards.size():
 		var code: String = hero.cards[slot]
-		options[code] = _option(profile, code, known)
+		options[code] = _option(profile, code, copies(state, player, code))
 		book.append(options[code])
-		if int(hero.rune_uses[slot]) != 0 or options[code].mastered: playable[code] = true
+		if int(hero.rune_uses[slot]) != 0 or options[code].mastered > 0: playable[code] = true
 	for code: String in hero.spell_stock:
 		if not ELSpellInventory.allows(profile, hero, code): continue
-		options[code] = _option(profile, code, known)
-		if options[code].mastered or int(hero.rune_stock[code].max()) != 0: playable[code] = true
+		options[code] = _option(profile, code, copies(state, player, code))
+		if options[code].mastered > 0 or int(hero.rune_stock[code].max()) != 0: playable[code] = true
 	# Keep a balanced opening until the arsenal can support a specialist
 	# plan. Early Kinets in particular still need their defensive walls.
 	if color == "Green" and not playable.has("STWO") and not playable.has("DOMN"): color = ""
@@ -615,7 +557,7 @@ static func ai_take(state: ELAdventureSession, hero: Dictionary) -> int:
 			if not options.has(code): continue
 			var loads: Array = hero.rune_stock[code]
 			var load_count := int(loads.max())
-			if load_count == 0 and (not options[code].mastered or hero.cards.has(code)): continue
+			if load_count == 0 and hero.cards.count(code) >= int(options[code].mastered): continue
 			for i in range(book.size() if room else 0, uses.size()):
 				if room:
 					book.append(options[code])
@@ -643,24 +585,48 @@ static func ai_take(state: ELAdventureSession, hero: Dictionary) -> int:
 # --- Saves -----------------------------------------------------------------------
 
 static func restore(state: ELAdventureSession) -> String:
-	var nodes: Dictionary = tree(state.map.profile).nodes
+	const BAD := "Invalid saved research."
 	for player: int in state.players:
 		var raw: Variant = state.players[player].get("research")
 		if raw == null: continue
-		if not raw is Dictionary or raw.get("version") != VERSION or not raw.get("done") is Array or raw.done.size() > 10000: return "Invalid saved research."
+		if not raw is Dictionary or not ELLuaSave._integer(raw.get("version"), 1, VERSION): return BAD
 		for field: String in ["points", "earned"]:
-			if not ELLuaSave._integer(raw.get(field), 0, 100000000): return "Invalid saved research."
-			raw[field] = int(raw[field])
-		var finished: Array = []
-		for id: Variant in raw.done:
-			if not ELLuaSave._integer(id, 0, 1000000): return "Invalid saved research."
-			# A node a later version of the tree no longer has is dropped.
-			if nodes.has(int(id)) and not finished.has(int(id)): finished.append(int(id))
-		raw.done = finished
-		# Older saves used virtual copies and shared shop knowledge.
-		if raw.has("known"):
-			raw.erase("known")
-			for hero: Dictionary in state.objects.values():
-				if hero.get("owner") == player: grant(state, hero, [], true)
-		raw.version = VERSION
+			if not ELLuaSave._integer(raw.get(field), 0, 100000000): return BAD
+		if int(raw.version) == 1:
+			var old := _from_version_1(state, player, raw)
+			if old.is_empty(): return BAD
+			state.players[player].research = old
+			# The oldest saves used virtual copies and shared shop knowledge.
+			if raw.has("known"):
+				for hero: Dictionary in state.objects.values():
+					if hero.get("owner") == player: grant(state, hero, true)
+			if enabled(state): _find(state, player)
+			continue
+		if not raw.get("learned") is Array or not raw.get("found") is Array or not raw.get("copies") is Dictionary or not ELLuaSave._integer(raw.get("seed"), 0, 0x7fffffff): return BAD
+		if raw.learned.size() > 10000 or raw.found.size() > FINDS: return BAD
+		var kept := {"version": VERSION, "points": int(raw.points), "earned": int(raw.earned), "learned": [], "copies": {}, "found": [], "seed": int(raw.seed)}
+		for code: Variant in raw.learned:
+			if not code is String: return BAD
+			# A spell a later version of the banners no longer has is dropped.
+			if not place(state, player, code).is_empty() and not kept.learned.has(code): kept.learned.append(code)
+		for code: Variant in raw.copies:
+			if not ELLuaSave._integer(raw.copies[code], 0, COPIES - 1): return BAD
+			if kept.learned.has(code) and int(raw.copies[code]) > 0: kept.copies[code] = int(raw.copies[code])
+		for code: Variant in raw.found:
+			if not code is String: return BAD
+			kept.found.append(code)
+		state.players[player].research = kept
 	return ""
+
+## Version 1 kept the IDs of the nodes done. Their spells stay known, as if
+## bought one by one; the heroes hold their copies already.
+static func _from_version_1(state: ELAdventureSession, player: int, raw: Dictionary) -> Dictionary:
+	if not raw.get("done") is Array or raw.done.size() > 10000: return {}
+	var result := _blank()
+	result.points = int(raw.points)
+	result.earned = int(raw.earned)
+	for id: Variant in raw.done:
+		if not ELLuaSave._integer(id, 0, 1000000): return {}
+		for code: String in str(ELFirstResearchTree.VERSION_1.get(int(id), "")).split(" ", false):
+			if not place(state, player, code).is_empty() and not result.learned.has(code): result.learned.append(code)
+	return result

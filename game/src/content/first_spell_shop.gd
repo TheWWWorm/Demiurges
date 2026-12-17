@@ -52,14 +52,14 @@ static func on_sale(profile: ELProfile, code: String) -> bool:
 static func other_copies(session: ELAdventureSession, buyer: Dictionary) -> Dictionary:
 	var counts := {}
 	var profile := session.map.profile
-	var mastered := ELFirstResearch.unlocked(session, buyer.owner) if ELFirstResearch.enabled(session) else ([] as Array[String])
+	var research := ELFirstResearch.enabled(session)
 	for actor: Dictionary in session.objects.values():
 		if actor.get("type") != "hero" or actor.get("owner") != buyer.owner or actor.uid == buyer.uid or not actor.get("alive", false): continue
 		var stock: Dictionary = actor.spell_stock.duplicate()
 		for code: String in actor.cards: stock[code] = int(stock.get(code, 0)) + 1
 		for code: String in stock:
 			if ELRunes.unlimited(profile, actor, code): continue
-			var extra := int(stock[code]) - int(mastered.has(code))
+			var extra := int(stock[code]) - (ELFirstResearch.copies(session, int(buyer.owner), code) if research else 0)
 			if extra > 0: counts[code] = int(counts.get(code, 0)) + extra
 	return counts
 

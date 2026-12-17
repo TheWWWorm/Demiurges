@@ -4,6 +4,14 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+- Etherlords I, Research rules: research is built anew. Each people has three banners of five layers, and every spell its shops sell has a place of its own, set by what it does and how rare it is. Points spent in a banner open its layers, and points spent in the other two count half, so a spell from another banner stays in reach.
+- Research rules: you can research a second and a third copy of any spell for all your heroes, each at double the price of the last. Each researched copy in a book has its own free cast per battle.
+- Research rules: each lord finds one spell for free at the start and one more when layers II, III and IV first open, from any of their banners.
+- Research rules: a new Research screen shows the banners side by side. Choosing a spell shows what it does and what it needs; the button beside it, or a double click, researches it.
+- Research rules: computer lords plan for the new banners, favour one that differs from game to game, and buy further copies of good spells. Games saved under the earlier rules keep their points and their researched spells.
+- Etherlords I, Research rules: the Looting skill also multiplies the research points its hero wins in battle, by 1.5, 2.25 or 3 as it does creature loot. Computer heroes gain from it too.
+- The sign of an astronomical event in the adventure map's resource bar is a painted celestial emblem in the style of the resource pictures, in place of a flat star. It no longer sits partly below the bar in narrow windows.
+- Etherlords I, Research rules: on 4:3 screens and touch devices, the Research button above the map shows the research flask instead of a small building picture, and glows when a spell can be researched, as the resource bar's research cell does on wide screens.
 - **Adopt a Creature:** each viewer gets one creature per battle. If it dies, they wait for the next battle. The game counts the creatures each viewer loses during the session: `!deaths` in chat shows the number on the game screen, and Options lists it.
 
 ## 0.47.0

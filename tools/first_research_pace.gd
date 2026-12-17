@@ -40,20 +40,26 @@ func _initialize() -> void:
 	director.fast_mode = true
 	ELFirstResearch.configure(state, _arg("research", "true") == "true")
 	var marks: Array = Array(_arg("marks", "20,40,60").split(",")).map(func(text: String) -> int: return int(text))
-	var nodes: Dictionary = ELFirstResearch.tree(profile).nodes
+	# The first day each lord knows a spell of the last layer.
+	var tops := {}
 	for day in int(_arg("days", "60")):
 		if not _settle() or not director.end_day() or not _settle():
 			print("ENDED %s day %d: outcome '%s' %s %s" % [entry.id, int(state.day), state.outcome, director.notice, director.error])
 			break
+		for player: int in state.players:
+			if player < 1 or tops.has(player): continue
+			for code: String in ELFirstResearch.unlocked(state, player):
+				if int(ELFirstResearch.place(state, player, code).get("layer", 0)) == 4: tops[player] = int(state.day) - 1
+			if tops.has(player): print("TOP %s day %d P%d %s: earned %d, spells %d, spent %s" % [entry.id, tops[player], player, state.players[player].color, int(ELFirstResearch.data(state, player).earned), ELFirstResearch.unlocked(state, player).size(), ELFirstResearch.spent(state, player)])
 		if not marks.has(int(state.day) - 1): continue
 		for player: int in state.players:
 			if player < 1 or not ELFirstScenario.alive(state, player): continue
 			var record := ELFirstResearch.data(state, player)
 			var depth := 0
-			var spells := 0
-			for id: int in record.done:
-				depth = maxi(depth, int(nodes[id].depth))
-				spells += nodes[id].spells.size()
+			var copies := 0
+			for code: String in record.learned:
+				depth = maxi(depth, int(ELFirstResearch.place(state, player, code).layer) + 1)
+				copies += int(record.copies.get(code, 0))
 			var heroes := ELFirstAI.heroes_of(state, player)
 			var runed := 0
 			var slots := 0
@@ -61,13 +67,13 @@ func _initialize() -> void:
 				for index in hero.cards.size():
 					slots += 1
 					if not ELRunes.unlimited(profile, hero, str(hero.cards[index])) and int(hero.rune_uses[index]) > 0: runed += 1
-			print("PACE %s day %d P%d %s%s: earned %d (%d a day now), nodes %d/%d, deepest row %d, spells unlocked %d, heroes %d, book slots with a loaded spell %d/%d" % [
+			print("PACE %s day %d P%d %s%s: earned %d (%d a day now), %d left, spells %d, further copies %d, deepest layer %d, spent %s, heroes %d, book slots with a loaded spell %d/%d" % [
 				entry.id, int(state.day) - 1, player, state.players[player].color, " (human, idle)" if player == state.current_player else "",
-				int(record.earned), ELFirstResearch.income(state, player), record.done.size(), ELFirstResearch.branch(state, player).size(), depth, spells, heroes.size(), runed, slots])
+				int(record.earned), ELFirstResearch.income(state, player), int(record.points), record.learned.size(), copies, depth, ELFirstResearch.spent(state, player), heroes.size(), runed, slots])
 			# --books: each hero's book, "*" a researched spell, with its value.
 			if "--books" in OS.get_cmdline_user_args():
 				var mastered := ELFirstResearch.unlocked(state, player)
-				print("  researched: " + ", ".join(record.done.map(func(id: int) -> String: return str(nodes[id].name))))
+				print("  researched: " + ", ".join(record.learned.map(func(code: String) -> String: return "%s %s%s" % [["I", "II", "III", "IV", "V"][ELFirstResearch.place(state, player, code).layer], profile.text(profile.table("CombatSpells")[code].Name), " x%d" % (1 + int(record.copies[code])) if record.copies.has(code) else ""])))
 				for hero: Dictionary in heroes:
 					var line: Array[String] = []
 					for index in hero.cards.size():

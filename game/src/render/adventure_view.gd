@@ -139,6 +139,7 @@ var global_history: ELGlobalSpellHistoryView
 var diplomacy: ELDiplomacyView
 var research_view: ELFirstResearchView
 var research_button: Button
+var research_glow: ELAdventureHud.ResearchButtonGlow
 var global_spell_waiting := false
 var skill_button: Button
 var day_button: BaseButton
@@ -3504,7 +3505,7 @@ func open_global_spells(prompt := false) -> void:
 	_refresh_hero_info()
 	if prompt: global_spells.open_prompt()
 
-## Research rules (ELFirstResearch): the lord's research tree.
+## Research rules (ELFirstResearch): the lord's Research screen.
 func open_research() -> void:
 	if strategic_session != null: return
 	if research_view != null or paused or hud == null or not ELFirstResearch.enabled(state) or not state.players.has(state.current_player): return
@@ -3530,20 +3531,6 @@ func _close_research() -> void:
 	_refresh_research_button()
 	_refresh_hero_info()
 
-## The mark of research on the map: the picture of a spell shop (the
-## laboratory, where research points come from), the lord's own first; on a
-## map without one, the first spell of the lord's branch.
-func _research_icon() -> Texture2D:
-	var local := state.current_player
-	var shop := {}
-	for item: Dictionary in state.objects.values():
-		if item.get("type") == "el1_spell_shop" and item.get("alive", false) and (shop.is_empty() or (int(item.get("owner", -1)) == local and int(shop.get("owner", -1)) != local)): shop = item
-	var icon := ELBuildingMessageView.object_icon(state, hud, shop) if not shop.is_empty() and hud != null else -1
-	if icon >= 0: return hud.building_icon(icon)
-	for id: int in ELFirstResearch.branch(state, local):
-		for code: String in ELFirstResearch.node(state.map.profile, id).spells: return state.map.profile.card_icon(code)
-	return null
-
 func _refresh_research_button() -> void:
 	if research_button == null or not is_instance_valid(research_button): return
 	var on := ELFirstResearch.enabled(state)
@@ -3551,13 +3538,14 @@ func _refresh_research_button() -> void:
 		research_button.visible = false
 		if hud != null: hud.set_research(false)
 		return
-	if research_button.icon == null: research_button.icon = _research_icon()
 	var local := state.current_player
 	research_button.text = "%d  (+%d)" % [ELFirstResearch.points(state, local), ELFirstResearch.income(state, local)]
 	research_button.tooltip_text = ELRemakeText.t("Research: %d points, +%d a day. Open the Research screen to spend them (Research rules).", state.map.profile) % [ELFirstResearch.points(state, local), ELFirstResearch.income(state, local)]
 	# Research stands in the bar with the resources; the button above the map
 	# remains where the bar has no free place, and as the larger touch target.
-	if hud != null: hud.set_research(true, ELFirstResearch.points(state, local), ELFirstResearch.income(state, local), research_button.icon, research_button.tooltip_text, ELFirstResearch.affordable(state, local))
+	var ready := ELFirstResearch.affordable(state, local)
+	if hud != null: hud.set_research(true, ELFirstResearch.points(state, local), ELFirstResearch.income(state, local), research_button.icon, research_button.tooltip_text, ready)
+	research_glow.glowing = ready
 	research_button.visible = hud == null or not hud.research_fits() or ELTouchInput.wanted()
 
 ## First-game Diplomacy screen (DiplomacyMode).
@@ -4379,12 +4367,14 @@ func _build_first_controls() -> void:
 	# with the helper strip switched off.
 	research_button = _compact_button("Research", compact)
 	research_button.name = "Research"
-	research_button.expand_icon = true
-	research_button.add_theme_constant_override("icon_max_width", 56 if ELTouchInput.wanted() else 42)
+	research_button.icon = ELAdventureHud.RESEARCH_RESOURCE_ICON
+	research_button.add_theme_constant_override("icon_max_width", 38 if ELTouchInput.wanted() else 26)
 	research_button.add_theme_font_size_override("font_size", 17 if ELTouchInput.wanted() else 14)
 	research_button.custom_minimum_size = Vector2(120, 48) if ELTouchInput.wanted() else Vector2(96, 34)
 	research_button.add_theme_color_override("font_color", ELFirstResearch.FREE_INK)
 	research_button.pressed.connect(open_research)
+	research_glow = ELAdventureHud.ResearchButtonGlow.new()
+	research_button.add_child(research_glow)
 	hud.research_pressed.connect(open_research)
 	hud.resized.connect(_refresh_research_button)
 	research_button.visible = false

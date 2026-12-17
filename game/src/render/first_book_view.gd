@@ -307,7 +307,7 @@ func _draw_sheet() -> void:
 		var allowed := ELSpellInventory.allows(profile, hero(), str(entry.card))
 		ELFirstSpellCells.draw_spell(sheet, profile, str(entry.card), rect, WHITE if allowed else Color(0.45, 0.45, 0.45))
 		if int(entry.uses) >= 0:
-			var free := ELFirstResearch.enabled(state) and not book_cards(0).has(entry.card) and ELFirstResearch.unlocked(state, int(hero().owner)).has(entry.card)
+			var free := ELFirstResearch.enabled(state) and book_cards(0).count(entry.card) < ELFirstResearch.copies(state, int(hero().owner), str(entry.card))
 			_digits(rect, str(int(entry.uses)), font, rune_ink(int(entry.uses), free))
 		if int(entry.count) > 1:
 			var text := "×%d" % int(entry.count)

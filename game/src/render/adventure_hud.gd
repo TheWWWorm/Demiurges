@@ -24,6 +24,7 @@ signal spells_opened
 signal diplomacy_opened
 const DESIGN_HEIGHT := 768.0
 const RESEARCH_RESOURCE_ICON := preload("res://assets/ui/research-resource.png")
+const ASTRONOMICAL_EVENT_ICON := preload("res://assets/ui/astronomical-event.png")
 const PANEL_SHIFT := 224
 const BOTTOM_SHIFT := 168
 const SLOT_COUNT := 8
@@ -681,7 +682,7 @@ func research_fits() -> bool:
 func _place_event_icon() -> void:
 	var bar_end: float = _cell_rects.back().end.x if not _cell_rects.is_empty() else 0.0
 	if research_cell != null and research_cell.visible: bar_end = research_cell.position.x + research_cell.size.x
-	event_icon.position = Vector2(bar_end + 6, 743) if bar_end + 30 <= 858.0 + right_shift else Vector2(870 + right_shift, 751)
+	event_icon.position = Vector2(bar_end + 6, 743) if bar_end + 30 <= 858.0 + right_shift else Vector2(870 + right_shift, 743)
 
 ## Draws a number in the bar's own digits (the original's sheet has the
 ## digits and a minus only).
@@ -698,7 +699,7 @@ class ResearchCell extends BaseButton:
 	var points := 0
 	var income := 0
 	var icon: Texture2D
-	## A node can be researched and paid for now: a soft glow rises from
+	## A spell can be researched and paid for now: a soft glow rises from
 	## the cell's bottom edge, pulsing as the Research screen's nodes do.
 	var glowing := false
 	func _process(_delta: float) -> void:
@@ -720,7 +721,7 @@ class ResearchCell extends BaseButton:
 			draw_texture_rect_region(piece.texture, Rect2(size.x - cap, 0, cap, size.y), Rect2(Vector2(source.end.x - cap, source.position.y), Vector2(cap, source.size.y)))
 		# The original has no research resource picture; give it a matching frame.
 		var centre := Vector2(15, size.y / 2.0)
-		# A node can be researched now: the picture glows, a halo around its
+		# A spell can be researched now: the picture glows, a halo around its
 		# frame and a light behind it, pulsing as the Research screen's nodes do.
 		var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 1000.0 * ELFirstResearchView.GLOW_SPEED) if glowing else 0.0
 		if glowing:
@@ -740,20 +741,42 @@ class ResearchCell extends BaseButton:
 	func _make_custom_tooltip(for_text: String) -> Object:
 		return ELHeroScreenView.wrapped_tooltip(for_text)
 
-## A gold star, as the battle and global spell histories mark these events.
+## The same glow around the Research button above the map, which stands in
+## for the cell where the bar has no free place. Add it to the button.
+class ResearchButtonGlow extends Control:
+	const REACH := 7
+	var _glow := StyleBoxFlat.new()
+	var glowing := false:
+		set(value):
+			glowing = value
+			queue_redraw()
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		# Behind the button, or the halo would tint its face.
+		show_behind_parent = true
+		_glow.bg_color = Color.BLACK
+		_glow.set_border_width_all(1)
+		_glow.set_expand_margin_all(1)
+		_glow.shadow_size = REACH
+	func _process(_delta: float) -> void:
+		if glowing and is_visible_in_tree(): queue_redraw()
+	func _draw() -> void:
+		if not glowing: return
+		var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 1000.0 * ELFirstResearchView.GLOW_SPEED)
+		# The button's own frame, lit, with a halo that keeps its corners.
+		var frame := get_parent().get_theme_stylebox("normal") as StyleBoxFlat
+		_glow.set_corner_radius_all(frame.corner_radius_top_left if frame != null else 0)
+		_glow.border_color = Color(ELFirstResearchView.READY_GLOW, 0.6 + 0.4 * pulse)
+		_glow.shadow_color = Color(ELFirstResearchView.READY_GLOW, 0.45 * pulse)
+		draw_style_box(_glow, Rect2(Vector2.ZERO, size))
+
+## The celestial emblem marking an active astronomical event.
 class EventIcon extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_PASS
 	func _draw() -> void:
-		var points := PackedVector2Array()
-		var centre := size / 2.0
-		for i in 10:
-			var r := (size.y * 0.47) if i % 2 == 0 else size.y * 0.21
-			var angle := -PI / 2 + i * PI / 5
-			points.append(centre + Vector2(cos(angle), sin(angle)) * r)
-		draw_colored_polygon(points, Color("e2c46a"))
-		points.append(points[0])
-		draw_polyline(points, Color(0, 0, 0, 0.9), 1.2, true)
+		draw_texture_rect(ASTRONOMICAL_EVENT_ICON, Rect2(Vector2.ZERO, size), false)
 	func _make_custom_tooltip(for_text: String) -> Object:
 		return ELHeroScreenView.wrapped_tooltip(for_text)
 

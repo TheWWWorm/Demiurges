@@ -11,7 +11,9 @@ extends "res://../tools/global_spells_effects_check.gd"
 const COLORS := ["Red", "Green", "Black", "Blue"]
 
 # Frozen 15-slot books from the uniform planner at these two research budgets.
-# All non-cantrips here are single research grants, with no paid runes.
+# All non-cantrips here are single research grants, with no paid runes. They
+# come from the ruleset's first version (several spells to a node).
+# RESEARCH_LUCK (environment) sets the lords' luck.
 const BASELINE := {
 	160: {
 		"Black": "PTRS MCWU MCWO MCWO RFPT ENFL ENFL MCWY ENRG TWEN MCWO FRGS TWEN JRRG JRRG",
@@ -65,16 +67,18 @@ func _run() -> void:
 			var hero := _hero(b)
 			var starter := _player(color, hero, level)
 			var record := ELFirstResearch.data(state, b)
+			record.seed = int(OS.get_environment("RESEARCH_LUCK"))
+			ELFirstResearch._find(state, b)
 			record.points = points
 			while true:
 				var step := ELFirstResearch.ai_next(state, b)
-				if step < 0 or not ELFirstResearch.research(state, b, step).is_empty(): break
+				if step.is_empty() or not ELFirstResearch.research(state, b, step).is_empty(): break
 			var before := _baseline(color, points, level, faction)
 			ELFirstResearch.ai_take(state, hero)
 			var practice := "PR%s5" % {"Red": "R", "Blue": "U", "Green": "G", "Black": "B"}[color]
 			books[color] = [_player(color, hero, level), before, starter,
 				{"faction": color, "deck": practice, "level": level, "skills": {}}]
-			print("BOOK ", points, " ", color, " ", record.done.size(), " ", hero.cards, " vs ", before.cards)
+			print("BOOK ", points, " ", color, " ", record.learned.size(), " ", hero.cards, " vs ", before.cards)
 		for trial in range(start, start + int(args[2])):
 			for color: String in COLORS:
 				if not focus.is_empty() and focus != "all" and color != focus: continue

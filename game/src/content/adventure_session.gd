@@ -1028,7 +1028,7 @@ func _native(args: Array, name: String) -> Array:
 			if not item.is_empty() and args.size() > 2 and str(args[1]) in ELSpellInventory.MAGIC_COLORS:
 				if not item.has("allowed_colors"): item.allowed_colors = {}
 				item.allowed_colors[str(args[1])] = args[2] != null and args[2] != 0
-				if item.allowed_colors[str(args[1])]: ELFirstResearch.grant(self, item, [], true)
+				if item.allowed_colors[str(args[1])]: ELFirstResearch.grant(self, item, true)
 		"ExIsCardColorAllowed":
 			if not item.is_empty() and args.size() > 1: return [1.0 if ELSpellInventory.color_enabled(item, str(args[1])) else null]
 			return [null]

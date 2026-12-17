@@ -55,7 +55,7 @@ static func trade_spell(director: ELAdventureDirector, source_id: int, slot: int
 	var card := str(source.cards[slot])
 	var other := str(target.cards[dest]) if dest >= 0 and dest < target.cards.size() else ""
 	var swap := not other.is_empty() and not ELRunes.unlimited(profile, target, other)
-	var mastered: Array = ELFirstResearch.unlocked(state, int(source.owner)) if ELFirstResearch.enabled(state) else []
+	var research := ELFirstResearch.enabled(state)
 	var transfers := [[source, target, card]]
 	if swap: transfers.append([target, source, other])
 	for pair in transfers:
@@ -63,8 +63,8 @@ static func trade_spell(director: ELAdventureDirector, source_id: int, slot: int
 		var code: String = pair[2]
 		if ELRunes.unlimited(profile, giver, code): return "Cantrips cannot be traded."
 		if not ELSpellInventory.allows(profile, pair[1], code): return "This hero cannot use that spell's magic color."
-		if card != other and mastered.has(code) and giver.cards.count(code) + int(giver.spell_stock.get(code, 0)) <= 1:
-			return "Each hero keeps one copy of each researched spell."
+		if card != other and research and ELFirstResearch.copies(state, int(source.owner), code) >= giver.cards.count(code) + int(giver.spell_stock.get(code, 0)):
+			return "Each hero keeps their own researched copies of a spell."
 	var a := source.duplicate(true)
 	var b := target.duplicate(true)
 	if not ELRunes.restore(profile, a) or not ELRunes.restore(profile, b): return "Invalid rune inventory."
