@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
-## Unreleased
+## 0.48.0
 
 - Etherlords I, Research rules: research is built anew. Each people has three banners of five layers, and every spell its shops sell has a place of its own, set by what it does and how rare it is. Points spent in a banner open its layers, and points spent in the other two count half, so a spell from another banner stays in reach.
 - Research rules: you can research a second and a third copy of any spell for all your heroes, each at double the price of the last. Each researched copy in a book has its own free cast per battle.
@@ -15,8 +15,6 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 - **Adopt a Creature:** any number of viewers can join; five at a time get a creature and show their names, and the rest take their turn as creatures come free or at the next battle.
 - **Adopt a Creature:** with Twitch connected, a creature shows its viewer's name only while that viewer is in your chat. About once a minute the game reads the list of accounts connected to the chat; a viewer missing from it who has not chatted for five minutes loses the name, and their creature passes to a viewer who is watching. Options marks them away. Connecting Twitch now also asks to read that list, so reconnect after updating.
 - **Adopt a Creature:** each viewer gets one creature per battle. If it dies, they wait for the next battle. The game counts the creatures each viewer loses during the session: `!deaths` in chat shows the number on the game screen, and Options lists it.
-- **Random map version 18** places and guards sites by their worth, after the original missions: guards strong enough for what they hold, resource piles of one resource each, Rare and Unique shops and portals, a second ether source in each player's land, and the same frontier mines for every player. New setup codes start with `EL1R18:`; earlier codes and saves keep their maps.
-- Random map version 18 divides the land into guarded zones, as the original missions do. Each castle keeps its starting mines, shops and recruitment scrolls free, but weak creatures hold the ways out of its home ground, strong ones hold the crossings between players' lands and the middle, and reaching another castle now means several fights. A guarded mine or shop can no longer be used from the side its guard does not watch: trees close the other sides.
 
 ## 0.47.0
 
