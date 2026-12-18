@@ -11,6 +11,12 @@ uniform float light_limit = 1.0;
 uniform bool encoded_sun_pass = false;
 // Ambient plus sun on level ground, in linear colour (ELArena._surface_light).
 uniform vec3 daylight = vec3(1.0);
+// The lamps already drawn in the base pass, for the encoded sun pass: two
+// vec4s each, world position and inverse range, then linear colour times
+// energy and decay (ELArena._sync_sun_pass_lamps).
+const int ARENA_SUN_PASS_LAMPS = 32;
+uniform int sun_pass_lamp_count = 0;
+uniform vec4 sun_pass_lamps[64];
 #include "res://src/render/arena_edge.gdshaderinc"
 
 vec3 arena_to_srgb(vec3 c) {
@@ -53,12 +59,43 @@ vec3 arena_lamp(vec3 albedo, vec3 lamp, vec3 so_far) {
 	return max(after - taken, vec3(0.0)) / colour;
 }
 
+// The lamps' light at a surface as the base pass gathered it: each lamp as
+// the renderer attenuates it, rolled off together as arena_lamp does (the
+// roll-off composes, so the order does not matter).
+vec3 arena_base_lamps(vec3 albedo, vec3 world, vec3 world_normal) {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < min(sun_pass_lamp_count, ARENA_SUN_PASS_LAMPS); i++) {
+		vec4 place = sun_pass_lamps[2 * i];
+		vec3 offset = place.xyz - world;
+		float squared = dot(offset, offset);
+		float nd = squared * place.w * place.w;
+		if (nd >= 1.0) continue;
+		float facing = dot(world_normal, offset);
+		if (facing <= 0.0) continue;
+		float inverse = inversesqrt(max(squared, 1e-8));
+		nd = 1.0 - nd * nd;
+		vec4 tone = sun_pass_lamps[2 * i + 1];
+		// pow(distance, -decay), as the renderer attenuates.
+		float attenuation = nd * nd * (tone.w == 0.0 ? 1.0 : exp2(tone.w * log2(inverse)));
+		sum += min(tone.rgb * (attenuation * facing * inverse), vec3(light_limit));
+	}
+	vec3 colour = max(albedo, vec3(1e-4));
+	vec3 room = max(vec3(ARENA_LIT_CEILING) - albedo * daylight, vec3(ARENA_LIT_FLOOR));
+	return room * (1.0 - exp(-colour * sum / room)) / colour;
+}
+
 // Apply the same ceiling and display encoding to direct and indirect sunlight.
-vec3 arena_directional(vec3 sun, vec3 albedo) {
+// In the encoded pass the surface already holds the ambient light and the
+// lamps; the sun adds what the linear sum would add on top of both. Sized
+// against the ambient light alone, the sun brightened every lamp-lit surface
+// it reached, and each shadow's outline showed as a hard step there.
+vec3 arena_directional(vec3 sun, vec3 albedo, vec3 world, vec3 world_normal) {
 	sun = min(sun, max(vec3(light_limit) - ambient_light, vec3(0.0)));
 	if (!encoded_sun_pass) return sun;
-	vec3 base = clamp(albedo * ambient_light, 0.0, 1.0);
-	vec3 lit = clamp(albedo * (ambient_light + sun), 0.0, 1.0);
+	vec3 held = ambient_light;
+	if (sun_pass_lamp_count > 0) held += arena_base_lamps(albedo, world, world_normal);
+	vec3 base = clamp(albedo * held, 0.0, 1.0);
+	vec3 lit = clamp(albedo * (held + sun), 0.0, 1.0);
 	return arena_to_linear(arena_to_srgb(lit) - arena_to_srgb(base)) / max(albedo, vec3(0.0001));
 }
 
@@ -70,8 +107,9 @@ vec3 arena_directional(vec3 sun, vec3 albedo) {
 // it there left the scenery as black as before. A lamp may add up to what
 // the texture holds, rolled off by the daylight already there (arena_lamp).
 // `so_far` is the light gathered for the surface so far (DIFFUSE_LIGHT).
-vec3 arena_sun(vec3 light_color, float attenuation, vec3 normal, vec3 light_dir, vec3 albedo, bool directional, vec3 so_far) {
+// `world` and `world_normal` place the surface among the lamps (arena_base_lamps).
+vec3 arena_sun(vec3 light_color, float attenuation, vec3 normal, vec3 light_dir, vec3 albedo, bool directional, vec3 so_far, vec3 world, vec3 world_normal) {
 	vec3 sun = light_color / PI * attenuation * max(dot(normal, light_dir), 0.0);
 	if (!directional) return arena_lamp(albedo, min(sun, vec3(light_limit)), so_far);
-	return arena_directional(sun, albedo);
+	return arena_directional(sun, albedo, world, world_normal);
 }
