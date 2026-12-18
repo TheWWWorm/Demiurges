@@ -85,8 +85,8 @@ void light() {
 		float day = smoothstep(0.04, 0.32, daylight.r);
 		vec3 bounce = sky * vec3(0.64, 0.86, 1.36) + snow * vec3(0.86, 0.61, 0.39);
 		vec3 fill = city_fill * day * bounce * (1.0 - direct);
-		DIFFUSE_LIGHT += arena_directional(LIGHT_COLOR / PI * (direct + fill), ALBEDO);
+		DIFFUSE_LIGHT += arena_directional(LIGHT_COLOR / PI * (direct + fill), ALBEDO, arena_world_position, n);
 	} else {
-		DIFFUSE_LIGHT += arena_sun(LIGHT_COLOR, ATTENUATION, NORMAL, LIGHT, ALBEDO, LIGHT_IS_DIRECTIONAL, DIFFUSE_LIGHT);
+		DIFFUSE_LIGHT += arena_sun(LIGHT_COLOR, ATTENUATION, NORMAL, LIGHT, ALBEDO, LIGHT_IS_DIRECTIONAL, DIFFUSE_LIGHT, arena_world_position, mat3(INV_VIEW_MATRIX) * NORMAL);
 	}
 }

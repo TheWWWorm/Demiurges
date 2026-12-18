@@ -85,6 +85,12 @@ var _window_materials: Array[ShaderMaterial] = []
 var _window_lamps: Array[OmniLight3D] = []
 var _window_gain := -1.0
 var _ambient_seen := Color(-1, -1, -1)
+# Omni lights in this arena's viewport, for the Compatibility sun pass
+# (_sync_sun_pass_lamps). Rescanned after lights enter or leave the tree.
+var _scene_lamps: Array[OmniLight3D] = []
+var _scene_lamps_dirty := true
+var _sun_pass_lamps := PackedVector4Array()
+var _sun_pass_material_count := -1
 var _daylight_seen := Vector3(-1, -1, -1)
 const EDGE_FADE_START := 16.0
 const EDGE_FADE_END := 27.5
@@ -93,6 +99,8 @@ var edge_parameters := Vector4(EDGE_FADE_START, EDGE_FADE_END, 1.0, 0.0)
 var edge_world_to_local := Transform3D.IDENTITY
 ## Upper bound of ambient plus sun on scenery (1 = the originals' full brightness).
 var light_limit := 1.0
+## Matches ARENA_SUN_PASS_LAMPS in arena_light.gdshaderinc.
+const SUN_PASS_LAMPS := 32
 ## The painted backdrop's average (linear) colour, its cloud and overlay
 ## layers included: what a mirror in the ring sees of it (ELPathTracing).
 var backdrop_colour := Color.BLACK
@@ -493,6 +501,7 @@ func _sync_light() -> void:
 	# Only the Compatibility renderer adds a shadowed sun in a display-encoded pass.
 	var encoded := light != null and light.visible and light.shadow_enabled and ELEffectLook.encoded_sun_pass(environment_settings)
 	ambient.a = light_limit + (1000.0 if encoded else 0.0)
+	_sync_sun_pass_lamps(encoded)
 	# Daylight on level ground (spell lamps roll off by what it already gives
 	# a surface; a scene-light effect dims the sun with it).
 	var daylight := _surface_light()
@@ -516,6 +525,56 @@ func _sync_light() -> void:
 		_edge_material(material)
 	if is_instance_valid(_sea): _edge_material(_sea.material_override)
 	if is_instance_valid(_ground_fog): _edge_material(_ground_fog.material_override)
+
+func _enter_tree() -> void:
+	get_tree().node_added.connect(_on_tree_node_changed)
+	get_tree().node_removed.connect(_on_tree_node_changed)
+	_scene_lamps_dirty = true
+
+func _exit_tree() -> void:
+	get_tree().node_added.disconnect(_on_tree_node_changed)
+	get_tree().node_removed.disconnect(_on_tree_node_changed)
+
+func _on_tree_node_changed(node: Node) -> void:
+	if node is OmniLight3D: _scene_lamps_dirty = true
+
+## The Compatibility renderer draws a shadowed sun in a pass of its own, over
+## a surface that already holds the lamps. Give that pass the lamps (window
+## lights, glowing figures, spells) so it can add only the sun's share.
+func _sync_sun_pass_lamps(encoded: bool) -> void:
+	var data := PackedVector4Array()
+	if encoded and is_visible_in_tree():
+		if _scene_lamps_dirty:
+			_scene_lamps_dirty = false
+			_scene_lamps.clear()
+			for node in get_viewport().find_children("*", "OmniLight3D", true, false):
+				_scene_lamps.append(node as OmniLight3D)
+		var centre := global_position
+		var lamps := []
+		for lamp: OmniLight3D in _scene_lamps:
+			if not is_instance_valid(lamp) or not lamp.is_visible_in_tree() or lamp.light_energy == 0.0 or lamp.omni_range <= 0.0: continue
+			# Arena scenery sits on the first render layer.
+			if lamp.get_viewport() != get_viewport() or not (lamp.light_cull_mask & 1): continue
+			var reach := maxf(0.0, lamp.global_position.distance_to(centre) - lamp.omni_range)
+			lamps.append([reach / (lamp.omni_range * absf(lamp.light_energy)), lamp])
+		if lamps.size() > SUN_PASS_LAMPS:
+			lamps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+			lamps.resize(SUN_PASS_LAMPS)
+		for entry: Array in lamps:
+			var lamp: OmniLight3D = entry[1]
+			var tone := lamp.light_color.srgb_to_linear() * lamp.light_energy
+			var at := lamp.global_position
+			data.append(Vector4(at.x, at.y, at.z, 1.0 / lamp.omni_range))
+			data.append(Vector4(tone.r, tone.g, tone.b, lamp.omni_attenuation))
+	# Materials made later (ground detail, secondary overlays) need the list too.
+	if data == _sun_pass_lamps and _lit_materials.size() == _sun_pass_material_count: return
+	_sun_pass_lamps = data
+	_sun_pass_material_count = _lit_materials.size()
+	var padded := data.duplicate()
+	padded.resize(SUN_PASS_LAMPS * 2)
+	for material: ShaderMaterial in _lit_materials:
+		material.set_shader_parameter("sun_pass_lamps", padded)
+		material.set_shader_parameter("sun_pass_lamp_count", data.size() / 2)
 
 func _edge_material(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("arena_edge", edge_parameters)
