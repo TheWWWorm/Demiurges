@@ -5,7 +5,10 @@ signal changed
 const AUTH := "https://id.twitch.tv/oauth2/"
 const EVENTS := "https://api.twitch.tv/helix/eventsub/subscriptions"
 const SOCKET := "wss://eventsub.wss.twitch.tv/ws"
-const SCOPE := "user:read:chat"
+const CHATTERS := "https://api.twitch.tv/helix/chat/chatters"
+## Reading chat, and the channel's chatter list to tell who is still watching.
+const SCOPES := ["user:read:chat", "moderator:read:chatters"]
+const POLL_SECONDS := 60
 
 const NOTE_SECONDS := 6.0
 
@@ -35,6 +38,9 @@ var _deadline := 0
 var _timeout := 15
 var _retry := 1
 var _recent := {}
+var _poller: HTTPRequest
+var _poll_at := 0
+var _found := {}
 
 func _init() -> void:
 	if client_id.is_empty(): client_id = ProjectSettings.get_setting("twitch/client_id", "")
@@ -82,7 +88,7 @@ func start() -> void:
 	active = true
 	set_process(true)
 	_status("Connecting to Twitch…")
-	_request("device", {"client_id": client_id, "scopes": SCOPE})
+	_request("device", {"client_id": client_id, "scopes": " ".join(SCOPES)})
 
 func stop(reason := "Offline") -> void:
 	active = false
@@ -92,6 +98,7 @@ func stop(reason := "Offline") -> void:
 		_http.cancel_request()
 		_http.queue_free()
 		_http = null
+	_stop_poll()
 	_access = ""
 	_refresh = ""
 	_device = ""
@@ -177,7 +184,8 @@ func _completed(result: int, code: int, _headers: PackedStringArray, body: Packe
 		"validate":
 			_user = data.get("user_id", "")
 			channel = data.get("login", "")
-			if _user.is_empty() or data.get("client_id") != client_id or SCOPE not in data.get("scopes", []):
+			var granted: Array = data.get("scopes", [])
+			if _user.is_empty() or data.get("client_id") != client_id or SCOPES.any(func(s: String) -> bool: return s not in granted):
 				stop("Twitch authorization failed")
 				return
 			_validate_at = _now() + 3540
@@ -214,13 +222,58 @@ func _reconnect() -> void:
 	_retry = mini(60, _retry * 2)
 	_status("Reconnecting…")
 
+func _stop_poll() -> void:
+	if _poller:
+		_poller.cancel_request()
+		_poller.queue_free()
+		_poller = null
+	_found.clear()
+	_poll_at = 0
+
+## Asks for one page of the chatter list beside the main request, so the chat
+## socket keeps being read.
+func _poll_chatters(after := "") -> void:
+	var query := {"broadcaster_id": _user, "moderator_id": _user, "first": 1000}
+	if not after.is_empty(): query.after = after
+	_poller = HTTPRequest.new()
+	add_child(_poller)
+	_poller.timeout = 12
+	_poller.max_redirects = 0
+	_poller.request_completed.connect(_chatters_page.bind(_poller), CONNECT_ONE_SHOT)
+	var headers := PackedStringArray(["Authorization: Bearer " + _access, "Client-Id: " + client_id])
+	if _poller.request(CHATTERS + "?" + HTTPClient.new().query_string_from_dict(query), headers) != OK:
+		_chatters_page(HTTPRequest.RESULT_CANT_CONNECT, 0, [], PackedByteArray(), _poller)
+
+## A failed or partial list changes nothing: names stay as they were until a
+## full list arrives. Paging stops once every viewer has been found.
+func _chatters_page(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, request: HTTPRequest) -> void:
+	if request != _poller: return
+	_poller.queue_free()
+	_poller = null
+	_poll_at = _now() + POLL_SECONDS
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300 or parsed is not Dictionary:
+		_found.clear()
+		if code == 401 and not _http and not _refresh.is_empty(): renew()
+		return
+	for chatter: Variant in parsed.get("data", []):
+		if chatter is Dictionary: _found[str(chatter.get("user_id", ""))] = true
+	var cursor := str(parsed.get("pagination", {}).get("cursor", ""))
+	if not cursor.is_empty() and roster.viewers.keys().any(func(id: String) -> bool: return not _found.has(id)):
+		_poll_chatters(cursor)
+		return
+	roster.present(_found, _now())
+	_found.clear()
+
 func _process(_delta: float) -> void:
 	var now := _now()
-	if not active or _http: return
+	if not active: return
+	if not _poller and status == "Connected" and now >= _poll_at and not roster.viewers.is_empty(): _poll_chatters()
+	if _http: return
 	if not _device.is_empty():
 		if now >= _expires: stop("Twitch authorization expired")
 		elif now >= _next:
-			_request("token", {"client_id": client_id, "scopes": SCOPE, "device_code": _device,
+			_request("token", {"client_id": client_id, "scopes": " ".join(SCOPES), "device_code": _device,
 				"grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
 		return
 	if now >= _refresh_at: renew()
@@ -276,4 +329,4 @@ func _receive(packet: Dictionary) -> void:
 			if id.is_empty() or _recent.has(id): return
 			_recent[id] = true
 			if _recent.size() > 256: _recent.erase(_recent.keys()[0])
-			roster.command(event.chatter_user_id, event.chatter_user_login, event.message.text)
+			roster.command(event.chatter_user_id, event.chatter_user_login, event.message.text, _now())

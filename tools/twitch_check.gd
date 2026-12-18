@@ -19,6 +19,16 @@ class SimulatedChat extends "res://src/twitch/chat.gd":
 	func open_browser() -> void:
 		pass
 
+	var polled: Variant = null
+
+	func _poll_chatters(after := "") -> void:
+		polled = after
+		_poller = HTTPRequest.new()
+		add_child(_poller)
+
+	func chatters(code: int, data: Dictionary) -> void:
+		_chatters_page(HTTPRequest.RESULT_SUCCESS, code, [], JSON.stringify(data).to_utf8_buffer(), _poller)
+
 	func _open() -> void:
 		_receive({"metadata": {"message_type": "session_welcome"},
 			"payload": {"session": {"id": "session", "keepalive_timeout_seconds": 10}}})
@@ -65,7 +75,7 @@ func _run() -> void:
 	check(pool.viewers.is_empty() and pool.assigned.is_empty(), "clear")
 	chat.client_id = "test"
 	chat.start()
-	check(chat.operation == "device" and chat.params.scopes == "user:read:chat", "read-only scope")
+	check(chat.operation == "device" and chat.params.scopes == "user:read:chat moderator:read:chatters", "read-only scopes")
 	chat.reply(200, {"device_code": "code", "verification_uri": "https://www.twitch.tv/activate?device-code=test", "expires_in": 600})
 	chat._next = 0
 	chat._process(0)
@@ -76,7 +86,7 @@ func _run() -> void:
 	chat._process(0)
 	chat.reply(200, {"access_token": "temporary", "refresh_token": "renew"})
 	check(chat.operation == "validate", "validate before subscribing")
-	chat.reply(200, {"client_id": "test", "user_id": "99", "login": "host", "scopes": ["user:read:chat"]})
+	chat.reply(200, {"client_id": "test", "user_id": "99", "login": "host", "scopes": ["user:read:chat", "moderator:read:chatters"]})
 	check(chat.operation == "subscribe" and chat.params.condition.broadcaster_user_id == "99" and chat.params.transport.session_id == "session", "subscribe to own chat")
 	chat.reply(202, {})
 	check(chat.status == "Connected" and chat.channel == "host", "connected")
@@ -96,7 +106,8 @@ func _run() -> void:
 	pool.command("2", "Jane", "!join extra")
 	check(pool.waiting == ["1"], "invalid input and repeated joins")
 	for i in range(2, 7): pool.command(str(i), "viewer%d" % i, "!join")
-	check(pool.viewers.size() == 5 and not pool.viewers.has("6"), "five slots")
+	check(pool.viewers.size() == 6, "no limit on who joins")
+	pool.command("6", "viewer6", "!leave")
 	pool.update(2, [7, 8])
 	pool.update(2, [8, 9])
 	check(pool.assigned == {7: "1", 8: "2", 9: "3"}, "new creatures go to those still waiting")
@@ -124,6 +135,56 @@ func _run() -> void:
 	pool.command("6", "Viewer6", "!join")
 	pool.command("6", "Viewer6", "!leave")
 	check(pool.waiting.is_empty(), "leave while queued")
+	# Names show only while the viewer is in the channel's chat.
+	pool.update(9, [30])
+	var watcher: String = pool.assigned[30]
+	var name := pool.tag(30)
+	pool._heard[watcher] = chat._now() # as when they typed !join
+	chat._next = chat._now() + 999
+	chat._poll_at = 0
+	chat._process(0)
+	check(chat.polled == "" and chat._poller != null, "poll the chatter list")
+	chat._process(0)
+	chat.chatters(200, {"data": [], "pagination": {}})
+	check(pool.tag(30) == name, "someone who just joined is not hidden by a lagging list")
+	pool._heard.clear()
+	chat._poll_chatters()
+	chat.chatters(500, {})
+	check(pool.tag(30) == name, "a failed poll hides nobody")
+	chat._poll_chatters()
+	chat.chatters(200, {"data": [{"user_id": "99"}], "pagination": {}})
+	check(pool.tag(30).is_empty(), "away: no name")
+	check(panel.names.text.contains("(away)"), "Options marks the viewer away")
+	chat._poll_chatters()
+	chat.chatters(200, {"data": [{"user_id": "99"}], "pagination": {"cursor": "next"}})
+	check(chat.polled == "next" and pool.tag(30).is_empty(), "page on while a viewer is missing")
+	chat.chatters(200, {"data": [{"user_id": watcher}], "pagination": {}})
+	check(pool.tag(30) == name and chat._poll_at > chat._now(), "back on a later page")
+	pool._heard.clear()
+	chat._poll_chatters()
+	chat.chatters(200, {"data": [], "pagination": {}})
+	packet.metadata.message_id = "c"
+	event.chatter_user_id = watcher
+	event.message.text = "hello"
+	chat._receive(packet)
+	check(pool.tag(30) == name, "chatting shows the name again")
+	# Five names at a time; someone away gives their creature to one watching.
+	var crowd := preload("res://src/twitch/adoptions.gd").new()
+	var watching := {}
+	for i in 7:
+		crowd.command("v%d" % i, "v%d" % i, "!join")
+		watching["v%d" % i] = true
+	crowd.update(1, range(10, 20))
+	check(crowd.assigned.size() == 5 and crowd.assigned.get(10) == "v0", "five names at a time")
+	watching.erase("v0")
+	crowd.present(watching, 1000)
+	crowd.update(1, range(10, 20))
+	check(crowd.assigned.size() == 5 and crowd.assigned.get(10) == "v5" and not crowd.assigned.values().has("v0"), "an away viewer's creature goes to one watching")
+	crowd.present(watching.merged({"v0": true}), 1060)
+	crowd.update(1, range(10, 20))
+	check(not crowd.assigned.values().has("v0"), "back in the same battle: waits for the next")
+	crowd.update(2, range(10, 20))
+	check(crowd.assigned.size() == 5 and crowd.assigned.values().has("v6") and crowd.assigned.values().has("v0"), "those who missed out go first next battle")
 	chat._refresh_at = 0
 	chat._process(0)
 	check(chat.params.get("refresh_token") == "renew", "refresh session")

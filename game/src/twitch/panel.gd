@@ -15,7 +15,7 @@ func build(service: Node, localize: Callable) -> void:
 	chat = service
 	translate = localize
 	var info := Label.new()
-	info.text = translate.call("Type !join, !leave or !deaths in chat. Up to five viewers, one creature each per battle. Session only.")
+	info.text = translate.call("Type !join, !leave or !deaths in chat. Anyone can join; five at a time get a creature, one each per battle. Session only.")
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(info)
 	var actions := HBoxContainer.new()
@@ -70,6 +70,7 @@ func _refresh() -> void:
 	var shown: Array[String] = []
 	for id: String in roster:
 		var lost := int(chat.roster.deaths.get(id, 0))
-		shown.append(roster[id] if lost == 0 else translate.call("%s (deaths: %d)") % [roster[id], lost])
-	names.text = "%d/5   %s" % [roster.size(), "  ·  ".join(shown)]
+		var entry: String = roster[id] if lost == 0 else translate.call("%s (deaths: %d)") % [roster[id], lost]
+		shown.append(translate.call("%s (away)") % entry if chat.roster.away.has(id) else entry)
+	names.text = "%d   %s" % [roster.size(), "  ·  ".join(shown)]
 	clear.disabled = roster.is_empty()

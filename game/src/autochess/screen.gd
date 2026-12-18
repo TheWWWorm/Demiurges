@@ -2395,7 +2395,7 @@ func _placed(rows: Array, s: float, below := 0.0) -> Array:
 		var at: Vector2 = row.screen
 		var size := Vector2(58, 42 + below) * s
 		var anchor := Vector2(29, 38) * s
-		if adoptions != null and watched == me and row.get("friend", true) and adoptions.assigned.has(row.uid):
+		if adoptions != null and watched == me and row.get("friend", true) and not adoptions.tag(row.uid).is_empty():
 			row.viewer = adoptions.tag(row.uid)
 			size.x = maxf(size.x, get_theme_default_font().get_string_size(row.viewer, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(15 * s)).x + 8)
 			size.y += 20 * s

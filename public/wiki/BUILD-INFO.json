@@ -18,8 +18,8 @@
   "translation_keys": 17,
   "files": {
     "data/en/index.json": {
-      "bytes": 418552,
-      "sha256": "3c12ea034091e84255e29e0d73f71802b8d40ef756f8ce0863d280580fc5d732"
+      "bytes": 418683,
+      "sha256": "290b874d7455ea28b8ec4b29f58c464c92a7fedfe6f52beb0955be76d2dcf0e6"
     },
     "data/en/pages/abilities.json": {
       "bytes": 2238,
@@ -1626,8 +1626,8 @@
       "sha256": "6d6da531b79bd94b4e6040dfcb505eef8fed3338544f9fe0f04981f231fa61da"
     },
     "data/en/pages/options.json": {
-      "bytes": 17645,
-      "sha256": "88c6edad3c2797dfd59b2a638b8cfd316ae0c454aa517a29b9aeb1d18f4562d3"
+      "bytes": 17776,
+      "sha256": "04497ac8cb0f34340956eb378580a77f00442717a3b25b5b76032eb61aaa72fb"
     },
     "data/en/pages/pale.json": {
       "bytes": 4811,
@@ -1978,8 +1978,8 @@
       "sha256": "d18c0bf1a09af1788f0ca5427f86b6ecbb3cc60bc9a08d9da6d1b068de46ddaa"
     },
     "data/ru/index.json": {
-      "bytes": 739047,
-      "sha256": "90497077129f612fe5c55d3ba1cc8507708594de0998ea81fd5a250cb0f85ae7"
+      "bytes": 739332,
+      "sha256": "3778ef692472abf48d0a2f83f1ad277c4b7628eb9d2cc6cd3a6ec5c023fb2284"
     },
     "data/ru/pages/abilities.json": {
       "bytes": 3685,
@@ -3586,8 +3586,8 @@
       "sha256": "a68bdd470412cfb62806a3e905db000f1055611136738f7110084f7f732a8589"
     },
     "data/ru/pages/options.json": {
-      "bytes": 30371,
-      "sha256": "0a1ea93302b756828dcb01c3d92c30417091b193fcad0a231dc5fbe47e9f5477"
+      "bytes": 30656,
+      "sha256": "728acb39c0ecbd641806f0a7f7d5fff7e320b5a86efa4867a492962517d7e6b0"
     },
     "data/ru/pages/pale.json": {
       "bytes": 7741,
@@ -5542,8 +5542,8 @@
       "sha256": "9e5c5f985771a748f0f98e0e08732012fe47a51470393a95fa9fdc0822e7a086"
     },
     "en/options.html": {
-      "bytes": 21299,
-      "sha256": "a42de3e1d06d7d4b283a567c0a08ff744a29d80880a700adcb3003b70ce0beea"
+      "bytes": 21430,
+      "sha256": "2eca50445c6f850ffa909c1c636c8514cf50aff53b55a6979672da564a8cf130"
     },
     "en/pale.html": {
       "bytes": 8372,
@@ -10438,8 +10438,8 @@
       "sha256": "e4b9fc24dc3d78b11fa4ce7c4ccf52f5f088ba4592fbc525bca14103405a1422"
     },
     "ru/options.html": {
-      "bytes": 34648,
-      "sha256": "b3060fd42d48f7b3fa2da66ef1d1d4a6c42a9635643fdcd2e75b08b41d20cfb6"
+      "bytes": 34933,
+      "sha256": "bbd928a8d06b2380d9693f38fc7eed7a81960418bd3e1d0f161677ad28d75bc7"
     },
     "ru/pale.html": {
       "bytes": 11935,
@@ -10802,5 +10802,5 @@
       "sha256": "5c9e96a170ae1196d302c0a7af34d12f3f7dc4f9395ff4d54a69be498eaedb2e"
     }
   },
-  "bytes": 21441503
+  "bytes": 21442751
 }

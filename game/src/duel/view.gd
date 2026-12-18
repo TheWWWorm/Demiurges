@@ -1209,7 +1209,8 @@ func _process(delta: float) -> void:
 		if adopt:
 			twitch.roster.update(duel.get_instance_id(), eligible)
 			for figure: Dictionary in figures:
-				if twitch.roster.assigned.has(figure.id): figure.viewer = twitch.roster.tag(figure.id)
+				var tag: String = twitch.roster.tag(figure.id)
+				if not tag.is_empty(): figure.viewer = tag
 		if is_instance_valid(symbols): symbols.figures = figures
 		if is_instance_valid(selection_ring):
 			# As in the original, the selected character keeps its ring while
