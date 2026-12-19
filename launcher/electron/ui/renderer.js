@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const text = window.i18n.text;
 const fields = ['renderer', 'upscaler', 'upscale_quality', 'path_tracing', 'frame_generation', 'ray_reconstruction'];
+let autoRenderer = false, savedAuto = false, firstInstallCheck = false;
 let loaded = false, busy = true, playing = false, starting = false, dirty = false, saved = '', installed = null, compiled = {}, lastProbe = null;
 let hardware = null, hardwarePending = false, hardwareError = '', update = null, installing = false, checking = false, restartRequired = false;
 let installPercent = 0, gpus = null, recheck = false;
@@ -27,7 +28,7 @@ function updateControls() {
   }
   $('probe').disabled = locked || c.renderer === 0;
   $('save').disabled = locked || !dirty;
-  $('play').disabled = missing ? busy || installed.running : locked || !installed?.installed;
+  $('play').disabled = missing ? busy || installed.running : locked || !installed?.installed || (autoRenderer && hardwarePending);
   $('play').classList.toggle('loading', missing && installing);
   $('play-icon').textContent = missing ? '⇩' : '▷';
   $('safe').disabled = busy || !installed?.installed || installed?.running;
@@ -53,7 +54,8 @@ function updateControls() {
   text('rr-help', !c.path_tracing || c.upscaler !== 2 ? 'Requires DLSS and path-traced lighting' : !hardware ? 'Checking graphics capabilities…' : vendor?.ray_reconstruction ? 'Reconstructs path-traced light with DLSS' : (vendor?.ray_reconstruction_reason || 'Ray reconstruction is unavailable on this configuration.'));
   $('frame_generation').closest('label').title = window.i18n.t(vendor?.frame_generation_reason || '');
 }
-function applySettings(value) {
+function applySettings(value, response = {}) {
+  savedAuto = autoRenderer = response.renderer_unset === true && !response.recovery;
   for (const key of fields) { if ($(key).type === 'checkbox') $(key).checked = value[key]; else $(key).value = String(value[key]); }
   saved = JSON.stringify(choices()); dirty = false;
 }
@@ -104,6 +106,7 @@ function applyHardware(result) {
         text('api', 'Vulkan {api} · {kind}', { api: hardware.api, kind: hardware.discrete ? 'Discrete GPU' : 'Graphics adapter' });
         text('capability-detail', result.cached ? 'Saved graphics check reused. Rechecking is optional.' : 'Graphics checked automatically. Results saved for next time.');
       }
+      if (autoRenderer) $('renderer').value = result.forward ? '1' : '0';
       const current = choices();
       const vendor = hardware.vendors?.[current.upscaler === 2 ? 'nvidia' : 'amd'];
       if (current.upscaler !== 0 && !vendor?.upscaling) $('upscaler').value = '0';
@@ -111,11 +114,11 @@ function applyHardware(result) {
       const selected = hardware.vendors?.[Number($('upscaler').value) === 2 ? 'nvidia' : 'amd'];
       if (!selected?.frame_generation) $('frame_generation').checked = false;
       if (!selected?.ray_reconstruction || !$('path_tracing').checked || Number($('upscaler').value) !== 2) $('ray_reconstruction').checked = false;
-      dirty = JSON.stringify(choices()) !== saved;
+      dirty = JSON.stringify(choices()) !== saved || savedAuto !== autoRenderer;
 }
 async function detectHardware() {
   if (hardwarePending || busy || !loaded || !installed?.installed || installed.running) return;
-  hardwarePending = true;
+  hardwarePending = true; updateControls();
   hardwareError = '';
   graphicsState('Checking graphics automatically…', 'checking');
   recheck = false;
@@ -128,23 +131,29 @@ async function detectHardware() {
     else if (!recheck) graphicsState('Graphics check will resume after playing.');
   }
   finally {
+    if (firstInstallCheck && !busy && !recheck) {
+      firstInstallCheck = false;
+      status(hardware ? 'Ready to play.' : 'Graphics check failed. Recheck or use Compatibility mode.', hardware ? 'success' : 'error');
+    }
     hardwarePending = false; updateControls();
     if (recheck && !busy) { recheck = false; if (!hardware) detectHardware(); }
   }
 }
-function changed() {
+function changed(event) {
+  if (event.target.id === 'renderer') autoRenderer = false;
   const c = choices();
   if (c.renderer === 0) { $('upscaler').value = '0'; $('path_tracing').checked = false; $('frame_generation').checked = false; }
   if (Number($('upscaler').value) !== 2 && !compiled.amd) $('frame_generation').checked = false;
   if (!hardware?.vendors?.[Number($('upscaler').value) === 2 ? 'nvidia' : 'amd']?.frame_generation) $('frame_generation').checked = false;
   if (!$('path_tracing').checked || Number($('upscaler').value) !== 2) $('ray_reconstruction').checked = false;
-  dirty = JSON.stringify(choices()) !== saved;
+  dirty = JSON.stringify(choices()) !== saved || savedAuto !== autoRenderer;
   if (lastProbe) text('capability-detail', 'Changes apply on your next launch.');
   status(dirty ? 'Changes apply on your next launch.' : 'Ready to play.'); updateControls();
 }
 for (const key of fields) $(key).addEventListener('change', changed);
 // Switching cancels a running automatic check; it restarts for the new card.
 $('gpu').addEventListener('change', () => { recheck = true; operation('gpu', 'Switching graphics card…', result => {
+  if (autoRenderer) $('renderer').value = '0';
   showGpus(result.gpus); hardware = null; lastProbe = null; hardwareError = ''; $('capabilities').hidden = true;
   if (result.capabilities) applyHardware(result.capabilities);
   status('Ready to play.');
@@ -162,8 +171,8 @@ for (const name of ['graphics', 'updates']) {
 }
 for (const button of document.querySelectorAll('[data-window]')) button.onclick = () => window.launcher.window(button.dataset.window);
 $('probe').onclick = () => operation('probe', 'Testing your graphics configuration…', showProbe);
-$('save').onclick = () => operation('save', 'Saving graphics settings…', result => { applySettings(result.settings); status('Graphics settings saved.', 'success'); });
-async function play(safe = false) { if (busy) return; starting = true; await operation(safe ? 'safe' : 'play', safe ? 'Starting in Compatibility mode…' : 'Starting the game…', result => { if (!safe) { saved = JSON.stringify(choices()); dirty = false; } status(result.exitCode === 0 ? 'Game closed. Ready for your next adventure.' : 'The game closed unexpectedly. Try Compatibility mode or check Logs.', result.exitCode === 0 ? '' : 'error'); }); if (!hardware) detectHardware(); }
+$('save').onclick = () => operation('save', 'Saving graphics settings…', result => { applySettings(result.settings, result); status('Graphics settings saved.', 'success'); });
+async function play(safe = false) { if (busy || (!safe && $('play').disabled)) return; starting = true; await operation(safe ? 'safe' : 'play', safe ? 'Starting in Compatibility mode…' : 'Starting the game…', result => { if (!safe) { savedAuto = autoRenderer = false; saved = JSON.stringify(choices()); dirty = false; } status(result.exitCode === 0 ? 'Game closed. Ready for your next adventure.' : 'The game closed unexpectedly. Try Compatibility mode or check Logs.', result.exitCode === 0 ? '' : 'error'); }); if (!hardware) detectHardware(); }
 $('play').onclick = () => installed?.installed ? play() : installUpdate(); $('safe').onclick = () => play(true);
 function showUpdate(result) {
   if (restartRequired) return;
@@ -192,11 +201,12 @@ async function installUpdate() {
   const firstInstall = !installed?.installed;
   installing = true; installPercent = 0; text('download-version', '0%');
   await operation('install', firstInstall ? 'Preparing your installation…' : 'Preparing your update…', async result => {
+  firstInstallCheck = firstInstall && !result.restart;
   update = null; restartRequired = result.restart;
   showState(result.state); $('install').hidden = true; $('update-dot').hidden = true; $('restart').hidden = !result.restart;
   text('update-title', firstInstall ? 'Demiurges installed' : 'Update installed'); text('update-description', result.restart ? 'Restart the launcher to use the new version.' : 'Your next adventure is ready.');
   status(result.restart ? 'Update installed. Restart the launcher to finish.' : firstInstall ? 'Demiurges installed. Checking your graphics…' : 'Update installed.', 'success');
-  const response = await window.launcher.run('read'); compiled = response.compiled; applySettings(response.settings); loaded = true;
+  const response = await window.launcher.run('read'); compiled = response.compiled; applySettings(response.settings, response); loaded = true;
   hardware = null; lastProbe = null;
   });
   installing = false;
@@ -207,7 +217,7 @@ async function installUpdate() {
 $('install').onclick = installUpdate;
 $('quick-update').onclick = installUpdate;
 $('restart').onclick = () => window.launcher.restart();
-$('rollback').onclick = () => operation('rollback', 'Restoring the previous game version…', async result => { showState(result); const read = await window.launcher.run('read'); compiled = read.compiled; applySettings(read.settings); hardware = null; lastProbe = null; status('Previous game version restored.', 'success'); });
+$('rollback').onclick = () => operation('rollback', 'Restoring the previous game version…', async result => { showState(result); const read = await window.launcher.run('read'); compiled = read.compiled; applySettings(read.settings, read); hardware = null; lastProbe = null; status('Previous game version restored.', 'success'); });
 $('cancel').onclick = () => { window.launcher.cancel(); $('cancel').disabled = true; status('Cancelling…', 'busy'); };
 $('logs').onclick = () => window.launcher.logs();
 document.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target === document.body && !$('play').disabled) $('play').click(); });
@@ -238,7 +248,7 @@ async function initialize() {
       return;
     }
     if (initial.error) { graphicsState('Graphics check failed. Recheck or use Compatibility mode.', 'failed'); throw Error(initial.error); }
-    const response = initial.preferences; compiled = response.compiled; applySettings(response.settings); loaded = true;
+    const response = initial.preferences; compiled = response.compiled; applySettings(response.settings, response); loaded = true;
     if (initial.capabilities) applyHardware(initial.capabilities);
     status(installed.running ? 'Close the running game to change graphics settings.' : response.recovery ? 'The last graphics startup failed. Compatibility mode is available below.' : 'Ready to play.', response.recovery ? 'error' : '');
   } catch (error) { status(error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error'); }
@@ -252,7 +262,7 @@ setInterval(async () => {
   busy = true;
   try {
     showState(await window.launcher.run('state'));
-    if (!installed.running) { const result = await window.launcher.run('read'); compiled = result.compiled; applySettings(result.settings); loaded = true; status('Ready to play.'); }
+    if (!installed.running) { const result = await window.launcher.run('read'); compiled = result.compiled; applySettings(result.settings, result); loaded = true; status('Ready to play.'); }
   } catch (error) { status(error.message, 'error'); }
   finally { busy = false; updateControls(); if (!hardware) detectHardware(); }
 }, 2000);

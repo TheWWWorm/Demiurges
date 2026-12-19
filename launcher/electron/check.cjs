@@ -48,7 +48,7 @@ async function main() {
           if(action==='state')return state;
           if(action==='initialize')return {state,preferences:state.installed?{settings:config,compiled:{nvidia:true,amd:true},recovery:false}:null,capabilities:null,gpus:{selected:gpuChoice,automatic:'NVIDIA GeForce RTX 4090 Laptop GPU',adapters:[{id:'1002:15bf:AMD Radeon 780M Graphics',name:'AMD Radeon 780M Graphics',discrete:false,integrated:true},{id:'10de:2717:NVIDIA GeForce RTX 4090 Laptop GPU',name:'NVIDIA GeForce RTX 4090 Laptop GPU',discrete:true,integrated:false}]}};
           if(action==='gpu'){gpuChoice=settings;return {gpus:{selected:gpuChoice,automatic:'NVIDIA GeForce RTX 4090 Laptop GPU',adapters:[{id:'1002:15bf:AMD Radeon 780M Graphics',name:'AMD Radeon 780M Graphics',discrete:false,integrated:true},{id:'10de:2717:NVIDIA GeForce RTX 4090 Laptop GPU',name:'NVIDIA GeForce RTX 4090 Laptop GPU',discrete:true,integrated:false}]},capabilities:null};}
-          if(action==='read')return {settings:config,compiled:{nvidia:true,amd:true},recovery:false};
+          if(action==='read')return {renderer_unset:fresh,settings:fresh?{...config,renderer:0}:config,compiled:{nvidia:true,amd:true},recovery:false};
           if(action==='save'){config=settings;return {settings:config};}
           if(action==='probe')return new Promise((resolve,reject)=>{pending=()=>reject(Error('Operation cancelled.'));setTimeout(()=>{pending=null;resolve({supported:true,drawn:true,adapter:'NVIDIA GeForce RTX 3090 Ti',driver:'vulkan',api:'1.4',problems:[]});},500);});
           if(action==='check')return updater.refresh();
@@ -307,6 +307,7 @@ async function main() {
       await page.locator('#play').click();
       await page.waitForFunction(() => document.getElementById('graphics-message').textContent.includes('Graphics ready'));
       check(await page.locator('#play-label').textContent() === 'Play' && await page.locator('#play').isEnabled(), 'Successful first installation switches to Play');
+      check(await page.inputValue('#renderer') === '1', 'A successful first check selects Vulkan over the fallback default');
       check(await fresh.evaluate(() => global.fixtureCalls.filter(action=>action==='capabilities').length === 1), 'Successful first installation checks graphics automatically once');
       check(await page.locator('#graphics-settings').isVisible() && !await page.locator('#first-install').isVisible(), 'Installed game reveals graphics settings');
     } finally { await fresh.close(); }

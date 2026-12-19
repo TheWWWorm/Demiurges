@@ -90,7 +90,12 @@ func _initialize() -> void:
 	map.roads.fill(0)
 	check(roads.build(map) and roads.road_cells == 0 and roads.surface == null, "roads-off maps allocate no render mesh")
 	map.id = "mission11"
-	check(not roads.build(map), "authored maps do not acquire generated road overlays")
+	check(roads.build(map) and roads.surface == null, "authored maps without roads stay clear")
+	map.roads[3 * 8 + 2] = 5
+	map.roads[3 * 8 + 3] = 8
+	map.roads[3 * 8 + 4] = 4
+	check(roads.build(map) and roads.surface != null and roads.road_cells == 2, "authored road surfaces follow strategic movement grades")
+	check(not roads.surface.visible, "authored roads also wait for fog before drawing")
 	roads.free()
 	print("FIRST RANDOM MAP ROADS: %d checks, %d failures" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)

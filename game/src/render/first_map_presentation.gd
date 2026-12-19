@@ -185,8 +185,15 @@ func apply(values: Dictionary) -> void:
 	if not ambient_on: _stop_ambience()
 	ELAudio.positional_bus(bool(values.get("audio_reverse", false)))
 
-func _state_event(_data: Dictionary) -> void:
+func _state_event(data: Dictionary) -> void:
 	_dirty = true
+	# Pickup notices pause the map before the next sync. Stop the detached
+	# sparkle immediately, even when the figure has already disappeared.
+	if effects != null and data.get("kind") == "object_killed":
+		var uid := int(data.id)
+		effects.finish("idle:%d" % uid)
+		effects.finish("spec:%d" % uid)
+		spec_effects.erase(uid)
 
 ## Number of Ambient/<folder>/<n>.wav files from 1 upwards without a gap.
 static func ambient_count(data: ELProfile, folder: String) -> int:
@@ -655,7 +662,7 @@ func building_used(uid: int, sound: String) -> void:
 func _idle_round(clip: String, uid: int) -> void:
 	if clip != "cidle": return
 	var item := state.object(uid)
-	if item.is_empty(): return
+	if item.is_empty() or not item.get("alive", true): return
 	var definition := _art.resolve(item)
 	var entry: Dictionary = sounding.get(uid, {})
 	if not entry.is_empty() and _ground_distance(entry.position) < SOUND_FAR:

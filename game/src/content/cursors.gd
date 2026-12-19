@@ -270,6 +270,9 @@ static func second_target_valid(duel: ELDuel, card: String, first: int, hovered:
 		"exchange": return hovered == duel.active_side() and not duel.valid_grave_targets(card).is_empty()
 	return duel._target_error(card, hovered).is_empty()
 
+static func burnout_sacrifice(duel: ELDuel, id: int) -> bool:
+	return duel.creatures.has(id) and duel.creatures[id].owner == duel.active_side()
+
 static func _valid_target(duel: ELDuel, hovered: int, pending: Dictionary) -> bool:
 	if pending.has("card"):
 		var card := str(pending.card)
@@ -293,6 +296,8 @@ static func _valid_target(duel: ELDuel, hovered: int, pending: Dictionary) -> bo
 	# The sacrifice chosen, Combine aims at the creature that takes its
 	# strength and Burnout at the other creature or hero it burns.
 	var sacrifice := int(pending.get("first", -1))
+	if sacrifice < 2 and ability.get("effect") == "burnout":
+		return burnout_sacrifice(duel, hovered)
 	if sacrifice >= 2 and ability.get("effect") == "combine":
 		return duel.creatures.has(hovered) and duel.targetable(hovered)
 	if sacrifice >= 2 and ability.get("effect") == "burnout":
