@@ -126,6 +126,14 @@ func _stat(player: int) -> Dictionary:
 	return stats[player]
 
 func _play(profile: ELProfile, entry: Dictionary, days: int, need_shop: bool) -> String:
+	var result := _simulate(profile, entry, days, need_shop)
+	# Release the session's callbacks even when a map was skipped mid-setup.
+	if state != null: state.close()
+	director = null
+	state = null
+	return result
+
+func _simulate(profile: ELProfile, entry: Dictionary, days: int, need_shop: bool) -> String:
 	seed(int(_arg("seed", "212")))
 	var map := ELAdventureMap.new()
 	if entry.has("random"):

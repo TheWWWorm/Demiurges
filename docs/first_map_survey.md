@@ -2,8 +2,9 @@
 
 This survey measures the 37 original Etherlords I missions so that random maps
 can follow the same layout. It covers 20 campaign, 7 single and 10
-multiplayer missions. Generator version 13 (`EL1R13:`) is built from the
-rules below. The tables compare it with the stock missions.
+multiplayer missions. The original measurements below informed version 13
+(`EL1R13:`). See [the version 18 comparison](#version-18-comparison) for
+the current layouts and the camera checks.
 
 Run the survey with `tools/first_map_survey.gd`:
 
@@ -240,3 +241,216 @@ Known differences in version 13:
 - Creatures within ten steps of a castle are about one level stronger than
   in the stock missions.
 - The back and sides of a castle are kept clearer than in the stock missions.
+
+## Version 18 comparison
+
+The original sample has 17 standalone missions and 59 playable castle
+starts. It excludes scripted campaigns and four off-map placeholders.
+Both generated samples cover 11 presets at their default sizes with the
+same six seeds, for 66 maps and 252 starts per build. The earlier sample
+is the first version 18 comparison build. Changes to layout selection
+can change which faction starts at a given castle.
+
+### What the first fight opens
+
+| Measure | Originals | Earlier v18 | Current v18 |
+| --- | ---: | ---: | ---: |
+| Walkable cells before combat, median | 117 | 213 | 119 |
+| Middle half of those areas | 79–271 | 170–313 | 90–154 |
+| Sites before combat, median | 3 | 6 | 4 |
+| Sites after at most one level-one win, median | 4 | 14 | 14 |
+| Sites after at most one win of any level, median | 9 | 15 | 14 |
+| Sites after any number of level-one wins, median | 4 | 18 | 16 |
+| Starts gaining a prize with one level-one win | 0/59 | 146/252 | 1/252 |
+| Starts gaining a prize with one win of any level | 33/59 | 201/252 | 3/252 |
+
+The openings look similar in size at the median. The originals range
+from cramped outposts to very large territories. The generator provides
+a more uniform start. Each castle has three piles and a recruitment
+scroll within reach. All 448 pairs of castles linked by land in the
+current sample require a fight.
+
+The largest gameplay difference comes after a hero defeats an exit
+guard. One victory often opens several mines, scrolls and production
+sites. The median difference between players on the same map after one
+level-one win is 6.5 sites, compared with three in the originals. On
+Conquest `b2`, the four totals are 4, 14, 13 and 21. These counts describe
+the most a player can reach by choosing an exit. Actual play also costs
+movement and time.
+
+Prizes include Rare and Unique sites and artifacts. None of the 872
+generated prizes was accessible before combat. The Red start on
+Archipelago `a1` is the only one that can gain a prize with a level-one
+win. Tougher fights rarely give immediate access either. Heroes in the
+originals have more chances to challenge one strong guard for a prize.
+
+| Easiest land route to a prize | Originals | Earlier v18 | Current v18 |
+| --- | ---: | ---: | ---: |
+| Rare sites requiring at most level two | 28/109 | 350/504 | 85/504 |
+| Unique sites requiring at most level two | 3/37 | 25/66 | 4/72 |
+| Artifacts requiring at most level two | 5/68 | 44/247 | 1/252 |
+
+For each prize reachable on foot, the survey takes the lowest peak guard
+level on a route from any castle. The one-fight calculations instead try
+each reachable guard separately. A surviving guard still holds any
+shared cells. The best fight for increasing the site count can differ
+from the one that earns a prize. The survey uses initial interception
+zones and the game's land movement and coastal corner rules. It omits sea
+crossings, moving guards, hero strength and the time it takes to fight.
+
+Use `--progression` for the totals and `--reach-tiles` to also record the
+cells before and after the chosen encounter. These overlays include
+the hero's initial cell where applicable. That can add one cell to the
+opening count.
+
+### Revisiting the layout notes
+
+| Ground and routes | Originals | Earlier v18 | Current v18 |
+| --- | ---: | ---: | ---: |
+| Castle wall to map edge, median cells | 1 | 24 | 4 |
+| Scenery on land | 48.7% | 50.2% | 48.5% |
+| Scenery within two rows of castle walls | 34.2% | 30.8% | 31.1% |
+| Scenery footprint in spans of five or more cells | 48.8% | 44.5% | 42.0% |
+| Water | 14.5% | 27.8% | 29.1% |
+| Bends per 100 shore edges, median | 72.2 | 50.2 | 58.5 |
+| Longest narrow straight run, median cells | 3 | 6 | 4 |
+| Longest narrow diagonal run, median cells | 3 | 7 | 5.5 |
+| Roads on land | 5.9% | 7.3% | 6.2% |
+| Forts beside roads | 55.0% | 0.4% | 62.2% |
+| Laboratories beside roads | 29.2% | 94.9% | 31.4% |
+| Factories beside roads | 28.6% | 87.6% | 30.8% |
+| Ether sources beside roads | 3.9% | 50.8% | 7.5% |
+| Nearest creature, median cells | 6 | 5 | 5 |
+
+The road check includes the building footprint and a one-cell margin.
+Most factories and laboratories now sit off the roads. Forts are more
+likely to mark a crossing. Long straight corridors are shorter, although
+diagonal channels through the woods remain conspicuous. None of the
+5,722 creatures had another within two cells.
+
+The amount of scenery on land is close to the originals, but it forms
+smaller groups. Many generated maps also have longer, smoother banks.
+Six of the eleven presets use ships, so water coverage depends heavily on
+the preset mix. The shore comparison excludes two originals without water.
+
+All 294 groups of matching frontier mines had land routes. The median
+difference between the shortest and longest walk was five steps. The
+largest gap was on Lakes `212`, where the four walks took 31, 18, 34
+and 33 steps. Matching mines still take unequal effort to reach.
+
+### Quick comparisons
+
+Run the stock survey once. Use a fresh directory for each generated
+sample. The Python tool compares saved results in seconds and skips the
+campaigns unless given `--campaigns`. Add `--json` for full precision.
+`--spread` gives the 10th, 25th, 75th and 90th percentiles. It also
+identifies the maps with the largest differences between players in
+reachable cells and sites. This counts every visitable site, including
+those outside the designated starting economy. Maps with fewer than
+two playable castles are excluded from these two comparisons.
+
+```sh
+godot --headless --path game --script ../tools/first_map_survey.gd -- --maps=stock --progression --out=/tmp/el1/originals
+godot --headless --path game --script ../tools/first_map_survey.gd -- --maps=generated --presets=frontier,lakes --seeds=212 --progression --out=/tmp/el1/trial
+python tools/first_map_compare.py --spread /tmp/el1/originals /tmp/el1/trial
+```
+
+For the full set use
+`--presets=frontier,conquest,crossroads,scarcity,quick,lakes,peninsulas,archipelago,inland_sea,delta,ring`
+and `--seeds=212,b2,audit-7,c3,a1,placement-41`. Leave out `--size` to
+use each preset's default. Use absolute output paths. The game must
+already know the Etherlords I installation path.
+
+### Comparing the adventure camera
+
+Each castle has a view centred on its tower and another nine cells toward
+the map centre. The sample contains 118 original views and 504 per build.
+The centre view and map overview are excluded from the camera figures.
+
+| Palette overlap with the original missions | Earlier v18 | Current v18 |
+| --- | ---: | ---: |
+| All castles | 88.5% | 92.7% |
+| All approaches | 92.0% | 91.9% |
+| Blue castles | 74.1% | 90.9% |
+| Blue approaches | 79.4% | 85.6% |
+| Green castles | 90.8% | 90.3% |
+| Red castles | 88.3% | 87.8% |
+| Black castles | 86.5% | 89.3% |
+| Black approaches | 90.0% | 87.8% |
+
+The clearest change is near Blue castles. Snow-covered pines and cliffs
+now edge dark paths. Ice sheets break up the shore, with floating ice on
+the water. These decorative models leave the movement grid unchanged.
+Black ground has more visible patches of sand and stone, though some
+approaches repeat the same small plants. The palette figures also show
+that some views moved farther from the originals. They measure colour
+frequencies and cannot tell whether a path leads somewhere interesting.
+
+Castles sit nearer the edges. Nearly black pixels make up 16.8% of the
+current castle frames compared with 0.1% previously and 28.5% in the
+originals. The camera can see beyond the map boundary.
+
+Captures use the installed Etherlords II shore objects when the gameplay
+option is enabled. The current naval views include these objects. The
+earlier camera sample showed the built-in piers. The first game's ice
+remains visible with either setting.
+
+The survey can write statistics, a top-down PNG and adventure views of
+the same map in one pass. The camera uses the normal zoom with animation
+paused. It needs a renderer. Use an off-screen window and the dummy audio
+driver for a quiet run. Add `--views=p1,way1,mid` to capture player one's
+castle, its approach and the map centre. Omit `--views` to include all
+players. Use the same width in both runs. The default is 768 by 480 pixels.
+
+```sh
+godot --path game --resolution 64x64 --position -32000,-32000 --audio-driver Dummy --script ../tools/first_map_survey.gd -- --maps=stock --only=mmission01 --out=/tmp/el1/originals --frames=/tmp/el1/views/originals --reach-tiles --all-sightlines --png=/tmp/el1/top/originals
+godot --path game --resolution 64x64 --position -32000,-32000 --audio-driver Dummy --script ../tools/first_map_survey.gd -- --maps=generated --presets=frontier --seeds=212 --size=96 --out=/tmp/el1/trial --frames=/tmp/el1/views/trial --reach-tiles --all-sightlines --png=/tmp/el1/top/trial
+python tools/first_map_compare.py --frames --spread /tmp/el1/views/originals /tmp/el1/views/trial
+python tools/first_map_compare.py --spread /tmp/el1/originals /tmp/el1/trial
+```
+
+Only the Python comparison of frames needs Pillow and NumPy. It groups
+castle and approach PNGs by faction and view. Pixels with all three
+channels at most three count separately because the camera sees black
+beyond the map boundary. It groups the other colours into eight bins
+per RGB channel. Each frame has equal weight. The overlap is the sum
+of the smaller share in each bin across the two mean histograms.
+Contrast averages absolute brightness differences between adjacent
+visible pixels, both horizontally and vertically. The water surface
+can vary slightly between captures.
+
+With `--frames --spread`, the tool also compares each view with every
+original view for the same faction and camera position. For an original
+it skips views from the same mission. Each frame gets its own average
+overlap. The tool reports percentiles across frames and identifies the
+frame with the lowest average.
+
+### Seeing the next objective
+
+`--sightlines` tests the three assigned piles and first scroll at each
+start, plus Rare and Unique shops and portals. Original missions have
+no generator report. The survey uses up to three nearby piles and one
+scroll within 16 cells of each castle and counts shared items only once.
+`--all-sightlines` also measures every visible object on the map except
+heroes and scenery. The camera uses temporary object indices because
+original missions can have several objects with unset permanent IDs.
+
+The camera centres on each subject. A 12 by 12 grid of rays through
+its projected bounds tests the game's picking geometry. Of the rays
+that hit the isolated model, how many still hit it among neighboring
+objects? This checks obstruction by models. It omits fog, terrain and
+the interface. The report lists any objects with no isolated hit
+separately. Rotating the camera can change the result.
+
+| Fully obscured / below half / total | Originals | Earlier v18 | Current v18 |
+| --- | ---: | ---: | ---: |
+| Starting pickups | 0 / 13 / 75 | 24 / 141 / 1,008 | 0 / 1 / 1,008 |
+| Rare and Unique shops and portals | 0 / 3 / 156 | 0 / 14 / 618 | 0 / 0 / 618 |
+| All measured objects | 59 / 276 / 3,370 | 307 / 1,296 / 14,433 | 9 / 153 / 14,627 |
+
+The below-half column includes fully obscured objects. The hardest
+starting pickup to see is on Ring `c3` at (109, 109), with 19 of 56 rays
+clear. Five creatures and four laboratories were completely hidden at
+this angle. No starting pickup, advanced shop or portal was hidden
+completely. Use `--views=pickup`, `--views=shop` or `--views=object`
+with `--frames` to inspect the least visible subject of each kind.

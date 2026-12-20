@@ -10,8 +10,7 @@ var generated_roads: ELFirstRandomMapRoads
 var naval_source: ELProfile
 var naval_visuals: ELFirstNavalVisuals
 var _ship_profile: ELProfile
-## First game, version 16 random maps: the installed EL2 the shore pieces
-## come from (null draws none; ELFirstShoreDecor).
+## Optional EL2 models for the first game's shores. Ice uses EL1 art.
 var decor_source: ELProfile
 var shore_decor: ELFirstShoreDecor
 var units: Dictionary = {}
@@ -141,11 +140,14 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 		generated_roads = ELFirstRandomMapRoads.new()
 		add_child(generated_roads)
 		generated_roads.build(map)
-	if not ELFirstShoreDecor.items(map).is_empty() and ELFirstShoreDecor.source(decor_source) != null:
+	if ELFirstShoreDecor.available(map, decor_source):
 		shore_decor = ELFirstShoreDecor.new()
 		add_child(shore_decor)
 		shore_decor.build(map, decor_source, _add_animated)
-		for piece: Dictionary in shore_decor.pieces: baked_light.dress(piece.model)
+		for piece: Dictionary in shore_decor.pieces:
+			baked_light.dress(piece.model)
+			if piece.ice:
+				for part: MeshInstance3D in piece.model.parts.values(): _shade(part, false)
 	if ELFirstNaval.enabled(map):
 		_ship_profile = ELFirstNavalVisuals.ship_source(naval_source)
 		naval_visuals = ELFirstNavalVisuals.new()
@@ -1542,6 +1544,9 @@ func ground_position(x: float, y: float) -> Vector3:
 ## The height step between neighbouring ice sheets (_placement).
 const ICE_LIFT := 0.015
 
+static func ice_lift(x: int, y: int) -> float:
+	return ICE_LIFT * float(1 + (x & 1) + 2 * (y & 1))
+
 func _placement(item: Dictionary, row: Dictionary) -> Vector3:
 	var center := ELAdventureGrid.center(item, row)
 	var at := ground_position(center.x - 0.5, center.y - 0.5)
@@ -1549,7 +1554,7 @@ func _placement(item: Dictionary, row: Dictionary) -> Vector3:
 		# Ice sheets lie flat on the snow and reach over their tile, so two
 		# side by side shared one plane and flickered where they met. Each
 		# of a 2 x 2 block of tiles lifts its sheet by a different hair.
-		at.y += ICE_LIFT * float(1 + (int(item.x) & 1) + 2 * (int(item.y) & 1))
+		at.y += ice_lift(item.x, item.y)
 	if map.relief.is_empty() or item.group != "terrain_objects": return at
 	var span := center - Vector2(item.x, item.y)
 	if maxf(span.x, span.y) < 1.5: return at

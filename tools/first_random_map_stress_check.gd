@@ -20,17 +20,29 @@ func _initialize() -> void:
 		_finish(EXAMPLES.size(), "EXAMPLES", before)
 		return
 	var profile := Fixture.profile()
+	# --part=k/n checks every n-th configuration from the k-th, so a runner
+	# can spread the matrix over several processes.
+	var part := Fixture.partition()
+	if part.y == 0 or part.x >= EXPECTED_MAPS:
+		if part.y > 0: printerr("FAIL: no maps in this part")
+		quit(2)
+		return
+	var index := -1
+	var expected := 0
 	for layout: String in ELFirstRandomMap.LAYOUTS:
 		for players in [2, 3, 4]:
 			for water: String in ["low", "normal", "high"]:
 				for coast: String in ["smooth", "rugged"]:
+					index += 1
+					if index % part.y != part.x: continue
+					expected += 1
 					var options := ELFirstRandomMap.defaults()
 					options.merge({"seed": "compact-%s-%d-%s-%s" % [layout, players, water, coast],
 						"size": 64, "players": players, "layout": layout, "naval": true,
 						"water": water, "coast": coast, "scenery": 2, "resources": "rich"}, true)
 					_generate(profile, options)
 		print("COMPACT %s: %d maps completed, %d failures" % [layout, generated, failures])
-	_finish(EXPECTED_MAPS, "COMPACT STRESS", before)
+	_finish(EXPECTED_MAPS if part.y == 1 else expected, "COMPACT STRESS", before)
 
 func _generate(profile: ELProfile, options: Dictionary) -> bool:
 	var generator := ELFirstRandomMap.new()
