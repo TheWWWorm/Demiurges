@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.49.1
+
+- With Research enabled in Etherlords I, all four factions can edit their deck and start the White Lord battle again.
+- Roads on authored Etherlords I maps now follow the original artwork and orientation, including at bends and junctions (#481). Random maps are unchanged.
+- Fixed clipped numbers and icons above heroes and creatures when using higher-resolution combat symbol sheets in either game.
+- Pteros, Reinforced Pteros, Flicker and similar effects now dim enchantments they cannot dispel. Piercing Gaze respects dispel protection, and the AI follows the same targeting rules.
+
 ## 0.49.0
 
 - **Etherlords I random maps now use version 18.** Resource piles hold one resource each. Every homeland gets a second neutral ether source, and players get matching frontier mine selections. Rare and Unique portals and shops give heroes new destinations. New setup codes start with `EL1R18:`. Older codes and saves retain their original maps.
