@@ -12,17 +12,38 @@ const DESIGN := Vector2(1280, 720)
 const SIDE_WIDTH := 300.0
 ## The side panel on a screen narrower than the design (4:3).
 const SIDE_NARROW := 236.0
-const GAP := 12.0
+const RESOURCE_ICON := preload("res://assets/ui/research-resource.png")
 const ICON_MOST := 52.0
-const ICON_LEAST := 20.0
-const TITLE := 38.0
-const TAIL := 22.0
-const DIVIDER := 24.0
+const ICON_LEAST := 14.0
+const TITLE := 54.0
+const TAIL := 18.0
+const PRICE_HEIGHT := 13.0
 const NUMERALS := ["I", "II", "III", "IV", "V"]
 const LINK := Color("6b5836")
 const BRONZE := Color("8a7347")
 const GOLD := Color("e3bd6c")
-const LOCKED_TINT := Color(0.5, 0.5, 0.52)
+const ALTERNATIVE := Color("78d9c6")
+const LOCKED_TINT := Color(0.64, 0.64, 0.68)
+## Horizontal guides in editor columns, counted from one. The editor needs
+## whole slots. Here a chain can share a column, and a half step can leave
+## room for a line passing through a tier. Forks and joins center themselves.
+const TRACKS := {
+	# Kinets
+	"FRWN": 1.5, "WLWD": 2.5, "WLFC": 3.5, "FDBK": 4.5,
+	"AVMK": 4, "AVAS": 5, "LMWA": 5.5,
+	"GBBR": 1.5, "COPL": 2.5, "SHSP": 3.5, "CLSP": 4.5, "FURY": 5,
+	# Chaots
+	"ERQA": 0.5, "WNFL": 1.5, "RNST": 1, "ANHL": 5, "COMT": 7,
+	"DRAT": 5.5, "ORSH": 4.5,
+	# Vitals
+	"LSHE": 4.5, "CMBN": 0.5, "SPLK": 1.5, "TRAD": 0.5, "CANV": 1.5,
+	"MAHO": 3.5, "MYHO": 3.5, "FRNT": 3.5,
+	"TNSA": 2, "ANTN": 2, "STWO": 7, "ASLT": 7, "VTLY": 7,
+	# Synthets
+	"BRMC": 5.5, "BDEX": 3.5, "RPST": 4.5, "SLRP": 5.5, "PRFY": 5.5,
+	"BRAB": 6.5, "IRAB": 6.5, "STAB": 6.5,
+	"BRMZ": 0.5, "IRMZ": 0.5, "STMZ": 0.5, "DPGS": 1.5, "FRGS": 2.5,
+}
 ## A spell the lord can research now and pay for glows, pulsing softly as the
 ## Autochess shop's copies that complete an evolution do.
 const READY_GLOW := Color("ffd98a")
@@ -46,19 +67,22 @@ var _kit: ELMenuKit
 var _look: ELListLook
 var _canvas: Control
 var _points: Label
+var _scroll: ScrollContainer
 var _detail: VBoxContainer
+var _action: VBoxContainer
 var _notice: Label
 var _font: Font
 var _side := SIDE_WIDTH
-## Behind a divider's words, where a line may pass.
-var _plate := StyleBoxFlat.new()
+var _sidebar: VBoxContainer
+var _compact := false
 ## A spell on screen glows, so the banners are drawn again every frame.
 var _glowing := false
 ## Laid out for the canvas: each banner's cloth, and each spell's cell.
 var _cloths: Array[Rect2] = []
+var _tiers: Array[Rect2] = []
 var _cells := {}
 var _icon := ICON_MOST
-var _row := 0.0
+var _links: Array[Dictionary] = []
 ## What the lord knows and can buy, read once for each refresh: the banners
 ## are drawn every frame while something glows.
 var _facts := {}
@@ -73,15 +97,10 @@ func build(session: ELAdventureSession, lord: int) -> void:
 	var look: Theme = _kit.theme() if _kit != null else null
 	if look != null: theme = look
 	_look = ELListLook.load(profile)
-	_plate.bg_color = Color(0.04, 0.03, 0.03, 0.82)
-	_plate.set_corner_radius_all(9)
 	_font = look.default_font if look != null and look.default_font != null else ThemeDB.fallback_font
-	var view := get_viewport().get_visible_rect().size if is_inside_tree() else DESIGN
-	var zoom := maxf(1.0, floorf(minf(view.x / DESIGN.x, view.y / DESIGN.y) * 4.0) / 4.0)
-	scale = Vector2.ONE * zoom
 	position = Vector2.ZERO
-	size = view / zoom
-	_side = SIDE_WIDTH if size.x >= 1200 else SIDE_NARROW
+	_fit_view()
+	if is_inside_tree(): get_viewport().size_changed.connect(_fit_view)
 	var panel := PanelContainer.new()
 	var frame: StyleBox = _kit.panel_style("frame", Vector4(26, 22, 26, 22)) if look != null else null
 	panel.add_theme_stylebox_override("panel", frame if frame != null else ELAdventureView._style())
@@ -119,24 +138,48 @@ func build(session: ELAdventureSession, lord: int) -> void:
 	_canvas.mouse_exited.connect(_hover.bind(""))
 	_canvas.resized.connect(_lay_out)
 	body.add_child(_canvas)
-	var side := _framed(body, _t("Selected research"))
-	side.custom_minimum_size.x = _side
-	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var detail_scroll := ScrollContainer.new()
-	detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	side.add_child(detail_scroll)
+	_sidebar = _framed(body, _t("Selected research"))
+	_sidebar.custom_minimum_size.x = _side
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_sidebar.add_child(_scroll)
+	var contents := VBoxContainer.new()
+	contents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	contents.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	contents.add_theme_constant_override("separation", 8)
+	_scroll.add_child(contents)
 	_detail = VBoxContainer.new()
 	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_detail.add_theme_constant_override("separation", 6)
-	detail_scroll.add_child(_detail)
+	contents.add_child(_detail)
+	contents.add_child(_note(_t("Teal arrows mean any one of the linked spells is enough."), 12, ALTERNATIVE))
+	contents.add_child(_note(_t("Points spent in a banner open its layers. Points spent in the other two count half."), 12, ELMenuKit.NOTE_INK))
 	_notice = _note("", 13, ELMenuKit.HOVER_INK)
-	side.add_child(_notice)
+	_sidebar.add_child(_notice)
+	# Keep the action reachable even for cards with a long description.
+	_action = VBoxContainer.new()
+	_sidebar.add_child(_action)
 	# Before anything is bought, the gift of the start is news.
 	var gift: Array = ELFirstResearch.data(state, player).found
 	if ELFirstResearch.unlocked(state, player).size() == 1 and not gift.is_empty(): _notice.text = _t("Found for free: %s") % _spell_name(gift[0])
-	side.add_child(_note(_t("Points spent in a banner open its layers. Points spent in the other two count half."), 12, ELMenuKit.NOTE_INK))
 	refresh()
+
+func _fit_view() -> void:
+	var view := get_viewport().get_visible_rect().size if is_inside_tree() else DESIGN
+	if view.x <= 0 or view.y <= 0: return
+	var zoom := maxf(1.0, floorf(minf(view.x / DESIGN.x, view.y / DESIGN.y) * 4.0) / 4.0)
+	scale = Vector2.ONE * zoom
+	size = view / zoom
+	var width := SIDE_WIDTH if size.x >= 1200 else SIDE_NARROW
+	var compact := size.y < 680
+	if width == _side and compact == _compact: return
+	_side = width
+	_compact = compact
+	if _sidebar == null: return
+	_sidebar.custom_minimum_size.x = _side
+	_read()
 
 ## A panel in the dialog's frame and stone under a titled bar; returns the
 ## column for its contents.
@@ -175,7 +218,6 @@ func _finger(button: BaseButton) -> void:
 func _note(text: String, font_size: int, color: Color) -> Label:
 	var label := _label(text, font_size, color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = _side
 	return label
 
 func _spell_name(code: String) -> String:
@@ -195,12 +237,17 @@ func refresh() -> void:
 			var open := ELFirstResearch.is_open(state, player, code)
 			_facts[code] = {"copies": ELFirstResearch.copies(state, player, code), "found": ELFirstResearch.found(state, player, code), "price": ELFirstResearch.price(state, player, code),
 				"open": open, "buy": open and ELFirstResearch.price(state, player, code) <= int(record.get("points", 0))}
+	_route_links()
 	_canvas.queue_redraw()
 	_read()
 
 ## The panel reads the spell under the pointer, or else the chosen one.
 func _read() -> void:
+	_scroll.scroll_vertical = 0
 	for child: Node in _detail.get_children(): child.queue_free()
+	for child: Node in _action.get_children(): child.queue_free()
+	_notice.visible = not _notice.text.is_empty()
+	_action.hide()
 	var code := hovered if not hovered.is_empty() else selected
 	if not _facts.has(code):
 		_detail.add_child(_inset(_label(_t("Choose a spell to read and research it."), 14, ELMenuKit.BODY_INK)))
@@ -233,7 +280,6 @@ func _read() -> void:
 	var rarity := str(row.get("Rarity", ""))
 	words.add_child(_label(_t({"Common": "Common", "Rare": "Rare", "Unique": "Unique"}.get(rarity, "Common")), 13, {"Rare": RARE, "Unique": UNIQUE}.get(rarity, ELMenuKit.NOTE_INK)))
 	_detail.add_child(_inset(_label(profile.text(str(row.get("ToolTip", ""))), 14, ELMenuKit.BODY_INK)))
-	var problem := ELFirstResearch.problem(state, player, code)
 	if known:
 		_detail.add_child(TitleBar.make(_t("Copies for each hero: %d of %d") % [int(fact.copies), ELFirstResearch.COPIES], _font, 15, false))
 		if fact.found: _detail.add_child(_inset(_label(_t("Found for free."), 13, ELMenuKit.HOVER_INK)))
@@ -242,29 +288,81 @@ func _read() -> void:
 		_detail.add_child(TitleBar.make(_t("Requirements"), _font, 15, false))
 		var needs := _needs(code)
 		_detail.add_child(_inset(_label("\n".join(needs) if not needs.is_empty() else _t("None."), 13, ELMenuKit.BODY_INK)))
-	if int(fact.copies) >= ELFirstResearch.COPIES: return
+	if int(fact.copies) < ELFirstResearch.COPIES: _offer(code, fact)
+	_leads_to(ELFirstResearch.place(state, player, code))
+
+## On short screens keep all four dragons visible in one row. The compact
+## portraits still give the full name and tier on hover.
+func _leads_to(at: Dictionary) -> void:
+	if at.children.is_empty(): return
+	var strip := HBoxContainer.new() if _compact else null
+	if _compact:
+		var caption := _label(_t("Leads to"), 13, GOLD)
+		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		strip.add_child(caption)
+		_detail.add_child(_inset(strip))
+	else:
+		_detail.add_child(TitleBar.make(_t("Leads to"), _font, 15, false))
+	var spells: Dictionary = ELFirstResearch.banners(state, player)[at.banner].spells
+	for child: String in at.children:
+		var icon := TextureRect.new()
+		icon.texture = state.map.profile.card_icon(child)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.custom_minimum_size = Vector2(22, 22)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if _compact:
+			icon.tooltip_text = "%s · %s" % [NUMERALS[spells[child].layer], _spell_name(child)]
+			strip.add_child(icon)
+			continue
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 7)
+		line.add_child(icon)
+		var tier := _label(NUMERALS[spells[child].layer], 13, GOLD)
+		tier.custom_minimum_size.x = 21
+		tier.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tier.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		line.add_child(tier)
+		var title := _label(_spell_name(child), 13, ELMenuKit.BODY_INK)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		line.add_child(title)
+		_detail.add_child(_inset(line))
+
+func _offer(code: String, fact: Dictionary) -> void:
 	var offer := _t(["Research: %d points", "Second copy: %d points", "Third copy: %d points"][int(fact.copies)]) % int(fact.price)
 	if code != selected:
 		# The button buys the chosen spell; one only under the pointer is read.
 		_detail.add_child(_inset(_label(offer, 15, ELMenuKit.BODY_INK)))
 		return
+	_action.show()
 	var button := Button.new()
+	var problem := ELFirstResearch.problem(state, player, code)
 	button.name = "ResearchSpell"
 	button.text = offer
 	_finger(button)
 	button.disabled = not problem.is_empty()
 	button.tooltip_text = _t(problem)
 	button.pressed.connect(_research)
-	_detail.add_child(button)
-	if not problem.is_empty(): _detail.add_child(_inset(_label(_t(problem), 13, ELMenuKit.NOTE_INK)))
+	_action.add_child(button)
+	# Missing progress or parents are already named under Requirements.
+	if not problem.is_empty() and fact.open: _action.add_child(_inset(_label(_t(problem), 13, ELMenuKit.NOTE_INK)))
 
 ## What an unknown spell still needs besides its price.
 func _needs(code: String) -> Array[String]:
 	var result: Array[String] = []
 	var at := ELFirstResearch.place(state, player, code)
-	if not at.after.is_empty() and ELFirstResearch.copies(state, player, at.after) == 0: result.append(_t("%s first") % _spell_name(at.after))
+	if not ELFirstResearch.prerequisite_met(state, player, at):
+		var names: Array[String] = []
+		for parent: String in at.parents: names.append(_spell_name(parent))
+		result.append(_t("%s first") % names[0] if names.size() == 1 else _t("Any one of %s") % _t(" or ").join(names))
 	var short := ELFirstResearch.missing(state, player, code)
 	if short > 0: result.append(_t("Layer %s: %d more points in this banner") % [NUMERALS[at.layer], short])
+	if result.is_empty() and not at.parents.is_empty():
+		var learned: Array[String] = []
+		for parent: String in at.parents:
+			if _facts[parent].copies > 0: learned.append(_spell_name(parent))
+		result.append(_t("Unlocked by %s") % ", ".join(learned))
 	return result
 
 ## A section's line, set in from the bar above it.
@@ -327,38 +425,133 @@ func _banner_input(event: InputEvent) -> void:
 
 # --- The banners -----------------------------------------------------------------
 
-## The three banners share the width; the five layers share what the titles
-## and dividers leave of the height.
+## A two or three step chain inside a tier takes two or three rows.
+## A card without a same-tier link stays at the tier's vertical center.
+static func _stack(code: String, spells: Dictionary, ranks: Dictionary) -> int:
+	if ranks.has(code): return ranks[code]
+	var rank := 0
+	for parent: String in spells[code].parents:
+		if spells[parent].layer == spells[code].layer:
+			rank = maxi(rank, _stack(parent, spells, ranks) + 1)
+	ranks[code] = rank
+	return rank
+
+static func _span(codes: Array, tracks: Dictionary) -> Vector2:
+	var span := Vector2(INF, -INF)
+	for code: String in codes:
+		span.x = minf(span.x, tracks[code])
+		span.y = maxf(span.y, tracks[code])
+	return span
+
+## The tiers align across the three banners. Give extra height only to
+## tiers with stacks, and divide the width in proportion to the branches.
 func _lay_out() -> void:
 	_cloths.clear()
 	_cells.clear()
+	_tiers.clear()
+	_links.clear()
 	var sets := ELFirstResearch.banners(state, player)
 	var room := _canvas.size
-	if sets.is_empty() or room.x < 10: return
-	var width := floorf((room.x - GAP * (sets.size() - 1)) / sets.size())
-	var layers := NUMERALS.size()
-	_row = floorf((room.y - TITLE - TAIL - 8 - DIVIDER * (layers - 1)) / layers)
-	var step := floorf((width - 16) / ELFirstResearchTree.COLUMNS)
-	_icon = floorf(clampf(minf(step - 6, _row - 20), ICON_LEAST, ICON_MOST))
-	step = minf(step, _icon + 22)
-	for banner in sets.size():
-		var cloth := Rect2(banner * (width + GAP), 0, width, room.y)
-		_cloths.append(cloth)
-		var left := cloth.position.x + floorf((width - step * ELFirstResearchTree.COLUMNS) * 0.5)
-		for code: String in sets[banner].spells:
-			var at: Dictionary = sets[banner].spells[code]
-			_cells[code] = Rect2(left + step * int(at.column), _top(int(at.layer)), step, _row)
+	if sets.is_empty() or room.x < 10 or room.y < TITLE + TAIL: return
+	var tracks := {}
+	var ranks := {}
+	var rows := [1, 1, 1, 1, 1]
+	var spans: Array[Vector2] = []
+	var columns := 0.0
+	for banner: Dictionary in sets:
+		var spells: Dictionary = banner.spells
+		for code: String in spells:
+			tracks[code] = float(TRACKS.get(code, spells[code].column + 1))
+		for at: Dictionary in spells.values():
+			for parent: String in at.parents:
+				if at.layer == spells[parent].layer:
+					rows[at.layer] = maxi(rows[at.layer], _stack(at.code, spells, ranks) + 1)
+			var peers: Array = at.parents if at.parents.size() > 1 else at.children
+			if peers.size() > 1:
+				var ends := _span(peers, tracks)
+				tracks[at.code] = (ends.x + ends.y) * 0.5
+		var span := _span(spells.keys(), tracks)
+		spans.append(span)
+		columns += span.y - span.x + 1.0
+
+	var axis := clampf(roundf(room.x / 16), 42, 66)
+	var gap := clampf(roundf(room.x / 110), 5, 12)
+	var dx := (room.x - axis - (gap * 2) * sets.size()) / columns
+	var available := room.y - TITLE - TAIL
+	var lines := 0
+	for count: int in rows: lines += count
+	var extra := lines - rows.size()
+	var max_height := (available - extra * 26 - rows.size() * 32) / lines
+	_icon = floorf(clampf(minf(dx - clampf(dx * 0.16, 3, 9), max_height), ICON_LEAST, ICON_MOST))
+	var pitch := _icon + clampf((available - _icon * lines) / lines - 3, 26, 40)
+	var single := (available - extra * pitch) / rows.size()
+	var bottom := room.y - TAIL
+	for count: int in rows:
+		var height := single + (count - 1) * pitch
+		bottom -= height
+		_tiers.append(Rect2(0, bottom, axis, height))
+	var left := axis + gap
+	for index in sets.size():
+		var span := spans[index]
+		var width := (span.y - span.x + 1.0) * dx + gap
+		_cloths.append(Rect2(roundf(left), 0, roundf(left + width) - roundf(left), room.y))
+		for at: Dictionary in sets[index].spells.values():
+			var x := left + gap * 0.5 + (float(tracks[at.code]) - span.x + 0.5) * dx
+			var y := _tiers[at.layer].get_center().y
+			if ranks.has(at.code):
+				y += ((rows[at.layer] - 1) * 0.5 - ranks[at.code]) * pitch
+			var hit := Vector2(floorf(dx), minf(pitch, single) - 2)
+			_cells[at.code] = Rect2(Vector2(x, y) - hit * 0.5, hit)
+		left += width + gap
+	_route_links()
 	_canvas.queue_redraw()
 
-func _top(layer: int) -> float:
-	return TITLE + 4 + (NUMERALS.size() - 1 - layer) * (_row + DIVIDER)
-
-## The picture of a spell in its cell, centred over its price.
 func _picture(cell: Rect2) -> Rect2:
-	return Rect2(roundf(cell.get_center().x - _icon * 0.5), roundf(cell.position.y + (cell.size.y - _icon - 16) * 0.5), _icon, _icon)
+	return Rect2((cell.get_center() - Vector2.ONE * (_icon * 0.5)).round(), Vector2.ONE * _icon)
+
+## Route a fork from one common stem, even if it unlocks cards in two
+## different tiers. Joins have one arrowhead. Long runs turn close to
+## their source so the horizontal part never crosses an intervening row.
+func _route_links() -> void:
+	_links.clear()
+	if _cells.is_empty() or _facts.is_empty(): return
+	var radius := 3.0 if _icon < 24 else 4.0
+	for parent: String in _cells:
+		var targets: Array = ELFirstResearch.place(state, player, parent).children
+		if targets.is_empty(): continue
+		var a := _picture(_cells[parent])
+		var start := Vector2(a.get_center().x, a.position.y - 3)
+		var ends := {}
+		var nearest := 0.0
+		for child: String in targets:
+			var b := _picture(_cells[child])
+			var copies: int = _facts[child].copies
+			var price := PRICE_HEIGHT if copies > 0 and copies < ELFirstResearch.COPIES else 0.0
+			var end := Vector2(b.get_center().x, b.end.y + price + 3)
+			ends[child] = end
+			nearest = maxf(nearest, end.y)
+		var joint := roundf(start.y - minf(22, (start.y - nearest) * 0.4))
+		for child: String in targets:
+			var end: Vector2 = ends[child]
+			var path := PackedVector2Array([start])
+			if start.x != end.x:
+				path.append(Vector2(start.x, joint))
+				path.append(Vector2(end.x, joint))
+			path.append(end)
+			var join: bool = ELFirstResearch.place(state, player, child).parents.size() > 1
+			var tip := PackedVector2Array([end + Vector2(-radius, radius), end, end + Vector2(radius, radius)])
+			var ink := ALTERNATIVE if join else Color("dab577")
+			_links.append({"source": parent, "target": child, "path": path, "tip": tip, "ink": ink,
+				"stroke": ink if _facts[parent].copies > 0 else ink.darkened(0.20),
+				"highlight": ALTERNATIVE.lightened(0.54) if join else READY_GLOW})
 
 func _process(_delta: float) -> void:
 	if _canvas != null and _glowing: _canvas.queue_redraw()
+
+static func _fit_size(font: Font, words: String, width: float, preferred: int, least: int) -> int:
+	while preferred > least and font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, preferred).x > width:
+		preferred -= 1
+	return preferred
 
 func _text(text: String, at: Vector2, width: float, font_size: int, ink: Color, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	_canvas.draw_string(_font, at + Vector2(1, 1), text, align, width, font_size, Color(0, 0, 0, 0.85))
@@ -366,9 +559,41 @@ func _text(text: String, at: Vector2, width: float, font_size: int, ink: Color, 
 
 func _draw_banners() -> void:
 	var sets := ELFirstResearch.banners(state, player)
-	if _cloths.size() != sets.size(): return
+	if sets.is_empty() or _cloths.size() != sets.size(): return
 	_glowing = false
-	for banner in sets.size(): _draw_banner(banner, sets[banner])
+	_draw_tiers()
+	for index in sets.size(): _draw_banner(index, sets[index])
+	_draw_links()
+	var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 1000.0 * GLOW_SPEED)
+	for code: String in _cells: _draw_spell(code, pulse)
+
+## The first copy costs the same across a whole tier. Show that price and
+## the progress threshold once, outside the paths through the banners.
+func _draw_tiers() -> void:
+	var width := _tiers[0].size.x
+	var title := _t("Tier")
+	_text(title, Vector2(0, 29), width, _fit_size(_font, title, width, 15, 9), GOLD)
+	for layer in _tiers.size():
+		var box := _tiers[layer]
+		var y := roundf(box.get_center().y)
+		var compact := box.size.y < 76 or width < 50
+		_canvas.draw_line(box.position, box.position + Vector2(width, 0), Color(BRONZE, 0.48))
+		_text(NUMERALS[layer], Vector2(0, y - (12 if compact else 15)), width, 17 if compact else 21, GOLD)
+		var price := str(ELFirstResearchTree.PRICE[layer])
+		var price_size := 13 if compact else 15
+		var text_width := _font.get_string_size(price, HORIZONTAL_ALIGNMENT_LEFT, -1, price_size).x
+		var x := roundf((width - text_width - price_size - 3) * 0.5)
+		_canvas.draw_texture_rect(RESOURCE_ICON, Rect2(x, y - price_size * 0.5 + 2, price_size, price_size), false)
+		_text(price, Vector2(x + price_size + 3, y + 7), -1, price_size, ELMenuKit.BODY_INK, HORIZONTAL_ALIGNMENT_LEFT)
+		if layer == 0: continue
+		var need := str(ELFirstResearchTree.NEED[layer])
+		var ink := Color("bdaf96")
+		var small := 10 if compact else 12
+		x = roundf((width - _font.get_string_size(need, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x - 12) * 0.5)
+		var lock := Vector2(x, y + (16 if compact else 20))
+		_canvas.draw_arc(lock + Vector2(4, 0), 2.5, PI, TAU, 8, ink, 1.2, true)
+		_canvas.draw_rect(Rect2(lock, Vector2(8, 6)), ink, false)
+		_text(need, lock + Vector2(12, 7), -1, small, ink, HORIZONTAL_ALIGNMENT_LEFT)
 
 ## A hanging cloth, darker at its sides and foot, with a cut hem.
 func _draw_cloth(box: Rect2, dye: Color) -> void:
@@ -392,39 +617,56 @@ func _draw_cloth(box: Rect2, dye: Color) -> void:
 func _draw_banner(index: int, banner: Dictionary) -> void:
 	var box := _cloths[index]
 	var dyes: Array = CLOTH.get(str(state.players[player].get("color", "")), CLOTH.Red)
-	_draw_cloth(box, dyes[index])
-	var name := _t(str(banner.name))
-	var title_size := 20
-	while title_size > 12 and _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x > box.size.x - 16: title_size -= 1
-	_text(name, Vector2(box.position.x, 28), box.size.x, title_size, GOLD)
-	# Lines from each spell to the one it leads to, behind every picture and
-	# the dividers' words.
-	for code: String in banner.spells:
-		var after := str(banner.spells[code].after)
-		if after.is_empty(): continue
-		var top := _picture(_cells[code]).end.y + 16
-		var low := _picture(_cells[after]).position.y - 2
-		var lit: bool = int(_facts[code].copies) > 0 and int(_facts[after].copies) > 0
-		var x := roundf(_cells[code].get_center().x)
-		_canvas.draw_line(Vector2(x, top), Vector2(x, low), Color(0, 0, 0, 0.55), 5.0)
-		_canvas.draw_line(Vector2(x, top), Vector2(x, low), GOLD if lit else LINK, 3.0 if lit else 2.0)
+	_draw_cloth(box, dyes[index].darkened(0.26))
 	var reach := ELFirstResearch.reach(state, player, index)
-	for layer in range(1, NUMERALS.size()):
-		var need: int = ELFirstResearchTree.NEED[layer]
-		var open := reach >= need
-		var y := _top(layer) + _row + DIVIDER * 0.5
-		var label := str(NUMERALS[layer])
-		var status := _t("open") if open else "%d/%d" % [reach, need]
-		var wide := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 8 + _font.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		var left := box.get_center().x - wide * 0.5
-		var ink := GOLD if open else Color(GOLD, 0.75)
-		for side: Array in [[box.position.x + 14, left - 8], [left + wide + 8, box.end.x - 14]]:
-			if side[1] > side[0]: _canvas.draw_line(Vector2(side[0], y), Vector2(side[1], y), Color(GOLD, 0.6 if open else 0.3))
-		_canvas.draw_style_box(_plate, Rect2(left - 8, y - 10, wide + 16, 20))
-		_text(label, Vector2(left, y + 6), -1, 16, ink, HORIZONTAL_ALIGNMENT_LEFT)
-		_text(status, Vector2(left + wide - _font.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, y + 5), -1, 12, ink, HORIZONTAL_ALIGNMENT_LEFT)
-	var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 1000.0 * GLOW_SPEED)
-	for code: String in banner.spells: _draw_spell(code, pulse)
+	var current := 0
+	for layer in _tiers.size():
+		var open := reach >= int(ELFirstResearchTree.NEED[layer])
+		var band := Rect2(box.position.x, roundf(_tiers[layer].position.y), box.size.x, 0)
+		band.end.y = roundf(_tiers[layer].end.y)
+		if open: current = layer
+		else: _canvas.draw_rect(band, Color(0.02, 0.02, 0.04, 0.37))
+		if layer % 2 == 0: _canvas.draw_rect(band, Color(0, 0, 0, 0.09))
+		_canvas.draw_line(band.position, band.position + Vector2(band.size.x, 0), Color(GOLD, 0.38 if open else 0.23))
+		_canvas.draw_line(band.position, band.position + Vector2(0, band.size.y), Color(GOLD, 0.75 if open else 0.19), 2)
+	# Keep progress visible without placing labels over the middle branches.
+	var x := box.position.x
+	var width := box.size.x
+	_canvas.draw_rect(Rect2(x, 4, width, TITLE - 4), Color(0, 0, 0, 0.28))
+	var name := _t(str(banner.name))
+	var title_size := _fit_size(_font, name, width - 10, 20, 10)
+	_text(name, Vector2(x, 26), width, title_size, GOLD)
+	var next := mini(current + 1, _tiers.size() - 1)
+	var need: int = ELFirstResearchTree.NEED[next]
+	var value := str(reach) if current == next else "%d / %d" % [reach, need]
+	var size_px := 12 if width >= 165 else 10
+	var right := x + width - 10 - _font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	_text(NUMERALS[current], Vector2(x + 5, 46), 24, 14, GOLD)
+	_text(value, Vector2(right, 46), -1, size_px, ELMenuKit.BODY_INK, HORIZONTAL_ALIGNMENT_LEFT)
+	var meter := Rect2(x + 32, 39, right - x - 40, 4)
+	_canvas.draw_rect(meter.grow(1), Color(0, 0, 0, 0.75))
+	_canvas.draw_rect(meter, Color(BRONZE, 0.38))
+	meter.size.x *= minf(1.0, float(reach) / need)
+	_canvas.draw_rect(meter, GOLD)
+
+## Draw shared strokes in passes so a second branch never paints a shadow
+## over the first. A highlighted path stays visible through the junction.
+func _draw_links() -> void:
+	var focus := hovered if not hovered.is_empty() else selected
+	var heads := {}
+	for link in _links:
+		_canvas.draw_polyline(link.path, Color(0, 0, 0, 0.72), 3.5, true)
+	for link in _links:
+		_canvas.draw_polyline(link.path, link.stroke, 1.5, true)
+		heads[link.target] = link
+	for link in _links:
+		if focus != link.source and focus != link.target: continue
+		_canvas.draw_polyline(link.path, link.highlight, 2.5, true)
+		heads[link.target] = link
+	for link: Dictionary in heads.values():
+		var lit: bool = focus == link.source or focus == link.target
+		_canvas.draw_polyline(link.tip, Color(0, 0, 0, 0.9), 3.5, true)
+		_canvas.draw_polyline(link.tip, link.highlight if lit else link.ink, 1.8, true)
 
 func _draw_spell(code: String, pulse: float) -> void:
 	var fact: Dictionary = _facts[code]
@@ -444,21 +686,25 @@ func _draw_spell(code: String, pulse: float) -> void:
 	_canvas.draw_rect(slot.grow(0.5), border, false, 2.0 if known or ready else 1.0)
 	var rarity := str(state.map.profile.table("CombatSpells")[code].get("Rarity", ""))
 	if rarity in ["Rare", "Unique"]:
-		var gem := Vector2(slot.end.x - 5, slot.position.y + 5)
-		_canvas.draw_circle(gem, 4.0, Color(0, 0, 0, 0.9))
-		_canvas.draw_circle(gem, 3.0, RARE if rarity == "Rare" else UNIQUE)
+		var radius := 3.0 if _icon >= 25 else 2.0
+		var gem := Vector2(slot.end.x - radius - 1, slot.position.y + radius + 1)
+		_canvas.draw_circle(gem, radius + 1, Color(0, 0, 0, 0.9))
+		_canvas.draw_circle(gem, radius, RARE if rarity == "Rare" else UNIQUE)
 	if known:
-		var count := "×%d" % int(fact.copies)
-		var count_size := 13 if _icon >= 34 else 11
+		var count := str(fact.copies) if _icon < 19 else "×%d" % int(fact.copies)
+		var count_size := 13 if _icon >= 34 else (9 if _icon < 19 else 11)
 		var wide := _font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, count_size).x + 4
 		var plate := Rect2(slot.end.x - wide - 1, slot.end.y - count_size - 2, wide, count_size + 1)
 		_canvas.draw_rect(plate, Color(0, 0, 0, 0.8))
 		_canvas.draw_string(_font, Vector2(plate.position.x + 2, plate.end.y - 2), count, HORIZONTAL_ALIGNMENT_LEFT, -1, count_size, Color.WHITE)
-	var words := str(fact.price)
-	if known: words = "+" + words if int(fact.copies) < ELFirstResearch.COPIES else ""
-	if not words.is_empty():
-		var ink := ELMenuKit.HOVER_INK if fact.buy else (ELMenuKit.BODY_INK if fact.open else ELMenuKit.DISABLED_INK)
-		_text(words, Vector2(cell.position.x, slot.end.y + 13), cell.size.x, 13 if _icon >= 34 else 12, ink)
+	if known and int(fact.copies) < ELFirstResearch.COPIES:
+		var words := str(fact.price)
+		var room := cell.size.x - 2
+		var price_size := _fit_size(_font, words, room, 12, 8)
+		if _font.get_string_size("+" + words, HORIZONTAL_ALIGNMENT_LEFT, -1, price_size).x <= room: words = "+" + words
+		var ink := ELMenuKit.HOVER_INK if fact.buy else ELMenuKit.BODY_INK
+		_text(words, Vector2(cell.position.x, slot.end.y + PRICE_HEIGHT - 1), cell.size.x, price_size, ink)
+
 	if code == selected or code == hovered:
 		_canvas.draw_rect(slot.grow(3), Color(0, 0, 0, 0.8), false, 1.0)
 		_canvas.draw_rect(slot.grow(2), ELMenuKit.HOVER_INK if code == selected else Color(ELMenuKit.HOVER_INK, 0.6), false, 2.0)
@@ -511,12 +757,13 @@ class TitleBar extends Control:
 			draw_polyline(diamond, ELFirstResearchView.BRONZE, 1.5, true)
 			draw_circle(c, r * 0.3, ELFirstResearchView.BRONZE)
 		if font == null: return
-		var baseline := floorf((h + font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
 		var left := inset + h * 0.6 + 4
 		var width := size.x - left * 2
+		var fitted := ELFirstResearchView._fit_size(font, caption, width, font_size, 10)
+		var baseline := floorf((h + font.get_ascent(fitted) - font.get_descent(fitted)) * 0.5)
 		var align := HORIZONTAL_ALIGNMENT_CENTER if centred else HORIZONTAL_ALIGNMENT_LEFT
-		draw_string(font, Vector2(left + 1, baseline + 1), caption, align, width, font_size, Color(0, 0, 0, 0.85))
-		draw_string(font, Vector2(left, baseline), caption, align, width, font_size, ELMenuKit.TITLE_INK)
+		draw_string(font, Vector2(left + 1, baseline + 1), caption, align, width, fitted, Color(0, 0, 0, 0.85))
+		draw_string(font, Vector2(left, baseline), caption, align, width, fitted, ELMenuKit.TITLE_INK)
 
 ## A spell picture on the combat lists' tile, at any size.
 class SpellTile extends Control:

@@ -2,7 +2,7 @@ extends "res://../tools/global_spells_effects_check.gd"
 ## The optional research ruleset (ELFirstResearch) against the original data:
 ## the banners, the daily and battle income, what opens layers, free spells,
 ## further copies, the copies heroes take, the rune floor, computer lords, the
-## off-by-default guard and saves, those of version 1 included.
+## off-by-default guard and saves, including both earlier versions.
 ##   godot --headless --path game --script ../tools/first_research_check.gd
 ## Needs the original game's files (user://profiles.json). Nothing is saved.
 
@@ -20,6 +20,8 @@ func _run() -> void:
 		_finish()
 		return
 	_off()
+	_opening_paths()
+	_routes()
 	_income_and_research()
 	_finds()
 	_taking()
@@ -27,6 +29,7 @@ func _run() -> void:
 	_computer()
 	_floor()
 	_saves()
+	_old_prices()
 	_paid_reserve()
 	_full_books()
 	_burn()
@@ -48,25 +51,26 @@ func _tree() -> void:
 			var banner: Dictionary = sets[index]
 			if ELRemakeText.russian(banner.name) == banner.name: untranslated.append(banner.name)
 			var places := {}
-			var layers := [0, 0, 0, 0, 0]
+			var remaining := {}
 			for code: String in banner.spells:
 				var at: Dictionary = banner.spells[code]
-				layers[at.layer] += 1
-				if seen.has(code) or places.has([at.layer, at.column]) or int(at.column) >= ELFirstResearchTree.COLUMNS or int(at.banner) != index: sound = false
+				remaining[code] = true
+				if seen.has(code) or places.has([at.layer, at.column]) or int(at.column) >= int(banner.columns) or int(at.banner) != index: sound = false
 				if not spells.has(code) or spells[code].get("Color") != color or not ELFirstResearch._takeable(profile, code): sound = false
 				seen[code] = true
 				places[[at.layer, at.column]] = true
-				# A line runs up one column, behind no other spell.
-				if not at.after.is_empty():
-					if not banner.spells.has(at.after) or int(banner.spells[at.after].layer) >= int(at.layer) or int(banner.spells[at.after].column) != int(at.column): sound = false
-					else:
-						for other: Dictionary in banner.spells.values():
-							if int(other.column) == int(at.column) and int(other.layer) < int(at.layer) and int(other.layer) > int(banner.spells[at.after].layer): sound = false
-			# No banner can leave a lord without a way to the next layer.
-			var below := 0
-			for layer in 5:
-				if layers[layer] < 2 or below < int(ELFirstResearchTree.NEED[layer]): sound = false
-				below += int(layers[layer]) * int(ELFirstResearchTree.PRICE[layer])
+				for parent: String in at.parents:
+					if not banner.spells.has(parent) or banner.spells[parent].layer > at.layer or at.parents.count(parent) > 1 or banner.spells[parent].children.count(code) != 1:
+						sound = false
+			# Check all edges for cycles, including chains that run to the left.
+			while not remaining.is_empty():
+				var count := remaining.size()
+				for code: String in remaining.keys():
+					if not banner.spells[code].parents.any(func(parent: String) -> bool: return remaining.has(parent)):
+						remaining.erase(code)
+				if count == remaining.size():
+					sound = false
+					break
 		var missing: Array[String] = []
 		for code: String in spells:
 			if spells[code].get("Color") == color and ELFirstResearch._takeable(profile, code) and not seen.has(code): missing.append(code)
@@ -111,6 +115,156 @@ func _off() -> void:
 func _shops() -> Array:
 	return state.objects.values().filter(func(item: Dictionary) -> bool: return item.get("type") == "el1_spell_shop" and item.get("alive", false))
 
+## Spending alone opens the high-tier roots. At a join, test every incoming
+## edge in isolation as well as the cases with no parent and too few points.
+func _opening_paths() -> void:
+	var trial := ELAdventureSession.new()
+	trial.map = state.map
+	trial.research = state.research.duplicate()
+	var joins := 0
+	var edges := 0
+	var same_tier := 0
+	var skips := 0
+	var errors: Array[String] = []
+	for color: String in ELFirstResearchTree.BANNERS:
+		trial.players[1] = {"color": color}
+		var record := ELFirstResearch.data(trial, 1)
+		for banner: Dictionary in ELFirstResearch.banners(trial, 1):
+			for at: Dictionary in banner.spells.values():
+				var gate: int = ELFirstResearchTree.NEED[at.layer]
+				record.spent = [0, 0, 0]
+				record.spent[at.banner] = gate
+				record.learned.clear()
+				if ELFirstResearch.is_open(trial, 1, at.code) != at.parents.is_empty(): errors.append(at.code)
+				if at.parents.size() > 1: joins += 1
+				for parent: String in at.parents:
+					edges += 1
+					var rise: int = at.layer - banner.spells[parent].layer
+					if rise == 0: same_tier += 1
+					if rise > 1: skips += 1
+					record.learned = [parent]
+					if not ELFirstResearch.is_open(trial, 1, at.code): errors.append(parent + " -> " + str(at.code))
+				if gate > 0:
+					record.spent[at.banner] -= 1
+					if ELFirstResearch.is_open(trial, 1, at.code): errors.append(at.code + " early")
+	check(edges == 193 and joins == 15 and errors.is_empty(), "all %d links work independently, including %d joins (%s)" % [edges, joins, errors])
+	check(same_tier == 16 and skips == 27, "%d same-tier links and %d links across intervening tiers" % [same_tier, skips])
+	var worker := ELFirstResearchTree.place("Green", "TIWK")
+	check(worker.layer == 1 and worker.parents.is_empty() and ELFirstResearchTree.place("Red", "KBSH").parents == ["KBGD"], "Tick Worker starts in II and Kobold Shaman follows the Guard")
+	check(ELFirstResearchTree.place("Blue", "AVEL").parents == ["AVMK", "AVAS"], "either Aviak leads to the Elder")
+	check(ELFirstResearchTree.place("Green", "TRSN").parents.size() == 3, "Tree Snake has three alternatives")
+	# Rites has just one tier IV spell. Spend 300 on tier I without
+	# unlocking either of its parents, then buy Ether Harvest.
+	trial.players[1] = {"color": "Green"}
+	var rites := ELFirstResearch.data(trial, 1)
+	rites.learned = ["SNRG"]
+	rites.found = ["SNRG"]
+	rites.points = 345
+	for code: String in ["SNRG", "SNRG", "MNTP", "LSHE", "LSHE"]:
+		check(ELFirstResearch.research(trial, 1, code).is_empty(), "buy %s on the way to IV" % code)
+	check(rites.found.size() == 3 and rites.points == 45, "a closed line defers the free spell")
+	check(ELFirstResearch.research(trial, 1, "MNTX").is_empty() and rites.found.size() == 4 and rites.found[3] == "ENLH" and rites.points == 0, "a new branch awards the deferred free spell")
+	trial.close()
+
+## Try every free starter and every layer V target. The trees include
+## tier V chains and some sparse lower tiers that need a repeat purchase.
+func _routes() -> void:
+	var trial := ELAdventureSession.new()
+	trial.map = state.map
+	trial.research = state.research.duplicate()
+	for color: String in ELFirstResearchTree.BANNERS:
+		trial.players[1] = {"color": color}
+		var sets := ELFirstResearch.banners(trial, 1)
+		var roots: Array[String] = []
+		for banner: Dictionary in sets:
+			for at: Dictionary in banner.spells.values():
+				if at.layer == 0 and at.parents.is_empty(): roots.append(at.code)
+		var failed: Array[String] = []
+		for starter in roots:
+			if not _all_spells(trial, sets, starter, roots.find(starter)): failed.append(starter)
+		check(not roots.is_empty() and failed.is_empty(), "%s: every spell is reachable from all %d starting finds (%s)" % [color, roots.size(), failed])
+		failed.clear()
+		var runs := 0
+		for banner: Dictionary in sets:
+			for target: Dictionary in banner.spells.values():
+				if target.layer != 4: continue
+				for starter in roots:
+					runs += 1
+					if not _route(trial, starter, target, roots.find(starter)): failed.append("%s/%s" % [starter, target.code])
+		check(not roots.is_empty() and runs > 0 and failed.is_empty(), "%s: %d routes from all starters to all tier V targets (%s)" % [color, runs, failed])
+	trial.close()
+
+## Buy one copy of each card through the real rules. Some prerequisites
+## are later in the same row, so visit the banners until no more open.
+func _all_spells(trial: ELAdventureSession, sets: Array, starter: String, seed: int) -> bool:
+	trial.players[1].erase("research")
+	var record := ELFirstResearch.data(trial, 1)
+	record.seed = seed
+	record.learned.append(starter)
+	record.found.append(starter)
+	record.points = 100000
+	var count := 0
+	for banner: Dictionary in sets: count += banner.spells.size()
+	while record.learned.size() < count:
+		var before: int = record.learned.size()
+		for banner: Dictionary in sets:
+			for code: String in banner.spells:
+				if record.learned.has(code) or not ELFirstResearch.is_open(trial, 1, code): continue
+				if not ELFirstResearch.research(trial, 1, code).is_empty(): return false
+		if record.learned.size() == before: return false
+	return record.found.size() == ELFirstResearch.FINDS
+
+func _route(trial: ELAdventureSession, starter: String, target: Dictionary, seed: int) -> bool:
+	trial.players[1].erase("research")
+	var record := ELFirstResearch.data(trial, 1)
+	record.seed = seed
+	record.learned.append(starter)
+	record.found.append(starter)
+	var spells: Dictionary = ELFirstResearch.banners(trial, 1)[target.banner].spells
+	var goal: String = target.code
+	var banner: int = target.banner
+	var path := {}
+	# Allow 30 points of overshoot at the last gate, plus the price of
+	# each tier V card on the requested route.
+	record.points = ELFirstResearchTree.NEED[4] + 30
+	while not target.is_empty():
+		if path.has(target.code): return false
+		path[target.code] = true
+		if target.layer == 4: record.points += ELFirstResearchTree.PRICE[4]
+		if target.parents.is_empty(): break
+		target = spells[target.parents[0]]
+	while not record.learned.has(goal):
+		var pick := ""
+		var best := 10000
+		var reach := ELFirstResearch.reach(trial, 1, banner)
+		var gate := 0
+		for threshold: int in ELFirstResearchTree.NEED:
+			if threshold > reach:
+				gate = threshold
+				break
+		for code: String in spells:
+			if not ELFirstResearch.is_open(trial, 1, code): continue
+			if path.has(code) and not record.learned.has(code):
+				pick = code
+				break
+			if spells[code].layer == 4: continue
+			var cost := ELFirstResearch.price(trial, 1, code)
+			# Prefer a purchase that reaches the next tier with minimal
+			# overshoot, then the cheapest available spell.
+			var crosses := reach + cost >= gate and reach + cost <= gate + 30
+			var score := cost - gate if crosses else cost
+			if score < best:
+				best = score
+				pick = code
+		var previous: int = record.found.size()
+		if pick.is_empty() or not ELFirstResearch.research(trial, 1, pick).is_empty(): return false
+		for i in range(previous, record.found.size()):
+			var gift := ELFirstResearch.place(trial, 1, record.found[i])
+			if gift.is_empty() or gift.layer != i: return false
+			if ELFirstResearch.missing(trial, 1, gift.code) > 0 or not ELFirstResearch.prerequisite_met(trial, 1, gift): return false
+	return record.points >= 0
+
+
 func _income_and_research() -> void:
 	var shops := _shops()
 	for shop: Dictionary in shops: shop.owner = -1
@@ -127,12 +281,12 @@ func _income_and_research() -> void:
 	var root := _open_spell(a)
 	var price := ELFirstResearch.price(state, a, root)
 	ELFirstResearch.data(state, a).points = price - 1
-	check(price == 20 and ELFirstResearch.research(state, a, root) == "Not enough research points.", "a spell needs its points")
+	check(price == 30 and ELFirstResearch.research(state, a, root) == "Not enough research points.", "a spell needs its points")
 	ELFirstResearch.data(state, a).points = 1000
 	var banner: Dictionary = ELFirstResearch.banners(state, a)[ELFirstResearch.place(state, a, root).banner]
 	var second := ""
 	for code: String in banner.spells:
-		if int(banner.spells[code].layer) == 1 and banner.spells[code].after.is_empty(): second = code
+		if int(banner.spells[code].layer) == 1: second = code
 	check(ELFirstResearch.research(state, a, second) == "This layer is still closed." and ELFirstResearch.missing(state, a, second) == 60, "a closed layer sells nothing")
 	ELFirstResearch.data(state, a).points = price + 4
 	check(ELFirstResearch.research(state, a, root).is_empty() and ELFirstResearch.points(state, a) == 4 and ELFirstResearch.copies(state, a, root) == 1, "research spends the points")
@@ -156,6 +310,14 @@ func _income_and_research() -> void:
 		check(ELFirstResearch.award_win(state, hero, {"type": row[1], "level": row[2]}) == row[3] and ELFirstResearch.points(state, a) == held + row[3], "Looting reward %s" % [row])
 	hero.skills = skills
 
+func _eligible_finds(player: int, layer: int) -> bool:
+	var record := ELFirstResearch.data(state, player)
+	if record.found.size() > layer + 1: return false
+	for i in record.found.size():
+		var at := ELFirstResearch.place(state, player, record.found[i])
+		if at.is_empty() or at.layer != i or not ELFirstResearch.prerequisite_met(state, player, at): return false
+	return record.found.size() == layer + 1 or _open_spell(player, record.found.size()).is_empty()
+
 ## Layers, copies and free spells, on the other lord's record, which is put back.
 func _finds() -> void:
 	var record := ELFirstResearch.data(state, b)
@@ -166,18 +328,19 @@ func _finds() -> void:
 	check(hero.cards.count(free) + int(hero.spell_stock.get(free, 0)) == 1, "a hero has the free spell")
 	# A copy of a found spell costs a second copy's price, and opens layers.
 	var home := int(ELFirstResearch.place(state, b, free).banner)
-	check(ELFirstResearch.price(state, b, free) == 40 and ELFirstResearch.research(state, b, free).is_empty() and ELFirstResearch.spent(state, b)[home] == 40, "a second copy costs double and counts as points spent")
-	check(ELFirstResearch.reach(state, b, home) == 40 and ELFirstResearch.reach(state, b, (home + 1) % 3) == 20, "points count fully in their banner and half in the others")
+	check(ELFirstResearch.price(state, b, free) == 60 and ELFirstResearch.research(state, b, free).is_empty() and ELFirstResearch.spent(state, b)[home] == 60, "a second copy costs double and counts as points spent")
+	check(ELFirstResearch.reach(state, b, home) == 60 and ELFirstResearch.reach(state, b, (home + 1) % 3) == 30, "points count fully in their banner and half in the others")
 	check(int(hero.spell_stock.get(free, 0)) == 2, "every hero gets the copy")
-	check(ELFirstResearch.price(state, b, free) == 80 and ELFirstResearch.research(state, b, free).is_empty() and ELFirstResearch.research(state, b, free) == "All copies are researched." and int(hero.spell_stock[free]) == 3, "three copies at most, the third at four times the price")
-	check(record.found.size() == 2 and int(ELFirstResearch.place(state, b, record.found[1]).layer) == 1, "opening layer II finds one of its spells (%s)" % [record.found])
+	check(_eligible_finds(b, 1), "layer II finds an open spell or defers until one is available (%s)" % [record.found])
+	check(ELFirstResearch.price(state, b, free) == 120 and ELFirstResearch.research(state, b, free).is_empty() and ELFirstResearch.research(state, b, free) == "All copies are researched." and int(hero.spell_stock[free]) == 3, "three copies at most, the third at four times the price")
+	check(_eligible_finds(b, 2), "180 spent on copies opens III and respects available lines")
 	var luck := {}
 	for trial in 2:
 		record.learned = [free]
 		record.copies = {free: 2}
 		record.found = [free]
 		ELFirstResearch._find(state, b)
-		luck[record.found[1]] = true
+		luck[str(record.found)] = true
 	check(luck.size() == 1, "the luck is the record's: the same again after a reload")
 	var recruit := _hero(b)
 	ELFirstResearch.grant(state, recruit, true)
@@ -190,7 +353,7 @@ func _finds() -> void:
 		var next := _open_spell(b)
 		if next.is_empty(): break
 		var at := ELFirstResearch.place(state, b, next)
-		if ELFirstResearch.reach(state, b, at.banner) < int(ELFirstResearchTree.NEED[at.layer]) or (not at.after.is_empty() and ELFirstResearch.copies(state, b, at.after) == 0): order = false
+		if ELFirstResearch.reach(state, b, at.banner) < int(ELFirstResearchTree.NEED[at.layer]) or not ELFirstResearch.prerequisite_met(state, b, at): order = false
 		ELFirstResearch.research(state, b, next)
 	for banner: Dictionary in ELFirstResearch.banners(state, b): total += banner.spells.size()
 	check(order and ELFirstResearch.unlocked(state, b).size() == total and record.found.size() == ELFirstResearch.FINDS, "everything can be researched, in order (%d spells, 4 of them free)" % total)
@@ -418,7 +581,7 @@ func _saves() -> void:
 		if migrated.is_empty(): continue
 		var next: ELAdventureSession = migrated.state
 		var record := ELFirstResearch.data(next, a)
-		check(int(record.version) == 2 and record.points == 7 and Array(taught).all(func(code: String) -> bool: return ELFirstResearch.copies(next, a, code) == 1) and record.found.size() > 0 and not record.has("done") and ELFirstResearch.enabled(next), "its points and spells are kept, and the first layer's free spell is dealt (%s)" % [record.learned])
+		check(int(record.version) == ELFirstResearch.VERSION and record.points == 7 and Array(taught).all(func(code: String) -> bool: return ELFirstResearch.copies(next, a, code) == 1) and record.found.size() > 0 and not record.has("done") and ELFirstResearch.enabled(next), "its points and spells are kept, and the first layer's free spell is dealt (%s)" % [record.learned])
 		var sound := true
 		for actor: Dictionary in next.objects.values():
 			if actor.get("type") != "hero" or actor.owner != a: continue
@@ -441,11 +604,26 @@ func _saves() -> void:
 	var bad: Variant = JSON.parse_string(text)
 	bad.world.research = {"version": 99, "enabled": true}
 	check(codec.decode(JSON.parse_string(JSON.stringify(bad)), {"el1": profile}).is_empty(), "save: an unknown ruleset version is refused")
-	for field: Array in [["learned", "DRAT"], ["copies", {"DRAT": 9}], ["found", [1]], ["seed", -4]]:
+	for field: Array in [["learned", "DRAT"], ["copies", {"DRAT": 9}], ["found", [1]], ["seed", -4], ["spent", [1, 2]], ["spent", [0, -1, 0]]]:
 		bad = JSON.parse_string(text)
 		for player: Dictionary in bad.players:
 			if player.has("research"): player.research[field[0]] = field[1]
 		check(codec.decode(JSON.parse_string(JSON.stringify(bad)), {"el1": profile}).is_empty(), "save: a broken %s is refused" % field[0])
+
+func _old_prices() -> void:
+	var trial := ELAdventureSession.new()
+	trial.map = state.map
+	trial.research = state.research.duplicate()
+	# Three Hostile Ambiences at 20/40/80. Flood was found in Tides,
+	# then bought again for 60. Its third copy now costs 200.
+	trial.players[1] = {"color": "Blue", "research": {
+		"version": 2, "points": 280, "earned": 480, "seed": 7,
+		"learned": ["GBBR", "HOAM", "FLOD", "ICST"], "found": ["GBBR", "FLOD", "ICST"],
+		"copies": {"HOAM": 2, "FLOD": 1}}}
+	check(ELFirstResearch.restore(trial).is_empty() and ELFirstResearch.spent(trial, 1) == [140, 60, 0], "version 2: preserve earlier prices, free finds and banner totals")
+	check(ELFirstResearch.research(trial, 1, "FLOD").is_empty() and ELFirstResearch.points(trial, 1) == 80 and ELFirstResearch.spent(trial, 1) == [140, 260, 0], "only a new copy uses the new price and banner")
+	check(ELFirstResearch.restore(trial).is_empty() and ELFirstResearch.spent(trial, 1) == [140, 260, 0], "a second load never reprices a migrated purchase")
+	trial.close()
 
 func _paid_reserve() -> void:
 	var record := ELFirstResearch.data(state, b)

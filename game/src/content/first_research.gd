@@ -9,9 +9,9 @@ extends RefCounted
 ## can buy a second and a third copy for all its heroes, each at double the
 ## price of the last. One free spell is found at the start and one more when
 ## layers II, III and IV first open in any banner.
-## Version 1 was built on the original's unused ResearchTree; its saves are
-## converted (restore).
-const VERSION := 2
+## Version 3 records actual spending. Restore converts the old research
+## nodes (version 1) and the original five-layer banners (version 2).
+const VERSION := 3
 ## Points a day: for the castle, and for each held spell shop by its level.
 const BASE_POINTS := 5
 const SHOP_POINTS := [3, 6, 9]
@@ -35,7 +35,7 @@ const AI_GAIN := 0.5
 const AI_COPY := 0.6
 ## How much a computer lord prefers the banner it has chosen as its own.
 const AI_FOCUS := 1.5
-const HELP := "A remake ruleset for single-player Etherlords I missions, in the campaigns and outside them (not the tutorial). Each lord earns research points every day (more for each spell shop held, by its level) and for won battles (more with the winning hero's Looting skill), and spends them on spells in the Research screen. Each people has three banners of five layers, which open as points are spent. Each eligible hero gets a copy of each researched spell, and you can research a second and a third copy for all heroes. Four spells are found for free. Each researched copy in a hero's book can be cast once in each battle without spending a rune; runes pay for every other cast. Shops still sell single copies. Computer lords research too. Off by default; saved with the game."
+const HELP := "A remake ruleset for single-player Etherlords I missions, in the campaigns and outside them (not the tutorial). Each lord earns research points every day (more for each spell shop held, by its level) and for won battles (more with the winning hero's Looting skill), and spends them on spells in the Research screen. Each people has three banners of five layers, which open as points are spent. Each eligible hero gets a copy of each researched spell, and you can research a second and a third copy for all heroes. You get a free spell at the start and another when you first qualify for a spell in each of layers II, III and IV. Each researched copy in a hero's book can be cast once in each battle without spending a rune; runes pay for every other cast. Shops still sell single copies. Computer lords research too. Off by default; saved with the game."
 
 ## Whether the ruleset may be switched on for this game at all.
 ## Campaign missions take it as single missions do: each mission's lords
@@ -75,10 +75,9 @@ static func banners(state: ELAdventureSession, player: int) -> Array:
 static func place(state: ELAdventureSession, player: int, code: String) -> Dictionary:
 	return ELFirstResearchTree.place(_color(state, player), code)
 
-## Per-player record, created on first use: points to spend and ever earned,
-## the known spells in order, their copies beyond the first, the free ones
-## among them (one entry for each layer dealt), and the luck of those still
-## to come, kept so that loading a save does not change it.
+## Track the balance, lifetime income and actual spending in each banner.
+## Spells stay in discovery order. Copies count extras beyond the first.
+## Each free find has a slot, and the saved seed keeps future finds stable.
 static func data(state: ELAdventureSession, player: int) -> Dictionary:
 	var owner: Dictionary = state.players.get(player, {})
 	if owner.is_empty(): return {}
@@ -86,7 +85,7 @@ static func data(state: ELAdventureSession, player: int) -> Dictionary:
 	return owner.research
 
 static func _blank() -> Dictionary:
-	return {"version": VERSION, "points": 0, "earned": 0, "learned": [], "copies": {}, "found": [], "seed": randi() & 0x7fffffff}
+	return {"version": VERSION, "points": 0, "earned": 0, "spent": [0, 0, 0], "learned": [], "copies": {}, "found": [], "seed": randi() & 0x7fffffff}
 
 static func _record(state: ELAdventureSession, player: int) -> Dictionary:
 	return state.players.get(player, {}).get("research", {})
@@ -107,28 +106,28 @@ static func price(state: ELAdventureSession, player: int, code: String) -> int:
 	var at := place(state, player, code)
 	return 0 if at.is_empty() else int(ELFirstResearchTree.PRICE[at.layer]) << copies(state, player, code)
 
-## Points spent in each banner. A found spell cost nothing; a copy of it
-## costs what a second copy does.
+## A later change of price or banner must not revalue earlier purchases.
 static func spent(state: ELAdventureSession, player: int) -> Array[int]:
-	var result: Array[int] = [0, 0, 0]
-	var record := _record(state, player)
-	for code: String in record.get("learned", []):
-		var at := place(state, player, code)
-		if at.is_empty(): continue
-		var first := int(ELFirstResearchTree.PRICE[at.layer])
-		var total := first * ((1 << (1 + int(record.copies.get(code, 0)))) - 1)
-		result[at.banner] += total - (first if record.found.has(code) else 0)
+	var result: Array[int] = []
+	result.assign(_record(state, player).get("spent", [0, 0, 0]))
 	return result
 
 ## Points that count towards a banner's layers: its own and half the others'.
 static func reach(state: ELAdventureSession, player: int, banner: int) -> int:
 	var sums := spent(state, player)
-	return (2 * sums[banner] + sums[0] + sums[1] + sums[2] - sums[banner]) / 2
+	return (sums[banner] + sums[0] + sums[1] + sums[2]) / 2
 
 ## Points still missing before a spell's layer opens.
 static func missing(state: ELAdventureSession, player: int, code: String) -> int:
 	var at := place(state, player, code)
 	return 0 if at.is_empty() else maxi(0, int(ELFirstResearchTree.NEED[at.layer]) - reach(state, player, at.banner))
+
+## Incoming lines are alternatives. Tier progress is checked separately.
+static func prerequisite_met(state: ELAdventureSession, player: int, at: Dictionary) -> bool:
+	if at.parents.is_empty(): return true
+	for parent: String in at.parents:
+		if copies(state, player, parent) > 0: return true
+	return false
 
 ## Whether only points can keep the lord from researching the next copy.
 static func is_open(state: ELAdventureSession, player: int, code: String) -> bool:
@@ -136,14 +135,16 @@ static func is_open(state: ELAdventureSession, player: int, code: String) -> boo
 	if at.is_empty(): return false
 	var owned := copies(state, player, code)
 	if owned > 0: return owned < COPIES
-	return (at.after.is_empty() or copies(state, player, at.after) > 0) and missing(state, player, code) == 0
+	return prerequisite_met(state, player, at) and missing(state, player, code) == 0
 
 static func problem(state: ELAdventureSession, player: int, code: String) -> String:
 	if not enabled(state) or not state.players.has(player): return "Research is not part of this game."
 	var at := place(state, player, code)
 	if at.is_empty(): return "This research belongs to another people."
 	if copies(state, player, code) >= COPIES: return "All copies are researched."
-	if not is_open(state, player, code): return "This layer is still closed." if missing(state, player, code) > 0 else "Research the spell before it first."
+	if not is_open(state, player, code):
+		if missing(state, player, code) > 0: return "This layer is still closed."
+		return "Research any one of the linked spells first." if at.parents.size() > 1 else "Research the spell before it first."
 	if points(state, player) < price(state, player, code): return "Not enough research points."
 	return ""
 
@@ -152,7 +153,9 @@ static func research(state: ELAdventureSession, player: int, code: String) -> St
 	var failure := problem(state, player, code)
 	if not failure.is_empty(): return failure
 	var record := data(state, player)
-	record.points = int(record.points) - price(state, player, code)
+	var cost := price(state, player, code)
+	record.points = int(record.points) - cost
+	record.spent[place(state, player, code).banner] += cost
 	if record.learned.has(code): record.copies[code] = int(record.copies.get(code, 0)) + 1
 	else: record.learned.append(code)
 	_give(state, player, code)
@@ -165,8 +168,8 @@ static func _give(state: ELAdventureSession, player: int, code: String) -> void:
 		if hero.get("owner") == player and hero.get("type") == "hero" and ELSpellInventory.allows(state.map.profile, hero, code):
 			ELSpellInventory.add(state.map.profile, hero, code)
 
-## The free spells: one from each layer as it first opens in any banner, the
-## first at once, drawn from what the lord does not know yet in any banner.
+## Find one new spell when each layer first opens. A find waives the price,
+## but respects the same banner and line requirements as a purchase.
 static func _find(state: ELAdventureSession, player: int) -> void:
 	var sets := banners(state, player)
 	if sets.is_empty(): return
@@ -177,10 +180,16 @@ static func _find(state: ELAdventureSession, player: int) -> void:
 		for banner in sets.size(): most = maxi(most, reach(state, player, banner))
 		if most < int(ELFirstResearchTree.NEED[layer]): return
 		var pool: Array[String] = []
+		var waiting := false
 		for banner: Dictionary in sets:
 			for code: String in banner.spells:
-				if int(banner.spells[code].layer) == layer and not record.learned.has(code): pool.append(code)
+				if int(banner.spells[code].layer) != layer or record.learned.has(code): continue
+				if is_open(state, player, code): pool.append(code)
+				else: waiting = true
 		if pool.is_empty():
+			# Repeated copies may reach a tier before any of its lines
+			# are open. Keep the find until a prerequisite is learned.
+			if waiting: return
 			record.found.append("")
 			continue
 		# A private generator: no script, strategy or battle roll is spent.
@@ -351,22 +360,25 @@ static func ai_next(state: ELAdventureSession, player: int) -> String:
 	for banner in sets.size():
 		for code: String in sets[banner].spells:
 			if copies(state, player, code) > 0 or _worth(profile, code) <= 0.0: continue
-			# The unknown spells of its line, the first one last.
-			var cost := 0
-			var worth := 0.0
-			var step := code
-			var at := code
-			while not at.is_empty() and copies(state, player, at) == 0:
-				cost += price(state, player, at)
-				worth += _worth(profile, at)
-				step = at
-				at = sets[banner].spells[at].after
-			# Points spent to open the layer buy something too.
-			var short := maxi(0, missing(state, player, code) - (cost - price(state, player, code)))
-			var score := worth * (AI_FOCUS if banner == focus else 1.0) / float(cost + short * 0.5)
-			if score > best:
-				best = score
-				aim = {"step": step, "banner": banner}
+			# Walk back from the target. At a join, score each possible
+			# path separately. Owning either parent ends the search.
+			var routes := [[code, 0, 0.0]]
+			while not routes.is_empty():
+				var path: Array = routes.pop_back()
+				var step: String = path[0]
+				var at: Dictionary = sets[banner].spells[step]
+				var cost := int(path[1]) + price(state, player, step)
+				var worth := float(path[2]) + _worth(profile, step)
+				if not prerequisite_met(state, player, at):
+					for parent: String in at.parents:
+						routes.append([parent, cost, worth])
+					continue
+				# Points spent to open the layer buy something too.
+				var short := maxi(0, missing(state, player, code) - (cost - price(state, player, code)))
+				var score := worth * (AI_FOCUS if banner == focus else 1.0) / float(cost + short * 0.5)
+				if score > best:
+					best = score
+					aim = {"step": step, "banner": banner}
 	var buy := str(aim.get("step", ""))
 	if buy.is_empty() or not is_open(state, player, buy): buy = _ai_buy(state, player, int(aim.get("banner", -1)))
 	if buy.is_empty(): buy = _ai_buy(state, player, -1)
@@ -615,8 +627,28 @@ static func restore(state: ELAdventureSession) -> String:
 		for code: Variant in raw.found:
 			if not code is String: return BAD
 			kept.found.append(code)
+		if int(raw.version) == 2:
+			kept.spent = _legacy_spent(kept)
+		else:
+			if not raw.get("spent") is Array or raw.spent.size() != 3: return BAD
+			kept.spent = []
+			for amount: Variant in raw.spent:
+				if not ELLuaSave._integer(amount, 0, 100000000): return BAD
+				kept.spent.append(int(amount))
 		state.players[player].research = kept
 	return ""
+
+## Version 2 counted copies at 1x, 2x and 4x, less the first if found.
+static func _legacy_spent(record: Dictionary) -> Array[int]:
+	var result: Array[int] = [0, 0, 0]
+	for banner in ELFirstResearchTree.VERSION_2.size():
+		var prices: Dictionary = ELFirstResearchTree.VERSION_2[banner]
+		for price_paid: int in prices:
+			for code: String in prices[price_paid].split(" "):
+				if not record.learned.has(code): continue
+				var count := 1 + int(record.copies.get(code, 0))
+				result[banner] += price_paid * ((1 << count) - 1 - int(record.found.has(code)))
+	return result
 
 ## Version 1 kept the IDs of the nodes done. Their spells stay known, as if
 ## bought one by one; the heroes hold their copies already.
@@ -629,4 +661,5 @@ static func _from_version_1(state: ELAdventureSession, player: int, raw: Diction
 		if not ELLuaSave._integer(id, 0, 1000000): return {}
 		for code: String in str(ELFirstResearchTree.VERSION_1.get(int(id), "")).split(" ", false):
 			if not place(state, player, code).is_empty() and not result.learned.has(code): result.learned.append(code)
+	result.spent = _legacy_spent(result)
 	return result
