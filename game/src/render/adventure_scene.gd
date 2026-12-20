@@ -136,7 +136,7 @@ func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 	if not terrain.build(map):
 		errors.append_array(terrain.errors)
 		return false
-	if map.profile.id == "el1":
+	if map.profile.id == "el1" and not terrain.painted_roads:
 		generated_roads = ELFirstRandomMapRoads.new()
 		add_child(generated_roads)
 		generated_roads.build(map)

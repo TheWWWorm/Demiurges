@@ -535,7 +535,8 @@ static func heuristic_step(duel: ELDuel) -> void:
 						var harmful: bool = e.card in ["ENFL", "IMMB", "WETX", "STTX", "ENVM", "FAIL", "DISM"]
 						var useful := _gas_score(duel, allies, enemies, -1) > 0 if e.card == "DRGS" else friendly == harmful
 						if e.card in ["LSDS", "STSI", "MNBN", "MNTH", "SPTR", "FTDS", "SFGS"]: useful = false
-						if useful and hero.health > duel.cost(e.card) * duel.global_enchantment_count("MNTH") and hero.mana >= duel.cost(e.card) and duel.use_ability(ally.id, "disenchant", id, e.id): return
+						if not useful or not duel.ability_accepts_enchantment(ally.id, ability.key, id, e.id): continue
+						if hero.health > duel.enchantment_price(e) * duel.global_enchantment_count("MNTH") and duel.use_ability(ally.id, ability.key, id, e.id): return
 	var best := {"index": -1, "target": -1, "grave": -1, "power": 0, "score": 0.0}
 	for i in hero.hand.size():
 		var card: String = hero.hand[i]

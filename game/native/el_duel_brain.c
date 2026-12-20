@@ -5923,7 +5923,7 @@ static int ability_fits(const State *s, int i, int target, int extra, int *price
 	case AB_DISENCHANT:
 	case AB_ORC_RITE: {
 		/* An enchantment that comes off: for its price, or for a channel. */
-		int owed = ench_price(x, s, target, extra, u->ability == AB_DISENCHANT ? 2 : 1);
+		int owed = ench_price(x, s, target, extra, 1);
 		if (owed < 0) return 0;
 		if (u->ability != AB_ORC_RITE) *price = owed;
 		else if (s->channels[side] < 1 || u->spent) return 0;
@@ -6132,7 +6132,7 @@ static int use_ability(State *s, int i, int target, int extra) {
 				if (s->u[k].blocks == i) s->u[k].blocks = -1;
 		}
 		u->blocks = -1;
-		dispel(x, s, target, extra, 1);
+		dispel(x, s, target, extra, 0);
 		pay(s, side, price);
 		break;
 	case AB_SPORES:

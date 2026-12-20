@@ -8,6 +8,7 @@ const GUTTER := 4
 ## Only scenery and figures are visible to the reflected camera. The terrain,
 ## fog apron and selection markers all live on the main camera's layers.
 const REFLECTION_LAYER := 1 << 16
+var painted_roads := false
 var atlas: Texture2D
 var material: ShaderMaterial
 var errors: Array[String] = []
@@ -39,6 +40,38 @@ func _exit_tree() -> void:
 	_show_water_reflection(false)
 	if material != null: material.set_shader_parameter("water_reflection", null)
 
+## RoadsCreeks/4 packs eight 64 px pieces per surface. Bits run clockwise
+## from the top edge of the image. A terrain cell's UV rotation is undone
+## here so adjacent pieces meet even when the underlying tiles differ.
+const ROAD_SHAPES := [0b0101, 0b0101, 0b0100, 0b0100, 0b0110, 0b0110, 0b1101, 0b1111]
+const ROAD_EDGES := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+
+static func road_piece(map: ELAdventureMap, point: Vector2i, orientation: int, variation: int) -> int:
+	var grade := int(map.roads[point.y * map.width + point.x])
+	if grade < 5 or grade > 8: return 0
+	var edges := 0
+	for i in 4:
+		var next: Vector2i = point + ROAD_EDGES[(i + orientation) % 4]
+		if next.x < 0 or next.y < 0 or next.x >= map.width or next.y >= map.height: continue
+		var other := int(map.roads[next.y * map.width + next.x])
+		if other >= 5 and other <= 8: edges |= 1 << i
+	# A lone road marker gets a short end. The blank black row is unused.
+	if edges == 0: edges = 4
+	var row := 5 if grade == 7 else (7 if grade == 8 else 4) # snow, dirt, stone
+	for turn in 4:
+		var column := ROAD_SHAPES.find(edges)
+		if column >= 0:
+			if column < 6: column += variation % 2
+			return (row * 8 + column) * 4 + turn
+		edges = (edges >> 1) | ((edges & 1) << 3)
+	return 0
+
+static func _road_stamp(sheet: Image, piece: int, side: int) -> Image:
+	var stamp := sheet.get_region(Rect2i((piece / 4 % 8) * 64, (piece / 32) * 64, 64, 64))
+	for turn in piece % 4: stamp.rotate_90(CLOCKWISE)
+	if stamp.get_width() != side: stamp.resize(side, side, Image.INTERPOLATE_BILINEAR)
+	return stamp
+
 func build(map: ELAdventureMap) -> bool:
 	var started := Time.get_ticks_usec()
 	_corners = map.terrain
@@ -54,6 +87,7 @@ func build(map: ELAdventureMap) -> bool:
 	var cached := map.profile.adventure_terrain_cache
 	if cached.get("map") == map.id:
 		_cache = cached
+		painted_roads = cached.get("painted_roads", false)
 		atlas = cached.atlas
 		material = _scene_material(cached.material)
 		animation_frames = cached.frames
@@ -63,6 +97,12 @@ func build(map: ELAdventureMap) -> bool:
 			for x in range(0, map.width, CHUNK): _build_chunk(map, Vector2i(x, y), cached.cells, cached.plans, material)
 		build_usec = Time.get_ticks_usec() - started
 		return true
+	var road_sheet: Image
+	if map.profile.id == "el1" and not ELFirstRandomMap.is_random_id(map.id) and map.roads.size() == map.width * map.height:
+		road_sheet = ELTexture.readable(ELTexture.decode(map.profile.read("textures", "roadscreeks/4.mmp")))
+		if road_sheet != null and road_sheet.get_size() != Vector2i(512, 512): road_sheet = null
+	painted_roads = road_sheet != null
+	var stamps := {}
 	var keys := {}
 	var unique_plans := {}
 	var compositions: Array[Dictionary] = []
@@ -84,8 +124,9 @@ func build(map: ELAdventureMap) -> bool:
 			# Cosmetic variation is deterministic and separate from game state.
 			var seed_value := (x * 73856093 ^ y * 19349663) & 0x7fffffff
 			var variation := seed_value % 3
-			# The turned corners (each a byte) and the variation name the cell's tile.
-			var key := highest * 4 + variation
+			# Include the oriented road piece in the low byte of the tile key.
+			var road := road_piece(map, Vector2i(x, y), orientation, variation) if road_sheet != null else 0
+			var key := (highest * 4 + variation) * 256 + road
 			if not keys.has(key):
 				var plan := tiles.plan(corners, variation)
 				if plan.is_empty(): plan = tiles.plan(corners, 0)
@@ -93,6 +134,10 @@ func build(map: ELAdventureMap) -> bool:
 					errors.append("Missing terrain combination " + str(corners))
 					return false
 				var identity := JSON.stringify(plan.layers)
+				if road != 0:
+					identity += "/" + str(road)
+					if not stamps.has(road): stamps[road] = _road_stamp(road_sheet, road, tiles.side)
+					plan.road = stamps[road]
 				if not unique_plans.has(identity):
 					unique_plans[identity] = compositions.size()
 					plan.water = plan.layers.any(func(layer: Dictionary) -> bool: return layer.water)
@@ -100,7 +145,7 @@ func build(map: ELAdventureMap) -> bool:
 					animation_frames += int(plan.frames)
 					compositions.append(plan)
 				keys[key] = unique_plans[identity]
-			if compositions[keys[key]].frames == 1 and corners.count(corners[0]) == 4: orientation = (seed_value / 3) % 4
+			if road == 0 and compositions[keys[key]].frames == 1 and corners.count(corners[0]) == 4: orientation = (seed_value / 3) % 4
 			cells[y * map.width + x] = keys[key] * 4 + orientation
 	combinations = compositions.size()
 	# Each stored tile repeats its outer ELTileSet.BORDER texels mirrored (a
@@ -127,6 +172,9 @@ func build(map: ELAdventureMap) -> bool:
 		var plan: Dictionary = compositions[slots[slot * 2]]
 		var frame := slots[slot * 2 + 1]
 		var tile := tiles.compose(plan, frame)
+		if plan.has("road"):
+			tile.convert(Image.FORMAT_RGBA8)
+			tile.blend_rect(plan.road, Rect2i(Vector2i.ZERO, tile.get_size()), Vector2i.ZERO)
 		if tile.get_format() != image.get_format(): tile.convert(image.get_format())
 		var index: int = plan.offset + frame
 		lock.lock()
@@ -153,7 +201,7 @@ func build(map: ELAdventureMap) -> bool:
 		material.set_shader_parameter("wilderness_enabled", true)
 	# Keep only the most recently built map atlas per edition. Reloading a save
 	# can reuse it without accumulating every visited chapter's textures.
-	_cache = {"map": map.id, "atlas": atlas, "frames": animation_frames, "combinations": combinations, "cells": cells, "plans": compositions, "material": material,
+	_cache = {"painted_roads": painted_roads, "map": map.id, "atlas": atlas, "frames": animation_frames, "combinations": combinations, "cells": cells, "plans": compositions, "material": material,
 		"water_masks_animate": map.profile.id == "el2"}
 	map.profile.adventure_terrain_cache = _cache
 	material = _scene_material(material)

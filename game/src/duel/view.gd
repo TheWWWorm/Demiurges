@@ -10231,14 +10231,21 @@ func _grave_choice(index: int) -> Dictionary:
 
 ## Whether the pending spell or ability may take this enchantment of the
 ## selected character.
-func _removal_allowed(enchantment: Dictionary) -> bool:
-	var spell_card: String = duel.heroes[duel.active_side()].hand[selection] if selection >= 0 and selection < duel.heroes[duel.active_side()].hand.size() else ""
-	var spell_effect: String = ELCatalog.rule(profile, spell_card).get("effect", "") if not spell_card.is_empty() else ""
-	var dispelling: bool = spell_effect == "dispel" or (spell_effect == "trade" and exchange_target >= 2) or ability_selection.get("target") == "enchantment"
-	# Weaving copies a caster's enchantment without removing it.
-	var copying: bool = ability_selection.get("key") == "weave" and not enchantment.get("fixed", false)
-	var holder := _enchantment_holder(selected_creature, int(enchantment.id))
-	return _human_turn() and dispelling and (ability_selection.get("key") == "disenchant" or copying or duel.dispellable(holder, enchantment)) and not (spell_effect == "trade" and holder == exchange_target)
+func _removal_allowed(enchantment: Dictionary, subject := selected_creature) -> bool:
+	if not _human_turn(): return false
+	var choice := int(enchantment.id)
+	var holder := _enchantment_holder(subject, choice)
+	if not ability_selection.is_empty():
+		return ability_selection.target == "enchantment" and duel.ability_accepts_enchantment(ability_selection.source, ability_selection.key, holder, choice)
+	var side := duel.active_side()
+	if selection < 0 or selection >= duel.heroes[side].hand.size(): return false
+	var card: String = duel.heroes[side].hand[selection]
+	var rule := ELCatalog.rule(profile, card)
+	if rule.get("effect") == "trade":
+		if exchange_target < 2: return false
+		holder = exchange_target
+	elif rule.get("effect") != "dispel": return false
+	return duel._legal_cast_option(side, card, rule, holder, choice)
 
 ## Enchantments whose own ability a creature uses from the strip.
 const ENCHANTMENT_ABILITIES := {"ENFL": "wake", "WNPZ": "unparalyze", "IMMB": "awaken"}
@@ -10445,7 +10452,7 @@ func _fill_strip() -> void:
 			var about := profile.card_description(enchantment.card) if mark.is_empty() else ""
 			if not about.is_empty() and about != enchantment.card: tip += "\n" + about
 			var own: bool = subject == duel.active_side() or (subject >= 2 and int(entity.get("owner", -1)) == duel.active_side())
-			var enabled: bool = _removal_allowed(enchantment) if pending else (not ability.is_empty() and own and _human_turn() and duel.can_use_ability(subject, ability.key, listed))
+			var enabled: bool = _removal_allowed(enchantment, subject) if pending else (not ability.is_empty() and own and _human_turn() and duel.can_use_ability(subject, ability.key, listed))
 			var rim: Variant = null
 			if subject >= 2 and enchantment.card in ELCatalog.CONTROL and not departed:
 				rim = ELBattleHistory.OWN_FRAME if int(enchantment.owner) == _history_side() else ELBattleHistory.RIVAL_FRAME
@@ -10640,7 +10647,7 @@ func _strip_pressed(index: int) -> void:
 	if index >= ordered.size(): return
 	var enchantment: Dictionary = ordered[index]
 	if selection >= 0 or not ability_selection.is_empty():
-		if _removal_allowed(enchantment): _remove_selected_enchantment(subject, int(enchantment.id))
+		if _removal_allowed(enchantment, subject): _remove_selected_enchantment(subject, int(enchantment.id))
 		return
 	var ability := _enchantment_ability(enchantment, subject)
 	if not ability.is_empty() and _human_turn() and duel.can_use_ability(subject, ability.key): _select_ability(subject, ability)

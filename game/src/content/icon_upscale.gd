@@ -356,8 +356,10 @@ func _show(entry: String, sharp: Image) -> void:
 	for ref: WeakRef in known.textures:
 		var texture: ImageTexture = ref.get_ref()
 		if texture == null or texture.has_meta(ORIGINAL): continue
+		# Preserve logical atlas coordinates even for replacement artwork.
+		var logical_size := Vector2i(texture.get_size())
 		texture.set_image(sharp)
-		texture.set_size_override(image.get_size())
+		texture.set_size_override(logical_size)
 		texture.set_meta(ORIGINAL, image)
 	known.sharp = sharp
 
@@ -388,7 +390,9 @@ func _restore(entry: String) -> void:
 	for ref: WeakRef in known.textures:
 		var texture: ImageTexture = ref.get_ref()
 		if texture == null or not texture.has_meta(ORIGINAL): continue
+		var logical_size := Vector2i(texture.get_size())
 		texture.set_image(known.image)
+		texture.set_size_override(logical_size)
 		texture.remove_meta(ORIGINAL)
 	known.erase(&"sharp")
 	if kind_of(entry) == KIND_TEXTURE: texture_revision += 1

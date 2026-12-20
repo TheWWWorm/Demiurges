@@ -2227,14 +2227,7 @@ func _pale_error(id: int, d: Dictionary) -> String:
 func _has_pale_enchantment_target(side: int, d: Dictionary) -> bool:
 	for holder: int in [0, 1] + creatures.keys():
 		for e: Dictionary in entity(holder).enchantments:
-			var printed := int(profile.table("CombatSpells").get(e.card, {}).get("Cost", 0))
-			match d.key:
-				"weave":
-					if not e.get("fixed", false) and available_mana(side) >= printed + int(d.cost): return true
-				"transpose":
-					if dispellable(holder, e) and available_mana(side) >= printed + int(d.cost): return true
-				_:
-					if dispellable(holder, e): return true
+			if _pale_enchantment_error(side, d, holder, e).is_empty(): return true
 	return false
 
 ## Whether some character holds an enchantment hero `side` cast that may be removed.
@@ -2242,6 +2235,36 @@ func _has_own_dispellable(side: int) -> bool:
 	for holder: int in [0, 1] + creatures.keys():
 		for e: Dictionary in entity(holder).enchantments:
 			if int(e.get("owner", -1)) == side and dispellable(holder, e): return true
+	return false
+
+func _pale_enchantment_price(d: Dictionary, chosen: Dictionary) -> int:
+	# Since 1.03 the Spellweaver pays 1+X and the Spellshifter 2+X.
+	var price := int(d.cost)
+	if d.key in ["weave", "transpose"]:
+		price += int(profile.table("CombatSpells").get(chosen.card, {}).get("Cost", 0))
+	return price
+
+func _pale_enchantment_error(side: int, d: Dictionary, holder: int, chosen: Dictionary) -> String:
+	if chosen.is_empty(): return "Select an enchantment."
+	if d.key == "mystic" and int(chosen.owner) != side: return "Choose an enchantment cast by your hero."
+	if d.key == "weave":
+		# Weaving copies without dispelling, so it also reaches pale holders.
+		if chosen.get("fixed", false): return "This enchantment has no caster to copy."
+	elif not dispellable(holder, chosen): return "This enchantment cannot be removed."
+	if available_mana(side) < _pale_enchantment_price(d, chosen): return "Not enough ether."
+	return ""
+
+## Per-entry eligibility after the player has selected an ability.
+func ability_accepts_enchantment(source: int, key: String, holder: int, choice: int) -> bool:
+	var chosen := _enchantment_by_id(holder, choice)
+	if chosen.is_empty(): return false
+	var side := active_side()
+	if key in ["dispel", "disenchant", "orc_rite"]:
+		return _dispel_ability_error(side, key, holder, chosen).is_empty()
+	for d: Dictionary in abilities(source):
+		if d.key != key or d.target != "enchantment": continue
+		if d.get("pale", false): return _pale_enchantment_error(side, d, holder, chosen).is_empty()
+		if d.has("artifact"): return artifact_target_error(side, d.card, holder, choice).is_empty()
 	return false
 
 func _pale_ability(id: int, d: Dictionary, target: int, choice: int) -> bool:
@@ -2259,17 +2282,9 @@ func _pale_ability(id: int, d: Dictionary, target: int, choice: int) -> bool:
 			if not problem.is_empty(): return _fail(problem)
 		"mystic", "absorb", "weave", "transpose":
 			chosen = _enchantment_by_id(target, choice)
-			if chosen.is_empty(): return _fail("Select an enchantment.")
-			if d.key == "mystic" and int(chosen.owner) != side: return _fail("Choose an enchantment cast by your hero.")
-			var printed := int(profile.table("CombatSpells").get(chosen.card, {}).get("Cost", 0))
-			if d.key == "weave":
-				# Weaving copies without dispelling, so it also reaches pale holders.
-				if chosen.get("fixed", false): return _fail("This enchantment has no caster to copy.")
-				price = printed + int(d.cost)
-			elif not dispellable(target, chosen): return _fail("This enchantment cannot be removed.")
-			# Since update 1.03 the Spellweaver pays 1+X and the Spellshifter 2+X.
-			if d.key == "transpose": price = printed + int(d.cost)
-			if available_mana(side) < price: return _fail("Not enough ether.")
+			var problem := _pale_enchantment_error(side, d, target, chosen)
+			if not problem.is_empty(): return _fail(problem)
+			price = _pale_enchantment_price(d, chosen)
 		"ether_plea":
 			if entity(target).is_empty() or not targetable(target): return _fail("Select a creature or hero.")
 	if d.get("rest", false):
@@ -2706,9 +2721,9 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 	return true
 
 func _dispel_ability_error(side: int, key: String, holder: int, enchantment: Dictionary) -> String:
-	if key == "disenchant":
-		if enchantment.is_empty(): return "Select an enchantment."
-	elif enchantment.is_empty() or not dispellable(holder, enchantment):
+	# Piercing Gaze has the same targets on both Pteroses. The reinforced
+	# creature's separate disenchanting strike is handled by combat damage.
+	if enchantment.is_empty() or not dispellable(holder, enchantment):
 		return "Select an enchantment that can be removed."
 	if key == "orc_rite":
 		if int(heroes[side].channels) < 1: return "The rite needs an ether channel to sacrifice."

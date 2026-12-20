@@ -1540,15 +1540,14 @@ static func _enchantment_kind(s: ELDuel, holder: int, e: Dictionary) -> int:
 	return CHARMS.find(String(CHARM_TWINS.get(card, card)))
 
 ## The enchantment on `holder` that the engine names `what`: the first that
-## can be dispelled, or the first there is (`mode` 1), or the first that has
+## can be dispelled, or for Weaving the first that has
 ## a caster (2); with `caster`, only what that hero laid. -1 when there is none.
 ## Exact instance tokens preserve duplicate copies, their caster and their uses.
 static func enchantment_named(s: ELDuel, holder: int, what: int, mode := 0, caster := -1) -> int:
 	var found := -1
 	for e: Dictionary in s.entity(holder).get("enchantments", []):
 		if (enchantment_name(s, holder, e) if what >= ENCH_TOKEN else _enchantment_kind(s, holder, e)) != what or (caster >= 0 and int(e.get("owner", -1)) != caster): continue
-		# What may be dispelled; whatever is there; or what has a caster.
-		if mode == 1 or (mode == 2 and not e.get("fixed", false)) or (mode == 0 and s.dispellable(holder, e)):
+		if (mode == 2 and not e.get("fixed", false)) or (mode == 0 and s.dispellable(holder, e)):
 			return int(e.id)
 	return found
 
@@ -1733,7 +1732,7 @@ static func ability_key(profile: ELProfile, card: String) -> String:
 ## used] of a creature card, all zero for one with nothing the engine plays.
 static func ability_of(profile: ELProfile, card: String) -> Array:
 	if FINGI.has(card): return [int(FINGI[card]), 0, 0, 0]
-	# The reinforced pteros takes any enchantment off, and rests for it.
+	# The reinforced pteros rests to use Piercing Gaze.
 	if card == "RFPT": return [int(ABILITIES.disenchant), 0, 0, 1]
 	# The wall of illusion takes its health from its hero's graveyard, for an ether.
 	if card == "WLIL": return [int(ABILITIES.illusion), 1, 0, 0]
@@ -2406,7 +2405,7 @@ static func _command_of(s: ELDuel, ids: Array, kind: int, a: int, b: int, c: int
 					elif key in DISPELLING:
 						# The enchantment it takes off what it is aimed at.
 						if target < 0: return {"kind": "end_phase"}
-						choice = enchantment_named(s, target, c, 1 if key == "disenchant" else 0)
+						choice = enchantment_named(s, target, c)
 						if choice < 0: return {"kind": "end_phase"}
 					return {"kind": "ability", "id": user, "key": key, "target": target, "choice": choice, "amount": amount}
 		11:

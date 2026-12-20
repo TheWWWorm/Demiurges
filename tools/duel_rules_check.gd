@@ -979,7 +979,7 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 					if what >= 0 and not open.has(what): open.append(what)
 				if open.is_empty(): continue
 				extra = open[random.randi() % open.size()]
-				buried_choice = ELCombatBrain.enchantment_named(duel, aim, extra, 1 if key == "disenchant" else 0)
+				buried_choice = ELCombatBrain.enchantment_named(duel, aim, extra)
 				if buried_choice < 0: continue
 			elif key != "spores" and able_rule.get("variable", false):
 				poured = random.randi_range(int(able_rule.get("minimum", 0)), 3)

@@ -45,6 +45,7 @@ func _run() -> void:
 	var settings := ELSettings.new()
 	settings.use_edition("el1")
 	settings.values.show_tutorial = false
+	settings.values.research_rules = true
 	ELFirstTutorial.for_settings(settings).persist = false
 	var dome := ELProfile.new()
 	var map := ELAdventureView.new()
@@ -67,6 +68,7 @@ func _run() -> void:
 	check(map.building_message == null and map.building_messages.is_empty(), "no capture message comes before or over it")
 	if map.first_shop == null: return _finish(map, saves)
 	var shop := map.first_shop
+	check(ELFirstResearch.enabled(state) and shop.trade.problem().is_empty(), "research grants are included in the opening laboratory inventory")
 	# #412
 	check(shop.buttons.DeclineBuy.disabled, "its cross is greyed out")
 	shop.cancel()
@@ -82,7 +84,9 @@ func _run() -> void:
 	var bought := ""
 	for card: String in shop.trade.stock:
 		if bought.is_empty() and not ELRunes.unlimited(profile, hero, card) and card != hero.cards[slot]: bought = card
-	check(not bought.is_empty() and shop.trade.replace(slot, bought) and shop.trade.bill().values().all(func(v: Variant) -> bool: return int(v) == 0), "a spell is exchanged for free")
+	shop.pick = shop.trade.stock.find(bought)
+	shop.buy()
+	check(not bought.is_empty() and shop.trade.pending[slot] == bought and not shop.buttons.AcceptBuy.disabled and shop.trade.bill().values().all(func(v: Variant) -> bool: return int(v) == 0), "a spell is exchanged for free")
 	check(int(shop.trade.uses[slot]) == ELRunes.FREE_EXCHANGE, "it takes the free exchange's endless runes")
 	check(shop.book_uses(0).all(func(v: Variant) -> bool: return not ELRunes.shown(int(v))), "no spell in the book shows a rune count (%s)" % str(shop.book_uses(0)))
 	requested.clear()

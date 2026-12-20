@@ -464,6 +464,10 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 			ELPlayerProfile.apply(state, str(scenario.player_name), int(scenario.get("logo", -1)), int(scenario.get("colour", -1)))
 			# The blazons were placed with the map's own picture.
 			if presentation != null: presentation.sync()
+		# Research grants reserve spells. The final laboratory snapshots that
+		# reserve on opening and rejects purchases if it changes afterwards.
+		if solo_first and settings != null:
+			ELFirstResearch.configure(state, bool(scenario.get("research_rules", settings.values.get("research_rules", false))))
 		ELFirstScenario.opening(director)
 		if profile.id == "el2":
 			_fade_in_mission()
@@ -509,7 +513,6 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 	if not state.outcome.is_empty(): _show_result()
 	if solo_first and restored.is_empty() and settings != null:
 		ELAstronomicalEvents.configure(state, bool(scenario.get("astronomical_events", settings.values.get("astronomical_events", true))))
-		ELFirstResearch.configure(state, bool(scenario.get("research_rules", settings.values.get("research_rules", false))))
 	_refresh_research_button()
 	_loading(1.0)
 	return true

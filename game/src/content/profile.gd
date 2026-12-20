@@ -314,6 +314,10 @@ static func _texture_decode(source: Dictionary) -> Dictionary:
 
 func _texture_store(key: String, decoded: Dictionary) -> Texture2D:
 	var tex := ImageTexture.create_from_image(decoded.image)
+	# Patched installations can supply a higher-resolution CombatSymbols
+	# atlas. Every consumer addresses its 16 x 16 cells in original pixels.
+	if decoded.get("entry") == "interface/combatsymbols.mmp":
+		tex.set_size_override(Vector2i(256, 256))
 	if decoded.one_bit: tex.set_meta(ELTexture.ONE_BIT_ALPHA, true)
 	if decoded.authored: tex.set_meta(ELTexture.AUTHORED_MASK_MIPS, int(decoded.levels))
 	elif bool(decoded.get("coverage", false)): tex.set_meta(ELTexture.COVERAGE_MASK_MIPS, decoded.image.get_mipmap_count() + 1)

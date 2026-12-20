@@ -96,6 +96,18 @@ func _initialize() -> void:
 	map.roads[3 * 8 + 4] = 4
 	check(roads.build(map) and roads.surface != null and roads.road_cells == 2, "authored road surfaces follow strategic movement grades")
 	check(not roads.surface.visible, "authored roads also wait for fog before drawing")
+	# Reconstruct the edges in map space after both atlas and terrain turns.
+	var shapes := [5, 5, 4, 4, 6, 6, 13, 15]
+	for mask in range(1, 16):
+		map.roads.fill(255)
+		map.roads[27] = 7
+		for i in 4:
+			if mask & (1 << i): map.roads[27 + [-8, 1, 8, -1][i]] = 5
+		for orientation in 4:
+			var piece := ELAdventureTerrain.road_piece(map, Vector2i(3, 3), orientation, 1)
+			var edges: int = shapes[piece / 4 % 8]
+			for turn in (piece % 4 + orientation): edges = ((edges << 1) & 15) | (edges >> 3)
+			check(piece / 32 == 5 and edges == mask, "snow road connects mask %d through terrain turn %d" % [mask, orientation])
 	roads.free()
 	print("FIRST RANDOM MAP ROADS: %d checks, %d failures" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)
