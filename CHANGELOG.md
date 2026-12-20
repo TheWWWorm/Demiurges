@@ -23,8 +23,6 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 - Launcher: on first launch, the renderer is chosen from the graphics check, preferring Vulkan where the check passes, and Play waits until the check is done.
 - Compatibility renderer: with shadows on, battlefields no longer show hard bright patches where lamps, glowing weapons or spells light the ground. Sunlit and moonlit ground beside a light was drawn too bright, so building shadows showed as sharp-edged steps, most of all on Kinet City's snow at night.
 
-- Compatibility renderer: with shadows on, battlefields no longer show hard bright patches where lamps, glowing weapons or spells light the ground. Sunlit and moonlit ground beside a light was drawn too bright, so building shadows showed as sharp-edged steps, most of all on Kinet City's snow at night.
-
 ## 0.48.0
 
 - Etherlords I, Research rules: research is built anew. Each people has three banners of five layers, and every spell its shops sell has a place of its own, set by what it does and how rare it is. Points spent in a banner open its layers, and points spent in the other two count half, so a spell from another banner stays in reach.
