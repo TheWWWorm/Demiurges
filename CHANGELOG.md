@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
-## Unreleased
+## 0.49.0
 
 - **Etherlords I random maps now use version 18.** Resource piles hold one resource each. Every homeland gets a second neutral ether source, and players get matching frontier mine selections. Rare and Unique portals and shops give heroes new destinations. New setup codes start with `EL1R18:`. Older codes and saves retain their original maps.
 - With guards and woods enabled, creatures defend crossings and valuable sites. Every player can collect three starting piles and the first recruitment scroll without fighting. The generator checks the routes again after clearing blocked paths and balances how many starting sites each player can reach freely.
@@ -12,7 +12,15 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 - Heroes can gather supplies along the paths outside their castles. Guards watch the approaches to Rare and Unique shops and artifacts. The generator checks that a hero standing on a cleared guard post cannot block the starting economy.
 - Fixed some harbors showing a built-in pier when Etherlords II shore objects were enabled. The dock now fits narrow channels and map edges, including when you load an existing random map from version 16 onward.
 - Dark paths wind between snow-covered pines and cliffs near Kinet castles. Roads lead to more forts, and heroes have more even walks to matching frontier mines.
-
+- Etherlords I, Research rules: the research trees of all four peoples are laid out anew, with revised layers and unlocks. Some spells can be opened by either of two earlier spells, unlocks shared by several spells sit centred beneath them, and chains within one layer stack in a column. Points already spent carry over from saves made before the change.
+- Etherlords I: the numeric keypad steps the selected hero one cell in each of eight directions, following the camera's turn. The keys can be changed in Options.
+- Etherlords I: with the hero screen open, the portraits beside it still switch between heroes. Clicking End Day no longer leaves Enter set to end the next day.
+- Etherlords I: the building and global spell icons no longer show a hero's movement points. Choosing a target for a global spell keeps the target list where you scrolled it, and its icons press in while held.
+- Etherlords I: the portrait wheel at the bottom right clicks and presses in like the original, and the camera glides quickly to the chosen object instead of jumping.
+- Etherlords I: picking up an artifact or resource no longer leaves its sparkle on the map, and authored roads show again on maps that lost them.
+- Burnout highlights only the creatures it can sacrifice. Skipping a melee animation no longer leaves the life-drain effect flying after the blow.
+- Etherlords II: the Vital City battlefield no longer shows a white gap at the foot of its forest backdrop.
+- Launcher: on first launch, the renderer is chosen from the graphics check, preferring Vulkan where the check passes, and Play waits until the check is done.
 - Compatibility renderer: with shadows on, battlefields no longer show hard bright patches where lamps, glowing weapons or spells light the ground. Sunlit and moonlit ground beside a light was drawn too bright, so building shadows showed as sharp-edged steps, most of all on Kinet City's snow at night.
 
 ## 0.48.0
