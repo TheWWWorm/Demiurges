@@ -82,6 +82,7 @@ namespace Demiurges.Launcher
         }
         public bool CanReuse(Dictionary<string, object> prepared, Dictionary<string, object> settings)
         {
+            if (Data.Flag(prepared, "renderer_unset")) return false;
             if (Data.Text(prepared, "game_path") != Installation.Game || Data.Text(prepared, "settings_stamp") != SettingsStamp()) return false;
             var saved = Data.Object(prepared["settings"]);
             return settings.Count == saved.Count && settings.All(pair => saved.ContainsKey(pair.Key) && object.Equals(saved[pair.Key], pair.Value));

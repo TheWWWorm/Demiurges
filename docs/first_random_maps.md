@@ -102,8 +102,9 @@ their terrain and many caches, artifacts, and optional scrolls sit off the road.
 When guards are enabled, optional frontier prizes favor alcoves where a
 creature can cover every approach. Shorelines, trees, and rocks help define the
 entrance. Crowded areas and content without suitable blockers can get a prize
-with an alternate approach. The economy and recruitment paths leave room to
-expand without starting a fight.
+with an alternate approach. In version 18 the starting piles and first
+recruitment scroll are accessible before the first fight. Other starting sites
+can lie beyond a weak guard.
 
 Starting opportunities are comparable, while coastlines, approaches and faction
 strengths can differ. The generator validates actual object footprints and
@@ -208,36 +209,31 @@ boundary figures use the ten runs from the five overland presets.
 
 ### Etherlords II shore objects (version 16)
 
-Version 16 decorates the shores with pieces from your own Etherlords II
-installation, when there is one:
+On random maps from version 16 onward, **Options → Gameplay → Etherlords II
+shore objects** uses the models and textures from your Etherlords II
+installation. The setting takes effect the next time you load a map.
 
-- **Quays** (the second game's `Dock`, model `tebuad36`): beside a harbor,
-  reaching a cell onto the shore and three cells out to sea. The quay stands
-  one cell aside, so the hero still waits on the harbor's own cell and the ship
-  lies alongside; the harbor keeps its cyan banner pole on the other side.
-- **Moored ships** (`Ship_01`, the same `he551` boat heroes sail in): one off
-  the quay at each homeland harbor, bow to the sea.
-- **Wrecks** (`Ship_02`, `Ship_03`) in sheltered water near a shore, one per
-  2,048 map cells and at least 14 cells apart, each with up to two pieces of
-  **flotsam** (`WaterDust_01`–`04`, `Barrel`). Wrecks appear on every map with
-  water; quays and moored ships only on naval maps.
+- **Quays.** Every harbor uses the second game's `Dock` model (`tebuad36`)
+  when the option is on and the art is available. The full quay reaches one
+  cell onto land and three out to sea. A compact quay fits tight channels
+  and map edges. The cyan flag marks the landing, and the hero and ship
+  keep their own cells.
+- **Moored ships.** A homeland harbor can have a `Ship_01` facing out to sea
+  where the generator finds room alongside the quay.
+- **Wrecks and flotsam.** Wrecks (`Ship_02` and `Ship_03`) appear in sheltered
+  water at least 14 cells apart, up to one per 2,048 map cells. Each can
+  have two nearby pieces of flotsam (`WaterDust_01`–`04` or `Barrel`).
 
-They are decoration only. None is a map object: they block no cell, have no
-tooltip, cannot be visited and change no route; a sailing hero may pass
-through the water a wreck lies in. They keep to coves and the quay's side of
-a harbor, away from the harbor cells themselves. The
-generator stores only where each piece stands (the map's `first_decor` list);
-the models and textures are read from the installed second game when the map
-is drawn, as the second game's boat is. Without Etherlords II, or with
-**Options → Gameplay → Etherlords II shore objects** turned off, nothing
-is drawn and every harbor keeps its built-in pier. The option applies from the
-next map loaded.
+These pieces have no tooltip, collision or effect on movement. The generator
+stores placements in `first_decor`. If that list omits a quay, the renderer
+fits the missing model beside the existing harbor when loading the map.
+This also covers saved maps with a mixture of quays and built-in piers.
+The saved list, terrain, routes and setup code stay unchanged.
 
-The list does not depend on the second game, the option or anything else
-installed: a version 16 map is exactly the version 15 map of the same settings
-(terrain, objects, harbors and routes) plus the list, and the same seed gives
-the same list on every computer. Saves therefore load the same with and without
-Etherlords II. Restored missions keep their pinned version and get no pieces.
+With the option off or the art unavailable, harbors keep their built-in
+piers. Version 18 ice uses Etherlords I art and remains visible either way.
+Maps from before version 16 and restored missions without a shore list keep
+their original appearance.
 
 ### Creature variety (version 17)
 
@@ -250,16 +246,153 @@ frontier seeds a map holds 37 kinds on average instead of 33, and the three
 commonest make up 14% of its creatures instead of 19%. Version 16 and earlier
 maps are unchanged.
 
-The Etherlords II pieces are the second game's own art at the second game's
-scale (one map cell is two world units in both games): the quay is 917
-triangles with a 256 × 256 texture and an animated water collar, replacing a
-built-in pier of six boxes; the wrecks are 518 and 525 triangles. The first
-game has no ships, quays or wrecks of its own.
+### Starting lands and guarded routes in version 18
+
+Version 18 applies the [site and resource changes from issue #470](https://github.com/TheWWWorm/Demiurges/issues/470)
+to newly generated maps. Earlier setup codes and saved games still use their
+original generator version.
+
+- **Piles** contain one resource and use its small or large model. Each home
+  starts with three piles, one each of roots, lotus and the faction's gem.
+- **Ether** comes from the starting node and an additional neutral node in
+  each homeland. The starting node keeps the faction color. The neutral
+  node follows the most common terrain color in the surrounding ten-by-ten
+  area after the roads and ground beneath objects are painted.
+- **Frontier mines** use the same selection for every player, with gem choices
+  relative to the player's faction. The generator targets a common walking
+  distance from each starting hero. Paths favor existing exits through the
+  woods. Guards can defend these paths, and trees leave them open. Actual
+  distances vary with the terrain.
+- **Rare portals and shops** are placed as a set across the homelands. If any
+  home lacks room for an optional site, the whole set is skipped. On maps of
+  96 cells or more, normal and rich economies also place Unique sites near
+  the middle where terrain permits.
+- **Guards** take their level from the site's value, upgrade and distance
+  from a castle. For example, a frozen fire mine attracts a stronger guard
+  than a root garden. A guard covering several sites takes the highest
+  applicable level.
+
+#### Where the first fights happen
+
+With guards and woods enabled, each castle starts in a clearing. Roads and
+harbor approaches pass through the woods. The generator keeps a path to the
+three piles and first recruitment scroll free of combat. Level-one creatures
+guard exits toward the other starting sites. A starter lair provides an
+early encounter. On a crowded island a starter creature or one of the
+guards at the exits can fill that role.
+
+The outer guards cover routes between territories and approaches to more
+valuable sites. The generator checks actual movement and interception
+zones. For a wide crossing it can close a detour with trees, use several
+guards, or move a guard to another crossing. It removes redundant guards
+when doing so preserves access and protection.
+
+A small island can have as little usable land per castle as a four-player
+64 × 64 map. On these maps a building can form part of the border of the
+clearing. When a home has more free sites than its neighbors, the generator
+tests different combinations of nearby gates. It repeats the checks after
+repairing paths through the woods. If the layout still fails, it tries
+another layout and can rebuild without the woodland rings.
+
+The generator compares playable layouts by counting all sites a hero
+can visit from the castle, including sites outside the starting economy.
+It favors guarded Rare and Unique sites and artifacts, a difference of at
+most three freely reachable sites overall, and matching frontier mines
+and Rare portals. It also checks for shortcuts to prizes and rivals once
+the gates are open. A guard can stand farther down the path to a shop
+when placing it at the exit would deny a player their starting supplies.
+After five layouts, the generator can try two more to rescue a failed
+start, protect an exposed prize or reduce a large gap.
+
+On guarded maps with zones, the final check requires that no castle can
+reach a rival castle on foot without a fight. The number of starting sites
+and scrolls reachable without fighting may differ by at most one between
+players. On naval maps a player must be able to walk to their own starting
+sites, frontier mines and second ether source. The generator reserves short
+walks to distant home sites before it places frontier buildings. After
+the woodland gates are cleared, the hero must have a land route to at
+least two harbor landings without crossing another guard's zone. If the
+woods block a landing, the generator can clear a path through them.
+The route planner can still choose a faster ferry. Traveling to neutral
+islands can require a ship. A final check keeps a route to the starting
+economy even if a hero occupies a cleared guard post.
+
+#### Reading the landscape
+
+The recruitment row faces into the map. On land, one wall usually stands a
+cell or two from the boundary. An island castle sits as far toward the coast
+as its own landmass allows while leaving room to walk around it. A large
+island can use an inland start if the coastal exits prove too wide to guard.
+
+Short bushes, stones and craters replace tall scenery beside the three
+piles and first scroll. This extends up to three cells toward the default
+camera. The same cells stay blocked, so the change cannot open a shortcut.
+If a castle tower obscures a pile or scroll, the generator looks for a
+clearer position one or two steps away.
+
+Roads link the main crossings and some forts. Most workshops, laboratories,
+ether sources and scrolls have unpaved approaches. Where a straight path
+narrows to a single cell, the woods can open up along one side. The
+generator makes these openings outside the castle ring before assigning
+guards.
+
+On rugged overland maps at least 96 cells wide, bays and lakes have
+small inlets and uneven banks. Where two land cells touch only at a
+corner, the generator widens the crossing before placing buildings.
+Grass and snow castles can back onto a cove. Drier regions have narrower
+inlets. Later layouts can leave more dry ground around a crowded castle.
+
+On rugged naval maps at least 96 cells wide, straight banks can pick up
+short spits and coves. The generator keeps two outer rows of sea and
+checks the shipping channels before placing harbors. Compact islands
+and later retries keep their original shore shapes.
+
+Kinet castles have snowy pine stands and cliffs bordering dark paths.
+Broken ice follows the shoreline. Floating pieces leave ports and ship
+routes clear. Ice and water beneath a Kinet castle stay inside the blocked
+parts of its footprint. Enclosed
+pools in volcanic country can become lava on land maps. Ship routes always
+keep their water. See the [map survey](first_map_survey.md) for measurements
+and instructions for comparing game views.
+
+#### How the opening plays
+
+The [map survey](first_map_survey.md#version-18-comparison) compares 17
+standalone missions with six seeds at each of the 11 default preset sizes.
+All 66 generated maps kept their guarded woodland exits. All 252 players
+could collect their three piles and first scroll before fighting. The
+number of free starting sites differed by at most one between players.
+Counting every site, including those outside the starting lands, the gap
+was at most two.
+
+All 1,140 frontier mines had a land route. The difference between the
+shortest and longest walks to a matching mine had a median of five steps
+and a maximum of 16. All 66 maps had matching Rare portals. None of the
+872 Rare or Unique sites and artifacts was open before combat.
+
+On Frontier, seed `212`, all four players can reach four sites before
+combat. A level-one victory can open most of the starting economy at
+once. Across all presets, the median number of sites accessible after
+at most one such win was 14, compared with four in the original missions.
+This matters when choosing an exit. The surrounding creatures still guard
+the most valuable rewards, even where an early victory opens a large area.
+
+For a short regression check, set `GODOT` to the Godot console executable
+and run the following command from the project root with the game data
+configured.
+
+```sh
+python tools/first_random_map_sample.py --quick --max-site-gap 3 --max-free-prizes 0
+```
+
+The sample covers land, islands and Delta at two sizes. Those thresholds
+test the sampled layouts. The generator can return a playable fallback
+when space is tight.
 
 ### Creature placement and passability
 
-The creature survey loaded all 37 stock missions and the same 22 generated
-presets and seeds at the middle of the five difficulty levels. It used the
+This earlier survey compared all 37 stock missions with 22 maps generated
+by version 8 at the middle of the five difficulty levels. It used the
 game's terrain costs, rotated object footprints, active creature zones, and
 naval crossings at mission start, with the standard interception radius.
 Hidden creatures, dungeon occupants, and later scripted spawns are outside
@@ -470,7 +603,7 @@ Omitted keys use the defaults below.
 
 | Key | Default | Supported values and effect |
 | --- | --- | --- |
-| `version` | `13` | `13` follows the measured layout of the stock missions: level ground, dense woods and rock masses with narrow walkable veins, merged roads, and stock creature density and levels. Versions 1–12 reproduce their original worlds. Version 1 uses its own schema. |
+| `version` | `18` | `18` places and guards sites by their worth. `13` follows the measured layout of the stock missions: level ground, dense woods and rock masses with narrow walkable veins, merged roads, and stock creature density and levels. Versions 1–12 reproduce their original worlds. Version 1 uses its own schema. |
 | `seed` | `"212"` | A string of 1–64 characters, not blank-only, without control characters. Whitespace in a valid seed is significant. |
 | `size` | `96` | `64`, `96`, `128`, `160` tiles per side. |
 | `players` | `4` | `2`, `3`, `4`: one human and the remaining seats controlled by AI. |
@@ -499,12 +632,12 @@ monsters** option also keeps its normal rules.
 
 ## Share and remember a setup
 
-**Copy setup** creates an `EL1R17:` code for a new world in the code field and clipboard. Paste a
+**Copy setup** creates an `EL1R18:` code for a new world in the code field and clipboard. Paste a
 complete code and press **Load setup** to restore its seed and world settings.
 Choose difficulty and AI separately. The code is a prefix followed by Base64
 encoded UTF-8 JSON; it is a recipe, not a map archive.
 
-`EL1R1:` through `EL1R15:` codes reproduce their original worlds when loaded and played
+`EL1R1:` through `EL1R17:` codes reproduce their original worlds when loaded and played
 without editing. Changing a world setting or choosing a new preset switches to
 the current generator.
 
@@ -618,10 +751,62 @@ godot --headless --path game --script ../tools/first_naval_exploration_check.gd
 godot --headless --path game --script ../tools/first_naval_visuals_check.gd
 ```
 
-The main property suite accepts `-- --stress` and an optional installed-content
-pass, `-- --el1=/path/to/Etherlords`. The shape suite supports `-- --quick` for
-a smaller matrix. `first_naval_check.gd -- --runtime-only` skips its generated
-save section during focused runtime development.
+For a short iteration with installed game data, run the sample check from
+the repository root. Start with `--quick` for three four-player maps
+that fit on their first layout (Frontier, Delta and Archipelago), or
+give one recipe to investigate a particular opening. Omit both for a
+separate eight-map sample that also exercises retries. The tool builds
+each map once per run and checks its movement grid, supplies, harbor access,
+guarded routes, site spacing and frontier list.
+
+```sh
+python tools/first_random_map_sample.py --godot godot --quick --max-site-gap 3 --max-free-prizes 0
+python tools/first_random_map_sample.py --godot godot --quick --json quick.json
+python tools/first_random_map_sample.py --godot godot --match quick.json
+python tools/first_random_map_sample.py --godot godot --json before.json
+python tools/first_random_map_sample.py --godot godot --match before.json
+python tools/first_random_map_sample.py --godot godot --jobs 2 --json sample.json peninsulas:sweep-8:64 archipelago:sweep-2:96
+python tools/first_random_map_sample.py --godot godot --max-site-gap 3 --max-free-prizes 0 conquest:sweep-5:64 delta:sweep-1:96 delta:sweep-6:96
+```
+
+On Windows use the Godot console executable. The runner also accepts the
+`GODOT` environment variable. It reads the game's configured Etherlords I
+path unless you supply `--el1 /path/to/Etherlords`. Each result includes a
+fingerprint, generation time, number of ring guards, free starting sites
+and clearing sizes. The mine gap is the largest difference in walking steps
+between players for the same frontier mine. The JSON report lists the steps
+for every mine and player, ignoring actors that can move or be defeated.
+To catch long detours, the sample fails if a gap exceeds half the map width.
+
+`home` counts the designated starting sites and scrolls. `all` includes
+every site a player can visit before combat. `--max-site-gap` limits the
+difference between the largest and smallest `all` counts. Use
+`--max-free-prizes 0` to flag a reachable Rare or Unique shop or artifact.
+These two limits are optional for the sampler. For naval maps it also
+counts the harbor landings the hero can walk to after clearing just the
+starter gates. Fewer than two fails the sample. A failed batch leaves
+any previous JSON report in place.
+
+For a speed change, save a report before editing and
+run `--match` afterward. It builds each recorded recipe once, fails if a
+fingerprint changes and compares median generation times. You can list a
+subset of those recipes after the report name. For a layout change, use
+`--repeat` to check that two fresh builds agree. To debug a single case
+directly, use the same recipe with the main check.
+
+```sh
+godot --headless --path game --script ../tools/first_random_map_check.gd -- --only=sample --case=peninsulas:sweep-8:64
+godot --headless --path game --script ../tools/first_random_map_check.gd -- --only=matrix --part=0/4
+godot --headless --path game --script ../tools/first_random_map_shapes_check.gd -- --quick --only=matrix --part=0/4
+godot --headless --path game --script ../tools/first_random_map_stress_check.gd -- --part=0/4
+```
+
+Parts are numbered from zero. Run parts `0/4` through `3/4` for full coverage
+of a four-way split. Omitting `--part` runs the whole selected section.
+The main property suite also accepts `-- --stress` and an installed-content
+pass with `-- --el1=/path/to/Etherlords`. The shape suite supports `-- --quick`
+for a smaller matrix. `first_naval_check.gd -- --runtime-only` skips its
+generated save section during focused runtime development.
 
 The automated suites execute the real generator, grid, director, AI, fog,
 save and duel code using synthetic content. The fog exploration check starts
@@ -629,9 +814,14 @@ the foreign island and its objective unseen, then requires actual AI sailing,
 landing and capture through normal day turns. Battle checks prepare and play
 EL1 duels for open-water and harbor-edge encounters.
 
-Use the installed-content pass to exercise real terrain, table definitions,
-navigation and checkpoint regeneration. It checks the new forts and guard
-zones in a land and a naval mission, including guard-free land approaches
-to each player's opening sites. Pass the same `-- --el1=...` argument
-to `first_random_map_ui_check.gd` to test the entry point in the installed
-game's Single Mission menu.
+The installed-content pass exercises real terrain, table definitions,
+navigation and checkpoint regeneration. On its land and naval placement
+samples it checks working forts, complete starts, access through the
+home gates and separation between rivals. It rejects creatures within two
+cells of one another. It also checks that no more than 30% of creatures
+have a neighbor within three cells and no more than 25% of major sites
+have another site within one empty cell. These are limits on individual
+test maps. The mission survey above compares distributions across maps.
+
+Pass `-- --el1=/path/to/Etherlords` to `first_random_map_ui_check.gd` to
+test the entry point in the installed game's Single Mission menu.

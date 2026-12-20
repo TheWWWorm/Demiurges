@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	_first_map_controls()
 	_selection()
 	_map_materials()
 	_waterline()
@@ -44,6 +45,105 @@ func _rings(atlas: Texture2D) -> ELSelectionRing:
 	rings._hover = rings._quad()
 	rings._selected = rings._quad()
 	return rings
+
+class RosterView extends ELAdventureView:
+	var opened := -1
+
+	func _close_hero_screen() -> void:
+		hero_screen = null
+
+	func open_hero_screen(id: int) -> void:
+		opened = id
+
+class TargetPrompt extends ELGlobalSpellsView:
+	func open_prompt() -> void:
+		prompt_scrolls = [0, 0]
+		prompt_picks = [0, 0]
+		_targets[1].pop_back()
+
+func _first_map_controls() -> void:
+	var view := RosterView.new()
+	root.add_child(view)
+	view.dialogue_blocker = Control.new()
+	view.add_child(view.dialogue_blocker)
+	view.dialogue_blocker.hide()
+	view.building_message = ELBuildingMessageView.new()
+	view.add_child(view.building_message)
+	view.building_message.first_box = ELFirstMessageBox.new()
+	view.building_message.add_child(view.building_message.first_box)
+	var answers := []
+	view.building_message.first_box.answered.connect(func(value: bool): answers.append(value))
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	view._input(enter)
+	check(answers == [true] and root.is_input_handled(), "the map notice consumes Enter before the focused End Day button")
+	view.hud = ELAdventureHud.new()
+	view.add_child(view.hud)
+	view.hero_screen = ELHeroScreenView.new()
+	view.add_child(view.hero_screen)
+	view.hero_screen.heroes.assign([1])
+	view.world = ELAdventureScene.new()
+	view.add_child(view.world)
+	view.state = ELAdventureSession.new()
+	view.state.objects[2] = {"x": 5, "y": 3}
+	var portrait := ELAdventureHud.PortraitSlot.new()
+	view.hud.add_child(portrait)
+	view.hud.slots.append(portrait)
+	portrait.set_hero(2, null, false)
+	portrait.position = Vector2(40, 20)
+	portrait.size = Vector2(71, 49)
+	view.hud.scale = Vector2(2, 2)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(150, 70)
+	view._hero_roster_input(click)
+	check(view.opened == 2 and view.scroll_gliding and view.target != view.scroll_goal, "a scaled portrait switches the open hero sheet and starts a camera glide")
+	view.free()
+	var spells := TargetPrompt.new()
+	spells.prompt = ELGlobalSpellsView.Canvas.new()
+	spells.add_child(spells.prompt)
+	for key in ["SelectOK", "SelectCancel", "GSScrollL_1", "GSScrollR_1", "GSScrollL_2", "GSScrollR_2"]:
+		spells.prompt_buttons[key] = Button.new()
+		spells.add_child(spells.prompt_buttons[key])
+	spells._targets = [range(10), range(12)]
+	spells._params = ["Hero", "Shop"]
+	spells.prompt_picks = [0, 2]
+	spells.prompt_scrolls = [4, 7]
+	spells.reopen_prompt()
+	check(spells.prompt_picks == [0, 2] and spells.prompt_scrolls == [4, 6], "inspection keeps both target offsets, clamped to the remaining shops")
+	spells._press_prompt(spells.prompt_cell(1, 1).get_center())
+	check(spells.pressed_target == [1, 7] and spells.prompt_picks[1] == 7, "the depressed target follows the scrolled shop index")
+	spells.free()
+	var seen := {}
+	for digit in [1, 2, 3, 4, 6, 7, 8, 9]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_KP_0 + digit
+		var action := ELSettings.hotkey_action(null, "el1", "Map", key)
+		if not ELAdventureView.STEP_DIRECTIONS.has(action): continue
+		var direction: Vector2i = ELAdventureView.STEP_DIRECTIONS[action]
+		seen[ELAdventureView.step_offset(direction, ELAdventureView.FIRST_YAW)] = true
+	check(seen.size() == 8 and not seen.has(Vector2i.ZERO), "eight keypad directions reach eight distinct neighbours")
+	check(ELAdventureView.step_offset(Vector2i.UP, ELAdventureView.FIRST_YAW) == Vector2i.LEFT, "keypad up follows the initial west-facing camera")
+	check(ELAdventureView.step_offset(Vector2i.RIGHT, 0) == Vector2i.RIGHT, "keypad right follows a rotated camera")
+	var slot := ELAdventureHud.PortraitSlot.new()
+	slot.set_hero(4, null, true)
+	slot.set_steps("3/8")
+	slot.set_hero(-1, null, false)
+	slot.set_hero(4, null, false)
+	check(slot.steps.is_empty(), "a building or spell reusing the portrait has no movement text")
+	slot.free()
+	var presentation := ELFirstMapPresentation.new()
+	presentation.effects = ELAdventureEffects.new()
+	presentation.add_child(presentation.effects)
+	for uid in [3, 4]:
+		var node := Node3D.new()
+		presentation.effects.add_child(node)
+		presentation.effects.effects["idle:%d" % uid] = {"node": node, "rain": false}
+	presentation._state_event({"kind": "object_killed", "id": 3})
+	check(presentation.effects.effects.keys() == ["idle:4"], "pickup clears only its own sparkle before the map resumes")
+	presentation.free()
 
 func _selection() -> void:
 	var poisoned := Image.create(64, 64, false, Image.FORMAT_RGBA8)

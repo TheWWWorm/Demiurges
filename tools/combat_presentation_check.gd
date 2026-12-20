@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
+	_targeting_and_skip()
 	_event_queue_and_snapshots()
 	_numbers()
 	_blood()
@@ -23,6 +24,25 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--render"): await _preview()
 	print("Combat presentation: %d failure(s)" % failures.size())
 	quit(1 if not failures.is_empty() else 0)
+
+func _targeting_and_skip() -> void:
+	var duel := ELDuel.new()
+	duel.heroes.assign([{"owner": 0}, {"owner": 1}])
+	duel.creatures = {2: {"owner": 0}, 3: {"owner": 1}}
+	var pending := {"ability": {"effect": "burnout", "target": "creature"}, "first": -1}
+	check(ELCursors.combat(duel, 2, pending, -1) == "spell" and ELCursors.combat(duel, 3, pending, -1) == "default", "Burnout only marks an own sacrifice")
+	duel.phase = ELDuel.Phase.DEFENCE
+	check(ELCursors.combat(duel, 3, pending, -1) == "spell" and ELCursors.combat(duel, 2, pending, -1) == "default", "the defender sacrifices its own creature")
+	pending.first = 3
+	check(ELCursors.combat(duel, 0, pending, -1) == "spell" and ELCursors.combat(duel, 3, pending, -1) == "default", "the second Burnout pick can hit the opposing hero but not the sacrifice")
+	var melee := ELMeleePlayback.new()
+	melee._in_blows = true
+	melee._current_attacker = 2
+	melee._dispatching = true
+	check(not melee.skipping_blow() and melee.skip_exchange() and melee.skipping_blow(), "the skipped exchange suppresses the delayed life drain")
+	melee._current_attacker = 3
+	check(not melee.skipping_blow(), "the next attacker still shows its drain")
+	melee.free()
 
 func _event_queue_and_snapshots() -> void:
 	var playback := ELDuelPresentation.new()

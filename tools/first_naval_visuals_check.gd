@@ -31,7 +31,8 @@ func _run() -> void:
 	_boats()
 	_sources()
 	_harbors()
-	check(completed == 3, "all visual structure sections completed")
+	_quays()
+	check(completed == 4, "all visual structure sections completed")
 	print("FIRST NAVAL VISUALS: %d checks, %d failure(s)" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)
 
@@ -114,4 +115,37 @@ func _harbors() -> void:
 	visuals.build(Fixture.world(false))
 	check(visuals.harbors.is_empty() and visuals.get_child_count() == 0, "ordinary maps allocate no harbor overlay")
 	visuals.free()
+	completed += 1
+
+func _quays() -> void:
+	var map := Fixture.world()
+	check(ELFirstShoreDecor.items(map).is_empty(), "a pre-16 map keeps the built-in piers")
+	var naval: Dictionary = map.get_meta("first_naval")
+	# A landing two water cells from the border, like Delta audit-7.
+	naval.ports[0].land = [2, 16]
+	naval.ports[0].water = [1, 16]
+	for y in map.height + 1:
+		for x in 2: map.terrain[y * (map.width + 1) + x] = ELFirstNaval.WATER
+	Fixture.place(map, "terrain_objects", "Rock", Vector2i(2, 15), 0)
+	var existing := {"kind": "dock", "name": "Dock", "port": 2, "side": 1, "turn": 270, "x": 33.0, "y": 15.38}
+	map.set_meta("first_decor", {"version": 1, "items": [existing]})
+	var saved := JSON.stringify(map.get_meta("first_decor"))
+	var items := ELFirstShoreDecor.items(map)
+	check(items.size() == 2 and items[0] == existing, "keep a listed quay and supply only the missing one")
+	if items.size() != 2: return
+	var quay: Dictionary = items[1]
+	check(quay.name == "Dock" and int(quay.port) == 1 and int(quay.turn) == 270 and quay.side == -1,
+		"the compact quay faces the sea on the side without a rock")
+	check(is_equal_approx(quay.scale, 0.75) and is_equal_approx(quay.x, 1.5) and floori(quay.y) == 17,
+		"the quay fits between shore and edge beside the landing")
+	check(saved == JSON.stringify(map.get_meta("first_decor")) and items == ELFirstShoreDecor.items(map),
+		"drawing a saved harbor is repeatable and leaves the saved list intact")
+	var visuals := ELFirstNavalVisuals.new()
+	visuals.docked = {1: quay.side, 2: existing.side}
+	visuals.build(map)
+	check(visuals.harbors.all(func(h: Dictionary) -> bool: return not h.model.parts.has("pier") and h.model.parts.has("banner")),
+		"both the full and compact quays replace the pier but retain its banner")
+	visuals.free()
+	map.set_meta("first_decor", {"version": 1, "items": []})
+	check(ELFirstShoreDecor.items(map).size() == 2, "an empty shore list can still draw both quays")
 	completed += 1

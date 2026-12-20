@@ -16,25 +16,45 @@ var validated := 0
 var failures: Array[String] = []
 var completed: Array[String] = []
 var label := ""
+var part := Vector2i(0, 1)
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
 	await process_frame
+	part = Fixture.partition()
+	if part.y == 0:
+		quit(2)
+		return
 	var began := Time.get_ticks_msec()
-	_configuration()
-	_legacy_replay()
-	_matrix()
-	_regressions()
-	_scenery()
-	_exploration()
-	_reproduction()
+	if _wants("configuration"): _configuration()
+	if _wants("legacy"): _legacy_replay()
+	if _wants("matrix"): _matrix()
+	if _wants("regressions"): _regressions()
+	if _wants("scenery"): _scenery()
+	if _wants("exploration"): _exploration()
+	if _wants("reproduction"): _reproduction()
 	label = "completion"
-	check(completed.size() == 7, "every required test section completed")
+	if _wants(""):
+		check(completed.size() == 7, "every required test section completed")
+	elif checks == 0:
+		check(false, "the requested section or part ran no checks")
 	print("FIRST MAP SHAPES: %d checks, %d generated maps, %d failure(s), %.2f s" % [checks, generated, failures.size(), (Time.get_ticks_msec() - began) / 1000.0])
 	for failure: String in failures: printerr("  " + failure)
 	quit(0 if failures.is_empty() else 1)
+
+## Whether to run a section: all of them unless --only=a,b names some, so a
+## runner can spread the suite over several processes. The completion check
+## ("") runs only with the whole suite.
+func _wants(section: String) -> bool:
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--only="): return section in argument.trim_prefix("--only=").split(",")
+	return true
+
+## With --part=k/n, whether this run leaves a matrix case to another part.
+func _skips(index: int) -> bool:
+	return index % part.y != part.x
 
 func check(ok: bool, what: String) -> void:
 	checks += 1
@@ -79,9 +99,14 @@ func _matrix() -> void:
 	var profile := Fixture.profile()
 	var amounts: Array = ["normal"] if "--quick" in OS.get_cmdline_user_args() else WATER
 	var index := 0
+	var skipped := 0
 	for layout: String in LAYOUTS:
 		for naval: bool in [false, true]:
 			for water: String in amounts:
+				if _skips(index):
+					index += 1
+					skipped += 1
+					continue
 				var config := {"seed": "shape-matrix-%d" % index, "size": SIZES[index % SIZES.size()], "players": 2 + index % 3,
 					"layout": layout, "naval": naval, "water": water, "coast": "smooth" if index % 2 == 0 else "rugged",
 					"roads": index % 3 != 0, "scenery": index % 3, "guards": "none" if index % 2 == 0 else "normal"}
@@ -91,7 +116,7 @@ func _matrix() -> void:
 				index += 1
 		print("PASS: shape matrix " + layout)
 	label = "shape matrix completion"
-	check(index == (16 if "--quick" in OS.get_cmdline_user_args() else 48) and validated == index, "all configuration cases complete their independent geometry checks")
+	check(index == (16 if "--quick" in OS.get_cmdline_user_args() else 48) and validated == index - skipped, "all configuration cases complete their independent geometry checks")
 	completed.append("matrix")
 
 func _regressions() -> void:
@@ -325,32 +350,59 @@ func _geometry(map: ELAdventureMap, config: Dictionary) -> void:
 		var limit := 34 if config.version >= ELFirstRandomMapV2.GUARDED_PRIZES_VERSION else 22
 		check(int(generation.get("wilderness_distance", 0x7fff)) < limit, "reachable wilderness has nearby activities across the playable land")
 		for point: Vector2i in director.interception.cells: safe_modes[point.y * map.width + point.x] = 0
+	# Version 18: the starting piles and first scroll stand in the castle's
+	# clearing; the rest of the opening economy and the harbors lie past the
+	# gates on the ways out of its ring of woods, and nothing else.
+	var ring_gates := {}
+	for id: Variant in generation.get("ring_gates", []): ring_gates[int(id)] = true
+	var gated_modes := safe_modes
+	if not ring_gates.is_empty():
+		gated_modes = modes.duplicate()
+		for id: Variant in director.interception.zones:
+			if ring_gates.has(int(id)): continue
+			for point: Vector2i in director.interception.zones[id].cells: gated_modes[point.y * map.width + point.x] = 0
 	var balances := {}
 	var wallet_fair := true
 	var homes_valid := true
 	var port_counts: Array[int] = []
+	var free_counts: Array[int] = []
 	for start: Dictionary in starts:
 		var hero := state.object(int(start.hero_id))
 		var at := Vector2i(int(hero.x), int(hero.y))
 		homes_valid = homes_valid and modes[at.y * map.width + at.x] == 1 and not hero.ship
-		var land := _flood(map, safe_modes, at, {}, bool(config.naval), 1)
+		var clearing := _flood(map, safe_modes, at, {}, bool(config.naval), 1)
+		var land := _flood(map, gated_modes, at, {}, bool(config.naval), 1) if not ring_gates.is_empty() else clearing
+		# Version 18: the start pocket holds the opening economy and the
+		# scrolls; the starter lair stands past its gates, as in the stock
+		# missions.
+		var zoned: bool = int(config.version) >= ELFirstRandomMapV2.SITE_VALUES_VERSION and config.guards != "none"
+		var past_gates := _flood(map, modes, at, {}, bool(config.naval), 1) if zoned else land
 		var nearby_ports := 0
 		for port: Dictionary in ports:
 			if land[int(port.land[1]) * map.width + int(port.land[0])]: nearby_ports += 1
 		port_counts.append(nearby_ports)
 		var sites: Array = start.get("sites", [])
+		if zoned:
+			free_counts.append((sites + start.get("rewards", [])).filter(func(uid: int) -> bool: return _approachable(map, grid, state.object(uid), clearing)).size())
 		var local_economy := sites.size() == 7
 		for uid: int in sites: local_economy = local_economy and _approachable(map, grid, state.object(uid), land)
-		check(local_economy, "player%d can reach all seven opening economy sites by land" % int(start.player))
+		check(local_economy, ("player%d can reach all seven opening economy sites by land" if ring_gates.is_empty() else "player%d reaches all seven opening economy sites by land past the ring's gates") % int(start.player))
 		if config.version >= ELFirstRandomMapV2.WILDERNESS_VERSION:
-			check(start.rewards.all(func(uid: int) -> bool: return _approachable(map, grid, state.object(uid), land)), "player%d can recruit without an opening duel or sea crossing" % int(start.player))
+			check(start.rewards.all(func(uid: int) -> bool: return _approachable(map, grid, state.object(uid), land)), ("player%d can recruit without an opening duel or sea crossing" if ring_gates.is_empty() else "player%d reaches its scrolls past the ring's gates without a sea crossing") % int(start.player))
+			if zoned:
+				var free_items: Array = start.get("cache", []) + start.rewards.slice(0, 1)
+				check(free_items.size() == 4 and free_items.all(func(uid: int) -> bool: return _approachable(map, grid, state.object(uid), clearing)), "player%d walks to the starting piles and first scroll in the clearing without a fight" % int(start.player))
 			if config.guards != "none":
 				var guard := state.object(start.get("opening_guard", -1))
 				if guard.is_empty():
 					var lair := state.object(start.get("opening_lair", -1))
 					guard = state.object(lair.get("monster", -1))
-					check(_approachable(map, grid, lair, land), "player%d can visit their starter lair easily" % int(start.player))
+					check(_approachable(map, grid, lair, past_gates), "player%d can visit their starter lair easily" % int(start.player))
 				check(guard.get("alive", false) and guard.get("level") == 1, "player%d has a level-one opening encounter" % int(start.player))
+		if start == starts.back() and not free_counts.is_empty():
+			# Version 18: every player starts alike, whether the rings' gates
+			# stand or every starting site is free.
+			check(free_counts.max() - free_counts.min() <= 1, "every home reaches about as many of its starting sites without a fight: %s" % [free_counts])
 		var wallet: Dictionary = state.players[int(start.player)].resources
 		if balances.is_empty(): balances = wallet.duplicate()
 		wallet_fair = wallet_fair and wallet == balances
@@ -409,6 +461,12 @@ func _field_guards(director: ELAdventureDirector, generation: Dictionary, modes:
 		for at: Vector2i in zone.cells: open[at.y * map.width + at.x] = 0
 		var safe := _flood(map, open, ends[0], links, grid.naval, 1, bounds)
 		check(walked[index] != 0 and safe[index] == 0, "a passage has two connected sides and crossing the gap enters the creature's zone")
+		posts[id] = true
+	# Version 18 zone gates hold the ways out of the start pockets and
+	# between the players' lands, clear of the map edge.
+	for id: int in generation.get("zone_gates", []):
+		var origin: Vector2i = guards[id].origin
+		check(origin.x >= 2 and origin.y >= 2 and origin.x < map.width - 2 and origin.y < map.height - 2, "a zone gate stands clear of the map edge")
 		posts[id] = true
 	# Version 12 roaming creatures stand in the open, clear of the map edge.
 	for id: int in generation.get("roaming_creatures", []):
@@ -491,7 +549,11 @@ func _reproduction() -> void:
 	label = "shape determinism and variation"
 	var profile := Fixture.profile()
 	var terrains := {}
-	for layout: String in LAYOUTS:
+	var layouts_checked := 0
+	for layout_index in LAYOUTS.size():
+		if _skips(layout_index): continue
+		layouts_checked += 1
+		var layout: String = LAYOUTS[layout_index]
 		label = "shape reproduction/" + layout
 		var config := {"seed": "repeatable-shapes", "layout": layout, "naval": true, "size": 96, "players": 4, "coast": "rugged", "water": "normal"}
 		var first := _generate(profile, config)
@@ -499,13 +561,20 @@ func _reproduction() -> void:
 		if first == null or repeated == null: continue
 		check(ELFirstRandomMap.content_hash(first) == ELFirstRandomMap.content_hash(repeated) and first.get_meta("first_naval", {}) == repeated.get_meta("first_naval", {}), "same JSON recipe reproduces terrain, content, and harbors for " + layout)
 		terrains[first.terrain.hex_encode().sha256_text()] = true
-	check(terrains.size() == LAYOUTS.size(), "all eight layouts create distinct geography with the same seed and settings")
+	# A run split with --part checks the distinct shapes it built.
+	check(terrains.size() == layouts_checked, "the selected layouts create distinct geography with the same seed and settings")
 	var hashes := {}
+	var options_checked := 0
+	var option_index := LAYOUTS.size()
 	for water: String in WATER:
 		for coast: String in ["smooth", "rugged"]:
+			option_index += 1
+			if _skips(option_index - 1): continue
+			options_checked += 1
 			label = "topology options/" + water + "/" + coast
 			var map := _generate(profile, {"seed": "topology-options", "size": 96, "layout": "archipelago", "naval": true, "water": water, "coast": coast})
 			if map != null: hashes[map.terrain.hex_encode().sha256_text()] = true
 	label = "topology options"
-	check(hashes.size() == 6, "water amount and coastline controls change actual terrain")
+	check(layouts_checked + options_checked > 0, "this part selected at least one topology case")
+	check(hashes.size() == options_checked, "water amount and coastline controls change actual terrain")
 	completed.append("reproducibility")

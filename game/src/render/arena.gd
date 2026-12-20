@@ -935,6 +935,9 @@ func _build_background(profile: ELProfile) -> void:
 			var index := section * 4 + j
 			vertices[index] = _backdrop_foot(Vector3(x, -2.0 if city else 0.0, z))
 			vertices[index + 16] = vertices[index] + Vector3(0, radius*1.12 if city else 20, 0)
+			# Vital City exposes a white strip at the forest floor. Extend
+			# the lower edge beneath the ground, keeping the skyline fixed.
+			if scene_id == "VitalsCity.001": vertices[index].y -= 0.25
 			var f := j / 3.0
 			uvs[index] = Vector2(lerpf(quad[2].x, quad[3].x, f) / 1024.0, 1 - lerpf(quad[3].y, quad[2].y, f) / 1024.0)
 			uvs[index + 16] = Vector2(lerpf(quad[1].x, quad[0].x, f) / 1024.0, 1 - lerpf(quad[0].y, quad[1].y, f) / 1024.0)

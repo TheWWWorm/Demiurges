@@ -36,9 +36,13 @@ redistributed with the release.
 4. At the destination harbor the hero lands, changes back to the normal hero
    model, and continues inland if movement points permit.
 
-`Backspace` cancels the selected hero's current order. Harbors are marked by
-piers and beacons in the world and cyan marks in the setup preview. They are
-part of the route; no separate harbor dialog or boat purchase is required.
+`Backspace` cancels the selected hero's current order. Cyan flags mark the
+landings in the world, and cyan marks show harbors in the setup preview.
+With [Etherlords II shore objects](first_random_maps.md#etherlords-ii-shore-objects-version-16)
+enabled and the second game installed, version 16 and newer random maps
+use its dock model even at tight landings. Built-in piers remain available
+when the option is off. Both appearances use the same route. Boarding
+requires no dialog or boat purchase.
 
 You can embark and land only across the two adjacent cells of a registered
 harbor. An ordinary beach, including a diagonal coastal corner, is not a

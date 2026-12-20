@@ -4,6 +4,7 @@ extends Control
 ## registries. Coordinates use the original 1024x768 layout: the side panel is
 ## right-anchored and the resource bar bottom-anchored, as the original 800x600
 ## controls are shifted for the larger resolution.
+signal portrait_pressed
 signal hero_selected(id: int)
 ## Double-click on a portrait opens that hero's HeroScreen (message 0x410).
 signal hero_opened(id: int)
@@ -554,6 +555,8 @@ func _build_slots() -> void:
 		slot.size = Vector2(71, 49)
 		slot.empty = _empty_slot
 		canvas.add_child(slot)
+		slot.button_down.connect(func():
+			if slot.hero >= 0: portrait_pressed.emit())
 		slot.pressed.connect(func():
 			if slot.hero < 0: return
 			if mode == "buildings": building_selected.emit(slot.hero)
@@ -1436,6 +1439,7 @@ class PortraitSlot extends BaseButton:
 	func set_hero(id: int, texture: Texture2D, is_selected: bool) -> void:
 		if id != hero:
 			hero = id
+			steps = ""
 			picture = texture
 			tooltip_text = ""
 			states = []
@@ -1450,8 +1454,10 @@ class PortraitSlot extends BaseButton:
 		if hero < 0 or picture == null:
 			if not empty.is_empty(): draw_texture_rect_region(empty.texture, Rect2(Vector2(-1, 0), empty.source.size), empty.source)
 			return
-		if picture.get_size() == Vector2(100, 70): draw_texture_rect_region(picture, Rect2(Vector2.ZERO, size), Rect2(Vector2(15, 9), size))
-		else: draw_texture_rect(picture, Rect2(Vector2.ZERO, size), false)
+		var rect := Rect2(Vector2.ZERO, size)
+		if get_draw_mode() in [DRAW_PRESSED, DRAW_HOVER_PRESSED]: rect = rect.grow(-3)
+		if picture.get_size() == Vector2(100, 70): draw_texture_rect_region(picture, rect, Rect2(Vector2(15, 9), size))
+		else: draw_texture_rect(picture, rect, false)
 		if marks > 0: ELUpgradeMarks.draw(self, marks_profile, marks, Rect2(Vector2.ZERO, size))
 		if current:
 			for edge: Rect2 in [Rect2(0, 0, size.x, 3), Rect2(0, size.y - 3, size.x, 3), Rect2(0, 3, 3, size.y - 6), Rect2(size.x - 3, 3, 3, size.y - 6)]: draw_rect(edge, FRAME)

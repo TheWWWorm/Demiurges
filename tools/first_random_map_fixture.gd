@@ -10,6 +10,18 @@ const ADVANCED_CREATURES := ["TIQN", "KBEL", "GBBR", "IRMC"]
 const SORCERIES := ["GEYS", "CLIG", "ZAPP", "QKFX"]
 const ENCHANTMENTS := ["MGHT", "FRGS", "FURY", "SPWR"]
 
+## Shared by the headless checks. Parts are numbered from zero.
+static func partition() -> Vector2i:
+	for argument: String in OS.get_cmdline_user_args():
+		if not argument.begins_with("--part="): continue
+		var fields := argument.trim_prefix("--part=").split("/")
+		if fields.size() == 2 and fields[0].is_valid_int() and fields[1].is_valid_int():
+			var part := Vector2i(int(fields[0]), int(fields[1]))
+			if part.x >= 0 and part.x < part.y: return part
+		printerr("FAIL: expected --part=k/n with 0 <= k < n")
+		return Vector2i.ZERO
+	return Vector2i(0, 1)
+
 static func profile() -> ELProfile:
 	var result := ELProfile.new()
 	result.id = "el1"

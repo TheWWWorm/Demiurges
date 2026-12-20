@@ -82,6 +82,9 @@ namespace Demiurges.Launcher
             File.WriteAllText(Path.Combine(startupFolder, "launcher-settings.json"), Data.Json(new { protocol = 1, settings_format = 6, defaults = defaults, compiled = new { nvidia = true, amd = true }, version = "1.0.0" }));
             var startup = new StartupSettings(startupFolder, startupFolder);
             Check(Data.Number(Data.Object(startup.TryRequest("read", null)["settings"]), "upscale_quality") == 1 && !File.Exists(preferences), "A new install reads the game's defaults without a helper or settings write.");
+            Check(Data.Flag(startup.TryRequest("read", null), "renderer_unset"), "A missing preference allows automatic Vulkan selection.");
+            startup.TryRequest("write", defaults);
+            Check(!Data.Flag(startup.TryRequest("read", null), "renderer_unset"), "Explicit Compatibility mode survives a successful graphics check.");
             File.WriteAllText(preferences, "{\"version\":6,\"edition\":\"el2\",\"shared\":{\"ambience\":0.33,\"renderer\":1},\"el1\":{\"hotkeys\":{\"end_day\":65}},\"custom\":\"keep\"}");
             var selected = new Dictionary<string, object>(defaults); selected["renderer"] = 1; selected["upscaler"] = 2; selected["path_tracing"] = true; selected["ray_reconstruction"] = true;
             var nativeResult = startup.TryRequest("write", selected);

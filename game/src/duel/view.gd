@@ -1217,6 +1217,7 @@ func _process(delta: float) -> void:
 			# the pointer rests on another one, which gets the dimmer, smaller
 			# hover ring; a character both selected and hovered shows one ring.
 			var hovered := combat_hover if models.has(combat_hover) and not _overlay_open() and not duel.entity(combat_hover).is_empty() else -1
+			if hovered >= 0 and _choosing_burnout_sacrifice() and not ELCursors.burnout_sacrifice(duel, hovered): hovered = -1
 			var chosen := selected_creature if models.has(selected_creature) and not _inspected_entity(selected_creature).is_empty() else -1
 			var lift := Vector3(0, 0.05, 0)
 			selection_ring.colour = ELSelectionRing.colour_index(String(duel.heroes[_ring_side()].get("faction", "")))
@@ -3301,7 +3302,7 @@ func _show_event(data: Dictionary) -> void:
 			var bat_side := int(data.side)
 			if models.has(bat_side) and models.has(1 - bat_side):
 				battle_audio.effect("DrainLife")
-				if is_instance_valid(effects):
+				if is_instance_valid(effects) and not _skip_drain():
 					effects.play("DrainLife", {"Start": [models[1 - bat_side]], "Finish": [models[bat_side]]})
 		"spwb_gain_life_cue":
 			# Both originals' Spiritual Web graveyard callback
@@ -4061,7 +4062,7 @@ func _result_delay(data: Dictionary) -> float:
 		# Ether Trade's heal follows the reflected hit and the spell's release.
 		delay = maxf(delay, _cast_remaining("release"))
 	# A combat life drain heals when its DrainLife effect reaches the hero.
-	if bool(data.get("drain", false)): delay = maxf(delay, _drain_seconds())
+	if bool(data.get("drain", false)) and not _skip_drain(): delay = maxf(delay, _drain_seconds())
 	var id := _result_figure(data)
 	var after := elapsed
 	if id >= 0: after = float(_figure_due.get(id, elapsed)) if _hits_waiting.has(id) else elapsed
@@ -5816,6 +5817,10 @@ func _ability_landing(card: String, ability: String) -> float:
 func _clear_ability_hit() -> void:
 	_ability_hit.clear()
 
+## Skipped melee still dispatches its damage and healing, without a flight delay.
+func _skip_drain() -> bool:
+	return _skipping_presentation or (is_instance_valid(melee) and melee.skipping_blow())
+
 ## A combat power's effects and sounds, drawn at (or towards) the figure it struck.
 func _combat_ability(data: Dictionary) -> void:
 	var source := int(data.get("source", -1))
@@ -5843,7 +5848,7 @@ func _play_ability(items: Array, source: int, side: int, target: int, hero_effec
 			_sfx(effect, at)
 		else:
 			_sfx(effect)
-		if not is_instance_valid(effects): continue
+		if not is_instance_valid(effects) or (effect == "DrainLife" and _skip_drain()): continue
 		match String(item[1]):
 			"line": if aim != null: _fx(effect, {"Start": [user], "Finish": [aim]})
 			"to_user": if aim != null: _fx(effect, {"Start": [aim], "Finish": [user]})
@@ -6624,6 +6629,9 @@ func param_prompt(kind: int, separator: String) -> String:
 	var second := _original_text("T_SPELL_PARAM%02d" % (2 * kind + 2), "")
 	return first if second.is_empty() else first + separator + second
 
+func _choosing_burnout_sacrifice() -> bool:
+	return not ability_selection.has("first") and str(ability_selection.get("key", "")).begins_with("burnout:")
+
 ## The original target parameter kind of the pending spell or ability, or -1:
 ## 0 hero, 1 creature, 2 own creature, 3 enemy creature, 4 creature or hero,
 ## 7 any graveyard, 8 own graveyard, 10 enchantment. Once the first target
@@ -6638,6 +6646,7 @@ func target_prompt_kind() -> int:
 		if ability_selection.has("first"):
 			# Combine and Transfer Aspects: a creature; Burnout: a creature or hero.
 			return 4 if ability_selection.get("second") == "any" else 1
+		if _choosing_burnout_sacrifice(): return 2
 	elif selection >= 0 and selection < duel.heroes[duel.active_side()].hand.size():
 		var card: String = duel.heroes[duel.active_side()].hand[selection]
 		rule = ELCatalog.rule(profile, card)

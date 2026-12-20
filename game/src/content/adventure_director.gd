@@ -793,7 +793,7 @@ func _strategy_input(player: int, day: int, ending := false) -> bool:
 		return false
 	return _strategic_players.is_empty() or ELFirstScenario.alive(state, player)
 
-func plan_strategy_move(player: int, day: int, id: int, destination: Vector2i, use_id := -1) -> bool:
+func plan_strategy_move(player: int, day: int, id: int, destination: Vector2i, use_id := -1, step_now := false) -> bool:
 	if not _strategy_input(player, day): return false
 	var actor := state.object(id)
 	if actor.is_empty() or actor.owner != player or not actor.alive: return false
@@ -810,7 +810,10 @@ func plan_strategy_move(player: int, day: int, id: int, destination: Vector2i, u
 		var order: Dictionary = actor.get("strategy_order", {})
 		if not order.is_empty() and int(order.use) == use_id and (use_id >= 0 or Vector2i(order.destination[0], order.destination[1]) == destination):
 			return ELStrategy.act(self, actor)
-	return ELStrategy.plan(self, actor, destination, use_id)
+	if not ELStrategy.plan(self, actor, destination, use_id): return false
+	# A direction key confirms its adjacent destination in one press.
+	if step_now and ELStrategy.free_mode(self): return ELStrategy.act(self, actor)
+	return true
 
 func cancel_strategy_move(player: int, day: int, id: int) -> bool:
 	if not _strategy_input(player, day): return false

@@ -111,32 +111,40 @@ func _body_leaves_route(at: Vector2i) -> bool:
 	var neighbors := _neighbors(at)
 	if neighbors.is_empty(): return false
 	var bounds := Rect2i(at - Vector2i.ONE * 4, Vector2i.ONE * 9)
-	var reached := _flood(neighbors[0], bounds, at)
+	var reached := _flood(neighbors[0], bounds, at, {}, neighbors)
 	return neighbors.all(func(cell: Vector2i) -> bool: return reached.has(cell))
 
-func _flood(start: Vector2i, bounds: Rect2i, body: Vector2i, closed := {}) -> Dictionary:
+func _flood(start: Vector2i, bounds: Rect2i, body: Vector2i, closed := {}, targets: Array = []) -> Dictionary:
 	var seen := {start: true}
 	var queue: Array[Vector2i] = [start]
 	var cursor := 0
-	while cursor < queue.size():
+	# For a detour, stop as soon as the last neighbor is reachable.
+	var remaining := targets.size() - 1
+	while cursor < queue.size() and remaining != 0:
 		var at := queue[cursor]
 		cursor += 1
-		for next: Vector2i in _neighbors(at, body):
-			if bounds.has_point(next) and not seen.has(next) and not closed.has(next):
-				seen[next] = true
-				queue.append(next)
+		for direction: Vector2i in ELInterception.DIRECTIONS:
+			var next := at + direction
+			if not bounds.has_point(next) or seen.has(next) or closed.has(next): continue
+			if not _step(at, next, body): continue
+			seen[next] = true
+			queue.append(next)
+			if remaining > 0 and next in targets: remaining -= 1
 	return seen
+
+func _step(at: Vector2i, next: Vector2i, body: Vector2i) -> bool:
+	if next == body or not _land(next): return false
+	if grid.naval and next.x != at.x and next.y != at.y:
+		var side_x := Vector2i(next.x, at.y)
+		var side_y := Vector2i(at.x, next.y)
+		if side_x == body or side_y == body or not _land(side_x) or not _land(side_y): return false
+	return true
 
 func _neighbors(at: Vector2i, body := NO_CELL) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	for direction: Vector2i in ELInterception.DIRECTIONS:
 		var next := at + direction
-		if next == body or not _land(next): continue
-		if grid.naval and direction.x != 0 and direction.y != 0:
-			var side_x := Vector2i(next.x, at.y)
-			var side_y := Vector2i(at.x, next.y)
-			if side_x == body or side_y == body or not _land(side_x) or not _land(side_y): continue
-		result.append(next)
+		if _step(at, next, body): result.append(next)
 	return result
 
 func _cells(area: Rect2i) -> Array[Vector2i]:

@@ -1,112 +1,196 @@
 class_name ELFirstResearchTree
 extends RefCounted
-## The spells of the optional research ruleset (ELFirstResearch): three
-## banners of five layers for each people of the first game, every spell its
-## shops sell in exactly one place. A remake design. Spells are placed by
-## what they do and by their rarity: simple starters in layer I, a theme's
-## tools in II, cards that need a plan in III, strong ones in IV, and what is
-## still wanted late in a game in V. Lines run from small creatures to large.
-## Points for a spell, by its layer. A further copy costs double the last.
-const PRICE := [20, 30, 45, 60, 120]
-## Points in a banner that open each of its layers.
-const NEED := [0, 60, 160, 300, 480]
-const COLUMNS := 6
-## Each layer is a row of six places, the first layer first; "----" is empty
-## (or a line passes there). `lines`: each spell needs the one before it.
+## Etherlords I research. Keep editor slots separate from the on-screen
+## placement of forks, joins and stacks within each tier.
+const PRICE := [30, 35, 45, 50, 70]
+const NEED := [0, 60, 165, 300, 400]
+
+## The sketches show these cards below tier I. They are part of the
+## starting book and do not consume research slots.
+const STARTER_STRIP := {
+	"Red": ["STRT", "FRWA", "ZAPP", "LSST"],
+	"Blue": ["AVSC", "LSUS", "TGSK", "LSDS"],
+	"Green": ["SPFG", "TIWR", "MNDP", "SHCL"],
+	"Black": ["MCWO", "JRRG", "ENFL", "TWEN"],
+}
+
+## The editor compares tiers with the original player sketches. These
+## five spells have no sketch tier, but are part of the current trees.
+const OUTSIDE_SKETCH := ["BRGR", "BLKD", "PALN", "SMVL", "BGVL"]
+
+## First row is tier I. A line reads from prerequisite to unlock. A card
+## repeated after different parents can be unlocked by any one of them.
 const BANNERS := {
 	"Red": [
-		{"name": "Vermin and Night", "layers": [
-			"DRAT BATT BROT WEAK BASO ----",
-			"PRAT ---- NWLF BRGR ASST RIOT",
-			"DMRT GBAT ---- STRG WHAS CNBL",
-			"---- ---- SHWL SMOK PLMR ----",
-			"---- VBAT ANHL ---- ---- ----",
-		], "lines": ["DRAT PRAT DMRT", "BATT GBAT VBAT", "NWLF SHWL"]},
-		{"name": "Warbands", "layers": [
-			"KBWR ORSH KBSH JYHD KBGD ----",
-			"KBEL ---- MNBR CRBL ORGD MNBN",
-			"---- ORWR MNST ETCH BLKD ----",
-			"GROG OREL ---- IMML ---- ----",
-			"OGKN ---- MNVR CCLP ---- ----",
-		], "lines": ["KBWR KBEL", "ORSH ORWR OREL", "MNBR MNST MNVR", "GROG OGKN"]},
-		{"name": "Fire and Storm", "layers": [
-			"WLMG WLBR ERQA LGST GEYS ----",
-			"---- RKWL SLWL SNOV WNFL FLIC",
-			"WLLV CLIG TREM DSIG VOLC CTST",
-			"WLIF ---- RIFT COMT ---- ----",
-			"---- FRST RNST FRBL ---- ----",
-		], "lines": ["WLMG WLLV WLIF"]},
+		{"name": "Fire and Ash", "layers": [
+			"---- ---- BROT ---- PLMR WHAS ----",
+			"ERQA WNFL ---- BASO ---- ---- LGST",
+			"---- CTST SNOV CNBL RIFT FLIC CLIG",
+			"TREM ---- ---- ---- DSIG ANHL FRBL",
+			"---- RNST FRST COMT ---- ---- ----",
+		], "lines": [
+			"ERQA TREM RNST", "WNFL TREM", "SNOV FRST",
+			"BROT BASO CNBL", "PLMR BASO", "RIFT DSIG ANHL",
+			"WHAS FLIC", "LGST CLIG FRBL COMT",
+		]},
+		{"name": "Ether and Beasts", "layers": [
+			"---- GEYS KBGD ---- DRAT PRAT ----",
+			"---- ---- KBSH KBEL DMRT BRGR GBAT",
+			"---- VOLC ---- KBWR GROG ---- BATT",
+			"MNBR ---- MNST ---- OGKN SMOK VBAT",
+			"MNBN ETCH MNVR ---- CCLP ---- ----",
+		], "lines": [
+			"GEYS VOLC MNBR MNBN ETCH", "VOLC MNST MNVR ETCH", "KBGD KBSH KBWR",
+			"KBGD KBEL KBWR", "GROG OGKN CCLP", "GROG SMOK",
+			"DRAT PRAT DMRT", "PRAT BRGR", "GBAT BATT VBAT",
+		]},
+		{"name": "Walls and Orcs", "layers": [
+			"---- WLBR ---- ---- ---- JYHD RIOT",
+			"WLMG RKWL ASST ORSH ORGD CRBL WEAK",
+			"WLLV SLWL NWLF ORWR OREL STRG BLKD",
+			"WLIF ---- ---- ---- ---- ---- ----",
+			"---- ---- SHWL ---- ---- IMML ----",
+		], "lines": [
+			"WLBR WLMG WLLV WLIF", "WLBR RKWL SLWL", "WLBR ASST",
+			"NWLF SHWL", "ORSH ORGD ORWR", "ORGD OREL",
+			"JYHD CRBL STRG IMML", "RIOT WEAK",
+		]},
 	],
 	"Black": [
+		{"name": "Reality and Walls", "layers": [
+			"PWTP RECL ---- WLIL ---- BRMC",
+			"BRRL NOIS ---- PHWL STMC IRMC",
+			"INCR LSPC WLDG WLDT IRRT WETX",
+			"LQRL TRLB WLBL ---- MDNS ----",
+			"TPLF MDWP ---- ---- ---- STTX",
+		], "lines": [
+			"PWTP BRRL INCR LQRL TPLF", "RECL NOIS LSPC TRLB MDWP", "WLDG WLBL",
+			"WLIL PHWL WLDT", "IRRT MDNS", "BRMC IRMC STMC",
+			"IRMC WETX STTX",
+		]},
 		{"name": "Machines", "layers": [
-			"MNHP MCWU RECL REPR RPST ----",
-			"HOPR MCWY ---- SLRP SCBR ENRG",
-			"MXHP BRMC LSPC ALST QKFX BDEX",
-			"OVRL IRMC CLON ENAL RBRT ----",
-			"---- STMC MLFI FMFI ---- ----",
-		], "lines": ["MCWU MCWY", "MNHP HOPR MXHP", "RECL LSPC", "BRMC IRMC STMC"]},
-		{"name": "Saurians and Gas", "layers": [
-			"SMVL DWND DRGS IRRT DISM ----",
-			"BGVL PTRS DPGS ---- WLDT PALN",
-			"BRMZ RFPT WETX MDNS FRGS REDR",
-			"IRMZ SFGS ---- PRFY ---- ----",
-			"STMZ ---- STTX TPLF ---- ----",
-		], "lines": ["SMVL BGVL", "DRGS DPGS", "PTRS RFPT", "IRRT MDNS", "BRMZ IRMZ STMZ", "WETX STTX"]},
-		{"name": "Broken Reality", "layers": [
-			"BRAB WLIL IMMB PWTP CLFR ----",
-			"---- PHWL INCR NOIS DELS BRRL",
-			"IRAB WLDG CTMN EXIL TRLB ----",
-			"STAB WLBL SWMN LQRL ---- ----",
-			"---- WKHR RZMN MDWP ---- ----",
-		], "lines": ["WLIL PHWL", "BRAB IRAB STAB", "CTMN SWMN RZMN", "WLDG WLBL"]},
+			"MNHP MCWU BDEX REPR ---- ----",
+			"HOPR MCWY PTRS RPST SLRP BRAB",
+			"MXHP CTMN RFPT SCBR PRFY IRAB",
+			"ENAL SWMN ENRG QKFX FMFI ----",
+			"WKHR RZMN ---- RBRT MLFI STAB",
+		], "lines": [
+			"MNHP HOPR MXHP", "MCWU MCWY", "PTRS RFPT",
+			"CTMN ENAL", "CTMN SWMN RZMN", "CTMN ENRG",
+			"REPR BDEX", "REPR RPST SCBR QKFX RBRT", "SCBR FMFI MLFI",
+			"REPR SLRP", "BRAB IRAB STAB",
+		]},
+		{"name": "Gas and Illusions", "layers": [
+			"---- ---- DISM ---- DELS SMVL",
+			"BRMZ DRGS IMMB DWND REDR BGVL",
+			"IRMZ DPGS FRGS CLON PALN CLFR",
+			"STMZ SFGS ---- EXIL ---- OVRL",
+			"---- ---- ---- ---- ---- ALST",
+		], "lines": [
+			"BRMZ IRMZ STMZ", "DISM DRGS FRGS SFGS", "DRGS DPGS SFGS",
+			"DISM IMMB", "DISM DWND", "CLON EXIL",
+			"DELS REDR PALN", "SMVL BGVL", "CLFR OVRL ALST",
+		]},
 	],
 	"Green": [
-		{"name": "Swarm and Mantis", "layers": [
-			"BEWK TIWK BEWR THIF MNTP ----",
-			"BEQN TIQN MAHO CMBN ---- MNTX",
-			"MOBE ---- MYHO MNTS MNDW SPLK",
-			"MNTH MOTI HAST MTSC FTDS ----",
-			"---- ---- ASLT MTPT ---- ----",
-		], "lines": ["BEWK BEQN MOBE", "TIWK TIQN MOTI", "MAHO MYHO", "MNTP MNDW", "MNTS MTSC MTPT"]},
+		{"name": "Rites and Mantis", "layers": [
+			"SNRG MNTP ---- ---- LSHE ---- ----",
+			"---- ---- ---- ---- SYMB ---- MNTS",
+			"SNCR MNDW MNTX SPWB HEAL GLDT MTSC",
+			"---- ---- ENLH ---- ---- ---- ----",
+			"SNHG CHNL ---- ---- GRHE ---- MTPT",
+		], "lines": [
+			"SNRG SNCR SNHG", "MNTP MNDW CHNL", "MNTP MNTX ENLH",
+			"LSHE SYMB SPWB ENLH", "SYMB HEAL GRHE", "MNTS GLDT",
+			"MNTS MTSC MTPT",
+		]},
+		{"name": "Wings and Broods", "layers": [
+			"CMBN ---- SPLK MAHO CAFG BEWR ----",
+			"TRAD SACR CANV MYHO ---- BEWK TIWK",
+			"ETTD BEHD CRIV HRCN GIFG MOBE MOTI",
+			"---- BHWR ---- TWST ---- BEQN TIQN",
+			"CLSN BHMO ---- FRNT GRFG ---- ----",
+		], "lines": [
+			"CMBN SACR TRAD ETTD CLSN", "SPLK SACR CANV ETTD", "BEHD BHWR BHMO",
+			"CRIV TWST FRNT", "HRCN TWST", "MAHO MYHO",
+			"CAFG GIFG GRFG", "BEWR BEWK MOBE BEQN", "TIWK MOTI TIQN",
+		]},
 		{"name": "Forest", "layers": [
-			"TNSA CAFG LSHE UPGD DRFR HEAL",
-			"TANT ---- SYMB CANV SACR ----",
-			"GRTN GIFG ENWO ANFR ETTD SPWB",
-			"ANTN ---- STWO TWST ---- ----",
-			"---- GRFG VTLY GRHE ---- ----",
-		], "lines": ["TNSA TANT GRTN ANTN", "CAFG GIFG GRFG"]},
-		{"name": "Serpents and Eyes", "layers": [
-			"GRSN SNRG TRSN BLSS GLDT ----",
-			"LASN SNCR TRAD HRCN CRIV SPBA",
-			"BEHD ---- DOMN SWSN ENLH CHNL",
-			"BHWR SNHG ENVM CLSN ---- ----",
-			"BHMO ---- FRNT ---- ---- ----",
-		], "lines": ["GRSN LASN", "SNRG SNCR SNHG", "BEHD BHWR BHMO"]},
+			"TNSA TANT ---- ---- ---- UPGD ---- ----",
+			"ANTN GRTN ---- DRFR THIF BLSS SPBA ----",
+			"LASN GRSN ENVM ---- DOMN HAST ENWO STWO",
+			"MNTH TRSN ---- ANFR ---- ---- ---- ASLT",
+			"FTDS SWSN ---- ---- ---- ---- ---- VTLY",
+		], "lines": [
+			"TNSA TANT GRTN ANTN", "ENVM TRSN SWSN", "GRSN TRSN",
+			"LASN TRSN", "DRFR ANFR", "UPGD THIF BLSS HAST DOMN",
+			"UPGD SPBA BLSS", "HAST ENWO STWO ASLT VTLY",
+		]},
 	],
 	"Blue": [
-		{"name": "Sky", "layers": [
-			"AVMK WLAR CLNP FOGG HOAM ----",
-			"AVAS WLBZ CNAR SGHT FURY ----",
-			"AVEL WLWD PSBR AILK FDBK AWAK",
-			"---- WLFC CHCM DECN ---- ----",
-			"---- BUDG RDDG BLDG GRDG ----",
-		], "lines": ["WLAR WLBZ WLWD WLFC", "AVMK AVAS AVEL"]},
-		{"name": "Tides", "layers": [
-			"RVHL BLNC HUNG SCSK SHFR ----",
-			"SEHL LMMN ---- SHSK FLOD ENFR",
-			"---- LMWA RVHG ICST JUST SPTR",
-			"SWHL LMWD ---- WTLK STSI ----",
-			"---- LMWK CRHG WTEL ---- ----",
-		], "lines": ["RVHL SEHL SWHL", "SCSK SHSK", "LMMN LMWA LMWD LMWK", "HUNG RVHG CRHG"]},
-		{"name": "Spirits and Elements", "layers": [
-			"GBBR WRSP UNSM CURS MGHT ----",
-			"GBIN SHSP MALS SPWR BANN COPL",
-			"GBGN CLSP FRWN AMNS MDBL ----",
-			"---- WZSP GRUN ERBN ---- ----",
-			"---- FREL EREL AREL ---- ----",
-		], "lines": ["GBBR GBIN GBGN", "WRSP SHSP CLSP WZSP"]},
+		{"name": "Mind and Tides", "layers": [
+			"---- ---- BLNC ---- FOGG ---- BANN",
+			"CURS MALS ---- RVHL ICST HUNG ----",
+			"ENFR AWAK JUST SEHL UNSM ---- AMNS",
+			"MDBL ---- ---- SWHL ---- RVHG ----",
+			"FRWN ---- STSI SPTR GRUN CRHG ----",
+		], "lines": [
+			"ENFR MDBL FRWN", "AWAK MDBL", "BLNC JUST",
+			"RVHL SEHL SWHL SPTR", "FOGG ICST UNSM GRUN", "FOGG HUNG RVHG CRHG",
+			"BANN AMNS",
+		]},
+		{"name": "Walls and Air", "layers": [
+			"---- ---- WLAR ---- AVMK AVAS",
+			"---- ---- WLBZ ---- AVEL LMWA",
+			"HOAM WLWD WLFC FDBK ---- LMMN",
+			"FLOD CNAR ---- ---- LMWD LMWK",
+			"---- ERBN AREL EREL FREL WTEL",
+		], "lines": [
+			"HOAM FLOD ERBN", "HOAM CNAR ERBN", "WLAR WLBZ WLWD",
+			"WLBZ WLFC", "AVMK AVEL", "AVAS AVEL",
+			"LMWA LMMN LMWD", "LMMN LMWK",
+		]},
+		{"name": "Spirits and Dragons", "layers": [
+			"GBBR ---- WRSP FURY ---- ---- SCSK ----",
+			"GBIN COPL SHSP CLSP ---- SGHT MGHT SHSK",
+			"GBGN SPWR WZSP ---- ---- CLNP ---- SHFR",
+			"---- ---- CHCM ---- ---- ---- PSBR ----",
+			"RDDG BLDG ---- GRDG BUDG DECN AILK WTLK",
+		], "lines": [
+			"GBBR GBIN GBGN", "GBIN SPWR", "WRSP COPL",
+			"WRSP SHSP WZSP", "WRSP CLSP WZSP", "CHCM RDDG",
+			"CHCM BLDG", "CHCM GRDG", "CHCM BUDG",
+			"SGHT CLNP DECN", "SCSK MGHT PSBR AILK", "SCSK SHSK SHFR WTLK",
+		]},
 	],
 }
+
+## Before version 3, banner spending was inferred from the current prices.
+## Keep just the old price groups by banner index (all peoples together)
+## to reconstruct those totals once when loading an earlier game.
+const VERSION_2 := [
+	{
+		20: "DRAT BATT BROT WEAK BASO MNHP MCWU RECL REPR RPST BEWK TIWK BEWR THIF MNTP AVMK WLAR CLNP FOGG HOAM",
+		30: "PRAT NWLF BRGR ASST RIOT HOPR MCWY SLRP SCBR ENRG BEQN TIQN MAHO CMBN MNTX AVAS WLBZ CNAR SGHT FURY",
+		45: "DMRT GBAT STRG WHAS CNBL MXHP BRMC LSPC ALST QKFX BDEX MOBE MYHO MNTS MNDW SPLK AVEL WLWD PSBR AILK FDBK AWAK",
+		60: "SHWL SMOK PLMR OVRL IRMC CLON ENAL RBRT MNTH MOTI HAST MTSC FTDS WLFC CHCM DECN",
+		120: "VBAT ANHL STMC MLFI FMFI ASLT MTPT BUDG RDDG BLDG GRDG",
+	},
+	{
+		20: "KBWR ORSH KBSH JYHD KBGD SMVL DWND DRGS IRRT DISM TNSA CAFG LSHE UPGD DRFR HEAL RVHL BLNC HUNG SCSK SHFR",
+		30: "KBEL MNBR CRBL ORGD MNBN BGVL PTRS DPGS WLDT PALN TANT SYMB CANV SACR SEHL LMMN SHSK FLOD ENFR",
+		45: "ORWR MNST ETCH BLKD BRMZ RFPT WETX MDNS FRGS REDR GRTN GIFG ENWO ANFR ETTD SPWB LMWA RVHG ICST JUST SPTR",
+		60: "GROG OREL IMML IRMZ SFGS PRFY ANTN STWO TWST SWHL LMWD WTLK STSI",
+		120: "OGKN MNVR CCLP STMZ STTX TPLF GRFG VTLY GRHE LMWK CRHG WTEL",
+	},
+	{
+		20: "WLMG WLBR ERQA LGST GEYS BRAB WLIL IMMB PWTP CLFR GRSN SNRG TRSN BLSS GLDT GBBR WRSP UNSM CURS MGHT",
+		30: "RKWL SLWL SNOV WNFL FLIC PHWL INCR NOIS DELS BRRL LASN SNCR TRAD HRCN CRIV SPBA GBIN SHSP MALS SPWR BANN COPL",
+		45: "WLLV CLIG TREM DSIG VOLC CTST IRAB WLDG CTMN EXIL TRLB BEHD DOMN SWSN ENLH CHNL GBGN CLSP FRWN AMNS MDBL",
+		60: "WLIF RIFT COMT STAB WLBL SWMN LQRL BHWR SNHG ENVM CLSN WZSP GRUN ERBN",
+		120: "FRST RNST FRBL WKHR RZMN MDWP BHMO FRNT FREL EREL AREL",
+	},
+]
 ## The spells the nodes of the earlier ruleset taught (its version 1: the
 ## original's unused ResearchTree with the remake's Kinet branch), by node ID.
 ## Only for saves made with it.
@@ -215,24 +299,33 @@ const VERSION_1 := {
 }
 static var _people := {}
 
-## A people's banners: [{name, spells: {code: {code, layer, column, after, banner}}}].
+## Card parents are local to a banner. Empty means the tier alone suffices.
 static func banners(color: String) -> Array:
 	if not _people.has(color):
 		var result: Array = []
 		for source: Dictionary in BANNERS.get(color, []):
 			var spells := {}
+			var columns := 0
 			for layer in source.layers.size():
 				var places: PackedStringArray = source.layers[layer].split(" ")
+				columns = maxi(columns, places.size())
 				for column in places.size():
-					if places[column] != "----": spells[places[column]] = {"code": places[column], "layer": layer, "column": column, "after": "", "banner": result.size()}
+					var code := places[column]
+					if code == "----": continue
+					var parents: Array[String] = []
+					var children: Array[String] = []
+					spells[code] = {"code": code, "layer": layer, "column": column, "banner": result.size(),
+						"parents": parents, "children": children}
 			for line: String in source.lines:
 				var steps := line.split(" ")
-				for i in range(1, steps.size()): spells[steps[i]].after = steps[i - 1]
-			result.append({"name": source.name, "spells": spells})
+				for i in range(1, steps.size()):
+					spells[steps[i]].parents.append(steps[i - 1])
+					spells[steps[i - 1]].children.append(steps[i])
+			result.append({"name": source.name, "spells": spells, "columns": columns})
 		_people[color] = result
 	return _people[color]
 
-## A spell's place in its people's banners; empty for another people's.
+## A spell's place in its people's banners, or empty for another people's.
 static func place(color: String, code: String) -> Dictionary:
 	for banner: Dictionary in banners(color):
 		if banner.spells.has(code): return banner.spells[code]

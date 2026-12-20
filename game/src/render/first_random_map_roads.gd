@@ -1,6 +1,6 @@
 class_name ELFirstRandomMapRoads
 extends Node3D
-## A single batched, softly edged earth surface for generated-map roads.
+## A batched, softly edged earth surface for first-game roads.
 ## The original road bytes still own movement cost and minimap markings.
 ## StandardMaterial3D works in Compatibility, Mobile and Forward+; no
 ## proprietary texture or custom lighting shader is needed.
@@ -37,10 +37,10 @@ func build(map: ELAdventureMap) -> bool:
 	_material = null
 	vertex_count = 0
 	road_cells = 0
-	if map == null or not ELFirstRandomMap.is_random_id(map.id) or map.roads.size() != map.width * map.height: return false
+	if map == null or map.roads.size() != map.width * map.height: return false
 	_map_size = Vector2i(map.width, map.height)
 	_surface_map = map
-	var recipe := ELFirstRandomMap.configuration(map)
+	var recipe := ELFirstRandomMap.configuration(map) if ELFirstRandomMap.is_random_id(map.id) else {}
 	# Version 13 paints its roads into the ground, as the stock maps do.
 	if int(recipe.get("version", 0)) >= ELFirstRandomMapV2.STOCK_LAYOUT_VERSION: return false
 	var wilderness := int(recipe.get("version", 0)) >= ELFirstRandomMapV2.WILDERNESS_VERSION

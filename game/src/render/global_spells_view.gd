@@ -76,7 +76,7 @@ const WHITE := Color(1, 1, 1)
 const RED := Color(1, 0, 0)
 const VALUE := Color8(0xd6, 0xbb, 0x88)
 const CAPTION := Color("d8c89a")
-const PICK := Color("e8e0cc")
+const PICK := Color(1, 1, 1, 0.26)
 const KINDS := ["Hero", "Castle", "Building", "Resource"]
 ## GSSelectParams: header 104 px, one 100 px list per parameter, then the bottom.
 const PROMPT_HEADER := 197.0
@@ -99,6 +99,7 @@ var buttons: Dictionary = {}
 ## Entries per list: availability entries, controlled spells, acting spells.
 var entries: Array = [[], [], []]
 signal card_selected
+var pressed_target: Array = []
 var pressed_cell: Array = []
 var picks: Array[int] = [-1, -1, -1]
 var scrolls: Array[int] = [0, 0, 0]
@@ -245,7 +246,7 @@ func selection_state() -> Dictionary:
 			chosen.append(int(_targets[list][index]) if index >= 0 and index < _targets[list].size() else -1)
 	return {
 		"code": selected_code(), "extra": extra,
-		"ready": production().get("code", "") if prompt.visible else "", "targets": chosen,
+		"ready": production().get("code", "") if prompt.visible else "", "targets": chosen, "offsets": prompt_scrolls.duplicate(),
 	}
 
 func restore_selection(selection: Dictionary) -> void:
@@ -258,7 +259,7 @@ func restore_selection(selection: Dictionary) -> void:
 	if not prompt.visible or production().get("code", "") != selection.ready: return
 	for list in mini(_targets.size(), selection.targets.size()):
 		prompt_picks[list] = _targets[list].find(selection.targets[list])
-		prompt_scrolls[list] = maxi(0, prompt_picks[list] - VISIBLE + 1)
+		prompt_scrolls[list] = selection.offsets[list] if selection.has("offsets") else maxi(0, prompt_picks[list] - VISIBLE + 1)
 	_refresh_prompt()
 
 func _produce() -> void:
@@ -392,7 +393,7 @@ func _draw_sheet() -> void:
 			if pressed_cell == [list, index]: rect = rect.grow(-3)
 			var dim := list == 0 and not castable(entries[list][index])
 			if picture != null: sheet.draw_texture_rect(picture, rect, false, Color(0.5, 0.5, 0.5) if dim else WHITE)
-			if index == picks[list]: sheet.draw_rect(rect, Color(1, 1, 1, 0.26))
+			if index == picks[list]: sheet.draw_rect(rect, PICK)
 	var code := selected_code()
 	var price := ELGlobalSpells.resources(profile, code) if not code.is_empty() else {}
 	var wallet: Dictionary = state.players[player].resources
@@ -568,6 +569,9 @@ func _build_prompt() -> void:
 	prompt = Canvas.new()
 	prompt.draw_call = _draw_prompt
 	prompt.press_call = _press_prompt
+	prompt.release_call = func():
+		pressed_target.clear()
+		prompt.queue_redraw()
 	prompt.wheel_call = _wheel_prompt
 	prompt.right_call = _right_prompt
 	prompt.tip_call = _prompt_tooltip
@@ -597,6 +601,7 @@ func open_prompt() -> void:
 	if _targets.is_empty(): prompt_captions[1].text = _text("T_GS_PRODUSED_NO_PARAMS_2")
 	elif _targets.size() == 1: prompt_captions[1].text = _text("T_GS_PRODUSED_ONE_PARAM_2") % _text("T_GS_PRODUSED_PARAM_" + str(_params[0]).to_upper())
 	else: prompt_captions[1].text = _text("T_GS_PRODUSED_TWO_PARAMS_2")
+	pressed_target.clear()
 	prompt_picks = [0, 0]
 	prompt_scrolls = [0, 0]
 	# The bottom panel follows the last list.
@@ -633,6 +638,8 @@ func _press_prompt(point: Vector2) -> void:
 			var index: int = prompt_scrolls[list] + slot
 			if index < _targets[list].size() and prompt_cell(list, slot).has_point(point):
 				prompt_picks[list] = index
+				pressed_target = [list, index]
+				card_selected.emit()
 				_refresh_prompt()
 				# Castle lists hold players, not map objects.
 				if str(_params[list]) in ["Hero", "Shop"]: target_picked.emit(int(_targets[list][index]))
@@ -661,6 +668,7 @@ func prompt_hero() -> int:
 ## choices kept where their targets still are.
 func reopen_prompt() -> void:
 	if not prompt.visible: return
+	var offsets := prompt_scrolls.duplicate()
 	var chosen: Array = []
 	for list in _targets.size():
 		chosen.append(int(_targets[list][prompt_picks[list]]) if prompt_picks[list] >= 0 and prompt_picks[list] < _targets[list].size() else -1)
@@ -670,7 +678,7 @@ func reopen_prompt() -> void:
 		var index: int = _targets[list].find(chosen[list])
 		if index >= 0:
 			prompt_picks[list] = index
-			prompt_scrolls[list] = clampi(index - VISIBLE + 1, 0, maxi(0, _targets[list].size() - VISIBLE))
+		prompt_scrolls[list] = offsets[list]
 	_refresh_prompt()
 
 func _scroll_prompt(list: int, delta: int) -> void:
@@ -738,11 +746,12 @@ func _draw_prompt() -> void:
 			var index: int = prompt_scrolls[list] + slot
 			if index >= _targets[list].size(): break
 			var rect := prompt_cell(list, slot)
+			if pressed_target == [list, index]: rect = rect.grow(-3)
 			var picture := target_icon(list, int(_targets[list][index]))
 			if picture != null: prompt.draw_texture_rect(picture, rect, false)
 			# A shop's upgrade dashes (#416).
 			if str(_params[list]) == "Shop": ELUpgradeMarks.draw(prompt, profile, ELUpgradeMarks.count(profile, state.object(int(_targets[list][index]))), rect)
-			if index == prompt_picks[list]: prompt.draw_rect(rect.grow(1), PICK, false, 2.0)
+			if index == prompt_picks[list]: prompt.draw_rect(rect, PICK)
 
 func _prompt_tooltip(point: Vector2) -> String:
 	for list in _targets.size():

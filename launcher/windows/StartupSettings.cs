@@ -91,7 +91,7 @@ namespace Demiurges.Launcher
             }
             var compiled = Data.Object(Metadata["compiled"]);
             return new Dictionary<string, object> { { "protocol", 1 }, { "ok", true }, { "settings", values }, { "compiled", compiled },
-                { "version", Data.Text(Metadata, "version") }, { "recovery", false }, { "settings_route", "native" },
+                { "version", Data.Text(Metadata, "version") }, { "renderer_unset", !shared.ContainsKey("renderer") }, { "recovery", false }, { "settings_route", "native" },
                 { "arguments", Arguments(values, Data.Flag(compiled, "nvidia") || Data.Flag(compiled, "amd"), action != "validate") } };
         }
     }

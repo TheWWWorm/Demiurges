@@ -4,6 +4,15 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+- **Etherlords I random maps now use version 18.** Resource piles hold one resource each. Every homeland gets a second neutral ether source, and players get matching frontier mine selections. Rare and Unique portals and shops give heroes new destinations. New setup codes start with `EL1R18:`. Older codes and saves retain their original maps.
+- With guards and woods enabled, creatures defend crossings and valuable sites. Every player can collect three starting piles and the first recruitment scroll without fighting. The generator checks the routes again after clearing blocked paths and balances how many starting sites each player can reach freely.
+- Guards keep at least two cells clear of other creatures. Buildings and scrolls use their full footprints when looking for room. Larger trees and rocks replace clusters of small props where they block the same cells.
+- Castles sit closer to the edge of the map and recruit toward the interior. Woodland gates lead to the starting economy, while more shops and scrolls lie along unpaved paths. Snow opens into patches of ice and dark earth. On land maps, some pools among volcanic rocks fill with lava.
+- The default camera has a clearer view of resources, guards and shop entrances. Cliffs and trees give way to lower scenery where they hide a figure. Broken ice lines snowy coasts and floats near the shore without blocking ships.
+- Heroes can gather supplies along the paths outside their castles. Guards watch the approaches to Rare and Unique shops and artifacts. The generator checks that a hero standing on a cleared guard post cannot block the starting economy.
+- Fixed some harbors showing a built-in pier when Etherlords II shore objects were enabled. The dock now fits narrow channels and map edges, including when you load an existing random map from version 16 onward.
+- Dark paths wind between snow-covered pines and cliffs near Kinet castles. Roads lead to more forts, and heroes have more even walks to matching frontier mines.
+
 - Compatibility renderer: with shadows on, battlefields no longer show hard bright patches where lamps, glowing weapons or spells light the ground. Sunlit and moonlit ground beside a light was drawn too bright, so building shadows showed as sharp-edged steps, most of all on Kinet City's snow at night.
 
 ## 0.48.0

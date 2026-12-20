@@ -388,6 +388,9 @@ func abort() -> void:
 	_resolved_rest.clear()
 	_fought.clear()
 
+func skipping_blow() -> bool:
+	return _dispatching and _skip_pending()
+
 func _dispatch(data: Dictionary) -> void:
 	if data.kind == "damage": _wounds[int(data.target)] = int(_wounds.get(int(data.target), 0)) + int(data.amount)
 	# A regeneration clears the figure's damage: it runs home unhurt (#385).

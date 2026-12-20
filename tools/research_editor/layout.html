@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Research trees · Etherlords I</title>
+<link rel="icon" href="{{research}}">
+<style>
+{{style}}
+</style>
+</head>
+<body data-faction="Blue">
+{{symbols}}
+<div id="page">
+<header>
+  <div class="brand"><svg class="rose" viewBox="0 0 64 64"><use href="#i-rose"/></svg><div><div class="kicker" id="series">ETHERLORDS I</div><h1 id="pageTitle">Research trees</h1></div></div>
+  <nav id="factions" aria-label="Factions"></nav>
+  <div class="actions">
+    <button id="editToggle" type="button" class="edit-toggle"></button>
+    <button id="find" class="searchbutton"><svg class="ico"><use href="#i-lens"/></svg><span id="findText">Find a card</span><kbd>/</kbd></button>
+    <button id="language" class="quiet">RU</button>
+    <button id="rules" class="quiet"><svg class="ico"><use href="#i-book"/></svg></button>
+  </div>
+</header>
+<main id="viewer">
+  <div id="editorBar" hidden></div>
+  <div class="modebar" id="modebar"></div>
+  <div class="atlas" id="atlas">
+    <div id="board"><section class="tree" id="tree" aria-label="Research tree"></section></div>
+    <div class="key" id="key">
+      <div class="legend" id="legend"></div>
+      <button id="starterStrip" type="button"></button>
+      <div class="tools">
+        <button id="insights" class="link"><svg class="ico"><use href="#i-star"/></svg><span></span></button>
+        <label id="compareWrap"><svg class="ico"><use href="#i-compare"/></svg><select id="compare"></select><svg class="ico"><use href="#i-down"/></svg></label>
+        <button id="print" class="link"><svg class="ico"><use href="#i-print"/></svg><span></span></button>
+      </div>
+    </div>
+    <section id="peek" aria-label="Card information"></section>
+  </div>
+</main>
+</div>
+<div id="dragLayer" aria-hidden="true"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+<dialog id="sheet"><div id="sheetInner"></div></dialog>
+<section id="paper"></section>
+<noscript>This offline viewer needs JavaScript to draw the research trees.</noscript>
+<script id="research-data" type="application/json">{{images}}</script>
+<script>
+'use strict'
+{{behavior}}
+</script>
+</body>
+</html>

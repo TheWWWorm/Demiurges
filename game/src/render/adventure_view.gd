@@ -396,6 +396,7 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 	audio = ELAdventureAudio.new()
 	add_child(audio)
 	audio.build(profile, preferences)
+	if hud != null: hud.portrait_pressed.connect(audio.effect_sound.bind("Buttons/CardTurn.wav"))
 	apply_settings()
 	_loading(0.85)
 	effects = ELAdventureEffects.new()
@@ -539,6 +540,9 @@ func _process(delta: float) -> void:
 	if director == null or not visible or not error.is_empty() or paused or console_open or extras_open():
 		# Second game: the hero readouts follow the state under a message box or
 		# window too (a building use pays its points before its message opens).
+		if visible and paused and hud != null and scroll_gliding and (global_spells != null or hero_screen != null) and first_shop == null and rune_shop == null:
+			_glide(delta)
+			_update_camera()
 		if second_hud != null and director != null: _refresh_hero_info()
 		return
 	if _reward_transition():
@@ -611,7 +615,8 @@ func _process(delta: float) -> void:
 	_stop_following_hidden_hero()
 	if following >= 0 and world.actors.has(following):
 		scroll_gliding = false
-		target = target.lerp(world.actors[following].position, minf(1, delta * 6.0))
+		var follow_weight := 1.0 - exp(-10.0 * delta) if hud != null else minf(1, delta * 6.0)
+		target = target.lerp(world.actors[following].position, follow_weight)
 	elif not state.camera_locked and not _free_looking() and not fading:
 		var direction := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 		if direction != Vector2.ZERO: scroll_gliding = false
@@ -1485,6 +1490,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		if not action.is_empty():
 			get_viewport().set_input_as_handled()
+			if STEP_DIRECTIONS.has(action):
+				_step_hero(STEP_DIRECTIONS[action])
+				return
 			match action:
 				"end_day":
 					if not _cursor_modal(): _end_day()
@@ -1667,6 +1675,10 @@ func _input(event: InputEvent) -> void:
 	# A map notice owns its confirmation keys before focused controls or a
 	# script line waiting to be shown. A script box already over it takes priority.
 	if key != null and not console_open and building_message != null and not dialogue_blocker.visible:
+		if building_message.first_box != null and key.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+			get_viewport().set_input_as_handled()
+			if key.pressed and not key.echo: building_message.first_box.answered.emit(true)
+			return
 		var box := building_message.message_box
 		if box != null and box.is_visible_in_tree():
 			var answer := box.key_answer(key.keycode)
@@ -2083,6 +2095,37 @@ func _fogged(item: Dictionary) -> bool:
 func _corpse_under_pointer(at: Vector2) -> int:
 	var id := world.corpse_at(camera.project_ray_origin(at), camera.project_ray_normal(at))
 	return id if ELSecondMapTooltips.pickable(state, state.object(id)) else -1
+
+const STEP_DIRECTIONS := {
+	"step_down_left": Vector2i(-1, 1),
+	"step_down": Vector2i(0, 1),
+	"step_down_right": Vector2i(1, 1),
+	"step_left": Vector2i(-1, 0),
+	"step_right": Vector2i(1, 0),
+	"step_up_left": Vector2i(-1, -1),
+	"step_up": Vector2i(0, -1),
+	"step_up_right": Vector2i(1, -1),
+}
+
+## Snap the camera to the nearest eighth turn so diagonals stay distinct.
+static func step_offset(direction: Vector2i, angle: float) -> Vector2i:
+	var flat := Vector2(direction).normalized().rotated(-snappedf(angle, PI / 4))
+	return Vector2i(roundi(flat.x), -roundi(flat.y))
+
+func _step_hero(direction: Vector2i) -> void:
+	if not _can_act() or _cursor_modal(): return
+	var id := _hero_id()
+	var hero := state.object(id)
+	if hero.is_empty() or not hero.alive or hero.owner != state.current_player: return
+	var origin := Vector2i(hero.x, hero.y)
+	var tile := origin + step_offset(direction, yaw)
+	# A blocked neighbour must never turn a single step into a detour.
+	if director.grid.path(origin, tile).size() != 2: return
+	if strategic_session != null:
+		strategic_session.move(id, tile, -1)
+	else:
+		director.plan_strategy_move(state.current_player, state.day, id, tile, -1, true)
+	_remark(director.notice)
 
 func _click_ground(tile: Vector2i, use_id := -1) -> void:
 	var second := state.map.profile.id == "el2"
@@ -3109,6 +3152,13 @@ func _second_chapter_end() -> void:
 		return
 	campaign_map_requested.emit(progress)
 
+func _focus_listing(id: int) -> void:
+	var item := state.object(id)
+	if item.is_empty(): return
+	following = -1
+	scroll_goal = world.ground_position(item.x, item.y)
+	scroll_gliding = true
+
 func _focus_object(id: int, instant := false) -> void:
 	var item := state.object(id)
 	if item.is_empty(): return
@@ -3195,11 +3245,12 @@ func camera_goal() -> Vector3:
 
 func _glide(delta: float) -> void:
 	var rest := scroll_goal - target
-	if rest.length() * scroll_rate < SCROLL_STOP:
+	var rate := 0.52 if state != null and state.map.profile.id == "el1" else scroll_rate
+	if rest.length() * rate < SCROLL_STOP:
 		target = scroll_goal
 		scroll_gliding = false
 		return
-	target += rest * (1.0 - pow(1.0 - scroll_rate, delta / SCROLL_TICK))
+	target += rest * (1.0 - pow(1.0 - rate, delta / SCROLL_TICK))
 
 ## AutoScrollAcceleration from the game's settings.ini ([Camera Settings]);
 ## the shipped 0.5 when it is missing, and the original ignores values <= 0.
@@ -3501,7 +3552,7 @@ func open_global_spells(prompt := false) -> void:
 	global_spells.closed.connect(_close_global_spells)
 	global_spells.hero_requested.connect(_hero_over_global_spells)
 	global_spells.shop_requested.connect(_shop_over_global_spells)
-	global_spells.target_picked.connect(_focus_object.bind(true))
+	global_spells.target_picked.connect(_focus_listing)
 	_refresh_hero_info()
 	if prompt: global_spells.open_prompt()
 
@@ -3927,6 +3978,8 @@ func _open_hero_view(ids: Array[int], exchange: bool, over_global_spells := fals
 	hero_screen.strategic_session = strategic_session
 	scrim.add_child(hero_screen)
 	hero_screen.build(director, hud, ids, exchange)
+	if not exchange and not over_global_spells:
+		hero_screen.gui_input.connect(_hero_roster_input)
 	hero_screen.closed.connect(_close_hero_screen)
 	hero_screen.dismissed.connect(func(_id: int):
 		_close_hero_screen()
@@ -3963,6 +4016,26 @@ func _close_building_screen() -> void:
 	paused = false
 	if world != null: world.process_mode = Node.PROCESS_MODE_INHERIT
 	_refresh_hero_info()
+
+## The hero sheet covers the map but leaves the portrait column usable.
+func _hero_roster_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or not event.pressed or hud.mode in ["spells", "buildings"]: return
+	if hero_screen.confirm != null or not hero_screen.drag.is_empty() or not hero_screen.held.is_empty(): return
+	if strategic_session != null and not strategic_session.can_plan(): return
+	var screen_point: Vector2 = hero_screen.get_global_transform_with_canvas() * event.position
+	for slot in hud.slots:
+		var point := slot.get_global_transform_with_canvas().affine_inverse() * screen_point
+		if not slot.is_visible_in_tree() or not Rect2(Vector2.ZERO, slot.size).has_point(point): continue
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			hud.scroll(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+			_refresh_roster()
+		elif event.button_index == MOUSE_BUTTON_LEFT and slot.hero >= 0 and slot.hero != hero_screen.heroes[0]:
+			var id := slot.hero
+			hud.portrait_pressed.emit()
+			_close_hero_screen()
+			open_hero_screen(id)
+			_focus_listing(id)
+		return
 
 func _close_hero_screen() -> void:
 	if hero_screen == null: return
@@ -4295,7 +4368,7 @@ func _build_first_controls() -> void:
 		if ELHeroExchange.applies(state) and Input.is_key_pressed(KEY_CTRL) and not paused and (strategic_session == null or strategic_session.can_plan()): _exchange_with(id)
 		else: _select_hero(id))
 	hud.hero_opened.connect(open_hero_screen)
-	hud.building_selected.connect(func(id: int): if not paused: _focus_object(id))
+	hud.building_selected.connect(func(id: int): if not paused: _focus_listing(id))
 	hud.building_opened.connect(open_building_screen)
 	hud.spell_ordered.connect(_order_global_spell)
 	hud.spells_opened.connect(func(): open_global_spells())
@@ -4307,6 +4380,8 @@ func _build_first_controls() -> void:
 		view_moved = true
 		target = ELAdventureScene.world_position(cell.x - 0.5, cell.y - 0.5))
 	day_button = hud.dial.NextTurn
+	# A mouse click must not leave End Day as Enter's focused action.
+	day_button.focus_mode = Control.FOCUS_NONE
 	day_button.pressed.connect(_end_day)
 	if strategic_session != null:
 		_turn_clock = ELFirstClock.new()

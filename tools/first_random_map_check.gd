@@ -5,10 +5,12 @@ extends SceneTree
 ##   godot --headless --path game --script ../tools/first_random_map_check.gd
 ## Optional --stress repeats the full configuration matrix with more seeds.
 ## Optional --el1=/path/to/Etherlords also checks the real installed tables.
+## For one installed map use --only=sample --case=archipelago:212:96.
 ## The synthetic fixtures contain no original game assets. Existing user
 ## settings, saves and Hall of Fame data are not changed.
 
 const Fixture = preload("first_random_map_fixture.gd")
+const Survey = preload("first_map_survey.gd")
 const SIZES := [64, 96, 128, 160]
 const LAYOUTS := ["frontier", "lakes", "crossroads"]
 const AMOUNTS := ["scarce", "normal", "rich"]
@@ -20,28 +22,141 @@ var checks := 0
 var generated := 0
 var label := ""
 var completed: Array[String] = []
+var part := Vector2i(0, 1)
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
 	await process_frame
+	part = Fixture.partition()
+	if part.y == 0:
+		quit(2)
+		return
 	var began := Time.get_ticks_msec()
 	var profile := Fixture.profile()
-	_configuration()
-	_missing_content(profile)
-	_matrix(profile)
-	_reproducibility(profile)
-	_shore_decor(profile)
-	_option_effects(profile)
-	_persistence(profile)
-	_strategy(profile)
-	_installed_content()
+	if _wants("configuration"): _configuration()
+	if _wants("missing"): _missing_content(profile)
+	if _wants("matrix"): _matrix(profile)
+	if _wants("reproducibility"): _reproducibility(profile)
+	if _wants("shore"): _shore_decor(profile)
+	if _wants("site_values"): _site_values()
+	if _wants("options"): _option_effects(profile)
+	if _wants("persistence"): _persistence(profile)
+	if _wants("strategy"): _strategy(profile)
+	if _wants("installed") or _wants("installed_layouts") or _wants("installed_persistence") or _wants("installed_placement") or _wants("sample"): _installed_content()
 	label = "suite completion"
-	check(completed.size() >= 7 and generated >= 47 and checks >= 100, "every required test section completed (script errors must not produce a false pass)")
+	if _wants(""):
+		check(completed.size() >= 7 and generated >= 47 and checks >= 100, "every required test section completed (script errors must not produce a false pass)")
+	elif checks == 0:
+		check(false, "the requested section or part ran no checks")
 	print("FIRST RANDOM MAP: %d checks, %d generated maps, %d failure(s), %.2f s" % [checks, generated, failures.size(), (Time.get_ticks_msec() - began) / 1000.0])
 	for failure: String in failures: printerr("  " + failure)
 	quit(0 if failures.is_empty() else 1)
+
+## Installed piles use numeric model IDs. Synthetic rows use resource names.
+func _single_pile(profile: ELProfile, item: Dictionary) -> bool:
+	var resources: Array = ELXml.child(item.node, "resources").children
+	if resources.size() != 1 or int(resources[0].attrs.amount) <= 0: return false
+	var kind: String = resources[0].attrs.type
+	var row: Dictionary = profile.table("ResourceCut").get(item.name, {})
+	var amounts := ELResourceSites._vector("el1", row.get("DefaultResources", []))
+	var shown := amounts.keys().filter(func(resource: String) -> bool: return amounts[resource] > 0)
+	if shown.is_empty(): return row.get("Resource", row.get("Name", "")) == kind
+	return shown.size() == 1 and shown[0] == kind
+
+## Check the finished terrain. A border can have two equally common colors.
+func _local_ether(map: ELAdventureMap, item: Dictionary) -> bool:
+	var color := ELXml.value(item.node, "color", "")
+	if int(item.owner) != 0 or color not in ELFirstRandomMap.COLORS: return false
+	var counts := {}
+	for y in range(maxi(0, item.y - 4), mini(map.height, item.y + 6)):
+		for x in range(maxi(0, item.x - 4), mini(map.width, item.x + 6)):
+			var ground := ELAdventureArt.terrain_color(map.tile(x, y))
+			if ground in ELFirstRandomMap.COLORS: counts[ground] = int(counts.get(ground, 0)) + 1
+	return counts.is_empty() or counts.get(color, 0) == counts.values().max()
+
+func _resource_sites(profile: ELProfile, map: ELAdventureMap) -> void:
+	var report: Dictionary = map.get_meta("random_map_report")
+	var frontier: Array = report.get("frontier", [])
+	check(frontier.size() == map.players.size() and frontier.all(func(row: Array) -> bool: return row.has("ether source") and row == frontier[0]), "matching frontier sites including a neutral ether source for every home")
+	var starting := {}
+	for start: Dictionary in report.starts:
+		for id: int in start.sites: starting[id] = start.color
+	var sources := 0
+	var single := true
+	for item: Dictionary in map.objects:
+		if item.group == "mana_nodes":
+			var uid := int(item.permanent_id) - 1
+			if starting.has(uid):
+				check(ELXml.value(item.node, "color") == starting[uid], "starting ether source keeps its faction color")
+			else:
+				sources += 1
+				check(_local_ether(map, item), "neutral ether source at (%d, %d) matches the surrounding terrain" % [item.x, item.y])
+		if item.group == "resource_cuts" and not _single_pile(profile, item): single = false
+	check(single, "each pile contains a single resource and uses its model")
+	check(sources == map.players.size(), "one extra ether source per home")
+	check(_ice_layout(map), "ice sheets stay on ice, floes on water and routes clear")
+
+## Read the model's real footprint, including the two-cell slab in either
+## orientation. The ice is decoration and must never reserve a road or port.
+func _ice_layout(map: ELAdventureMap) -> bool:
+	var taken := {}
+	for port: Dictionary in map.get_meta("first_naval", {}).get("ports", []):
+		for cell: Array in [port.land, port.water]:
+			taken[Vector2i(cell[0], cell[1])] = true
+	var props := map.profile.table("TerrObj")
+	for piece: Dictionary in ELFirstShoreDecor.items(map):
+		if piece.get("kind") != "ice": continue
+		if not props.has(piece.name): return false
+		var shape := ELAdventureGrid.footprint(props[piece.name], int(piece.turn) / 90 * 4)
+		var origin := Vector2(piece.x, piece.y) - Vector2(shape.size) * 0.5
+		if origin != origin.floor(): return false
+		var water: bool = piece.name in ["BlueIce_5", "BlueIce_6", "BlueIce_7"]
+		for cell: Vector2i in shape.cells:
+			var at := Vector2i(origin) + cell
+			if not Rect2i(0, 0, map.width, map.height).has_point(at): return false
+			if taken.has(at) or map.roads[at.y * map.width + at.x] != 0: return false
+			taken[at] = true
+			for corner: Vector2i in [at, at + Vector2i.RIGHT, at + Vector2i.DOWN, at + Vector2i.ONE]:
+				if map.tile(corner.x, corner.y) != (ELFirstNaval.WATER if water else 18): return false
+	return true
+
+## Inspect the resulting map independently of the generator. Replay only
+## on request so a single-case check normally needs one build.
+## The command-line sampler can run several such checks in parallel.
+func _sample(profile: ELProfile) -> void:
+	var recipe := "frontier:212:96"
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--case="): recipe = argument.trim_prefix("--case=")
+	label = recipe
+	var fields := recipe.split(":")
+	if fields.size() != 3 or fields[1].is_empty() or not fields[2].is_valid_int():
+		check(false, "expected --case=preset:seed:size")
+		return
+	var options := {}
+	for preset: Dictionary in ELFirstRandomMap.presets():
+		if preset.id == fields[0]: options = ELFirstRandomMap.defaults(18).merged(preset.options, true)
+	if options.is_empty():
+		check(false, "unknown preset")
+		return
+	options.seed = fields[1]
+	options.size = int(fields[2])
+	var generator := ELFirstRandomMap.new()
+	var before := Time.get_ticks_msec()
+	var map := _generate(generator, profile, options)
+	if map == null: return
+	var report := generator.report
+	var sample := {"case": recipe, "ms": Time.get_ticks_msec() - before, "hash": report.fingerprint,
+		"variant": report.get("layout_variant", 0), "gates": report.get("ring_gates", []).size()}
+	_resource_sites(profile, map)
+	_guarded_zones(map, bool(options.naval), sample)
+	_object_spacing(map, sample)
+	check(sample.has("visits") and sample.has("free") and sample.has("adjacent") and sample.has("mine_gap"), "all map surveys completed")
+	if "--repeat" in OS.get_cmdline_user_args():
+		var replay := _generate(ELFirstRandomMap.new(), profile, options)
+		check(replay != null and ELFirstRandomMap.content_hash(replay) == sample.hash, "repeated generation has the same fingerprint")
+	print("SAMPLE ", JSON.stringify(sample))
 
 func _installed_placement(profile: ELProfile) -> void:
 	label = "stock-inspired placement with installed content"
@@ -58,12 +173,287 @@ func _installed_placement(profile: ELProfile) -> void:
 		var built := director.build(state)
 		check(built, "the director builds navigation and interception for the new placement")
 		if built: _placement_approaches(director, map.get_meta("random_map_report"))
+		_resource_sites(profile, map)
+		_guarded_zones(map, naval)
+		_object_spacing(map)
 		state.close()
 		if not naval:
 			var previous := _generate(ELFirstRandomMap.new(), profile, options.merged({"version": 9}))
 			var regional := _generate(ELFirstRandomMap.new(), profile, options.merged({"version": 10}))
 			if previous != null and regional != null: _regional_landscape(regional, previous)
 	print("CHECKED: guarded rewards, opening routes and roadside forts on land and at sea")
+
+## Compare the temporary placement grid with the grid used in play.
+## Solid cells and both movement costs must agree, including at a port.
+func _same_layout_grid(map: ELAdventureMap, objects: Dictionary, reference: ELAdventureGrid) -> bool:
+	var grid := ELFirstRandomMapV2.LayoutGrid.new()
+	if not grid.build(map, objects): return false
+	for y in map.height:
+		for x in map.width:
+			var at := Vector2i(x, y)
+			if grid.land.is_point_solid(at) != reference.land.is_point_solid(at): return false
+			if grid.water.is_point_solid(at) != reference.water.is_point_solid(at): return false
+			if grid.land.get_point_weight_scale(at) != reference.land.get_point_weight_scale(at): return false
+			if grid.water.get_point_weight_scale(at) != reference.water.get_point_weight_scale(at): return false
+	return true
+
+## Rebuild the movement grid from the finished map. Only the home gates
+## may stand between a castle and the rest of its opening economy.
+func _guarded_zones(map: ELAdventureMap, naval: bool, sample := {}) -> void:
+	var objects := {}
+	for index in map.objects.size():
+		var item: Dictionary = map.objects[index].duplicate()
+		item.uid = int(item.permanent_id) - 1
+		item.type = "hero" if item.group == "heroes" else ("monster" if item.group == "np_heroes" else "object")
+		item.alive = true
+		item.visible = true
+		objects[item.uid] = item
+	var grid := ELAdventureGrid.new()
+	if not grid.build(map, objects):
+		check(false, "opening routes require a valid grid")
+		return
+	if sample.is_empty():
+		check(_same_layout_grid(map, objects, grid), "placement and gameplay grids agree on every cell")
+	var report: Dictionary = map.get_meta("random_map_report", {})
+	var ring_gates := {}
+	for id: Variant in report.get("ring_gates", []):
+		var guard: Dictionary = objects.get(int(id), {})
+		check(guard.get("type") == "monster" and int(ELFirstMonsters.definition(map.profile, guard.name, 2).get("Level", 0)) == 1,
+			"the castle's woodland exits have level-one guards")
+		ring_gates[int(id)] = true
+	var lava := map.terrain.count(ELTileSet.LAVA_KIND)
+	check(lava == 0 if naval else lava * 100 <= map.terrain.size() * 7, "lava stays on land maps within the volcanic terrain budget")
+	var held_by := {}
+	var past_rings := {}
+	for id: int in objects:
+		if objects[id].type != "monster": continue
+		for cell: Vector2i in ELInterception.flood(grid, Vector2i(objects[id].x, objects[id].y), 2):
+			held_by[cell] = true
+			if not ring_gates.has(id): past_rings[cell] = true
+	var castles: Array[Rect2i] = []
+	for id: int in objects:
+		if int(objects[id].owner) > 0 and ELFirstScenario.is_castle(objects[id]): castles.append(Rect2i(Vector2i(objects[id].x, objects[id].y), grid.footprints[id].size))
+	var pockets: Array[int] = []
+	var visits: Array[int] = []
+	var free_prizes := 0
+	var apart := castles.size() == map.players.size()
+	var opening_free := true
+	var one_fight := true
+	var free_counts: Array[int] = []
+	var starts: Array = report.get("starts", [])
+	for body: Rect2i in castles:
+		var seen := _walk_free(map, grid, naval, body, held_by)
+		pockets.append(seen.size())
+		if not sample.is_empty():
+			# The home counts below can miss an unguarded route to a
+			# contested shop or another player's mines. Count all sites too.
+			var count := 0
+			for id: int in grid.footprints:
+				var item: Dictionary = objects[id]
+				if item.group not in Survey.SITE_GROUPS: continue
+				var site := Rect2i(Vector2i(item.x, item.y), grid.footprints[id].size)
+				if not _can_reach_site(seen, site): continue
+				count += 1
+				if item.group == "artefacts" or str(item.name).begins_with("Rare") or str(item.name).begins_with("Unique"):
+					free_prizes += 1
+			visits.append(count)
+		for other: Rect2i in castles:
+			if other != body and seen.keys().any(func(at: Vector2i) -> bool: return other.grow(1).has_point(at)): apart = false
+		var gated := _walk_free(map, grid, naval, body, past_rings) if not ring_gates.is_empty() else seen
+		for start: Dictionary in starts:
+			if not objects.has(int(start.castle_id)) or Vector2i(objects[int(start.castle_id)].x, objects[int(start.castle_id)].y) != body.position: continue
+			var cache: Array = start.get("cache", [])
+			check(cache.size() == 3 and start.sites.size() == 7 and start.rewards.size() == 2, "complete starting supplies for player %d" % int(start.player))
+			var supplies := ["Root", "Lotus", ELFirstRandomMap.GEMS[start.color]]
+			for id: int in cache:
+				if not objects.has(id) or objects[id].group != "resource_cuts": continue
+				var resources: Array = ELXml.child(objects[id].node, "resources").children
+				if resources.size() == 1: supplies.erase(resources[0].attrs.type)
+			check(supplies.is_empty(), "starting piles provide roots, lotus and the faction gem")
+			check(start.sites.any(func(id: int) -> bool: return objects.has(id) and objects[id].group == "mana_nodes"), "each home has its starting ether source")
+			check(objects.has(start.get("opening_lair", -1)) or objects.has(start.get("opening_guard", -1)), "a starter encounter remains for player %d" % int(start.player))
+			var free_items: Array = cache + start.rewards.slice(0, 1)
+			if ring_gates.is_empty(): free_items = cache + start.sites + start.rewards
+			for id: int in free_items:
+				if not objects.has(id):
+					opening_free = false
+					continue
+				var site := Rect2i(Vector2i(objects[id].x, objects[id].y), grid.footprints[id].size)
+				if not _can_reach_site(seen, site): opening_free = false
+			var free := 0
+			for id: int in start.sites + start.rewards:
+				if not objects.has(id):
+					one_fight = false
+					continue
+				var site := Rect2i(Vector2i(objects[id].x, objects[id].y), grid.footprints[id].size)
+				if not _can_reach_site(gated, site): one_fight = false
+				if _can_reach_site(seen, site): free += 1
+			free_counts.append(free)
+	check(apart, "no castle walks to another without a fight")
+	check(free_counts.size() == map.players.size(), "each castle has a matching start")
+	check(not starts.is_empty() and opening_free, "every player walks to their starting piles and first scroll without a fight" if not ring_gates.is_empty() else "every player walks to their opening economy and scrolls without a fight")
+	if not ring_gates.is_empty(): check(one_fight, "every player's opening economy and scrolls lie past the gates of its castle's ring and nothing else")
+	# Every player starts alike: one home walks to at most one more of its
+	# starting sites and scrolls without a fight than another.
+	check(not free_counts.is_empty() and free_counts.max() - free_counts.min() <= 1, "every home reaches about as many of its starting sites without a fight: %s" % [free_counts])
+	if sample.is_empty():
+		pockets.sort()
+		check(not pockets.is_empty() and pockets[pockets.size() / 2] < 300, "the median castle clearing is small: %s" % [pockets])
+	else:
+		sample.free = free_counts
+		sample.cells = pockets
+		sample.visits = visits
+		sample.free_prizes = free_prizes
+		if report.has("free_visits"):
+			check(report.free_visits == visits, "the opening report matches every player's reachable sites")
+			check(report.free_prizes == free_prizes, "the opening report matches all free rare shops and artifacts")
+		var portals := 0
+		for item: Dictionary in objects.values():
+			if item.group == "factories" and item.name == "RarePortal": portals += 1
+		sample.rare_portals = portals
+		check(portals == 0 or portals == starts.size(), "rare portals come in complete sets")
+		if report.has("rare_portals"):
+			check(report.rare_portals == (portals > 0), "the opening report matches the rare portals")
+		_frontier_routes(map, grid, objects, starts, naval, past_rings, sample)
+
+func _can_reach_site(seen: Dictionary, site: Rect2i) -> bool:
+	var rim := site.grow(1)
+	for y in range(rim.position.y, rim.end.y):
+		for x in range(rim.position.x, rim.end.x):
+			var cell := Vector2i(x, y)
+			if seen.has(cell) and not site.has_point(cell): return true
+	return false
+
+## Measure the final walk from the hero to each mine. Guards can be defeated,
+## but trees, buildings and water still constrain the route.
+func _frontier_routes(map: ELAdventureMap, grid: ELAdventureGrid, objects: Dictionary, starts: Array, naval: bool, past_rings: Dictionary, sample: Dictionary) -> void:
+	# Dry maps always count actors, even with passability's actors flag off.
+	# Clear them from this test grid after all the fight-free checks.
+	for uid: int in grid.occupied.keys():
+		grid.update_actor({"uid": uid, "alive": false})
+	var list: Array = map.get_meta("random_map_report").frontier[0]
+	var mines := list.filter(func(entry: String) -> bool: return entry.begins_with("mine "))
+	var distances: Array = []
+	for index in mines.size(): distances.append([])
+	var ports: Array = map.get_meta("first_naval", {}).get("ports", [])
+	sample.harbors = []
+	for start: Dictionary in starts:
+		var origin := Vector2i(start.x, start.y)
+		if naval:
+			# Start at the hero. An isolated strip beside another castle
+			# wall must not make a landing count. Only the gates are gone.
+			var hero: Dictionary = objects[int(start.hero_id)]
+			var from_hero: Array[Vector2i] = [Vector2i(hero.x, hero.y)]
+			var land := _walk_steps(map, grid, true, from_hero, past_rings, true)
+			var count := 0
+			for port: Dictionary in ports:
+				if land.has(Vector2i(port.land[0], port.land[1])): count += 1
+			sample.harbors.append(count)
+			check(count >= 2, "player %d can walk to two harbors after the woodland gates" % int(start.player))
+		var queue: Array[Vector2i] = [origin]
+		var steps := _walk_steps(map, grid, naval, queue, {})
+		var index := 0
+		var sources := 0
+		for id: int in start.get("frontier_sites", []):
+			var site: Dictionary = objects[id]
+			var body := Rect2i(Vector2i(site.x, site.y), grid.footprints[id].size)
+			var shortest := map.width * map.height
+			for y in range(body.position.y - 1, body.end.y + 1):
+				for x in range(body.position.x - 1, body.end.x + 1):
+					var cell := Vector2i(x, y)
+					if not body.has_point(cell) and steps.has(cell): shortest = mini(shortest, steps[cell])
+			check(shortest < map.width * map.height, "player %d can walk to frontier site %d" % [start.player, id])
+			if site.group == "mana_nodes": sources += 1
+			if site.group != "mines": continue
+			if index < distances.size(): distances[index].append(shortest)
+			index += 1
+		check(index == mines.size() and sources == 1, "frontier locations match the list for player %d" % start.player)
+	sample.mine_steps = distances
+	sample.mine_gap = 0
+	for row: Array in distances:
+		if not row.is_empty(): sample.mine_gap = maxi(sample.mine_gap, row.max() - row.min())
+	check(sample.mine_gap * 2 <= map.width, "frontier mine walks differ by at most half the map width (gap %d)" % sample.mine_gap)
+
+## The cells a castle's doors reach without entering a held cell.
+func _walk_free(map: ELAdventureMap, grid: ELAdventureGrid, naval: bool, body: Rect2i, held: Dictionary) -> Dictionary:
+	var queue: Array[Vector2i] = []
+	for y in range(body.position.y - 1, body.end.y + 1):
+		for x in range(body.position.x - 1, body.end.x + 1):
+			var at := Vector2i(x, y)
+			if not body.has_point(at) and grid.passability(at) > 0 and not held.has(at) and not (naval and ELFirstNaval.is_water(map, at)):
+				queue.append(at)
+	return _walk_steps(map, grid, naval, queue, held)
+
+func _walk_steps(map: ELAdventureMap, grid: ELAdventureGrid, naval: bool, queue: Array[Vector2i], held: Dictionary, cardinal_only := false) -> Dictionary:
+	var seen := {}
+	for at: Vector2i in queue: seen[at] = 0
+	var head := 0
+	while head < queue.size():
+		var at := queue[head]
+		head += 1
+		for delta: Vector2i in ELInterception.DIRECTIONS:
+			# A naval diagonal requires both sides to be open. For harbor
+			# reachability a cardinal walk also respects held side cells.
+			if cardinal_only and delta.x != 0 and delta.y != 0: continue
+			var next := at + delta
+			if seen.has(next) or not grid.contains(next) or grid.passability(next) <= 0 or held.has(next) or (naval and ELFirstNaval.is_water(map, next)): continue
+			# A diagonal cannot cut a coastal or building corner.
+			if naval and not ELFirstNaval.connected(grid, at, next, true, true): continue
+			seen[next] = int(seen[at]) + 1
+			queue.append(next)
+	return seen
+
+## In the original missions, 0.2% of creatures stand within two cells
+## of another creature. Check the major sites separately from resource piles.
+func _object_spacing(map: ELAdventureMap, sample := {}) -> void:
+	var objects := {}
+	for index in map.objects.size():
+		var item: Dictionary = map.objects[index].duplicate()
+		item.uid = int(item.permanent_id) - 1
+		item.type = "hero" if item.group == "heroes" else ("monster" if item.group == "np_heroes" else "object")
+		item.alive = true
+		item.visible = true
+		objects[item.uid] = item
+	var grid := ELAdventureGrid.new()
+	if not grid.build(map, objects):
+		check(false, "spacing requires a valid grid")
+		return
+	var creatures: Array[Vector2i] = []
+	var sites: Array[Rect2i] = []
+	for id: int in objects:
+		var item: Dictionary = objects[id]
+		if item.type == "monster": creatures.append(Vector2i(item.x, item.y))
+		elif item.group in ["mines", "mana_nodes", "laboratories", "factories", "artefacts", "global_spells", "forts"]:
+			sites.append(Rect2i(Vector2i(item.x, item.y), grid.footprints.get(id, {}).get("size", Vector2i.ONE)))
+	var crowded := 0
+	for i in creatures.size():
+		for j in range(i + 1, creatures.size()):
+			if maxi(absi(creatures[i].x - creatures[j].x), absi(creatures[i].y - creatures[j].y)) <= 2: crowded += 1
+	check(not creatures.is_empty() and crowded == 0, "no creature stands within two cells of another: %d pairs" % crowded)
+	# Count each affected creature once, even in a cluster.
+	var close := 0
+	for i in creatures.size():
+		for j in creatures.size():
+			if i != j and maxi(absi(creatures[i].x - creatures[j].x), absi(creatures[i].y - creatures[j].y)) <= 3:
+				close += 1
+				break
+	check(close * 10 <= creatures.size() * 3, "at most three in ten creatures stand within three cells of another: %d of %d" % [close, creatures.size()])
+	if not sample.is_empty():
+		sample.creatures = creatures.size()
+		sample.close = close
+	var touching := 0
+	for i in sites.size():
+		for j in sites.size():
+			if i == j: continue
+			var a := sites[i]
+			var b := sites[j]
+			if maxi(maxi(0, maxi(a.position.x - b.end.x, b.position.x - a.end.x)), maxi(0, maxi(a.position.y - b.end.y, b.position.y - a.end.y))) <= 1:
+				touching += 1
+				break
+	check(sites.size() > 10 and touching * 4 <= sites.size(), "at most a quarter of the sites stand beside another: %d of %d" % [touching, sites.size()])
+	if not sample.is_empty():
+		sample.sites = sites.size()
+		sample.adjacent = touching
 
 func _regional_landscape(current: ELAdventureMap, previous: ELAdventureMap) -> void:
 	var counts: Array[Dictionary] = []
@@ -104,17 +494,20 @@ func _placement_approaches(director: ELAdventureDirector, report: Dictionary) ->
 	check(prize_count >= 4, "optional scrolls and artifacts form guarded discoveries across the home regions")
 
 	var safe := true
+	# Version 18 puts the economy past the start pocket's gates, as the stock
+	# missions do: the walk to it is by land, through a guard.
+	var zoned: bool = report.has("zones")
 	var avoid: Array[Vector2i] = []
-	avoid.assign(director.interception.cells.keys())
+	if not zoned: avoid.assign(director.interception.cells.keys())
 	for start: Dictionary in report.starts:
 		var hero := state.object(start.hero_id)
 		var origin := Vector2i(hero.x, hero.y)
 		for id: int in start.sites + start.rewards:
 			var route := grid.approach(origin, state.object(id), false, avoid)
 			safe = safe and not route.is_empty() and route.all(func(point: Vector2i) -> bool:
-				return not director.interception.cells.has(point) and not (grid.naval and ELFirstNaval.is_water(state.map, point))
+				return (zoned or not director.interception.cells.has(point)) and not (grid.naval and ELFirstNaval.is_water(state.map, point))
 			)
-	check(safe, "every player can reach their economy and recruitment scrolls by land without entering any guard zone")
+	check(safe, "every player can reach their economy and recruitment scrolls by land" + ("" if zoned else " without entering any guard zone"))
 
 	var forts: int = report.counts.get("forts", 0)
 	var first := Vector2i(report.starts[0].x, report.starts[0].y)
@@ -142,6 +535,9 @@ func _placement_approaches(director: ELAdventureDirector, report: Dictionary) ->
 	for id: int in supplies:
 		var cache := state.object(id)
 		var guard := state.object(supplies[id])
+		if cache.is_empty() or guard.is_empty():
+			check(false, "frontier cache %d and its reported guard %d must both exist" % [id, supplies[id]])
+			continue
 		var gap := Vector2i(cache.x, cache.y) - Vector2i(guard.x, guard.y)
 		var count := int(supply_counts.get(guard.uid, 0)) + 1
 		supply_counts[guard.uid] = count
@@ -153,10 +549,22 @@ func _placement_approaches(director: ELAdventureDirector, report: Dictionary) ->
 		var nearby_road := false
 		for y in range(area.position.y, area.end.y):
 			for x in range(area.position.x, area.end.x):
-				if grid.contains(Vector2i(x, y)) and state.map.roads[y * state.map.width + x] == 6: nearby_road = true
+				if grid.contains(Vector2i(x, y)) and state.map.roads[y * state.map.width + x] in [5, 6]: nearby_road = true
 		check(nearby_road and item.type == "fort" and item.owner == -1 and item.garrison == -1
 			and not ELForts.definition(state.map.profile, item).is_empty() and not grid.approach(first, item).is_empty(),
 			"frontier fort is functional, empty, and accessible beside a main route")
+
+## Whether to run a section: all of them unless --only=a,b names some, so a
+## runner can spread the suite over several processes. The completion check
+## ("") runs only with the whole suite.
+func _wants(section: String) -> bool:
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--only="): return section in argument.trim_prefix("--only=").split(",")
+	return true
+
+## With --part=k/n, whether this run leaves a matrix case to another part.
+func _skips(index: int) -> bool:
+	return index % part.y != part.x
 
 func check(ok: bool, what: String) -> void:
 	checks += 1
@@ -219,6 +627,7 @@ func _matrix(profile: ELProfile) -> void:
 			for players in range(2, 5):
 				for size_index in SIZES.size():
 					var variation := round_index * 36 + layout_index * 12 + (players - 2) * 4 + size_index
+					if _skips(variation): continue
 					var config := {"seed": "property-%d" % variation, "size": SIZES[size_index], "players": players,
 						"layout": LAYOUTS[layout_index], "resources": AMOUNTS[(variation + 1) % 3],
 						"starting_resources": AMOUNTS[variation % 3], "guards": GUARDS[variation % 3],
@@ -266,8 +675,23 @@ func _geometry(map: ELAdventureMap, options: Dictionary) -> void:
 		return
 	var grid := director.grid
 	var collision_free := true
-	for count in grid.blockers:
-		if count > 1: collision_free = false
+	# Version 18 scenery overlaps as the stock missions' does (about three in
+	# ten of their scenery cells lie under two props or more); nothing may
+	# overlap a building or site.
+	var props_overlap := int(config.version) >= 18
+	var solid := PackedInt32Array()
+	solid.resize(grid.blockers.size())
+	for uid: int in grid.footprints:
+		var item := state.object(uid)
+		if props_overlap and str(item.get("group", "")) == "terrain_objects": continue
+		if str(item.get("group", "")) in ["heroes", "np_heroes"]: continue
+		for cell: Vector2i in grid.footprints[uid].cells:
+			var at := Vector2i(item.x, item.y) + cell
+			if grid.contains(at): solid[at.y * map.width + at.x] += 1
+	for index in grid.blockers.size():
+		var count: int = grid.blockers[index]
+		if count > 1 and not props_overlap: collision_free = false
+		if props_overlap and solid[index] > 0 and count > 1: collision_free = false
 	for count in grid.actor_blockers:
 		if count > 1: collision_free = false
 	for uid: int in grid.footprints:
@@ -450,13 +874,73 @@ func _shore_decor(profile: ELProfile) -> void:
 			if item.kind != "dock" and not ELFirstNaval.is_water(current, cell): placed = false
 		check(placed, "every piece is a known second-game row, on water and off the harbor cells")
 		check(int(kinds.get("wreck", 0)) > 0, "wrecks lie in the water of %s maps" % ("naval" if naval else "overland"))
-		check(naval == (int(kinds.get("dock", 0)) > 0) and (naval or not kinds.has("ship")), "quays and moored ships only on naval maps")
+		check(int(kinds.get("dock", 0)) == current.get_meta("first_naval", {}).get("ports", []).size() and (naval or not kinds.has("ship")),
+			"every harbor has a quay and moored ships only appear on naval maps")
 		var decor := ELFirstShoreDecor.new()
 		check(ELFirstShoreDecor.source(null) == null and ELFirstShoreDecor.source(profile) == null and decor.build(current, null) == 0 and decor.docked.is_empty(),
 			"without the second game no shore piece is drawn and every harbor keeps its pier")
 		decor.free()
 	print("PASS: version 16 shore pieces are an independent, repeatable list")
 	completed.append("shore pieces")
+
+## Version 18: sites placed and guarded by their worth (issue #470).
+func _site_values() -> void:
+	label = "site values"
+	var profile := Fixture.profile()
+	for rarity: String in ["Rare", "Unique"]:
+		for type: String in ["IngredientShop", "SpellShop", "CreatureShop"]:
+			for level in 3:
+				profile.tables.NewBuildings["%s%s%d" % [rarity, type, level]] = {"Name": rarity + type, "Type": type, "Level": level,
+					"Rarity": rarity, "Model": "fixture_shop", "TextureName": "fixture", "TileSize": [3, 2]}
+	for naval: bool in [false, true]:
+		var options := {"seed": "site-values", "size": 96, "players": 4, "layout": "peninsulas" if naval else "frontier", "naval": naval}
+		var previous := _generate(ELFirstRandomMap.new(), profile, options.merged({"version": 17}))
+		var map := _generate(ELFirstRandomMap.new(), profile, options)
+		if previous == null or map == null: continue
+		check(not previous.objects.any(func(item: Dictionary) -> bool: return str(item.name).begins_with("Rare") or str(item.name).begins_with("Unique")), "version 17 maps have no Rare or Unique shops")
+		var objects := {}
+		var portals := 0
+		var shops := 0
+		var springs := 0
+		var upgraded := 0
+		var flames := 0
+		for index in map.objects.size():
+			var item: Dictionary = map.objects[index].duplicate()
+			item.uid = int(item.permanent_id) - 1
+			item.type = "hero" if item.group == "heroes" else ("monster" if item.group == "np_heroes" else "object")
+			item.alive = true
+			item.visible = true
+			objects[item.uid] = item
+			if item.name == "RareIngredientShop": portals += 1
+			if item.group == "laboratories" and str(item.name).begins_with("Rare"): shops += 1
+			if item.group == "mana_nodes": springs += 1
+			if item.group == "mines":
+				if int(ELXml.value(item.node, "level", "0")) > 0: upgraded += 1
+				if item.name == "FixtureStoneMine": flames += 1
+		_resource_sites(profile, map)
+		check(portals == 4 and shops == 4, "each player has a Rare portal and a Rare shop to find")
+		check(springs == 8, "each player has a second, neutral ether source to find")
+		check(upgraded >= 4 and flames >= 4, "each player has an upgraded mine and a frozen fire mine to find")
+		var grid := ELAdventureGrid.new()
+		check(grid.build(map, objects), "the movement grid builds")
+		var held_by := {}
+		# Zone gates hold lanes, not sites; a site beside one keeps its own guard.
+		var gates: Array = map.get_meta("random_map_report", {}).get("zone_gates", [])
+		for id: int in objects:
+			if objects[id].type != "monster" or id in gates: continue
+			for cell: Vector2i in ELInterception.flood(grid, Vector2i(objects[id].x, objects[id].y), 2): held_by.get_or_add(cell, {})[id] = true
+		var crowded: Array[String] = []
+		for id: int in objects:
+			if not objects[id].group in ELFirstRandomMapV2.SITE_GUARDS or ELAdditionalBuildings.DUNGEONS.has(objects[id].name): continue
+			var body := Rect2i(Vector2i(objects[id].x, objects[id].y), grid.footprints[id].size)
+			var guards := {}
+			for y in range(body.position.y - 1, body.end.y + 1):
+				for x in range(body.position.x - 1, body.end.x + 1):
+					if not body.has_point(Vector2i(x, y)): guards.merge(held_by.get(Vector2i(x, y), {}))
+			if guards.size() > 1: crowded.append(str(objects[id].name))
+		check(crowded.size() <= 1, "a site has one guard: " + ", ".join(crowded))
+	print("PASS: version 18 piles, contested sites and single guards")
+	completed.append("site values")
 
 func _option_effects(profile: ELProfile) -> void:
 	label = "configuration effects"
@@ -631,6 +1115,14 @@ func _installed_content() -> void:
 	var folder := ""
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--el1="): folder = argument.trim_prefix("--el1=")
+	var sample := not _wants("") and _wants("sample")
+	if folder.is_empty() and sample:
+		if FileAccess.file_exists("user://profiles.json"):
+			var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://profiles.json"))
+			if saved is Dictionary: folder = str(saved.get("el1", ""))
+		if folder.is_empty():
+			check(false, "sample requires --el1=/path/to/Etherlords or an installed game profile")
+			return
 	if folder.is_empty():
 		print("SKIP: original-content integration (pass --el1=/path/to/Etherlords)")
 		return
@@ -639,16 +1131,22 @@ func _installed_content() -> void:
 	if not profile.mount("el1", folder):
 		check(false, "mount first-game content: " + profile.error)
 		return
-	for layout: String in ELFirstRandomMap.LAYOUTS:
+	if sample: _sample(profile)
+	# --only=installed_layouts, installed_persistence or installed_placement
+	# runs one part of this section.
+	var whole := _wants("installed")
+	for layout_index in ELFirstRandomMap.LAYOUTS.size():
+		if not (whole or _wants("installed_layouts")) or _skips(layout_index): continue
+		var layout: String = ELFirstRandomMap.LAYOUTS[layout_index]
 		var generator := ELFirstRandomMap.new()
 		var options := {"seed": "installed-content-check", "layout": layout, "size": 96, "players": 4}
 		var map := _generate(generator, profile, options)
 		if map != null: _geometry(map, options)
-	for version: int in [1, 2]:
+	for version: int in ([1, 2] if whole or _wants("installed_layouts") else []):
 		var options := {"version": version, "seed": "steam-compatibility", "size": 64, "players": 2}
 		if version == 2: options.merge({"layout": "archipelago", "naval": true})
 		var map := _generate(ELFirstRandomMap.new(), profile, options)
 		if map != null:
 			check(ELFirstNaval.enabled(map) == (version == 2), "installed catalog supports legacy maps and new harbor layouts")
-	_persistence(profile)
-	_installed_placement(profile)
+	if whole or _wants("installed_persistence"): _persistence(profile)
+	if whole or _wants("installed_placement"): _installed_placement(profile)
