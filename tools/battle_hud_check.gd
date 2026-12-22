@@ -84,6 +84,9 @@ func _gap() -> void:
 	check(gap == Rect2(ELHudFrame.RAIL_CLOSE + 480.0 - 480.0, 720.0 - 61.0, 480.0, 61.0), "a 1280 panel without the wide layout leaves 480 px from the rail's end")
 	check(is_zero_approx(ELHudFrame.gap_rect(null, Vector2(800, 600)).size.x), "the 800 panel has no extra width")
 	var panel := ELCombatGapPanel.new()
+	# With no game set up it is drawn before build(). A script error here fails
+	# the suite; a release engine closes without a message.
+	panel._draw()
 	panel.size = Vector2(256, 61)
 	var room := panel.area()
 	var fit := ELCombatGapPanel.cell_size(16, room.size, 2)

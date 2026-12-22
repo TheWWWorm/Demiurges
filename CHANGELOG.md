@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.49.2
+
+- Fixed the game closing right after it started when no Etherlords game had been set up and no Steam copy was found. The screen for choosing the game folder or the GOG installer opens again.
+
 ## 0.49.1
 
 - With Research enabled in Etherlords I, all four factions can edit their deck and start the White Lord battle again.

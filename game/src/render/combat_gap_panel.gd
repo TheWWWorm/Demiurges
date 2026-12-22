@@ -282,6 +282,9 @@ func area() -> Rect2:
 	return Rect2(from, TOP, maxf(0.0, size.x - RIGHT_END.size.x - MARGIN_RIGHT - from), HEIGHT)
 
 func _draw() -> void:
+	# Not built yet: with no game set up the panel is drawn (behind the game
+	# files screen) before build(). A release engine crashes on the null layers.
+	if _icons == null: return
 	_icons.queue_redraw()
 	_marks.queue_redraw()
 	if _art == null: return
