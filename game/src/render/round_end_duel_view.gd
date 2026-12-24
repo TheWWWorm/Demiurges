@@ -1,17 +1,25 @@
 class_name ELRoundEndDuelView
 extends Control
 ## Second-game round-end duel screen (CRoundEndDuel, Controls
-## "RoundEndDuelScreen") in the read-only form the replay player opens from its
-## Inventory button (with the replay flag):
-## hero name, portrait, life and level, specialisation, five skills, two rows
-## of artifacts, the reserve ("bag", 8x5 cells scrolled by row) and the
-## 16-slot active deck, with Close in place of OK and Surrender.
+## "RoundEndDuelScreen"): hero name, portrait, life and level, specialisation,
+## five skills, two rows of artifacts, the reserve ("bag", 8x5 cells scrolled
+## by row) and the 16-slot active deck. It opens in two forms.
+##
+## Between the rounds of a match (`link`: ELNetworkDuel, or ELLocalRoundDeck of
+## a local player) the player changes the deck, with OK, Surrender and online
+## the time left. A reserve spell and one of the deck change places: click one
+## and then the other, or drag. The right button puts a carried spell back.
+##
+## The replay player's Inventory button shows it read-only,
+## with Close in place of OK and Surrender.
 ## Close (0x1420) keeps nothing and reports back to the player, which then
 ## shows the other hero. Cards and artifacts show their tooltips.
 ## The panel is centred like the hero bag screen (InventoryScreen shift
 ## 112,14); its own registry row carries no shift for 1024x768.
 
 signal closed
+signal accepted
+signal surrendered
 
 const DESIGN := Vector2(1024, 768)
 const PANEL := "RoundEndDuelScreen"
@@ -28,6 +36,10 @@ const TAN := Color8(0xd6, 0xbb, 0x88)
 const WHITE := Color(1, 1, 1)
 const HEADERS := ["RED_HdrHero", "RED_HdrLife", "RED_HdrLevel", "RED_HdrSpec", "RED_HdrSkills", "RED_HdrArtifacts", "RED_HdrBag", "RED_HdrSpells", "RED_HdrDeck"]
 const BUTTONS := ["RED_CloseBtn", "RED_DropBtn", "RED_ScrollUp1", "RED_ScrollDown1"]
+const EDIT_BUTTONS := ["RED_OkBtn", "RED_Surrender", "RED_DropBtn", "RED_ScrollUp1", "RED_ScrollDown1"]
+## Pointer travel (design pixels) that turns a press on a card into a drag.
+const DRAG_SLOP := 6.0
+const PICK_SOUND := "Buttons/Select3.wav"
 
 var profile: ELProfile
 ## The shown hero: the battle's hero record (deck, skills, artifacts, ...).
@@ -44,10 +56,29 @@ var _paths: Dictionary = {}
 var _controls: Dictionary = {}
 var _rows: Dictionary = {}
 var _pieces: Array[Dictionary] = []
+var _link: Object
+var _cursor: Control
+var _message: Label
+## The carried card ([zone, index]), the pressed one and where it was pressed.
+var _picked: Array = []
+var _pressed: Array = []
+var _press_at := Vector2.ZERO
+var _dragging := false
+var _mouse := Vector2(-1000, -1000)
+
+## The screen that changes `link`'s deck for the next round.
+func edit(source: ELProfile, link: Object, title: String, template := "") -> bool:
+	_link = link
+	var preset: Dictionary = link.round_preset()
+	if template.is_empty(): template = ELDuelPresets.hero_template(source, preset)
+	return build(source, {"template": template, "maximum": ELDuelPresets.health(source, preset, template), "level": preset.level,
+		"spec": preset.get("specialization", "NONE"), "skills": preset.get("skills", {}), "artifacts": preset.get("artifacts", []),
+		"deck": preset.cards}, preset.get("reserve", {}), title)
 
 ## Builds the screen for one hero. `reserve` is {code: count}; `title` the
 ## hero's name. Returns false when the original art is missing.
 func build(source: ELProfile, shown: Dictionary, reserve: Dictionary, title: String) -> bool:
+	var button_names: Array = BUTTONS if _link == null else EDIT_BUTTONS
 	profile = source
 	hero = shown
 	for definition: Dictionary in profile.table("InterfaceTextures").values():
@@ -59,7 +90,7 @@ func build(source: ELProfile, shown: Dictionary, reserve: Dictionary, title: Str
 		var copy := row.duplicate()
 		copy.masks = masks if masks is Array else ([] if masks == null or str(masks) == "None" else [masks])
 		var control := str(row.get("Ctrl", ""))
-		if control == PANEL or control in BUTTONS:
+		if control == PANEL or control in button_names:
 			if not _rows.has(control): _rows[control] = []
 			_rows[control].append(copy)
 	if not _rows.has(PANEL) or not _controls.has(PANEL): return false
@@ -110,25 +141,119 @@ func build(source: ELProfile, shown: Dictionary, reserve: Dictionary, title: Str
 			var code := str(skills[index])
 			text = profile.text(str(ELHeroSkills.definition(profile, code, int(shown.skills[code])).get("Name", code)))
 		_label("RED_Skill%d" % (index + 1), text, 16, HORIZONTAL_ALIGNMENT_LEFT, WHITE)
-	for control: String in BUTTONS:
+	for control: String in button_names:
 		var button := PieceButton.make(self, control)
 		var key := str(_controls.get(control, {}).get("ToolTip", ""))
 		button.tooltip_text = "" if key.is_empty() else profile.text(key)
 		canvas.add_child(button)
 		buttons[control] = button
-	buttons.RED_CloseBtn.pressed.connect(func(): closed.emit())
-	# Choosing another specialisation would be discarded by Close; the remake
-	# leaves the drop button disabled instead of offering a list with no effect.
+	if _link == null: buttons.RED_CloseBtn.pressed.connect(func(): closed.emit())
+	else: _build_editing()
+	# A preset has one specialisation: there is no other to choose.
 	buttons.RED_DropBtn.disabled = true
 	buttons.RED_ScrollUp1.pressed.connect(scroll_bag.bind(-1))
 	buttons.RED_ScrollDown1.pressed.connect(scroll_bag.bind(1))
 	var tips := ELCombatTooltip.new()
+	tips.blocked = func() -> bool: return not _picked.is_empty()
 	canvas.add_child(tips)
 	tips.setup(profile)
 	_refresh_scroll()
 	resized.connect(_layout)
 	_layout()
 	return true
+
+func _build_editing() -> void:
+	buttons.RED_OkBtn.pressed.connect(accept)
+	buttons.RED_Surrender.pressed.connect(func(): surrendered.emit())
+	_message = _label("RED_HdrEnemyName", "", 13, HORIZONTAL_ALIGNMENT_CENTER, TAN)
+	_message.clip_text = false
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_label("RED_Timeout", "", 18, HORIZONTAL_ALIGNMENT_CENTER, WHITE)
+	show_time(_link.deck_time_remaining())
+	surface.gui_input.connect(_edit_input)
+	_cursor = Control.new()
+	_cursor.name = "CarriedCard"
+	_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(_cursor)
+	_cursor.draw.connect(_draw_cursor)
+	tree_exiting.connect(func(): ELCursorDriver.carry(profile, null))
+
+func accept() -> void:
+	_pick([])
+	accepted.emit()
+
+## The time left to change an online deck; none (-1) between local rounds.
+func show_time(seconds: int) -> void:
+	labels.RED_Timeout.visible = seconds >= 0
+	if seconds >= 0: labels.RED_Timeout.text = "%02d:%02d" % [seconds / 60, seconds % 60]
+
+# --- Changing the deck ----------------------------------------------------------
+
+func _edit_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_mouse = event.position
+		if not _pressed.is_empty() and not _dragging and event.button_mask & MOUSE_BUTTON_MASK_LEFT and _mouse.distance_to(_press_at) > DRAG_SLOP:
+			_dragging = true
+			_pick(_pressed)
+		if not _picked.is_empty(): _cursor.queue_redraw()
+		return
+	if not event is InputEventMouseButton: return
+	_mouse = event.position
+	if event.button_index == MOUSE_BUTTON_LEFT:
+		var target := hit(_mouse)
+		if event.pressed:
+			_pressed = target if target[0] in ["bag", "deck"] else []
+			_press_at = _mouse
+			_dragging = false
+			return
+		if _dragging:
+			place(target)
+			_pick([])
+		elif _mouse.distance_to(_press_at) <= DRAG_SLOP: click(target)
+		_pressed = []
+		_dragging = false
+	elif event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_RIGHT: _pick([])
+			MOUSE_BUTTON_WHEEL_UP: scroll_bag(-1)
+			MOUSE_BUTTON_WHEEL_DOWN: scroll_bag(1)
+
+func click(target: Array) -> void:
+	var card: bool = target[0] in ["bag", "deck"]
+	if _picked.is_empty() or (target[0] == "bag" and _picked[0] == "bag" and target != _picked):
+		if card: _pick(target)
+		ELUiSounds.play(profile, PICK_SOUND if card else "")
+		return
+	place(target)
+	_pick([])
+
+## Puts the carried card at `target`: the two cards change places.
+func place(target: Array) -> void:
+	if _picked.is_empty() or target == _picked or not target[0] in ["bag", "deck"]: return
+	var done := false
+	if _picked[0] == "deck" and target[0] == "deck": done = _link.reorder_round_spells(_picked[1], target[1])
+	elif _picked[0] != target[0]:
+		var slot := int(_picked[1] if _picked[0] == "deck" else target[1])
+		var from := int(_picked[1] if _picked[0] == "bag" else target[1])
+		done = _link.swap_round_spell(slot, bag[from])
+		if done: bag[from] = deck[slot]
+	else: return
+	_message.text = "" if done else profile.text("T_MB_SHOP_4_EQUAL_SPELLS_IN_DECK").strip_edges()
+	ELUiSounds.play(profile, PICK_SOUND if done else ELUiSounds.ERROR)
+	deck.assign(_link.round_preset().cards)
+
+func _pick(target: Array) -> void:
+	_picked = target
+	if _cursor == null: return
+	_cursor.queue_redraw()
+	surface.queue_redraw()
+
+func _draw_cursor() -> void:
+	var icon: Texture2D = null
+	if not _picked.is_empty(): icon = profile.card_icon((bag if _picked[0] == "bag" else deck)[_picked[1]])
+	# The original's cursor becomes the icon; drawn here only without one.
+	if ELCursorDriver.carry(profile, icon) or icon == null or _mouse.x < -500: return
+	_cursor.draw_texture_rect(icon, Rect2(_mouse - ICON * 0.5, ICON), false)
 
 func caption(control: String) -> String:
 	return profile.text(str(_controls.get(control, {}).get("Text", "Ctrl" + control))).strip_edges()
@@ -217,9 +342,12 @@ func draw_surface(target: Control) -> void:
 	_draw_portrait(target)
 	_draw_skills(target)
 	for index in bag.size():
+		if _picked == ["bag", index]: continue
 		var rect := cell_rect("bag", index)
 		if rect.size != Vector2.ZERO: _draw_icon(target, profile.card_icon(bag[index]), rect)
-	for index in deck.size(): _draw_icon(target, profile.card_icon(deck[index]), cell_rect("deck", index))
+	for index in deck.size():
+		if _picked == ["deck", index]: continue
+		_draw_icon(target, profile.card_icon(deck[index]), cell_rect("deck", index))
 	var items := artifacts()
 	for index in items.size(): _draw_icon(target, profile.card_icon(_artifact_spell(items[index])), cell_rect("artifact", index))
 
@@ -277,7 +405,9 @@ func card_tooltip(card: String) -> String:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if visible and event.is_pressed() and (event as InputEventKey).keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]:
 		get_viewport().set_input_as_handled()
-		closed.emit()
+		if _link == null: closed.emit()
+		elif event.keycode == KEY_ESCAPE: _pick([])
+		else: accept()
 
 class Surface extends Control:
 	var view

@@ -29,7 +29,9 @@ static func fingerprint(run: ELPuzzles.Run) -> String:
 ## A single instruction, using the current card rail and exact piece numbers.
 ## These numbers also appear in generated-puzzle creature tooltips/inspection.
 static func describe(duel: ELDuel, raw: Dictionary) -> String:
-	if duel == null: return ""
+	return ELRemakeText.prose(_describe(duel, raw), duel.profile) if duel != null else ""
+
+static func _describe(duel: ELDuel, raw: Dictionary) -> String:
 	var action := ELPuzzleProof.command(duel, raw)
 	var ru := ELRemakeText.language(duel.profile) == "ru"
 	var kind := String(action.get("kind", ""))
@@ -254,7 +256,7 @@ class Job:
 			_: _finish("error", "This position cannot be analysed with live tactical advice.", "Эту позицию нельзя проверить тактической подсказкой.")
 
 	func _finish(status: String, english: String, russian: String) -> void:
-		result = {"status": status, "text": russian if _ru else english, "state_key": state_key,
+		result = {"status": status, "text": russian if _ru else ELRemakeText.prose(english, _position.profile if _position != null else null), "state_key": state_key,
 			"nodes": nodes, "elapsed_ms": float(Time.get_ticks_usec() - _started) / 1000.0,
 			"remaining_own_turns": _remaining}
 		done = true

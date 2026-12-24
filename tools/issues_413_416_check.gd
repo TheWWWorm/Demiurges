@@ -92,12 +92,16 @@ func _run() -> void:
 
 # --- #415 and the prompt's dashes ---------------------------------------------
 
-func _press(spells: ELGlobalSpellsView, list: int, id: int) -> void:
+func _press(map_view: ELAdventureView, spells: ELGlobalSpellsView, list: int, id: int) -> void:
 	var index: int = spells._targets[list].find(id)
 	spells.prompt_scrolls[list] = clampi(index, 0, maxi(0, spells._targets[list].size() - ELGlobalSpellsView.VISIBLE))
 	spells._refresh_prompt()
 	spells.prompt.press_call.call(spells.prompt_cell(list, index - spells.prompt_scrolls[list]).get_center())
 	await frames(3)
+	# The camera glides there.
+	for wait in 600:
+		if not map_view.scroll_gliding: break
+		await process_frame
 
 func _near(map: ELAdventureView, item: Dictionary) -> bool:
 	var goal := ELAdventureScene.world_position(item.x, item.y)
@@ -140,12 +144,12 @@ func _remote_use(map: ELAdventureView) -> void:
 	for id: int in spells._targets[hero_list]:
 		if not _near(map, state.object(id)): far_hero = id
 	if far_hero >= 0:
-		await _press(spells, hero_list, far_hero)
+		await _press(map, spells, hero_list, far_hero)
 		check(_near(map, state.object(far_hero)), "#415: picking a hero moves the camera to that hero")
 		await shot("415-hero")
 	for id: int in [shops[0], shops[1]]:
 		if not spells._targets[shop_list].has(id): continue
-		await _press(spells, shop_list, id)
+		await _press(map, spells, shop_list, id)
 		check(_near(map, state.object(id)), "#415: picking a shop moves the camera to that shop")
 		await shot("415-416-shop-%d" % id)
 	check(ELUpgradeMarks.count(state.map.profile, state.object(shops[0])) == 3 and ELUpgradeMarks.count(state.map.profile, state.object(shops[1])) == 1, "#416: a shop's dashes follow its tier (3 when fully upgraded, 1 as built)")

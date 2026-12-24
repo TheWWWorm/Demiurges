@@ -110,6 +110,7 @@ func build(source: ELProfile) -> bool:
 	_connect("EscExitMM", exit_requested)
 	_connect("EscExitWin", quit_requested)
 	_footer = HBoxContainer.new()
+	ELUiSounds.cover(_footer, profile)
 	_footer.add_theme_constant_override("separation", 10)
 	canvas.add_child(_footer)
 	# Remake-only: the remake battle menu (editions, practice setup, saves...).

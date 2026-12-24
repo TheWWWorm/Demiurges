@@ -95,6 +95,8 @@ var _daylight_seen := Vector3(-1, -1, -1)
 const EDGE_FADE_START := 16.0
 const EDGE_FADE_END := 27.5
 const SKY_EXPOSURE_POWER := 1.25
+## Where the darker rim of a night begins and ends (wider in a wider arena).
+var edge_fade := Vector2(EDGE_FADE_START, EDGE_FADE_END)
 var edge_parameters := Vector4(EDGE_FADE_START, EDGE_FADE_END, 1.0, 0.0)
 var edge_world_to_local := Transform3D.IDENTITY
 ## Upper bound of ambient plus sun on scenery (1 = the originals' full brightness).
@@ -195,6 +197,7 @@ var _atmosphere_seen := Vector3(-1.0, -1.0, -1.0)
 var _water_sun_seen := Vector3.ZERO
 
 static func title(id: String) -> String:
+	if ELAllodsArenas.PLACES.has(id): return ELAllodsArenas.title(id)
 	var names := {"Green": "Vital forest", "Red": "Chaot desert", "Black": "Synthet wasteland", "Blue": "Kinet mountains",
 		"Fort": "Fortress", "Ether": "Ether plane", "Dungeon": "Dungeon", "White": "White Lord's arena",
 		"Ship": "Ship", "ChaotsCity": "Chaot city", "VitalsCity": "Vital city", "SynthetsCity": "Synthet city", "KinetsCity": "Kinet city"}
@@ -204,13 +207,17 @@ static func title(id: String) -> String:
 func build(profile: ELProfile, arena_id := "Green.001") -> bool:
 	_profile = profile
 	scene_id = arena_id
-	definition = profile.table("CombatSceneDB").get(arena_id, {})
+	var place := ELAllodsArenas.PLACES.has(arena_id) and ELAllodsArenas.new().build(self, arena_id)
+	if not place:
+		arena_id = ELAllodsArenas.stand_in(arena_id)
+		scene_id = arena_id
+		definition = profile.table("CombatSceneDB").get(arena_id, {})
 	if definition.is_empty():
 		errors.append("Missing arena " + arena_id)
 		return false
 	if definition.get("CustomCity", false):
 		preload("res://src/render/kinet_city.gd").new().build(self)
-	else:
+	elif not place:
 		_ground = _add_model(profile, "cosu%d" % int(definition.SurfaceFigure), "CombatScenes/" + definition.SurfaceTexture)
 	var ids: Array = definition.Objects
 	var textures: Array = definition.Textures
@@ -508,7 +515,7 @@ func _sync_light() -> void:
 	var to_local := (global_transform if is_inside_tree() else transform).affine_inverse()
 	var endpoint := pow(clampf(maxf(_atmosphere_seen.x, maxf(_atmosphere_seen.y, _atmosphere_seen.z)), 0.0, 1.0), SKY_EXPOSURE_POWER)
 	var enabled := ELDayNight.outdoor_arena(scene_id) and environment_settings.has_meta(ELDayNight.LIGHT_GAIN)
-	var edge := Vector4(EDGE_FADE_START, EDGE_FADE_END, endpoint, 1.0 if enabled else 0.0)
+	var edge := Vector4(edge_fade.x, edge_fade.y, endpoint, 1.0 if enabled else 0.0)
 	if ambient == _ambient_seen and daylight == _daylight_seen and edge == edge_parameters and to_local == edge_world_to_local: return
 	_ambient_seen = ambient
 	_daylight_seen = daylight
@@ -713,7 +720,7 @@ func _load_sky_mask(profile: ELProfile) -> void:
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if parsed is Dictionary: _sky_mask_paths = parsed.get("scenes", parsed)
 		_sky_mask_manifest_read = true
-	var sky_id := "Blue.001" if definition.get("CustomCity", false) else scene_id
+	var sky_id := "Blue.001" if definition.get("CustomCity", false) else str(definition.get("Sky", scene_id))
 	var name := str(_sky_mask_paths.get(profile.id + ":" + sky_id, ""))
 	if name.is_empty(): return
 	var key := "__sky_mask__/" + name
@@ -924,21 +931,26 @@ func _build_background(profile: ELProfile) -> void:
 	vertices.resize(32)
 	uvs.resize(32)
 	var city := bool(definition.get("CustomCity", false))
-	var radius := preload("res://src/render/kinet_city.gd").RADIUS if city else 28.5
+	var radius: float = preload("res://src/render/kinet_city.gd").RADIUS if city else definition.get("Radius", 28.5)
+	# A place of Evil Islands ends in hills and dips: its ring has a level foot.
+	var place := definition.has("Radius")
+	# A panel that must not be seen gives way to another, ~n mirrored.
+	var panels: Array = definition.get("Panels", [0, 1, 2, 3])
 	for panel in 4:
 		var section := 3 - panel
-		var quad: Array = corners[panel]
+		var mirrored: bool = panels[panel] < 0
+		var quad: Array = corners[~panels[panel] if mirrored else panels[panel]]
 		for j in 4:
 			var angle := (section * 3 + j) * PI / 6.0
 			var x := cos(angle) * radius
 			var z := -sin(angle) * radius
 			var index := section * 4 + j
-			vertices[index] = _backdrop_foot(Vector3(x, -2.0 if city else 0.0, z))
-			vertices[index + 16] = vertices[index] + Vector3(0, radius*1.12 if city else 20, 0)
+			vertices[index] = Vector3(x, definition.Foot, z) if place else _backdrop_foot(Vector3(x, -2.0 if city else 0.0, z))
+			vertices[index + 16] = vertices[index] + Vector3(0, radius * 0.72 if place else (radius*1.12 if city else 20), 0)
 			# Vital City exposes a white strip at the forest floor. Extend
 			# the lower edge beneath the ground, keeping the skyline fixed.
 			if scene_id == "VitalsCity.001": vertices[index].y -= 0.25
-			var f := j / 3.0
+			var f := (3 - j if mirrored else j) / 3.0
 			uvs[index] = Vector2(lerpf(quad[2].x, quad[3].x, f) / 1024.0, 1 - lerpf(quad[3].y, quad[2].y, f) / 1024.0)
 			uvs[index + 16] = Vector2(lerpf(quad[1].x, quad[0].x, f) / 1024.0, 1 - lerpf(quad[0].y, quad[1].y, f) / 1024.0)
 			if j < 3:
@@ -990,6 +1002,18 @@ func _build_background(profile: ELProfile) -> void:
 			_background_layer(arrays, front, 3)
 			var over := ELCombatEffects._texture_glow(front)
 			average = Vector3(over.x, over.y, over.z) + average * (1.0 - over.w)
+	# Mist between a place of Evil Islands and the painted distance.
+	var haze := str(definition.get("Haze", ""))
+	if not haze.is_empty():
+		var mist := Image.create_empty(4, 64, false, Image.FORMAT_RGBA8)
+		for row in 64: mist.fill_rect(Rect2i(0, row, 4, 1), Color(Color(haze), 0.92 * (1.0 - smoothstep(0.02, 0.42, row / 63.0))))
+		var mist_uvs := uvs.duplicate()
+		for i in 16:
+			mist_uvs[i] = Vector2(0.5, 0.01)
+			mist_uvs[i + 16] = Vector2(0.5, 0.99)
+		var mist_arrays := arrays.duplicate()
+		mist_arrays[Mesh.ARRAY_TEX_UV] = mist_uvs
+		_background_layer(mist_arrays, ImageTexture.create_from_image(mist), 4)
 	backdrop_colour = Color(average.x, average.y, average.z)
 	_backdrop_reference = backdrop_colour
 
@@ -1055,6 +1079,9 @@ func clear_camera_view(camera_position: Vector3, target: Vector3, framed: Array 
 		(gate.model as ELModel).visible = not (outside.length() > bearing.length() and absf(bearing.angle_to(outside)) < EDGE_SCENERY_ANGLE)
 	_near_side.clear()
 	for child: ELModel in _camera_obstacles:
+		if child.has_meta(ELAllodsArenas.STANDS):
+			child.visible = not ELAllodsArenas.obscures(child, transform.affine_inverse() * camera_position)
+			continue
 		var obscures := false
 		var bearing := Vector2(child.global_position.x, child.global_position.z)
 		var centre := Vector3.ZERO
@@ -1151,7 +1178,7 @@ func _part_covers_field(part: MeshInstance3D, camera_position: Vector3) -> bool:
 		for side in 2:
 			for slot in ELMeleePlayback.SLOTS * 2:
 				for line: ELMeleePlayback.Line in [ELMeleePlayback.Line.HOME, ELMeleePlayback.Line.FRONT]:
-					places.append(ELMeleePlayback.slot_position(side, slot, line))
+					places.append(ELMeleePlayback.slot_position(side, slot, line, _profile is ELAllodsProfile))
 		for place: Vector3 in places:
 			for height: float in FIELD_HEIGHTS:
 				_field_points.append(Vector3(place.x, ground_height(place.x, place.z) + height, place.z))
@@ -1378,8 +1405,9 @@ func _windows(part: MeshInstance3D, atlas: String, material: ShaderMaterial) -> 
 			_window_lamps.append(lamp)
 
 func _sync_windows() -> void:
-	if _window_materials.is_empty() and _fireflies == null: return
+	if _window_materials.is_empty() and _fireflies == null and _window_lamps.is_empty(): return
 	var gain := sky_phase_weights(float(environment_settings.get_meta(ELDayNight.LIGHT_PHASE, -1.0))).z
+	gain = maxf(gain, float(definition.get("LampGain", 0.0)))
 	if is_equal_approx(gain, _window_gain): return
 	_window_gain = gain
 	if scene_id == "Green.002" and _ground_fog != null:

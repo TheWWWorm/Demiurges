@@ -260,7 +260,7 @@ func _column_caption(index: int) -> String:
 	for key: String in ([sort, plain] if menu.edition == "el2" else [plain, sort]):
 		var caption := menu.text(key)
 		if not caption.is_empty() and caption != key: return caption
-	return RU_HEADERS[index] if ELRemakeText.language(profile()) == "ru" else EN_HEADERS[index]
+	return RU_HEADERS[index] if ELRemakeText.language(profile()) == "ru" else ELRemakeText.t(EN_HEADERS[index], profile())
 
 func _focus_name(id: int) -> void:
 	var edit := instance_from_id(id) as LineEdit

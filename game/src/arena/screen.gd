@@ -77,6 +77,7 @@ var _modal_focus: Control
 
 func build(data: ELProfile) -> void:
 	profile = data
+	ELUiSounds.cover(self, data)
 	profile_generation = data.generation
 	_russian = ELRemakeText.language(profile) == "ru"
 	mouse_filter = Control.MOUSE_FILTER_STOP

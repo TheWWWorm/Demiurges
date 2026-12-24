@@ -10,7 +10,8 @@ static func book_size(profile: ELProfile) -> int:
 
 static func is_spell(profile: ELProfile, card: String) -> bool:
 	var row: Dictionary = profile.table("CombatSpells").get(card, {})
-	if row.is_empty(): return false
+	# A rune of the Allods is learnt, never kept as a spell.
+	if row.is_empty() or (profile is ELAllodsProfile and ELAllodsData.RUNES.has(card)): return false
 	return str(row.get("IsArtifact", "False")) == "False" or (profile.id == "el2" and ELCatalog.ARTIFACT_EFFECTS.has(card))
 
 static func add(profile: ELProfile, hero: Dictionary, card: String, count := 1) -> bool:
@@ -40,7 +41,7 @@ static func allows(profile: ELProfile, hero: Dictionary, card: String) -> bool:
 
 static func color_enabled(hero: Dictionary, color: String) -> bool:
 	# Scenario color bans are independent of the hero's natural magic color.
-	return color in MAGIC_COLORS and hero.get("allowed_colors", {}).get(color, true)
+	return (color in MAGIC_COLORS or color == ELAllodsProfile.COLOR) and hero.get("allowed_colors", {}).get(color, true)
 
 static func swap_slots(entries: Array, from: int, to: int) -> bool:
 	if from == to or mini(from, to) < 0 or maxi(from, to) >= entries.size(): return false

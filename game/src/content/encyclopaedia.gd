@@ -76,6 +76,8 @@ static func key(profile: ELProfile, code: String, sort: String) -> Variant:
 ## A string whose code points are the CP1251 bytes of `text`, so that string
 ## comparison follows the original byte order (Ё/ё before А, then А..я).
 static func byte_order(text: String) -> String:
+	# Accented Latin letters stand with their plain ones.
+	text = ELText.fold(text)
 	var result := PackedInt32Array()
 	for index in text.length():
 		var point := text.unicode_at(index)

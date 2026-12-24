@@ -44,6 +44,10 @@ const GREEN := Color(0, 1, 0)
 ## the Colourless Plane and spell silencing (sheet and text only: no released
 ## creature has that ability, so the duel never sets it).
 const ICON_CODES := [15, 32, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 35, 36, 37]
+## Codes from here on are not cells of the original sheet: the Allods rules
+## bring symbols of their own (ELAllodsSymbols) with their own picture. Their
+## bits follow the original ones.
+const EXTRA := 256
 const FLOAT_LIFE := 3.0
 const FLOAT_SPEED := 0.8
 const FLOAT_START := 0.17
@@ -215,6 +219,7 @@ func figure_rows(figure: Dictionary) -> Dictionary:
 	var top: Vector3 = figure.get("top", Vector3.ZERO)
 	var size := glyph_size(top)
 	var anchor := camera.unproject_position(top)
+	anchor += figure.get("label_offset", Vector2.ZERO)
 	var numbers := anchor.y - size * 0.5 if not (figure.get("icons", []) as Array).is_empty() else anchor.y
 	return {"size": size, "anchor": anchor, "numbers": numbers, "icons": numbers + size, "order": numbers - size}
 
@@ -245,9 +250,16 @@ func icon_rects(figure: Dictionary) -> Array:
 	var size: float = rows.size
 	var x: float = rows.anchor.x - icons.size() * size * 0.5
 	for i in icons.size():
-		result.append({"id": int(figure.get("id", -1)), "bit": ICON_CODES.find(int(icons[i])),
+		result.append({"id": int(figure.get("id", -1)), "bit": bit_of(int(icons[i])),
 			"rect": Rect2(x + i * size, rows.icons, size, size)})
 	return result
+
+## The icon bit of a glyph code, and back; -1 for a glyph that is no icon.
+static func bit_of(code: int) -> int:
+	return ICON_CODES.find(code) if code < EXTRA else ICON_CODES.size() + code - EXTRA
+
+static func code_of_bit(bit: int) -> int:
+	return ICON_CODES[bit] if bit < ICON_CODES.size() else EXTRA + bit - ICON_CODES.size()
 
 ## The icon under a screen point, as icon_rects gives it, else {}. Like the
 ## original, which keeps each icon's screen
@@ -274,7 +286,7 @@ func icon_at(point: Vector2) -> Dictionary:
 		for candidate in range(maxi(0, index - 1), mini(icons.size(), index + 2)):
 			var rect := Rect2(x + candidate * size, rows.icons, size, size)
 			if not rect.has_point(point): continue
-			var bit := ICON_CODES.find(int(icons[candidate]))
+			var bit := bit_of(int(icons[candidate]))
 			if bit < 0: continue
 			depth = distance
 			found = {"id": int(figure.get("id", -1)), "bit": bit, "rect": rect}
@@ -339,6 +351,10 @@ func _draw_codes(codes: Array, colour: Color, centre: float, y: float, size: flo
 		x += size
 
 func _draw_glyph(code: int, colour: Color, rect: Rect2) -> void:
+	if code >= EXTRA:
+		var own := ELAllodsSymbols.sheet()
+		if own != null: draw_texture_rect_region(own, rect, ELAllodsSymbols.region(code), colour)
+		return
 	draw_texture_rect_region(sheet, rect, cell_rect(code), colour)
 
 ## The marker (sword three cells wide, or shield two cells tall) with the

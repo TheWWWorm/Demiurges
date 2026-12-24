@@ -21592,13 +21592,13 @@
     },
     {
       "authored": true,
-      "briefing": "Win this turn. The enemy has eight health. Your two bats face an Air Elemental and Aviak Scout; the Elemental strengthens the Scout with its aura. Your two Great Finguses each have a two-damage sting. You have one ether and Zap in hand.",
-      "briefing_ru": "Победите за этот ход. У врага восемь здоровья. Вашим двум летучим мышам противостоят Воздушный Элементаль и Авиак-разведчик; аура Элементаля усиливает Разведчика. Каждый из двух Великих Фингусов может ужалить на два урона. У вас один эфир и Электрошок.",
+      "briefing": "Win this turn. The enemy has eight health. Your two bats face an Aviak Elder and Aviak Scout; the Elder strengthens the Scout with its aura. Your two Great Finguses each have a two-damage sting. You have one ether and Zap in hand.",
+      "briefing_ru": "Победите за этот ход. У врага восемь здоровья. Вашим двум летучим мышам противостоят Старейшина авиаков и Авиак-разведчик; аура Старейшины усиливает Разведчика. Каждый из двух Великих Фингусов может ужалить на два урона. У вас один эфир и Электрошок.",
       "category": "Battlecraft IV · Creative lethals",
       "category_ru": "Тактика боя IV · Смертельные комбинации",
       "expansion": "battlecraft-v4",
-      "explanation": "Sting both flyers. The Air Elemental has three toughness, and its aura makes the Aviak Scout 2/3, so both survive the two damage. Finish the Elemental with Zap: the Scout loses its aura bonus and its retained damage becomes lethal too. The Giant Bat and Bat then deal exactly eight.",
-      "explanation_ru": "Ужальте обоих летунов. У Воздушного Элементаля три стойкости, а его аура делает Авиака-разведчика 2/3, поэтому оба переживут два урона. Добейте Элементаля Электрошоком: Разведчик потеряет бонус ауры, и полученный им урон тоже станет смертельным. Гигантская Летучая Мышь и Летучая Мышь затем нанесут ровно восемь.",
+      "explanation": "Sting both flyers. The Aviak Elder has three toughness, and its aura makes the Aviak Scout 2/3, so both survive the two damage. Finish the Elder with Zap: the Scout loses its aura bonus and its retained damage becomes lethal too. The Giant Bat and Bat then deal exactly eight.",
+      "explanation_ru": "Ужальте обоих летунов. У Старейшины авиаков три стойкости, а его аура делает Авиака-разведчика 2/3, поэтому оба переживут два урона. Добейте Старейшину Электрошоком: Разведчик потеряет бонус ауры, и полученный им урон тоже станет смертельным. Гигантская Летучая Мышь и Летучая Мышь затем нанесут ровно восемь.",
       "hero_names": [
         "Lethal tactician",
         "Defending commander"
@@ -21610,12 +21610,12 @@
       "hints": [
         "Both attacking bats must connect.",
         "Neither shot can be wasted on the enemy hero.",
-        "Sting both flyers, then finish the Air Elemental with Zap. Its lost aura makes the Scout's two damage lethal."
+        "Sting both flyers, then finish the Aviak Elder with Zap. Its lost aura makes the Scout's two damage lethal."
       ],
       "hints_ru": [
         "Обе атакующие мыши должны ударить героя.",
         "Нельзя тратить выстрел на героя.",
-        "Ужальте обоих летунов, затем добейте Воздушного Элементаля Электрошоком. Без его ауры два урона станут смертельными для Разведчика."
+        "Ужальте обоих летунов, затем добейте Старейшину авиаков Электрошоком. Без его ауры два урона станут смертельными для Разведчика."
       ],
       "id": "el1_tactical_v2_battlecraft_lethal_crossed_sights",
       "level": 3,

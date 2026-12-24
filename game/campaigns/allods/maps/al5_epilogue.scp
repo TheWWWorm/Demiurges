@@ -1,0 +1,44 @@
+-- Epilogue, "Four Victories". Everybody won, and somebody pays for the nails.
+
+function Local_Hook_OnStep()
+  if not Idle() then return nil; end;
+  if Once( "Scene" ) then Scene(); end;
+end;
+
+-- The fog lifts everywhere at the start, so that no cut finds it.
+function Uncover( name, x, y )
+  ExStartObservation( name, x, y, 9 );
+end;
+
+function Look( x, y, colour )
+  CutTo( x, y );
+  Later( "SetEmphasisColor", colour );
+  AddCommandStartEmphasis( "Congratulation" );
+  ExAddCommandWait( 1300 );
+end;
+
+function Scene()
+  Uncover( "konnar", V_KONNAR_X, V_KONNAR_Y );
+  Uncover( "mirabell", V_MIRABELL_X, V_MIRABELL_Y );
+  Uncover( "eileen", V_EILEEN_X, V_EILEEN_Y );
+  Uncover( "alpha", V_ALPHA_X, V_ALPHA_Y );
+  Uncover( "smithy", V_SMITHY_X, V_SMITHY_Y );
+  ExAddCommandCameraAttach( nil );
+  Look( V_KONNAR_X, V_KONNAR_Y, "Red" );
+  Play_S01();
+  Look( V_MIRABELL_X, V_MIRABELL_Y, "Blue" );
+  Play_S02();
+  Look( V_EILEEN_X, V_EILEEN_Y, "Green" );
+  Play_S03();
+  Look( V_ALPHA_X, V_ALPHA_Y, "Black" );
+  Play_S04();
+  Look( V_SMITHY_X, V_SMITHY_Y, "Green" );
+  AddCommandOrientEachOther( ZAK, NAYA );
+  Still();
+  Play_S05( 6, 8 );
+  AddCommandOrientEachOther( ZAK, BABUR );
+  ExAddCommandWait( 500 );
+  Play_S05( 1, 5 );
+  ExAddCommandWait( 1200 );
+  ExAddCommandWin();
+end;

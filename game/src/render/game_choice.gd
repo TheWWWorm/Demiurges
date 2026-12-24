@@ -122,8 +122,8 @@ static func plain(button: Button) -> void:
 	_dressed.append(weakref(button))
 	_dress(button)
 
-static func _dress(button: Button) -> void:
-	var art := not _looks.is_empty()
+static func _dress(button: Button, looks := _looks) -> void:
+	var art := not looks.is_empty()
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# A chosen game (a toggle held down) shows the pushed plate with a gold
 	# caption; captions brighten on hover.
@@ -137,8 +137,8 @@ static func _dress(button: Button) -> void:
 	button.add_theme_constant_override("outline_size", 3 if art else 0)
 	if art:
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			button.add_theme_stylebox_override(state, _looks[state])
-		button.add_theme_font_override("font", _looks.font)
+			button.add_theme_stylebox_override(state, looks[state])
+		button.add_theme_font_override("font", looks.font)
 	else:
 		button.add_theme_stylebox_override("normal", _plate(0.72, Color(INK, 0.3)))
 		button.add_theme_stylebox_override("hover", _plate(0.8, Color(INK, 0.6)))

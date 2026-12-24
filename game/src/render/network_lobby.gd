@@ -351,6 +351,7 @@ static func group(parent: HBoxContainer, caption: String) -> VBoxContainer:
 ## is resized to leave room for the remake's connection and match settings.
 ## A game with the menu kit's pieces gets the kit's look instead.
 static func style_dialog(dialog: AcceptDialog, profile: ELProfile, panel: String) -> void:
+	ELUiSounds.cover(dialog, profile)
 	var kit := ELMenuKit.for_profile(profile)
 	if kit != null and kit.dress_dialog(dialog, ELRemakeText.t("Back", profile)): return
 	dialog.exclusive = true

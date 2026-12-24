@@ -1,0 +1,94 @@
+{
+"id": "al0_fragment",
+"title": "AL0_NAME",
+"size": [40, 40],
+"seed": 7,
+"daylight": "night",
+"base": {"kind": 4, "mix": [{"kind": 5, "share": 0.35, "grain": 7}, {"kind": 18, "share": 0.12, "grain": 5}]},
+"zones": [
+	{"center": [19.5, 20], "radius": [7, 6], "ragged": 1.6, "kind": 5, "mix": [{"kind": 3, "share": 0.4, "grain": 3}, {"kind": 18, "share": 0.2, "grain": 3}]}
+],
+"roads": [
+	{"path": [[2, 18], [9, 19], [15, 19]], "width": 1.4, "kind": 5, "wobble": 0.8, "clear": 1.2, "share": 0.88},
+	{"path": [[19, 20], [19, 28], [18, 37]], "width": 1.4, "kind": 5, "wobble": 0.8, "clear": 1.2, "share": 0.88},
+	{"path": [[24, 19], [31, 18], [38, 19]], "width": 1.4, "kind": 5, "wobble": 0.8, "clear": 1.2, "share": 0.88}
+],
+"clearings": [
+	{"center": [19.5, 19], "radius": [9.5, 8], "ragged": 0.8},
+	{"path": [[2, 18], [9, 19], [15, 19]], "width": 4, "ragged": 0.8},
+	{"path": [[19, 20], [19, 28], [18, 37]], "width": 4, "ragged": 0.8},
+	{"path": [[24, 19], [31, 18], [38, 19]], "width": 4, "ragged": 0.8}
+],
+"masses": [
+	{"sides": ["n", "e", "s", "w"], "depth": 3.5, "ragged": 1.5, "style": "snow_cliff"},
+	{"center": [7, 30], "radius": [6, 6], "ragged": 1.4, "style": "snow_cliff"},
+	{"center": [33, 29], "radius": [5, 7], "ragged": 1.4, "style": "snow_cliff"},
+	{"center": [33, 8], "radius": [5, 4], "ragged": 1.4, "style": "snow_cliff"},
+	{"center": [6, 8], "radius": [4, 4], "ragged": 1.4, "style": "snow_cliff"},
+	{"center": [12, 31], "radius": [6, 5], "ragged": 1.6, "share": 0.6, "drift": 4, "style": "snow_forest"},
+	{"center": [27, 31], "radius": [6, 5], "ragged": 1.6, "share": 0.6, "drift": 4, "style": "snow_forest"},
+	{"center": [10, 9], "radius": [6, 4], "ragged": 1.6, "share": 0.6, "drift": 4, "style": "snow_forest"},
+	{"center": [29, 10], "radius": [5, 4], "ragged": 1.6, "share": 0.5, "drift": 4, "style": "snow_forest"}
+],
+"scatter": [
+	{"rect": [0, 0, 40, 40], "ragged": 0, "style": "snowfield", "density": 0.14, "share": 0.5, "drift": 4, "kinds": [4, 5, 18]}
+],
+"sheltered": [[17, 21, 5, 4]],
+"groups": {"PORTAL_LIGHT": {"hidden": true}},
+"prefabs": [
+	{"prefab": "synthet_portal", "at": [14, 15], "name": "SITE"}
+],
+"place": [
+	["ei:ring_light", 17, 21, 0, {"group": "PORTAL_LIGHT", "over": true}], ["BlackSettlement01", 10, 22, 0], ["BlackSettlement04", 27, 20, 0], ["BlackSettlement03", 9, 13, 0], ["BlackSettlement07", 28, 14, 0], ["ei:crate", 12, 14, 0],
+	["ei:crate", 26, 16, 0], ["ei:crate", 27, 16, 0], ["ei:big_machine", 22, 25, 0], ["ei:joon_column_broken", 12, 26, 0], ["ei:joon_colossus", 13, 29, 0], ["ei:joon_column", 24, 28, 0],
+	["ei:joon_block", 13, 24, 0], ["ei:joon_rubble", 21, 28, 0], ["ei:iron_torch", 15, 14, 0], ["ei:iron_torch", 23, 14, 0], ["ei:campfire", 18, 12, 0]
+],
+"lines": [
+	{"piece": "BlackFence01|BlackFence03", "corner": "BlackFence02", "path": [[8, 12], [8, 16]], "broken": 0},
+	{"piece": "BlackFence01|BlackFence03", "corner": "BlackFence02", "path": [[31, 12], [31, 15]], "broken": 0}
+],
+"points": {"RING_POINT": [19, 20], "KONNAR_FROM": [7, 19], "KONNAR_AT": [14, 19], "EILEEN_FROM": [17, 30], "EILEEN_AT": [16, 21], "MIRABELL_FROM": [33, 18], "MIRABELL_AT": [25, 19]},
+"players": [
+	{"id": 1, "color": "Black", "name": "AL_P_SYNTHETS", "allies": [2], "friends": [3]},
+	{"id": 2, "color": "Black", "name": "AL_P_SYNTHETS"},
+	{"id": 3, "color": "Red", "name": "AL_P_CHAOTS", "friends": [1]},
+	{"id": 4, "color": "Green", "name": "AL_P_VITALS", "friends": [1]},
+	{"id": 5, "color": "Blue", "name": "AL_P_KINETS", "friends": [1]}
+],
+"mobs": {
+	"alpha": {"title": "AL_N_ALPHA", "shape": "BlackMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"lambda": {"title": "AL_N_LAMBDA", "shape": "BlackMale-3", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"konnar": {"title": "AL_N_KONNAR", "shape": "RedMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"eileen": {"title": "AL_N_EILEEN", "shape": "GreenMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"mirabell": {"title": "AL_N_MIRABELL", "shape": "BlueMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"soldier": {"title": "AL_N_SYNTHET", "shape": "BlackMaleWarrior-1", "hero": true, "level": 5, "hp": 22, "deck": {}},
+	"soldier2": {"title": "AL_N_SYNTHET", "shape": "BlackFemaleWarrior-1", "hero": true, "level": 5, "hp": 22, "deck": {}}
+},
+"actors": [
+	{"name": "ALPHA", "mob": "alpha", "player": 1, "at": [19, 16], "turn": 0},
+	{"name": "LAMBDA", "mob": "lambda", "player": 2, "at": [21, 18], "turn": 0},
+	{"name": "KONNAR", "mob": "konnar", "player": 3, "at": [7, 19], "hidden": true},
+	{"name": "EILEEN", "mob": "eileen", "player": 4, "at": [17, 30], "hidden": true},
+	{"name": "MIRABELL", "mob": "mirabell", "player": 5, "at": [33, 18], "hidden": true},
+	{"name": "SOLDIER_1", "mob": "soldier2", "player": 2, "at": [14, 13], "turn": 0},
+	{"name": "SOLDIER_2", "mob": "soldier", "player": 2, "at": [17, 13], "turn": 0},
+	{"name": "SOLDIER_3", "mob": "soldier2", "player": 2, "at": [21, 13], "turn": 0},
+	{"name": "SOLDIER_4", "mob": "soldier", "player": 2, "at": [24, 13], "turn": 0},
+	{"name": "SOLDIER_5", "mob": "soldier2", "player": 2, "at": [12, 20], "turn": 0},
+	{"name": "SOLDIER_6", "mob": "soldier", "player": 2, "at": [25, 23], "turn": 0}
+],
+"lights": [
+	{"at": [19, 16], "height": 3, "radius": 15, "color": [160, 200, 255]},
+	{"at": [13, 20], "height": 2, "radius": 10, "color": [80, 170, 255]},
+	{"at": [27, 20], "height": 2, "radius": 10, "color": [80, 170, 255]}
+],
+"weather": [
+	{"area": [0, 0, 39, 39], "every": [1, 1], "effects": [["snow", 60, 90]]}
+],
+"music": [
+	{"area": [0, 0, 39, 39], "themes": ["Colorless"]}
+],
+"playthrough": [
+	{"wait": "idle"}
+]
+}

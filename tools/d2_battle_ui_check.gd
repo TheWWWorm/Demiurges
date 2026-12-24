@@ -80,7 +80,7 @@ func _precombat_font(profile: ELProfile) -> void:
 	panel.build(hud)
 	var state := ELAdventureSession.new()
 	state.objects = {1: {"title": 'Альфа-100Ф "Сталь"'}, 2: {"title": 'Омега-300В "Безрассудный"'}}
-	panel.open(state, 1, 2, [-1, -1])
+	panel.open([{"title": state.objects[1].title}, {"title": state.objects[2].title}], [-1, -1])
 	var name_label: Label = panel.labels.OpponentName
 	var font_size := name_label.get_theme_font_size("font_size")
 	var width := hud.face_bold.get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x

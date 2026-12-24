@@ -30,6 +30,7 @@ func _run_lifecycle() -> void:
 		if group in ["", "queens"]: _queens()
 		if group in ["", "horrors"]: _horrors()
 		if group in ["", "mass"]: _mass()
+		if group in ["", "mass"]: _mass_price()
 		if group in ["", "water"]: _water()
 		if group in ["", "eternal"] and edition == "el1": _eternal()
 		if group in ["", "order"] and edition == "el2": _order()
@@ -149,6 +150,24 @@ func _mass() -> void:
 			_cast(d, spell)
 			_expect(d.creatures.has(2), "mass dispel preserves Bat")
 			_model(d, start, [[3, 0, -1, 0]], "mass " + spell + " reverse=" + str(reverse))
+
+## The second game's mass dispels cost an ether more for each enchantment they
+## remove, and nothing for one on a creature in the plane (#497). With just
+## enough ether for that price both the game and the model cast it.
+func _mass_price() -> void:
+	if profile.id != "el2": return
+	for spell: String in ["CLSN", "DECN"]:
+		var d := _base(["WEAK", "WEAK", spell], [{"card": "GBAT", "owner": 0}, {"card": "GBAT", "owner": 1}])
+		_cast(d, "WEAK", 2)
+		_cast(d, "WEAK", 3)
+		_expect(d.second_surcharge(spell) == 2, spell + " pays for both enchantments in reach")
+		d.creatures[3].plane = true
+		_expect(d.second_surcharge(spell) == 1, spell + " pays nothing for the one in the plane")
+		d.heroes[0].mana = d.cost(spell) + 1
+		var start := d.search_copy()
+		_cast(d, spell)
+		_expect(d.heroes[0].mana == 0 and not _effect(d, 3, "WEAK").is_empty() and _effect(d, 2, "WEAK").is_empty(), spell + " leaves the one in the plane")
+		_model(d, start, [[3, 0, -1, 0]], "price of " + spell + " with one in the plane")
 
 func _water() -> void:
 	for modifier: String in ["STAT", "SHSK", "ENWO", "DRGS"]:

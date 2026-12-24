@@ -134,6 +134,8 @@ var lights_enabled := true:
 		lights_enabled = value
 		_sync_arena_secondary()
 var _glow_lights: ELGlowLights
+## Plays the optional Evil Islands effects (ELAllodsEffects.stage), else null.
+var _islands: ELAllodsParticles
 ## The figures attached for their clip particles (attach), and the one whose
 ## parts stand on ELGlowLights.SPELL_SOURCE_LAYER: {model, parts: [[part,
 ## its layers before]]}.
@@ -176,7 +178,7 @@ func build(data: ELProfile) -> void:
 ## Effects.xml of the edition: per effect its particles, points and length.
 static func load_catalogue(data: ELProfile) -> Dictionary:
 	var space := cache_space(data)
-	if _catalogues.has(space): return _catalogues[space]
+	if _catalogues.has(space): return Table.Islands.extend(data, _catalogues[space])
 	var result := {}
 	var path := data.file("Resources/Effects.xml")
 	var parser := XMLParser.new()
@@ -247,7 +249,7 @@ static func load_catalogue(data: ELProfile) -> Dictionary:
 		result[key].tracks = fx_tracks(data, String(result[key].name))
 		result[key].frames = fx_frames(data, String(result[key].name))
 	if not stale(data): _catalogues[space] = result
-	return result
+	return Table.Islands.extend(data, result)
 
 ## The cache namespace of a profile's content: "edition#generation". The
 ## first request from a newer generation of an edition drops the older
@@ -315,6 +317,7 @@ static func ability_hit_delay(data: ELProfile, card: String) -> float:
 ## Length of an effect in frames: the longest key track of its .fx file
 ## (point lights 23 bytes a key, scene lights 19, sounds 21, objects 44). 0 when absent.
 static func fx_frames(data: ELProfile, effect: String) -> int:
+	if Table.Islands.is_ei(effect): return Table.Islands.frames(effect)
 	if not data.archives.has("fx"): return 0
 	var bytes := data.read("fx", ELArchive.key(effect + ".fx"))
 	if bytes.size() < 12: return 0
@@ -464,6 +467,7 @@ func set_enabled(value: bool) -> void:
 		_arena_random.clear()
 		for list: Array[Dictionary] in [objects, arena_objects, lights, faders]:
 			for item in list: _hide(item, false)
+		if _islands != null: _islands.clear()
 		_sync_arena_secondary()
 		_end_scene_light()
 
@@ -475,6 +479,7 @@ func finish_transients() -> void:
 	for pool: Array[Dictionary] in [objects, lights, faders]:
 		for item in pool:
 			if item.active: _hide(item, false)
+	if _islands != null: _islands.finish()
 	_sync_arena_secondary()
 	_end_scene_light(lights_enabled)
 
@@ -526,8 +531,10 @@ static func _figure_layer_bits() -> int:
 
 func _release_spell_source() -> void:
 	for entry: Array in _spell_source.get("parts", []):
+		# A killed figure can disappear while the spell light is fading.
+		# Check the Variant before assigning it to the typed mesh reference.
+		if not is_instance_valid(entry[0]): continue
 		var part: GeometryInstance3D = entry[0]
-		if not is_instance_valid(part): continue
 		part.layers &= ~ELGlowLights.SPELL_SOURCE_LAYER
 		# A weapon part anchored meanwhile keeps its figure layer instead.
 		if part.layers & _figure_layer_bits() == 0: part.layers |= int(entry[1]) & 1
@@ -755,6 +762,7 @@ func play(effect: String, bindings: Dictionary) -> int:
 	requested.append(effect)
 	effect_requested.emit(effect, bindings)
 	if requested.size() > 80: requested.pop_front()
+	if Table.Islands.is_ei(effect): return Table.Islands.start(self, effect, bindings)
 	if not enabled: return 0
 	var entry := definition(effect)
 	if entry.is_empty(): return 0
@@ -890,6 +898,7 @@ static func placement(entry: Dictionary, begin: String, a: Variant, finish: Stri
 		var point: Dictionary = points.get(name, {"tag": "", "position": Vector3.ZERO})
 		var basis := figure.global_transform.basis.orthonormalized()
 		var origin := anchor(figure, String(point.tag))
+		if String(point.tag).is_empty() and carries(String(entry.get("name", ""))): origin.y += Table.Islands.hover(figure)
 		return Transform3D(basis, origin - basis * ELFigure.vector(point.position))
 	var p: Dictionary = points.get(begin, {"tag": "", "position": Vector3.ZERO})
 	var q: Dictionary = points.get(finish, {"tag": "", "position": Vector3.ZERO})
@@ -937,7 +946,7 @@ static func anchor(figure: Node3D, tag: String) -> Vector3:
 	if tag.is_empty() or not (figure is ELModel): return figure.global_position
 	var model: ELModel = figure
 	var part: Node3D = model.parts.get(tag)
-	if part != null and model.clips.get(model.clip, {}).has(tag):
+	if part != null and model.clips.get(model._take, {}).has(tag):
 		var mesh: Mesh = model._mesh_cache.get("base/" + tag)
 		var at := part.global_transform * mesh.get_aabb().get_center() if mesh != null else part.global_position
 		# Some figures keep the anchor at their feet in this clip.
@@ -1792,6 +1801,7 @@ func glow_sources(spell_budget := EMITTER_GLOW, include_ether_vent := true) -> A
 			if peak > budget: piece *= budget / peak
 			for i in pieces:
 				result.append([box.position + step * (i + 0.5) + Vector3(s.x if axis != 0 else 0.0, s.y if axis != 1 else 0.0, s.z if axis != 2 else 0.0) * 0.5, extent, piece, at >= objects.size(), 0])
+	if _islands != null: result.append_array(_islands.glow_sources())
 	return result
 
 ## A figure's glow patches as its weapon light (kind 1, at the brightest

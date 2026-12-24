@@ -1,0 +1,174 @@
+-- Chapter 1, "Uninvited". Zak comes home and the visitors have numbered it.
+
+function Local_Hook_Init()
+  RemoveCorpse( STOCKTAKER );
+end;
+
+function Setup()
+  if not Once( "Setup" ) then return nil; end;
+  SetEmphasisColor( "Green" );
+  ExSetUsability( JOURNAL, 1 );
+  ExSetUsability( SPRING, 1 );
+  ExSetUsability( HOARD, 1 );
+  ExSetUsability( CAMP_CHEST, 1 );
+  AddLootSpellCorpse( "IE13", CORPSE_LAKE );
+end;
+
+function Local_Hook_OnStep()
+  Setup();
+  StepChampion();
+  if not Idle() then return nil; end;
+
+  if Once( "Arrival" ) then
+    ExAddCommandWait( 600 );
+    Say_Arrival();
+    return nil;
+  end;
+
+  if Near( ZAK, HUNTER, 4 ) and Once( "Hunter" ) then
+    Meet( HUNTER, "Disturbance" );
+    Play_S02();
+    Part();
+    return nil;
+  end;
+
+  if Near( ZAK, BABUR, 3 ) and Once( "Babur" ) then
+    Stage( BABUR, BY_BABUR_X, BY_BABUR_Y );
+    Play_S06();
+    Later( "GiveSpells", "IS17", "IE01" );
+    Part();
+    return nil;
+  end;
+
+  if Near( ZAK, NAYA, 4 ) and Once( "Naya" ) then
+    Stage( NAYA, BY_NAYA_X, BY_NAYA_Y, "Disturbance" );
+    Play_S07();
+    Later( "GiveSpells", "IC05" );
+    Part();
+    return nil;
+  end;
+
+  -- Without the smith the camp makes no sense.
+  if not S.Babur and Near( ZAK, PASS_GUARD, 6 ) then
+    local x, y = ExGetPos( BABUR );
+    ExSoftAbortCmd( ZAK );
+    if Once( "Smithy" ) then Play_S12( 3, 3 ); end;
+    ExAddCommandMoving( ZAK, x, y - 1 );
+    return nil;
+  end;
+
+  if S.PassFree and Once( "Pass" ) then
+    ExAddCommandStartObservation( "camp", CAMP_POINT_X, CAMP_POINT_Y, 9 );
+    ExAddCommandCameraToObject( STOCKTAKER );
+    ExAddCommandWait( 1200 );
+    Still();
+    Play_S08();
+    Moves();
+    Part();
+    return nil;
+  end;
+
+  if Near( ZAK, STOCKTAKER, 5 ) and Once( "Stocktaker" ) then
+    ExSoftAbortCmd( ZAK );
+    Lamp( "camp", FRONT_X + 1, FRONT_Y - 1, 255 );
+    SendTo( ZAK, FRONT_X, FRONT_Y );
+    ExAddCommandJumpToPos( BABUR, BEHIND_X, BEHIND_Y );
+    SendTo( BABUR, FRONT_BABUR_X, FRONT_BABUR_Y );
+    ExAddCommandMobOrientToObject( BABUR, STOCKTAKER );
+    AddCommandOrientEachOther( ZAK, STOCKTAKER );
+    AddCommandStartEmphasis( "Precombat" );
+    ExAddCommandCameraToObject( STOCKTAKER );
+    Still();
+    Play_S09();
+    Moves();
+    Ask( BABUR, "MV_AL1_S10_P01", 0, "Fight" );
+    return nil;
+  end;
+
+  if S.Tower and Once( "Lookout" ) then Look( "tower", 16, 62, 9 ); return nil; end;
+
+  if S.Won and Once( "End" ) then Ending(); end;
+end;
+
+function Say_Arrival()
+  AddCommandStartEmphasis( "Normal" );
+  Play_S01();
+  Part();
+  Later( "AlRunes" );
+end;
+
+function Local_Hook_OnCloseMessageBox( answer )
+  if not Answered( "Fight" ) then return nil; end;
+  if answer == "OK" then
+    Champion( "D03", STOCKTAKER );
+  else
+    NoChampion();
+    Play_S10( 2, 2 );
+  end;
+  AddCommandStopEmphasis();
+  Fight( STOCKTAKER );
+end;
+
+function Local_Hook_OnPreUse( target, hero )
+  if hero ~= ZAK then return 1; end;
+  if target == HUNTER then
+    if S.Hunter then Play_S12( 2, 2 ); end;
+    return nil;
+  end;
+  if target == BABUR then
+    if S.Babur then Play_S12( 1, 1 ); end;
+    return nil;
+  end;
+  if target == NAYA then return nil; end;
+  -- Before another try Babur may still change places with him.
+  if target == STOCKTAKER and S.Lost then
+    S.Lost = nil;
+    ExSoftAbortCmd( ZAK );
+    Ask( BABUR, "MV_AL1_S10_P01", 0, "Fight" );
+    return nil;
+  end;
+  if target == JOURNAL then
+    ExSetUsability( JOURNAL, 0 );
+    Play_S05();
+    Later( "GiveSpells", "IS11" );
+    return nil;
+  end;
+  if Kept( target, PILE_SHRINE, DEER ) or Kept( target, PILE_CAVE, TROLL ) or Kept( target, PILE_TOWER, ARCHER ) then return nil; end;
+  if Kept( target, CORPSE_LAKE, TOAD ) or Kept( target, HOARD, SHAMAN ) or Kept( target, CAMP_CHEST, WHEEL ) then return nil; end;
+  if Opened( target, CAMP_CHEST, CAMP_CHEST_OPEN, 0, 6, 4, "AL_M_CHEST_CAMP" ) then return nil; end;
+  if Found( target, SPRING, 0, 0, 0, "IS08" ) or Opened( target, HOARD, HOARD_OPEN, 4, 6, 0 ) then return nil; end;
+  return 1;
+end;
+
+function Local_Hook_OnBattleFinishing( attacker, defender, winner )
+  if Beat( ARCHER, attacker, defender, winner ) then S.Tower = 1; end;
+  if Beat( PASS_GUARD, attacker, defender, winner ) then S.PassFree = 1; end;
+  if Beat( STOCKTAKER, attacker, defender, winner ) then S.Won = 1;
+  elseif attacker == STOCKTAKER or defender == STOCKTAKER then S.Lost = 1; end;
+  return nil;
+end;
+
+-- They stand east of him now: the forest is behind their backs.
+function Ending()
+  ExSoftAbortCmd( ZAK );
+  ExJumpToPos( ZAK, END_ZAK_X, END_ZAK_Y );
+  ExJumpToPos( BABUR, END_BABUR_X, END_BABUR_Y );
+  Swap( STOCKTAKER_B, STOCKTAKER_X, STOCKTAKER_Y );
+  STOCKTAKER = STOCKTAKER_B;
+  ExAddCommandMobOrientToObject( BABUR, STOCKTAKER_B );
+  AddCommandOrientEachOther( ZAK, STOCKTAKER_B );
+  AddCommandStartEmphasis( "Congratulation" );
+  Play_S11( 1, 1 );
+  ExAddCommandMoving( STOCKTAKER_B, RETREAT_X, RETREAT_Y );
+  AddCommandStartEmphasis( "Disturbance" );
+  AddCommandOrientEachOther( ZAK, BABUR );
+  Lamp( "forest", FOREST_POINT_X, FOREST_POINT_Y - 2, 255 );
+  ExAddCommandStartObservation( "forest", FOREST_POINT_X, FOREST_POINT_Y, 9 );
+  ExAddCommandCameraToPos( FOREST_POINT_X, FOREST_POINT_Y );
+  ExAddCommandWait( 2200 );
+  Still();
+  Play_S11( 4, 4 );
+  Moves();
+  Play_S11( 5, 5 );
+  ExAddCommandWin();
+end;

@@ -1,0 +1,366 @@
+-- Chapter 2, "Four Flags". One village, four camps round it, one stone.
+-- Flag "gate": 1 = the healers were let in, 2 = the Chaots were.
+
+function Local_Hook_Init()
+  RemoveCorpse( TORVALD );
+  S.Eye = "Lost";
+end;
+
+function Setup()
+  if not Once( "Setup" ) then return nil; end;
+  SetEmphasisColor( "Green" );
+  ExSetUsability( SEAL, 1 );
+  ExSetUsability( DEN, 1 );
+  ExSetUsability( SLEDGE, 1 );
+  ExSetUsability( ORC_CHEST, 1 );
+  ExStartLight( "seal_ring", 99, 185, 2.5, 9, 90, 170, 255 );
+end;
+
+function Local_Hook_OnStep()
+  Setup();
+  StepChampion();
+  if not Idle() then return nil; end;
+
+  if Once( "Arrival" ) then
+    ExAddCommandWait( 600 );
+    Meet( AIRY, "Normal" );
+    Play_S01();
+    Part();
+    return nil;
+  end;
+
+  if S.EyeWon and Once( "EyeBack" ) then EyeBack(); return nil; end;
+  if S.CaptainDown and Once( "Captain" ) then Play_S08( 3, 3 ); return nil; end;
+  if S.SealFree and Once( "SigmaGone" ) then
+    if S.Eye == "Back" then OpenSeal(); end;
+    return nil;
+  end;
+
+  if S.Tower and Once( "Lookout" ) then Look( "tower", 22, 12, 9 ); return nil; end;
+
+  -- All the rest hangs on her news: who leaves without it is caught up with.
+  if ( Near( ZAK, NAYA, 3 ) or not Near( ZAK, AIRY, 13 ) ) and Once( "Naya" ) then
+    ExSoftAbortCmd( ZAK );
+    local after = not Near( ZAK, NAYA, 5 );
+    if after then Beside( NAYA, ZAK ); end;
+    Meet( NAYA, "Disturbance" );
+    Play_S02();
+    Later( "GiveSpells", "IS10", "IS10" );
+    Part();
+    if after then SendTo( NAYA, NAYA_X, NAYA_Y ); end;
+    return nil;
+  end;
+
+  if Near( ZAK, EILEEN, 4 ) and Once( "Eileen" ) then
+    Meet( EILEEN, "Normal" );
+    Play_S03();
+    Part();
+    Offer();
+    return nil;
+  end;
+
+  if ( Near( ZAK, EILA, 3 ) or Near( ZAK, GOGO, 3 ) or Near( ZAK, TORVALD, 2 ) ) and Once( "Eila" ) then
+    Meet( EILA, "Normal" );
+    ExAddCommandCameraToObject( EILA );
+    Still();
+    Play_S04( 1, 2 );
+    AddCommandOrientEachOther( ZAK, GOGO );
+    Play_S04( 3, 4 );
+    AddCommandOrientEachOther( ZAK, EILA );
+    Play_S04( 5, 5 );
+    if not S.Konnar then Play_S04( 6, 6 ); end;
+    Part();
+    CallTorvald();
+    return nil;
+  end;
+
+  if Near( ZAK, KONNAR, 3 ) and Once( "Konnar" ) then
+    Stage( KONNAR, BY_KONNAR_X, BY_KONNAR_Y );
+    Play_S05();
+    Part();
+    Offer();
+    CallTorvald();
+    return nil;
+  end;
+
+  if S.Torvald == "Called" and Near( ZAK, TORVALD, 5 ) and Once( "TorvaldDuel" ) then
+    ExSetHostility( 1, DUEL_PLAYER, 1 );
+    ExSoftAbortCmd( ZAK );
+    SendTo( ZAK, ZAK_DUEL_X, ZAK_DUEL_Y );
+    SendTo( EILA, EILA_DUEL_X, EILA_DUEL_Y );
+    AddCommandOrientEachOther( EILA, TORVALD );
+    ExAddCommandMobOrientToObject( ZAK, TORVALD );
+    Torch( EILA_DUEL_X, EILA_DUEL_Y );
+    ExAddCommandCameraToPos( EILA_DUEL_X, EILA_DUEL_Y );
+    AddCommandStartEmphasis( "Precombat" );
+    Still();
+    Play_S06( 1, 2 );
+    Part();
+    Champion( "D02", TORVALD );
+    Fight( TORVALD );
+    return nil;
+  end;
+
+  if Near( ZAK, BABUR, 3 ) and Once( "Grief" ) then ExSoftAbortCmd( ZAK ); Play_S12( 5, 5 ); return nil; end;
+
+  if Near( ZAK, MIRABELL, 4 ) and Once( "Mirabell" ) then
+    ExStartObservation( "embassy", MIRABELL_X, MIRABELL_Y + 5, 13 );
+    Stage( MIRABELL, BY_MIRABELL_X, BY_MIRABELL_Y, "Normal" );
+    Play_S07();
+    Part();
+    return nil;
+  end;
+
+  if Near( ZAK, VALDEMAR, 5 ) and Once( "Valdemar" ) then
+    Meet( VALDEMAR, "Precombat" );
+    AddCommandStopEmphasis();
+    Fight( VALDEMAR );
+    return nil;
+  end;
+
+  if Near( ZAK, HERMIT, 3 ) and Once( "Toll" ) then
+    Meet( HERMIT, "Normal" );
+    Play_S09( 1, 1 );
+    Part();
+    return nil;
+  end;
+
+  if Near( ZAK, HERMIT, 3 ) and Once( "Hermit" ) then
+    Meet( HERMIT, "Normal" );
+    Play_S09( 3 );
+    Later( "AlRune", "IR07" );
+    Later( "GiveSpells", "IS01", "IS05" );
+    Part();
+    return nil;
+  end;
+
+  if S.Offers == 1 and Near( ZAK, AIRY, 3 ) and Once( "OneOffer" ) then ExSoftAbortCmd( ZAK ); Play_S12( 6, 6 ); return nil; end;
+
+  if S.Offers == 2 and Near( ZAK, AIRY, 4 ) and Once( "Gate" ) then
+    Stage( AIRY, BY_AIRY_X, BY_AIRY_Y, "Disturbance" );
+    Play_S10( 1, 1 );
+    Ask( AIRY, "MV_AL2_S10_P02", 0, "Gate" );
+    return nil;
+  end;
+
+  if Near( ZAK, SIGMA, 5 ) and Once( "Sigma" ) then
+    if S.Eye == "Back" then BringGoGo(); SendTo( GOGO, GOGO_SIGMA_X, GOGO_SIGMA_Y ); end;
+    Stage( SIGMA, BY_SIGMA_X, BY_SIGMA_Y, "Precombat" );
+    if S.Eye == "Back" then ExAddCommandMobOrientToObject( GOGO, SIGMA ); end;
+    Play_S11( 1, 1 );
+    if S.Eye == "Back" then Play_S11( 2, 3 ); end;
+    Play_S11( 4, 4 );
+    Part();
+    Fight( SIGMA );
+  end;
+end;
+
+function Offer()
+  S.Offers = ( S.Offers or 0 ) + 1;
+end;
+
+-- Both the errand and Konnar's leave are needed before the duel.
+function CallTorvald()
+  if S.Eila and S.Konnar then S.Torvald = "Called"; end;
+end;
+
+-- All of them come into the ring after the fight; Torvald is there as his double.
+function EyeBack()
+  S.Eye = "Back";
+  ExSoftAbortCmd( ZAK );
+  ExJumpToPos( ZAK, ZAK_RING_X, ZAK_RING_Y );
+  ExJumpToPos( EILA, EILA_RING_X, EILA_RING_Y );
+  ExJumpToPos( GOGO, GOGO_RING_X, GOGO_RING_Y );
+  ExJumpToPos( KONNAR, KONNAR_RING_X, KONNAR_RING_Y );
+  Swap( TORVALD_B, TORVALD_RING_X, TORVALD_RING_Y );
+  AddCommandOrientEachOther( ZAK, EILA );
+  ExAddCommandMobOrientToObject( GOGO, EILA );
+  ExAddCommandMobOrientToObject( KONNAR, EILA );
+  AddCommandStartEmphasis( "Congratulation" );
+  Play_S06( 3, 3 );
+  AddCommandOrientEachOther( KONNAR, TORVALD_B );
+  Play_S06( 4, 4 );
+  AddCommandOrientEachOther( ZAK, GOGO );
+  Play_S06( 5, 6 );
+  Later( "GiveSpells", "IC11", "IC06" );
+  Part();
+end;
+
+function BringGoGo()
+  Beside( GOGO, ZAK );
+end;
+
+function OpenSeal()
+  if not Once( "Opened" ) then return nil; end;
+  StepUp();
+  ExAddCommandWait( 700 );
+  Later( "TurnRed" );
+  ExAddCommandWait( 1500 );
+  Play_S11( 5, 5 );
+  AskDown();
+end;
+
+-- The Eye Stone opens the way: a flash, and the ring burns red from then on.
+function TurnRed()
+  ExStartEffect( "seal_flash", "FireballExpl.pfx", 101, 183, 3, 1 );
+  ExTakeObject( SEAL );
+  ExPlaceObject( SEAL_RED, SEAL_X, SEAL_Y );
+  ExSetUsability( SEAL_RED, 1 );
+  ExFinishLight( "seal_ring" );
+  ExStartEffect( "seal_red", "RedBridgePier.pfx", 101, 183, 1 );
+  ExStartEffect( "seal_red2", "RedBridgePier.pfx", 101, 183, 4 );
+  ExStartLight( "seal_red", 101, 181, 3, 12, 220, 0, 0 );
+end;
+
+-- Zak and GoGo stand before the stone, both in the picture.
+function StepUp()
+  ExSoftAbortCmd( ZAK );
+  ExStartObservation( "seal", STONE_ZAK_X, STONE_ZAK_Y, 9 );
+  ExJumpToPos( ZAK, STONE_ZAK_X, STONE_ZAK_Y );
+  ExJumpToPos( GOGO, STONE_GOGO_X, STONE_GOGO_Y );
+  Lamp( "seal", STONE_ZAK_X + 1, STONE_ZAK_Y - 2 );
+  CutTo( STONE_ZAK_X + 1, STONE_ZAK_Y );
+  AddCommandOrientEachOther( ZAK, GOGO );
+  AddCommandStartEmphasis( "Disturbance" );
+  Still();
+end;
+
+-- Zak looks at the stone and asks; before that he has to know all four camps.
+function AskDown()
+  if not ( S.Eileen and S.Mirabell ) then
+    if S.Mirabell then Play_S12( 8, 8 ); elseif S.Eileen then Play_S12( 9, 9 ); else Play_S12( 7, 7 ); end;
+    Moves(); Part();
+    return nil;
+  end;
+  if Once( "AtStone" ) then
+    StepUp();
+    ExAddCommandMobOrientToObject( ZAK, SEAL_RED );
+    Play_S11( 6, 6 );
+  end;
+  -- Airy has two offers and no answer yet: he remembers it, and may still go down.
+  if S.Offers == 2 and not S.Gate and Once( "AiryWaits" ) then Play_S12( 11, 11 ); end;
+  Moves();
+  Ask( ZAK, "MV_AL2_S11_P07", 0, "Down", 1 );
+end;
+
+-- The guests go in at dusk, something happens at midnight, and Airy tells of it
+-- in the morning.
+function Evening( first, second )
+  ExStartObservation( "village", WELL_VIEW_X, WELL_VIEW_Y, 14 );
+  ExJumpToPos( first, GUEST_A_FROM_X, GUEST_A_FROM_Y );
+  ExJumpToPos( second, GUEST_B_FROM_X, GUEST_B_FROM_Y );
+  ExAddCommandCameraToPos( GUEST_B_X, AIRY_Y + 4 );
+  Later( "AlHour", 0.72, 3500 );
+  SendTo( first, GUEST_A_X, GUEST_A_Y );
+  ExAddCommandCameraToPos( WELL_VIEW_X, WELL_VIEW_Y );
+  SendTo( second, GUEST_B_X, GUEST_B_Y );
+  Later( "AlHour", 0, 2500 );
+  Later( "ExStartLight", "village", WELL_VIEW_X * 2 + 1, WELL_VIEW_Y * 2 - 3, 6, 26, 215, 215, 255 );
+  ExAddCommandWait( 2700 );
+end;
+
+-- The healers' roots find the well.
+function Roots( first, second )
+  ExAddCommandMobOrientToObject( first, VILLAGER1 );
+  ExAddCommandMobOrientToObject( second, VILLAGER1 );
+  Later( "GrowRoots" );
+  ExAddCommandWait( 2600 );
+end;
+
+function GrowRoots()
+  ExStartLight( "roots", WELL_VIEW_X * 2 + 5, WELL_VIEW_Y * 2 + 5, 3, 12, 90, 255, 120 );
+  AlShow( "ROOTS" );
+end;
+
+-- Two Synthets come for the well and meet the guests. The stores go as well.
+function Raid( first, second )
+  ExAddCommandPlaceObject( NIGHT_1, NIGHT_A_FROM_X, NIGHT_A_FROM_Y );
+  ExAddCommandPlaceObject( NIGHT_2, NIGHT_B_FROM_X, NIGHT_B_FROM_Y );
+  SendTo( NIGHT_1, NIGHT_A_X, NIGHT_A_Y );
+  SendTo( NIGHT_2, NIGHT_B_X, NIGHT_B_Y );
+  AddCommandOrientEachOther( first, NIGHT_1 );
+  AddCommandOrientEachOther( second, NIGHT_2 );
+  ExAddCommandWait( 500 );
+  Later( "Struck", NIGHT_1, NIGHT_A_X, NIGHT_A_Y );
+  ExAddCommandWait( 500 );
+  Later( "Struck", NIGHT_2, NIGHT_B_X, NIGHT_B_Y );
+  Later( "AlHide", "STORES" );
+  ExAddCommandWait( 1200 );
+  Later( "ExJumpToPos", first, CHAOT1_X, CHAOT1_Y );
+  Later( "ExJumpToPos", second, CHAOT2_X, CHAOT2_Y );
+end;
+
+function Struck( who, x, y )
+  Lightning( x, y );
+  ExTakeObject( who );
+end;
+
+function Morning()
+  Later( "AlHour", 0.31, 2800 );
+  ExAddCommandWait( 2600 );
+  Later( "ExFinishLight", "roots" );
+  Later( "ExFinishLight", "village" );
+  Later( "ExSetDay", ExGetDay() + 1 );
+  ExAddCommandCameraToPos( AIRY_X + 1, AIRY_Y );
+  ExAddCommandFinishObservation( "village" );
+  AddCommandOrientEachOther( ZAK, AIRY );
+  Still();
+end;
+
+function Local_Hook_OnCloseMessageBox( answer )
+  if Answered( "Gate" ) then
+    if answer == "OK" then
+      AlFlag( "gate", 1 );
+      Evening( HEALER1, HEALER2 );
+      Roots( HEALER1, HEALER2 );
+      Morning();
+      Play_S10( 3, 3 );
+      Later( "GiveSpells", "IS08", "IS08", "IS18" );
+    else
+      AlFlag( "gate", 2 );
+      Evening( CHAOT1, CHAOT2 );
+      Raid( CHAOT1, CHAOT2 );
+      Morning();
+      Play_S10( 4, 4 );
+      Later( "GiveSpells", "IC28", "IE07", "IS06" );
+      if PICKET_1 and ExIsAlive( PICKET_1 ) then RemoveHero( PICKET_1 ); end;
+      if PICKET_2 and ExIsAlive( PICKET_2 ) then RemoveHero( PICKET_2 ); end;
+    end;
+    Part();
+  elseif Answered( "Down" ) then
+    if answer == "OK" then ExAddCommandWin(); else Part(); end;
+  end;
+end;
+
+function Local_Hook_OnPreUse( target, hero )
+  if hero ~= ZAK then return 1; end;
+  if target == SEAL_RED then AskDown(); return nil; end;
+  if target == SEAL then
+    if S.Eye ~= "Back" then Play_S12( 4, 4 );
+    elseif not ExIsAlive( SIGMA ) then OpenSeal(); end;
+    return nil;
+  end;
+  if target == GOGO and S.Eila and S.Eye ~= "Back" then Play_S12( 3, 3 ); return nil; end;
+  if Kept( target, PILE_SWAMP, SPIDER ) or Kept( target, PILE_RUINS, TROLL ) or Kept( target, PILE_POND, UNICORN ) then return nil; end;
+  if Kept( target, PILE_TOWER, HARPY ) or Kept( target, MINE_HERBS, BEES ) or Kept( target, MINE_GEMS, SNOWMAN ) then return nil; end;
+  if Kept( target, DEN, ARCHER2 ) or Kept( target, SLEDGE, TIGER ) then return nil; end;
+  if Opened( target, DEN, DEN_OPEN, 10, 0, 10 ) or Opened( target, SLEDGE, SLEDGE_OPEN, 0, 14, 0, nil, "IS15" ) then return nil; end;
+  if Opened( target, ORC_CHEST, ORC_CHEST_OPEN, 6, 0, 6, "AL_M_CHEST_ORC" ) then return nil; end;
+  if target == CAGE then Later( "GiveGoods", 12, 0, 0 ); Later( "GiveSpells", "IC12" ); return 1; end;
+  if target == TORVALD_B then return nil; end;
+  if target == TORVALD and S.Torvald ~= "Called" then
+    if S.Eila then Play_S12( 10, 10 ); end;
+    return nil;
+  end;
+  if target == AIRY or target == NAYA or target == EILEEN or target == EILA or target == GOGO or target == BABUR then return nil; end;
+  if target == KONNAR or target == MIRABELL or target == HERMIT then return nil; end;
+  return 1;
+end;
+
+function Local_Hook_OnBattleFinishing( attacker, defender, winner )
+  if Beat( HARPY, attacker, defender, winner ) then S.Tower = 1; end;
+  if Beat( TORVALD, attacker, defender, winner ) then S.EyeWon = 1; end;
+  if Beat( VALDEMAR, attacker, defender, winner ) then S.CaptainDown = 1; end;
+  if Beat( SIGMA, attacker, defender, winner ) then S.SealFree = 1; end;
+  return nil;
+end;

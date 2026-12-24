@@ -58,6 +58,8 @@ Spells with an upkeep stay active until you dispel them, their upkeep is dropped
 
 ## Damage and repairs
 
+!objects el1/GlobalSpell/METR = Meteor | el1/GlobalSpell/CRMB = Acid Vapors | el1/GlobalSpell/CHLG = Chain Lightning | el1/GlobalSpell/CLPS = Terminal Discharge | el1/GlobalSpell/CNTD = Clock of the Apocalypse | el1/GlobalSpell/REPR = Restoration | el1/GlobalSpell/RGRW = Breath of the Forest | el1/GlobalSpell/BNNT = Boon of Nature
+
 | Spell | Ether | Resources | Effect |
 |---|---|---|---|
 | Meteor | 100 | 20 Ruby, 5 Frozen Flames | 7 damage to the target castle |
@@ -76,6 +78,8 @@ In the original, Terminal Discharge did nothing and Boon of Nature repaired only
 ## Castle enchantments
 
 These stay on a castle and cost upkeep every day. The first six are cast on your own castle without a target; the others ask for a castle.
+
+!objects el1/GlobalSpell/ERBR = Chaos Shield | el1/GlobalSpell/SHIC = Shield of Ice | el1/GlobalSpell/ICBR = Ice Barriers | el1/GlobalSpell/AURP = Continuous Restoration | el1/GlobalSpell/WTWL = Fresh Breeze | el1/GlobalSpell/MSRP = Mass Restoration | el1/GlobalSpell/BLED = Decay | el1/GlobalSpell/FRGT = Erosion | el1/GlobalSpell/RSNC = Shock Resonance | el1/GlobalSpell/SPWD = Ether Leak
 
 | Spell | Ether, upkeep | Resources | Effect |
 |---|---|---|---|
@@ -99,6 +103,8 @@ In the original all of these were cast and paid for every day, but nothing in th
 
 ## Dispels, Visions and Ether Calm
 
+!objects el1/GlobalSpell/DSLC = Disenchant | el1/GlobalSpell/DSGB = Disjunction | el1/GlobalSpell/SPBS = Spell Blast | el1/GlobalSpell/ETWB = Visions | el1/GlobalSpell/ETSL = Ether Calm
+
 | Spell | Ether, upkeep | Resources | Effect |
 |---|---|---|---|
 | Disenchant | 5 | none | Ends every rival spell acting on your castle whose protection is not higher than the Disenchant's |
@@ -115,6 +121,8 @@ In the original, Disenchant, Disjunction, Spell Blast and Visions were used up w
 
 ## Rituals
 
+!objects el1/GlobalSpell/BLRT = Blood Ritual | el1/GlobalSpell/SNRT = Snake Ritual | el1/GlobalSpell/STRT = Star Ritual | el1/GlobalSpell/SMRT = Smoke Ritual | el1/GlobalSpell/FIRT = Fire and Ice Ritual
+
 | Spell | Ether, upkeep | Resources | Gives every day |
 |---|---|---|---|
 | Blood Ritual | 200, 20 | 10 Ruby, 3 Frozen Flames | 5 Bloody Ruby |
@@ -129,6 +137,8 @@ A ritual pays its first resources when it is cast, then every day while its upke
 
 These stay on the caster and act at the start of every battle one of the caster's heroes fights, against another player's hero or against neutral heroes and creatures.
 
+!objects el1/GlobalSpell/LGWR = Lightning Wrath | el1/GlobalSpell/RLWP = Channel Warp | el1/GlobalSpell/FRGF = Gifts of the Forest | el1/GlobalSpell/HSTL = Hypnotism
+
 | Spell | Ether, upkeep | Resources | At the start of each battle |
 |---|---|---|---|
 | Lightning Wrath | 175, 25 | 40 Ruby, 5 Sapphire, 5 Frozen Flames | Lightning deals 3 damage to the enemy hero |
@@ -139,6 +149,8 @@ These stay on the caster and act at the start of every battle one of the caster'
 ## Hero enchantments
 
 Cast on one of your heroes; they last while their upkeep is paid and end when the hero dies.
+
+!objects el1/GlobalSpell/MAST = Luck | el1/GlobalSpell/SPPR = Suppression | el1/GlobalSpell/CNTR = Concentration | el1/GlobalSpell/REGN = Regeneration | el1/GlobalSpell/GRSH = Castle Bane | el1/GlobalSpell/GRIF = Wrath of the Dead | el1/GlobalSpell/BFDK = Biohazard | el1/GlobalSpell/QSTR = Rush Reward | el1/GlobalSpell/VIGR = Blessing of the Forest | el1/GlobalSpell/NTLK = Enchanted Herbs | el1/GlobalSpell/RTRB = Retribution | el1/GlobalSpell/RNBR = Retaliation
 
 | Spell | Ether, upkeep | Resources | Effect |
 |---|---|---|---|
@@ -163,6 +175,8 @@ The rewards of Wrath of the Dead, Biohazard, Rush Reward, Blessing of the Forest
 
 ## Ethereal attack and defence
 
+!objects el1/GlobalSpell/DFRL = Defender of the Realm | el1/GlobalSpell/WRRL = Warrior of the Realm
+
 | Spell | Ether, upkeep | Target | Effect |
 |---|---|---|---|
 | Defender of the Realm | 5, none | Your hero | The hero meets every ethereal attack on your castle while the spell lasts |
@@ -176,6 +190,8 @@ A Warrior of the Realm takes no orders until its attack is over; the attack come
 
 ## Moving heroes and remote shops
 
+!objects el1/GlobalSpell/RCLL = Recall | el1/GlobalSpell/RMTU = Remote Use
+
 | Spell | Ether | Resources | Effect |
 |---|---|---|---|
 | Recall | 30 | none | The hero appears on a free tile beside your castle |
@@ -186,6 +202,8 @@ Recall and summons need a free land tile in front of the castle. If none is free
 Remote Use lists every spell shop and rune portal you or an ally has explored, whoever owns it, as in the original. The hero does not move and the shop keeps its owner: Remote Use never captures a shop.
 
 ## New heroes
+
+!objects el1/GlobalSpell/SCWR = Summon Chaos Recruit | el1/GlobalSpell/SCCH = Summon Chaos Warrior | el1/GlobalSpell/SCHR = Summon Chaos Veteran | el1/GlobalSpell/SKWR = Summon Kinetics Recruit | el1/GlobalSpell/SKCH = Summon Kinetics Warrior | el1/GlobalSpell/SKHR = Summon Kinetics Veteran | el1/GlobalSpell/SSWR = Summon Synthesis Recruit | el1/GlobalSpell/SSCH = Summon Synthesis Warrior | el1/GlobalSpell/SSHR = Summon Synthesis Veteran | el1/GlobalSpell/SVWR = Summon Vitality Recruit | el1/GlobalSpell/SVCH = Summon Vitality Warrior | el1/GlobalSpell/SVHR = Summon Vitality Veteran | el1/GlobalSpell/RSSR = Resurrection
 
 | Spell | Ether | Resources | Effect |
 |---|---|---|---|
@@ -199,6 +217,8 @@ Each race has its own three Summon spells (Summon Chaos Recruit, Summon Kinetics
 A summoned hero is one of the race's ordinary level 1 heroes chosen at random, with a random name and specialisation of the race, raised to the spell's level. It appears on a free tile in front of the castle; with no free tile there the spell is spent for nothing. Resurrection with no fallen hero, or with no free tile, does nothing either.
 
 ## Fortification spells
+
+!objects el1/GlobalSpell/LFTC = Lesser Fortification (Chaos) | el1/GlobalSpell/GFTC = Greater Fortification (Chaos) | el1/GlobalSpell/BSNC = Bastion (Chaos) | el1/GlobalSpell/LFTK = Lesser Fortification (Kinetics) | el1/GlobalSpell/GFTK = Greater Fortification (Kinetics) | el1/GlobalSpell/BSNK = Bastion (Kinetics) | el1/GlobalSpell/LFTS = Lesser Fortification (Synthesis) | el1/GlobalSpell/GFTF = Greater Fortification (Synthesis) | el1/GlobalSpell/BSNS = Bastion (Synthesis) | el1/GlobalSpell/LFTV = Lesser Fortification (Vitality) | el1/GlobalSpell/GFTV = Greater Fortification (Vitality) | el1/GlobalSpell/BSNV = Bastion (Vitality)
 
 | Spell | Ether, upkeep | Resources |
 |---|---|---|

@@ -37,6 +37,9 @@ extends Node
 ##   opened as the pre-battle panel's Begin opens them: the frame times of
 ##   each battle's opening ("u": not yet traced, "s": traced before DLSS Ray
 ##   Reconstruction was trusted), any loading screen and the duel's turns.
+## - "story": the Allods campaign as the menu starts it, from chapter
+##   "--probe-chapter=N": its card, map and voiced briefing, the first four
+##   lines with their voice files, and one frame of each (story-*.png).
 ## "--probe-size=WxH" sets a borderless window of that size first.
 
 var view: Node
@@ -120,6 +123,7 @@ func _run() -> void:
 		"ai": await _ai_choices(menu)
 		"save-picture": await _save_pictures(menu)
 		"battle": await _battle_openings(menu)
+		"story": await _story(menu)
 		_: log_line("unknown mode " + mode)
 	ELBriefingVoice.log_events = false
 	log_line("done")
@@ -579,3 +583,47 @@ func _duel(menu: ELFrontMenu) -> void:
 		duel.select_tab(tab)
 		await wait(0.4)
 		await shot("duel-editor-%d" % tab)
+
+## The Allods campaign's own files, read the way an exported build reads them.
+func _story(menu: ELFrontMenu) -> void:
+	var row := 0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--probe-chapter="): row = int(arg.trim_prefix("--probe-chapter="))
+	menu.use_edition("el2")
+	await _open_campaigns(menu)
+	await wait(1.5)
+	await shot("story-cards")
+	menu.select_campaign(ELAllodsCampaignProfile.CAMPAIGN, true)
+	menu._confirm_campaign()
+	if menu.second.get("current") != ELAllodsCampaignProfile.CAMPAIGN:
+		log_line("the story is not offered: " + ELAllodsCampaignProfile.problem)
+		return
+	menu.second.merge({"row": row, "index": row, "played": range(row)}, true)
+	menu.show_screen("map")
+	await wait(1.0)
+	menu._open_briefing()
+	await wait(1.0)
+	log_line("briefing voice '%s'" % menu.briefing.current())
+	await shot("story-briefing")
+	menu.show_screen("map")
+	menu.start_campaign()
+	var began := Time.get_ticks_msec()
+	while view.get("campaign_view") == null and Time.get_ticks_msec() - began < 60000: await get_tree().process_frame
+	var map: ELAdventureView = view.get("campaign_view")
+	if map == null:
+		log_line("the chapter did not open")
+		return
+	var heard := []
+	began = Time.get_ticks_msec()
+	while heard.size() < 4 and Time.get_ticks_msec() - began < 60000 and is_instance_valid(map):
+		await wait(0.2)
+		if not heard.is_empty() and map.director.can_move(): break
+		if map.director.dialogue.is_empty() or map.dialogue_panel == null or not map.dialogue_panel.is_visible_in_tree(): continue
+		var key := str(map.director.dialogue.get("text_id", ""))
+		heard.append(key)
+		await wait(0.5)
+		var spoken := map.state.map.profile.text(key)
+		var stream: AudioStream = map.audio.voice.stream
+		log_line("line %s '%s' voice %.1f s" % [key, spoken.left(50), stream.get_length() if stream != null else 0.0])
+		await shot("story-" + key)
+		map.director.acknowledge("OK")

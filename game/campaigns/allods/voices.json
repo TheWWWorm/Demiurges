@@ -1,0 +1,1208 @@
+{
+ "recording": "Professional voice acting, fully in character. Recorded dry and close, no music, no echo.",
+ "moods": {
+  "talk": {
+   "say": "In the middle of a live conversation, talking to a person standing right in front of them: natural, quick to react, the intonation rises and falls, some words are thrown away and one word is leaned on.",
+   "pitch": 0,
+   "pace": 1.0,
+   "loud": 0.0,
+   "melody": 1.0
+  },
+  "joke": {
+   "say": "Joking and teasing with a grin that can be heard, bouncy intonation with big jumps, a laugh held back just under the words.",
+   "pitch": 0.7,
+   "pace": 1.05,
+   "loud": 0,
+   "melody": 1.2
+  },
+  "laugh": {
+   "say": "Roaring with good humour, boisterous, laughing through the words, as if over a full table.",
+   "pitch": 2.0,
+   "pace": 1.0,
+   "loud": 1.0,
+   "melody": 1.15
+  },
+  "shout": {
+   "say": "Calling out loudly across open ground, urgent and full-voiced, projecting far, excited.",
+   "pitch": 3.5,
+   "pace": 1.05,
+   "loud": 1.5,
+   "melody": 1.1
+  },
+  "angry": {
+   "say": "Hot anger: accusing, biting the words off, the voice climbs and almost breaks on the key word.",
+   "pitch": 3.0,
+   "pace": 1.1,
+   "loud": 1.0,
+   "melody": 1.2
+  },
+  "order": {
+   "say": "A curt military order, sharp and loud, falling hard at the end.",
+   "pitch": 1.5,
+   "pace": 1.05,
+   "loud": 1.0,
+   "melody": 0.9
+  },
+  "alarm": {
+   "say": "Alarmed and hurried, short of breath, the words tumble over each other.",
+   "pitch": 2.5,
+   "pace": 1.2,
+   "loud": 0.5,
+   "melody": 1.15
+  },
+  "hush": {
+   "say": "Almost whispering, tense and breathy, afraid of being overheard, listening between the phrases.",
+   "pitch": 0,
+   "pace": 0.9,
+   "loud": -4.0,
+   "melody": 0.7
+  },
+  "grave": {
+   "say": "Quiet and heavy, bringing bad news, grief held down, the ends of the phrases sink into silence.",
+   "pitch": -1.0,
+   "pace": 0.88,
+   "loud": -2.0,
+   "melody": 0.8
+  },
+  "bitter": {
+   "say": "Tired and bitter, ashamed, the words are pushed out unwillingly, with an audible sigh and a tremor.",
+   "pitch": -0.5,
+   "pace": 0.88,
+   "loud": -1.5,
+   "melody": 0.85
+  },
+  "dry": {
+   "say": "Deadpan, a perfectly straight face, dry irony, a tiny pause before the point and a slight lift on it.",
+   "pitch": 0,
+   "pace": 0.95,
+   "loud": -0.5,
+   "melody": 0.95
+  },
+  "grumble": {
+   "say": "Grumbling and wheedling, mumbling into the beard, evasive, dragging some words and swallowing others, sly.",
+   "pitch": 0,
+   "pace": 1.0,
+   "loud": -0.5,
+   "melody": 1.05
+  },
+  "cry": {
+   "say": "Close to tears, whining and sniffling with hurt pride, the voice wobbles.",
+   "pitch": 1.5,
+   "pace": 0.92,
+   "loud": -0.5,
+   "melody": 1.15
+  },
+  "warm": {
+   "say": "Warm and soft, smiling, with real affection, unhurried.",
+   "pitch": 0,
+   "pace": 0.92,
+   "loud": -1.0,
+   "melody": 0.95
+  },
+  "solemn": {
+   "say": "Telling a story to a hall that has gone quiet: savouring the words, broad melodic phrases, intrigue in the pauses.",
+   "pitch": 0,
+   "pace": 0.95,
+   "loud": 0,
+   "melody": 1.1
+  }
+ },
+ "rooms": {
+  "hall": {
+   "seconds": 1.7,
+   "wet": -15,
+   "scenes": [
+    "AL3_"
+   ]
+  },
+  "cave": {
+   "seconds": 0.8,
+   "wet": -15,
+   "scenes": [
+    "AL4_S04",
+    "AL4_S05",
+    "AL4_S10",
+    "AL4_S11"
+   ]
+  }
+ },
+ "say": {
+  "en": {
+   "Alpha-100F": "Alpha One Hundred F",
+   "Emm": "Ehm",
+   "Tka-Rik": "Taka-Rik"
+  },
+  "ru": {
+   "Альфа-100Ф": "Альфа Сто Эф",
+   "Поселок": "Посёлок",
+   "Поселка": "Посёлка",
+   "Поселку": "Посёлку",
+   "Поселке": "Посёлке",
+   "Поселком": "Посёлком"
+  }
+ },
+ "roles": {
+  "ZAK": {
+   "voice": "A young adventurer of about twenty-five, a village lad with a bright, ringing, slightly husky tenor. Cocky, quick-tongued and restless, he plays with every phrase, mocks and shows off, and flares up at once when it matters. Acted broadly and full of life, like the hero of an adventure film dub.",
+   "play": {
+    "alarm": "A young man's chest voice, never shrill.",
+    "joke": {
+     "ru": "He stays low in his chest and never lifts his voice: a quick, lazy, deadpan drawl of a grown man, the smile only in the timing."
+    }
+   },
+   "pitch": {
+    "en": [140, 205],
+    "ru": [145, 200]
+   },
+   "pace": {
+    "en": [13.5, 17],
+    "ru": [12.5, 16]
+   },
+   "melody": {
+    "en": 4.1,
+    "ru": 3.9
+   },
+   "rough": 7.5,
+   "reference": {
+    "en": {
+     "talk": "So I came round by the old road, just as you said. And who's there? Nobody! Two crows, and a cart without wheels. Now you tell me what that means.",
+     "joke": "Oh, of course! All my life I've dreamed of dragging somebody else's sacks up a hill! Lead on, lead on, I can hardly wait!",
+     "angry": "You knew it! You sat here and you knew, and you let them walk straight into it! What did you think would happen?!",
+     "dry": "Wonderful. One bridge, one rope, and forty men who can't swim. And whose idea was it, I wonder?",
+     "hush": "Quiet... Somebody is breathing in there. The candle is still warm. They were here a minute ago.",
+     "alarm": "Wait, wait! That can't be right! We closed that door together, I put the bolt on myself! Then who opened it?",
+     "shout": "Behind the wall, all of you! Quick! If they take the gate, there's nowhere left to run!",
+     "bitter": "I didn't know. Nobody told me... and I never thought to ask. They thanked me for it. That's how it was.",
+     "warm": "I'll come back when the apples are ripe. I will, you'll see. And I'll bring you that pipe you liked."
+    },
+    "ru": {
+     "talk": "Ну, пришел я старой дорогой, как ты и сказал. И кто там? Да никого! Две вороны и телега без колес. Вот и скажи мне, что это значит.",
+     "joke": "Ну конечно! Я всю жизнь мечтал таскать в гору чужие мешки! Веди, веди скорей, прямо не терпится!",
+     "angry": "Ты же знал! Сидел тут и знал, и дал им туда пойти! Ты о чем вообще думал?!",
+     "dry": "Прекрасно. Один мост, одна веревка и сорок человек, которые плавать не умеют. И чья же это, интересно, затея?",
+     "hush": "Тихо... Там кто-то дышит. Свеча еще теплая. Они были здесь минуту назад.",
+     "alarm": "Постой, постой! Не может такого быть! Мы же эту дверь вместе закрывали, я сам засов задвинул! Кто же ее открыл?",
+     "shout": "За стену, живо, все за стену! Если они возьмут ворота, бежать нам будет некуда!",
+     "bitter": "Я не знал. Никто мне не сказал... а спросить я не догадался. А они меня благодарили. Вот так все и было.",
+     "warm": "Я вернусь, когда яблоки поспеют. Вернусь, вот увидишь. И трубку тебе привезу, ту самую."
+    }
+   }
+  },
+  "BABUR": {
+   "voice": "A village blacksmith of fifty, stout, greedy, cowardly and good-natured. A comic character part: a hoarse, cracked, wheezing baritone that breaks upwards when he is upset, always haggling, whining or puffing himself up, jumping from a mumble to a squeal of outrage. He rasps, wheezes and smacks his lips.",
+   "play": {
+    "talk": "He keeps to a hoarse middle voice from the chest and does not squeal.",
+    "cry": "A grown man's hoarse sobbing, from the chest, not shrill."
+   },
+   "pitch": {
+    "en": [145, 215],
+    "ru": [135, 205]
+   },
+   "pace": {
+    "en": [12, 16],
+    "ru": [9, 12.5]
+   },
+   "melody": {
+    "en": 4.2,
+    "ru": 3.9
+   },
+   "rough": 6.5,
+   "accent": "In English he has a broad Scottish accent.",
+   "reference": {
+    "en": {
+     "grumble": "Well... I may have forgotten to mention it. It's a small thing, really. Hardly worth the talking. You're not cross, are you?",
+     "talk": "That's an honest price, that is! You'll not find it cheaper, not if you walk to the end of the island and back. Ask anybody!",
+     "angry": "Thieves! Robbers! Get your paws off my anvil, or I'll nail your boots to the floor, so I will!",
+     "cry": "My cow... My one and only cow! I raised her from a calf, I did! And what am I to do now, eh? What am I to do?"
+    },
+    "ru": {
+     "grumble": "Э-э... Ну, забыл я тебе сказать. Да там и говорить-то не о чем, мелочь одна. Ты ведь не сердишься, а?",
+     "talk": "Да это честная цена, понял? Дешевле не найдешь, хоть весь остров обойди. Кого хочешь спроси!",
+     "angry": "Ворье! Грабители! А ну руки прочь от моей наковальни, не то сапоги к полу приколочу!",
+     "cry": "Корова моя... Кормилица моя единственная! Я ж ее вот такой растил! И что мне теперь делать, а? Что делать-то?"
+    }
+   }
+  },
+  "NAYA": {
+   "voice": "A woman scout of twenty-eight with a clear, cool, supple voice in the middle register. Few words, each one placed exactly; self-possessed, slightly mocking, with something unsaid behind every phrase. A leading actress playing a dangerous, attractive woman.",
+   "pitch": {
+    "en": [185, 232],
+    "ru": [215, 262]
+   },
+   "pace": {
+    "en": [12.5, 16],
+    "ru": [12.5, 16]
+   },
+   "melody": {
+    "en": 3.5,
+    "ru": 3.5
+   },
+   "rough": 9.0,
+   "reference": {
+    "en": {
+     "talk": "I was there before the snow. The tracks go down to the river, and stop. Now you know as much as I do.",
+     "hush": "Don't turn round. There are two of them on the roof. They have been listening since you came in.",
+     "grave": "I saw it. I won't tell you what it was. Not here. And you won't like it.",
+     "warm": "You were gone a long time. I kept your knife. I even sharpened it."
+    },
+    "ru": {
+     "talk": "Я была там до снега. Следы идут к реке и там кончаются. Теперь ты знаешь столько же, сколько я.",
+     "hush": "Не оборачивайся. Их двое, на крыше. Они слушают с той минуты, как ты вошел.",
+     "grave": "Я видела. Что именно, здесь не скажу. Тебе это не понравится.",
+     "warm": "Тебя долго не было. Нож твой я сберегла. Даже наточила."
+    }
+   }
+  },
+  "AIRY": {
+   "voice": "A village woman of twenty-four with a bright, warm, ringing voice in the middle register, a grown woman and never a child. Impulsive and proud of herself, she boasts, gets caught out and hurries on; every phrase bubbles up and down. Lively comic acting.",
+   "pitch": {
+    "en": [238, 300],
+    "ru": [238, 320]
+   },
+   "pace": {
+    "en": [14, 18],
+    "ru": [12.5, 16.5]
+   },
+   "melody": {
+    "en": 3.6,
+    "ru": 4.0
+   },
+   "rough": 10.5,
+   "reference": {
+    "en": {
+     "shout": "Come here, quick, quick! I've found it! I told you I would find it! Mind the nettles!",
+     "talk": "I went all the way round the lake and counted the boats. Well, I counted most of them, and then it got dark, and I went home.",
+     "hush": "There's a tall one, all in white, and he never blinks. I looked at him for an hour, and he never blinked once!",
+     "joke": "Oh, he isn't afraid at all! He's just been sitting in that tree since morning, looking at the view!",
+     "alarm": "They're both here, both at once! And I've only got the one table! What am I to do, where do I put them?",
+     "bitter": "I thought it would turn out better. It did turn out... only not quite the way I wanted."
+    },
+    "ru": {
+     "shout": "Сюда, скорей, скорей! Я нашла! Я же говорила, что найду! Осторожно, крапива!",
+     "talk": "Я все озеро обошла и лодки сосчитала! Ну, почти все сосчитала, а потом стемнело, и я домой пошла.",
+     "hush": "Там один высокий, весь в белом, и он не моргает. Я на него целый час смотрела, а он ни разу не моргнул!",
+     "joke": "Да нисколечко он не боится! Он просто с самого утра на дереве сидит, видом любуется!",
+     "alarm": "Они оба пришли, сразу оба! А стол у меня один! Что мне делать, куда я их посажу?",
+     "bitter": "Я думала, лучше получится. Нет, получилось... только не так, как я хотела."
+    }
+   }
+  },
+  "EILA": {
+   "voice": {
+    "en": "A young sorceress of twenty-seven who has made herself at home among orcs: a firm, juicy, lively woman's voice, cheerful and unembarrassed, laughing easily, surprised by nothing. Earthy comic acting.",
+    "ru": "A grown woman of thirty with a calm, low, chesty, slightly husky alto. Cheerful and unembarrassed, she is surprised by nothing, like a cook who has fed a whole army. Earthy comic acting."
+   },
+   "play": {
+    "joke": "The voice stays low and full, an alto.",
+    "talk": "The voice stays low and full, an alto."
+   },
+   "pitch": {
+    "en": [208, 248],
+    "ru": [212, 248]
+   },
+   "pace": {
+    "en": [12.5, 16],
+    "ru": [10.5, 14]
+   },
+   "melody": {
+    "en": 3.5,
+    "ru": 3.5
+   },
+   "rough": 9.5,
+   "reference": {
+    "en": {
+     "joke": "Oh, that one! He came to steal a goat, and he went home with a wife. Serves him right, too!",
+     "talk": "Go past the big boulder and keep to the left. The dogs won't touch you, so long as you don't look at them. Got it?"
+    },
+    "ru": {
+     "joke": "Ой, этот-то! Пришел козу воровать, а ушел с женой. Так ему и надо!",
+     "talk": "Мимо большого валуна пройдешь и держись левее. Собаки не тронут, если на них не глядеть. Понял?"
+    }
+   }
+  },
+  "GOGO": {
+   "voice": "A goblin chief: a small, old, scrawny male creature with a nasal, scratchy, creaking voice of medium height, like an old toad with a cold. Wounded dignity, childish and proud at once, broken grammar, words jerked out in little hops. A full creature voice, not a human one.",
+   "pitch": {
+    "en": [178, 250],
+    "ru": [222, 305]
+   },
+   "pace": {
+    "en": [11.5, 15.5],
+    "ru": [11, 15.5]
+   },
+   "melody": {
+    "en": 3.5,
+    "ru": 3.5
+   },
+   "rough": 6.0,
+   "grit": 0.35,
+   "reference": {
+    "en": {
+     "cry": "Me big chief. Me no cry! It is smoke in the eye, big smoke, from the soup... Oh, bad day, bad day!",
+     "joke": "Hee! Fish come back! Me say fish come back, nobody listen! Now me eat fish, ya all look!",
+     "angry": "Ya no touch! This is mine! Me first find it, me first sit on it! Go away, go away!",
+     "hush": "Shh... Me hear. Big one sleep in there. Ya go first. Me go after. Long after."
+    },
+    "ru": {
+     "cry": "Моя большая вождя. Моя не плакать! Это дым в глаз попадать, от супа дым... Ой, плохой день, плохой!",
+     "joke": "Хи! Рыба назад приходить! Моя говорить, приходить, никто не слушать! Теперь моя рыба кушать, твоя смотреть!",
+     "angry": "Твоя не трогать! Это моя! Моя первый находить, моя первый на него сидеть! Уходи, уходи!",
+     "hush": "Тсс... Моя слышать. Там большая спать. Твоя первый ходить. Моя потом. Совсем потом."
+    }
+   },
+   "filter": {
+    "ru": "asetrate=44100*0.87,aresample=44100,atempo=1.1"
+   }
+  },
+  "HERMIT": {
+   "voice": "An ancient lizard-man, not human: an extremely deep, dry, scaly bass with a slow hiss on the breath. He speaks extremely slowly, drawing out each word, in short separate phrases with a stop after each, evenly and without any feeling, as if translating from a language of stones.",
+   "pitch": {
+    "en": [82, 100],
+    "ru": [60, 86]
+   },
+   "pace": {
+    "en": [8, 11],
+    "ru": [7, 10]
+   },
+   "melody": {
+    "en": 2.3,
+    "ru": 2.4
+   },
+   "rough": 4.5,
+   "grit": 0.2,
+   "filter": {
+    "ru": "asetrate=44100*0.84,aresample=44100,atempo=1.05"
+   },
+   "reference": {
+    "en": {
+     "talk": "Human. You came on the third day. As agreed. The path is safe until sunset. After sunset... I promise nothing."
+    },
+    "ru": {
+     "talk": "Человек. Ты пришел на третий день. Как договорились. Тропа безопасна до заката. После заката... я ничего не обещаю."
+    }
+   }
+  },
+  "KHOLAI": {
+   "voice": {
+    "en": "A very old necromancer scholar, thin, dry, creaking voice that slides from a low purr up into a cackling falsetto. Venomous courtesy, he tastes each word, stretches vowels and stings with the last one. Grotesque, theatrical character acting.",
+    "ru": "A very old necromancer scholar with a high, thin, reedy, creaking old man's voice, almost falsetto, sliding up and down. Venomous courtesy, slow and savouring, he tastes each word, stretches the vowels and stings with the last one, with a little cackle. Grotesque, theatrical character acting."
+   },
+   "play": {
+    "joke": "A dry little chuckle, not a shriek."
+   },
+   "pitch": {
+    "en": [108, 185],
+    "ru": [185, 245]
+   },
+   "pace": {
+    "en": [10, 13.5],
+    "ru": [7.5, 11]
+   },
+   "melody": {
+    "en": 4.2,
+    "ru": 4.4
+   },
+   "rough": 7.0,
+   "reference": {
+    "en": {
+     "angry": "Do not touch that jar, you clumsy boy! It is older than your village and considerably more useful!",
+     "dry": "The subject has been dead for eleven days. Which, in my experience, improves both the memory and the manners.",
+     "talk": "You will find it on the third shelf, young man, between the skull and the marmalade. Do try not to confuse them. My last pupil did.",
+     "joke": "Ah, courage! A charming quality. I have a whole shelf of it. In alcohol!",
+     "hush": "Now, not a sound. It is waking. Hold the candle lower... lower. And do not answer, whatever it calls you."
+    },
+    "ru": {
+     "angry": "Не трогайте этот сосуд, неуклюжий мальчишка! Он старше вашей деревни и значительно полезнее!",
+     "dry": "Объект мертв одиннадцать дней. Что, по моему опыту, улучшает и память, и манеры.",
+     "talk": "Вы найдете это на третьей полке, молодой человек, между черепом и вареньем. Постарайтесь не перепутать. Мой прошлый ученик перепутал.",
+     "joke": "Ах, храбрость! Прелестное качество. У меня ее целая полка. В спирту!",
+     "hush": "А теперь ни звука. Оно просыпается. Держите свечу ниже... ниже. И не отвечайте, как бы оно вас ни назвало."
+    }
+   },
+   "filter": {
+    "ru": "asetrate=44100*0.9,aresample=44100,atempo=1.08"
+   }
+  },
+  "KHARAD": {
+   "voice": {
+    "en": "A Khadaganian warrior of thirty-five, a brooding avenger with a firm, low, slightly husky baritone. Proud, controlled, every sentence sounds like an oath; pain under the steel. Dramatic acting.",
+    "ru": "A Khadaganian warrior of thirty, a brooding avenger with a strong, dark, tense high baritone. Proud and passionate but holding himself in, every sentence sounds like an oath; pain and heat under the steel. Dramatic acting."
+   },
+   "pitch": {
+    "en": [103, 130],
+    "ru": [138, 170]
+   },
+   "pace": {
+    "en": [11.5, 14.5],
+    "ru": [10, 13]
+   },
+   "melody": {
+    "en": 3.0,
+    "ru": 3.7
+   },
+   "rough": 6.3,
+   "reference": {
+    "en": {
+     "grave": "I buried him at dawn. He had a daughter. I went to her myself... She asked me nothing.",
+     "talk": "There were nine of them at the gate. I left two brothers on the wall and went out by the lower door. Alone. It was enough."
+    },
+    "ru": {
+     "grave": "Я похоронил его на рассвете. У него осталась дочь. К ней я пошел сам... Она ни о чем не спросила.",
+     "talk": "У ворот их было девять. Двоих братьев я оставил на стене, а сам вышел через нижнюю дверь. Один. Этого хватило."
+    }
+   }
+  },
+  "KIR": {
+   "voice": "A gentle, bookish young man of twenty with a soft, slightly breathy light baritone. Earnest and thoughtful, polite, a little awkward, he thinks while he speaks and corrects himself.",
+   "pitch": {
+    "en": [115, 150],
+    "ru": [115, 150]
+   },
+   "pace": {
+    "en": [12, 16],
+    "ru": [11, 14.5]
+   },
+   "melody": {
+    "en": 3.5,
+    "ru": 3.5
+   },
+   "rough": 6.5,
+   "reference": {
+    "en": {
+     "talk": "Excuse me, I believe this is your book. I only read the first half... Well, two thirds. But I put the bookmark back!",
+     "grave": "I should have noticed it sooner. It was written there quite plainly. And I walked past it... twice."
+    },
+    "ru": {
+     "talk": "Простите, кажется, это ваша книга. Я прочел только половину... Ну, две трети. Но закладку я положил на место!",
+     "grave": "Мне следовало заметить это раньше. Там все было написано совершенно ясно. А я прошел мимо... дважды."
+    }
+   }
+  },
+  "KEL": {
+   "voice": "A young woman thief of twenty with a lively, purring, slightly husky voice. Playful, streetwise and teasing, quick changes of tone, tenderness hidden behind mockery.",
+   "pitch": {
+    "en": [205, 255],
+    "ru": [205, 255]
+   },
+   "pace": {
+    "en": [13, 17],
+    "ru": [12.5, 17]
+   },
+   "melody": {
+    "en": 3.5,
+    "ru": 3.5
+   },
+   "rough": 9.5,
+   "reference": {
+    "en": {
+     "grave": "Kel wasn't worried at all. Kel just happened to be sitting by the door. All night. Don't tell him."
+    },
+    "ru": {
+     "grave": "Кель нисколечко не волновалась. Кель просто сидела у двери. Всю ночь. Ты ему не говори."
+    }
+   }
+  },
+  "TKARIK": {
+   "voice": "A great magician many centuries old: a deep, soft, slightly cracked old bass-baritone with breath in it. Wise and sad, he speaks slowly, weighs each word, lets silence work, and a dry spark of humour glints now and then. A great stage actor in his last role.",
+   "pitch": {
+    "en": [80, 102],
+    "ru": [93, 118]
+   },
+   "pace": {
+    "en": [10.5, 13.5],
+    "ru": [9, 12]
+   },
+   "melody": {
+    "en": 3.3,
+    "ru": 3.1
+   },
+   "rough": 5.0,
+   "reference": {
+    "en": {
+     "dry": "They have brought me a chair. A very handsome chair. I have nowhere to put it.",
+     "grave": "There were eleven of us. We sealed it from within, and only I came out. I have had time to think about it.",
+     "bitter": "I made that mistake once. I remember the day, and the weather, and what I had for supper. I do not remember their names.",
+     "talk": "This road is longer than the other one, but it is dry. At my age one learns to value dry roads. Take the lamp.",
+     "warm": "You have grown, my boy. You used to break the cups. Now you only break the rules. Sit, sit.",
+     "shout": "Do not move! While I am holding it, you have time for one blow! For one only!"
+    },
+    "ru": {
+     "dry": "Они принесли мне кресло. Очень красивое кресло. Мне его некуда поставить.",
+     "grave": "Нас было одиннадцать. Мы запечатали его изнутри, и вышел только я. У меня было время об этом подумать.",
+     "bitter": "Однажды я уже совершил эту ошибку. Я помню тот день, и погоду, и что было на ужин. А имен я не помню.",
+     "talk": "Эта дорога длиннее той, но она сухая. В моем возрасте начинаешь ценить сухие дороги. Лампу возьми.",
+     "warm": "Ты вырос, мой мальчик. Раньше ты бил чашки. Теперь только нарушаешь правила. Садись, садись.",
+     "shout": "Не двигайся! Пока я держу, у тебя есть время на один удар! Только на один!"
+    }
+   }
+  },
+  "CURSE": {
+   "voice": "A dead, inhuman thing speaking through a borrowed throat: a very low, hollow, rattling whisper-voice, slow, broken into pieces, with long breaths between the words.",
+   "pitch": {
+    "en": [55, 150],
+    "ru": [55, 150]
+   },
+   "pace": {
+    "en": [5, 12],
+    "ru": [4, 10]
+   },
+   "melody": {
+    "en": 1.5,
+    "ru": 1.5
+   },
+   "rough": 4.0,
+   "grit": 0.45,
+   "filter": "asetrate=44100*0.88,aresample=44100,atempo=1.08,aecho=0.8:0.6:55|95:0.28|0.18,lowpass=f=6500",
+   "reference": {
+    "en": {
+     "hush": "Cold... it is cold... I hear... steps... above...",
+     "angry": "Now... I remember... your hands... come... closer..."
+    },
+    "ru": {
+     "hush": "Холодно... здесь холодно... слышу... шаги... наверху...",
+     "angry": "Теперь... я помню... твои руки... подойди... ближе..."
+    }
+   }
+  },
+  "KONNAR": {
+   "voice": "A huge barbarian war chief of forty with a thick, gravelly, chesty bass-baritone, rough as a stone quarry. Epic and heroic, he speaks broadly and slowly, rolls his words like a saga, and stays low and heavy even when he roars. Boastful, hot and generous.",
+   "play": {
+    "shout": {
+     "en": "He stays at the bottom of his chest, a bear's roar, never high."
+    },
+    "laugh": "He stays at the bottom of his chest, a deep belly laugh, never high."
+   },
+   "pitch": {
+    "en": [88, 140],
+    "ru": [122, 162]
+   },
+   "pace": {
+    "en": [10, 13.5],
+    "ru": [8.5, 11.5]
+   },
+   "melody": {
+    "en": 3.1,
+    "ru": 2.9
+   },
+   "rough": 5.0,
+   "grit": 0.2,
+   "reference": {
+    "en": {
+     "shout": "To me, warriors! The ice will hold! Whoever is first across shall drink from my own cup!",
+     "laugh": "Ha! Three of them came at me on the ice, and three of them are lying there still! More beer, brothers!",
+     "angry": "You dare to say it to my face? My brother lies under that hill! One more word, and you shall lie beside him!",
+     "talk": "My father built this hall, and his father felled the trees for it. Sit where you like. No man goes hungry here.",
+     "bitter": "He taught me to hold an axe. I was late by one hour. One hour... do you hear me?"
+    },
+    "ru": {
+     "shout": "Ко мне, воины! Лед выдержит! Кто первым ступит на тот берег, тот выпьет из моей чаши!",
+     "laugh": "Ха! Трое вышли на меня на лед, и трое там лежат до сих пор! Еще пива, братья!",
+     "angry": "Ты смеешь говорить мне это в лицо? Под тем холмом лежит мой брат! Еще слово, и ты ляжешь рядом!",
+     "talk": "Этот зал строил мой отец, а лес для него валил мой дед. Садись, где хочешь. Голодным отсюда не уходят.",
+     "bitter": "Он учил меня держать топор. Я опоздал на час. На один час... слышишь?"
+    }
+   }
+  },
+  "EILEEN": {
+   "voice": "A young forest warrior-priestess with a clear, warm, singing mezzo-soprano. Noble and heartfelt, she speaks smoothly, as in an old legend, close to nature and to grief, with a cold will underneath.",
+   "play": {
+    "shout": "Strong and commanding from the chest, never shrill."
+   },
+   "pitch": {
+    "en": [197, 238],
+    "ru": [187, 228]
+   },
+   "pace": {
+    "en": [13, 16.5],
+    "ru": [12, 15.5]
+   },
+   "melody": {
+    "en": 2.8,
+    "ru": 2.8
+   },
+   "rough": 9.8,
+   "reference": {
+    "en": {
+     "hush": "Hush. Do you hear? The birds have stopped. Something is walking under the roots, and it has no name.",
+     "shout": "Do not light a fire here! Put it out, brother, put it out! The roots remember every spark!",
+     "grave": "I put my hand on the bark, and there was no answer. For three days there was no answer.",
+     "warm": "The old birch has been leaning since spring, brother. We shall not cut it. We shall sit beside it and wait for the wind.",
+     "bitter": "I promised them I would be back before the leaves fell. And I came back. There was nobody to say it to."
+    },
+    "ru": {
+     "hush": "Тише. Слышишь? Птицы замолчали. Кто-то ходит там, под корнями, и у него нет имени.",
+     "shout": "Не разводи здесь огня! Погаси, брат, скорее погаси! Корни помнят каждую искру!",
+     "grave": "Я положила руку на кору, а она молчала. Три дня молчала.",
+     "warm": "Старая береза с весны клонится, брат. Рубить мы ее не станем. Посидим рядом и подождем ветра.",
+     "bitter": "Я обещала им вернуться до листопада. И вернулась. Только сказать об этом было некому."
+    }
+   }
+  },
+  "MIRABELL": {
+   "voice": "A refined noble lady of twenty-eight with a cool, silvery, velvety voice, exquisitely polite and perfectly merciless. High comedy of manners: she caresses the insult, plays with the length of a word, and lifts an eyebrow in every phrase.",
+   "pitch": {
+    "en": [195, 233],
+    "ru": [182, 220]
+   },
+   "pace": {
+    "en": [13, 16],
+    "ru": [11.5, 15]
+   },
+   "melody": {
+    "en": 3.0,
+    "ru": 3.4
+   },
+   "rough": 9.0,
+   "reference": {
+    "en": {
+     "talk": "How thoughtful of you to come in person! Your predecessor sent a servant, and we had to return him... in two parcels.",
+     "dry": "The duel is at noon, and the funeral is at two. I do hope you will not be late for either.",
+     "bitter": "I believe... I have made an error. I should be obliged if you did not repeat that aloud."
+    },
+    "ru": {
+     "talk": "Как мило, что вы пришли сами! Ваш предшественник прислал слугу, и его пришлось возвращать... в двух посылках.",
+     "dry": "Дуэль в полдень, а похороны в два. Очень надеюсь, что вы никуда не опоздаете.",
+     "bitter": "Кажется... я допустила ошибку. Буду признательна, если вы не станете повторять это вслух."
+    }
+   }
+  },
+  "DRONCAN": {
+   "voice": "An elderly court poet and warrior with a grand, vibrating, over-theatrical baritone voice, declaiming verses in rhythm, hugely pleased with himself. A low, deep, noble bass-baritone, slow and swaying with the metre.",
+   "pitch": {
+    "en": [92, 125],
+    "ru": [122, 148]
+   },
+   "pace": {
+    "en": [11, 15],
+    "ru": [8.5, 11]
+   },
+   "melody": {
+    "en": 3.5,
+    "ru": 3.5
+   },
+   "rough": 6.5,
+   "reference": {
+    "en": {
+     "solemn": "Hear me, ye mountains and lakes, for the singer is come to your doorstep, bringing a tale of the dawn, and a cloak that is heavy with silver."
+    },
+    "ru": {
+     "solemn": "Слушайте, горы, меня, и озера, внимайте поэту! Песню о ранней заре я принес вам на крыльях рассвета."
+    }
+   }
+  },
+  "ALPHA": {
+   "voice": "A soldier of a machine civilisation, a man of thirty-five with a hard, rasping, tense baritone, metallic and flat at the edges. Disciplined, he reports rather than talks, in even clipped blocks; doubt and weariness show only at the very end of a phrase.",
+   "play": {
+    "shout": "Loud but low, hard from the chest, a sergeant's bark.",
+    "order": "Low, hard, from the chest."
+   },
+   "pitch": {
+    "en": [120, 165],
+    "ru": [102, 140]
+   },
+   "pace": {
+    "en": [13.5, 17],
+    "ru": [10.5, 13.5]
+   },
+   "melody": {
+    "en": 3.2,
+    "ru": 2.7
+   },
+   "rough": 3.5,
+   "metal": 0.5,
+   "filter": "equalizer=f=2400:t=q:w=1.2:g=3",
+   "reference": {
+    "en": {
+     "order": "Second line, forward! Keep your intervals! Nobody is to touch the levers!",
+     "dry": "The bridge will hold eleven more crossings. After that I recommend walking round. By the lake.",
+     "shout": "Contact on the left! All units, to the gate! Close the gate! Move!",
+     "talk": "We lost the northern tower in one night. There was no attack. The iron simply turned to dust. I have counted the survivors.",
+     "bitter": "I read the report twice. There is no column in it for what happened there. I left the space empty."
+    },
+    "ru": {
+     "order": "Вторая линия, вперед! Держать интервал! Рычагов никому не касаться!",
+     "dry": "Мост выдержит еще одиннадцать переправ. После этого рекомендую идти в обход. Вокруг озера.",
+     "shout": "Противник слева! Всем отрядам, к воротам! Закрыть ворота! Живо!",
+     "talk": "Северную башню мы потеряли за одну ночь. Атаки не было. Железо просто рассыпалось в пыль. Уцелевших я пересчитал.",
+     "bitter": "Я прочел отчет дважды. Для того, что там случилось, в нем нет графы. Я оставил пустое место."
+    }
+   }
+  },
+  "LAMBDA": {
+   "voice": "A female scientist of a machine civilisation, about thirty, with a high, crisp, metallic voice, fast and precise. Excited only by results, slightly irritated by people.",
+   "play": {
+    "alarm": "Firm, never shrill."
+   },
+   "pitch": {
+    "en": [225, 280],
+    "ru": [225, 258]
+   },
+   "pace": {
+    "en": [13.5, 17],
+    "ru": [12.5, 15.5]
+   },
+   "melody": {
+    "en": 3.0,
+    "ru": 2.6
+   },
+   "rough": 5.0,
+   "metal": 0.5,
+   "filter": "asetrate=44100*0.92,aresample=44100,atempo=1.08,equalizer=f=2600:t=q:w=1.2:g=3",
+   "reference": {
+    "en": {
+     "dry": "The coil is warm and the needle is steady. I would not lean on that rail, if I were you.",
+     "alarm": "Pressure is rising! Close the second valve! The second one, not the third! Wait... it has stopped."
+    },
+    "ru": {
+     "dry": "Обмотка теплая, стрелка стоит ровно. На этот поручень я бы не опиралась.",
+     "alarm": "Давление растет! Закрыть второй клапан! Второй, а не третий! Стойте... оно остановилось."
+    }
+   }
+  },
+  "STOCKTAKER": {
+   "voice": "A petty official of a machine civilisation: a pinched, nasal, creaking and pedantic tenor, a man's voice, monotonous and smug, who chants his lists like a prayer and is offended by every exception. Comic character voice.",
+   "pitch": {
+    "en": [180, 260],
+    "ru": [155, 200]
+   },
+   "pace": {
+    "en": [10, 15],
+    "ru": [10, 13.5]
+   },
+   "melody": {
+    "en": 3.4,
+    "ru": 3.6
+   },
+   "rough": 5.0,
+   "metal": 0.55,
+   "filter": "equalizer=f=1900:t=q:w=1.0:g=4",
+   "reference": {
+    "en": {
+     "dry": "Next item: ladder. Next item: another ladder. Next item: the man on the ladder. Sign here.",
+     "hush": "The count does not agree. Something has been added. I did not add it. Put down the pencil, and walk away slowly."
+    },
+    "ru": {
+     "dry": "Далее: лестница. Далее: еще одна лестница. Далее: человек на лестнице. Распишитесь.",
+     "hush": "Сумма не сходится. Что-то прибавилось. Я этого не прибавлял. Положите карандаш и медленно отойдите."
+    }
+   }
+  },
+  "SIGMA": {
+   "voice": "A heavy guard of a machine civilisation: the lowest possible bass, a grinding, mechanical voice of a giant, stubborn and literal, each word dropped like an iron plate.",
+   "pitch": {
+    "en": [85, 130],
+    "ru": [85, 130]
+   },
+   "pace": {
+    "en": [9, 13],
+    "ru": [8, 11]
+   },
+   "melody": {
+    "en": 2.6,
+    "ru": 2.6
+   },
+   "rough": 3.5,
+   "metal": 0.5,
+   "grit": 0.12,
+   "filter": "asetrate=44100*0.84,aresample=44100,atempo=1.12,equalizer=f=1500:t=q:w=1.0:g=3",
+   "reference": {
+    "en": {
+     "order": "Halt! This gate opens inward. You are pushing outward. This will be reported."
+    },
+    "ru": {
+     "order": "Стоять! Эти ворота открываются внутрь. Ты толкаешь наружу. Об этом будет доложено."
+    }
+   }
+  },
+  "CLUSTER": {
+   "voice": "A propaganda loudspeaker of a machine civilisation: a woman announcer with a hard, low, ringing contralto, triumphant, clipped fragments of a broadcast, no human warmth.",
+   "pitch": {
+    "en": [225, 262],
+    "ru": [205, 250]
+   },
+   "pace": {
+    "en": [11, 15],
+    "ru": [11, 15]
+   },
+   "melody": {
+    "en": 2.7,
+    "ru": 2.8
+   },
+   "rough": 6.0,
+   "filter": "asetrate=44100*0.86,aresample=44100,atempo=1.12,highpass=f=320,lowpass=f=3600,aecho=0.9:0.6:28|47:0.35|0.22,acrusher=bits=11:mix=0.35",
+   "reference": {
+    "en": {
+     "shout": "All squares... all towers... the harvest of iron... exceeds the harvest of last year... rejoice..."
+    },
+    "ru": {
+     "shout": "Всем площадям... всем башням... урожай железа... выше прошлогоднего... радуйтесь..."
+    }
+   }
+  },
+  "HUNTER": {
+   "voice": "A village hunter of about fifty with a cracked, wheezy, rather high country voice, talkative and frightened, who marvels at his own stories, stretches the vowels and lets the voice jump up in surprise. Rustic comic character.",
+   "pitch": {
+    "en": [165, 225],
+    "ru": [160, 205]
+   },
+   "pace": {
+    "en": [12, 15.5],
+    "ru": [11, 14.5]
+   },
+   "melody": {
+    "en": 4.3,
+    "ru": 3.8
+   },
+   "rough": 7.0,
+   "reference": {
+    "en": {
+     "alarm": "Hey, you there! Come out where I can see you! Keep your hands up, or I'll shoot! ...Oh. It's only you.",
+     "talk": "So I sat in that bush till evening, see. And the boar never came! And then I look round, and there he is, sitting right behind me!"
+    },
+    "ru": {
+     "alarm": "Эй, ты там! А ну выходи, чтоб я тебя видел! Руки подними, стрелять буду! ...Ох. Да это ты.",
+     "talk": "Ну вот, просидел я, значит, в том кусте до вечера. А кабана нет как нет! Оборачиваюсь, а он за спиной у меня сидит!"
+    }
+   }
+  },
+  "TORVALD": {
+   "voice": "A gigantic, slow-witted barbarian strongman with a thick, hoarse, booming voice from the belly, contemptuous and pleased with himself, slow to finish a thought.",
+   "pitch": {
+    "en": [95, 155],
+    "ru": [95, 155]
+   },
+   "pace": {
+    "en": [10, 14],
+    "ru": [8, 11.5]
+   },
+   "melody": {
+    "en": 3.5,
+    "ru": 3.5
+   },
+   "rough": 5.5,
+   "grit": 0.3,
+   "reference": {
+    "en": {
+     "laugh": "Who wants to try? You? Ha! Go home, little man, and send me your big brother!",
+     "order": "No. First you eat. Then you lift the stone. Then we talk. Go."
+    },
+    "ru": {
+     "laugh": "Кто хочет попробовать? Ты? Ха! Ступай домой, малыш, и пришли старшего брата!",
+     "order": "Нет. Сперва ешь. Потом камень поднимешь. Потом говорить будем. Иди."
+    }
+   }
+  },
+  "TAVIAN": {
+   "voice": "A forest zealot of thirty with a tense, feverish tenor voice, breathless with devotion, tender to the plants and cruel to people.",
+   "play": {
+    "angry": "Hissed through the teeth, low and shaking, not shouted."
+   },
+   "pitch": {
+    "en": [150, 185],
+    "ru": [132, 168]
+   },
+   "pace": {
+    "en": [13, 16.5],
+    "ru": [11.5, 15]
+   },
+   "melody": {
+    "en": 3.5,
+    "ru": 3.5
+   },
+   "rough": 6.5,
+   "reference": {
+    "en": {
+     "hush": "Softly... Can you hear how it breathes? It has been waiting for us all this time.",
+     "angry": "You have bread on your table, and you dare to preach patience to the starving!"
+    },
+    "ru": {
+     "hush": "Тише... Слышишь, как оно дышит? Все это время оно ждало нас.",
+     "angry": "У тебя хлеб на столе, и ты смеешь учить терпению голодных!"
+    }
+   }
+  },
+  "NARRATOR": {
+   "voice": {
+    "en": "A mature storyteller with a deep, warm, resonant bass, slightly gravelly, unhurried, full of intrigue, like the voice at the beginning of a fantasy film.",
+    "ru": "A mature storyteller with a noble, warm, flexible, light baritone, almost a tenor, a man of forty, unhurried, full of intrigue and quiet irony, like the voice at the beginning of a fantasy film."
+   },
+   "pitch": {
+    "en": [76, 98],
+    "ru": [120, 146]
+   },
+   "pace": {
+    "en": [11.5, 14.5],
+    "ru": [11, 14]
+   },
+   "melody": {
+    "en": 3.5,
+    "ru": 3.5
+   },
+   "rough": 6.5,
+   "reference": {
+    "en": {
+     "solemn": "There are islands that no map remembers. The people who live there do not complain: it is quieter that way. But one night... a light appeared on the water."
+    },
+    "ru": {
+     "solemn": "Есть острова, которых не помнит ни одна карта. Те, кто там живет, не жалуются: так спокойнее. Но однажды ночью... на воде появился свет."
+    }
+   }
+  }
+ },
+ "directions": {
+  "MV_AL0_S01_P01": "dry",
+  "MV_AL0_S01_P02": "order",
+  "MV_AL0_S01_P03": "shout",
+  "MV_AL0_S01_P04": "dry",
+  "MV_AL0_S01_P05": "angry",
+  "MV_AL0_S01_P06": "hush",
+  "MV_AL0_S01_P07": "dry",
+  "MV_AL0_S01_P08": "alarm",
+  "MV_AL0_S01_P09": "shout",
+  "MV_AL0_S01_P10": "shout",
+  "MV_AL1_S01_P01": "joke",
+  "MV_AL1_S02_P01": "alarm",
+  "MV_AL1_S02_P02": "talk",
+  "MV_AL1_S02_P03": "talk",
+  "MV_AL1_S02_P04": "joke",
+  "MV_AL1_S02_P05": "talk",
+  "MV_AL1_S05_P01": "joke",
+  "MV_AL1_S06_P01": "joke",
+  "MV_AL1_S06_P02": "grumble",
+  "MV_AL1_S06_P03": "joke",
+  "MV_AL1_S06_P04": "talk",
+  "MV_AL1_S06_P05": "angry",
+  "MV_AL1_S06_P06": "grumble",
+  "MV_AL1_S06_P07": "dry",
+  "MV_AL1_S06_P08": "grumble",
+  "MV_AL1_S06_P09": "talk",
+  "MV_AL1_S06_P10": "joke",
+  "MV_AL1_S06_P11": "angry",
+  "MV_AL1_S07_P01": "talk",
+  "MV_AL1_S07_P02": "talk",
+  "MV_AL1_S07_P03": "hush",
+  "MV_AL1_S07_P04": "alarm",
+  "MV_AL1_S07_P05": "hush",
+  "MV_AL1_S07_P06": "joke",
+  "MV_AL1_S07_P07": "grave",
+  "MV_AL1_S08_P01": "joke",
+  "MV_AL1_S09_P01": "dry",
+  "MV_AL1_S09_P02": "joke",
+  "MV_AL1_S09_P03": "angry",
+  "MV_AL1_S09_P04": "dry",
+  "MV_AL1_S09_P05": "angry",
+  "MV_AL1_S10_P01": "angry",
+  "MV_AL1_S10_P02": "joke",
+  "MV_AL1_S11_P01": "hush",
+  "MV_AL1_S11_P04": "hush",
+  "MV_AL1_S11_P05": "cry",
+  "MV_AL1_S12_P01": "grumble",
+  "MV_AL1_S12_P02": "talk",
+  "MV_AL1_S12_P03": "talk",
+  "MV_AL2_S01_P01": "shout",
+  "MV_AL2_S01_P02": "joke",
+  "MV_AL2_S01_P03": "talk",
+  "MV_AL2_S01_P04": "hush",
+  "MV_AL2_S01_P05": "dry",
+  "MV_AL2_S01_P06": "joke",
+  "MV_AL2_S02_P01": "talk",
+  "MV_AL2_S02_P02": "talk",
+  "MV_AL2_S02_P04": "grave",
+  "MV_AL2_S02_P05": "angry",
+  "MV_AL2_S02_P06": "grave",
+  "MV_AL2_S02_P07": "talk",
+  "MV_AL2_S02_P08": "warm",
+  "MV_AL2_S03_P01": "shout",
+  "MV_AL2_S03_P02": "joke",
+  "MV_AL2_S03_P05": "grave",
+  "MV_AL2_S03_P06": "warm",
+  "MV_AL2_S03_P07": "dry",
+  "MV_AL2_S03_P09": "warm",
+  "MV_AL2_S03_P10": "dry",
+  "MV_AL2_S04_P01": "joke",
+  "MV_AL2_S04_P02": "joke",
+  "MV_AL2_S04_P03": "cry",
+  "MV_AL2_S04_P04": "cry",
+  "MV_AL2_S04_P05": "talk",
+  "MV_AL2_S04_P06": "joke",
+  "MV_AL2_S05_P01": "laugh",
+  "MV_AL2_S05_P02": "joke",
+  "MV_AL2_S05_P03": "angry",
+  "MV_AL2_S05_P04": "joke",
+  "MV_AL2_S05_P05": "angry",
+  "MV_AL2_S05_P06": "dry",
+  "MV_AL2_S05_P07": "laugh",
+  "MV_AL2_S05_P08": "talk",
+  "MV_AL2_S06_P01": "laugh",
+  "MV_AL2_S06_P02": "joke",
+  "MV_AL2_S06_P03": "joke",
+  "MV_AL2_S06_P04": "laugh",
+  "MV_AL2_S06_P05": "joke",
+  "MV_AL2_S06_P06": "joke",
+  "MV_AL2_S07_P01": "talk",
+  "MV_AL2_S07_P03": "talk",
+  "MV_AL2_S07_P04": "talk",
+  "MV_AL2_S07_P05": "dry",
+  "MV_AL2_S07_P06": "dry",
+  "MV_AL2_S07_P07": "dry",
+  "MV_AL2_S08_P03": "joke",
+  "MV_AL2_S09_P01": "talk",
+  "MV_AL2_S09_P03": "talk",
+  "MV_AL2_S09_P04": "talk",
+  "MV_AL2_S09_P05": "talk",
+  "MV_AL2_S10_P01": "alarm",
+  "MV_AL2_S10_P02": "talk",
+  "MV_AL2_S10_P03": "bitter",
+  "MV_AL2_S10_P04": "bitter",
+  "MV_AL2_S11_P01": "order",
+  "MV_AL2_S11_P02": "angry",
+  "MV_AL2_S11_P04": "dry",
+  "MV_AL2_S11_P05": "hush",
+  "MV_AL2_S11_P06": "hush",
+  "MV_AL2_S11_P07": "talk",
+  "MV_AL2_S12_P03": "cry",
+  "MV_AL2_S12_P04": "talk",
+  "MV_AL2_S12_P05": "cry",
+  "MV_AL2_S12_P06": "talk",
+  "MV_AL2_S12_P07": "talk",
+  "MV_AL2_S12_P08": "talk",
+  "MV_AL2_S12_P09": "talk",
+  "MV_AL2_S12_P10": "order",
+  "MV_AL2_S12_P11": "talk",
+  "MV_AL3_S01_P01": "hush",
+  "MV_AL3_S01_P02": "hush",
+  "MV_AL3_S02_P01": "grave",
+  "MV_AL3_S02_P02": "talk",
+  "MV_AL3_S02_P03": "grave",
+  "MV_AL3_S02_P04": "angry",
+  "MV_AL3_S02_P05": "grave",
+  "MV_AL3_S02_P06": "alarm",
+  "MV_AL3_S02_P07": "talk",
+  "MV_AL3_S02_P08": "angry",
+  "MV_AL3_S02_P09": "talk",
+  "MV_AL3_S03_P01": "angry",
+  "MV_AL3_S03_P03": "dry",
+  "MV_AL3_S03_P04": "talk",
+  "MV_AL3_S03_P06": "talk",
+  "MV_AL3_S03_P07": "dry",
+  "MV_AL3_S03_P08": "joke",
+  "MV_AL3_S04_P01": "hush",
+  "MV_AL3_S04_P02": "hush",
+  "MV_AL3_S04_P03": "alarm",
+  "MV_AL3_S05_P01": "talk",
+  "MV_AL3_S05_P03": "grave",
+  "MV_AL3_S05_P04": "grave",
+  "MV_AL3_S05_P05": "talk",
+  "MV_AL3_S05_P06": "talk",
+  "MV_AL3_S06_P01": "hush",
+  "MV_AL3_S06_P02": "hush",
+  "MV_AL3_S06_P03": "talk",
+  "MV_AL3_S06_P04": "hush",
+  "MV_AL3_S06_P05": "angry",
+  "MV_AL3_S06_P06": "hush",
+  "MV_AL3_S06_P07": "angry",
+  "MV_AL3_S06_P08": "hush",
+  "MV_AL3_S06_P09": "dry",
+  "MV_AL3_S06_P10": "angry",
+  "MV_AL3_S06_P11": "hush",
+  "MV_AL3_S06_P12": "talk",
+  "MV_AL3_S07_P01": "bitter",
+  "MV_AL3_S07_P03": "grave",
+  "MV_AL3_S07_P04": "angry",
+  "MV_AL3_S07_P05": "grave",
+  "MV_AL3_S07_P06": "bitter",
+  "MV_AL3_S07_P07": "grave",
+  "MV_AL3_S07_P08": "dry",
+  "MV_AL3_S07_P09": "talk",
+  "MV_AL3_S07_P10": "angry",
+  "MV_AL3_S08_P01": "hush",
+  "MV_AL3_S08_P02": "shout",
+  "MV_AL3_S08_P03": "angry",
+  "MV_AL3_S09_P01": "hush",
+  "MV_AL3_S09_P02": "grave",
+  "MV_AL3_S09_P03": "angry",
+  "MV_AL3_S09_P04": "bitter",
+  "MV_AL3_S09_P05": "bitter",
+  "MV_AL3_S10_P01": "dry",
+  "MV_AL3_S10_P03": "talk",
+  "MV_AL4_S01_P01": "shout",
+  "MV_AL4_S01_P05": "joke",
+  "MV_AL4_S02_P01": "solemn",
+  "MV_AL4_S02_P02": "joke",
+  "MV_AL4_S03_P01": "talk",
+  "MV_AL4_S03_P03": "talk",
+  "MV_AL4_S03_P04": "angry",
+  "MV_AL4_S03_P05": "dry",
+  "MV_AL4_S03_P06": "angry",
+  "MV_AL4_S03_P07": "bitter",
+  "MV_AL4_S04_P01": "dry",
+  "MV_AL4_S04_P02": "bitter",
+  "MV_AL4_S04_P03": "grave",
+  "MV_AL4_S04_P04": "angry",
+  "MV_AL4_S04_P05": "grave",
+  "MV_AL4_S04_P06": "bitter",
+  "MV_AL4_S04_P07": "angry",
+  "MV_AL4_S04_P08": "talk",
+  "MV_AL4_S04_P09": "bitter",
+  "MV_AL4_S04_P10": "warm",
+  "MV_AL4_S04_P11": "angry",
+  "MV_AL4_S04_P12": "talk",
+  "MV_AL4_S05_P01": "grave",
+  "MV_AL4_S06_P01": "bitter",
+  "MV_AL4_S06_P02": "dry",
+  "MV_AL4_S06_P03": "bitter",
+  "MV_AL4_S06_P04": "laugh",
+  "MV_AL4_S06_P05": "laugh",
+  "MV_AL4_S07_P01": "grave",
+  "MV_AL4_S07_P02": "talk",
+  "MV_AL4_S07_P03": "warm",
+  "MV_AL4_S07_P05": "bitter",
+  "MV_AL4_S07_P06": "warm",
+  "MV_AL4_S08_P01": "dry",
+  "MV_AL4_S08_P02": "joke",
+  "MV_AL4_S08_P03": "bitter",
+  "MV_AL4_S09_P01": "talk",
+  "MV_AL4_S09_P03": "order",
+  "MV_AL4_S09_P04": "angry",
+  "MV_AL4_S09_P05": "bitter",
+  "MV_AL4_S09_P06": "dry",
+  "MV_AL4_S09_P07": "bitter",
+  "MV_AL4_S09_P08": "order",
+  "MV_AL4_S09_P09": "talk",
+  "MV_AL4_S10_P01": "talk",
+  "MV_AL4_S10_P02": "angry",
+  "MV_AL4_S10_P03": "shout",
+  "MV_AL4_S10_P04": "shout",
+  "MV_AL4_S11_P01": "bitter",
+  "MV_AL4_S11_P02": "warm",
+  "MV_AL4_S11_P03": "bitter",
+  "MV_AL4_S11_P04": "warm",
+  "MV_AL4_S11_P05": "bitter",
+  "MV_AL4_S11_P06": "warm",
+  "MV_AL4_S11_P07": "warm",
+  "MV_AL4_S11_P08": "dry",
+  "MV_AL4_S12_P01": "joke",
+  "MV_AL4_S12_P04": "talk",
+  "MV_AL5_S01_P01": "laugh",
+  "MV_AL5_S02_P01": "dry",
+  "MV_AL5_S02_P02": "dry",
+  "MV_AL5_S03_P01": "warm",
+  "MV_AL5_S04_P01": "talk",
+  "MV_AL5_S04_P02": "shout",
+  "MV_AL5_S05_P01": "grumble",
+  "MV_AL5_S05_P02": "joke",
+  "MV_AL5_S05_P03": "grumble",
+  "MV_AL5_S05_P04": "joke",
+  "MV_AL5_S05_P05": "grumble",
+  "MV_AL5_S05_P06": "bitter",
+  "MV_AL5_S05_P07": "warm",
+  "MV_AL5_S05_P08": "warm",
+  "AL_CAMPAIGN_DESC": "solemn",
+  "AL0_BRIEF": "solemn",
+  "AL1_BRIEF": "solemn",
+  "AL2_BRIEF": "solemn",
+  "AL3_BRIEF": "solemn",
+  "AL4_BRIEF": "solemn",
+  "AL5_BRIEF": "solemn"
+ }
+}

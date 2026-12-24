@@ -139,7 +139,7 @@ static func tell(director: ELAdventureDirector, battle: Dictionary = {}, start :
 		for line: Array in beat.lines:
 			var speaker := hero if line[0] == "hero" else _object(state, str(line[0]))
 			if speaker.is_empty(): continue
-			state.event.emit({"kind": "message_box", "speaker": int(speaker.uid), "text": str(line[2] if russian else line[1]),
+			state.event.emit({"kind": "message_box", "speaker": int(speaker.uid), "text": str(line[2]) if russian else ELRemakeText.t(str(line[1]), state.map.profile),
 				"question": false, "hook": false, "box": "text", "speaker_box": true})
 
 ## A hero of the player entered a tile while moving: the place and meeting

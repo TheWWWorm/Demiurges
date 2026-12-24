@@ -285,7 +285,7 @@ static func _valid_target(duel: ELDuel, hovered: int, pending: Dictionary) -> bo
 		return true
 	var ability: Dictionary = pending.get("ability", {})
 	if ability.get("effect") == "artifact":
-		return duel.artifact_target_error(int(pending.get("source", 0)), str(ability.get("card", "")), hovered).is_empty()
+		return duel.artifact_choice_error(int(pending.get("source", 0)), int(ability.get("artifact", -1)), hovered).is_empty()
 	# Transfer Aspects: first a creature in the Colourless Plane, then one in
 	# the Ether; others are no target, as in the original.
 	if ability.get("effect") == "recycle":

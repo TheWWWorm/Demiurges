@@ -312,6 +312,9 @@ static func preview_image(row: Dictionary) -> Image:
 	return Image.create_from_data(PREVIEW_SIZE.x, PREVIEW_SIZE.y, false, Image.FORMAT_RGB8, pixels)
 
 static func map_title(profile: ELProfile, map_id: String) -> String:
+	if profile.id == "el2" and not ELAllodsCampaignProfile.chapter_of(map_id).is_empty():
+		var story := ELAllodsCampaignProfile.of(profile)
+		return story.chapter_title(map_id) if story != null else map_id
 	if profile.id == "el1" and ELFirstRandomMap.is_random_id(map_id):
 		var restored := ELRestoredMissions.scenario_of_id(map_id)
 		return ELRestoredMissions.title(profile, restored) if not restored.is_empty() else ELRemakeText.t("Random map", profile)
@@ -327,6 +330,7 @@ static func _state_map_title(state: ELAdventureSession) -> String:
 static func campaign_title(state: ELAdventureSession) -> String:
 	if ELSingleScenario.is_single(state) or state.tutorial: return ""
 	var profile := state.map.profile
+	if ELAllodsCampaignRules.applies(state): return profile.text(str(ELAllodsCampaignProfile.plan().get("name", "")))
 	for id: String in ELCampaign.available(profile):
 		var campaign := ELCampaign.new()
 		if not campaign.load_campaign(profile, id): continue
@@ -344,6 +348,7 @@ static func player_count(state: ELAdventureSession) -> int:
 ## The original's mission_color follows the main hero in a running map and
 ## the chosen campaign in a between-chapter save.
 static func _current_race(state: ELAdventureSession) -> String:
+	if ELAllodsCampaignRules.applies(state): return ELSecondCampaign.STANDALONE
 	var color := state.hero_color(state.object(state.main_hero))
 	return color if color in ELSecondCampaign.CAMPAIGNS else _campaign_race(state.scenario)
 
@@ -378,6 +383,7 @@ static func _campaign_race(scenario: Variant) -> String:
 ## the checkpoint without restoring the map, script VM or a running game.
 static func _checkpoint_race(profile: ELProfile, document: Dictionary) -> String:
 	if document.get("edition") != "el2": return ""
+	if ELAllodsCampaignProfile.plays(document.get("scenario")): return ELSecondCampaign.STANDALONE
 	var world: Variant = document.get("world")
 	var objects: Variant = document.get("objects")
 	if world is Dictionary and ELLuaSave._integer(world.get("main_hero"), 0, 0x7fffffff) and objects is Array:
@@ -469,7 +475,7 @@ static func _slot_row(profile: ELProfile, path: String, index: String, identity:
 	var codec := ELAdventureSave.new()
 	var document: Variant = codec.read_document(path)
 	if not document is Dictionary: return {}
-	var restored := codec.decode(document, {profile.id: profile})
+	var restored := codec.decode(document, ELAllodsCampaignProfile.profiles_for({profile.id: profile}, document.get("scenario")))
 	if restored.is_empty(): return {}
 	var row := current_row(restored.state)
 	restored.state.close()
@@ -528,10 +534,16 @@ static func legacy(profile: ELProfile, kind: String) -> Array[Dictionary]:
 		else: row.races = _checkpoint_races(header)
 		result.append(row)
 	if kind == KIND_CAMPAIGN and profile.id == "el2":
-		var progress := ELSecondCampaign.read(ELSecondCampaign.AUTOSAVE)
-		if not progress.is_empty():
-			result.append({"type": PROGRESS, "name": profile.text("T_AUTO_SAVE_AFTER_MISSION").strip_edges(), "path": ELSecondCampaign.AUTOSAVE, "kind": kind, "edition": "el2",
-				"map": "", "title": "", "campaign": "", "race": str(progress.current), "day": 0, "players": -1, "modified": FileAccess.get_modified_time(ELSecondCampaign.AUTOSAVE)})
+		for path: String in [ELSecondCampaign.AUTOSAVE, ELAllodsCampaignProfile.AUTOSAVE]:
+			var progress := ELSecondCampaign.read(path)
+			if progress.is_empty(): continue
+			var row := {"type": PROGRESS, "name": profile.text("T_AUTO_SAVE_AFTER_MISSION").strip_edges(), "path": path, "kind": kind, "edition": "el2",
+				"map": "", "title": "", "campaign": "", "race": str(progress.current), "day": 0, "players": -1, "modified": FileAccess.get_modified_time(path)}
+			if ELAllodsCampaignProfile.plays(progress):
+				row.campaign = ELAllodsCampaignProfile.say(ELAllodsCampaignProfile.TITLE, profile)
+				var chapters := ELAllodsCampaignProfile.chapters()
+				if int(progress.row) < chapters.size(): row.title = map_title(profile, ELAllodsCampaignProfile.map_id(chapters[int(progress.row)]))
+			result.append(row)
 	return result
 
 ## Authored single missions still need their map. Generated maps carry their
@@ -578,9 +590,9 @@ static func current_row(state: ELAdventureSession) -> Dictionary:
 static func info(profile: ELProfile, row: Dictionary) -> String:
 	var day := profile.text("T_SI_DAY").strip_edges()
 	if profile.id == "el2":
-		if row.get("kind") == KIND_CAMPAIGN: return profile.text("T_SI_CAMPAIGN").strip_edges()
+		if row.get("kind") == KIND_CAMPAIGN and row.get("race") != ELSecondCampaign.STANDALONE: return profile.text("T_SI_CAMPAIGN").strip_edges()
 	var lines: Array[String] = []
-	if profile.id == "el1" and not str(row.get("campaign", "")).is_empty(): lines.append(str(row.campaign))
+	if (profile.id == "el1" or row.get("race") == ELSecondCampaign.STANDALONE) and not str(row.get("campaign", "")).is_empty(): lines.append(str(row.campaign))
 	if not str(row.get("name", "")).is_empty(): lines.append(str(row.name))
 	if not str(row.get("title", "")).is_empty(): lines.append(str(row.title))
 	if int(row.get("day", 0)) > 0: lines.append("%s %d" % [day, int(row.day)])

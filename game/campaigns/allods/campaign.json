@@ -1,0 +1,26 @@
+{
+	"name": "AL_CAMPAIGN_NAME",
+	"description": "AL_CAMPAIGN_DESC",
+	"chapters": [
+		{"id": "al0_fragment", "version": 1, "header": "AL0_NAME", "briefing": "AL0_BRIEF", "interlude": true, "journey": [[365, 26]],
+		 "music": {"map": {"Colorless": ["kania", "winter", "cool"]}, "island": ["main"]},
+		 "island": {"place": "AL_PLACE_FAR_NORTH"}},
+		{"id": "al1_uninvited", "version": 1, "header": "AL1_NAME", "briefing": "AL1_BRIEF", "journey": [[550, 328]],
+		 "music": {"map": {"Green": ["gipath", "wild"]}, "duels": {"AL_N_STOCKTAKER": ["battle"]}, "island": ["briefing"]},
+		 "island": {"place": "AL_PLACE_CAMP", "at": [-0.211, 0.238], "route": [[-2.6, 0.12], [-2.749, -0.186], [-2.596, -0.176], [-1.72, -0.166], [-1.001, 0.211], [-0.211, 0.238]], "zones": ["ingm101", "ingm104"], "flags": [["black", 0.2, 0.1]]}},
+		{"id": "al2_flags", "version": 1, "header": "AL2_NAME", "briefing": "AL2_BRIEF", "journey": [[550, 328], [562, 319]],
+		 "music": {"map": {"Green": ["nature", "village", "gipath"], "Red": ["desert", "sand"], "Blue": ["cool", "ingos"], "Black": ["horror", "crawler"]}, "talk": {"Normal": ["shop"]},
+			"duels": {"AL_N_TORVALD": ["murder"], "AL_N_VALDEMAR": ["victory"], "AL_N_SIGMA": ["combat"]}, "island": ["haven"]},
+		 "island": {"place": "AL_PLACE_VILLAGE", "at": [-2.749, -0.186], "route": [], "zones": ["ingm101", "ingm102", "ingm103"], "flags": [["green", -3.05, -0.5], ["red", -2.15, -0.75], ["blue", -1.8, -0.15], ["black", -2.2, 0.35]]}},
+		{"id": "al3_answer", "version": 1, "header": "AL3_NAME", "briefing": "AL3_BRIEF", "journey": [[550, 328], [562, 319], [582, 317]],
+		 "music": {"map": {"Colorless": ["dungeon", "crawler"], "Green": ["horror", "crawler"]}, "duels": {"AL_N_TAVIAN": ["death"]}, "island": ["east"]},
+		 "island": {"place": "AL_PLACE_DEAD_CITY", "at": [-0.45, -0.55], "route": [[-2.749, -0.186], [-1.896, -0.227], [-1.425, -0.341], [-1.177, -0.694], [-0.45, -0.55]], "zones": ["ingm109"], "flags": []}},
+		{"id": "al4_lock", "version": 1, "header": "AL4_NAME", "briefing": "AL4_BRIEF", "journey": [[550, 328], [562, 319], [582, 317], [605, 313]],
+		 "music": {"map": {"Blue": ["ingos", "cool", "winter"], "Black": ["kania", "horror"], "Red": ["desert", "sand"]},
+			"duels": {"AL_N_MIRABELL": ["bravery"], "AL_N_ALPHA": ["clash"], "AL_N_CURSE": ["evil"]}, "island": ["rest"]},
+		 "island": {"place": "AL_PLACE_TKARIK", "at": [-0.24, 0.691], "route": [[-0.45, -0.55], [-0.383, -0.043], [-0.211, 0.238], [-0.24, 0.691]], "zones": ["ingm104"], "flags": [["blue", -0.05, 0.75], ["blue", -0.42, 0.6]]}},
+		{"id": "al5_epilogue", "version": 1, "header": "AL5_NAME", "briefing": "AL5_BRIEF", "interlude": true, "journey": [[556, 322]],
+		 "music": {"map": {"Green": ["village", "nature"]}, "talk": {"Normal": ["shop"]}, "island": ["shop"]},
+		 "island": {"place": "AL_PLACE_VILLAGE", "at": [-2.749, -0.186], "route": [], "zones": ["ingm101"], "flags": []}}
+	]
+}

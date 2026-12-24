@@ -111,11 +111,13 @@ static func shortfall(profile: ELProfile, price: Dictionary, resource_level: int
 static func fits(profile: ELProfile, preset: Dictionary) -> bool:
 	return shortfall(profile, cost(profile, preset), int(preset.get("resource_level", 1))).is_empty()
 
-## Skills the duel editor offers: the `Duel=True` rows.
-static func duel_skills(profile: ELProfile) -> Array[String]:
+## Skills the duel editor offers: the `Duel=True` rows. An Allods hero carries
+## no artifacts, so the artifact skill would do nothing for it.
+static func duel_skills(profile: ELProfile, faction := "") -> Array[String]:
 	var result: Array[String] = []
 	for row: Dictionary in profile.table("HeroesSkills").values():
 		var code := String(row.get("Code", ""))
+		if faction == ELAllodsProfile.COLOR and code == "ARTF": continue
 		if str(row.get("Duel", "False")) == "True" and not result.has(code): result.append(code)
 	result.sort()
 	return result
@@ -138,8 +140,10 @@ const EL2_ARTIFACTS := 5
 ## leave out the five Rare rods (LNRD, BRRD, RDDF, DMRD, RDIS); the second game
 ## also leaves out support spells (the Blank) and generated artifacts. The
 ## first game lists them in spell-table order, the second by template name.
-## Copies are allowed in both games and keep the same price.
-static func duel_artifacts(profile: ELProfile) -> Array[String]:
+## Copies are allowed in both games and keep the same price. An Allods hero
+## prepares runes in their place.
+static func duel_artifacts(profile: ELProfile, faction := "") -> Array[String]:
+	if faction == ELAllodsProfile.COLOR: return (profile as ELAllodsProfile).duel_runes() if profile is ELAllodsProfile else ([] as Array[String])
 	var result: Array[String] = []
 	var spells := profile.table("CombatSpells")
 	if profile.id == "el1":
@@ -156,7 +160,8 @@ static func duel_artifacts(profile: ELProfile) -> Array[String]:
 	return result
 
 ## The most artifacts a preset may carry (-1: no limit).
-static func artifact_limit(profile: ELProfile) -> int:
+static func artifact_limit(profile: ELProfile, faction := "") -> int:
+	if faction == ELAllodsProfile.COLOR: return ELAllodsProfile.RUNE_PLACES
 	return -1 if profile.id == "el1" else EL2_ARTIFACTS
 
 static func spell_allowed(profile: ELProfile, card: String, faction: String, resource_level := 1) -> bool:
@@ -164,7 +169,7 @@ static func spell_allowed(profile: ELProfile, card: String, faction: String, res
 	if row.is_empty() or artifact(profile, card) or str(row.get("Support", "False")).to_lower() == "true": return false
 	var colour := String(row.get("Color", ""))
 	if sandbox(profile, resource_level):
-		return (ELCatalog.FACTIONS.has(colour) or colour == EL2_NEUTRAL) and row.get("Use", "+") == "+" and not ELCatalog.rule(profile, card).is_empty()
+		return (ELCatalog.FACTIONS.has(colour) or colour == EL2_NEUTRAL or colour == faction) and row.get("Use", "+") == "+" and not ELCatalog.rule(profile, card).is_empty()
 	return colour == faction or (profile.id != "el1" and colour == EL2_NEUTRAL)
 
 ## Rune slots hold at most the Providence capacity (5/7/10/15); cantrips carry none.
@@ -174,11 +179,12 @@ static func rune_capacity(skills: Dictionary) -> int:
 ## Every rule a saved preset must satisfy. Codes: faction, resource_level,
 ## hero_level, spec, skills, skill:<code>, book_size, spell:<code>,
 ## colour:<code>, copies:<code>, runes:<slot>, reserve:<code>,
-## artifact:<code> (not sold in duels), artifacts (too many), budget:<resource>.
+## artifact:<code> (not sold in duels), artifacts (too many), rune:<code> (its
+## spell is not in the book, or has another rune), budget:<resource>.
 static func errors(profile: ELProfile, preset: Dictionary) -> Array[String]:
 	var result: Array[String] = []
 	var faction := String(preset.get("faction", ""))
-	if not ELCatalog.FACTIONS.has(faction): result.append("faction")
+	if not ELDuelPresets.races(profile).has(faction): result.append("faction")
 	var levels := resource_levels(profile)
 	var resource_level := int(preset.get("resource_level", 0))
 	if resource_level < levels.x or resource_level > levels.y: result.append("resource_level")
@@ -188,7 +194,7 @@ static func errors(profile: ELProfile, preset: Dictionary) -> Array[String]:
 	var spec := String(preset.get("specialization", "NONE"))
 	if spec != "NONE" and (not profile.table("HeroesSpecs").has(spec) or not spec_allowed(profile, spec, faction)): result.append("spec")
 	var skills: Dictionary = preset.get("skills", {})
-	var allowed := duel_skills(profile)
+	var allowed := duel_skills(profile, faction)
 	if skills.size() > MAX_SKILLS: result.append("skills")
 	for code: String in skills:
 		var rank := int(skills[code])
@@ -217,10 +223,15 @@ static func errors(profile: ELProfile, preset: Dictionary) -> Array[String]:
 		var reserve: Dictionary = preset.get("reserve", {})
 		for card: String in reserve:
 			if int(reserve[card]) < 0 or not spell_allowed(profile, card, faction, resource_level): result.append("reserve:" + card)
-	var offered := duel_artifacts(profile)
+	var offered := duel_artifacts(profile, faction)
 	var artifacts: Array = preset.get("artifacts", [])
 	for code: String in artifacts:
 		if not offered.has(code): result.append("artifact:" + code)
-	if artifact_limit(profile) >= 0 and artifacts.size() > artifact_limit(profile): result.append("artifacts")
+	var artifact_cap := artifact_limit(profile, faction)
+	if artifact_cap >= 0 and artifacts.size() > artifact_cap: result.append("artifacts")
+	elif faction == ELAllodsProfile.COLOR and profile is ELAllodsProfile:
+		var usable: Array = (profile as ELAllodsProfile).formulas(preset, cards + Array(preset.get("reserve", {}).keys()))
+		for code: String in artifacts:
+			if offered.has(code) and not usable.has(code): result.append("rune:" + code)
 	for r: String in shortfall(profile, cost(profile, preset), resource_level): result.append("budget:" + r)
 	return result

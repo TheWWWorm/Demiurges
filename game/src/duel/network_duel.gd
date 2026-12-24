@@ -84,6 +84,10 @@ var _discovery: ELNetworkDiscovery
 var _guest_token := ""
 ## While above zero the host keeps the duel for a guest whose connection dropped.
 var _rejoin_deadline := 0
+## Connections of ended duels whose goodbye is still on its way.
+static var _parting: Array[ENetMultiplayerPeer] = []
+## The peer whose connection ended in this poll, until its last packets are read.
+var _lost := 0
 var _resume_due := false
 var _resuming := false
 var _resume_digest := ""
@@ -175,6 +179,7 @@ static func valid_time_limit(data: ELProfile, seconds: Variant) -> bool:
 	return ELLuaSave._integer(seconds, 0, 0) or (data.id == "el2" and ELLuaSave._integer(seconds, MIN_TURN_SECONDS, MAX_TURN_SECONDS))
 
 func _open(data: ELProfile, side: int) -> void:
+	_end_partings()
 	profile = data
 	match_state = null
 	local_side = side
@@ -188,12 +193,20 @@ func _open(data: ELProfile, side: int) -> void:
 func _connected(id: int) -> void:
 	if local_side != 0: return
 	_stop_discovery()
+	_settle_loss()
 	_remote = id
 	_ready_deadline = Time.get_ticks_msec() + 15000
 	message.emit("Player connected. Checking game data…")
 
+## A goodbye may arrive together with the end of the connection, so what the
+## end means is decided after the packets are read.
 func _disconnected(id: int) -> void:
-	if id != _remote or not _departure.is_empty(): return
+	if id == _remote: _lost = id
+
+func _settle_loss() -> void:
+	var id := _lost
+	_lost = 0
+	if id == 0 or id != _remote or not _departure.is_empty(): return
 	if local_side == 0 and _rejoin_deadline > 0:
 		# A rejoin attempt that dropped before finishing; keep waiting.
 		_remote = 0
@@ -231,6 +244,7 @@ func poll(allow_action: bool, advance_phase := Callable()) -> void:
 		elif _rejoin_deadline > 0: _drop_rejoiner()
 		else: _failure = "Invalid network message."
 		if not _failure.is_empty() or _peer == null: break
+	_settle_loss()
 	if _ready_deadline > 0 and Time.get_ticks_msec() > _ready_deadline:
 		if _rejoin_deadline > 0: _drop_rejoiner()
 		else: _failure = "The other player did not finish connecting."
@@ -726,7 +740,7 @@ func _surrender(side: int) -> bool:
 	gate_done(duel, action, true)
 	return true
 
-func close() -> void:
+func close(at_exit := false) -> void:
 	_stop_discovery()
 	if duel != null and duel.gate == self: duel.gate = null
 	duel = null
@@ -739,7 +753,9 @@ func close() -> void:
 		if _failure.is_empty() and _remote != 0 and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 			_send(["leave"])
 			_flush()
-		_peer.close()
+			if _peer is ENetMultiplayerPeer: _part(_peer, _remote, at_exit)
+			else: _peer.close()
+		else: _peer.close()
 	_peer = null
 	_chat_enabled = false
 	chat_history.clear()
@@ -758,6 +774,7 @@ func close() -> void:
 	_pending.clear()
 	_ready_deadline = 0
 	_remote = 0
+	_lost = 0
 	_sequence = 0
 	_joining = false
 	_failure = ""
@@ -770,6 +787,38 @@ func close() -> void:
 	_turning_away = false
 	_timeout_fence = 0
 	_applying_side = -1
+
+## Closes a direct connection once the goodbye has arrived: ended at once, the
+## other machine would drop the unread goodbye and wait for a return. The game
+## goes on meanwhile; when it is closing, this waits here for a moment.
+func _part(peer: ENetMultiplayerPeer, id: int, at_exit: bool) -> void:
+	peer.peer_connected.disconnect(_connected)
+	peer.peer_disconnected.disconnect(_disconnected)
+	peer.refuse_new_connections = true
+	var link := peer.get_peer(id)
+	if link == null: return peer.close()
+	link.peer_disconnect_later()
+	if at_exit:
+		var until := Time.get_ticks_msec() + 250
+		while link.is_active() and Time.get_ticks_msec() < until:
+			peer.poll()
+			OS.delay_msec(5)
+		return peer.close()
+	_parting.append(peer)
+	_see_off(Engine.get_main_loop(), peer, link)
+
+static func _see_off(tree: SceneTree, peer: ENetMultiplayerPeer, link: ENetPacketPeer) -> void:
+	var until := Time.get_ticks_msec() + 2000
+	while _parting.has(peer) and link.is_active() and Time.get_ticks_msec() < until:
+		peer.poll()
+		await tree.process_frame
+	peer.close()
+	_parting.erase(peer)
+
+## A new duel may need the port of one that is still saying goodbye.
+static func _end_partings() -> void:
+	for peer in _parting: peer.close()
+	_parting.clear()
 
 func _flush() -> void:
 	if _peer is ENetMultiplayerPeer: (_peer as ENetMultiplayerPeer).get_host().flush()

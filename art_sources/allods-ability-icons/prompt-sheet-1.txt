@@ -1,0 +1,29 @@
+Use your built-in image generation tool to create ONE original image. Do not run any commands, do not copy or save files yourself, do not draw it with code, do not use any existing game's artwork. If picture generation is unavailable, refused or out of quota, say so exactly and stop.
+
+Use case: a sheet of small status symbols for an early-2000s dark fantasy strategy game battle screen. They are drawn over a 3D battlefield at only 12 to 30 pixels, so each symbol must be ONE bold, simple, instantly recognisable silhouette with thick shapes and no fine detail.
+
+Canvas: landscape 1536 x 1024. A strict regular grid of 5 columns by 3 rows, 15 tiles, all exactly the same size, evenly spaced with wide empty gaps (at least 30 pixels), nothing touching the canvas edge. The background around the tiles is one flat pure magenta (#FF00FF), with no shadows, glow or gradient on it.
+
+Every tile: an identical square plate with small rounded corners, filled with deep dark navy blue (about #05103A), clearly blue, not black. Around it one THICK, even, solid, slightly dull steel-blue rim (about #8299AB). The rim is about one sixteenth of the tile's width, that is 16 to 18 pixels thick on a 270 pixel tile, identical on every tile. It must stay visible when the tile is shrunk to 14 pixels. Inside, one centred glyph filling about 80 percent of the area within the rim, not touching the rim, painted like worn silver or bone lit from the upper left: the lit faces are very bright cold off-white (about #E8F6FB), the faces turned away and the lower right edges are clearly shaded blue-grey (about #8FA5B5), so every shape looks solid and carved, with a visible brush texture. About two thirds of the glyph is bright and one third shaded. Strong contrast against the navy. Where I say RED, both the glyph and that tile's rim are a muted terracotta brick red (about #BE5C4A, shaded side #7E342B) instead of off-white and steel blue. No other colours at all. No letters, no numbers, no text, no ornament on the rim, not flat vector, not glossy app icons, not cartoon, nothing modern.
+
+The attached picture is your own earlier draft of this sheet. Keep its grid, tile size and glyph designs, but bring back solid, sculpted light and shadow in the glyphs as described above (the draft looks like flat white cutouts), make the rim a little duller, and redraw glyphs 1, 3 and 14 as described.
+
+The glyphs, left to right, top to bottom:
+Row 1:
+1. A rounded gravestone with a big, thick, dark Latin cross carved deep into its face, standing on a small mound.
+2. A summoning circle: a thick flat ellipse ring lying on the ground with a bold four-pointed star rising above its centre.
+3. A war banner on a tall thick pole at the left, its solid cloth streaming to the right in one bold wave with a swallow-tail end. No emblem and no hole in the cloth.
+4. A thick arrow flying diagonally into the centre of a round target ring.
+5. A very broad, short, thick upright sword, point up.
+Row 2:
+6. A heater shield, front view, with a plain raised round boss.
+7. A broad thick sword crossed in front of a shield, both bold, with a clear dark gap between them.
+8. A beast's paw print with a small thick plus sign at its upper right.
+9. A heart with thick flames rising from its top.
+10. A single feathered bird wing pierced from below by a very thick arrow.
+Row 3:
+11. A wide open eye with a big round dark pupil.
+12. RED: a heater shield split in two halves by a wide jagged crack.
+13. A clenched, flexed muscular arm raised upward.
+14. RED: a very broad sword pointing straight down, snapped across the middle of its blade: a wide jagged gap separates the hilt half from the point half, and the point half is tilted.
+15. RED: a short melted candle stub with a small thick flame.

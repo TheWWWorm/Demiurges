@@ -4,6 +4,7 @@ extends RefCounted
 ## 5.5 unicode) so the player can hand the engine the installer instead of an
 ## installed game folder. Nothing is run: the files are decompressed straight
 ## from the installer. Only the folders and files the engine reads are kept.
+## Evil Islands' installer (setup_evil_islands*.exe) has the same layout.
 ##
 ## Adapted from the Cursed Lands engine (TheWWWorm, EIInnoSetup, Apache-2.0).
 ##
@@ -37,6 +38,8 @@ var path := ""
 var error := ""
 ## "el1" or "el2", recognised from the installer's file list.
 var edition := ""
+## Reads Evil Islands' installer instead (ELAllodsGameImport).
+var evil_islands := false
 var version := ""
 var offset1 := 0
 ## Data entries: {start, sub, size, packed, sha1, flags}.
@@ -47,8 +50,9 @@ var files: Array = []
 var unsafe := ""
 
 
-static func open(file: String) -> ELInnoSetup:
+static func open(file: String, for_evil_islands := false) -> ELInnoSetup:
 	var s := ELInnoSetup.new()
+	s.evil_islands = for_evil_islands
 	s.path = file
 	s.error = s._read_header()
 	return s
@@ -88,6 +92,10 @@ func _read_header() -> String:
 		return "No game files found in the installer."
 	var names := {}
 	for entry: Dictionary in files: names[entry.name] = true
+	if evil_islands:
+		for name: String in ELAllodsGameFiles.REQUIRED:
+			if not names.has(name): return "This installer does not contain Evil Islands."
+		return ""
 	edition = ELContentLibrary.detect_names(names)
 	if edition.is_empty():
 		return "This installer does not contain Etherlords or Etherlords II."
@@ -147,7 +155,8 @@ func _find_files(h: PackedByteArray) -> void:
 		name = name.trim_prefix("{app}\\").replace("\\", "/")
 		if name.begins_with("__support/") or seen.has(name.to_lower()):
 			continue
-		if int(chunks[r.loc].flags) & FLAG_CALL_FILTER or not ELContentLibrary.wanted(name):
+		var kept := ELAllodsGameFiles.wanted(name.to_lower()) if evil_islands else ELContentLibrary.wanted(name)
+		if int(chunks[r.loc].flags) & FLAG_CALL_FILTER or not kept:
 			continue   # executables, documents and editors are never read
 		if ELContentLibrary.safe_relative(name.to_lower()).is_empty():
 			# A name that could lead out of the import's folder ("..", a

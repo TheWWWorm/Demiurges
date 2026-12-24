@@ -1,0 +1,27 @@
+Use your built-in image generation tool to create ONE original image, then copy the resulting PNG into the current folder as sheet-a.png. Do not draw it with code, do not use any existing game's artwork, and do not edit or read files outside the current folder other than the generated picture. If picture generation is unavailable, refused or out of quota, say so exactly and stop.
+
+Use case: a sheet of small status symbols for an early-2000s dark fantasy strategy game battle screen. They are drawn over a 3D battlefield at only 14 to 30 pixels, so each symbol must be ONE bold, simple, instantly recognisable silhouette with thick shapes and no fine detail.
+
+Canvas: landscape 1536 x 1024. A strict regular grid of 5 columns by 3 rows, 15 tiles, all exactly the same size, evenly spaced with wide empty gaps, nothing touching the canvas edge. The background around the tiles is one flat pure magenta (#FF00FF), with no shadows, glow or gradient on it.
+
+Every tile: an identical square plate with small rounded corners, filled with very dark navy blue, almost black, with a hint of painted depth; a single thin, even, pale steel-blue rim around it. Identical rim on every tile. Inside, one centred glyph filling about 75 percent of the plate, painted in cold off-white, like worn silver or bone, with slight hand-painted light from the upper left and soft grey-blue shading, high contrast against the navy. Where I say RED, both the glyph and that tile's rim are a muted brick red / terracotta instead of off-white and steel blue. No other colours at all. No letters, no numbers, no text, no ornament on the rim, not flat vector, not glossy app icons, not cartoon.
+
+The glyphs, left to right, top to bottom:
+Row 1:
+1. A rounded gravestone with one short crack, standing on a small mound.
+2. A summoning circle: a thick flat ellipse ring lying on the ground with a bold four-pointed star rising above its centre.
+3. An aura: a solid round orb in the centre with two thick broken arcs radiating around it on each side.
+4. A thick arrow flying diagonally into the centre of a round target ring.
+5. A broad upright sword, point up.
+Row 2:
+6. A heater shield, front view, with a plain raised boss.
+7. A sword crossed in front of a shield, both bold.
+8. A beast's paw print with a small plus sign at its upper right.
+9. A heart with flames rising from its top.
+10. A single feathered bird wing pierced by a thick arrow from below.
+Row 3:
+11. A wide open eye with a big round pupil.
+12. RED: a heater shield split in two halves by a wide jagged crack.
+13. A clenched, flexed muscular arm raised upward.
+14. RED: a sword with a broken, bent, drooping blade, hanging point down.
+15. RED: a short melted candle stub with a small dying flame.

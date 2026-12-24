@@ -784,6 +784,7 @@ func _build_menu() -> void:
 	if menu_buttons.has("EscExitWin"): menu_buttons.EscExitWin.pressed.connect(func(): quit_requested.emit())
 	menu_buttons.EscCancel.pressed.connect(func(): menu_closed.emit())
 	_menu_footer = HBoxContainer.new()
+	ELUiSounds.cover(_menu_footer, profile)
 	_menu_footer.add_theme_constant_override("separation", 10)
 	menu.add_child(_menu_footer)
 	remake_button = Button.new()

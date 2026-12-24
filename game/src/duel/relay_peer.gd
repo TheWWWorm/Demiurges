@@ -43,6 +43,8 @@ var _mode := TRANSFER_MODE_RELIABLE
 var _refuse := false
 var _peers := {}
 var _incoming: Array[Array] = []
+## Players who left; the next poll drops them.
+var _left: Array[int] = []
 ## Unfinished packets by peer and channel: {"data", "at"}.
 var _partial := {}
 var _buffered := 0
@@ -89,6 +91,7 @@ func flush() -> void:
 
 func _poll() -> void:
 	if _status == CONNECTION_DISCONNECTED: return
+	_drop_left()
 	_socket.poll()
 	# Frames that arrived just before the room closed (such as the reason a
 	# host turned this player away) are still read.
@@ -104,6 +107,14 @@ func _poll() -> void:
 		close_reason = _socket.get_close_reason()
 		if close_reason.is_empty() and _id == 0: close_reason = "Could not reach the room. Check the code."
 		_drop_all()
+
+func _drop_left() -> void:
+	var gone := _left
+	_left = []
+	for id in gone:
+		if not _peers.erase(id): continue
+		_forget(id)
+		peer_disconnected.emit(id)
 
 func _control(text: String) -> void:
 	var message: Variant = JSON.parse_string(text)
@@ -121,9 +132,8 @@ func _control(text: String) -> void:
 				_peers[id] = true
 				peer_connected.emit(id)
 		"leave":
-			if _peers.erase(id):
-				_forget(id)
-				peer_disconnected.emit(id)
+			# Its last messages, such as a goodbye, are read first.
+			if _peers.has(id): _left.append(id)
 
 func _frame(bytes: PackedByteArray) -> void:
 	if bytes.size() < HEADER: return

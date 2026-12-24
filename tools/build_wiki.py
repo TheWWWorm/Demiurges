@@ -406,11 +406,12 @@ def web_objects(page, images, used):
         if name not in images:
             return ''
         used.add(name)
-        # Card icons and portraits are flat pictures of their own shape.
-        ident = html.unescape(m[2])
-        kind = 'flat' if ident.startswith(('Icon/', 'Portrait/')) else 'model'
+        # Card icons, castle spell pictures and portraits are flat pictures of
+        # their own shape.
+        flat = {'Icon': (150, 150), 'GlobalSpell': (210, 150), 'Portrait': (200, 140)}.get(html.unescape(m[2]).split('/')[0])
+        kind = 'flat' if flat else 'model'
         # Their size, so the page keeps their shape before they load.
-        size = ' width="200" height="140"' if ident.startswith('Portrait/') else ' width="150" height="150"' if kind == 'flat' else ''
+        size = f' width="{flat[0]}" height="{flat[1]}"' if flat else ''
         return (f'<figure class="{kind}"><img src="/wiki/images/{name}"{size} alt="{html.escape(html.unescape(m[3]))}" loading="lazy">'
                 f'<figcaption>{m[3]}</figcaption></figure>')
     page = OBJECT_FIGURE.sub(figure, page)

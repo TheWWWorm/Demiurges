@@ -671,7 +671,9 @@ static func request(duel: ELDuel, restricted := false) -> Dictionary:
 	var smart := duel.smart_sides.has(duel.active_side())
 	# Auto combat without "use spells" keeps the compiled engine, which is
 	# told none of that hero's book cards and nothing it carries.
-	var engine := smart and smart_engine and ELCombatBrain.available
+	# The compiled player knows the shipped rules. Keep both seats on the
+	# rules search when a local Allods duel supplies additional effects.
+	var engine := smart and smart_engine and ELCombatBrain.available and not duel is ELAllodsDuel
 	var ms := engine_ms() if engine else search_ms
 	var information := [smart_open_hand, smart_engine_draws, smart_engine_blind, info_policy(duel)]
 	var asked := {"smart": smart, "engine": engine, "budget": engine_budget(), "ms": ms, "identity": duel.identity(), "restricted": restricted,
@@ -758,6 +760,9 @@ static func think(duel: ELDuel, stats: Dictionary = {}, restricted := false, ask
 		command = _think(duel, seen, stats, restricted, asked)
 		if command.get("kind") == "end_phase":
 			var spend := burn_response(seen, limited, true)
+			if spend.is_empty() and not limited and seen is ELAllodsDuel:
+				spend = seen.channel_opening()
+				if not spend.is_empty(): forget(duel)
 			if not spend.is_empty(): command = spend
 	else:
 		stats.engine = "burn_response"
@@ -907,7 +912,7 @@ static func _think(real: ELDuel, duel: ELDuel, stats: Dictionary, restricted: bo
 		ctx.lethal = smart_lethal
 		# Don't repeat the native evaluation at every node of the rules
 		# search when it can't represent the acting hero's entire hand.
-		if ELCombatBrain.available and duel.heroes[ctx.ai].hand.size() <= ELCombatBrain.HAND:
+		if ELCombatBrain.available and not duel is ELAllodsDuel and duel.heroes[ctx.ai].hand.size() <= ELCombatBrain.HAND:
 			ctx.brain_turns = smart_brain_turns
 			ctx.brain_moves = smart_brain_moves
 			ctx.brain_cards = smart_brain_cards
@@ -3498,7 +3503,7 @@ static func _block_set(line: Line, s: ELDuel) -> bool:
 
 ## Ready, rested and not yet in combat.
 static func _free(s: ELDuel, c: Dictionary) -> bool:
-	return not c.resting and not c.sick and not s.attacks.has(c.id) and not s.blocks.has(c.id)
+	return s.ready(c.id) and not s.attacks.has(c.id) and not s.blocks.has(c.id)
 
 # --- Hand spells and artifacts ------------------------------------------------
 
@@ -3513,6 +3518,12 @@ static func _casts(ctx: Context, line: Line, s: ELDuel, side: int) -> void:
 		if ctx.restricted and i < hero.hand_slots.size() and int(hero.hand_slots[i]) >= 0: continue
 		if seen.has(card): continue
 		seen[card] = true
+		if s is ELAllodsDuel and s.island(card):
+			for move: Dictionary in s.island_commands(i):
+				var priority := (s as ELAllodsDuel).cast_priority(move)
+				move.card = card
+				_add(line, move, priority, MOVE_CAST)
+			continue
 		if s.cost(card) > s.available_mana(side): continue
 		if not s.phase_allows(card): continue
 		if card == "STSI":
@@ -3571,6 +3582,12 @@ static func _artifacts(ctx: Context, line: Line, s: ELDuel, side: int) -> void:
 # --- Abilities -----------------------------------------------------------------
 
 static func _ability_moves(ctx: Context, line: Line, s: ELDuel, side: int, id: int, ability: Dictionary) -> void:
+	if s is ELAllodsDuel and ability.key in ["island_bow","island_bolt"]:
+		for enemy: Dictionary in s.army(1-side):
+			if not s._first_creature_target_error(id,ability,enemy.id).is_empty(): continue
+			_add(line, {"kind":"ability","id":id,"key":ability.key,"target":enemy.id,"choice":-1,"amount":-1},
+				0.96 if enemy.toughness-enemy.damage<=2 else 0.3, MOVE_ABILITY)
+		return
 	if ctx.smart and ability.key == "tap_race":
 		var races := {}
 		for enemy: Dictionary in s.army(1 - side):
@@ -4269,6 +4286,7 @@ static func side_value(ctx: Context, s: ELDuel, side: int) -> float:
 	else:
 		value += channels * w[3]
 	value += _hero_enchantments(ctx, hero)
+	if s is ELAllodsDuel: value += s.delayed_worth(side)
 	if ctx.income > 0.0: value += ctx.income * _income(s, side, hero)
 	var top := 20000.0 if ctx.second else 2000.0
 	# The original player's worth stops at the top: past it (a hero of some

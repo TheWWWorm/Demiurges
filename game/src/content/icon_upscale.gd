@@ -103,6 +103,11 @@ var _known := {}
 ## files' sizes and dates (a manifest made from other files is stale).
 var _archive: ELArchive
 var _identity := ""
+## The content the art tables are read from, and the edges of its art pieces
+## that meet on screen (joins_of()).
+var _profile: WeakRef
+var _joins := {}
+var _joins_read := false
 
 func _init(edition_id: String) -> void:
 	edition = edition_id
@@ -203,6 +208,9 @@ func manifest_path(factor: int) -> String:
 ## Reads the manifest of the target factor (after the content is mounted).
 func mount(profile: ELProfile) -> void:
 	_archive = profile.archives.get("textures")
+	_profile = weakref(profile)
+	_joins.clear()
+	_joins_read = false
 	var parts := PackedStringArray()
 	for path: String in profile.mounted_layers.get("textures", []):
 		var file := profile.file(path)
@@ -323,8 +331,9 @@ static func digest(bytes: PackedByteArray) -> String:
 
 ## Reads a kept picture for a sheet: its stored bytes must match the
 ## digest it was kept under and its size the original's times `factor`.
+## `image` and `joins` (joins_of()) give the edges to join to other pieces.
 ## Null otherwise. Touches nothing shared: worker threads may call it.
-static func load_sharp(path: String, bytes: PackedByteArray, original: Vector2i) -> Image:
+static func load_sharp(path: String, bytes: PackedByteArray, original: Vector2i, image: Image = null, joins := []) -> Image:
 	if path.is_empty() or not FileAccess.file_exists(path): return null
 	var name := path.get_file()
 	var parts := name.split(".")
@@ -333,10 +342,112 @@ static func load_sharp(path: String, bytes: PackedByteArray, original: Vector2i)
 	var picture := Image.load_from_file(path)
 	if picture == null or picture.get_width() % original.x != 0 or picture.get_width() / original.x < 2 or picture.get_size() != original * (picture.get_width() / original.x): return null
 	picture.convert(Image.FORMAT_RGBA8)
+	if image != null and not joins.is_empty(): join_edges(image, picture, joins)
 	picture.generate_mipmaps()
 	loads += 1
 	load_usec += Time.get_ticks_usec() - started
 	return picture
+
+## How much of the original an art piece shows at each of its pixels from an
+## edge where another piece goes on.
+const JOIN_BAND := [1.0, 0.75, 0.4, 0.15, 0.04]
+
+## Frames and backgrounds are cut into pieces that meet on screen, on one
+## sheet or several. The network sees where a piece ends (a gap in the sheet,
+## or its rim) and darkens or lightens the edge there, which draws a line at
+## every joint of the sharp picture. At those edges the original's colours come
+## back over a few pixels, and the pieces meet as they did.
+## Each join: [the piece's Rect2i, its Side, from, to] in original pixels.
+static func join_edges(original: Image, sharp: Image, joins: Array) -> void:
+	var source := ELTexture.readable(original)
+	if source == null: return
+	var factor := sharp.get_width() / source.get_width()
+	var whole := Rect2i(Vector2i.ZERO, source.get_size())
+	for join: Array in joins:
+		var piece: Rect2i = join[0]
+		if not whole.encloses(piece): continue
+		var side: int = join[1]
+		var upright := side == SIDE_LEFT or side == SIDE_RIGHT
+		var across := piece.size.x if upright else piece.size.y
+		var band := mini(JOIN_BAND.size(), across)
+		var far := side == SIDE_RIGHT or side == SIDE_BOTTOM
+		# One pixel more of the piece, so that the last one is smooth as well.
+		var depth := mini(band + 1, across)
+		var start := across - depth if far else 0
+		var from: int = join[2]
+		var length := int(join[3]) - from
+		var place := Rect2i(piece.position + (Vector2i(start, from) if upright else Vector2i(from, start)), Vector2i(depth, length) if upright else Vector2i(length, depth))
+		var strip := source.get_region(place)
+		strip.clear_mipmaps()
+		strip.convert(Image.FORMAT_RGBA8)
+		var pixels := strip.get_data()
+		for step in depth:
+			var share: float = JOIN_BAND[step] if step < band else 0.0
+			var line := depth - 1 - step if far else step
+			for along in length:
+				var at := ((along * depth + line) if upright else (line * length + along)) * 4 + 3
+				pixels[at] = int(pixels[at] * share)
+		strip = Image.create_from_data(place.size.x, place.size.y, false, Image.FORMAT_RGBA8, pixels)
+		strip.resize(place.size.x * factor, place.size.y * factor, Image.INTERPOLATE_CUBIC)
+		sharp.blend_rect(strip, Rect2i(Vector2i.ZERO, strip.get_size()), place.position * factor)
+
+## The edges of a sheet's art pieces that meet another piece of the same
+## screen or control (join_edges). Main thread.
+func joins_of(entry: String) -> Array:
+	if not entry.begins_with("interface/"): return []
+	if not _joins_read:
+		_joins_read = true
+		var profile: ELProfile = _profile.get_ref() if _profile != null else null
+		if profile != null: _joins = find_joins(profile.table("InterfaceTextures"), profile.table("CutParts"))
+	return _joins.get(entry, [])
+
+## Reads the tables only: {archive entry: its joins}.
+static func find_joins(textures: Dictionary, cut_parts: Dictionary) -> Dictionary:
+	var entries := {}
+	for row: Dictionary in textures.values():
+		entries[str(row.get("Name", ""))] = ELArchive.key("Interface/" + str(row.get("Path", "")) + ".mmp")
+	# Where pieces start, by control and by their left (then top) edge.
+	var pieces: Array[Dictionary] = []
+	var starts := {}
+	for row: Dictionary in cut_parts.values():
+		var entry: String = entries.get(str(row.get("Txt", "")), "")
+		if entry.is_empty() or not row.has("ScrL"): continue
+		var piece := {"entry": entry, "control": str(row.get("Ctrl", "")), "source": Rect2i(int(row.TxtL), int(row.TxtT), int(row.TxtW), int(row.TxtH)),
+			"place": Rect2i(int(row.ScrL), int(row.ScrT), int(row.TxtW), int(row.TxtH))}
+		if not piece.source.has_area(): continue
+		pieces.append(piece)
+		for axis in 2: starts.get_or_add([piece.control, axis, piece.place.position[axis]], []).append(piece)
+	var found := {}
+	for piece: Dictionary in pieces:
+		for axis in 2:
+			for next: Dictionary in starts.get([piece.control, axis, piece.place.end[axis]], []):
+				var from := maxi(piece.place.position[1 - axis], next.place.position[1 - axis])
+				var to := mini(piece.place.end[1 - axis], next.place.end[1 - axis])
+				if from >= to: continue
+				for end: Array in [[piece, SIDE_RIGHT if axis == 0 else SIDE_BOTTOM], [next, SIDE_LEFT if axis == 0 else SIDE_TOP]]:
+					var origin: int = end[0].place.position[1 - axis]
+					var join := [end[0].source, end[1], from - origin, to - origin]
+					found.get_or_add(end[0].entry, {})[join] = true
+	var result := {}
+	for entry: String in found: result[entry] = _merged(found[entry].keys())
+	return result
+
+## Spans of one edge that touch or overlap, as one: a pixel is joined once.
+static func _merged(joins: Array) -> Array:
+	var edges := {}
+	for join: Array in joins: edges.get_or_add([join[0], join[1]], []).append([join[2], join[3]])
+	var result := []
+	for edge: Array in edges:
+		var spans: Array = edges[edge]
+		spans.sort()
+		var last: Array = spans[0]
+		for span: Array in spans.slice(1):
+			if span[0] <= last[1]: last[1] = maxi(last[1], span[1])
+			else:
+				result.append([edge[0], edge[1], last[0], last[1]])
+				last = span
+		result.append([edge[0], edge[1], last[0], last[1]])
+	return result
 
 ## A texture just made from an archive entry (ELProfile._texture_store),
 ## with its sharp picture when one was loaded (`sharp`, else null).
@@ -413,7 +524,7 @@ func apply_all() -> void:
 			continue
 		if known.has(&"sharp"): continue
 		var bytes := _archive.read(entry) if _archive != null else PackedByteArray()
-		var sharp := load_sharp(path, bytes, Vector2i(known.image.get_size()))
+		var sharp := load_sharp(path, bytes, Vector2i(known.image.get_size()), known.image, joins_of(entry))
 		if sharp != null:
 			_show(entry, sharp)
 			if kind_of(entry) == KIND_TEXTURE: texture_revision += 1

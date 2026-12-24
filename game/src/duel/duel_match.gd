@@ -65,7 +65,7 @@ func begin(profile: ELProfile, pool: Array, picks: Array, level: int, round_coun
 	var levels := ELDuelCosts.resource_levels(profile)
 	if level < levels.x or level > levels.y: return "Resource level out of range."
 	if round_count < 1 or round_count > MAX_ROUNDS: return "Rounds out of range."
-	if arena_id != RANDOM and not arenas(profile).has(arena_id): return "Unknown arena."
+	if arena_id != RANDOM and not ELAllodsArenas.known(profile, arena_id): return "Unknown arena."
 	if not can_start(pool, picks, level, profile.id): return "Choose a preset for each side."
 	edition = profile.id
 	resource_level = level
@@ -108,9 +108,15 @@ static func _mix(value: int) -> int:
 func round_first_side() -> int:
 	return round_random(played, 1) & 1
 
-## The arena for the round about to be played.
+## The arena for the round about to be played. A Random one is a place of
+## Evil Islands when both heroes come from there, and every other time when one
+## does.
 func round_arena(profile: ELProfile) -> String:
 	if arena != RANDOM: return arena
+	var islanders := presets.filter(func(p: Dictionary) -> bool: return p.faction == ELAllodsProfile.COLOR).size()
+	var places: Array[String] = []
+	if islanders == 2 or (islanders == 1 and round_random(played, 3) & 1): places = ELAllodsArenas.offered(profile)
+	if not places.is_empty(): return places[round_random(played, 4) % places.size()]
 	var list := arenas(profile)
 	return list[round_random(played, 2) % list.size()]
 
@@ -122,7 +128,7 @@ func round_options(profile: ELProfile) -> Dictionary:
 
 ## Starts the current round's battle; null with the duel's error on failure.
 func start_round(profile: ELProfile, battle_seed := 212) -> ELDuel:
-	var duel := ELDuel.new()
+	var duel: ELDuel = ELAllodsDuel.new() if profile is ELAllodsProfile and presets.any(func(p: Dictionary) -> bool: return p.faction == ELAllodsProfile.COLOR) else ELDuel.new()
 	if not duel.start(profile, battle_seed, round_options(profile)): return null
 	return duel
 
@@ -168,7 +174,7 @@ func restore(profile: ELProfile, data: Dictionary) -> bool:
 	var count := int(data.rounds)
 	if count < 1 or count > MAX_ROUNDS or int(data.played) > count or int(w[0]) + int(w[1]) + int(data.draws) != int(data.played): return false
 	var arena_id := String(data.get("arena", RANDOM))
-	if arena_id != RANDOM and not arenas(profile).has(arena_id): return false
+	if arena_id != RANDOM and not ELAllodsArenas.known(profile, arena_id): return false
 	# Saves from before hot seat have neither key: a single-player match.
 	var hot: Variant = data.get("hot_seat", false)
 	var n: Variant = data.get("names", ["", ""])

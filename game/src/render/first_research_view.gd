@@ -88,6 +88,8 @@ var _links: Array[Dictionary] = []
 var _facts := {}
 ## On a touch device the small print grows and buttons are finger-high.
 var _touch := ELTouchInput.wanted()
+## Custom banners can supply exact columns for every spell, including forks.
+var center_forks := true
 
 func build(session: ELAdventureSession, lord: int) -> void:
 	state = session
@@ -230,6 +232,11 @@ func refresh() -> void:
 	var record := ELFirstResearch.data(state, player)
 	_points.text = _t("Research points: %d   (+%d/day, monsters +10–30, heroes +18–50)") % [int(record.get("points", 0)), ELFirstResearch.income(state, player)]
 	_points.tooltip_text = _income_tip()
+	_refresh_banners()
+	_read()
+
+func _refresh_banners() -> void:
+	var record := ELFirstResearch.data(state, player)
 	_facts.clear()
 	var sets := ELFirstResearch.banners(state, player)
 	for banner in sets.size():
@@ -239,7 +246,6 @@ func refresh() -> void:
 				"open": open, "buy": open and ELFirstResearch.price(state, player, code) <= int(record.get("points", 0))}
 	_route_links()
 	_canvas.queue_redraw()
-	_read()
 
 ## The panel reads the spell under the pointer, or else the chosen one.
 func _read() -> void:
@@ -467,7 +473,7 @@ func _lay_out() -> void:
 				if at.layer == spells[parent].layer:
 					rows[at.layer] = maxi(rows[at.layer], _stack(at.code, spells, ranks) + 1)
 			var peers: Array = at.parents if at.parents.size() > 1 else at.children
-			if peers.size() > 1:
+			if center_forks and peers.size() > 1:
 				var ends := _span(peers, tracks)
 				tracks[at.code] = (ends.x + ends.y) * 0.5
 		var span := _span(spells.keys(), tracks)
@@ -668,6 +674,12 @@ func _draw_links() -> void:
 		_canvas.draw_polyline(link.tip, Color(0, 0, 0, 0.9), 3.5, true)
 		_canvas.draw_polyline(link.tip, link.highlight if lit else link.ink, 1.8, true)
 
+func _spell_icon(code: String) -> Texture2D:
+	return state.map.profile.card_icon(code)
+
+func _spell_rarity(code: String) -> String:
+	return str(state.map.profile.table("CombatSpells")[code].get("Rarity", ""))
+
 func _draw_spell(code: String, pulse: float) -> void:
 	var fact: Dictionary = _facts[code]
 	var cell: Rect2 = _cells[code]
@@ -680,11 +692,11 @@ func _draw_spell(code: String, pulse: float) -> void:
 			var fade := 1.0 - float(reach) / float(GLOW_REACH + 1)
 			_canvas.draw_rect(slot.grow(reach), Color(READY_GLOW if ready else Color.WHITE, 0.16 * fade * (pulse if ready else 0.8)))
 	if _look.frame != null: _canvas.draw_texture_rect(_look.frame, slot, false)
-	var picture := state.map.profile.card_icon(code)
+	var picture := _spell_icon(code)
 	if picture != null: _canvas.draw_texture_rect(picture, slot, false, Color.WHITE if known or fact.open else LOCKED_TINT)
 	var border := Color.WHITE if fact.found else (GOLD if known else (Color(READY_GLOW, 0.55 + 0.45 * pulse) if ready else (BRONZE if fact.open else Color(0, 0, 0, 0.7))))
 	_canvas.draw_rect(slot.grow(0.5), border, false, 2.0 if known or ready else 1.0)
-	var rarity := str(state.map.profile.table("CombatSpells")[code].get("Rarity", ""))
+	var rarity := _spell_rarity(code)
 	if rarity in ["Rare", "Unique"]:
 		var radius := 3.0 if _icon >= 25 else 2.0
 		var gem := Vector2(slot.end.x - radius - 1, slot.position.y + radius + 1)

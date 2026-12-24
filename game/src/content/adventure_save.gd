@@ -223,6 +223,7 @@ func decode(raw: Variant, profiles: Dictionary) -> Dictionary:
 		if not item.get("stock_separate", false):
 			# Older checkpoints counted the equipped book a second time in reserve.
 			for card: String in item.cards: ELSpellInventory.remove(item, card)
+		if map.profile is ELAllodsCampaignProfile and item.type == "hero": ELAllodsCampaignRules.free_runes(map.profile, item)
 		for card: String in item.spell_stock:
 			if not ELSpellInventory.is_spell(map.profile, card): return _reject(next, "Unknown saved reserve spell.")
 		item.stock_separate = true
@@ -274,6 +275,7 @@ func decode(raw: Variant, profiles: Dictionary) -> Dictionary:
 		if map.profile.id == "el1" and item.type == "hero" and not ELAdditionalBuildings.restore_hero(item): return _reject(next, "Invalid saved building bonus.")
 		if map.profile.id == "el1" and item.type == "hero" and not ELMapPickups.restore_hero(map.profile, item): return _reject(next, "Invalid saved hero items.")
 		if map.profile.id == "el2" and item.type in ["hero", "monster"] and not ELSecondArtifacts.restore_hero(map.profile, item): return _reject(next, "Invalid saved hero artifacts.")
+		if map.profile is ELAllodsCampaignProfile and item.type == "hero" and not ELAllodsCampaignRules.valid_hero(map.profile, item): return _reject(next, "Invalid saved spellbook entry.")
 		objects[item.uid] = item
 	for id: int in next.objects:
 		# Creatures created at start (lair stock) are replaced by the saved ones.
@@ -493,7 +495,7 @@ func decode(raw: Variant, profiles: Dictionary) -> Dictionary:
 		for key: String in ["hero", "opponent"]:
 			if not ELLuaSave._integer(combat.get(key), 0, 0x7fffffff) or not objects.has(int(combat[key])) or not objects[int(combat[key])].alive: return _reject(next, "Missing encounter participant.")
 		if combat.hero == combat.opponent or not combat.get("battle") is Dictionary: return _reject(next, "Invalid encounter participants.")
-		var battle := ELDuel.new()
+		var battle := ELAdventureEncounter.new_battle(map.profile)
 		if not battle.restore(map.profile, combat.battle): return _reject(next, battle.error)
 		if not battle.setup.get("adventure", false): return _reject(next, "This duel is not a campaign encounter.")
 		for side in 2:

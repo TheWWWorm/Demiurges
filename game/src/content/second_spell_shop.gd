@@ -54,7 +54,7 @@ func open(exchange: ELSpellShop) -> void:
 		for copy in int(hero.spell_stock[card]): reserve.append(card)
 	for card: String in ELSecondInventory.sorted_bag(state.map.profile, hero, reserve):
 		bag.append({"card": card, "origin": "hero"})
-	for card: String in state.object(trade.shop_id).shop_stock: shop.append({"card": card, "origin": "shop"})
+	for card: String in state.object(trade.shop_id).shop_stock + trade.runes: shop.append({"card": card, "origin": "shop"})
 	picked_zone = ""
 	picked = -1
 	touched = false
@@ -154,6 +154,8 @@ func click_bag(index: int) -> String:
 func click_deck(index: int) -> String:
 	touched = true
 	if index >= DECK_SLOTS: index = -1
+	# A rune is no card of the deck: it is bought into the bag.
+	if ELAllodsData.RUNES.has(str(carried().get("card", ""))): return click_bag(-1)
 	match picked_zone:
 		"bag":
 			if index == -1:

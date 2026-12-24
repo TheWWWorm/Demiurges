@@ -39,7 +39,7 @@ var labels: Dictionary = {}
 var begin_button: BaseButton
 var cancel_button: BaseButton
 var decoration: Control
-## [local id, opponent id]
+## The two fighters shown (open).
 var pair: Array = []
 var _faces: Array = [-1, -1]
 var _values: Array = [["", ""], ["", ""]]
@@ -101,12 +101,13 @@ func _label(value: String, font_size: int, align: HorizontalAlignment, color: Co
 	canvas.add_child(label)
 	return label
 
-## `faces` are the portrait indices of [local, opponent] (-1: none).
-func open(state: ELAdventureSession, local_id: int, opponent_id: int, faces: Array) -> void:
-	pair = [local_id, opponent_id]
+## `sides` are the [local, opponent] fighters: map objects, or the battle side
+## of a leader standing in for one. `faces` are their portrait indices (-1: none).
+func open(sides: Array, faces: Array) -> void:
+	pair = sides
 	_faces = faces.duplicate()
 	for side in 2:
-		var actor := state.object(pair[side])
+		var actor: Dictionary = sides[side]
 		labels["PrecombatHeroName" if side == 0 else "OpponentName"].text = str(actor.get("title", actor.get("name", "")))
 		_values[side] = [str(int(actor.get("level", 1))), str(int(actor.get("health", 0)))]
 		for row in 2: labels["value_%d_%d" % [side, row]].text = _values[side][row]

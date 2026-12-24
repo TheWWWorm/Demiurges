@@ -20,7 +20,9 @@ extends RefCounted
 
 const VERSION := 1
 const KEY := "el2_campaign"
-const CAMPAIGNS := ["Green", "Red", "Blue", "Black", "White"]
+const CAMPAIGNS := ["Green", "Red", "Blue", "Black", "White", "Allods"]
+## Outside the unlock order: ends after its last chapter, with its own autosave.
+const STANDALONE := "Allods"
 const FIRST := ["Green", "Red"]
 const SECOND := {"Green": "Black", "Red": "Blue"}
 const FINAL := "White"
@@ -35,7 +37,16 @@ const AUTOSAVE_FORMAT := "etherlords-el2-campaign"
 ## level, level_history, specialization(s), cards, spell_stock, artifacts,
 ## artefact_blank_count, skills; pending skill choices travel with the level.
 const HERO_FIELDS := ["experience", "experience_penalty", "level", "level_history", "skill_points", "skill_offers", "skill_seed", "skills",
-	"specialization", "specializations", "cards", "spell_stock", "artifacts", "artefact_blank_count"]
+	"specialization", "specializations", "cards", "spell_stock", "artifacts", "artefact_blank_count",
+	# Story campaign with Evil Islands: known and active runes.
+	"recipes", "formulas"]
+
+## A new game of the campaign outside the unlock order.
+static func new_story(difficulty := 1) -> Dictionary:
+	var data := new_game(difficulty)
+	data.possible = [STANDALONE]
+	begin(data, STANDALONE)
+	return data
 
 static func new_game(difficulty := 1) -> Dictionary:
 	return {"version": VERSION, "counter": 0, "possible": FIRST.duplicate(), "current": "", "prev": "", "index": 0, "row": 0,
@@ -66,7 +77,7 @@ static func for_chapter(profile: ELProfile, campaign_id: String, scenario: Dicti
 			break
 	if row < 0: return {}
 	var data := new_game(difficulty)
-	data.counter = 0 if FIRST.has(campaign_id) else (2 if campaign_id == FINAL else 1)
+	data.counter = 0 if FIRST.has(campaign_id) or campaign_id == STANDALONE else (2 if campaign_id == FINAL else 1)
 	data.possible = [campaign_id]
 	for first: String in SECOND:
 		if SECOND[first] == campaign_id: data.prev = first
@@ -84,7 +95,8 @@ static func next_row(data: Dictionary, count: int) -> int:
 	return int(data.index)
 
 ## Records a won chapter. Returns "chapter" when the campaign continues,
-## "campaign" when the next campaign opened, "finished" after the last one.
+## "campaign" when the next campaign opened, "finished" after the last one,
+## "ended" after a campaign outside that order.
 static func complete_chapter(data: Dictionary, intermission: Dictionary, count: int) -> String:
 	if int(data.index) + 1 < count:
 		# The rows played so far (the campaign map draws their journey).
@@ -96,6 +108,9 @@ static func complete_chapter(data: Dictionary, intermission: Dictionary, count: 
 	return next_campaign(data)
 
 static func next_campaign(data: Dictionary) -> String:
+	if data.current == STANDALONE:
+		data.merge({"prev": STANDALONE, "current": "", "index": 0, "row": 0, "played": [], "intermission": {}, "possible": [], "finished": true}, true)
+		return "ended"
 	data.counter = int(data.counter) + 1
 	var possible: Array = []
 	match int(data.counter):
@@ -127,13 +142,24 @@ static func capture(state: ELAdventureSession) -> Dictionary:
 	for key: Variant in variables:
 		var value: Variant = variables[key]
 		if key is String and (value is String or value is bool or value is int or value is float): result.variables[key] = value
+	if progress(state).get("current") == STANDALONE:
+		result.party = Dictionary(progress(state).intermission.get("party", {})).duplicate(true)
+		result.party[star(hero)] = {"hero": result.hero.duplicate(true), "wallet": result.wallet.duplicate(true)}
 	return result
+
+## Who a chapter is played with. The story campaign changes heroes between
+## chapters: each keeps an own block and wallet until it plays again, and a
+## newcomer starts as the chapter's map has it.
+static func star(hero: Dictionary) -> String:
+	return str(hero.get("shape", ""))
 
 ## Chapter start: applies the carried block, then PrevCampaign (persistent),
 ## and keeps the progress on the session. Runs after the chapter's script has
 ## loaded and before its first step.
 static func start_chapter(state: ELAdventureSession, data: Dictionary) -> String:
 	if not valid(data) or str(data.current).is_empty(): return "Invalid campaign progress."
+	# What a hero starts with; what he carries over replaces it.
+	if ELAllodsCampaignRules.applies(state): ELAllodsCampaignRules.outfit(state)
 	var block: Dictionary = Dictionary(data.intermission).duplicate(true)
 	if not block.is_empty():
 		if data.current == FINAL and int(data.row) == 1:
@@ -147,6 +173,7 @@ static func start_chapter(state: ELAdventureSession, data: Dictionary) -> String
 	return ""
 
 static func apply(state: ELAdventureSession, block: Dictionary) -> void:
+	if block.has("party"): block.merge(block.party.get(star(state.object(state.main_hero)), {"hero": {}, "wallet": {}}), true)
 	var wallet: Variant = block.get("wallet", {})
 	if wallet is Dictionary and not wallet.is_empty() and state.players.has(state.current_player):
 		var resources: Dictionary = state.players[state.current_player].resources
@@ -165,6 +192,7 @@ static func apply(state: ELAdventureSession, block: Dictionary) -> void:
 		if hero.has("experience_penalty"): hero.experience_penalty = float(hero.experience_penalty)
 		for code: Variant in hero.get("skills", {}): hero.skills[code] = int(hero.skills[code])
 		for code: Variant in hero.get("spell_stock", {}): hero.spell_stock[code] = int(hero.spell_stock[code])
+		if ELAllodsCampaignRules.applies(state): ELAllodsCampaignRules.free_runes(state.map.profile, hero)
 		for item: Variant in hero.get("artifacts", []):
 			if item is Dictionary and item.has("charges"): item.charges = int(item.charges)
 		# Generated artifacts carry their whole definition; an invalid list is dropped.
@@ -180,6 +208,7 @@ static func apply(state: ELAdventureSession, block: Dictionary) -> void:
 
 ## Chapter row ready for ELAdventureView, carrying the progress.
 static func is_interlude(data: Dictionary) -> bool:
+	if data.get("current") == STANDALONE: return ELAllodsCampaignProfile.is_interlude(int(data.get("row", -1)))
 	return data.get("current") == FINAL and int(data.get("row", -1)) == 0
 
 static func chapter(profile: ELProfile, data: Dictionary) -> Dictionary:
@@ -201,6 +230,9 @@ static func valid(data: Variant) -> bool:
 	if not data.get("possible") is Array or not data.get("current") is String or not data.get("prev") is String or not data.get("intermission") is Dictionary or not data.get("finished") is bool: return false
 	for id: Variant in data.possible:
 		if not CAMPAIGNS.has(id): return false
+	if data.intermission.has("party"):
+		var party: Variant = data.intermission.party
+		if not party is Dictionary or party.size() > MAX_ROWS or party.values().any(func(kept: Variant) -> bool: return not kept is Dictionary or not kept.get("hero") is Dictionary or not kept.get("wallet") is Dictionary): return false
 	if not data.current.is_empty() and not CAMPAIGNS.has(data.current): return false
 	if not data.prev.is_empty() and not CAMPAIGNS.has(data.prev): return false
 	# Optional (older saves lack it): the game's computer players' strength
@@ -252,6 +284,22 @@ static func progress(state: ELAdventureSession) -> Dictionary:
 	return state.scenario.get(KEY, {}) if state != null and state.map != null and state.map.profile.id == "el2" else {}
 
 # --- Between-chapter autosave ---------------------------------------------------
+
+## The story campaign never replaces the original campaigns' autosave.
+static func autosave(campaign_id: String) -> String:
+	return ELAllodsCampaignProfile.AUTOSAVE if campaign_id == STANDALONE else AUTOSAVE
+
+## The autosave written last, or "". One whose Evil Islands files are gone
+## does not stand before an ordinary save.
+static func newest_autosave(profiles: Dictionary) -> String:
+	var result := ""
+	for path: String in [AUTOSAVE, ELAllodsCampaignProfile.AUTOSAVE]:
+		if not FileAccess.file_exists(path): continue
+		if path == ELAllodsCampaignProfile.AUTOSAVE:
+			var story := read(path)
+			if story.is_empty() or not ELAllodsCampaignProfile.refusal(profiles, story, ELAllodsCampaignProfile.carried_heroes(story)).is_empty(): continue
+		if (result.is_empty() or FileAccess.get_modified_time(path) > FileAccess.get_modified_time(result)): result = path
+	return result
 
 static func write(path: String, data: Dictionary) -> bool:
 	if not valid(data) or data.finished or str(data.current).is_empty(): return false

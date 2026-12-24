@@ -2,19 +2,24 @@
 class_name ELRemakeText
 extends RefCounted
 ## Texts of the remake's own screens in the language of the game being
-## played: Russian when the installed game's texts are Russian, English
+## played: Russian or French when the installed game's texts are, English
 ## otherwise (and before any game is chosen, the system's language).
-## Texts are written in English in the code and looked up here; a missing
-## translation shows the English text. DEMIURGES_LANGUAGE (en, ru)
-## overrides the choice for testing.
+## Texts are written in English in the code and looked up here (French ones
+## in ELRemakeFrench); a missing translation shows the English text.
+## DEMIURGES_LANGUAGE (en, ru, fr) overrides the choice for testing.
 
+const LANGUAGES: Array[String] = ["en", "ru", "fr"]
 static var _languages: Dictionary = {}
 
-## "ru" or "en" for the game `profile` (null: none chosen yet).
+static func _system_language() -> String:
+	var spoken := OS.get_locale_language()
+	return spoken if spoken in LANGUAGES else "en"
+
+## "ru", "fr" or "en" for the game `profile` (null: none chosen yet).
 static func language(profile: ELProfile) -> String:
 	var forced := OS.get_environment("DEMIURGES_LANGUAGE")
-	if forced in ["en", "ru"]: return forced
-	if profile == null: return "ru" if OS.get_locale_language() == "ru" else "en"
+	if forced in LANGUAGES: return forced
+	if profile == null: return _system_language()
 	var key := profile.root + "|" + profile.id
 	if _languages.has(key): return _languages[key]
 	var cyrillic := RegEx.create_from_string("[\\x{0400}-\\x{04FF}]")
@@ -28,81 +33,129 @@ static func language(profile: ELProfile) -> String:
 		else: latin += 1
 		seen += 1
 		if seen >= 200: break
-	var result := "ru" if russian > latin else ("en" if seen > 0 else ("ru" if OS.get_locale_language() == "ru" else "en"))
+	var result := "ru" if russian > latin else (("fr" if _is_french(profile) else "en") if seen > 0 else _system_language())
 	_languages[key] = result
 	return result
 
+## French tells itself apart by its commonest short words, which the other
+## Western releases do not have.
+static func _is_french(profile: ELProfile) -> bool:
+	var french := 0
+	var other := 0
+	for value: Variant in profile.texts.values():
+		for word: String in str(value).to_lower().split(" ", false):
+			if word in ["les", "une", "dans", "votre", "vous", "sur", "avec"]: french += 1
+			elif word in ["the", "your", "with", "der", "und", "sie", "los", "para", "del", "gli", "della", "con"]: other += 1
+	return french > other
+
 ## `text` in the language of `profile`'s game.
 static func t(text: String, profile: ELProfile) -> String:
-	if language(profile) != "ru": return text
-	return russian(text)
+	return say(text, language(profile))
 
-static var _translation: ELRemakeTranslation
-static var _cache: Dictionary = {}
-static var _patterns: Array = []
+## A longer text (a puzzle's briefing or hint) whose Russian is stored with
+## it: in French it is looked up whole and then sentence by sentence.
+static func prose(text: String, profile: ELProfile) -> String:
+	if text.is_empty() or language(profile) != "fr": return text
+	if _prose.is_empty():
+		var stored: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://puzzles/fr.json")) if FileAccess.file_exists("res://puzzles/fr.json") else null
+		_prose = stored if stored is Dictionary else {"": ""}
+	if _prose.has(text): return _prose[text]
+	var said := PackedStringArray()
+	var at := 0
+	for stop: RegExMatch in _sentence.search_all(text):
+		said.append(_sentence_said(text.substr(at, stop.get_start() - at)))
+		at = stop.get_end()
+	said.append(_sentence_said(text.substr(at)))
+	return " ".join(said)
+
+static func _sentence_said(text: String) -> String:
+	return _prose[text] if _prose.has(text) else _said(text, "fr")
+
+static var _prose: Dictionary = {}
+static var _sentence := RegEx.create_from_string("(?<=[.!?]) (?=[A-Z0-9])")
+
+## `text` in `spoken` ("en" leaves it as it is).
+static func say(text: String, spoken: String) -> String:
+	return text if spoken == "en" else _said(text, spoken)
+
+static var _translations: Array[ELRemakeTranslation] = []
+static var _caches: Dictionary = {}
+static var _patterns: Dictionary = {}
 static var _latin := RegEx.create_from_string("[A-Za-z]{2}")
 static var _placeholder := RegEx.create_from_string("%[+]?[ds]")
 
 ## Shows the remake's own screens in the language of `profile`'s game from
 ## now on (Godot translates every label, button and tooltip by locale).
 static func use(profile: ELProfile) -> void:
-	if _translation == null:
-		_translation = ELRemakeTranslation.new()
-		_translation.locale = "ru"
-		TranslationServer.add_translation(_translation)
+	if _translations.is_empty():
+		for spoken: String in ["ru", "fr"]:
+			var translation := ELRemakeTranslation.new()
+			translation.locale = spoken
+			TranslationServer.add_translation(translation)
+			_translations.append(translation)
 	var wanted := language(profile)
 	if TranslationServer.get_locale() != wanted: TranslationServer.set_locale(wanted)
 
 ## Release the server's scripted resource while GDScript is still running.
 static func release() -> void:
-	if _translation == null: return
-	TranslationServer.remove_translation(_translation)
-	_translation = null
+	for translation in _translations: TranslationServer.remove_translation(translation)
+	_translations.clear()
 
 ## The Russian for a remake text. Texts built with numbers or names match
 ## the table's "%d" and "%s" entries; a text the table lacks is translated
 ## line by line and then piece by piece between " · " separators, and what
 ## is still unknown stays as it is.
 static func russian(text: String) -> String:
-	if _cache.has(text): return _cache[text]
-	var result := _russian(text, 0)
-	if _cache.size() > 4000: _cache.clear()
-	_cache[text] = result
+	return _said(text, "ru")
+
+static func _said(text: String, spoken: String) -> String:
+	if not _caches.has(spoken): _caches[spoken] = {}
+	var cache: Dictionary = _caches[spoken]
+	if cache.has(text): return cache[text]
+	var result := _translated(text, spoken, 0)
+	if cache.size() > 4000: cache.clear()
+	cache[text] = result
 	return result
 
-static func _russian(text: String, depth: int) -> String:
-	if RU.has(text): return RU[text]
+static func _table(spoken: String) -> Dictionary:
+	return ELRemakeFrench.TEXTS if spoken == "fr" else RU
+
+static func _translated(text: String, spoken: String, depth: int) -> String:
+	var table := _table(spoken)
+	if table.has(text): return table[text]
 	if depth > 6 or _latin.search(text) == null: return text
 	var stripped := text.strip_edges()
 	if stripped != text:
 		if stripped.is_empty(): return text
 		var lead := text.find(stripped)
-		return text.left(lead) + _russian(stripped, depth + 1) + text.substr(lead + stripped.length())
+		return text.left(lead) + _translated(stripped, spoken, depth + 1) + text.substr(lead + stripped.length())
 	# A one-line entry cannot match a text of several lines ("." stops at a
 	# line end), so a long text (the battle log) tries only the entries that
 	# span lines, and its lines are looked up one by one, each remembered.
 	var lines := text.contains("\n")
-	for pattern: Array in _compiled():
+	for pattern: Array in _compiled(spoken):
 		if lines and not pattern[4]: continue
 		var found: RegExMatch = pattern[0].search(text)
 		if found == null: continue
 		var values: Array[String] = []
 		for i in range(1, found.get_group_count() + 1):
 			var value := found.get_string(i)
-			values.append(_russian(value, depth + 1) if pattern[2][i - 1] == "s" else value)
+			values.append(_translated(value, spoken, depth + 1) if pattern[2][i - 1] == "s" else value)
 		return _fill(pattern[1], values)
 	for separator: String in ["\n", "  ·  ", " · ", "   "]:
 		if not text.contains(separator): continue
 		var parts := PackedStringArray()
-		for part: String in text.split(separator): parts.append(russian(part) if separator == "\n" else _russian(part, depth + 1))
+		for part: String in text.split(separator): parts.append(_said(part, spoken) if separator == "\n" else _translated(part, spoken, depth + 1))
 		return separator.join(parts)
 	return text
 
 ## The table's entries with "%d" or "%s" as anchored patterns, the most
 ## specific (longest fixed text) first.
-static func _compiled() -> Array:
-	if not _patterns.is_empty(): return _patterns
-	for key: String in RU:
+static func _compiled(spoken: String) -> Array:
+	if _patterns.has(spoken): return _patterns[spoken]
+	var table := _table(spoken)
+	var patterns := []
+	for key: String in table:
 		if _placeholder.search(key) == null: continue
 		# A one-line entry never spans lines: "%s" would otherwise swallow a
 		# whole first line of a multi-line text (console "view players").
@@ -122,9 +175,10 @@ static func _compiled() -> Array:
 			at = found.get_end()
 		expression += _escape(key.substr(at)) + "$"
 		fixed += key.length() - at
-		_patterns.append([RegEx.create_from_string(expression), RU[key], kinds, fixed, key.contains("\n")])
-	_patterns.sort_custom(func(a: Array, b: Array) -> bool: return a[3] > b[3])
-	return _patterns
+		patterns.append([RegEx.create_from_string(expression), table[key], kinds, fixed, key.contains("\n")])
+	patterns.sort_custom(func(a: Array, b: Array) -> bool: return a[3] > b[3])
+	_patterns[spoken] = patterns
+	return patterns
 
 static func _escape(text: String) -> String:
 	var out := ""
@@ -609,6 +663,19 @@ const RU := {
 	"That spellbook slot has changed.": "Ячейка книги заклинаний изменилась.",
 	"The other player lost the connection. Waiting up to %d minutes for them to rejoin.": "Соединение с соперником потеряно. Ожидание его возвращения — до %d мин.",
 	"The other player rejoined.": "Соперник вернулся в игру.",
+	"The other player disconnected.": "Соединение с соперником потеряно.",
+	"Invalid network message.": "Получено неверное сетевое сообщение.",
+	"Invalid or out-of-order network message.": "Получено неверное сетевое сообщение.",
+	"The other player did not finish connecting.": "Соперник не завершил подключение.",
+	"Could not start the next round.": "Не удалось начать следующий раунд.",
+	"Could not continue the duel. Use the same Demiurges version and game edition.": "Не удалось продолжить поединок. Используйте одинаковые версии Demiurges и игры.",
+	"The installed game data differs from the host.": "Файлы вашей игры отличаются от файлов хозяина.",
+	"A hero preset does not meet the match rules.": "Выбранный герой не подходит под правила матча.",
+	"The other player left the duel.": "Соперник покинул поединок.",
+	"The duel is too large to send to the returning player.": "Поединок слишком велик, чтобы передать его вернувшемуся игроку.",
+	"The duel went out of sync.": "Поединок на двух компьютерах разошёлся.",
+	"The network message could not be sent.": "Не удалось отправить сетевое сообщение.",
+	"The connection to the other player closed.": "Соединение с соперником закрыто.",
 	"This duel is waiting for its own player to return.": "Этот поединок ждёт возвращения своего игрока.",
 	"The other player did not rejoin.": "Соперник не вернулся в игру.",
 	"The connection to the other player closed. Join the host again to continue the duel.": "Соединение с соперником закрыто. Подключитесь к хозяину снова, чтобы продолжить поединок.",
@@ -797,6 +864,7 @@ const RU := {
 	"At the start of each hero's turn: a 15% chance to dispel one random eligible enchantment on either side. Dispel protection still applies.": "В начале хода каждого героя: шанс 15% рассеять случайные доступные для рассеивания чары на любой стороне. Защита от рассеивания действует.",
 	"The interval cannot fall below zero rounds.": "Интервал не может стать меньше нуля раундов.",
 	"Leave this creature alone": "Не вступать в бой с этим созданием",
+	"Call off the attack": "Отказаться от нападения",
 	"%s cast %s on your castle.": "%s накладывает на ваш замок заклинание «%s».",
 	"Spells on the castle: %s": "Заклинания на замке: %s",
 	"Does not regenerate energy (%s)": "Энергия не восстанавливается (%s)",

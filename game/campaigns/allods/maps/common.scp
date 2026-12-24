@@ -1,0 +1,264 @@
+-- Shared by every chapter of "The Unlocked Door". The game puts it after the
+-- generated names and scene functions and before the chapter's own script.
+-- Lua 4.0: no booleans, every global is saved with the game.
+
+S = {};
+D = { Code = "" };
+
+function Once( name )
+  if S[name] then return nil; end;
+  S[name] = 1;
+  return 1;
+end;
+
+function Idle()
+  return ExGetCommandQueueSize() == 0;
+end;
+
+function Near( a, b, r )
+  local ax, ay = ExGetPos( a );
+  local bx, by = ExGetPos( b );
+  if ax < 0 or bx < 0 then return nil; end;
+  return ( ax - bx ) * ( ax - bx ) + ( ay - by ) * ( ay - by ) <= r * r;
+end;
+
+function NearPoint( a, x, y, r )
+  local ax, ay = ExGetPos( a );
+  if ax < 0 then return nil; end;
+  return ( ax - x ) * ( ax - x ) + ( ay - y ) * ( ay - y ) <= r * r;
+end;
+
+-- Dialogue. Play_Sxx( from, to ) functions are generated from lines.json.
+function InScene( n, a, b )
+  return ( not a or n >= a ) and ( not b or n <= b );
+end;
+
+function Say( who, key, journal )
+  if not S.Still then
+    if who == g_MainHeroId then AddCommandCameraText( who, key, journal ); return nil; end;
+    Later( "Sight", who );
+  end;
+  ExAddCommandText( who, key, journal );
+end;
+
+-- Turns the camera to a speaker, but no farther north than the hero can stand
+-- without being covered by the text.
+function Sight( who )
+  local x, y = ExGetPos( who );
+  local hx, hy = ExGetPos( g_MainHeroId );
+  if hy >= 0 and hy < y and y - hy <= 4 and ( hx - x ) * ( hx - x ) <= 9 then
+    if y - hy > 2.5 then y = y - 2.5; else y = hy; end;
+  end;
+  ExCameraScrollToPos( x, y );
+end;
+
+-- The lines queued between Still() and Moves() leave the camera where it is,
+-- so that both speakers, or what they talk about, stay in the picture.
+function Still()
+  S.Still = 1;
+end;
+
+function Moves()
+  S.Still = nil;
+end;
+
+-- A lamp before the speakers of a scene that may be played at night. Snow and
+-- pale stone need less of it than grass: power is 255 at most, 160 if left out.
+function Lamp( name, x, y, power )
+  power = power or 160;
+  ExStartLight( name, x * 2 + 1, y * 2 + 1, 5, 16, power, power, power );
+end;
+
+-- Cuts to a cell. ExAddCommandCameraToPos sweeps over all that lies between.
+function CutTo( x, y )
+  Later( "ExCameraInstantScrollToPos", x, y );
+end;
+
+-- Walks to a cell. A scripted walk without a way is passed over in silence, so
+-- whoever has not come is put there.
+function SendTo( who, x, y )
+  ExAddCommandMoving( who, x, y );
+  Later( "Settle", who, x, y );
+end;
+
+function Settle( who, x, y )
+  local a, b = ExGetPos( who );
+  if a ~= x or b ~= y then ExJumpToPos( who, x, y ); end;
+end;
+
+-- Puts somebody on a free cell beside another figure, wherever that one is.
+function Beside( who, other )
+  local x, y = ExGetPos( other );
+  for r = 1, 3 do
+    for dy = -r, r do
+      for dx = r, -r, -1 do
+        if ( dx ~= 0 or dy ~= 0 ) and ExCanRunToPos( other, x + dx, y + dy ) then ExJumpToPos( who, x + dx, y + dy ); return 1; end;
+      end;
+    end;
+  end;
+end;
+
+-- Opens a scene: the hero stops, the two turn to each other, the music follows.
+function Meet( other, mood )
+  ExSoftAbortCmd( g_MainHeroId );
+  if other then
+    AddCommandOrientEachOther( g_MainHeroId, other );
+    local ax, ay = ExGetPos( g_MainHeroId );
+    local bx, by = ExGetPos( other );
+    Torch( ( ax + bx ) / 2, ( ay + by ) / 2 );
+  end;
+  AddCommandStartEmphasis( mood or "Normal" );
+end;
+
+-- The same with both in one picture: the hero walks to a cell beside `other`,
+-- and the camera stays between them until Part().
+function Stage( other, x, y, mood )
+  local ox, oy = ExGetPos( other );
+  ExSoftAbortCmd( g_MainHeroId );
+  SendTo( g_MainHeroId, x, y );
+  AddCommandOrientEachOther( g_MainHeroId, other );
+  Torch( ( x + ox ) / 2, ( y + oy ) / 2 );
+  -- The southern one of the two in the middle: below it lies the text.
+  local south = y;
+  if oy < y then south = oy; end;
+  ExAddCommandCameraToPos( ( x + ox ) / 2, south );
+  AddCommandStartEmphasis( mood or "Normal" );
+  Still();
+end;
+
+function Dark()
+  local hour = AlHour();
+  return hour and ( hour < 0.28 or hour > 0.72 );
+end;
+
+-- At night somebody has brought a light to the talk.
+function Torch( x, y )
+  if not Dark() then return nil; end;
+  S.Torch = 1;
+  ExStartLight( "talk", x * 2 + 1, y * 2 - 3, 5, 20, 255, 220, 165 );
+end;
+
+function Part()
+  Moves();
+  if S.Torch then S.Torch = nil; Later( "ExFinishLight", "talk" ); end;
+  AddCommandStopEmphasis();
+  ExAddCommandCameraToObject( g_MainHeroId );
+end;
+
+function Later( name, a, b, c )
+  ExAddCommandExecuteScriptFunction( name, a, b, c );
+end;
+
+-- Rewards, after the line that announces them.
+function GiveSpells( a, b, c )
+  ExStartLootMessage();
+  AddSpell( g_MainHeroId, a );
+  if b then AddSpell( g_MainHeroId, b ); end;
+  if c then AddSpell( g_MainHeroId, c ); end;
+  ExSendLootMessage();
+end;
+
+function GiveGoods( herbs, gems, flames )
+  ExAddResources( 1, herbs, gems, flames );
+end;
+
+-- A figure that lost its duel speaks through its double, who waits hidden.
+function Swap( double, x, y )
+  ExPlaceObject( double, x, y );
+end;
+
+-- A duel fought for the hero by another leader. The stand-in is only set while
+-- the hero is next to that rival, so no other battle takes him by surprise.
+function Champion( code, rival )
+  D.Code = code; D.Rival = rival; D.On = nil;
+end;
+
+function NoChampion()
+  D.Code = ""; D.On = nil;
+  AlChampion( nil );
+end;
+
+function StepChampion()
+  if D.Code == "" then return nil; end;
+  if Near( g_MainHeroId, D.Rival, 5 ) then
+    if not D.On then D.On = 1; AlChampion( D.Code, D.Rival ); end;
+  elseif D.On then
+    D.On = nil; AlChampion( nil );
+  end;
+end;
+
+-- Called from Local_Hook_OnBattleFinishing: 1 when the hero has beaten `who`.
+function Beat( who, attacker, defender, winner )
+  if attacker ~= who and defender ~= who then return nil; end;
+  D.On = nil;
+  if winner ~= g_MainHeroId then return nil; end;
+  if D.Rival == who then D.Code = ""; end;
+  return 1;
+end;
+
+function Fight( who )
+  ExAddCommandMoveAndUseObject( g_MainHeroId, who );
+end;
+
+-- Called from Local_Hook_OnPreUse: `keeper` lives beside the pile or mine
+-- `goods` and fights before the hero can take it. 1 when it does.
+function Kept( target, goods, keeper )
+  if target ~= goods or not ExIsAlive( keeper ) then return nil; end;
+  ExSoftAbortCmd( g_MainHeroId );
+  Fight( keeper );
+  return 1;
+end;
+
+-- The same: a chest, spring or cage that gives goods and spells once. 1 when
+-- `target` is it.
+function Found( target, place, herbs, gems, flames, a, b )
+  if target ~= place then return nil; end;
+  ExSetUsability( place, 0 );
+  if herbs + gems + flames > 0 then Later( "GiveGoods", herbs, gems, flames ); end;
+  if a then Later( "GiveSpells", a, b ); end;
+  return 1;
+end;
+
+-- The same: a chest. Its hidden double `open`, the lid up, takes its place for
+-- good. `note`: a line for the screen, `spell`: a card inside.
+function Opened( target, chest, open, herbs, gems, flames, note, spell )
+  if target ~= chest then return nil; end;
+  local x, y = ExGetPos( chest );
+  local px, py, pz = ExGetTilePoint( x, y );
+  ExSetUsability( chest, 0 );
+  ExTakeObject( chest );
+  ExPlaceObject( open, x, y );
+  ExSetUsability( open, 0 );
+  ExSoundBeginFX( "chest", "Adventure\\loot.wav", px, py, 1, 10, 40 );
+  if note then ExMessageToScreen( ExGetTextByID( note ) ); end;
+  if herbs + gems + flames > 0 then Later( "GiveGoods", herbs, gems, flames ); end;
+  if spell then Later( "GiveSpells", spell ); end;
+  return 1;
+end;
+
+-- A look from a tower: the fog lifts over a place, and the camera goes there.
+function Look( name, x, y, r )
+  ExAddCommandStartObservation( name, x, y, r );
+  ExAddCommandCameraToPos( x, y );
+  ExAddCommandWait( 2000 );
+  ExAddCommandFinishObservation( name );
+  ExAddCommandCameraToObject( g_MainHeroId );
+end;
+
+-- A Yes/No question. The answer comes to Local_Hook_OnCloseMessageBox, which
+-- hears of every box, so the name of the open question is set just before it.
+function Ask( who, key, journal, name, move )
+  Later( "SetQuestion", name );
+  Later( "Sight", who );
+  ExAddCommandQuestion( who, key, journal, move );
+end;
+
+function SetQuestion( name )
+  S.Question = name;
+end;
+
+function Answered( name )
+  if S.Question ~= name then return nil; end;
+  S.Question = nil;
+  return 1;
+end;

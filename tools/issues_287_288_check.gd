@@ -120,7 +120,7 @@ func _deck_drag(mounted: Dictionary) -> void:
 	var card: String = duel.right_items[0].value
 	# The original's click pick still carries the card on the cursor.
 	await click(list, list.get_item_rect(0).get_center())
-	check(cursor._carry_source == menu.profile.card_icon(card), "el2 #287: a click on an available spell carries it on the cursor")
+	check(cursor._carry_source == duel.profile().card_icon(card), "el2 #287: a click on an available spell carries it on the cursor")
 	duel.cancel_carried()
 	await frames(1)
 	check(cursor._carry_source == null, "el2 #287: a right click puts it back")

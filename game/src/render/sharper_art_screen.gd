@@ -41,6 +41,7 @@ static func open(parent: Node, of: Array, shown: ELProfile, ask: bool, all_art :
 	var screen := ELSharperArtScreen.new()
 	screen.upscalers = of
 	screen.profile = shown
+	ELUiSounds.cover(screen, shown)
 	parent.add_child(screen)
 	if ask: screen.show_prompt(all_art)
 	else: screen.begin()

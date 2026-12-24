@@ -80,6 +80,8 @@ func _tables(profile: ELProfile) -> void:
 			var worn := ELHeroLooks.shape_at(profile, shape, level)
 			check(worn == cases[shape][level], "%s at level %d wears %s (got %s)" % [shape, level, cases[shape][level], worn])
 	for lord: String in ELHeroLooks.LORDS:
+		# Zak has his in the campaign overlay: allods_campaign_state_check.gd.
+		if lord.begins_with("Allods-"): continue
 		var list := ELHeroLooks.shapes(lord)
 		var looks := {}
 		for shape: String in list:

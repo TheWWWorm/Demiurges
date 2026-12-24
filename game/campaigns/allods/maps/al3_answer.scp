@@ -1,0 +1,198 @@
+-- Chapter 3, "The Price of an Answer". The witness has no throat of its own.
+
+function Local_Hook_Init()
+  RemoveCorpse( TAVIAN );
+  S.Ash = 0;
+end;
+
+function Setup()
+  if not Once( "Setup" ) then return nil; end;
+  -- What the village put into his bag for the road.
+  GiveGoods( 40, 5, 0 );
+  SetEmphasisColor( "Black" );
+  ExSetUsability( COFFER, 1 ); ExSetUsability( SHRINE_CHEST, 1 ); ExSetUsability( VAULT_CHEST, 1 );
+  ExSetUsability( RACK_CHEST, 1 ); ExSetUsability( CRYPT_CHEST, 1 ); ExSetUsability( NOTES, 1 );
+  ExSetUsability( ASH1, 0 ); ExSetUsability( ASH2, 0 ); ExSetUsability( ASH3, 0 );
+end;
+
+function Local_Hook_OnStep()
+  Setup();
+  if not Idle() then return nil; end;
+
+  if Once( "Arrival" ) then
+    -- The fog lifts first, all the way from the seal to the arch.
+    ExStartObservation( "seal", SEAL_POINT_X, SEAL_POINT_Y + 2, 9 );
+    ExStartObservation( "river", SEAL_POINT_X, 36, 9 );
+    ExStartObservation( "arch", ARCH_POINT_X, ARCH_POINT_Y, 11 );
+    ExAddCommandWait( 1400 );
+    AddCommandStartEmphasis( "Disturbance" );
+    ExAddCommandCameraToPos( SEAL_POINT_X, SEAL_POINT_Y );
+    ExAddCommandWait( 1500 );
+    Still();
+    -- The camera goes up to the arch while Zak speaks of it.
+    Later( "ExCameraScrollToPos", ARCH_POINT_X, ARCH_POINT_Y - 2 );
+    Play_S01( 1, 1 );
+    ExAddCommandCameraToPos( ARCH_POINT_X, ARCH_POINT_Y - 2 );
+    March( MARCH_1, MARCH_1_TO_X, MARCH_1_TO_Y );
+    ExAddCommandPlaceObject( MARCH_2, ARCH_POINT_X, ARCH_POINT_Y );
+    ExAddCommandMobOrient( MARCH_2, 0, -1 );
+    -- His figure and the box in one frame would be a visible hitch.
+    ExAddCommandWait( 100 );
+    Play_S01( 2, 2 );
+    March( MARCH_2, MARCH_2_TO_X, MARCH_2_TO_Y );
+    March( MARCH_3, MARCH_3_TO_X, MARCH_3_TO_Y );
+    ExAddCommandWait( 500 );
+    ExAddCommandFinishObservation( "seal" );
+    ExAddCommandFinishObservation( "river" );
+    Part();
+    return nil;
+  end;
+
+  -- Kharad calls after him if he goes past: nothing else tells where to go.
+  if ( Near( ZAK, KHARAD, 4 ) or not Near( ZAK, KHARAD, 7 ) ) and Once( "Kharad" ) then
+    Stage( KHARAD, BY_KHARAD_X, BY_KHARAD_Y, "Disturbance" );
+    Play_S02();
+    Later( "GiveSpells", "IC14", "IE03" );
+    Part();
+    return nil;
+  end;
+
+  if AlHasLia() and S.Kholai and not S.Answer and Near( ZAK, KHARAD, 9 ) and Once( "Kir" ) then
+    -- They come out of the dark into the light of the torches, and all three stay in the picture.
+    ExSoftAbortCmd( ZAK );
+    SendTo( ZAK, BY_KIR_X, BY_KIR_Y );
+    Lamp( "talk", BY_KIR_X + 1, KIR_AT_Y - 1, 255 );
+    ExAddCommandCameraToPos( KIR_AT_X, KEL_AT_Y );
+    ExAddCommandPlaceObject( KIR, KIR_FROM_X, KIR_FROM_Y );
+    ExAddCommandPlaceObject( KEL, KEL_FROM_X, KEL_FROM_Y );
+    SendTo( KIR, KIR_AT_X, KIR_AT_Y );
+    SendTo( KEL, KEL_AT_X, KEL_AT_Y );
+    ExAddCommandMobOrientToObject( KEL, ZAK );
+    AddCommandOrientEachOther( ZAK, KIR );
+    AddCommandStartEmphasis( "Normal" );
+    AlFlag( "kir", 1 );
+    Still();
+    Play_S05();
+    Later( "ExFinishLight", "talk" );
+    Later( "GiveSpells", "IS12" );
+    Part();
+    return nil;
+  end;
+
+  if S.Kharad and Near( ZAK, KHOLAI, 3 ) and Once( "Kholai" ) then
+    Stage( KHOLAI, BY_KHOLAI_X, BY_KHOLAI_Y, "Normal" );
+    Play_S03();
+    Later( "WakeAshes" );
+    Part();
+    return nil;
+  end;
+
+  if S.Ash == 3 and Near( ZAK, KHOLAI, 3 ) and Once( "Answer" ) then Questioning(); return nil; end;
+
+  if S.Answer and Near( ZAK, TAVIAN, 5 ) and Once( "Tavian" ) then
+    ExSoftAbortCmd( ZAK );
+    SendTo( ZAK, BRINK_X, BRINK_Y );
+    AddCommandOrientEachOther( ZAK, TAVIAN );
+    AddCommandStartEmphasis( "Precombat" );
+    -- Tavian stands at the lower edge, clear of the text.
+    ExAddCommandCameraToPos( TAVIAN_X, TAVIAN_Y + 0.5 );
+    Still();
+    Play_S08();
+    Part();
+    Fight( TAVIAN );
+    return nil;
+  end;
+
+  if S.Won and Once( "End" ) then
+    ExPlaceObject( EILEEN, EILEEN_FROM_X, EILEEN_FROM_Y );
+    AddCommandStartEmphasis( "Disturbance" );
+    ExAddCommandCameraToObject( ROOT );
+    ExAddCommandWait( 900 );
+    Play_S09( 1, 1 );
+    ExAddCommandMoving( EILEEN, EILEEN_AT_X, EILEEN_AT_Y );
+    AddCommandOrientEachOther( ZAK, EILEEN );
+    Play_S09( 2, 5 );
+    ExAddCommandWin();
+  end;
+end;
+
+-- One of the column steps out of the arch and takes his place before it.
+function March( who, x, y )
+  ExAddCommandPlaceObject( who, ARCH_POINT_X, ARCH_POINT_Y );
+  SendTo( who, x, y );
+  ExAddCommandMobOrient( who, 0, -1 );
+end;
+
+function WakeAshes()
+  ExSetUsability( ASH1, 1 ); ExSetUsability( ASH2, 1 ); ExSetUsability( ASH3, 1 );
+end;
+
+function Questioning()
+  Meet( KHOLAI, "Disturbance" );
+  ExJumpToPos( KHARAD, KHARAD_AT_X, KHARAD_AT_Y );
+  ExAddCommandMobOrientToObject( KHARAD, KHOLAI );
+  -- Zak steps aside, so that neither Kholai's text nor the Curse hides him.
+  SendTo( ZAK, ASKING_X, ASKING_Y );
+  AddCommandOrientEachOther( ZAK, KHOLAI );
+  Play_S06( 1, 1 );
+  -- It hovers: seen from the south it is over the middle of the plate there.
+  ExAddCommandPlaceObject( CURSE, CURSE_AT_X, CURSE_AT_Y - 1 );
+  ExAddCommandMobOrientToObject( ZAK, CURSE );
+  ExAddCommandMobOrientToObject( KHARAD, CURSE );
+  ExAddCommandCameraToObject( CURSE );
+  ExAddCommandWait( 900 );
+  Play_S06( 2, 11 );
+  ExAddCommandTakeObject( CURSE );
+  Play_S06( 12, 12 );
+  ExStartObservation( "gallery", GALLERY_POINT_X, GALLERY_POINT_Y, 7 );
+  AddCommandStartEmphasis( "Normal" );
+  AddCommandOrientEachOther( ZAK, KHARAD );
+  ExAddCommandCameraToPos( ( ASKING_X + KHARAD_AT_X ) / 2, ( ASKING_Y + KHARAD_AT_Y ) / 2 );
+  Still();
+  Play_S07();
+  Moves();
+  Later( "GiveSpells", "IS14", "IC24" );
+  -- First the rock in the breach, then the breach.
+  CutTo( GALLERY_POINT_X, GALLERY_POINT_Y );
+  ExAddCommandWait( 1600 );
+  Later( "OpenGallery" );
+  ExAddCommandWait( 2400 );
+  Part();
+end;
+
+function OpenGallery()
+  local x, y = GALLERY_POINT_X * 2 + 1, GALLERY_POINT_Y * 2 + 1;
+  ExStartEffect( "gallery_a", "BridgeDestroy.pfx", x, y, 0, 1 );
+  ExStartLight( "gallery", x, y, 3, 14, 255, 190, 110 );
+  ExTakeObject( GALLERY );
+end;
+
+function Ash( id )
+  ExSetUsability( id, 0 );
+  S.Ash = S.Ash + 1;
+  Play_S04( S.Ash, S.Ash );
+end;
+
+function Local_Hook_OnPreUse( target, hero )
+  if hero ~= ZAK then return 1; end;
+  if target == ASH1 or target == ASH2 or target == ASH3 then Ash( target ); return nil; end;
+  if target == KHOLAI and S.Kholai and S.Ash < 3 then Play_S10( 1, 1 ); return nil; end;
+  if target == KHARAD and S.Kharad and not S.Answer then Play_S10( 3, 3 ); return nil; end;
+  if target == KHOLAI or target == KHARAD or target == KIR or target == KEL or target == EILEEN then return nil; end;
+  if target == GALLERY then return nil; end;
+  if target == TAVIAN and not S.Answer then return nil; end;
+  if Kept( target, PILE_SPRING, SHELL ) or Kept( target, SHRINE, UTUNDRIY ) then return nil; end;
+  if Kept( target, COFFER, BANSHEE ) or Kept( target, PILE_GRAVES, BANSHEE ) then return nil; end;
+  if Opened( target, COFFER, COFFER_OPEN, 0, 6, 8 ) or Found( target, NOTES, 0, 0, 0, "IS11" ) then return nil; end;
+  if Kept( target, SHRINE_CHEST, UTUNDRIY ) or Kept( target, VAULT_CHEST, GOLEM ) then return nil; end;
+  if Opened( target, SHRINE_CHEST, SHRINE_CHEST_OPEN, 8, 4, 0 ) or Opened( target, RACK_CHEST, RACK_CHEST_OPEN, 0, 0, 10, "AL_M_CHEST_RACK" ) then return nil; end;
+  if Opened( target, CRYPT_CHEST, CRYPT_CHEST_OPEN, 0, 8, 4, "AL_M_CHEST_CRYPT" ) then return nil; end;
+  if Opened( target, VAULT_CHEST, VAULT_CHEST_OPEN, 0, 0, 0, "AL_M_CHEST_RUNE" ) then Later( "AlRune", "IR02" ); return nil; end;
+  if target == CAGE then Later( "GiveGoods", 10, 0, 0 ); Later( "GiveSpells", "IS20" ); return 1; end;
+  return 1;
+end;
+
+function Local_Hook_OnBattleFinishing( attacker, defender, winner )
+  if Beat( TAVIAN, attacker, defender, winner ) then S.Won = 1; end;
+  return nil;
+end;

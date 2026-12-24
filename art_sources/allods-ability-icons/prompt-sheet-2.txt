@@ -1,0 +1,29 @@
+Use your built-in image generation tool to create ONE original image. Do not run any commands, do not copy or save files yourself, do not draw it with code, do not use any existing game's artwork. If picture generation is unavailable, refused or out of quota, say so exactly and stop.
+
+Use case: a sheet of small status symbols for an early-2000s dark fantasy strategy game battle screen. They are drawn over a 3D battlefield at only 12 to 30 pixels, so each symbol must be ONE bold, simple, instantly recognisable silhouette with thick shapes and no fine detail.
+
+Canvas: landscape 1536 x 1024. A strict regular grid of 5 columns by 3 rows, 15 tiles, all exactly the same size, evenly spaced with wide empty gaps (at least 30 pixels), nothing touching the canvas edge. The background around the tiles is one flat pure magenta (#FF00FF), with no shadows, glow or gradient on it.
+
+Every tile: an identical square plate with small rounded corners, filled with deep dark navy blue (about #05103A), clearly blue, not black. Around it one THICK, even, solid, slightly dull steel-blue rim (about #8299AB). The rim is about one sixteenth of the tile's width, that is 16 to 18 pixels thick on a 270 pixel tile, identical on every tile. It must stay visible when the tile is shrunk to 14 pixels. Inside, one centred glyph filling about 80 percent of the area within the rim, not touching the rim, painted like worn silver or bone lit from the upper left: the lit faces are very bright cold off-white (about #E8F6FB), the faces turned away and the lower right edges are clearly shaded blue-grey (about #8FA5B5), so every shape looks solid and carved, with a visible brush texture. About two thirds of the glyph is bright and one third shaded. Strong contrast against the navy. Where I say RED, both the glyph and that tile's rim are a muted terracotta brick red (about #BE5C4A, shaded side #7E342B) instead of off-white and steel blue. No other colours at all. No letters, no numbers, no text, no ornament on the rim, not flat vector, not glossy app icons, not cartoon, nothing modern.
+
+The attached picture is an earlier sheet of the same set, made by you. Match its grid, tile size, plate and rim exactly, but give the glyphs solid, sculpted light and shadow as described above. All 15 glyphs on this sheet are NEW, do not repeat any from the attached sheet.
+
+The glyphs, left to right, top to bottom:
+Row 1:
+1. An open hand, palm up, seen from the side, with one thick short arrow pointing down into it.
+2. A simple standing human figure inside a thick round bubble ring.
+3. A plain metal breastplate (cuirass) with short shoulder pieces.
+4. A hooded cloak seen from the front, the hood empty and dark inside.
+5. One very thick zigzag lightning bolt.
+Row 2:
+6. A big heart with a thick dark plus sign carved into its centre.
+7. A pair of bare human footprints side by side, one a little ahead.
+8. RED: a snail with a big round spiral shell, in profile.
+9. A large upright faceted crystal with a small thick plus sign at its upper right.
+10. One big curved beast claw, thick at its root and sharp at its tip, bound at the root with a wide band.
+Row 3:
+11. RED: a closed thick book with a big padlock on its cover.
+12. A rough upright standing stone with one simple, big, angular carved rune: a vertical stroke with two short slanted branches on its right side.
+13. RED: a round pendant hanging from a V-shaped chain, with one big drop falling from it.
+14. A drinking horn turned into a war horn: a big curved horn with its wide mouth to the right and three short thick sound rays before the mouth.
+15. RED: a wilted flower with a drooping, bent stem.

@@ -127,7 +127,7 @@ static func _encode_string(out: PackedByteArray, text: String) -> void:
 	out.append_array(raw)
 
 ## Script text: UTF-8 when the bytes are valid UTF-8 with non-ASCII letters,
-## otherwise Windows-1251 like the originals.
+## otherwise Windows-1251 like the originals, or the Western releases' page.
 static func decode(bytes: PackedByteArray) -> String:
 	var ascii := true
 	for value in bytes:
@@ -136,6 +136,7 @@ static func decode(bytes: PackedByteArray) -> String:
 			break
 	if ascii: return bytes.get_string_from_ascii()
 	if valid_utf8(bytes): return bytes.get_string_from_utf8()
+	if ELText.is_western(bytes): return ELText.ansi(bytes, true)
 	var parts := PackedStringArray()
 	parts.resize(bytes.size())
 	for i in bytes.size():

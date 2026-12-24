@@ -13,13 +13,15 @@ ALLOWED = re.compile(
     r"scenes/[^\n]+\.(?:tscn|tscn\.remap)|\.godot/[^\n]+|project\.binary|icon\.(?:svg|png)(?:\.import)?|"
     r"assets/branding/(?:(?:splash|splash-graphics|expedition-highland|expedition-citadel|expedition-reliquary|"
     r"expedition-warden)\.png(?:\.import)?|icon\.ico|vendors/[a-z-]+\.png\.import|vendors/nvidia-geforce-rtx\.tres\.remap)|"
+    r"assets/allods/ability-symbols\.png(?:\.import)?|"
     r"assets/arena/(?:draft-arena|kinet-(?:ashlar|door|limestone|market|metals-stone|roof-glass))\.webp(?:\.import)?|"
     r"assets/blazon/el1_(?:extra|starter)_logos\.png(?:\.import)?|"
     r"assets/ui/gibberling-run\.webp(?:\.import)?|"
     r"assets/ui/(?:research-resource|astronomical-event)\.png(?:\.import)?|"
     r"assets/sky_masks/(?:mask_manifest\.json|masks/[a-z0-9_]+-sky-mask\.png\.import)|"
     r"assets/widescreen/etherlords(?:(?:-ii)?-main-menu-frame|-ii-(?:victory|defeat)|-(?:good|evil)-result)-overlay\.png(?:\.import)?|"
-    r"native/el_(?:lzma|discord|assets|lua|duel_brain|path_trace)\.gdextension|native/models/realesr-general-x4v3\.bin|puzzles/el[12]\.json)$"
+    r"native/el_(?:lzma|discord|assets|lua|duel_brain|path_trace)\.gdextension|native/models/realesr-general-x4v3\.bin|puzzles/(?:el[12]|fr)\.json|"
+    r"campaigns/allods/(?:(?:campaign|kit|hides|strings|lines|voices)\.json|maps/[a-z0-9_]+\.(?:json|scp)|voices/(?:en|ru)/[A-Z0-9_]+\.voice))$"
 )
 GAME_DATA = re.compile(r"\.(res|mmp|fig|mod|anm|bon|reg|cpg|sobj|bik|wav|ogg|mp3|exe|dll|etherpack|eipack|elpack)$", re.I)
 # Godot's own binary copies of text resources (.tres) in an export.

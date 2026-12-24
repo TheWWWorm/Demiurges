@@ -1,0 +1,225 @@
+-- Chapter 4, "The Vacancy". Everybody wants a doorkeeper.
+
+function Local_Hook_Init()
+  RemoveCorpse( MIRABELL );
+  RemoveCorpse( ALPHA );
+  RemoveCorpse( CURSE );
+end;
+
+function Setup()
+  if not Once( "Setup" ) then return nil; end;
+  -- What the village put into his bag for the road.
+  GiveGoods( 40, 5, 0 );
+  SetEmphasisColor( "Blue" );
+  ExSetUsability( TELEPORT, 0 );
+  ExSetUsability( CHEST, 1 );
+  ExSetUsability( KINET_CHEST, 1 );
+  ExSetUsability( DRAGON_CHEST, 1 );
+  ExSetUsability( CACHE, 1 );
+  ExSetUsability( SPRING, 1 );
+end;
+
+function Local_Hook_OnStep()
+  Setup();
+  if not Idle() then return nil; end;
+
+  if Once( "Arrival" ) then
+    ExAddCommandWait( 600 );
+    Meet( AIRY, "Normal" );
+    Play_S01();
+    Part();
+    return nil;
+  end;
+
+  if GOAT_X and NearPoint( ZAK, GOAT_X, GOAT_Y, 3 ) and Once( "Goat" ) then ExSoftAbortCmd( ZAK ); Play_S12( 1, 1 ); return nil; end;
+
+  -- The poet stands on the way to Mirabell and is always heard first.
+  if ( Near( ZAK, DRONCAN, 4 ) or ( S.Siege ~= "Over" and Near( ZAK, MIRABELL, 5 ) ) ) and Once( "Droncan" ) then
+    Meet( DRONCAN, "Normal" );
+    -- The verse is for the cave, not for Zak.
+    ExAddCommandMobOrientToObject( DRONCAN, TKARIK );
+    Play_S02( 1, 1 );
+    ExAddCommandMobOrientToObject( DRONCAN, ZAK );
+    Play_S02( 2, 2 );
+    Part();
+    return nil;
+  end;
+
+  if S.Siege ~= "Over" and Near( ZAK, MIRABELL, 5 ) and Once( "Mirabell" ) then
+    Stage( MIRABELL, BY_MIRABELL_X, BY_MIRABELL_Y, "Precombat" );
+    ExAddCommandCameraToPos( ( BY_MIRABELL_X + MIRABELL_X ) / 2, BY_MIRABELL_Y + 0.5 );
+    Play_S03( 1, 6 );
+    Part();
+    Fight( MIRABELL );
+    return nil;
+  end;
+
+  if S.Siege == "Won" then
+    S.Siege = "Over";
+    Swap( MIRABELL_B, MIRABELL_X, MIRABELL_Y );
+    MIRABELL = MIRABELL_B;
+    AddCommandOrientEachOther( ZAK, MIRABELL_B );
+    AddCommandStartEmphasis( "Congratulation" );
+    Play_S03( 7, 7 );
+    ExAddCommandMoving( MIRABELL_B, MIRABELL_AWAY_X, MIRABELL_AWAY_Y );
+    ExAddCommandTakeObject( MIRABELL_B );
+    Part();
+    return nil;
+  end;
+
+  if S.Siege == "Over" and Near( ZAK, TKARIK, 3 ) and Once( "Confession" ) then
+    Meet( TKARIK, "Disturbance" );
+    Play_S04();
+    Later( "GiveSpells", "IC29", "IS16" );
+    Later( "ExSetUsability", TELEPORT, 1 );
+    Part();
+    return nil;
+  end;
+
+  if AlHasLia() and AlFlag( "kir" ) == 1 and S.Confession and Once( "Kir" ) then
+    ExPlaceObject( KIR, KIR_AT_X, KIR_AT_Y ); ExPlaceObject( KEL, KEL_AT_X, KEL_AT_Y );
+    ExAddCommandMoving( KIR, KIR_TO_X, KIR_TO_Y );
+    AddCommandOrientEachOther( ZAK, KIR );
+    Play_S05();
+    Part();
+    return nil;
+  end;
+
+  if Near( ZAK, KONNAR, 4 ) and Once( "Konnar" ) then
+    Stage( KONNAR, BY_KONNAR_X, BY_KONNAR_Y );
+    -- Whom Zak let into the village shows in what they say.
+    Play_S06( 1, 3 );
+    if AlFlag( "gate" ) == 2 then Play_S06( 5, 5 ); end;
+    Play_S06( 4, 4 );
+    if AlFlag( "gate" ) == 2 then Later( "GiveSpells", "IC26", "IC26" ); else Later( "GiveSpells", "IC26" ); end;
+    Part();
+    return nil;
+  end;
+
+  if Near( ZAK, EILEEN, 4 ) and Once( "Eileen" ) then
+    Stage( EILEEN, BY_EILEEN_X, BY_EILEEN_Y );
+    Play_S07( 1, 1 );
+    if AlFlag( "gate" ) == 1 then Play_S07( 6, 6 ); end;
+    Play_S07( 2, 5 );
+    if AlFlag( "gate" ) == 1 then Later( "GiveSpells", "IC23", "IC23" ); else Later( "GiveSpells", "IC23" ); end;
+    Part();
+    return nil;
+  end;
+
+  if Near( ZAK, MIRABELL2, 4 ) and Once( "Appendix" ) then
+    MIRABELL = MIRABELL2;
+    Stage( MIRABELL2, BY_MIRABELL2_X, BY_MIRABELL2_Y );
+    Play_S08();
+    Later( "GiveSpells", "IC20", "IS15" );
+    Part();
+    return nil;
+  end;
+
+  -- Everybody else has to be through the door before Alpha gives it up.
+  if S.Door ~= "Open" and Near( ZAK, ALPHA, 6 ) and not ( S.Konnar and S.Eileen and S.Appendix ) then
+    ExSoftAbortCmd( ZAK );
+    -- Said each time he is turned back, written into the notebook once.
+    if Once( "TooEarly" ) then Play_S12( 4, 4 ); else Say( ZAK, "MV_AL4_S12_P04" ); end;
+    SendTo( ZAK, EARLY_X, EARLY_Y );
+    return nil;
+  end;
+
+  if S.Door ~= "Open" and Near( ZAK, ALPHA, 5 ) and Once( "Alpha" ) then
+    Stage( ALPHA, BY_ALPHA_X, BY_ALPHA_Y, "Precombat" );
+    Play_S09( 1, 1 );
+    Play_S09( 9, 9 );
+    Play_S09( 3, 7 );
+    Part();
+    Fight( ALPHA );
+    return nil;
+  end;
+
+  if S.Door == "Won" then
+    S.Door = "Open";
+    Swap( ALPHA_B, ALPHA_X, ALPHA_Y );
+    ALPHA = ALPHA_B;
+    AddCommandOrientEachOther( ZAK, ALPHA_B );
+    AddCommandStartEmphasis( "Congratulation" );
+    Play_S09( 8, 8 );
+    ExAddCommandMoving( ALPHA_B, ARCH_POINT_X, ARCH_POINT_Y );
+    ExAddCommandTakeObject( ALPHA_B );
+    if LAMBDA then
+      ExAddCommandMoving( LAMBDA, ARCH_POINT_X, ARCH_POINT_Y );
+      ExAddCommandTakeObject( LAMBDA );
+    end;
+    AddCommandStartEmphasis( "Disturbance" );
+    Lamp( "door", STONE_POINT_X, STONE_POINT_Y - 2 );
+    ExAddCommandCameraToPos( STONE_POINT_X, STONE_POINT_Y );
+    SendTo( ZAK, FINAL_X, FINAL_Y );
+    ExAddCommandJumpToPos( TKARIK, TKARIK_FROM_X, TKARIK_FROM_Y );
+    SendTo( TKARIK, TKARIK_AT_X, TKARIK_AT_Y );
+    AddCommandOrientEachOther( ZAK, TKARIK );
+    Still();
+    Play_S10( 1, 1 );
+    Later( "Lightning", ARCH_POINT_X, ARCH_POINT_Y );
+    ExAddCommandPlaceObject( CURSE, ARCH_POINT_X, ARCH_POINT_Y );
+    ExAddCommandMobOrientToObject( CURSE, ZAK );
+    ExAddCommandMobOrientToObject( ZAK, CURSE );
+    ExAddCommandMobOrientToObject( TKARIK, CURSE );
+    ExAddCommandWait( 1400 );
+    Play_S10( 2, 4 );
+    Moves();
+    AddCommandStopEmphasis();
+    Fight( CURSE );
+    return nil;
+  end;
+
+  if S.Won and Once( "End" ) then
+    ExSoftAbortCmd( ZAK );
+    -- The fight has left Zak on the stone.
+    ExJumpToPos( ZAK, FINAL_X, FINAL_Y );
+    ExJumpToPos( TKARIK, TKARIK_AT_X, TKARIK_AT_Y );
+    CutTo( STONE_POINT_X, STONE_POINT_Y );
+    ExAddCommandMobOrientToObject( ZAK, STONE );
+    ExAddCommandMobOrientToObject( TKARIK, STONE );
+    AddCommandStartEmphasis( "Congratulation" );
+    ExAddCommandWait( 700 );
+    Later( "ShutDoor" );
+    ExAddCommandWait( 1500 );
+    Still();
+    Play_S11( 1, 1 );
+    SendTo( TKARIK, STONE_POINT_X, STONE_POINT_Y );
+    AddCommandOrientEachOther( ZAK, TKARIK );
+    Play_S11( 2, 8 );
+    Moves();
+    -- The last picture: the two before the shut door, seen whole.
+    CutTo( STONE_POINT_X, STONE_POINT_Y );
+    Later( "ExCameraPitch", -30, -1 );
+    Later( "ExCameraZoom", 19, -1 );
+    ExAddCommandWait( 4000 );
+    ExAddCommandWin();
+  end;
+end;
+
+-- The seal stone stands in the arch again.
+function ShutDoor()
+  Lightning( ARCH_POINT_X, ARCH_POINT_Y );
+  AlHide( "PORTAL_LIGHT" );
+  AlShow( "DOOR" );
+end;
+
+function Local_Hook_OnPreUse( target, hero )
+  if hero ~= ZAK then return 1; end;
+  if Opened( target, CHEST, CHEST_OPEN, 15, 20, 15 ) or Opened( target, KINET_CHEST, KINET_CHEST_OPEN, 0, 10, 0, "AL_M_CHEST_KINET" ) then return nil; end;
+  if target == AIRY or target == DRONCAN or target == TKARIK or target == KIR or target == KEL or target == NAYA then return nil; end;
+  if target == KONNAR or target == EILEEN or target == MIRABELL2 or target == LAMBDA then return nil; end;
+  if Kept( target, PILE_PEAK, TIGER ) or Kept( target, MINE_FLAMES, GOLEM ) then return nil; end;
+  if Kept( target, PILE_DRAGON, DRAGON ) or Kept( target, PILE_DRAGON2, DRAGON ) then return nil; end;
+  if Kept( target, MINE_GEMS, SNOWMAN ) or Kept( target, CACHE, GIBBER ) then return nil; end;
+  if Kept( target, DRAGON_CHEST, DRAGON ) or Opened( target, DRAGON_CHEST, DRAGON_CHEST_OPEN, 0, 10, 14, "AL_M_CHEST_DRAGON" ) then return nil; end;
+  if Opened( target, CACHE, CACHE_OPEN, 10, 15, 10 ) or Found( target, SPRING, 0, 0, 0, "IS08" ) then return nil; end;
+  if target == CAGE then Later( "GiveGoods", 10, 10, 5 ); Later( "GiveSpells", "IC14" ); return 1; end;
+  return 1;
+end;
+
+function Local_Hook_OnBattleFinishing( attacker, defender, winner )
+  if Beat( MIRABELL, attacker, defender, winner ) then S.Siege = "Won"; end;
+  if Beat( ALPHA, attacker, defender, winner ) then S.Door = "Won"; end;
+  if Beat( CURSE, attacker, defender, winner ) then S.Won = 1; end;
+  return nil;
+end;

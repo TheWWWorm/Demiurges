@@ -157,7 +157,7 @@ static func read_binary_header(profile: ELProfile, path: String) -> Dictionary:
 		match tag:
 			8: entry.width = value.decode_s32(0) if value.size() >= 4 else 0
 			9: entry.campaign = value.size() > 0 and value[0] != 0
-			_: entry[BINARY_FIELDS[tag]] = ELText.ansi(value).strip_edges()
+			_: entry[BINARY_FIELDS[tag]] = ELText.ansi(value, ELText.is_western(value)).strip_edges()
 	entry.size_class = int(SIZE_CLASSES.get(int(entry.width), 0))
 	return entry
 

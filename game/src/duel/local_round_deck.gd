@@ -2,22 +2,19 @@ class_name ELLocalRoundDeck
 extends RefCounted
 ## Second game, a local Duel mode match between rounds: one player's deck
 ## change (an active spell exchanged with one of the preset's reserve spells),
-## kept in the match's preset for the next round. ELNetworkDeck shows it as it
-## shows an online round draft (player report #77: hot seat).
+## kept in the match's preset for the next round. ELRoundEndDuelView shows it
+## as it shows an online round draft (player report #77: hot seat).
 
 var profile: ELProfile
 var duel: ELDuel
 var duel_match: ELDuelMatch
 var side := 0
-## Shown in the panel's title (a hot-seat player's name).
-var player := ""
 
-func _init(source: ELProfile, current: ELDuel, owner: ELDuelMatch, player_side: int, name := "") -> void:
+func _init(source: ELProfile, current: ELDuel, owner: ELDuelMatch, player_side: int) -> void:
 	profile = source
 	duel = current
 	duel_match = owner
 	side = player_side
-	player = name
 
 func round_preset() -> Dictionary:
 	return Dictionary(duel_match.presets[side]).duplicate(true)

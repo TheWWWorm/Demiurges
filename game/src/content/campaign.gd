@@ -30,6 +30,7 @@ func load_campaign(profile: ELProfile, campaign_id: String) -> bool:
 	error = ""
 	id = campaign_id
 	scenarios.clear()
+	if profile is ELAllodsCampaignProfile and id == ELAllodsCampaignProfile.CAMPAIGN: return profile.describe(self)
 	var path := profile.file("Campaigns/" + id + ".cpg")
 	if path.is_empty():
 		error = "Missing campaign: " + id

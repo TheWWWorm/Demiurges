@@ -1,0 +1,216 @@
+{
+"id": "al3_answer",
+"title": "AL3_NAME",
+"size": [66, 62],
+"seed": 33,
+"daylight": "cellar",
+"base": {"kind": 8, "mix": [{"kind": 10, "share": 0.35, "grain": 7}, {"kind": 14, "share": 0.18, "grain": 4}]},
+"zones": [
+	{"rect": [18, 7, 29, 29], "ragged": 0.4, "kind": 3, "mix": [{"kind": 14, "share": 0.22, "grain": 4}, {"kind": 8, "share": 0.12, "grain": 3}]},
+	{"rect": [25, 43, 20, 18], "ragged": 0.8, "kind": 3, "mix": [{"kind": 8, "share": 0.3, "grain": 4}]},
+	{"path": [[17, 21], [11, 21], [10, 14], [9, 9]], "width": 8, "ragged": 1.5, "kind": 15, "mix": [{"kind": 2, "share": 0.35, "grain": 4}, {"kind": 10, "share": 0.2, "grain": 4}]},
+	{"center": [8, 8], "radius": [8, 7], "ragged": 1.2, "kind": 15, "mix": [{"kind": 2, "share": 0.45, "grain": 4}]},
+	{"center": [32, 25], "radius": [5.5, 5], "ragged": 1.4, "kind": 11, "mix": [{"kind": 10, "share": 0.4, "grain": 3}]},
+	{"center": [57.5, 55.5], "radius": [2.6, 2.4], "ragged": 0.8, "kind": 11},
+	{"center": [56.5, 10.5], "radius": [2.6, 2.4], "ragged": 0.8, "kind": 11},
+	{"center": [24.5, 33.5], "radius": [2.6, 2.4], "ragged": 0.8, "kind": 11}
+],
+"water": [
+	{"path": [[-1, 41.5], [10, 41], [24, 40], [38, 40], [46, 42], [50, 48], [49.5, 55], [50, 63]], "width": 4.5, "ragged": 0.8, "kind": 17, "shore": {"kind": 11, "width": 1.6}}
+],
+"roads": [
+	{"path": [[32, 5], [32, 12], [32, 19]], "width": 2, "kind": 6, "wobble": 0.4, "clear": 1.0, "share": 0.88},
+	{"path": [[46, 20], [50, 18], [53, 19]], "width": 1.4, "kind": 6, "wobble": 0.4, "clear": 1.0, "share": 0.88},
+	{"path": [[34, 32], [42, 30], [47, 30.5]], "width": 1.4, "kind": 14, "wobble": 0.6, "clear": 1.0, "share": 0.88},
+	{"path": [[44, 12], [50, 10], [57, 9]], "width": 1.4, "kind": 14, "wobble": 0.6, "clear": 1.0, "share": 0.88},
+	{"path": [[32, 20], [22, 21], [10, 21], [8.7, 15], [8.7, 9]], "width": 1.4, "kind": 14, "wobble": 0.5, "clear": 1.0, "share": 0.88}
+],
+"sheltered": [[15, 20, 6, 6], [45, 18, 2, 3]],
+"masses": [
+	{"style": "dungeon_wall", "tight": true, "density": 0.9, "except": [{"rect": [18, 7, 29, 33], "ragged": 0.6}, {"rect": [28, 2, 9, 7], "ragged": 0.4}, {"rect": [24, 42, 22, 20], "ragged": 1.2}, {"path": [[-1, 41.5], [10, 41], [24, 40], [38, 40], [46, 42], [50, 48], [49.5, 55], [50, 63]], "width": 9, "ragged": 0.8}, {"rect": [44, 19, 21, 17], "ragged": 0}, {"path": [[45, 20], [50, 18], [55, 19]], "width": 5.4, "ragged": 0.6}, {"path": [[44, 34], [47, 37.5], [54, 38], [59, 43], [58, 54]], "width": 5.5, "ragged": 0.8}, {"center": [57, 53], "radius": [7, 7], "ragged": 1.4}, {"path": [[44, 12], [50, 10], [57, 9]], "width": 4, "ragged": 0.8}, {"center": [56, 9], "radius": [8, 6], "ragged": 1.3}, {"path": [[18, 21], [11, 21], [10, 14], [9, 9]], "width": 5, "ragged": 0.8}, {"center": [8.5, 8.5], "radius": [6.6, 6.6], "ragged": 0.8}, {"rect": [20, 4, 4, 5], "ragged": 0}, {"center": [22.5, 4], "radius": [4, 2.6], "ragged": 0.3}, {"center": [7, 31], "radius": [6, 4.5], "ragged": 1.0}, {"path": [[10, 22], [7, 30]], "width": 3.5, "ragged": 0.6}]}
+],
+"scatter": [
+	{"rect": [0, 0, 66, 62], "ragged": 0, "style": "cellar", "density": 0.16, "share": 0.6, "drift": 5, "kinds": [8, 10, 14]},
+	{"rect": [0, 0, 18, 36], "ragged": 0, "style": "cellar_growth", "density": 0.4, "share": 0.7, "drift": 5, "kinds": [2, 10, 15]},
+	{"rect": [18, 7, 29, 31], "ragged": 0, "style": "cellar", "density": 0.07, "share": 0.7, "drift": 4, "kinds": [3]}
+],
+"styles": {
+	"cellar": {"low": ["ei:bones", "BlackStone_7", "ei:joon_block", "BlackStone_5", "ei:mushroom_brown", "blackbush_4"]},
+	"cellar_growth": {"low": ["ei:mushroom_blue", "ei:mushroom_blue_wide", "ei:fern", "ei:grass_tuft", "ei:root_arm", "ei:mushroom_brown", "ei:bones", "ei:fern"]}
+},
+"prefabs": [
+	{"prefab": "catacomb_hall", "at": [45, 20], "name": "CRYPT"}
+],
+"place": [
+	["ei:iron_torch", 41, 21, 0], ["ei:iron_torch", 34, 17, 0],
+	["ei:joon_plate_dark", 31, 24, 0], ["ei:world_gate", 29, 46, 0], ["ei:portal_light", 30, 47, 0, {"group": "PORTAL_LIGHT", "over": true}], ["ei:joon_colossus", 25, 46, 0], ["ei:joon_colossus", 37, 46, 0], ["ei:joon_torch", 28, 44, 0],
+	["ei:joon_torch", 36, 44, 0], ["ei:joon_column", 26, 43, 0], ["ei:joon_column", 38, 43, 0], ["ei:ruin_hall_open", 27, 53, 0], ["ei:ruin_hall", 35, 53, 0], ["ei:joon_colonnade_broken", 27, 50, 0],
+	["ei:joon_colonnade", 34, 50, 0], ["Dungeon_cave_02", 28, 4, 0], ["ei:iron_torch", 30, 5, 0], ["ei:iron_torch", 35, 5, 0], ["ei:joon_column", 22, 11, 0], ["ei:joon_column_broken", 22, 16, 0],
+	["ei:joon_column", 41, 16, 0], ["ei:joon_column", 22, 22, 0], ["ei:joon_column_broken", 41, 22, 0], ["ei:joon_column", 22, 28, 0], ["ei:joon_column", 42, 26, 0], ["ei:joon_face", 19, 13, 3],
+	["ei:joon_face_broken", 43, 24, 3], ["ei:joon_rubble", 25, 18, 0], ["ei:joon_dragon_fallen", 37, 30, 0], ["ei:joon_rubble", 26, 33, 0], ["ei:joon_colonnade", 19, 31, 1], ["ei:joon_torch", 27, 18, 0],
+	["ei:joon_torch", 37, 20, 0], ["ei:lava_bowl", 27, 30, 0], ["ei:lava_bowl", 36, 27, 0], ["ei:stone_arch", 45, 18, 1, {"over": true}], ["ei:crystal_green", 12, 8, 0], ["ei:crystal_blue", 4, 33, 0],
+	["ei:crystal_blue", 10, 29, 0], ["ei:mushroom_blue_wide", 3, 30, 0], ["ei:mushroom_blue", 9, 33, 0], ["ei:grave", 53, 54, 0], ["ei:grave", 55, 54, 0],
+	["ei:gravestone1", 53, 55, 0], ["ei:gravestone2", 55, 55, 0], ["ei:grave_post2", 60, 57, 0], ["ei:gravestone1", 60, 53, 0], ["ei:grave", 60, 52, 0], ["ei:gravestone2", 61, 50, 0],
+	["ei:necro_idol", 57, 57, 0], ["ei:crystal_green", 54, 58, 0], ["ei:crystal_green", 61, 55, 0], ["ei:necro_skull", 51, 38, 0], ["ei:grave_wall_broken", 56, 46, 0], ["ei:joon_table", 61, 46, 1],
+	["ei:crystal_blue", 49, 34, 0], ["ei:stocks", 53, 13, 0], ["ei:rack_wheel", 51, 7, 0], ["ei:khad_cage_broken", 60, 11, 0], ["ei:khad_cage", 60, 7, 0], ["ei:khad_jug", 59, 5, 0],
+	["ei:khad_jug", 60, 5, 0], ["ei:iron_torch", 56, 13, 0], ["ei:joon_aquarium", 20, 3, 0], ["ei:khad_jug", 24, 4, 0], ["ei:root_huge", 11, 7, 0, {"name": "ROOT", "over": true}],
+	["ei:joon_door", 2, 11, 0], ["ei:root_claw", 4, 6, 0], ["ei:root_arm", 3, 4, 0], ["ei:root_arm", 13, 12, 1], ["ei:root_claw", 4, 18, 1], ["ei:root_arm", 13, 18, 2],
+	["ei:root_claw", 14, 23, 0], ["ei:root_arm", 6, 23, 0], ["ei:root_claw", 7, 2, 2], ["rock_4", 15, 20, 0, {"name": "GALLERY", "over": true}], ["BlackStone_1", 15, 18, 0, {"over": true}], ["BlackStone_2", 17, 18, 0, {"over": true}], ["rock_8", 16, 26, 0, {"over": true}], ["ei:ruin_wall", 35, 12, 0], ["ei:ruin_corner1", 25, 14, 0],
+	["ei:ruin_corner2", 37, 17, 2], ["ei:ruin_wall", 20, 25, 1], ["ei:joon_colonnade_broken", 29, 33, 0], ["ei:campfire", 48, 36, 0], ["ei:iron_torch", 28, 11, 0],
+	["ei:iron_torch", 31, 9, 0], ["ei:iron_torch", 7, 8, 0], ["ei:iron_torch", 11, 11, 0], ["ei:iron_torch", 9, 16, 0], ["ei:iron_torch", 13, 24, 0], ["ei:iron_candelabra", 51, 31, 0],
+	["ei:iron_candelabra", 57, 31, 0], ["ei:iron_candelabra", 50, 33, 0], ["ei:iron_candelabra", 58, 33, 0], ["ei:iron_candelabra", 51, 27, 0], ["ei:iron_candelabra", 57, 27, 0], ["ei:lava_bowl", 60, 47, 0, {"over": true}],
+	["ei:iron_torch", 55, 50, 0], ["ei:crate", 43, 10, 0], ["ei:crate", 43, 11, 0], ["ei:barrel", 39, 11, 0], ["ei:iron_torch", 39, 9, 0],
+	["ei:iron_torch", 24, 5, 0]
+],
+"lines": [
+	{"piece": "ei:stone_wall|ei:stone_wall|ei:stone_wall_broken", "corner": "ei:khad_pillar", "path": [[18, 8], [18, 19]], "broken": 0},
+	{"piece": "ei:stone_wall|ei:stone_wall|ei:stone_wall_broken", "corner": "ei:khad_pillar", "path": [[37, 7], [46, 7], [46, 10]], "broken": 0.05},
+	{"piece": "ei:stone_wall|ei:stone_wall_broken", "corner": "ei:khad_pillar_broken", "path": [[18, 23], [18, 36]], "broken": 0},
+	{"piece": "ei:stone_wall", "corner": "ei:khad_pillar", "path": [[28, 7], [24, 7]], "broken": 0}
+],
+"clutter": [
+	{"pieces": ["ei:joon_block", "ei:bones", "ei:khad_jug", "ei:joon_rubble"], "rect": [20, 9, 24, 24], "count": 7}
+],
+"points": {"SEAL_POINT": [32, 22], "ARCH_POINT": [32, 46], "KIR_AT": [32, 16], "KEL_AT": [33, 15], "BY_KIR": [30, 16], "KIR_FROM": [32, 20], "KEL_FROM": [33, 20], "MARCH_1_TO": [29, 43], "MARCH_2_TO": [31, 43], "MARCH_3_TO": [34, 44], "CURSE_AT": "CRYPT.seal", "BY_KHARAD": [32, 10], "BY_KHOLAI": [56, 32], "ASKING": [56, 30], "KHARAD_AT": [53, 31], "EILEEN_FROM": [10, 19], "EILEEN_AT": [9, 11], "EXIT": [5, 10], "GALLERY_POINT": [16, 21], "BRINK": [8, 10]},
+"players": [
+	{"id": 1, "color": "Green", "name": "AL_P_ALLODS", "herbs": 30, "gems": 30, "flames": 30, "allies": [2], "friends": [3]},
+	{"id": 2, "color": "Green", "name": "AL_P_FRIENDS"},
+	{"id": 3, "color": "Green", "name": "AL_P_VITALS", "friends": [1]},
+	{"id": 6, "color": "Black", "name": "AL_P_SYNTHETS"}
+],
+"mobs": {
+	"zak": {"title": "AL_N_ZAK", "shape": "Allods-D00", "hero": true, "level": 7, "hp": 28, "deck": {"IC01": 3, "IC02": 3, "IC07": 4, "IC30": 1, "IS01": 1, "IS02": 4}},
+	"kharad": {"title": "AL_N_KHARAD", "shape": "Allods-D06", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"kholai": {"title": "AL_N_KHOLAI", "shape": "Allods-D09", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"kir": {"title": "AL_N_KIR", "shape": "Allods-D12", "hero": true, "level": 5, "hp": 22, "deck": {}},
+	"kel": {"title": "AL_N_KEL", "shape": "Allods-D14", "hero": true, "level": 5, "hp": 22, "deck": {}},
+	"curse": {"title": "AL_N_CURSE", "shape": "Allods-IC03-Great", "hero": true, "level": 12, "hp": 43, "deck": {}},
+	"eileen": {"title": "AL_N_EILEEN", "shape": "GreenMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"tavian": {"title": "AL_N_TAVIAN", "shape": "GreenMale-2", "hero": true, "level": 9, "hp": 29, "deck": {"TANT": 2, "GRTN": 2, "BEHD": 1, "CAFG": 3, "HRCN": 1, "GLDT": 1, "ENWO": 1}, "skills": {"MSTR": 0}, "loot": {"herbs": [10, 16]}, "easy": {"level": 8, "hp": 24}, "normal": {"level": 8, "hp": 26}, "hard": {"level": 10, "hp": 32}},
+	"march": {"title": "AL_N_SYNTHET", "shape": "BlackMaleWarrior-1", "hero": true, "level": 8, "hp": 31, "deck": {"IRAB": 2, "HOPR": 2, "BRMC": 1}},
+	"rats": {"title": "DRATNm", "shape": "RatDoom", "level": 8, "hp": 31, "deck": {"DRAT": 3, "PRAT": 3, "STRT": 3, "JYHD": 1, "PLMR": 1}, "loot": {"herbs": [6, 10], "flames": [1, 3]}, "easy": {"hp": 26}, "normal": {"hp": 28}, "hard": {"hp": 34}},
+	"bat": {"title": "IC15Nm", "shape": "Allods-IC15", "level": 8, "hp": 31, "deck": {"IC15": 4, "IC10": 3, "IC20": 1, "IS07": 1, "IE18": 1, "IS06": 1}, "loot": {"herbs": [6, 10], "flames": [1, 3]}, "easy": {"hp": 28}, "hard": {"hp": 34}},
+	"spider": {"title": "IC10Nm", "shape": "Allods-IC10", "level": 9, "hp": 34, "deck": {"IC10": 4, "IC14": 3, "IC20": 1, "IC15": 2, "IS19": 1, "IE18": 1, "IE07": 1}, "loot": {"herbs": [6, 12], "gems": [1, 4]}, "easy": {"hp": 31}, "hard": {"hp": 37}},
+	"shadow": {"title": "IC24Nm", "shape": "Allods-IC24", "level": 9, "hp": 32, "deck": {"IC24": 2, "IC15": 2, "IC10": 3, "IC13": 1, "IS07": 1, "IE18": 1, "IS19": 1}, "loot": {"herbs": [8, 14], "gems": [2, 4]}, "easy": {"level": 8, "hp": 24}, "normal": {"hp": 30}, "hard": {"hp": 35}},
+	"wormface": {"title": "IC25Nm", "shape": "Allods-IC25", "level": 9, "hp": 34, "deck": {"IC25": 2, "IC10": 3, "IC14": 2, "IC12": 2, "IS07": 1, "IE16": 1, "IE07": 1}, "loot": {"herbs": [8, 14], "gems": [2, 4]}, "easy": {"hp": 31}, "hard": {"hp": 37}},
+	"golem": {"title": "IC17Nm", "shape": "Allods-IC17", "level": 9, "hp": 34, "deck": {"IC17": 2, "IC25": 1, "IS07": 1, "IE16": 2}, "loot": {"herbs": [10, 16], "gems": [2, 5], "flames": [2, 4]}, "easy": {"hp": 31}, "hard": {"hp": 37}},
+	"utundriy": {"title": "IC18Nm", "shape": "Allods-IC18", "level": 9, "hp": 34, "deck": {"IC18": 1, "IC16": 1, "IC10": 2, "IS19": 1, "IE18": 1}, "loot": {"herbs": [8, 12], "gems": [2, 4]}, "easy": {"hp": 31}, "hard": {"hp": 37}},
+	"shell": {"title": "IC16Nm", "shape": "Allods-IC16", "level": 10, "hp": 37, "deck": {"IC16": 2, "IC08": 3, "IC12": 2, "IC21": 1, "IC11": 1, "IS19": 1, "IE18": 1}, "loot": {"herbs": [8, 14]}, "easy": {"hp": 34}, "hard": {"hp": 40}},
+	"evileye": {"title": "IC22Nm", "shape": "Allods-IC22", "level": 8, "hp": 31, "deck": {"IC22": 1, "IC15": 3, "IC20": 2, "IC30": 1, "IE07": 1, "IS07": 1}, "loot": {"herbs": [8, 14], "flames": [2, 4]}, "easy": {"hp": 28}, "hard": {"hp": 34}},
+	"ghost": {"title": "WRSPNm", "shape": "SpiritWarrior", "level": 9, "hp": 34, "deck": {"WRSP": 2, "SHSP": 1, "RVHL": 2, "SGHT": 1, "HOAM": 1}, "loot": {"herbs": [6, 12], "gems": [1, 4]}, "easy": {"hp": 31}, "hard": {"hp": 37}},
+	"banshee": {"title": "IC20Nm", "shape": "Allods-IC20", "level": 8, "hp": 31, "deck": {"IC20": 2, "IC02": 2, "IC15": 1, "IS07": 1, "IE18": 1}, "loot": {"herbs": [8, 14], "flames": [2, 4]}, "easy": {"hp": 28}, "hard": {"hp": 34}},
+	"kobold": {"title": "KBELNm", "shape": "KoboldElder", "level": 8, "hp": 31, "deck": {"KBEL": 1, "KBWR": 3, "KBSH": 2, "KBGD": 2, "STRG": 1, "FLIC": 1}, "loot": {"herbs": [8, 14], "gems": [2, 4]}, "easy": {"hp": 28}, "hard": {"hp": 34}},
+	"ogre": {"title": "GROGNm", "shape": "OgreGray", "level": 9, "hp": 33, "deck": {"GROG": 2, "ORSH": 1, "DRAT": 2, "STRT": 2, "JYHD": 1, "LGST": 1}, "loot": {"herbs": [8, 14], "gems": [2, 4]}, "easy": {"hp": 27}, "normal": {"level": 8, "hp": 27}, "hard": {"hp": 36}},
+	"treant": {"title": "TANTNm", "shape": "Treant", "level": 10, "hp": 37, "deck": {"TANT": 3, "TNSA": 3, "GRTN": 2, "ENWO": 1, "BLSS": 1, "LSHE": 1, "HRCN": 2}, "loot": {"herbs": [10, 16]}, "easy": {"hp": 34}, "hard": {"hp": 40}},
+	"eyewar": {"title": "BHWRNm", "shape": "EvilEyeWarrior", "level": 9, "hp": 32, "deck": {"BEHD": 2, "CAFG": 3, "SPFG": 3, "GIFG": 1, "GLDT": 1, "HRCN": 1}, "loot": {"herbs": [10, 16]}, "easy": {"hp": 27}, "hard": {"hp": 35}},
+	"prisoner": {"title": "AL_N_VILLAGER", "shape": "Allods-D08", "hero": true, "level": 1, "hp": 10, "deck": {}}
+},
+"actors": [
+	{"name": "ZAK", "mob": "zak", "player": 1, "at": [32, 6], "turn": 0},
+	{"name": "KHARAD", "mob": "kharad", "player": 2, "at": [29, 10], "turn": 0},
+	{"name": "KHOLAI", "mob": "kholai", "player": 2, "at": "CRYPT.altar", "turn": 0},
+	{"name": "KIR", "mob": "kir", "player": 2, "at": [24, 10], "hidden": true},
+	{"name": "KEL", "mob": "kel", "player": 2, "at": [24, 12], "hidden": true},
+	{"name": "CURSE", "mob": "curse", "player": 2, "at": [60, 30], "hidden": true},
+	{"name": "EILEEN", "mob": "eileen", "player": 3, "at": [14, 24], "hidden": true},
+	{"name": "TAVIAN", "mob": "tavian", "at": [9, 8], "turn": 0},
+	{"name": "MARCH_1", "mob": "march", "player": 6, "at": [32, 44], "remote": true, "hidden": true},
+	{"name": "MARCH_2", "mob": "march", "player": 6, "at": [30, 44], "remote": true, "hidden": true},
+	{"name": "MARCH_3", "mob": "march", "player": 6, "at": [34, 44], "remote": true, "hidden": true},
+	{"name": "RATS_1", "mob": "rats", "at": [36, 16]},
+	{"name": "BAT_1", "mob": "bat", "at": [43, 20]},
+	{"name": "SPIDER_1", "mob": "spider", "at": [24, 30]},
+	{"name": "EYE_1", "mob": "evileye", "at": [28, 34]},
+	{"name": "SHADOW_1", "mob": "shadow", "at": [48, 10]},
+	{"name": "WORM_1", "mob": "wormface", "at": [54, 8]},
+	{"name": "KOBOLD", "mob": "kobold", "at": [46, 34]},
+	{"name": "OGRE", "mob": "ogre", "at": [58, 46]},
+	{"name": "GHOST", "mob": "ghost", "at": [56, 51], "optional": true},
+	{"name": "GOLEM", "mob": "golem", "at": [22, 6], "optional": true},
+	{"name": "EYEWAR", "mob": "eyewar", "at": [11, 20]},
+	{"name": "TREANT", "mob": "treant", "at": [9, 14]},
+	{"name": "SHELL", "mob": "shell", "at": [8, 28], "optional": true},
+	{"name": "UTUNDRIY", "mob": "utundriy", "at": [8, 33], "optional": true},
+	{"name": "BANSHEE", "mob": "banshee", "at": [59, 58], "optional": true}
+],
+"piles": [
+	{"name": "PILE_HALL", "type": "gems", "size": 2, "amount": 8, "at": [37, 14]},
+	{"name": "PILE_VAULT", "type": "flames", "size": 3, "amount": 13, "at": [23, 3]},
+	{"name": "PILE_TORTURE", "type": "flames", "size": 2, "amount": 8, "at": [58, 12]},
+	{"name": "PILE_GRAVES", "type": "gems", "size": 2, "amount": 8, "at": [60, 59]},
+	{"name": "PILE_SPRING", "type": "herbs", "size": 3, "amount": 18, "at": [4, 31]},
+	{"name": "PILE_ROOTS", "type": "herbs", "size": 2, "amount": 12, "at": [5, 3]},
+	{"name": "PILE_BRINK", "type": "gems", "size": 2, "amount": 8, "at": [42, 35]}
+],
+"mines": [
+	{"name": "MINE_GEMS", "type": "gems", "colour": "Blue", "amount": 14, "at": [62, 44]}
+],
+"signs": [
+	{"name": "SIGN_CRYPT", "text": "AL_S_CRYPT", "at": [47, 16], "stone": true}
+],
+"buildings": [
+	{"name": "ASH1", "type": "ei:burnt_circle", "at": [57, 55]},
+	{"name": "ASH2", "type": "ei:burnt_circle", "at": [56, 10]},
+	{"name": "ASH3", "type": "ei:burnt_circle", "at": [24, 33]},
+	{"name": "SHRINE", "type": "Specialization", "params": "QIHN", "at": [7, 34]},
+	{"name": "COFFER", "type": "ei:ogre_chest", "at": [61, 57]}, {"name": "COFFER_OPEN", "type": "ei:ogre_chest_open", "at": [61, 57], "hidden": true},
+	{"name": "SHRINE_CHEST", "type": "ei:khad_chest", "at": [6, 33]}, {"name": "SHRINE_CHEST_OPEN", "type": "ei:khad_chest_open", "at": [6, 33], "hidden": true},
+	{"name": "VAULT_CHEST", "type": "ei:khad_chest", "at": [26, 6]}, {"name": "VAULT_CHEST_OPEN", "type": "ei:khad_chest_open", "at": [26, 6], "hidden": true},
+	{"name": "RACK_CHEST", "type": "ei:khad_chest", "at": [58, 10]}, {"name": "RACK_CHEST_OPEN", "type": "ei:khad_chest_open", "at": [58, 10], "hidden": true},
+	{"name": "CRYPT_CHEST", "type": "ei:khad_chest", "at": [50, 31]}, {"name": "CRYPT_CHEST_OPEN", "type": "ei:khad_chest_open", "at": [50, 31], "hidden": true},
+	{"name": "NOTES", "type": "Scroll", "at": [58, 39]},
+	{"name": "CAGE", "type": "Prison", "params": "al3_answer prisoner", "at": [51, 12]},
+	{"name": "POOL", "type": "Lake", "params": "al3_arch", "at": [42, 32]},
+	{"name": "EYE", "type": "ReflectingEye", "params": "al3_arch", "at": [36, 46], "remote": true}
+],
+"corpses": [
+	{"name": "CORPSE_HALL", "figure": "BlackMaleWarrior-1", "at": [35, 24]},
+	{"name": "CORPSE_TORTURE", "figure": "Allods-D08", "at": [58, 7]},
+	{"name": "CORPSE_GRAVES", "figure": "Allods-D10", "at": [54, 49]},
+	{"name": "CORPSE_ROOTS", "figure": "GreenMale-1", "at": [6, 21]}
+],
+"music": [
+	{"area": [0, 0, 65, 61], "themes": ["Colorless"]},
+	{"area": [0, 0, 16, 36], "themes": ["Green"]}
+],
+"arenas": {"TAVIAN": "White.001", "MARCH_1": "Dungeon.001", "MARCH_2": "Dungeon.001", "MARCH_3": "Dungeon.001", "RATS_1": "Dungeon.001", "BAT_1": "Dungeon.001", "SPIDER_1": "Dungeon.001", "EYE_1": "Dungeon.001", "SHADOW_1": "Dungeon.001", "WORM_1": "Dungeon.001", "KOBOLD": "Dungeon.001", "OGRE": "Dungeon.001", "GHOST": "Dungeon.001", "GOLEM": "Dungeon.001", "EYEWAR": "Dungeon.001", "TREANT": "Dungeon.001", "SHELL": "Dungeon.001", "UTUNDRIY": "Dungeon.001", "BANSHEE": "Dungeon.001"},
+"links": [[[22, 21], [11, 21], "GALLERY"]],
+"lights": [
+	{"at": [32, 25], "height": 2, "radius": 15, "color": [255, 120, 50]},
+	{"at": [26, 37], "height": 1.5, "radius": 14, "color": [255, 120, 40]},
+	{"at": [40, 37], "height": 1.5, "radius": 14, "color": [255, 120, 40]},
+	{"at": [52, 46], "height": 1.5, "radius": 14, "color": [255, 120, 40]},
+	{"at": [10, 10], "height": 3, "radius": 15, "color": [120, 235, 130]},
+	{"at": [11, 19], "height": 3, "radius": 12, "color": [90, 200, 160]},
+	{"at": [54, 10], "height": 3, "radius": 12, "color": [255, 170, 90]},
+	{"at": [11, 5], "height": 3.5, "radius": 14, "color": [230, 220, 140]}
+],
+"shops": [
+	{"name": "SHOP", "kind": "CommonZoo", "spells": ["IC12", "IC14", "IC14", "IC15", "IC16", "IC19", "IS03", "IS04", "IS09", "IE01", "IE03", "IE16"], "at": [40, 9]}
+],
+"playthrough": [
+	{"goto": "KHARAD"},
+	{"goto": "RATS_1"},
+	{"goto": "BAT_1"},
+	{"goto": "KHOLAI"},
+	{"goto": "KHARAD"},
+	{"goto": "SPIDER_1"},
+	{"goto": "EYE_1"},
+	{"goto": "ASH3"},
+	{"goto": "SHADOW_1"},
+	{"goto": "WORM_1"},
+	{"goto": "ASH2"},
+	{"goto": "KOBOLD"},
+	{"goto": "OGRE"},
+	{"goto": "GHOST"},
+	{"goto": "ASH1"},
+	{"check": "S.Ash == 3"},
+	{"goto": "KHOLAI"},
+	{"goto": "GOLEM"},
+	{"goto": "PILE_VAULT"},
+	{"goto": "EYEWAR"},
+	{"goto": "SHELL"},
+	{"goto": "TREANT"},
+	{"goto": "TAVIAN"}
+]
+}

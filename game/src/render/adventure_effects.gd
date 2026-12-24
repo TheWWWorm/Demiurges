@@ -188,6 +188,8 @@ var enabled := true
 var weather_layer: Node3D
 ## Effect name -> {entry, file, node, elapsed, frame, optional}.
 var effects: Dictionary = {}
+## Files of script effects that a worker reads, with the effect each starts.
+var _reads: Array[Dictionary] = []
 ## Scripted point lights by name (ExStartLight).
 var lights: Dictionary = {}
 var _materials: Dictionary = {}
@@ -293,7 +295,7 @@ func script_event(data: Dictionary) -> void:
 		_garrisons_dirty = true
 	if data.kind == "script_effect":
 		finish(str(data.name))
-		if not data.entry.is_empty(): start(str(data.name), data.entry, 0.0)
+		if not data.entry.is_empty(): _start_when_read(str(data.name), data.entry)
 	if data.kind == "script_light": _light(str(data.name), data.entry)
 
 ## Places, moves or (with an empty entry) removes a scripted light.
@@ -498,8 +500,50 @@ func _sync_shrine(item: Dictionary) -> void:
 		if once: _shrine_once[int(item.uid)] = cell
 	orient(name, -float((int(item.rotation) >> 2) & 3) * PI / 2.0)
 
+## Starts a script's effect. Decoding a big one (rain, a circle of light) takes
+## up to 150 ms and would hold up the picture, so a worker reads a file that is
+## not in memory and the effect shows a moment later.
+func _start_when_read(name: String, entry: Dictionary) -> void:
+	var key := cache_space(profile) + ":" + ELArchive.key(str(entry.file))
+	var archive: ELArchive = profile.archives.get("pfx")
+	var place: Array = archive.locate(str(entry.file)) if archive != null else []
+	if _kept.has(key) or _files.has(key) or place.is_empty() or DisplayServer.get_name() == "headless" or (OS.has_feature("web") and not OS.has_feature("threads")):
+		start(name, entry, 0.0)
+		return
+	# Only the worker writes here until it is done; `read` stays ours.
+	var made := {}
+	var read := {"name": name, "entry": entry, "key": key, "made": made}
+	var rain := ELArchive.key(str(entry.file)) in RAIN_FILES
+	read.task = WorkerThreadPool.add_task(func() -> void:
+		var stored := FileAccess.open(place[0], FileAccess.READ)
+		if stored == null: return
+		stored.seek(int(place[1]))
+		var file := ELParticleFile.decode(stored.get_buffer(int(place[2])))
+		if file.error.is_empty() and file.frames > 0:
+			_reach(file)
+			file.visible_capacity()
+			if rain: _rain_bounds(file)
+		made.file = file, true, "Map effect")
+	_reads.append(read)
+
+func _finish_reads() -> void:
+	for read: Dictionary in _reads.duplicate():
+		if not WorkerThreadPool.is_task_completed(read.task): continue
+		WorkerThreadPool.wait_for_task_completion(read.task)
+		_reads.erase(read)
+		if read.name.is_empty(): continue
+		if read.made.has("file") and not _files.has(read.key) and read.key.begins_with(cache_space(profile) + ":"): _remember(read.key, read.made.file)
+		start(read.name, read.entry, 0.0)
+		if read.has("yaw"): orient(read.name, read.yaw)
+
+func _exit_tree() -> void:
+	for read: Dictionary in _reads: WorkerThreadPool.wait_for_task_completion(read.task)
+	_reads.clear()
+
 ## Turns a running effect about the vertical axis (the object's facing).
 func orient(name: String, yaw: float) -> void:
+	for read: Dictionary in _reads:
+		if read.name == name: read.yaw = yaw
 	if effects.has(name): effects[name].node.rotation.y = yaw
 
 ## `source`: the edition whose files hold the effect, when it is not this map's
@@ -586,6 +630,8 @@ func prepare(path: String, source: ELProfile = null) -> void:
 		_material(file, data)
 
 func finish(name: String) -> void:
+	for read: Dictionary in _reads:
+		if read.name == name: read.name = ""
 	var effect: Variant = effects.get(name)
 	if effect == null: return
 	effect.node.queue_free()
@@ -618,6 +664,7 @@ static func _rain_bounds(file: ELParticleFile) -> Rect2:
 	return bounds
 
 func _process(delta: float) -> void:
+	if not _reads.is_empty(): _finish_reads()
 	if not _weather_materials.is_empty(): sync_weather_light()
 	if _shrine_session != null and _shrine_fog_revision != ELFog.revision(_shrine_session): _sync_shrines()
 	elif _garrisons_dirty: _sync_garrisons()
@@ -891,10 +938,13 @@ static func particle_file(data: ELProfile, path: String) -> ELParticleFile:
 		return _files[key]
 	var file := ELParticleFile.decode(data.read("pfx", ELArchive.key(path)))
 	if data.generation < int(_generations.get(data.id, -1)): return file
+	_remember(key, file)
+	return file
+
+static func _remember(key: String, file: ELParticleFile) -> void:
 	_files[key] = file
 	_order.append(key)
 	while _order.size() > CACHE_LIMIT: _files.erase(_order.pop_front())
-	return file
 
 const SHADER := """
 shader_type spatial;

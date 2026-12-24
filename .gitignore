@@ -24,3 +24,5 @@ node_modules/
 # The exported Web build is committed for static hosting.
 !public/**
 source-manifest.json
+# Local study material and builds.
+local/

@@ -191,7 +191,8 @@ func _refresh_sides() -> void:
 		var hero := state.object(heroes[int(entry.get("side", 0))])
 		var label: Label = entry.label
 		match entry.key:
-			"name": label.text = str(hero.get("title", hero.get("name", "")))
+			# The Synthets' numbers and nicknames outgrow the field (#496).
+			"name": ELSecondAdventureHud.fit_text(label, str(hero.get("title", hero.get("name", ""))), 12, label.size.x, 7)
 			"stat": label.text = str([int(hero.get("level", 1)), int(hero.get("health", 0)), ELStrategy.sight(hero)][entry.line])
 			"spec":
 				var code := str(hero.get("specialization", "NONE"))

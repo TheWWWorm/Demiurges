@@ -9,12 +9,20 @@ extends RefCounted
 ## count; EL2 the authored use count, kept for the record only: every battle
 ## sets EL2 charges from Providence), reserve {code: count} (EL2), artifacts
 ## [artifact spell codes, copies allowed; each starts a duel round with the
-## edition's MaxCharges], deck (shipped CombatDecks name).
+## edition's MaxCharges], deck (shipped CombatDecks name). An Allods preset
+## (ELAllodsProfile.presets) keeps its prepared runes in artifacts and also has
+## hero, the leader it belongs to.
 
 ## `Duel\heroes.def` race index order.
 const RACES: Array[String] = ["Red", "Green", "Blue", "Black"]
 ## Fallback when `Duel\heroes.def` is absent (identical in both editions).
 const DEFAULT_HEROES := {"Red": "RedMale4", "Green": "GreenFemale2", "Blue": "BlueWingedFemale1", "Black": "StartBlackMale"}
+
+## The races a preset can have in `profile`; the Allods only in their overlay.
+static func races(profile: ELProfile) -> Array[String]:
+	var result := RACES.duplicate()
+	if profile is ELAllodsProfile: result.append(ELAllodsProfile.COLOR)
+	return result
 
 static func blank(faction: String, resource_level: int) -> Dictionary:
 	return {"id": "", "name": "", "builtin": false, "faction": faction, "resource_level": resource_level,
@@ -64,6 +72,7 @@ static func parse_skills(profile: ELProfile, value: Variant) -> Dictionary:
 
 ## Default portrait/template per race from `Duel\heroes.def`.
 static func default_template(profile: ELProfile, faction: String) -> String:
+	if faction == ELAllodsProfile.COLOR and profile is ELAllodsProfile: return (profile as ELAllodsProfile).leaders[0]
 	var path := profile.file("Duel/heroes.def")
 	if not path.is_empty():
 		var regex := RegEx.create_from_string("race=\"(\\d+)\"\\s+def_hero=\"([^\"]+)\"")
@@ -72,10 +81,17 @@ static func default_template(profile: ELProfile, faction: String) -> String:
 			if index < RACES.size() and RACES[index] == faction and profile.table("HeroTemplates").has(m.get_string(2)): return m.get_string(2)
 	return String(DEFAULT_HEROES.get(faction, ELCatalog.default_hero(profile, faction)))
 
+## The hero a preset shows unless the player picks another portrait: its own
+## leader (Allods), else the race's default.
+static func hero_template(profile: ELProfile, preset: Dictionary) -> String:
+	var leader := String(preset.get("hero", ""))
+	if not leader.is_empty() and profile.table("HeroTemplates").has(leader): return leader
+	return default_template(profile, String(preset.get("faction", "Red")))
+
 ## Starting health as the duel computes it: template base + increase x level,
 ## then the Health skill's bonus.
 static func health(profile: ELProfile, preset: Dictionary, template := "") -> int:
-	if template.is_empty(): template = default_template(profile, String(preset.faction))
+	if template.is_empty(): template = hero_template(profile, preset)
 	var row: Dictionary = profile.table("HeroTemplates").get(template, {})
 	var value := int(row.get("BaseHealth", 7)) + int(row.get("HealthIncrease", 3)) * int(preset.level)
 	var skills: Dictionary = preset.get("skills", {})
@@ -85,7 +101,7 @@ static func health(profile: ELProfile, preset: Dictionary, template := "") -> in
 ## The `players[side]` entry ELDuel.start accepts. A cosmetic template may
 ## replace the heroes.def default.
 static func choice(profile: ELProfile, preset: Dictionary, template := "") -> Dictionary:
-	var result := {"faction": String(preset.faction), "hero": template if not template.is_empty() else default_template(profile, String(preset.faction)),
+	var result := {"faction": String(preset.faction), "hero": template if not template.is_empty() else hero_template(profile, preset),
 		"level": int(preset.level), "skills": preset.get("skills", {}).duplicate(), "specialization": String(preset.get("specialization", "NONE")),
 		"preset": String(preset.get("id", ""))}
 	var resource_level := int(preset.get("resource_level", 1))
@@ -108,6 +124,7 @@ static func choice(profile: ELProfile, preset: Dictionary, template := "") -> Di
 		var name := artifact_name(profile, code)
 		if not name.is_empty(): artifacts.append({"name": name})
 	if not artifacts.is_empty(): result.artifacts = artifacts
+	if profile is ELAllodsProfile and preset.faction == ELAllodsProfile.COLOR: result.formulas = (profile as ELAllodsProfile).formulas(preset, preset.cards)
 	# Kept for the record only (replays show it): a battle draws from the deck.
 	if not preset.get("reserve", {}).is_empty(): result.reserve = preset.reserve.duplicate()
 	return result
@@ -184,9 +201,11 @@ static func normalize(value: Variant) -> Dictionary:
 	for code: Variant in p.get("artifacts", []):
 		if code is not String: return {}
 		artifacts.append(code)
-	return {"id": String(p.get("id", "")), "name": String(p.get("name", "")), "builtin": bool(p.get("builtin", false)),
+	var result := {"id": String(p.get("id", "")), "name": String(p.get("name", "")), "builtin": bool(p.get("builtin", false)),
 		"faction": p.faction, "resource_level": int(p.resource_level), "level": int(p.level), "specialization": p.specialization,
 		"skills": skills, "cards": cards, "runes": runes, "reserve": reserve, "artifacts": artifacts, "deck": String(p.get("deck", ""))}
+	if p.faction == ELAllodsProfile.COLOR and p.get("hero") is String: result.hero = p.hero
+	return result
 
 ## The first game's preset loader keeps every preset it can read: the book
 ## stops at the first spell the game does not know, and the spending, book
@@ -195,12 +214,14 @@ static func normalize(value: Variant) -> Dictionary:
 ## levels are kept in range. Returns {} for a preset no battle can use.
 static func readable(profile: ELProfile, value: Variant) -> Dictionary:
 	var p := normalize(value)
-	if p.is_empty() or not ELCatalog.FACTIONS.has(String(p.faction)): return {}
+	if p.is_empty() or not races(profile).has(String(p.faction)): return {}
 	var levels := ELDuelCosts.resource_levels(profile)
 	p.resource_level = clampi(int(p.resource_level), levels.x, levels.y)
 	var heroes := ELDuelCosts.hero_levels(profile)
 	p.level = clampi(int(p.level), heroes.x, heroes.y)
 	var spells := profile.table("CombatSpells")
+	# Without Lost in Astral its decks are left as they are, not cut short.
+	if p.faction == ELAllodsProfile.COLOR and not p.cards.all(func(card: String) -> bool: return spells.has(card)): return {}
 	var cards: Array[String] = []
 	var runes: Array[int] = []
 	for i in p.cards.size():
@@ -221,6 +242,7 @@ static func readable(profile: ELProfile, value: Variant) -> Dictionary:
 	var artifacts: Array[String] = []
 	for code: String in p.artifacts:
 		if ELDuelCosts.artifact(profile, code) and not artifact_name(profile, code).is_empty(): artifacts.append(code)
+	if p.faction == ELAllodsProfile.COLOR: artifacts = (profile as ELAllodsProfile).formulas(p, cards)
 	p.artifacts = artifacts
 	p.reserve = {}
 	return p
@@ -449,6 +471,8 @@ static func load_user(profile: ELProfile, rejected: Array = []) -> Array[Diction
 		if not file.ends_with(".json"): continue
 		if file == IMPORTED_INDEX: continue
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(file)))
+		# Allods decks wait, unlisted, while Evil Islands is off.
+		if profile is not ELAllodsProfile and data is Dictionary and data.get("faction") == ELAllodsProfile.COLOR: continue
 		var preset := readable(profile, data) if lenient(profile) else normalize(data)
 		var name := file.trim_suffix(".json")
 		if preset.is_empty() or data.get("format") != USER_FORMAT or data.get("edition") != profile.id or (not lenient(profile) and not ELDuelCosts.errors(profile, preset).is_empty()):

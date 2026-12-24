@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Book of the Allods · Playtest journal</title>
+<style>
+:root{color-scheme:dark;--ink:#efe8d4;--dim:#b3ada2;--gold:#e4c17e;--accent:#99d1bd;--red:#f0a787;--rule:#514333;--panel:#1a1b1b;background:#141517;color:var(--ink);font:15px/1.48 "Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 52% 0,#3b2b21 0,transparent 58rem),linear-gradient(135deg,#181921,#111213);min-height:100vh}
+main{width:min(1450px,96%);margin:auto;padding:2.5rem 1rem}
+header{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;padding:0 0 1.4rem;border-bottom:1px solid #9a7b49}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;line-height:1.13}
+h1{font-size:clamp(2rem,4vw,3.8rem);letter-spacing:-.04em}
+h2{font-size:1.6rem}
+h3{font-size:1.2rem;color:#e5cc98;margin:1.3rem 0 .45rem}
+h1::before{content:'✦';display:inline-block;font-size:.57em;color:var(--gold);margin-right:.5em;vertical-align:middle}
+b,strong{font-weight:600}
+a{color:var(--gold)}
+.eyebrow{font-size:.77rem;letter-spacing:.17em;font-weight:700;color:var(--gold);text-transform:uppercase;margin-bottom:6px}
+nav,.tabs,.bar,footer,.header{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+nav{padding:1.1rem 0 .4rem;gap:.8rem}
+nav .meta{margin-left:auto}
+select,button{font:inherit;color:var(--ink);border:1px solid #6e5842;background:#181819;padding:.55rem .95rem;cursor:pointer}
+select{max-width:100%;font-weight:500}
+button:hover,select:hover{border-color:var(--gold);color:white}
+button[aria-pressed=true]{color:#24190e;background:var(--gold);border-color:#f6dfa3;font-weight:600}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #96dcce;outline-offset:3px}
+#desc{margin:0 0 1.05rem}
+.meta,.copy,.foot,small{color:var(--dim)}
+small,.meta{font-size:.86rem}
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);margin:0 0 1.35rem;border:1px solid #745938;border-top-color:#bd985d;background:linear-gradient(0deg,#1d1b19,#2f261c)}
+.metric{padding:.75rem 1rem 1rem;border-right:1px solid #513f2b}
+.metric:last-child{border:0}
+.metric b{display:block;font:normal 2.2rem/1.19 Georgia;color:#f6d99b;font-variant-numeric:lining-nums;margin:4px 0}
+.metric small{display:block}
+header small{white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.56fr) minmax(355px,1fr);gap:1.15rem;align-items:start}
+section{min-width:0}
+.panel{padding:1.3rem 1.45rem;border:1px solid var(--rule);box-shadow:inset 0 0 0 3px #171718, inset 0 0 0 4px #393126;background:linear-gradient(130deg,#232326,#191a1c)}
+.header{justify-content:space-between;margin-bottom:.9rem}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.94rem}
+td,th{border-bottom:1px solid #3c3935;padding:.52rem .45rem;text-align:right}
+td:first-child,th:first-child{text-align:left}
+th{font-size:.8rem;color:var(--gold);font-weight:600;background:#211e1a;border-top:1px solid var(--rule)}
+th button,.link{background:none;border:none;padding:0;text-align:left;color:inherit}
+th button{white-space:nowrap;font-weight:600}
+.row{cursor:pointer}
+.row:hover{background:#39312a}
+.row.selected{background:#3e3426;box-shadow:inset 2px 0 #f1c683;color:#ffe1a0}
+.link{display:block;width:100%;min-height:32px}
+tr:last-child td{border-bottom:none}
+.tag{color:#b4a78f;font-size:.76rem;letter-spacing:.04em}
+.win{min-width:67px;display:inline-block;position:relative;font-weight:600;color:var(--accent);padding-bottom:3px}
+.win.low{color:var(--red)}
+.win::before{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:#423e37}
+.win::after{content:'';position:absolute;bottom:0;left:0;width:var(--w);height:2px;background:currentColor}
+.aside .head{padding:0 0 .9rem;border-bottom:1px solid var(--rule)}
+.aside .head p{margin-top:.3rem}
+.leader{display:flex;align-items:center;gap:1rem}
+.leader img{width:80px;height:80px;object-fit:cover;border:2px ridge #976f43}
+blockquote{margin:1rem 0;color:#d4ccb8;line-height:1.55;border-left:2px solid #a68a56;padding:0 .9rem}
+#more{margin-top:1.1rem}
+#more small{display:block;padding:.6rem 0}
+.detail{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--rule);margin-top:.95rem;gap:.6rem;padding-bottom:1rem}
+.detail b{color:var(--accent);font:normal 1.35rem Georgia;display:block}
+.note{padding:.95rem 0 0;font-size:.89rem;line-height:1.55;color:#b9b2a1}
+em{color:#e6c895;font-style:normal}
+.portrait{width:36px;height:36px;display:inline-block;vertical-align:middle;object-fit:cover;margin-right:.65rem;border:1px solid #876f46}
+.cast{font-size:.87rem}
+.cast td,.cast th{padding:.4rem .3rem}
+.cast td:first-child{white-space:normal}
+.cast .link{display:flex;align-items:center}
+.cast .portrait{flex-shrink:0}
+#list td:first-child{white-space:normal;min-width:9rem}
+#list td,#list th{padding-inline:.39rem}
+aside{min-width:0}
+summary{cursor:pointer;font-weight:600;color:var(--gold)}
+details[open] summary{margin-bottom:1rem}
+details p{max-width:87ch;margin:.5rem 0;color:#cbc4b4;line-height:1.55}
+details{margin-top:1rem}
+footer{padding:1.5rem .3rem;justify-content:space-between;font-size:.87rem;color:var(--dim)}
+footer a{margin-right:1rem}
+dialog{width:min(96vw,1500px);max-width:96vw;padding:.75rem;background:#1a1713;color:var(--ink);border:1px solid #977445}
+dialog::backdrop{background:#090705df}
+dialog :is(img,video){width:100%;max-height:calc(94dvh - 7rem);object-fit:contain;display:block}
+dialog .bar{margin-top:.65rem;justify-content:center}
+#compare{min-width:9.2rem;color:var(--gold)}
+#shot.pair,#movie{aspect-ratio:8/5}
+#movie[hidden],#shotLink[hidden]{display:none}
+#watch[aria-pressed=false]{color:var(--gold)}
+#watch{min-width:7.8rem}
+#turns{color:var(--gold)}
+#decision{display:flex;align-items:center;justify-content:center;text-align:center;gap:.45rem 1.2rem;flex-wrap:wrap;margin:.6rem 0 .1rem}
+#decision[hidden]{display:none}
+#decision span{font:1.04rem/1.26 Georgia,serif;max-width:76ch;text-wrap:pretty}
+#decision button{font-size:.92rem;padding:.38rem .74rem;border-color:var(--gold)}
+#decision button[aria-pressed=false]{color:var(--gold)}
+#decision small{color:var(--ink)}
+#launcher{color:var(--accent);font-family:Consolas,monospace}
+dialog.playing :is(img,video){max-height:calc(94dvh - 11.6rem)}
+@media(max-width:680px){dialog.playing :is(img,video){max-height:calc(94dvh - 18rem)}}
+#picker{flex:1;min-width:0;position:relative;text-align:center;color:var(--gold);font-size:.94rem;padding:.45rem 1.65rem .45rem .6rem;border:1px solid #6e5842;background:#181819;cursor:pointer}
+#picker:focus-within,#picker:hover{border-color:var(--gold);color:white}
+#picker::after{content:"▾";position:absolute;top:50%;right:.7rem;transform:translateY(-50%)}
+#jump{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.examples{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.9rem}
+.examples button{flex:auto;font-size:.88rem;color:#fce0a7;padding:.45rem .6rem}
+.examples button:hover{color:white}
+@media(max-width:680px){#picker{order:-1;flex-basis:100%}dialog :is(img,video){max-height:calc(94dvh - 11rem)}dialog button{padding:.45rem .6rem}#compare{min-width:8rem}}
+#measure{display:flex;gap:.7rem;align-items:center;margin-top:1rem;border-top:1px solid var(--rule);padding-top:.8rem}
+#measure p{font-size:.87rem}
+@media(min-width:1181px) and (max-width:1310px){#list table{font-size:.875rem}#list td,#list th{padding-inline:.26rem}#list .win{min-width:54px}}
+@media(max-width:1180px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(3,1fr)}.metric{border-bottom:1px solid #4d3e2d}nav .meta{margin-left:0}}
+@media(max-width:680px){main{padding:1.2rem .2rem}.metrics{grid-template-columns:repeat(2,1fr)}.metric{padding:.6rem .8rem}.metric b{font-size:1.65rem}.panel{padding:1.15rem .9rem}.grid{gap:.9rem}.leader img{width:63px;height:63px}.detail b{font-size:1.17rem}td,th{padding:.42rem .38rem}.link{min-height:42px}#summary{scroll-margin:10px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><p class="eyebrow">Etherlords &nbsp; / &nbsp; Evil Islands</p><h1>The Book of the Allods</h1></div>
+ <div><p class="eyebrow" id="journal">Duel journal</p><small id="verified"></small></div>
+</header>
+<nav aria-label="Test series">
+ <select aria-label="Test series" id="series"></select>
+ <div class="tabs" id="edition"></div>
+ <button id="turns" hidden>Playable turns</button>
+ <button id="shots" hidden>Game screens</button>
+ <button id="compareScale" hidden>Compare scale</button>
+ <span class="meta" id="setup"></span>
+</nav>
+<p class="copy" id="desc"></p>
+<div id="metrics" class="metrics"></div>
+<div class="grid">
+ <section>
+  <div class="panel">
+   <div class="header"><h2 id="pool">Spellbooks</h2><small>Pick a row to inspect a book</small></div>
+   <div class="scroll" id="list"></div>
+   <p class="note" id="guide"></p>
+  </div>
+  <div class="panel" id="more"><h2>Opponent records</h2><div id="opponents"></div></div>
+ </section>
+ <aside class="panel aside" id="summary" aria-live="polite"></aside>
+</div>
+<details class="panel">
+ <summary>How to read these tests</summary>
+ <p>Select a book and a spell, then click the leader’s name in the detail panel to bookmark that result. Switching editions keeps the same spell selected where possible. Select an opponent in the table to look at the same pairing from their side when both books have records.</p>
+ <p>The computer plays both sides through the same Godot combat rules as the game. Each seed is played twice, changing which seat goes first. A turn is one hero’s attack and the other’s defence. Starting order is measured separately for every book.</p>
+ <p><em>Choices</em> shows the share of attack turns that open with at least two different legal spell names. <em>Idle</em> counts attack phases passed without taking an action. Saving ether for defence can be a good reason to pass. <em>Late</em> counts games where that book cast at least one spell with a printed cost of six or more.</p>
+ <p>A <em>lead change</em> requires the other hero to pull ahead on health at a later turn boundary. Ties are skipped. A <em>recovery</em> is a win after falling at least five health behind. These measures describe opportunities to make decisions. They cannot establish how enjoyable a match feels to a human player.</p>
+ <p>Spell counts are games per book. A spell is <em>seen</em> if held at the start of an attack or defence phase and <em>legal</em> if castable at one of those times. A card drawn and used in the same phase can count as played without having appeared in either snapshot. A rune uses its parent spell. A dash means the measurement is unavailable.</p>
+ <p>Every match contributes once to the duel count. The book statistics in an Allods pair or an original pair include both seats, so each match appears in two rows. In cross-faction tests, only the Allods side contributes to book statistics. A few paired seeds are a screening tool. Individual results are sensitive to opening hands and to the computer’s priorities.</p>
+</details>
+<footer><span id="source"></span><span><a href="books.csv">Books</a><a href="matchups.csv">Matchups</a><a href="spells.csv" id="spellsLink">Spells</a><a href="events.csv" id="eventsLink">Events</a></span></footer>
+</main>
+<dialog id="gallery" aria-labelledby="caption">
+ <a id="shotLink" target="_blank" rel="noopener"><img id="shot" alt=""></a>
+ <video id="movie" controls playsinline preload="none" hidden></video>
+ <div id="decision" hidden aria-live="polite"><span id="prompt"></span><button id="solution" aria-pressed="false" aria-controls="prompt shot">Show play</button><small>In the <a id="folder" target="_blank" rel="noopener">positions folder</a> run <b id="launcher"></b></small></div>
+ <div class="bar"><button id="prev" aria-label="Previous screenshot">←</button><label id="picker"><span id="caption" aria-live="polite"></span><select id="jump" aria-label="Choose a game screenshot"></select></label><button id="compare" aria-keyshortcuts="B" title="Press B to switch between the two views" hidden>Show previous</button><button id="watch" aria-controls="movie shotLink" aria-pressed="false" hidden>Watch clip</button><button id="next" aria-label="Next screenshot">→</button><button id="close">Close</button></div>
+</dialog>
+<script>
+"use strict"
+const data=/*ALL0DS*/null
+const $=id=>document.getElementById(id)
+$("journal").textContent=data.title
+document.title="The Book of the Allods · "+data.title
+for(const [title,href] of data.related){
+ const link=document.createElement("a")
+ link.textContent=title
+ link.href=href
+ $("setup").before(link)
+}
+const clean=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")
+const pct=x=>x==null?"—":x.toFixed(1)+"%"
+const num=x=>x==null?"—":x.toLocaleString("en")
+const tag=id=>id.startsWith("PName")?id.slice(5):id
+const hero=id=>data.books[id]?.hero??((data.factions[id[5]]??"Preset")+" "+(id.endsWith("SD")?"starter":id.slice(6)))
+const title=id=>data.books[id]?.title??"Original preset"
+const win=value=>'<span class="win '+(value<45?"low":"")+'" style="--w:'+Number(value)+'%">'+pct(value)+'</span>'
+const img=(k,cls="portrait")=>data.cards[k]?.image?'<img class="'+cls+'" src="'+clean(data.cards[k].image)+'" alt="">':""
+const art={D00:"IC01",D01:"IC13",D02:"IC11",D03:"IC17",D04:"IC30",D05:"IC15",D06:"IC14",D07:"IC26",D08:"IC23",D09:"IC03",D10:"IC20",D11:"IS13",D12:"IL03",D13:"IL05",D14:"IL02"}
+const examples={
+  "D00":{"books":"Starter","tree":"Research","researched":"First edit","rune":"Rune slot","handover":"Pass the screen"},
+  "D01":{"turn-harpy":"Evileye","plan":"Hero","compare":"Originals","guarding":"Last defence"},
+  "D02":{"orders":"Pick an ally","hyena":"Pack attack","charge":"Compare charge","turn-pack":"Four ether","turn-shaman":"Last attack","turn-hold":"Four guards","rush":"Utundry","turn-channel":"Play the Vitals","turn-mantis":"15 against 40"},
+  "D03":{"resolve":"Take 13?","golems":"Hit for 17","crack":"Cyclops","turn-stand":"Before the block","turn-orders":"Orders","turn-cyclops":"Finish","turn-flower":"Free an ally","turn-siege":"A last defence"},
+  "D04":{"raid":"Pack","acid":"Acid Blast","draw":"Clairvoyance"},
+  "D05":{"combat":"Flying army","claw":"Early Dragon","flight":"Exact finish"},
+  "D06":{"lineup":"Scale","army":"The late game","rally":"Strengthen","shaman":"Six choices","counter":"After the Cyclops"},
+  "D07":{"turn-bones":"Shell Bones","guard":"Before lightning","sweep":"After lightning","finish":"Facing Babur"},
+  "D08":{"frost":"Paralyse","choice":"Take the Troll?","trade":"Three blocks","turn-storm":"Eight ether","turn-draw":"Clairvoyance","turn-guard":"Defend"},
+  "D09":{"boar":"Facing Airy","graves":"Graveyard","shocks":"Two Golems","slip":"One health"},
+  "D10":{"volley":"Double shot","return":"Rebuild","haste":"Finish","turn-bow":"One ether","answer":"The last guard"},
+  "D11":{"vision":"Spot a Fireball"},
+  "D12":{"amulet":"Two Amulets","rescue":"The Rod","harpy":"The last three","turn-amulets":"Arm the Shadow","turn-rod":"Recovery"},
+  "D13":{"burial":"Shared grave card","sentry":"Facing Kel"},
+  "D14":{"sentry":"Dead Man","result":"Rematch"}
+}
+const signature={
+ D00:[["hyena","The Hyena grew"],["loot","Got a Fire Arrow from a Wisp"]],
+ D01:[["portal","Recovered an ally through a portal"],["loot","Received a created spell"]],
+ D02:[["ally","Strengthened a deployed ally"],["self","Strengthened the new Shaman"],["haste","Attacked on arrival"]],
+ D03:[["golem","Sent a Golem to attack"],["shock","Struck a hero through a guard"]],
+ D04:[["hyena","Grew a Hyena after a death"]],
+ D05:[["air","Attacked with a flyer"],["lightning_mass","Hit a group with Ingos Lightning"]],
+ D06:[["shock","Struck a hero through a guard"],["quiet","Attacked alone in Quiet Steps"]],
+ D07:[["lightning_mass","Hit a group with Ingos Lightning"],["helm","Healed with the Helm"]],
+ D08:[["double_bolt","Cast the Unicorn on a resting foe"],["bolt","Fired the Crystal Banshee"]],
+ D09:[["discount","Followed the Claw with a major spell"]],
+ D10:[["bolt","Fired the Crystal Banshee"],["volley","Fired the same Banshee twice in one turn"],["bow","Fired the Crossbow in defence"]],
+ D11:[["doll_mass","Used Goblin Doll against several foes"]],
+ D12:[["portal","Recovered an ally through a portal"],["rod","Recovered a creature with the Rod"],["unlocked","Cleared a curse on a hero"]],
+ D13:[["rat","Fed a Grave Rat"],["scroll","Attacked with a creature revived by a Scroll"]],
+ D14:[["boar","Attacked with a wounded Pyatak"],["disguised","Attacked in disguise"],["quiet","Attacked alone in Quiet Steps"]]
+}
+const columns=[["book","Book"],["n","Games"],["wr","Win rate"],["first","First"],["second","Second"],["turns","Turns"],["idle","Idle"],["choices","Choices"],["late","Late"]]
+let test,display,edition="el2",selected="",spell="",order="book",dir=1
+const cardName=c=>data.cards[c]?.name??(data.cards[data.runes[c]?.spell]?.name+" · "+data.runes[c]?.name)
+function drawSeries(){
+  const stats=test.stats
+  if(!stats[edition]) edition=Object.keys(stats)[0]
+  display=stats[edition]
+  const ids=Object.keys(display.decks)
+  if(!ids.includes(selected)) selected=test.focus.find(k=>ids.includes(k))??(ids.includes("D10")?"D10":ids[0])
+  $("edition").innerHTML=Object.keys(stats).map(ed=>'<button data-ed="'+ed+'" aria-pressed="'+(ed===edition)+'">Etherlords '+(ed==="el1"?"I":"II")+'</button>').join("")
+  $("setup").textContent=(test.lia?"EI + LiA":"EI only")+"  ·  "+(test.smart?"Smart":"Standard")+" AI  ·  "+num(test.budget)+" positions per decision"
+  $("desc").textContent=test.desc
+  const t=display.total
+  let metrics=[["Duels",num(t.games),"Both starting orders"],
+   t.single?["Allods wins",pct(t.wr),num(t.wins)+" victories"]:["First to act",pct(t.firstwins),"Starting player wins"],
+   ["Length",num(t.turns),"Median turns"],["Choices",pct(t.choices),"Two or more spells"],
+   ["Idle",pct(t.idle),"Attack phases passed"],["Lead changes",pct(t.reversal),"Games with a reversal"]]
+  $("metrics").innerHTML=metrics.map(([k,v,d])=>'<div class="metric">'+k+'<b>'+v+'</b><small>'+d+'</small></div>').join("")
+  $("pool").textContent=test.title
+  $("guide").textContent="First and Second show wins by starting order. Turns gives the median. Late counts games with a cast costing at least six. Rates under 45% appear in copper. Select a heading to sort."
+  $("source").textContent=num(t.actions)+" decisions  ·  "+num(t.verified)+" save checks  ·  "+num(t.cycles)+" block retries"+(test.seed!=null?"  ·  Seed "+test.seed:"")
+  drawList()
+  showDeck()
+}
+function drawList(){
+  const list=Object.entries(display.decks)
+  list.sort(([a,x],[b,y])=>dir*(order==="book"?a.localeCompare(b):x[order]-y[order])||a.localeCompare(b))
+  let html="<table><thead><tr>"+columns.map(([key,name])=>'<th scope="col" aria-sort="'+(order===key?(dir>0?"ascending":"descending"):"none")+'"><button data-sort="'+key+'">'+name+(order===key?(dir>0?" ↑":" ↓"):"")+'</button></th>').join("")+"</tr></thead><tbody>"
+  for(const [code,row] of list) {
+    html+='<tr class="row '+(code===selected?"selected":"")+'" data-book="'+code+'"><td><button class="link" aria-label="'+clean(hero(code)+" "+title(code))+'"><span class="tag">'+clean(tag(code))+'</span> &nbsp; '+clean(hero(code))+(data.books[code]?.pack==="LiA"?' &nbsp; <small>LiA</small>':'')+'</button></td>'
+    for(const [key] of columns.slice(1)){
+      const v=row[key]
+      html+='<td>'+(key==="wr"?win(v):key==="turns"||key==="n"?num(v):pct(v))+"</td>"
+    }
+    html+="</tr>"
+  }
+  $("list").innerHTML=html+"</tbody></table>"
+}
+function resultLink(card=""){
+  return "#book-"+(Number($("series").value)+1)+"-"+edition+"-"+selected+(card?"-"+card:"")
+}
+function showDeck(){
+  const d=display.decks[selected],book=data.books[selected]
+  const matchup=Object.entries(d.vs).sort(([a,x],[b,y])=>x.wr-y.wr||a.localeCompare(b))
+  const line=clean(tag(selected))+"  ·  "+clean(hero(selected))
+  $("opponents").innerHTML='<small>'+line+' &nbsp; / &nbsp; '+(matchup.length===1?"One opponent":matchup.length+" opponents, hardest first")+'</small><div class="scroll"><table><thead><tr><th>Against</th><th>W–L–D</th><th>Win rate</th><th>Turns</th><th>Lead change</th></tr></thead><tbody>'+
+    matchup.map(([key,r])=>'<tr><td>'+(Object.hasOwn(display.decks,key)?'<button data-opponent="'+clean(key)+'" class="link" title="View this opponent’s book">'+clean(hero(key))+'</button>':clean(hero(key)))+'</td><td>'+r.wins+'–'+(r.n-r.wins-r.draws)+'–'+r.draws+'</td><td>'+win(r.wr)+'</td><td>'+num(r.turns)+'</td><td>'+pct(r.reversal)+'</td></tr>').join("")+'</tbody></table></div><p class="note">Records list wins, losses and draws. Small samples can give extreme percentages. Compare repeated seeds and both editions before changing a book.</p>'
+  let html='<div class="head"><div class="leader">'+img(art[selected],"hero")+'<div><div class="eyebrow"><a id="bookmark" title="Link to this result" href="'+resultLink()+'">'+line+'</a></div><h2>'+clean(title(selected))+'</h2><p class="meta">'+clean(book?.style??"Original factions")+'</p></div></div></div>'
+  if(book) {
+    html+='<blockquote>'+clean(book.tip)+'</blockquote>'
+    if(d.swaps.length || d.recipes.length) {
+      html+='<h3>Custom list</h3>'
+      for(const [old,fresh] of d.swaps)
+        html+='<p>'+clean(cardName(old))+' → <em>'+clean(cardName(fresh))+'</em></p>'
+      if(d.recipes.length)html+='<p class="meta">Runes &nbsp; '+d.recipes.map(c=>clean(cardName(c))).join(' &nbsp; / &nbsp; ')+'</p>'
+    }
+  }
+  html+='<div class="detail"><div><b>'+num(d.wins)+' / '+num(d.n)+'</b><small>Wins</small></div><div><b>'+pct(d.reaction)+'</b><small>Defence casts</small></div><div><b>'+pct(d.recovery)+'</b><small>Recovered to win</small></div></div>'
+  html+='<p class="note">'+pct(d.blanks)+' of games had two or more idle attack turns in a row for this book. The health lead changed sides in '+pct(d.reversal)+'.</p>'
+  if(!book){$("summary").innerHTML=html;return}
+  html+='<h3>Signature plays</h3><div class="scroll"><table class="cast"><thead><tr><th>Action</th><th>Games</th><th>Share</th></tr></thead><tbody>'
+  for(const [event,name] of signature[selected]??[]){
+    const g=d.moments[event]?.[0]??0
+    html+='<tr><td>'+name+'</td><td>'+g+'</td><td>'+pct(100*g/d.n)+'</td></tr>'
+  }
+  html+='</tbody></table></div>'
+  const shots=[]
+  for(const [scene,caption] of Object.entries(examples[selected]??{})){
+    let pos=data.screens.findIndex(s=>s.scene===scene+"-"+edition)
+    if(pos<0)pos=data.screens.findIndex(s=>s.scene.startsWith(scene+"-"))
+    if(pos<0)continue
+    const game=data.screens[pos].scene.slice(-1)
+    shots.push('<button data-shot="'+pos+'" title="'+clean(data.screens[pos].label)+'">E'+game+' · '+clean(caption)+'</button>')
+  }
+  if(shots.length)html+='<div class="examples" aria-label="Game screens">'+shots.join("")+'</div>'
+  html+='<h3>Spellbook</h3><small>Select a spell for its rule. Counts show games.</small>'
+  html+='<div id="measure"></div><div class="scroll"><table class="cast"><thead><tr><th>Copies · Spell</th><th>Seen</th><th>Legal</th><th>Played</th></tr></thead><tbody>'
+  for(const [code,[n,seen,legal,used]] of Object.entries(d.casts)) {
+    const rune=data.runes[code]!=null, base=rune?data.runes[code].spell:code
+    html+='<tr data-spell="'+code+'" class="row"><td><button class="link">'+img(base)+(rune?"✦ ":n?n+" × ":"+ ")+clean(cardName(code))+'</button></td><td>'+(rune?"—":num(seen))+'</td><td>'+(rune?"—":num(legal))+'</td><td>'+used+'</td></tr>'
+  }
+  $("summary").innerHTML=html+'</tbody></table></div><p class="note">✦ Prepared rune &nbsp; · &nbsp; + Created in play</p>'
+  const main=Object.hasOwn(d.casts,art[selected])?art[selected]:Object.keys(d.casts)[0]
+  showCard(Object.hasOwn(d.casts,spell)?spell:main)
+}
+function showCard(code){
+  spell=code
+  $("bookmark").href=resultLink(code)
+  const card=data.cards[code]??data.runes[code]
+  const [,,,,count]=display.decks[selected].casts[code]
+  for(const tr of document.querySelectorAll("[data-spell]"))tr.classList.toggle("selected",tr.dataset.spell===code)
+  $("measure").innerHTML='<div><p><em>'+clean(cardName(code))+'</em> &nbsp; '+num(card.cost)+' ether'+(card.power!=null&&card.type==="Creature"?" &nbsp; "+card.power+" / "+card.toughness:"")+' &nbsp; · &nbsp; '+num(count)+' casts</p><p>'+(card.timing&&card.timing!=="Basic"?'<em>'+clean(card.timing)+'</em> &nbsp; ':'')+clean(card.text)+'</p></div>'
+}
+$("series").innerHTML=data.series.map((g,i)=>'<option value="'+i+'">'+clean(g.name+" · "+g.title)+'</option>').join("")
+$("verified").textContent=num(data.series.reduce((n,g)=>n+Object.values(g.stats).reduce((a,b)=>a+b.total.games,0),0))+" completed duels across "+data.series.length+" series"
+if(!data.series.some(s=>Object.keys(s.stats).some(ed=>Object.values(s.stats[ed].decks).some(d=>d.casts)))) $("spellsLink").hidden=true
+if(!data.series.some(s=>Object.keys(s.stats).some(ed=>Object.values(s.stats[ed].decks).some(d=>Object.keys(d.moments).length)))) $("eventsLink").hidden=true
+$("series").onchange=()=>{
+  test=data.series[Number($("series").value)]
+  if(test.focus.length&&!test.focus.includes(selected)){selected="";spell=""}
+  drawSeries()
+}
+$("edition").onclick=e=>{if(e.target.dataset.ed){edition=e.target.dataset.ed;drawSeries()}}
+$("list").onclick=e=>{
+ const sort=e.target.dataset.sort
+ if(sort){dir=order===sort?-dir:sort==="book"?1:-1;order=sort;drawList();document.querySelector('[data-sort="'+sort+'"]').focus({preventScroll:true});return}
+ const row=e.target.closest("[data-book]")
+ if(row)pickBook(row.dataset.book)
+}
+$("opponents").onclick=e=>{
+ const choice=e.target.closest("[data-opponent]")
+ if(choice)pickBook(choice.dataset.opponent)
+}
+function pickBook(key){
+ selected=key
+ spell=""
+ for(const tr of document.querySelectorAll("[data-book]"))tr.classList.toggle("selected",tr.dataset.book===selected)
+ showDeck()
+ if(window.innerWidth<=1180)$("summary").scrollIntoView({block:"start"})
+}
+$("summary").onclick=e=>{const el=e.target.closest("[data-spell]");if(el)showCard(el.dataset.spell)}
+function followBook(hash){
+ const parts=/^#book-(\d+)-(el[12])-([A-Za-z0-9]+)(?:-([A-Z]+[0-9]+))?$/.exec(hash)
+ if(!parts)return false
+ const [,position,ed,key,card]=parts
+ const k=Number(position)-1
+ const decks=data.series[k]?.stats?.[ed]?.decks
+ if(!decks||!Object.hasOwn(decks,key))return false
+ $("series").value=String(k)
+ test=data.series[k]
+ edition=ed
+ selected=key
+ spell=card??""
+ drawSeries()
+ if(window.innerWidth<=1180)$("summary").scrollIntoView({block:"start"})
+ return true
+}
+window.addEventListener("hashchange",()=>followBook(location.hash))
+if(!followBook(location.hash))$("series").onchange()
+if(data.screens.length){
+  let at=0,before=false
+  const gallery=$("gallery"),switcher=$("compare"),solution=$("solution"),preload=new Image()
+  for(const [index,item] of data.screens.entries()){
+    $("jump").add(new Option((index+1)+"  /  "+item.label,index))
+  }
+  $("jump").onchange=()=>{
+    at=Number($("jump").value)
+    before=false
+    render()
+  }
+  $("summary").addEventListener("click",event=>{
+    const button=event.target.closest("[data-shot]")
+    if(button)openAt(Number(button.dataset.shot))
+  })
+  const movie=$("movie"),watch=$("watch")
+  function stopClip(){
+    if(movie.hidden)return
+    movie.pause()
+    movie.removeAttribute("src")
+    movie.load()
+    movie.hidden=true
+    $("shotLink").hidden=false
+    watch.setAttribute("aria-pressed","false")
+    watch.textContent="Watch clip"
+  }
+  gallery.onclose=stopClip
+  watch.onclick=()=>{
+    if(!movie.hidden)return stopClip()
+    const item=data.screens[at]
+    if(watch.hidden||!item.clip)return
+    movie.src=item.clip
+    movie.setAttribute("aria-label",item.label)
+    movie.hidden=false
+    $("shotLink").hidden=true
+    watch.setAttribute("aria-pressed","true")
+    watch.textContent="Show image"
+    movie.play().catch(()=>{}) // Leave the native controls available if playback needs another click.
+  }
+  function render(showPlay=false){
+    stopClip()
+    $("jump").value=String(at)
+    const item=data.screens[at]
+    const comparison=item.launcher?"formation":"scale"
+    const revealed=!!(showPlay&&item.play)
+    const version=revealed?" · Recorded play":item.before?(before?" · Previous ":" · Current ")+comparison:""
+    $("shot").classList.toggle("pair",!!item.before)
+    gallery.classList.toggle("playing",!!item.launcher)
+    $("decision").hidden=!item.launcher
+    solution.hidden=!item.play
+    solution.setAttribute("aria-pressed",String(revealed))
+    solution.textContent=revealed?"Hide play":"Show play"
+    if(item.launcher){
+      $("prompt").textContent=revealed?item.play:item.prompt
+      $("folder").href=item.folder
+      $("launcher").textContent=item.launcher
+    }
+    $("shot").src=$("shotLink").href=before?item.before:revealed&&item.example?item.example:item.url
+    $("shot").alt=item.label+version
+    $("caption").textContent=(at+1)+" / "+data.screens.length+"   ·   "+item.label+version
+    watch.hidden=!item.clip||before||!!(item.launcher&&!revealed)
+    switcher.hidden=!item.before
+    if(item.before){
+      switcher.textContent=before?"Show current":"Show previous"
+      preload.src=before?item.url:item.before
+    }
+  }
+  function openAt(index){
+    before=false
+    at=index
+    render()
+    if(!gallery.open)gallery.showModal()
+    if(!switcher.hidden)switcher.focus({preventScroll:true})
+  }
+  function slide(step){
+    at=(at+step+data.screens.length)%data.screens.length
+    before=false
+    if(document.activeElement===watch||document.activeElement===movie||
+       (document.activeElement===switcher&&!data.screens[at].before)||
+       (document.activeElement===solution&&!data.screens[at].play))$("next").focus()
+    render()
+  }
+  $("shots").hidden=false
+  $("shots").onclick=()=>openAt(at)
+  $("close").onclick=()=>gallery.close()
+  $("prev").onclick=()=>slide(-1)
+  $("next").onclick=()=>slide(1)
+  solution.onclick=()=>{
+    before=false
+    render(solution.getAttribute("aria-pressed")!=="true")
+  }
+  switcher.onclick=()=>{if(!switcher.hidden){before=!before;render()}}
+  const decision=data.screens.findIndex(item=>item.launcher)
+  if(decision>=0){
+    $("turns").hidden=false
+    $("turns").onclick=()=>{
+      const index=data.screens.findIndex(item=>item.launcher&&item.scene.endsWith("-"+edition))
+      openAt(index<0?decision:index)
+    }
+  }
+  const pair=data.screens.findIndex(item=>item.before)
+  if(pair>=0){
+    $("compareScale").hidden=false
+    $("compareScale").onclick=()=>{
+      const index=data.screens.findIndex(item=>item.scene==="scale-"+edition)
+      openAt(index<0?pair:index)
+    }
+  }
+  gallery.onkeydown=e=>{
+    if(e.target===movie||(e.target===$("jump")&&e.key.startsWith("Arrow")))return
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+      e.preventDefault()
+      slide(e.key==="ArrowLeft"?-1:1)
+    }else if(!switcher.hidden&&e.key.toLowerCase()==="b"&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+      e.preventDefault()
+      if(!e.repeat)switcher.click()
+    }
+  }
+  const route=()=>{
+    const hash=location.hash.slice(1)
+    if(hash==="turns"&&decision>=0)return openAt(decision)
+    if(hash==="screens")return openAt(0)
+    if(hash==="scale"&&pair>=0)return openAt(pair)
+    const index=data.screens.findIndex(item=>item.scene===hash)
+    if(index>=0)openAt(index)
+  }
+  window.addEventListener("hashchange",route)
+  route()
+}
+</script>
+</body>
+</html>

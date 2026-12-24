@@ -112,7 +112,7 @@ func setup(panel: ELAdventureHud, text: String, box_mode := OK_ONLY, extras: Dic
 		button.focus_mode = Control.FOCUS_NONE
 		# The first game's captions CtrlMBOK/CtrlMBCancel are empty; the art
 		# carries the tick and cross (as in the front-end MessageBox).
-		button.tooltip_text = "OK" if control == "MBOK" else "Отмена"
+		button.tooltip_text = "OK" if control == "MBOK" else "Cancel"
 		button.pressed.connect(_answer.bind(control == "MBOK"))
 		canvas.add_child(button)
 		buttons[control] = button

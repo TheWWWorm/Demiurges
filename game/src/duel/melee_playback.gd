@@ -51,6 +51,8 @@ const SECOND_ROW := 1.5
 const HOME_OUT := 1.5
 const FRONT_IN := 3.0
 const SLOTS := 10
+const IslandFormation := preload("res://src/allods/formation.gd")
+const Islands := preload("res://src/allods/effects.gd")
 enum Line { HOME, FRONT }
 const HERO_RANGE := 1.5
 const FAST_SPEED := 20.0
@@ -121,7 +123,9 @@ var _fought_turn := -1
 const SETTLE_LIMIT := 10.0
 
 ## A side's slot position in remake axes (original x, -y).
-static func slot_position(side: int, index: int, line: Line) -> Vector3:
+static func slot_position(side: int, index: int, line: Line, islands := false) -> Vector3:
+	if islands and index >= 0 and index < SLOTS and (index >= 2 or line == Line.FRONT):
+		return IslandFormation.place(side, index, line == Line.FRONT)
 	var step := acos(11.55 / 12.75) / 4.0
 	var pair := (index % SLOTS) >> 1
 	var radius := ARC_RADIUS + SECOND_ROW * float(index / SLOTS)
@@ -148,7 +152,7 @@ static func hero_position(side: int) -> Vector3:
 func step_out(id: int, facing := -1) -> void:
 	var c: Dictionary = view.shown_creature(id)
 	if not _has(id) or c.is_empty(): return
-	var front := slot_position(int(c.owner), int(view.models[id].get_meta("slot", 0)), Line.FRONT)
+	var front := _front_of(id)
 	var yaw := _yaw_at(front, int(c.owner))
 	if facing >= 0: yaw = _yaw_to(front, _front_of(facing))
 	_move(id, [front], true, yaw, randf() * 0.1)
@@ -176,7 +180,7 @@ func face_block(id: int, attacker: int) -> void:
 func _front_of(id: int) -> Vector3:
 	var c: Dictionary = view.shown_creature(id)
 	if not _has(id) or c.is_empty(): return _position(id)
-	return slot_position(int(c.owner), int(view.models[id].get_meta("slot", 0)), Line.FRONT)
+	return slot_position(int(c.owner), int(view.models[id].get_meta("slot", 0)), Line.FRONT, view.profile is ELAllodsProfile)
 
 func _yaw_to(at: Vector3, target: Vector3) -> float:
 	return atan2(target.x - at.x, target.z - at.z)
@@ -192,7 +196,7 @@ func change_side(id: int, side: int) -> void:
 
 func _home_path(id: int, side: int) -> Array:
 	var slot := int(view.models[id].get_meta("slot", 0))
-	var front := slot_position(side, slot, Line.FRONT)
+	var front := slot_position(side, slot, Line.FRONT, view.profile is ELAllodsProfile)
 	var path: Array = []
 	# Only a figure that has left its front line walks back through it.
 	if flat_distance(_position(id), view.homes[id]) > flat_distance(front, view.homes[id]) + 0.01: path.append(front)
@@ -492,17 +496,24 @@ func _play(serial: int) -> void:
 				var model: ELModel = view.models[from]
 				view.battle_audio.unit(model, "attack")
 				model.play("uattack")
+				if view.profile is ELAllodsProfile and _has(to): _lunge(model, view.models[to])
 				var length := maxf(model.clip_seconds("uattack"), 0.0)
 				var impact := float(model.timing.get("uattack", {}).get("impact", -1)) / 30.0
 				if impact < 0.0 or impact > length: impact = length * 0.5
 				# A skip during the swing lands this blow at once, with its sound.
 				if not await _wait(impact, serial): return
+				# Tka Rik and EI's casters never touch: the blow is what they let go.
+				var flight := 0.0
+				if view.profile is ELAllodsProfile and _has(to) and not _skip_pending(): flight = Islands.blow(view.effects, model, view.models[to])
+				if flight > 0.0:
+					impact += flight
+					if not await _wait(flight, serial): return
 				if _has(to):
 					heard[Vector2i(from, to)] = true
-					view.battle_audio.hit(model, view.models[to])
+					if flight <= 0.0: view.battle_audio.hit(model, view.models[to])
 				_next_blow = index + 1
 				_dispatch_all(blow.events)
-				var own_rest := length - impact
+				var own_rest := maxf(length - impact, 0.0)
 				var rest := own_rest
 				if _has(to) and blow.events.any(func(e: Dictionary) -> bool: return e.kind == "damage" and int(e.get("target", -1)) == to):
 					rest = maxf(rest, maxf(view.models[to].clip_seconds("uhit"), 0.0))
@@ -624,6 +635,14 @@ func _face(id: int, target: int) -> void:
 	if not _has(id) or not _has(target): return
 	var direction := _position(target) - _position(id)
 	if Vector2(direction.x, direction.z).length() > 0.001: view.models[id].rotation.y = atan2(direction.x, direction.z)
+
+## An EI figure steps or swoops into its blow. The originals strike from the
+## contact distance alone.
+func _lunge(model: ELModel, target: ELModel) -> void:
+	if not view.profile.models.has(model.template) or not Islands.steps_in(view.profile.models[model.template]): return
+	var size := maxf(model.scale.x, 0.01)
+	model.lunge = ELAllodsModels.lunge(view.profile.models[model.template], flat_distance(model.position, target.position) / size,
+		(IslandFormation.torso(target).y - model.position.y) / size)
 
 func _returning_creature(id: int) -> Dictionary:
 	if _has(id) and view.models[id].get_meta("dying", false): return {}

@@ -396,7 +396,7 @@ func _remake_page() -> void:
 static func _sentence(text: String) -> String:
 	text = text.strip_edges()
 	if text != text.to_upper() or text.length() < 2: return text
-	return text.left(1) + text.substr(1).to_lower()
+	return ELRemakeText.say(text.left(1) + text.substr(1).to_lower(), TranslationServer.get_locale())
 
 func _page_row(id: String) -> Array:
 	for row: Array in remake_pages():
@@ -555,12 +555,17 @@ func _column_end(area: Rect2) -> float:
 		best = heading.end.x - 6.0
 	return best
 
-## Long captions shrink until they fit two lines of their column.
+## Long captions shrink until they fit two lines of their column, unbroken
+## words included ("Messages" of the French game).
 func _fit_caption(label: Label) -> void:
 	var font_size := label.get_theme_font_size("font_size")
+	var font := label.get_theme_font("font")
+	var words := label.text.split(" ", false)
 	while font_size > 12:
 		var lines := menu.arial.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, label.size.x, font_size).y
-		if lines <= label.size.y: break
+		var fits := true
+		for word: String in words: fits = fits and font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= label.size.x
+		if lines <= label.size.y and fits: break
 		font_size -= 1
 	label.add_theme_font_size_override("font_size", font_size)
 

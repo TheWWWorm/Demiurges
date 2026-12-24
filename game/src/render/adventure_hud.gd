@@ -1069,7 +1069,10 @@ const ACCEPT_AT := Vector2(40, 136)
 func show_precombat(hero_id: int, opponent_id: int, number: int, total: int, declinable := false, choice := false) -> void:
 	if begin_button != null: begin_button.visible = not choice
 	if accept_button != null: accept_button.visible = choice
-	if cancel_button != null: cancel_button.visible = choice and declinable
+	if cancel_button != null:
+		cancel_button.visible = choice and declinable
+		var creature: bool = state.object(hero_id).get("type") == "monster" or state.object(opponent_id).get("type") == "monster"
+		cancel_button.tooltip_text = ELRemakeText.t("Leave this creature alone" if creature else "Call off the attack", profile)
 	precombat_pair = [hero_id, opponent_id]
 	var format := profile.text("CtrlBattleNumText")
 	if format == "CtrlBattleNumText": format = "Combat %d of %d"

@@ -23,8 +23,12 @@ const OBJECT_TABLES := ["ResourceMine", "ResourceCut", "ManaNodes", "Buildings",
 ## CombatCreatures row by code, a HeroTemplates row, a bare model with skins,
 ## "Model/<model>@<texture>[@<second texture>]", for figures no table names, or
 ## a flat picture: "Icon/<code>", the spell icon of a card that has no page of
-## its own, or "Portrait/<index>", a cell of the hero portrait sheets.
-const FIGURE_TABLES := ["CombatCreatures", "HeroTemplates", "Model", "Icon", "Portrait"]
+## its own, "GlobalSpell/<code>", a castle spell's picture, or
+## "Portrait/<index>", a cell of the hero portrait sheets.
+const FIGURE_TABLES := ["CombatCreatures", "HeroTemplates", "Model", "Icon", "GlobalSpell", "Portrait"]
+## Castle spells put together from scroll parts: their first pictures are
+## broken ones, the whole picture comes with the last part.
+const GREAT_SPELLS := ["CNTD", "CLPS", "ETSL", "SPWD"]
 ## The opening view: the whole model in its frame (see frame).
 const OPENING_ZOOM := 1.0
 ## Clip frames sampled for a model's envelope.
@@ -108,6 +112,9 @@ static func object_row(profile: ELProfile, id: String) -> Dictionary:
 	if table_name == "Icon":
 		var card: Dictionary = profile.table("CombatSpells").get(key, {})
 		return {"Icon": key} if int(card.get("Icon", 0)) > 0 else {}
+	if table_name == "GlobalSpell":
+		if profile.id != "el1": return {}
+		return {"GlobalSpell": key} if int(profile.table("GlobalSpells").get(key, {}).get("Icon", -1)) >= 0 else {}
 	if table_name == "Portrait":
 		if not key.is_valid_int() or int(key) < 0: return {}
 		return {"Portrait": int(key)} if profile.texture("Interface/heroes/photo_%02d" % (int(key) / 6 + 1)) != null else {}
@@ -373,13 +380,17 @@ func show_object(profile: ELProfile, id: String) -> bool:
 
 ## True for `!objects` entries that are flat pictures, not models.
 static func is_flat(id: String) -> bool:
-	return id.begins_with("Icon/") or id.begins_with("Portrait/")
+	return id.get_slice("/", 0) in ["Icon", "GlobalSpell", "Portrait"]
 
 ## The picture of a flat `!objects` entry (see is_flat); null when the game
 ## has none.
 static func flat_picture(profile: ELProfile, id: String) -> Texture2D:
 	if object_row(profile, id).is_empty(): return null
 	if id.begins_with("Icon/"): return profile.card_icon(id.trim_prefix("Icon/"))
+	if id.begins_with("GlobalSpell/"):
+		var code := id.trim_prefix("GlobalSpell/")
+		var entry := {"code": code, "partial": code in GREAT_SPELLS, "count": ELMapPickups.COMPLETE}
+		return ELGlobalSpellsView.icon(profile, ELGlobalSpellsView.entry_icon(profile, entry))
 	if id.begins_with("Portrait/"): return profile.portrait(int(id.trim_prefix("Portrait/")))
 	return null
 

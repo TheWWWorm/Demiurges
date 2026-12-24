@@ -23,9 +23,11 @@ extends SceneTree
 
 const MODEL_SIZE := 768
 const OBJECT_SIZE := 512
-## Card icons (`Icon/<code>` entries, 50 px cells) and hero portraits
-## (`Portrait/<index>`, 100 x 70) are shown enlarged.
+## Card icons (`Icon/<code>` entries, 50 px cells), castle spell pictures
+## (`GlobalSpell/<code>`, 70 x 50) and hero portraits (`Portrait/<index>`,
+## 100 x 70) are shown enlarged.
 const ICON_SIZE := Vector2i(150, 150)
+const GLOBAL_SPELL_SIZE := Vector2i(210, 150)
 const PORTRAIT_SIZE := Vector2i(200, 140)
 const STAGE_SIZE := Vector2i(1536, 1536)
 ## How much farther than a tight fit of the model's meshes the camera stands.
@@ -157,7 +159,7 @@ func _images(profile: ELProfile, catalog: ELWikiCatalog, folder: String) -> void
 			var object_path := folder.path_join("object-%s.webp" % _slug(object[1]))
 			if ELWikiPreview.is_flat(object[1]):
 				# A card icon or a portrait: the picture itself, enlarged.
-				var side: Vector2i = ICON_SIZE if object[1].begins_with("Icon/") else PORTRAIT_SIZE
+				var side: Vector2i = {"Icon": ICON_SIZE, "GlobalSpell": GLOBAL_SPELL_SIZE}.get(object[1].get_slice("/", 0), PORTRAIT_SIZE)
 				if not redo and FileAccess.file_exists(object_path) and Image.load_from_file(object_path).get_size() == side: continue
 				var texture := ELWikiPreview.flat_picture(profile, object[1])
 				if texture == null:

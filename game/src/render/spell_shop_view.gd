@@ -165,10 +165,16 @@ func _layout() -> void:
 	for control: String in labels:
 		labels[control].position = design(control).position
 		labels[control].size = design(control).size
+		_fit(labels[control], int(hud._controls.get(control, {}).get("FontSize", 18)))
 	for control: String in buttons: buttons[control].place(_offset)
 	message_box.layout()
 	surface.queue_redraw()
 	cursor.queue_redraw()
+
+## A longer translation is written smaller, not cut off.
+func _fit(label: Label, font_size: int) -> void:
+	while font_size > 11 and hud.face_bold.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > label.size.x: font_size -= 1
+	label.add_theme_font_size_override("font_size", font_size)
 
 # --- State --------------------------------------------------------------------
 
@@ -402,7 +408,11 @@ func _entry_at(at: Vector2) -> Dictionary:
 
 func tooltip_at(at: Vector2) -> String:
 	var entry := _entry_at(at)
-	return "" if entry.is_empty() else ELCombatTooltip.spell_text(profile, str(entry.card))
+	if entry.is_empty(): return ""
+	var text := ELCombatTooltip.spell_text(profile, str(entry.card))
+	if profile is ELAllodsProfile and ELAllodsData.RUNES.has(entry.card):
+		text += "\n" + ELAllodsText.say("A bought rune takes no place in the deck. Set it in a rune slot at the bottom of the hero's screen.", profile.russian)
+	return text
 
 class Surface extends Control:
 	var view

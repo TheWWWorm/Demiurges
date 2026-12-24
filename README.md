@@ -35,11 +35,25 @@ Captured in the engine at 3840×2160 with path tracing, sharper icons, interface
 
 Repeat this for the other game to keep both. Your files are never uploaded: the game reads them on your own device and keeps its copy in your browser's storage, so the next start is quick.
 
-A data pack is optional. It helps on a phone that has neither the installer nor the game folder: make the pack on your computer and copy it to the phone. You need Python 3 and the [`tools/prepare_game_data.py`](tools/prepare_game_data.py) script from this repository:
+### Make a data pack (`.elpack`)
 
-```sh
-python3 tools/prepare_game_data.py "/path/to/Etherlords II" Etherlords2.elpack
-```
+A data pack is your installed game in one file. It is optional, and the quickest way to bring the game to an Android phone or another browser. Any installed copy works: Steam, GOG or a disc version. The pack keeps that copy's language, so for Russian texts and voices make it from a Russian installation.
+
+1. On your computer, install [Python 3.9 or newer](https://www.python.org/downloads/) and save [`tools/prepare_game_data.py`](tools/prepare_game_data.py) from this repository to a folder of its own (not the game folder).
+2. Find the game folder, the one containing `Resources` and `Campaigns`. In Steam: right-click the game, **Manage → Browse local files**.
+3. Open a terminal in the script's folder and run the script with the game folder and a name for the pack. Make one pack per game:
+
+   ```powershell
+   # Windows
+   py -3 prepare_game_data.py "C:\Program Files (x86)\Steam\steamapps\common\Etherlords II" Etherlords2.elpack
+   ```
+
+   ```sh
+   # Linux, macOS
+   python3 prepare_game_data.py "/path/to/Etherlords II" Etherlords2.elpack
+   ```
+
+4. Copy the `.elpack` file to the phone (USB cable, memory card or your own cloud storage), start Demiurges and choose the file on the game files screen, or on the page in the browser version.
 
 The installer and the pack hold your own game files, so keep them to yourself.
 
@@ -52,7 +66,7 @@ Download the package for your system from the [Releases](https://github.com/TheW
 - **Windows (x86-64):** choose the **Windows launcher** link at the top of the latest release. Extract the entire ZIP into a folder, run `Demiurges Launcher.exe`, and choose **Install Demiurges**. There is one launcher ZIP for both fresh installations and automatic updates. Graphics are checked automatically after installation. The optional full Windows ZIP includes the game for offline installation. The launcher also offers startup graphics settings and a Compatibility recovery launch. Original Etherlords files are still required. Its EN/RU switch defaults to the system language and remembers your choice. It needs .NET Framework 4.8 or newer, included in recent Windows 10 and Windows 11 installations. The program is not signed, so Windows SmartScreen may warn about an unrecognised app; choose **More info → Run anyway**.
 - **Linux (x86-64):** extract the archive and run `Demiurges.x86_64`. If your file manager dropped the executable permission, run `chmod +x Demiurges.x86_64` first.
 - **macOS (Apple silicon and Intel, one universal app):** extract the ZIP and open `Demiurges.app`. The app is not signed or notarized, so macOS may refuse the first start: right-click (or Control-click) the app and choose **Open**, or allow it under **System Settings → Privacy & Security**. You can also run `xattr -dr com.apple.quarantine Demiurges.app` in Terminal.
-- **Android 7+ (ARM64 / x86-64), preview:** install the APK; allow your browser or file manager to install apps when it asks. On first start, choose a game data pack (`.elpack`, see [Play in your browser](#play-in-your-browser)) or the GOG installer (`setup_etherlords*.exe`), which is unpacked without being run. Unpacking the installer takes longer on a phone than on a computer; a data pack is quicker still.
+- **Android 7+ (ARM64 / x86-64), preview:** install the APK; allow your browser or file manager to install apps when it asks. On first start, choose a game data pack (`.elpack`, see [Make a data pack](#make-a-data-pack-elpack)) or the GOG installer (`setup_etherlords*.exe`), which is unpacked without being run. Unpacking the installer takes longer on a phone than on a computer; a data pack is quicker still.
 - **Browser (WebGL 2):** nothing to download; [play the hosted version](https://demiurges.wwworm.com/), see above.
   To host the browser version yourself, use `…-web.zip`. It needs HTTPS (or `localhost`) and the `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers (included in its `_headers` file); see [hosting the browser version](docs/hosting.md).
 
@@ -63,6 +77,8 @@ Download the package for your system from the [Releases](https://github.com/TheW
    - **Choose the … game folder…**, then the folder of your installed game, the one containing `Resources` and `Campaigns`;
    - **Choose installer or data pack…**, then the GOG offline installer (`setup_etherlords*.exe`) or a data pack (`.elpack`). The installer is **not run**: the engine unpacks the game files from it once (usually well under a minute) and keeps them in its own data folder, so the installer is not needed afterwards.
 3. Your choice is remembered. The original start-up videos play, then the main menu opens.
+
+**Optional duel playtest.** In builds with [The Book of the Allods](docs/allods.md), open **Evil Islands** at the main menu's top left to set up your own files; the decks then appear in Duel. Either Etherlords game works. Lost in Astral adds three more leaders and is optional. With Etherlords II there is also a voiced story campaign, **The Unlocked Door**, in the campaign menu.
 
 The main menu shows **Etherlords I** and **Etherlords II** under its buttons: click one to switch games. The game you played last opens at the next start. A game you have not added yet says **not installed — add…** and opens the game files screen for it. **Options › Remake settings › Game files…** opens the same screen to add a game, switch, or remove one; removing a game keeps its saves and settings, and never deletes an installed game folder.
 

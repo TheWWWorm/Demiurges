@@ -154,7 +154,7 @@ func _cannibalism(profile: ELProfile, edition: String) -> void:
 	setup = _defending(profile)
 	duel = setup[0]
 	check(not duel.phase_allows("ZAPP", ELDuel.Phase.DEFENCE), "%s: Zap is still refused in the defence phase" % edition)
-	# The original card text is kept as it is: it does not mention the phase.
+	# The card says so, as players asked later.
 	var text := profile.card_description("CNBL")
-	check(not text.is_empty() and not text.contains("защит") and not text.to_lower().contains("defen") and not text.to_lower().contains("block"),
-		"%s: Cannibalism keeps its original text (%s)" % [edition, text])
+	check(text.contains("защит") or text.to_lower().contains("défens") or text.to_lower().contains("block phase"),
+		"%s: Cannibalism's text names the defence phase (%s)" % [edition, text])

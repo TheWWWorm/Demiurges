@@ -848,7 +848,7 @@ class FreshJob:
 		done = true
 
 	func _text(english: String, russian: String) -> String:
-		return russian if _profile != null and ELRemakeText.language(_profile) == "ru" else english
+		return russian if _profile != null and ELRemakeText.language(_profile) == "ru" else ELRemakeText.prose(english, _profile)
 
 ## An equivalence key for diversity checks. Ignores seed, entity identifiers,
 ## presentation and hand order, while retaining the actual tactical material.
@@ -1318,4 +1318,4 @@ class Job:
 		done = true
 
 	func _text(english: String, russian: String) -> String:
-		return russian if _profile != null and ELRemakeText.language(_profile) == "ru" else english
+		return russian if _profile != null and ELRemakeText.language(_profile) == "ru" else ELRemakeText.prose(english, _profile)

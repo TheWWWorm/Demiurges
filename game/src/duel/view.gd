@@ -15,6 +15,7 @@ var profile: ELProfile:
 ## Heading of the X dialog: ether for most spells, health for Channel.
 var power_heading: Label
 var duel: ELDuel
+var allods: ELAllodsSession
 var stage: Node3D
 var camera: Camera3D
 var models: Dictionary = {}
@@ -266,7 +267,8 @@ var _strategic_lan := false
 var _strategic_playable := false
 var _strategic_clock: ELFirstClock
 var _network_clock: ELFirstClock
-var _network_deck: ELNetworkDeck
+## The deck change between two rounds (a local match's or the online one's).
+var _round_deck: ELRoundEndDuelView
 var _network_battle_chat: ELNetworkChat
 var _network_chat_button: Button
 var _network_unread := 0
@@ -481,6 +483,9 @@ func _ready() -> void:
 	if launched and ELHardwareCheck.pending(settings): _check_hardware()
 	if launched: _offer_crash_report.call_deferred()
 	if launched: _offer_sharper_art.call_deferred()
+	if menu_first and "--allods" in OS.get_cmdline_user_args() and _show_front_menu():
+		_open_allods(true)
+		return
 	if launched and _play_startup_movies(): return
 	if not (launched and _show_front_menu()): _open_setup()
 
@@ -549,7 +554,7 @@ func _exit_tree() -> void:
 	elif expedition_run != null and not _expedition_save_error.is_empty(): expedition_run.persist()
 	remove_from_group(TRANSLATION_USERS)
 	if not get_tree().has_group(TRANSLATION_USERS): ELRemakeText.release()
-	if network_duel != null: network_duel.close()
+	if network_duel != null: network_duel.close(true)
 	ELMoviePlayer.shutdown()
 	ELPracticeAI.finish()
 	advisor.finish()
@@ -699,6 +704,7 @@ func _drop_battle() -> void:
 		_drop_duel_report()
 	if combat_tutorial != null: _close_combat_tutorial()
 	if puzzle_mode != null: puzzle_mode.close()
+	_close_round_deck()
 	if replay_player != null: _close_replay()
 	if esc_menu != null: esc_menu.hide()
 	if is_instance_valid(melee): melee.abort()
@@ -717,6 +723,9 @@ func _drop_battle() -> void:
 	selection_ring = null
 	duel = null
 	models.clear()
+	# A battle left in the middle of a spell has nobody to show its hits on.
+	_battle_cues.clear()
+	_arrival_results.clear()
 	_departed.clear()
 	_last_stamp = {}
 	labels.clear()
@@ -763,10 +772,18 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	# A new first-game battle takes the card balance chosen in Options; a
 	# resumed one (a map encounter, a save, a puzzle) the one it began with.
 	if edition == "el1": _use_second_balance(restored)
-	var next_duel := restored if restored != null else ELDuel.new()
-	if restored == null and not next_duel.start(profiles[edition], battle_seed, options):
+	var source := ELAllodsProfile.for_players(profiles[edition], options.get("players", [])) if restored == null else null
+	if restored == null and source == null:
+		_notice(ELAllodsText.say(NEEDS_ISLANDS, ELRemakeText.language(profiles[edition]) == "ru"))
+		return
+	var next_duel: ELDuel = restored if restored != null else (ELAllodsDuel.new() if source is ELAllodsProfile else ELDuel.new())
+	if restored == null and not next_duel.start(source, battle_seed, options):
 		_notice(next_duel.error)
 		return
+	if next_duel is ELAllodsDuel and allods == null:
+		# Its spell choices are asked on this layer.
+		allods = ELAllodsSession.new()
+		add_child(allods)
 	var kind := "campaign" if restored != null and restored == _campaign_battle() else ("restored" if restored != null else "duel")
 	ELCrashReport.trace("battle start %s %s: %s" % [edition, kind, " vs ".join(next_duel.heroes.map(func(h: Dictionary) -> String: return "%s %s" % [h.get("faction", "?"), h.get("hero", "")]))])
 	ELCrashReport.where("battle %s %s" % [edition, kind])
@@ -794,7 +811,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	ability_selection.clear()
 	ai_clock = 0
 	auto_combat = false
-	profile = profiles[edition]
+	profile = next_duel.profile if next_duel is ELAllodsDuel else profiles[edition]
 	if duel != next_duel: ai_frame_budget = ELPracticeAI.FrameBudget.new()
 	duel = next_duel
 	_practice_restart_seed = battle_seed if restored == null else -1
@@ -841,11 +858,15 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	_figure_due.clear()
 	_frame_due = {"frame": -1, "due": 0.0}
 	_battle_cues.clear()
+	_arrival_results.clear()
+	_stasis_until = 0.0
 	presentation.reset()
 	_drain_started = false
 	_ending_waiting = {}
 	battle_audio = ELBattleAudio.new()
 	stage.add_child(battle_audio)
+	if duel != null: battle_audio.setup = duel.setup
+	if profile is ELAllodsProfile and not preview: ELBattleAudio.IslandMusic.fetch(profile, get_tree())
 	battle_audio.build(profile, arena.definition, settings.values, preview, arena.transform)
 	effects.set_arena(arena, battle_audio.play)
 	if front_menu != null and front_menu.music_owned(): _pause_battle_audio(true)
@@ -880,9 +901,10 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 		if not model.build(profile, hero.Model, directory + hero.Texture, directory + second if not second.is_empty() else ""):
 			push_error(model.error)
 		model.position = ELMeleePlayback.hero_position(side)
-		model.scale = Vector3.ONE * hero_figure_scale(profile.id, String(hero.get("Model", "")))
+		model.scale = Vector3.ONE * float(hero.get("FigureScale", hero_figure_scale(profile.id, String(hero.get("Model", "")))))
 		model.set_meta("sound_directory", hero.get("SndDir", ""))
 		model.set_meta("skin_sound", hero.get("SkinSndType", ""))
+		if model.template.begins_with("island_"): model.set_meta("attack_sound", hero.get("AttackSndType", ""))
 		# Hero figures (he* models) speak their hits and casts from voice/.
 		model.set_meta("voice", combatant.get("kind", "hero") != "monster" and String(hero.get("Model", "")).to_lower().begins_with("he"))
 		model.set_meta("blood", hero.get("Blood", ""))
@@ -900,7 +922,10 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 		if duel.phase == ELDuel.Phase.FINISHED:
 			model.play(victory_clip(model) if duel.winner == side else "udeath")
 		_add_label(side)
-		portraits[side].texture = _monster_portrait(combatant) if combatant.has("monster_name") else profile.portrait(int(hero.Face))
+		var face := -1 if combatant.has("monster_name") else int(hero.Face)
+		portraits[side].texture = _monster_portrait(combatant) if face < 0 else profile.portrait(face)
+		portraits[side].set_meta("face", face)
+	if profile is ELAllodsProfile: _fill_allods_pictures()
 	hud.build(profile)
 	hud_root.show()
 	hud_root.process_mode = Node.PROCESS_MODE_INHERIT
@@ -995,35 +1020,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 					if entry.kind == "disturbance": notices.add_disturbance(int(entry.side))
 					elif entry.kind == "spec": _specialisation_notice(int(entry.side), String(entry.spec))
 		_opening_script_summons()
-	# EL1 resolves global spells before models or the event listener
-	# exist. Replay their original battle-opening effects after the figures
-	# are ready, never on a loaded battle. LGWR strikes the opponent; HSTL
-	# creates the owner's HOAM enchantment (original HOAM PosEnchantment).
-	# FRGF casts a Tree Snake through the original opening spell factory; its
-	# normal TRSN GreenSummon effect was also lost before view subscription.
-	if restored == null and edition == "el1":
-		for entry: Dictionary in duel.history:
-			if entry.get("kind") != "global_spell": continue
-			var recipient := -1
-			var effect := ""
-			match str(entry.get("spell", "")):
-				"LGWR":
-					recipient = 1 - int(entry.side)
-					effect = "RedLightning"
-				"HSTL":
-					recipient = int(entry.side)
-					effect = "PosEnchantment"
-				"FRGF":
-					for event_entry: Dictionary in duel.history:
-						if event_entry.get("kind") != "summon": continue
-						var creature: Dictionary = event_entry.get("creature", {})
-						if str(creature.get("card", "")) != "TRSN" or int(creature.get("owner", -1)) != int(entry.side): continue
-						recipient = int(creature.get("id", -1))
-						effect = "GreenSummon"
-						break
-			if not effect.is_empty() and models.has(recipient):
-				battle_audio.effect(effect)
-				_figure_effect(effect, recipient)
+		if edition == "el1" and not preview: _opening_global_spells()
 
 var _melee_shown := false
 var _tutorial_end_clock := 0.0
@@ -1054,7 +1051,7 @@ func _process(delta: float) -> void:
 		if network_duel != null and match_result_shown and front_menu.screen == "duel_round":
 			var deck_seconds := network_duel.deck_time_remaining()
 			front_menu.duel_ui.show_deck_time(deck_seconds)
-			if _network_deck != null: _network_deck.show_time(deck_seconds)
+			if _round_deck != null: _round_deck.show_time(deck_seconds)
 	_update_network_clock()
 	_update_network_chat()
 	_update_cursor()
@@ -1090,6 +1087,9 @@ func _process(delta: float) -> void:
 		# acts as soon as the screen is idle and its think is done
 		# (_ai_may_act), and only a negative clock holds it.
 		if _melee_busy() or _cast_busy(): ai_clock = minf(ai_clock, 0.85 - 0.25)
+		if duel is ELAllodsDuel and allods and duel_match == null and _campaign_battle() == null and not allods.result_shown and duel.phase == ELDuel.Phase.FINISHED and ending_over() and not _presentation_held() and not _cast_busy() and not _overlay_open():
+			allods.on_result(duel)
+			return
 		if duel == _arena_battle and duel.phase == ELDuel.Phase.FINISHED and ending_over() and not _presentation_held() and not _cast_busy() and not _overlay_open():
 			_finish_arena_battle()
 			return
@@ -1172,7 +1172,7 @@ func _process(delta: float) -> void:
 				var hero := shown_hero(id)
 				if numbers and ending.is_empty():
 					var health := int(hero.health)
-					figures.append({"id": id, "top": top, "numbers": ELCombatSymbols.number_row(0, health, health < int(hero.get("maximum", hero.health)), true), "icons": [], "order": []})
+					figures.append({"id": id, "top": top, "numbers": ELCombatSymbols.number_row(0, health, health < int(hero.get("maximum", hero.health)), true), "icons": _hero_symbols(id), "order": []})
 			elif not model.get_meta("dying", false):
 				var c := shown_creature(id)
 				if c.is_empty(): continue
@@ -1211,7 +1211,10 @@ func _process(delta: float) -> void:
 			for figure: Dictionary in figures:
 				var tag: String = twitch.roster.tag(figure.id)
 				if not tag.is_empty(): figure.viewer = tag
-		if is_instance_valid(symbols): symbols.figures = figures
+		if profile is ELAllodsProfile and is_instance_valid(effects): EffectTable.Islands.dress(effects, self, delta)
+		if is_instance_valid(symbols):
+			if profile is ELAllodsProfile: ELMeleePlayback.IslandFormation.separate(figures, symbols, models)
+			symbols.figures = figures
 		if is_instance_valid(selection_ring):
 			# As in the original, the selected character keeps its ring while
 			# the pointer rests on another one, which gets the dimmer, smaller
@@ -1236,6 +1239,7 @@ func _process(delta: float) -> void:
 		ELAudio.quiet_quit(get_tree())
 
 func _input(event: InputEvent) -> void:
+	if allods and allods.blocking(): return
 	# The first-person view takes every event while it is on: the hotkey
 	# again or Esc leaves it.
 	if free_look != null and free_look.active:
@@ -1354,6 +1358,7 @@ func _press_battle_slot(index: int) -> void:
 		index -= 1
 
 func _unhandled_input(event: InputEvent) -> void:
+	if allods and allods.blocking(): return
 	if game_console != null and game_console.visible: return
 	if _network_battle_chat != null and _network_battle_chat.visible: return
 	if event is InputEventKey and event.pressed and not event.echo and menu != null and menu.is_visible_in_tree():
@@ -1446,8 +1451,16 @@ func _character_at(at: Vector2, inspect := false) -> int:
 	var nearest := -1
 	var distance := INF
 	if duel == null or camera == null: return nearest
+	var limb := -1
+	var limb_distance := INF
+	var limb_central := false
+	var torso := -1
+	var torso_distance := INF
+	var hollow := -1
+	var hollow_distance := INF
 	var assisted := -1
 	var assisted_distance := INF
+	var islands := duel is ELAllodsDuel
 	var origin := camera.project_ray_origin(at)
 	var direction := camera.project_ray_normal(at)
 	var view := camera.global_transform.affine_inverse()
@@ -1457,6 +1470,30 @@ func _character_at(at: Vector2, inspect := false) -> int:
 			continue
 		var model: ELModel = models[id]
 		if not model.is_visible_in_tree() or camera.is_position_behind(model.global_position): continue
+		var island_rig := model.template.begins_with("island_") and not model.has_meta("pick_radius")
+		var native_rig := islands and not island_rig and model.parts.has("body")
+		# When two large body bounds overlap, prefer the torso the ray
+		# passes through centrally. This still requires a real part hit.
+		var central := false
+		if island_rig or native_rig:
+			var body := ELMeleePlayback.IslandFormation.torso(model) - origin
+			var radius := 0.30 * model.scale.x
+			central = body.cross(direction).length_squared() <= radius * radius
+		# The Wisp's glowing centre has no mesh. Compare its depth with
+		# solid hits so a figure behind it cannot intercept the click.
+		# Gaps between the outer crystals only get a fallback hit.
+		if model.has_meta("pick_radius"):
+			var centre: Vector3 = model.parts.soul.global_position
+			var along := direction.dot(centre - origin)
+			var radius := float(model.get_meta("pick_radius")) * model.scale.x
+			var offset_sq := centre.distance_squared_to(origin + along * direction)
+			if along >= camera.near and offset_sq <= radius * radius:
+				if along < hollow_distance:
+					hollow_distance = along
+					hollow = id
+				if along < distance and offset_sq <= radius * radius * 0.25:
+					distance = along
+					nearest = id
 		for name: String in model.parts:
 			var part: MeshInstance3D = model.parts[name]
 			if part.mesh == null or not part.is_visible_in_tree(): continue
@@ -1470,11 +1507,22 @@ func _character_at(at: Vector2, inspect := false) -> int:
 			var hit: Variant = bounds.intersects_ray(local_origin, local_direction)
 			if hit != null:
 				var depth := direction.dot(pose * (hit as Vector3) - origin)
+				# Extended wings and arms can cross a neighbour. If two
+				# overlap, prefer the animal whose body the user aimed at.
+				if (island_rig and name not in ELAllodsModels.BODY_PARTS) or (native_rig and name not in ["body", "head"]):
+					if depth >= camera.near and ((central and not limb_central) or (central == limb_central and depth < limb_distance)):
+						limb_distance = depth
+						limb_central = central
+						limb = id
+					continue
+				if central and depth >= camera.near and depth < torso_distance:
+					torso_distance = depth
+					torso = id
 				if depth >= camera.near and depth < distance:
 					distance = depth
 					nearest = id
 				continue
-			if nearest >= 0: continue
+			if nearest >= 0 or limb >= 0 or hollow >= 0: continue
 			var depth := maxf(0.0, -(view * pose.origin).z)
 			var padding := margin * (1.0 if camera.projection == Camera3D.PROJECTION_ORTHOGONAL else depth)
 			var local_padding := Vector3.ONE * padding / pose.basis.get_scale().abs().max(Vector3.ONE * 0.0001)
@@ -1486,7 +1534,11 @@ func _character_at(at: Vector2, inspect := false) -> int:
 				if depth >= camera.near and depth < assisted_distance:
 					assisted_distance = depth
 					assisted = id
-	return nearest if nearest >= 0 else assisted
+	if torso >= 0: return torso
+	if nearest >= 0: return nearest
+	if hollow >= 0 and not limb_central: return hollow
+	if limb >= 0: return limb
+	return assisted
 
 ## Requests the original cursor for the battle or menu on screen. The
 ## adventure map, while shown, picks its own.
@@ -1808,12 +1860,14 @@ func _phase_mark() -> String:
 	return "%d:%d:%d" % [duel.round_number, duel.attacker, duel.phase] if duel != null else ""
 
 func _cast_card(index: int) -> void:
+	if _human_turn(true) and duel.can_cast_from_hand(index): _leave_power(index)
 	if not _human_turn() or (game_console != null and game_console.enemy_hand(duel)) or not duel.can_cast_from_hand(index):
 		return
 	var card: String = duel.heroes[duel.active_side()].hand[index]
 	ability_selection.clear()
 	exchange_target = -1
 	selection_power = 0
+	if duel is ELAllodsDuel and allods and duel.island(card) and allods.card_pressed(duel, index): return
 	if duel.variable_power(card) and not _target_before_power(card):
 		selection = -1
 		_open_power(index)
@@ -1877,12 +1931,15 @@ func _hand_button_input(event: InputEvent, button: TextureButton) -> void:
 		return
 	_hand_drag_swallow = false
 	_hand_drag_cancel()
-	if button.disabled or not button.has_meta("hand_index") or not _human_turn(): return
+	if button.disabled or not button.has_meta("hand_index") or not _human_turn(true): return
 	if game_console != null and game_console.enemy_hand(duel): return
 	var index := int(button.get_meta("hand_index"))
 	var cards: Array = duel.heroes[duel.active_side()].hand
 	if index < 0 or index >= cards.size() or cards[index] != button.get_meta("card", ""): return
+	_leave_power(index)
+	if not _human_turn(): return
 	var card: String = cards[index]
+	if duel is ELAllodsDuel and ELAllodsChoices.needed(duel, index): return
 	# A card that asks for X first opens its choice on the press as before.
 	if duel.variable_power(card) or not duel.can_cast_from_hand(index): return
 	var untargeted := duel.target_kind(card) == "none"
@@ -2103,6 +2160,13 @@ func _confirm_power() -> void:
 		_hint("%s · %d damage. Select a creature or hero. Esc cancels." % [duel.card_name(choice.card), selection_power])
 	_refresh()
 
+## Picking a hand card leaves an open X choice, as in the originals (#487).
+## The spell the choice is for keeps it.
+func _leave_power(index: int) -> void:
+	if power_dialog == null or not power_dialog.visible or int(pending_power.get("index", -1)) == index: return
+	pending_power.clear()
+	_hide_power_panel()
+
 func _cancel_power() -> void:
 	pending_power.clear()
 	selection = -1
@@ -2111,15 +2175,18 @@ func _cancel_power() -> void:
 	_hint("Spell selection cancelled.")
 	_refresh()
 
-func _human_turn() -> bool:
+## `beside_power`: whether the X choice being open is no obstacle (the hand).
+func _human_turn(beside_power := false) -> bool:
 	if _strategic_battle() and (not strategic_session.battle_started or not strategic_session.relay.can_play()): return false
-	return duel != null and replay_player == null and not demo and not auto_combat and not _overlay_open() and duel.phase != ELDuel.Phase.FINISHED and _human_side() and not hot_pending and not _melee_busy() and (not _hot_seat() or hot_side == duel.active_side())
+	return duel != null and replay_player == null and not demo and not auto_combat and not _overlay_open(beside_power) and duel.phase != ELDuel.Phase.FINISHED and _human_side() and not hot_pending and not _melee_busy() and (not _hot_seat() or hot_side == duel.active_side())
 
 # --- Hot seat (MultiplayerStart -> HotSeat) -----------------------------------
 
 ## Both sides are local human players taking the screen in turn.
 func _hot_seat() -> bool:
-	return duel_match != null and duel_match.hot_seat and duel != null and replay_player == null and combat_tutorial == null and not demo
+	if duel == null or replay_player != null or combat_tutorial != null or demo: return false
+	if duel is ELAllodsDuel and duel_match == null: return duel.setup.get("local_two", false)
+	return duel_match != null and duel_match.hot_seat
 
 ## Hand-over (EL1, EL2): whenever the
 ## side that must act changes, the hand, rail and selection are hidden and a
@@ -2141,6 +2208,9 @@ func _check_handover() -> void:
 ## hero caption, else T_MB_HOT_SEAT_DUEL_WAIT_COMBAT with the name.
 func _handover_text(side: int) -> String:
 	var name := String(duel_match.names[side]) if duel_match != null else ""
+	if duel is ELAllodsDuel and duel_match == null:
+		name = str(duel.heroes[side].get("title", ""))
+		if name == str(duel.heroes[1 - side].get("title", "")): name = ""
 	var plain := profile.text("CtrlDUMyHero" if side == 0 else "CtrlDUEnemyHero")
 	if name.is_empty() or name == plain: return profile.text("T_MB_HOT_SEAT_DUEL_WAIT").replace("%d", str(side + 1))
 	return profile.text("T_MB_HOT_SEAT_DUEL_WAIT_COMBAT").replace("%s", name)
@@ -2364,9 +2434,10 @@ func _spawn_creature(c: Dictionary, previous := -1) -> void:
 	# A new creature faces the centre of the arena.
 	model.rotation.y = atan2(-model.position.x, -model.position.z)
 	# EL2 puts the creature into its idle with the ready/resting state before
-	# showing it (PutCreature then ShowCreature, 0x621bf5 and 0x621d04).
+	# showing it.
 	# The summoning gesture on Pale and neutral figures belongs to caster use.
 	if profile.id == "el2": _play_figure_idle(model, c, bool(c.resting))
+	if profile is ELAllodsProfile: EffectTable.Islands.attach(effects, model, String(c.card), profile)
 	model.animation_finished.connect(_animation_done.bind(c.id))
 	model.frame_event.connect(_footfall.bind(c.id))
 	_hear_idle(model)
@@ -2389,7 +2460,7 @@ func _assign_creature_home(id: int, side: int, previous := -1) -> void:
 	model.set_meta("slot", slot)
 	model.set_meta("slot_side", side)
 	# The original's arc of home slots; combat ordering lives only in ELDuel.
-	var home := ELMeleePlayback.slot_position(side, slot, ELMeleePlayback.Line.HOME)
+	var home := ELMeleePlayback.slot_position(side, slot, ELMeleePlayback.Line.HOME, profile is ELAllodsProfile)
 	home.y = arena.ground_height(home.x, home.z)
 	homes[id] = home
 
@@ -2404,6 +2475,8 @@ func _enter(id: int) -> void:
 func _hold_arrival(pending: Dictionary) -> bool:
 	var ids: Array[int] = []
 	for id: int in pending.get("affected", []):
+		# A creature the spell brings back or copies has its own arrival.
+		if _arrivals.any(func(other: Dictionary) -> bool: return id in other.ids): continue
 		if models.has(id) and models[id].get_meta("arriving", false): ids.append(id)
 	if ids.is_empty(): return false
 	var side := int(pending.side)
@@ -2423,7 +2496,72 @@ func _hold_arrival(pending: Dictionary) -> bool:
 		"gesture": gesture,
 		"buffs": buffs, "stats": stats,
 		"shown_at": -1.0})
+	if pending.has("shot_results"): _arrivals[-1].shot_results = pending.shot_results
 	return true
+
+## Keeps what an Evil Islands creature's shot does until that shot lands: the
+## rules settle it with the summon, before the creature stands there to fire.
+func _hold_for_shot(data: Dictionary) -> bool:
+	if _skipping_presentation or not is_inside_tree() or data.kind == "island_arrival" or int(data.get("arrival", -1)) >= 0: return false
+	var place: Dictionary = _effect_cast
+	for arrival: Dictionary in _arrivals:
+		if not place.has("shot_results"): place = arrival
+	if not place.has("shot_results"): return false
+	var id := _result_figure(data)
+	if id >= 0: _hits_waiting[id] = int(_hits_waiting.get(id, 0)) + 1
+	if data.kind != "exile" and data.has("shown"): presentation.wait_for(int(data.shown.serial))
+	place.shot_results.append(data)
+	return true
+
+func _land_shot(results: Array) -> void:
+	for data: Dictionary in results:
+		if data.kind == "exile": _finish_exile(int(data.target))
+		else: _late_result(data, _result_figure(data))
+
+## Keeps the death (or hit) of a creature that is still arriving, and what
+## follows from it in the same moment, until its summon has been seen: a
+## creature Rage kills on arrival appears, takes the enchantment's marks and
+## only then falls (#493).
+func _hold_for_arrival(data: Dictionary) -> bool:
+	if _skipping_presentation or not is_inside_tree(): return false
+	var id := _result_figure(data)
+	var owner := -1
+	if id >= 2 and data.kind in ["damage", "death"] and models.has(id) and models[id].get_meta("arriving", false): owner = id
+	elif int(_arrival_held.frame) == Engine.get_process_frames() and _arrival_results.has(int(_arrival_held.id)): owner = int(_arrival_held.id)
+	if owner < 0: return false
+	if id >= 0: _hits_waiting[id] = int(_hits_waiting.get(id, 0)) + 1
+	if data.has("shown"): presentation.wait_for(int(data.shown.serial))
+	_arrival_results.get_or_add(owner, []).append(data)
+	_arrival_held = {"frame": Engine.get_process_frames(), "id": owner}
+	return true
+
+func _land_arrival_results(id: int) -> void:
+	var results: Array = _arrival_results.get(id, [])
+	_arrival_results.erase(id)
+	for data: Dictionary in results: _late_result(data, _result_figure(data))
+
+## The arriving creature strikes: its attack clip, one shot at everyone it
+## hits as the clip reaches its key frame, and the results where that lands.
+func _fire_arrival_shot(arrival: Dictionary, instant: bool) -> void:
+	var results: Array = arrival.get("shot_results", [])
+	var shots: Array = arrival.buffs.filter(func(cue: Dictionary) -> bool: return cue.kind == "island_arrival" and EffectTable.Islands.shoots(cue.card))
+	if instant or shots.is_empty():
+		_land_shot(results)
+		return
+	arrival.buffs = arrival.buffs.filter(func(cue: Dictionary) -> bool: return cue not in shots)
+	var shooter: ELModel = models.get(int(shots[0].arrival))
+	var leaves := 0.2
+	if shooter != null and _action_clips_shown() and shooter.template.begins_with("island_") and shooter.play("uattack"):
+		battle_audio.unit(shooter, "attack")
+		leaves = maxf(leaves, _ability_start({}, int(shots[0].arrival)))
+	var effect: String = EffectTable.Islands.arrival(shots[0].card)
+	var struck: Array = []
+	for cue: Dictionary in shots:
+		if models.has(int(cue.target)): struck.append(models[int(cue.target)])
+	var lands := leaves + ELCombatEffects.effect_hit_delay(profile, effect)
+	_schedule_battle_cue(leaves, _fx_now.bind(effect, {"Start": [shooter], "Finish": struck}))
+	_schedule_battle_cue(lands, _land_shot.bind(results))
+	presentation.cast_until = maxf(presentation.cast_until, elapsed + lands + 0.3)
 
 ## A side that opens the battle may have its script summon creatures (the
 ## Musician's four dragons) before the view listens: they rise one after
@@ -2440,6 +2578,51 @@ func _opening_script_summons() -> void:
 			if not models.has(id) or not duel.creatures.has(id): continue
 			_script_arrival(id, wait)
 			wait += maxf(_summon_effect_seconds(String(entry.creature.card)), ELCombatEffects.summon_delay(profile, String(entry.creature.card))) + 0.2
+
+## The first game's global spells act before the view listens, also in the map
+## battles they are cast for (#489). Their effects play as the battle opens,
+## one after another: the lightning strikes the opposing hero, the snake rises
+## in its summon effect, Hostile Environment settles on its caster. Channel
+## Warp has no effect of its own in the original either.
+func _opening_global_spells() -> void:
+	var wait := 0.5
+	for i in duel.history.size():
+		var entry: Dictionary = duel.history[i]
+		if entry.get("kind") != "global_spell": continue
+		var caster := int(entry.side)
+		match str(entry.get("spell", "")):
+			"LGWR":
+				var hurt := {}
+				for later: Dictionary in duel.history.slice(i + 1):
+					if later.get("kind") == "global_spell": break
+					if later.get("kind") == "damage" and int(later.get("target", -1)) == 1 - caster:
+						hurt = {"kind": "damage", "target": 1 - caster, "amount": int(later.amount)}
+						break
+				_schedule_battle_cue(wait, _opening_effect.bind("RedLightning", 1 - caster))
+				if not hurt.is_empty():
+					# The hero still shows the life the bolt takes.
+					if not _display_active(): _sync_shown()
+					presentation.snapshot.heroes[1 - caster].health = int(presentation.snapshot.heroes[1 - caster].health) + int(hurt.amount)
+					_hits_waiting[1 - caster] = int(_hits_waiting.get(1 - caster, 0)) + 1
+					_schedule_battle_cue(wait + ELCombatEffects.effect_hit_delay(profile, "RedLightning"), _late_result.bind(hurt, 1 - caster))
+				wait += _effect_travel("RedLightning", 1.5) + 0.2
+			"HSTL":
+				_schedule_battle_cue(wait, _opening_effect.bind("PosEnchantment", caster))
+				wait += 1.0
+			"FRGF":
+				for later: Dictionary in duel.history.slice(i + 1):
+					if later.get("kind") != "summon": continue
+					var id := int(later.get("creature", {}).get("id", -1))
+					if duel.creatures.has(id):
+						_script_arrival(id, wait)
+						wait += _summon_effect_seconds(String(later.creature.card)) + 0.2
+					break
+	if wait > 0.5: presentation.cast_until = maxf(presentation.cast_until, elapsed + wait)
+
+func _opening_effect(effect: String, id: int) -> void:
+	if not models.has(id): return
+	battle_audio.effect(effect, models[id])
+	_figure_effect(effect, id)
 
 ## A creature a battle script summoned (the Musician's four dragons): hidden,
 ## then shown in its card's summon effect after `wait` seconds, with its own
@@ -2535,9 +2718,15 @@ func _step_arrivals(instant := false) -> void:
 				# effect and every enchantment's per-creature callback behind
 				# that placement: the auras' cues start with the summon
 				# effect, at the creature still to appear, not when it shows.
+				# An Evil Islands creature strikes once it stands there.
+				var later: Array = []
+				arrival.ends = elapsed + _summon_effect_seconds(String(arrival.card))
 				for cue: Dictionary in arrival.buffs:
-					_show_aura_cue(cue)
-				arrival.buffs = []
+					if EffectTable.Islands.waits(cue): later.append(cue)
+					else:
+						_show_aura_cue(cue)
+						for effect: String in EffectTable.AURA_EFFECTS.get(String(cue.get("card", "")), []): arrival.ends = maxf(arrival.ends, elapsed + _effect_travel(effect, 2.5))
+				arrival.buffs = later
 				# The next action (a cast, an ability, the end of the phase) waits
 				# for the summon's own effect, not only for its creature to appear.
 				if not instant: presentation.cast_until = maxf(presentation.cast_until, elapsed + _summon_effect_seconds(String(arrival.card)))
@@ -2548,13 +2737,24 @@ func _step_arrivals(instant := false) -> void:
 		if not instant and elapsed < float(arrival.shown_at): continue
 		_arrivals.erase(arrival)
 		for id: int in arrival.ids:
-			if not models.has(id): continue
+			if not models.has(id):
+				_land_arrival_results(id)
+				continue
 			models[id].visible = true
 			models[id].remove_meta("arriving")
 			if labels.has(id): labels[id].visible = not models[id].get_meta("dying", false)
 			# Its own particles, held while it was hidden.
 			if is_instance_valid(effects): effects.attach(models[id])
 			_enter(id)
+			if not _arrival_results.has(id): continue
+			# The summon effect and the auras' marks end and the entrance clip
+			# is over first.
+			var seen := maxf(float(arrival.get("ends", 0.0)) - elapsed, models[id].clip_seconds("usummon") if models[id].clip == "usummon" else 0.0)
+			if instant or seen <= 0.0: _land_arrival_results(id)
+			else:
+				presentation.cast_until = maxf(presentation.cast_until, elapsed + minf(seen, 3.0))
+				_schedule_battle_cue(minf(seen, 3.0), _land_arrival_results.bind(id))
+		if arrival.has("shot_results"): _fire_arrival_shot(arrival, instant)
 		for cue: Dictionary in arrival.buffs:
 			_show_aura_cue(cue)
 
@@ -2577,6 +2777,25 @@ func _shown_creature_stats(id: int, creature: Dictionary) -> Dictionary:
 func _show_aura_cue(cue: Dictionary) -> void:
 	var target := int(cue.target)
 	if not models.has(target): return
+	if cue.kind == "island_arrival":
+		var impact: String = EffectTable.Islands.arrival(cue.card)
+		if EffectTable.Islands.is_ei(impact):
+			if models.has(int(cue.arrival)) and is_instance_valid(effects):
+				effects.play(impact, {"Start": [models[int(cue.arrival)]], "Finish": [models[target]]})
+		elif not impact.is_empty():
+			_figure_effect(impact, target)
+			battle_audio.effect(impact, models[target])
+		return
+	if cue.kind == "island_buff":
+		if cue.power != 0 or cue.toughness != 0:
+			_float_text(target, "%+d / %+d" % [cue.power, cue.toughness], Color("91dcc2") if cue.power >= 0 else Color("ffc5a4"), true)
+		var own: String = EffectTable.Islands.buff(cue.card)
+		if cue.power > 0 and not own.is_empty(): _figure_effect(own, target)
+		elif cue.power > 0:
+			_figure_effect("PosAttack", target)
+			if cue.toughness > 0: _figure_effect("PosDefence", target)
+			battle_audio.effect("PosAttack", models[target])
+		return
 	if cue.kind == "war_banner_shift":
 		var prefix := "Pos" if int(cue.amount) > 0 else "Neg"
 		for effect: String in [prefix + "Attack", prefix + "Defence"]:
@@ -2639,6 +2858,13 @@ var _last_stamp: Dictionary = {}
 ## inspected (selected, its strip and tooltip read) until its figure goes
 ## (#427); nothing can target it.
 var _departed: Dictionary = {}
+## View clock at which the turn's Stasis sign has played.
+var _stasis_until := 0.0
+## Results that reach a creature still arriving: creature id -> Array of events.
+## They show once its summon has been seen.
+var _arrival_results: Dictionary = {}
+## The frame and creature of the last one held.
+var _arrival_held := {"frame": -1, "id": -1}
 ## The duel's result event while a loser's hit still waits for its cue.
 var _ending_waiting: Dictionary = {}
 
@@ -2720,6 +2946,8 @@ func _display_lagging() -> bool:
 
 ## Stamp the rules' event before the rest of the action can change its values.
 func _on_duel_event(data: Dictionary) -> void:
+	if data.get("kind") == "island_vision" and allods and duel is ELAllodsDuel:
+		allods.vision.call_deferred(duel, int(data.side))
 	if data.get("kind") == "phase":
 		# Clear input as the rules change phase. The queued phase notice may
 		# play after the player has already picked a spell in the new phase.
@@ -2941,6 +3169,11 @@ func _watched_enchantments() -> Array[int]:
 
 func _event(data: Dictionary) -> void:
 	if presentation.hold_event(data, melee, _presenting): return
+	if data.kind == "island_site":
+		if not _effect_cast.is_empty():
+			var sites: Array = _effect_cast.get_or_add("island_sites", [])
+			if data.target not in sites: sites.append(data.target)
+		return
 	if own_attack_pending >= 0 and data.get("kind") in ["combat_start", "strike"] and not _melee_busy():
 		_auto_attack_own(int(data.get("attacking", duel.attacker)), data.get("shown", {}).get("creatures", duel.creatures))
 	# Blows and what follows them wait for the combat playback.
@@ -3064,7 +3297,10 @@ func _show_event(data: Dictionary) -> void:
 				_script_summon = {}
 				_script_arrival(int(c.id), 0.0)
 			elif profile.id in ["el1", "el2"] and models.has(c.id):
-				_enter(c.id)
+				# Every creature enters in its own summon effect, whatever puts it
+				# there: a jumper back from the graveyard (#488), a revival, a copy,
+				# a brood. One an action makes waits for that action's effects.
+				_script_arrival(int(c.id), maxf(_cast_remaining("release"), float(_ability_hit.get("all", 0.0))))
 			var source_card := str(data.get("source_card", ""))
 			if not source_card.is_empty() and source_card != String(c.card):
 				_log(_t("%s puts %s into play during %s.") % [_side_name(c.owner), duel.card_name(c.card), duel.card_name(source_card)])
@@ -3272,6 +3508,10 @@ func _show_event(data: Dictionary) -> void:
 				delay = float(_effect_cast.get("hit", 0.0))
 			elif profile.id in ["el1", "el2"] and _effect_cast.get("card", "") == "DSIG" and int(_effect_cast.get("target", -1)) == id:
 				delay = float(_effect_cast.get("release", 0.0)) + float(ELCombatEffects.fx_frames(profile, "RedFireStream")) / ELParticleFile.FPS
+			elif duel is ELAllodsDuel and EffectTable.Islands.base(String(_effect_cast.get("card", ""))) == "IL06":
+				# The Astral Rift's bolt is seen to strike before its victim goes.
+				delay = _cast_remaining("hit") + 0.35
+			elif profile is ELAllodsProfile and _hold_for_shot(data): return
 			if delay > 0.0 and models.has(id) and is_inside_tree():
 				_hits_waiting[id] = int(_hits_waiting.get(id, 0)) + 1
 				_schedule_battle_cue(delay, _finish_exile.bind(id))
@@ -3285,9 +3525,12 @@ func _show_event(data: Dictionary) -> void:
 			# regeneration.
 			if data.get("card") == "COPL" and profile.id in ["el1", "el2"] and models.has(int(data.target)):
 				_show_complicity(int(data.target))
-		"aura_cue", "war_banner_shift":
+		"aura_cue", "war_banner_shift", "island_arrival", "island_buff":
 			var arrival := int(data.get("arrival", -1))
 			var waiting := _arrivals.filter(func(pending: Dictionary) -> bool: return arrival in pending.ids and float(pending.shown_at) < 0.0)
+			if data.kind == "island_arrival" and EffectTable.Islands.shoots(data.card) and models.has(arrival) and models[arrival].get_meta("arriving", false):
+				var place: Dictionary = waiting[0] if not waiting.is_empty() else _effect_cast
+				if not place.is_empty() and not place.has("shot_results"): place.shot_results = []
 			if not waiting.is_empty():
 				waiting[0].buffs.append(data)
 			elif _effect_cast.has("arrival_buffs") and models.has(arrival) and models[arrival].get_meta("arriving", false):
@@ -3362,6 +3605,7 @@ func _show_event(data: Dictionary) -> void:
 			if profile.id in ["el1", "el2"] and models.has(int(data.side)):
 				battle_audio.effect("BlueStasis", models[int(data.side)])
 				_figure_effect("BlueStasis", int(data.side))
+				_stasis_until = elapsed + minf(float(ELCombatEffects.fx_frames(profile, "BlueStasis")) / ELParticleFile.FPS, 2.5)
 		"turn_pos_rune":
 			# Positive player-modifier indicator (EL1 -, EL2).
 			if profile.id in ["el1", "el2"] and models.has(int(data.side)):
@@ -3465,12 +3709,6 @@ func _show_event(data: Dictionary) -> void:
 			if profile.id in ["el1", "el2"] and models.has(int(data.side)):
 				battle_audio.effect("LoseMana")
 				_figure_effect("LoseMana", int(data.side))
-		"stsi_upkeep_draw_cue":
-			# Original EL1 STSI registers a separate Target/Draw
-			# during its own owner's turn-start upkeep callback.
-			if profile.id == "el1" and models.has(int(data.side)):
-				battle_audio.effect("Draw")
-				_figure_effect("Draw", int(data.side))
 		"eten_return_draw_cue":
 			# EL1 Eternal Enchantment: successful
 			# dispel return queues Target/Draw at the enchantment's caster.
@@ -3898,7 +4136,7 @@ func _second_ability_notice(data: Dictionary, source: int) -> void:
 ## «Герой противника» in the first game, «Мой герой» / «Противник» in the second).
 func _hero_name(side: int) -> String:
 	if duel != null and duel.heroes[side].has("title"): return str(duel.heroes[side].title)
-	if _hot_seat() and not String(duel_match.names[side]).is_empty(): return String(duel_match.names[side])
+	if duel_match != null and _hot_seat() and not String(duel_match.names[side]).is_empty(): return String(duel_match.names[side])
 	var keys := ["CtrlDUMyHero", "CtrlDUEnemyHero"] if profile.id == "el1" else ["CtrlDuMyHero", "CtrlDuEnemyHero"]
 	# "My hero" is the viewer's, who is not always side 0 (a campaign battle
 	# may seat the player second).
@@ -3955,6 +4193,7 @@ func _pend_cast_effects(data: Dictionary, artifact: bool, gesture := 0.0) -> voi
 	# Incursion has an automatic target for LoseMana and its camera shot.
 	var target := 1 - int(data.side) if card == "INCR" else int(data.get("target", -1))
 	_effect_cast = {"card": card, "side": data.side, "target": target, "affected": [], "hit": hit, "release": release, "artifact": artifact, "gesture": gesture, "power": int(data.get("power", 0)), "tap_life_landed": false, "at": elapsed}
+	if duel is ELAllodsDuel and is_instance_valid(effects): EffectTable.Islands.charge(effects, models.get(int(data.side)), card, release)
 	if card == "FURY": _effect_cast.fury_buffs = []
 	if duel.is_summon(card):
 		_effect_cast.arrival_buffs = []
@@ -4063,6 +4302,8 @@ func _result_delay(data: Dictionary) -> float:
 		delay = maxf(delay, _cast_remaining("release"))
 	# A combat life drain heals when its DrainLife effect reaches the hero.
 	if bool(data.get("drain", false)) and not _skip_drain(): delay = maxf(delay, _drain_seconds())
+	# An unpaid Stasis is dispelled once the turn's Stasis sign has played (#486).
+	if data.get("kind") == "trigger_cue" and data.get("card") == "STSI": delay = maxf(delay, _stasis_until - elapsed)
 	var id := _result_figure(data)
 	var after := elapsed
 	if id >= 0: after = float(_figure_due.get(id, elapsed)) if _hits_waiting.has(id) else elapsed
@@ -4073,6 +4314,8 @@ func _result_delay(data: Dictionary) -> float:
 ## until its anchor.
 func _hold_result(data: Dictionary) -> void:
 	if data.get("kind") == "heal" and data.get("card") == "CHNL" and _effect_cast.get("card") == "CHNL": data.trade = _effect_cast
+	if profile is ELAllodsProfile and _hold_for_shot(data): return
+	if _hold_for_arrival(data): return
 	var delay := _result_delay(data)
 	_anchor_followers(data, delay)
 	if delay <= 0.0:
@@ -4095,7 +4338,16 @@ func _late_result(data: Dictionary, id: int) -> void:
 	if data.has("shown"): presentation.resolve_wait(int(data.shown.serial))
 	_land_result(data)
 	if id >= 0 and _hits_waiting.has(id): return
+	_settle_action(id)
 	_show_waiting_ending()
+
+## An action clip that ended while a result still waited for its figure holds
+## its last frame (_animation_done). A result without a hurt or death clip,
+## such as a Pale enchanter's own Mystic, must send the figure back to its
+## idle, or the computer waits for that clip for ever (_ai_may_act).
+func _settle_action(id: int) -> void:
+	var model: ELModel = models.get(id)
+	if is_instance_valid(model) and not model.playing and String(model.clip) in ACTION_CLIPS: _animation_done(model.clip, id)
 
 func _land_result(data: Dictionary) -> void:
 	_note_shown(data, true)
@@ -4125,6 +4377,11 @@ func _anchor_followers(data: Dictionary, delay: float) -> void:
 				if cue > 0.0 or delay > 0.0:
 					if _trigger_hit.is_empty(): call_deferred("_clear_trigger_hit")
 					_trigger_hit = {"target": int(data.target), "hit": delay + cue}
+			elif profile is ELAllodsProfile and models.has(int(data.get("target", -1))):
+				var own: Array = EffectTable.Islands.trigger(String(data.get("card", "")))
+				if not own.is_empty() and EffectTable.Islands.is_ei(own[0]):
+					if _trigger_hit.is_empty(): call_deferred("_clear_trigger_hit")
+					_trigger_hit = {"target": int(data.target), "hit": delay + ELCombatEffects.effect_hit_delay(profile, own[0])}
 
 ## Seconds left until the pending cast's `key` moment ("hit" or "release"),
 ## counted from the cast's own event.
@@ -4227,7 +4484,9 @@ func _show_hit(data: Dictionary) -> void:
 		if not (id < 2 and not ending.is_empty()):
 			# A death in the same frame replaces the hurt sound (and clip).
 			battle_audio.hurt(model)
-			model.play("uhit")
+			# An EI figure hit on its way keeps its stride: the standing hit
+			# would slide it over the ground in one pose until it arrives.
+			if not (id >= 2 and profile is ELAllodsProfile and is_instance_valid(melee) and melee.moving(id)): model.play("uhit")
 			if id < 2: model.flash(HERO_HIT_FLASH, 0.1)
 		_float_number(id, int(data.amount))
 		return
@@ -4421,7 +4680,11 @@ func _start_cast_effects() -> void:
 	if not pending.get("camera_shown", false): _auto_cast(pending)
 	if pending.has("trap_jammers"): _hold_trap_jammers(pending)
 	if not pending.is_empty() and _hold_arrival(pending): return
+	if pending.has("shot_results"): _land_shot(pending.shot_results)
 	if pending.is_empty() or not is_instance_valid(effects): return
+	if duel is ELAllodsDuel and duel.island(pending.card) and not duel.is_summon(pending.card):
+		EffectTable.Islands.play(effects, models, pending)
+		return
 	if pending.card == "FURY":
 		for cue: Dictionary in pending.fury_buffs:
 			_show_aura_cue(cue)
@@ -5266,6 +5529,8 @@ func _begin_ending(winner: int) -> void:
 	var length := 0.0
 	for side in 2:
 		if side != winner and models.has(side): length = maxf(length, maxf(models[side].clip_seconds("udeath"), 0.0))
+	# The game-over sound waits for the end of the cry.
+	if _own_islander_fell(winner): length = maxf(length, battle_audio.cry_seconds)
 	ending = {"winner": winner, "stage": "dying", "clock": 0.0, "length": length}
 	ELCrashReport.trace("battle over: %s, round %d" % ["side %d wins" % winner if winner >= 0 else "draw", duel.round_number if duel != null else -1])
 
@@ -5294,13 +5559,19 @@ func _step_ending(delta: float) -> void:
 		ending.stage = "victory"
 		ending.clock = 0.0
 		ending.length = 0.0
+		# The player's own Evil Islands hero has fallen: that game's own sound
+		# takes the place of the opponent's fanfare, and plays on past the battle.
+		var mourned := _own_islander_fell(winner)
+		if mourned:
+			ELBattleAudio.IslandMusic.mourned = Time.get_ticks_msec()
+			ending.fanfare = battle_audio.play_detached(ELBattleAudio.IslandMusic.GAME_OVER)
 		if winner >= 0 and models.has(winner):
 			var model: ELModel = models[winner]
 			# The fanfare of the winner's colour, for a hero figure (he*) only.
 			# Both originals end the battle (GameOver) when the winner's
 			# victory clip ends, whatever the fanfare: it plays on, never cut,
 			# past the battle's close.
-			if String(model.template).begins_with("he"):
+			if String(model.template).begins_with("he") and not mourned:
 				var fanfare := ELBattleAudio.victory_fanfare(profile, duel.heroes[winner])
 				ending.fanfare = battle_audio.play_detached(fanfare)
 				if float(ending.fanfare) > 0.0: ending.fanfare = minf(float(ending.fanfare), ELAudio.audible_length(ELAudio.sound(profile, fanfare)))
@@ -5315,6 +5586,13 @@ func _step_ending(delta: float) -> void:
 	ending.stage = "over"
 	# GameOver: a campaign battle closes and the map fades back in.
 	if _campaign_battle() != null and duel.phase == ELDuel.Phase.FINISHED: _close_campaign_battle()
+
+func _own_islander_fell(winner: int) -> bool:
+	if not profile is ELAllodsProfile or not (profile as ELAllodsProfile).has_sound(ELBattleAudio.IslandMusic.GAME_OVER): return false
+	if winner >= 0 and _local_side(winner): return false
+	for side in 2:
+		if side != winner and _local_side(side) and models.has(side) and String(models[side].get_meta("sound_directory", "")).begins_with("island_"): return true
+	return false
 
 ## A map battle that is over fades to black, and the map then fades in from
 ## the black (#329), in both games. The second game's after-battle step
@@ -5615,6 +5893,11 @@ func _start_ability_action(data: Dictionary, source: int) -> bool:
 					battle_audio.unit(wall, clip.trim_prefix("u"))
 					started = true
 				break
+	# EI's casters and archers have one attack clip for every shot. The
+	# Banshee's bolt and a crossbow's arrow leave on its impact frame.
+	if data.ability in ["island_bolt", "island_bow"] and _action_clips_shown() and models[source].template.begins_with("island_") and models[source].play("uattack"):
+		battle_audio.unit(models[source], "attack")
+		started = true
 	# Both editions' Kobold Shaman (cr206) has a 58-frame uinstant but no
 	# figure instant.wav: it swings its staff without a sound of its own, and
 	# its RedZap leaves the staff at the swing's impact frame.
@@ -5809,6 +6092,7 @@ func _ability_landing(card: String, ability: String) -> float:
 			"finish":
 				var items := EffectTable.ability_effects(profile.id, card)
 				return ELCombatEffects.fx_frames(profile, String(items[0][0])) / ELParticleFile.FPS if not items.is_empty() else 0.0
+	if profile is ELAllodsProfile and EffectTable.Islands.ABILITIES_EI.has(card): return ELCombatEffects.ability_hit_delay(profile, card)
 	# The first game's creature effects keep their start, except the giant
 	# fingus's FingusSpit and the spores (MonstersHit at frame 10).
 	if profile.id == "el1" and not (card == "GIFG" or ability == "spores"): return 0.0
@@ -5911,6 +6195,9 @@ func _idle_sound(clip: String, model: ELModel) -> void:
 	elif clip.begins_with("cspecial") and clip.trim_prefix("cspecial").is_valid_int():
 		action = "idle%02d" % int(clip.trim_prefix("cspecial"))
 	if action.is_empty() or not is_instance_valid(battle_audio): return
+	if model.template.begins_with("island_"):
+		battle_audio.unit(model, action)
+		return
 	var path: String = battle_audio.unit_path(model, action)
 	if not path.is_empty() and ELAudio.sound(profile, path) != null: battle_audio.play(path)
 
@@ -5919,7 +6206,7 @@ func _footfall(clip: String, id: int) -> void:
 	if models.has(id) and is_instance_valid(melee) and melee.stepping(id, clip): battle_audio.step(models[id])
 
 func _animation_done(clip: String, id: int) -> void:
-	if not models.has(id) or _hits_waiting.has(id) or models[id].get_meta("returning", false):
+	if not models.has(id) or (_hits_waiting.has(id) and not _arrival_results.has(id)) or models[id].get_meta("returning", false):
 		return
 	if is_instance_valid(melee) and melee.moving(id): return
 	var model: ELModel = models[id]
@@ -6051,7 +6338,8 @@ func creature_icons(id: int) -> Array:
 	if c.is_empty() or (models.has(id) and models[id].get_meta("dying", false)): return []
 	var result: Array = []
 	if _shown_resting(id, c): result.append(ELCombatSymbols.ICON_CODES[0])
-	if c.sick: result.append(ELCombatSymbols.ICON_CODES[1])
+	# An island creature given Haste need not wait.
+	if c.sick and not (duel is ELAllodsDuel and duel.creatures.has(id) and duel._hasty(duel.creatures[id])): result.append(ELCombatSymbols.ICON_CODES[1])
 	var stats := _shown_creature_stats(id, c)
 	result.append_array(stats.marks if stats.has("marks") else _ability_marks(id, c))
 	return result
@@ -6074,14 +6362,24 @@ func _ability_marks(id: int, c: Dictionary) -> Array:
 	var result: Array = []
 	for bit in marks.size():
 		if marks[bit]: result.append(ELCombatSymbols.ICON_CODES[bit + 2])
+	if duel is ELAllodsDuel: return ELAllodsSymbols.creature_row(duel, id, c, result)
 	return result
+
+## What waits on a hero of an island duel. While the screen is behind the
+## rules the last row stays, so it does not tell of a spell not yet shown.
+var _hero_symbol_rows := {}
+func _hero_symbols(side: int) -> Array:
+	if duel is not ELAllodsDuel or not bool(settings.values.get("ability_icons", true)): return []
+	if _hero_symbol_rows.get("duel") != duel.get_instance_id(): _hero_symbol_rows = {"duel": duel.get_instance_id()}
+	if not _display_active(): _hero_symbol_rows[side] = ELAllodsSymbols.hero_row(duel, side)
+	return _hero_symbol_rows.get(side, [])
 
 ## Where a figure's marks hang: the original reads the model's animated
 ## "numbers" node; a model without one, or whose clip leaves it
 ## at the feet, uses the top of its meshes.
 func _numbers_point(model: ELModel) -> Vector3:
 	var part: Node3D = model.parts.get("numbers")
-	if part != null and model.clips.get(model.clip, {}).has("numbers"):
+	if part != null and model.clips.get(model._take, {}).has("numbers"):
 		var mesh: Mesh = model._mesh_cache.get("base/numbers")
 		var at := part.global_transform * mesh.get_aabb().get_center() if mesh != null else part.global_position
 		if at.y - model.global_position.y > 0.15: return model.position + (at - model.global_position)
@@ -6165,9 +6463,9 @@ static func rail_slide(button: Control, shift: float) -> Tween:
 	var release := func() -> void: if box != null and box.sort_children.is_connected(keep): box.sort_children.disconnect(keep)
 	tween.finished.connect(release)
 	button.tree_exiting.connect(release)
-	state.tween = tween
-	state.release = release
-	button.set_meta("rail_slide", state)
+	# Both callbacks close over state. Keep them on the button instead of
+	# inside that dictionary, or every slide retains its own Tween.
+	button.set_meta("rail_slide", {"position": state, "tween": tween, "release": release})
 	return tween
 
 ## Stops a card's running slide; returns how far it still stood from its place.
@@ -6179,7 +6477,7 @@ static func rail_slide_stop(button: Control) -> float:
 	if tween == null or not tween.is_valid() or not tween.is_running(): return 0.0
 	tween.kill()
 	(state.release as Callable).call()
-	return float(state.shift)
+	return float(state.position.shift)
 
 ## The picture of a card leaving the hand shrinks and fades where it stood.
 func _rail_leave(card: Dictionary) -> void:
@@ -6282,6 +6580,9 @@ func _refresh() -> void:
 		button.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE if ELTouchInput.enabled else BaseButton.ACTION_MODE_BUTTON_PRESS
 		var price := "%d + X" % duel.cost(card) if duel.variable_power(card) and ELCatalog.rule(profile, card).get("x_source") != "health" else str(duel.cost(card))
 		button.tooltip_text = card_tooltip(card)
+		if duel is ELAllodsDuel:
+			ELAllodsSession.mark_overflow(button, place >= 5 and not peek and hand_side == duel.attacker and duel.phase != ELDuel.Phase.FINISHED, duel.catalogue().russian)
+			if not peek: ELAllodsRuneBar.mark_hand(button, duel, hand_side, card)
 		if helper_overlay():
 			button.tooltip_text += "\n%s ether" % price
 			if uses >= 0:
@@ -6292,7 +6593,7 @@ func _refresh() -> void:
 		button.set_meta("card", card)
 		button.set_meta("hand_index", index)
 		button.set_meta("charges", uses)
-		button.disabled = peek or not _human_turn() or not duel.can_cast_from_hand(index)
+		button.disabled = peek or not _human_turn(true) or not duel.can_cast_from_hand(index)
 		_list_look().dress(button)
 		if not peek and index >= 0 and index == selection: _selection_outline(button)
 		if not peek and index >= 0 and index == blink_index: _tutorial_blink(button)
@@ -6436,12 +6737,12 @@ func _refresh_hand_buttons() -> void:
 	var peek := game_console != null and game_console.enemy_hand(duel)
 	var side := duel.active_side()
 	var hero: Dictionary = duel.heroes[side]
-	var key := [_human_turn(), peek, duel.phase, side, duel.turn_serial, int(hero.mana), int(hero.channels), hero.hand.size(), duel.creatures.size(), hand.get_child_count()]
+	var key := [_human_turn(true), peek, duel.phase, side, duel.turn_serial, int(hero.mana), int(hero.channels), hero.hand.size(), duel.creatures.size(), hand.get_child_count()]
 	if key == _hand_key: return
 	_hand_key = key
 	for child in hand.get_children():
 		if not (child is TextureButton and child.has_meta("hand_index")) or child.is_queued_for_deletion(): continue
-		(child as TextureButton).disabled = peek or not _human_turn() or not duel.can_cast_from_hand(int(child.get_meta("hand_index")))
+		(child as TextureButton).disabled = peek or not _human_turn(true) or not duel.can_cast_from_hand(int(child.get_meta("hand_index")))
 
 func _attack_all() -> void:
 	if not _human_turn() or duel.phase != ELDuel.Phase.ATTACK: return
@@ -6572,7 +6873,7 @@ func _side_name(side: int) -> String:
 	if side == 1 and arena_run != null and duel == _arena_battle:
 		return str(arena_run.opponent.get("name", "Arena AI"))
 	if duel != null and duel.heroes[side].has("title"): return str(duel.heroes[side].title)
-	if _hot_seat() and not String(duel_match.names[side]).is_empty(): return String(duel_match.names[side])
+	if duel_match != null and _hot_seat() and not String(duel_match.names[side]).is_empty(): return String(duel_match.names[side])
 	return "Player 1" if side == 0 else ("Practice AI" if mode_select.selected == 0 else "Player 2")
 
 ## Remake setting "helper_overlay" (default off): remake-only English readouts
@@ -6787,7 +7088,8 @@ func _artifact_use_note(side: int) -> String:
 ## The tooltip of a state or ability icon over a figure, both games: the
 ## icon's caption and its description (T_CREATURE_ICON_<n>C, "\n",
 ## T_CREATURE_ICON_<n>), as in both originals.
-func icon_tip_text(bit: int) -> String:
+func icon_tip_text(bit: int, id := -1) -> String:
+	if bit >= ELCombatSymbols.ICON_CODES.size(): return ELAllodsSymbols.tip(duel, id, ELCombatSymbols.code_of_bit(bit)) if duel is ELAllodsDuel else ""
 	var number := bit + 1
 	var caption := _original_text("T_CREATURE_ICON_%02dC" % number, "")
 	var body := _original_text("T_CREATURE_ICON_%02d" % number, "")
@@ -6802,7 +7104,7 @@ func _figure_tip(at: Vector2) -> Dictionary:
 	# An icon over a figure names its own state or ability, not the figure.
 	var icon := _icon_at(at)
 	if not icon.is_empty():
-		var text := icon_tip_text(int(icon.bit))
+		var text := icon_tip_text(int(icon.bit), int(icon.id))
 		if not text.is_empty():
 			var tip := ELCombatTooltip.text_content(text)
 			tip.figure_id = 1000000 + int(icon.id) * 64 + int(icon.bit)
@@ -7300,6 +7602,7 @@ func _build_ui() -> void:
 	menu.add_theme_stylebox_override("panel", _style(Color("111710f5")))
 	menu.visible = false
 	menu.visibility_changed.connect(func():
+		if menu.visible: ELUiSounds.cover(menu, _shown_profile())
 		if menu.visible: menu.move_to_front())
 	var menu_scroll := ScrollContainer.new()
 	menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -7583,14 +7886,15 @@ func _close_remake_menu() -> void:
 	menu.hide()
 	_refresh()
 
-func _overlay_open() -> bool:
+func _overlay_open(beside_power := false) -> bool:
+	if allods and allods.blocking(): return true
 	if game_console != null and game_console.visible: return true
 	if _network_battle_chat != null and _network_battle_chat.visible: return true
 	if ELWikiScreen.is_open(): return true
 	if puzzle_mode != null and puzzle_mode.blocking(): return true
 	if _expedition_screen != null and _expedition_screen.visible: return true
 	if _arena_screen != null and _arena_screen.visible: return true
-	return (first_tutorial != null and first_tutorial.visible) or (options_host != null and options_host.is_visible_in_tree()) or movie_player != null or (front_menu != null and front_menu.is_visible_in_tree()) or (setup_panel != null and setup_panel.visible) or (menu != null and menu.visible) or (settings_dialog != null and settings_dialog.visible) or (campaign_setup != null and campaign_setup.visible) or (power_dialog != null and power_dialog.visible) or (tutorial_quit != null and tutorial_quit.visible) or (esc_menu != null and esc_menu.visible) or (replay_quit != null and replay_quit.visible) or replay_inventory != null
+	return (first_tutorial != null and first_tutorial.visible) or (options_host != null and options_host.is_visible_in_tree()) or movie_player != null or (front_menu != null and front_menu.is_visible_in_tree()) or (setup_panel != null and setup_panel.visible) or (menu != null and menu.visible) or (settings_dialog != null and settings_dialog.visible) or (campaign_setup != null and campaign_setup.visible) or (not beside_power and power_dialog != null and power_dialog.visible) or (tutorial_quit != null and tutorial_quit.visible) or (esc_menu != null and esc_menu.visible) or (replay_quit != null and replay_quit.visible) or replay_inventory != null or _round_deck != null
 
 func _console_visibility(opened: bool) -> void:
 	if opened and _network_battle_chat != null and _network_battle_chat.visible:
@@ -7649,6 +7953,7 @@ func _open_settings_dialog() -> void:
 	_settings_menu = null
 	settings_dialog.theme = _settings_theme()
 	add_child(settings_dialog)
+	ELUiSounds.cover(settings_dialog, _shown_profile())
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
 	settings_dialog.add_child(body)
@@ -7791,7 +8096,7 @@ func _settings_tools(row: Control) -> void:
 	export_log.text = _t("Export log…")
 	export_log.focus_mode = Control.FOCUS_NONE
 	export_log.tooltip_text = _t("Save or copy the game's log with the system information, to send it with a bug report.")
-	export_log.pressed.connect(func(): ELCrashReportBox.open(self, {}))
+	export_log.pressed.connect(func(): ELUiSounds.cover(ELCrashReportBox.open(self, {}), _shown_profile()))
 	row.add_child(export_log)
 	# Adding, removing or switching games, outside a running campaign.
 	if campaign_view == null and _campaign_battle() == null:
@@ -8608,6 +8913,8 @@ func _day_night_light() -> Dictionary:
 		if campaign_view.state != null and campaign_view.state.map.profile.id == "el2":
 			map_light.moon_energy = ELDayNight.SECOND_MAP_MOON_ENERGY
 			map_light.night_ambient = ELDayNight.SECOND_MAP_NIGHT_AMBIENT
+			var story: ELProfile = campaign_view.state.map.profile
+			if story is ELAllodsCampaignProfile: map_light.fixed_phase = story.fixed_phase(campaign_view.state.map.id)
 		return map_light
 	if is_instance_valid(arena): return {"light": arena.light, "environment": arena.environment_settings,
 		"night_ambient": ELDayNight.ARENA_NIGHT_AMBIENT, "moon_energy": ELDayNight.ARENA_MOON_ENERGY,
@@ -9222,7 +9529,8 @@ func _battle_host() -> ELFrontMenu:
 		options_host.console_captures = _battle_host_keys
 		options_host.settings = settings
 		options_layer.add_child(options_host)
-		if not options_host.build({profile.id: profile}, profile.id):
+		var options_profile: ELProfile = profiles[profile.id] if profile is ELAllodsProfile else profile
+		if not options_host.build({profile.id: options_profile}, profile.id):
 			options_layer.queue_free()
 			options_host = null
 			return
@@ -9331,6 +9639,11 @@ func _close_campaign_setup() -> void:
 	campaign_setup.queue_free()
 	campaign_setup = null
 
+## The mounted games as `scenario` (a chapter row, a progress or a save's) is
+## played: the story campaign with Evil Islands brings its own second game.
+func _chapter_profiles(scenario: Variant) -> Dictionary:
+	return ELAllodsCampaignProfile.profiles_for(profiles, scenario)
+
 func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, restored: Dictionary = {}, online: ELStrategicSession = null) -> void:
 	if arena_run != null:
 		_notice("Return to the main menu to pause the Arena run first.")
@@ -9343,6 +9656,7 @@ func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, res
 	# The original goes straight from the briefing to the map: no battle
 	# scene or earlier map stays on screen while the chapter builds.
 	var cover := _loading_cover(profiles[edition])
+	var games := _chapter_profiles(restored.state.scenario if not restored.is_empty() else scenario)
 	var stage_was_visible := stage != null and stage.visible
 	if stage != null: stage.hide()
 	set_process(false)
@@ -9350,7 +9664,7 @@ func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, res
 	# A second-game chapter chosen from the chapter list joins the campaign
 	# order at its row (no carried data); menu chapters bring their progress.
 	if edition == "el2" and restored.is_empty() and not scenario.has(ELSecondCampaign.KEY) and scenario.has("campaign") and profiles.has(edition):
-		var progress := ELSecondCampaign.for_chapter(profiles[edition], str(scenario.campaign), scenario, difficulty)
+		var progress := ELSecondCampaign.for_chapter(games[edition], str(scenario.campaign), scenario, difficulty)
 		if not progress.is_empty():
 			if ELAIChoice.valid(scenario.get("ai")): progress.ai = ELAIChoice.normalized(scenario.ai)
 			scenario = scenario.duplicate()
@@ -9358,8 +9672,12 @@ func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, res
 	var previous := campaign_view
 	if previous != null: previous.paused = true
 	await get_tree().process_frame
+	# Before the map: its panels show these portraits.
+	if games[edition] is ELAllodsProfile: await ELAllodsStudio.prepare(self, games[edition])
 	cover.panel.stage = 2
 	cover.panel.queue_redraw()
+	if games[edition] is ELAllodsCampaignProfile:
+		await ELAllodsEndScene.prepare(self, games[edition], func(done: float) -> void: cover.panel.show_progress(done * 0.15, false))
 	await get_tree().process_frame
 	if online != null and (online != strategic_session or not online.link.live):
 		cover.queue_free()
@@ -9375,7 +9693,7 @@ func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, res
 	campaign_view.battle_start_still = bool(settings.values.get("first_battle_start_still", false))
 	add_child(campaign_view)
 	_use_edition(edition)
-	if not campaign_view.build(profiles[edition], scenario, settings, difficulty, restored):
+	if not campaign_view.build(games[edition], scenario, settings, difficulty, restored):
 		cover.queue_free()
 		_release_menu_music()
 		if stage != null: stage.visible = stage_was_visible
@@ -9580,14 +9898,14 @@ class LoadingPanel extends Control:
 
 	## Fills the bar to `fraction` (0..1) of its pieces and shows it at once:
 	## the chapter is built in one long call, so the frame is drawn here.
-	func show_progress(fraction: float) -> void:
+	func show_progress(fraction: float, immediate := true) -> void:
 		var last := 1
 		for piece: Dictionary in pieces: last = maxi(last, int(piece.step))
 		var next := clampi(1 + roundi(clampf(fraction, 0.0, 1.0) * (last - 1)), 1, last)
 		if next <= stage: return
 		stage = next
 		queue_redraw()
-		if DisplayServer.get_name() != "headless": RenderingServer.force_draw(false)
+		if immediate and DisplayServer.get_name() != "headless": RenderingServer.force_draw(false)
 
 	func build(source: ELProfile) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -9784,6 +10102,10 @@ func _begin_encounter(_hero: int, _opponent: int, fresh := true) -> void:
 			if not _encounter_start.is_empty(): _white_lord_start = _encounter_start.duplicate(true)
 		elif not _white_lord_start.is_empty(): _encounter_start = _white_lord_start.duplicate(true)
 	else: _white_lord_start = {}
+	if battle is ELAllodsDuel and allods == null:
+		# The choices of island spells (visions, modes, graveyards) live there.
+		allods = ELAllodsSession.new()
+		add_child(allods)
 	_start(battle.profile.id, battle.setup, battle)
 	ui.show()
 	_show_map_affects()
@@ -9855,14 +10177,14 @@ func _resume_campaign(newest := false, manual := "", edition := "") -> void:
 	if strategic_session != null: return
 	if edition.is_empty(): edition = front_menu.edition if front_menu != null and not front_menu.edition.is_empty() else (profile.id if profile != null else "el1")
 	if manual.is_empty(): manual = ELSingleScenario.campaign_file(edition)
-	var automatic := ELSecondCampaign.AUTOSAVE
-	if newest and edition == "el2" and profiles.has("el2") and FileAccess.file_exists(automatic) and (not FileAccess.file_exists(manual) or FileAccess.get_modified_time(automatic) >= FileAccess.get_modified_time(manual)):
+	var automatic := ELSecondCampaign.newest_autosave(profiles)
+	if newest and edition == "el2" and profiles.has("el2") and not automatic.is_empty() and (not FileAccess.file_exists(manual) or FileAccess.get_modified_time(automatic) >= FileAccess.get_modified_time(manual)):
 		var progress := ELSecondCampaign.read(automatic)
 		if not progress.is_empty():
 			_show_campaign_map(progress)
 			return
 	var codec := ELAdventureSave.new()
-	var restored := codec.read(manual, profiles)
+	var restored := _read_chapter(codec, codec.read_document(manual))
 	if restored.is_empty():
 		ELCrashReport.trace("load refused: " + codec.error)
 		# Loading from the menus, which hid themselves: a refused save brings
@@ -9878,6 +10200,18 @@ func _resume_campaign(newest := false, manual := "", edition := "") -> void:
 		return
 	restored.state.reroll_pending_skill_offers()
 	_begin_campaign(restored.state.map.profile.id, {"file_name": restored.state.map.id, "script": restored.state.script_name}, restored.state.difficulty, restored)
+
+## Decodes an adventure save with the games it was played on, or says which
+## one is missing.
+func _read_chapter(codec: ELAdventureSave, document: Variant) -> Dictionary:
+	if document is Dictionary:
+		var objects: Variant = document.get("objects")
+		var refusal := ELAllodsCampaignProfile.refusal(profiles, document.get("scenario"), objects if objects is Array else [])
+		if not refusal.is_empty():
+			codec.error = refusal
+			return {}
+		return codec.decode(document, _chapter_profiles(document.get("scenario")))
+	return codec.decode(document, profiles) if codec.error.is_empty() else {}
 
 ## A row of a save list (ELSaveSlots): an adventure save, or the second game's
 ## between-chapter campaign autosave, which opens the next chapter's map.
@@ -9907,11 +10241,21 @@ func _load_slot(row: Dictionary) -> void:
 ## Second game: leave the finished chapter for the next chapter's global map.
 ## Without the original front end, the chapter starts directly.
 func _show_campaign_map(progress: Dictionary) -> void:
+	var refusal := ELAllodsCampaignProfile.refusal(profiles, progress, ELAllodsCampaignProfile.carried_heroes(progress))
+	if not refusal.is_empty() and campaign_view != null:
+		campaign_view.notice.text = refusal
+		return
 	if campaign_view != null: _leave_campaign()
+	if not refusal.is_empty():
+		if front_menu != null or _show_front_menu():
+			_show_front_menu_layer()
+			front_menu.duel_ui.show_message(refusal)
+		else: _notice(refusal)
+		return
 	if (front_menu != null or _show_front_menu()) and front_menu.show_campaign_map(progress):
 		_show_front_menu_layer()
 		return
-	var row := ELSecondCampaign.chapter(profiles["el2"], progress) if profiles.has("el2") else {}
+	var row := ELSecondCampaign.chapter(_chapter_profiles(progress)["el2"], progress) if profiles.has("el2") else {}
 	if not row.is_empty(): _begin_campaign("el2", row, int(progress.difficulty))
 
 ## First game: the next chapter goes through the campaign info screen (its
@@ -9993,6 +10337,11 @@ func _save_duel() -> void:
 		_notice("A puzzle cannot be saved.")
 		return
 	var session := {"mode": mode_select.selected, "camera": [camera_yaw, camera_pitch, camera_distance]}
+	if duel is ELAllodsDuel and duel_match == null:
+		var saved := duel.save_file(ELAllodsProfile.save_path(profile.id), session)
+		_notice(ELAllodsText.say("Allods duel saved. Press F9 to resume.", duel.catalogue().russian) if saved else duel.error)
+		_refresh()
+		return
 	if duel_match != null: session.duel_match = duel_match.snapshot()
 	# Each edition has its own quick save; an older shared one first goes to
 	# the edition it holds, so it is not overwritten by the other game's duel.
@@ -10015,6 +10364,8 @@ func _ask_load_duel() -> void:
 	var path := ""
 	if _campaign_battle() != null:
 		path = ELSaveSlots.quick_load_path(campaign_view.state)
+	elif duel is ELAllodsDuel and duel_match == null:
+		path = ELAllodsProfile.save_path(profile.id)
 	else:
 		ELMatchSave.migrate_quick_save()
 		path = ELMatchSave.quick_save_path(duel.profile.id if duel != null and duel.profile != null else (profile.id if profile != null else launch_profile))
@@ -10058,6 +10409,9 @@ func _load_duel(wanted := "") -> void:
 		return
 	menu.hide()
 	ELCrashReport.trace("battle load")
+	if duel is ELAllodsDuel and allods and duel_match == null and _campaign_battle() == null and wanted.is_empty():
+		allods.load_game()
+		return
 	if _campaign_battle() != null:
 		_resume_campaign(false, ELSaveSlots.quick_load_path(campaign_view.state), campaign_view.state.map.profile.id)
 		return
@@ -10075,8 +10429,19 @@ func _load_duel(wanted := "") -> void:
 	if not profiles.has(edition):
 		_notice("Import the original game edition used by this save.")
 		return
-	var restored := ELDuel.new()
-	if not restored.restore(profiles[edition], document):
+	var source: ELProfile = profiles[edition]
+	var setup: Variant = document.state.get("setup")
+	var players: Variant = setup.get("players") if setup is Dictionary else null
+	if players is Array and players.any(func(player: Variant) -> bool: return player is Dictionary and player.get("faction") == ELAllodsProfile.COLOR):
+		# The Allods tables follow the card balance the battle began with.
+		if edition == "el1": ELSecondBalance.apply(profiles.el1, profiles.get("el2"), bool(setup.get("second_balance", false)))
+		source = ELAllodsProfile.for_players(source, players)
+		if source == null:
+			_notice(ELAllodsText.say(NEEDS_ISLANDS, ELRemakeText.language(profiles[edition]) == "ru"))
+			return
+		await _allods_pictures(edition)
+	var restored: ELDuel = ELAllodsDuel.new() if source is ELAllodsProfile else ELDuel.new()
+	if not restored.restore(source, document):
 		_notice(restored.error)
 		return
 	var session := ELMatchSave.session(document.get("session"))
@@ -10087,7 +10452,7 @@ func _load_duel(wanted := "") -> void:
 	var restored_match: ELDuelMatch = null
 	if saved_match is Dictionary:
 		restored_match = ELDuelMatch.new()
-		if not restored_match.restore(profiles[edition], saved_match) or restored_match.finished(): restored_match = null
+		if not restored_match.restore(source, saved_match) or restored_match.finished(): restored_match = null
 	_match_starting = restored_match != null
 	# A loaded battle draws afresh, save a Duel mode match, whose recording
 	# replays its rounds from their seeds.
@@ -10248,7 +10613,7 @@ func _removal_allowed(enchantment: Dictionary, subject := selected_creature) -> 
 	return duel._legal_cast_option(side, card, rule, holder, choice)
 
 ## Enchantments whose own ability a creature uses from the strip.
-const ENCHANTMENT_ABILITIES := {"ENFL": "wake", "WNPZ": "unparalyze", "IMMB": "awaken"}
+const ENCHANTMENT_ABILITIES := {"ENFL": "wake", "WNPZ": "unparalyze", "IMMB": "awaken", "IE08": "island_bow"}
 
 ## The ability an enchantment of the selected character grants, or {}.
 ## `listed` is the character's duel.abilities when the caller already has
@@ -10324,6 +10689,7 @@ func _ability_card(ability: Dictionary) -> String:
 
 ## The card whose icon and text stand for ability `key` of character `subject`.
 func _ability_card_of(subject: int, key: String) -> String:
+	if key == "island_bolt": return "IC20"
 	var ability := {"key": key}
 	if subject in [0, 1]:
 		# A hero's ability is "<effect>:<enchantment id>": the enchantment's card.
@@ -10906,6 +11272,7 @@ func _open_content_setup(edition := "") -> void:
 	content_setup = ELContentSetup.new()
 	for each: String in profiles: content_setup.mounted[each] = profiles[each].root
 	content_setup.kit = ELMenuKit.for_profile(profile)
+	ELUiSounds.cover(content_setup, profile)
 	if edition.is_empty(): edition = profile.id if profile != null else launch_profile
 	content_setup.selected = edition if edition in ELContentLibrary.EDITIONS else "el1"
 	layer.add_child(content_setup)
@@ -10965,6 +11332,11 @@ func _show_front_menu() -> bool:
 	if not _save_expedition_before_exit(): return false
 	var edition := profile.id if profile != null else launch_profile
 	if not profiles.has(edition) or not ELFrontMenu.supports(profiles[edition]): return false
+	# A round just played still has its result to show.
+	if duel is ELAllodsDuel and not (front_menu == null and duel_match != null and match_round_recorded):
+		_drop_battle()
+		profile = profiles[edition]
+		_use_second_balance()
 	# Never discard a live Arena action/result after a failed checkpoint.
 	if arena_run != null:
 		if _arena_battle != null:
@@ -10987,7 +11359,7 @@ func _show_front_menu() -> bool:
 	if _arena_screen != null and _arena_screen.visible:
 		_arena_screen.hide()
 		_arena_screen.show_run(null)
-	_close_network_deck()
+	_close_round_deck()
 	_drop_network_chat()
 	if network_duel != null:
 		if front_menu != null: front_menu.replay_ui.recording = null
@@ -11020,6 +11392,8 @@ func _show_front_menu() -> bool:
 			_hide_front_menu()
 			_open_setup())
 		front_menu.duel_match_requested.connect(_begin_duel_match)
+		front_menu.duel_ui.wait_for_pictures = func(): await _allods_pictures(front_menu.edition)
+		front_menu.allods_requested.connect(_open_allods)
 		front_menu.expedition_requested.connect(_open_expedition)
 		front_menu.arena_requested.connect(_open_arena)
 		front_menu.autochess_requested.connect(_open_autochess)
@@ -11150,7 +11524,7 @@ func _close_network_lobby() -> void:
 		network_duel = null
 
 func _begin_network_duel(battle: ELDuel) -> void:
-	_close_network_deck()
+	_close_round_deck()
 	if _network_lobby != null: _close_network_lobby()
 	_hide_front_menu()
 	if not is_in_group(&"live_network_duel"): add_to_group(&"live_network_duel")
@@ -11165,6 +11539,7 @@ func _build_network_chat() -> void:
 	_network_battle_chat = ELNetworkChat.new()
 	ui.add_child(_network_battle_chat)
 	_network_battle_chat.build(network_duel)
+	ELUiSounds.cover(_network_battle_chat, network_duel.profile)
 	_network_battle_chat.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_network_battle_chat.offset_left = 24
 	_network_battle_chat.offset_top = -336
@@ -11178,6 +11553,7 @@ func _build_network_chat() -> void:
 	_network_chat_button.pressed.connect(func():
 		if _network_battle_chat.visible or not _overlay_open(): _set_network_chat_open(not _network_battle_chat.visible))
 	ui.add_child(_network_chat_button)
+	ELUiSounds.bind(_network_chat_button, network_duel.profile)
 	_network_chat_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_network_chat_button.offset_left = 24
 	_network_chat_button.offset_top = -174
@@ -11235,44 +11611,36 @@ func _show_network_round() -> void:
 	ELHallOfFame.record_duel(profile, result, names, local)
 	var last := 0 if duel.winner < 0 else (1 if duel.winner == local else -1)
 	network_duel.begin_round_selection()
-	var edit_deck := Callable()
-	if profile.id == "el2" and not result.finished() and network_duel.round_preset().reserve.values().any(func(count: int): return count > 0):
-		edit_deck = _open_network_deck
 	front_menu.replay_ui.recording = network_duel.recording if result.finished() else null
-	front_menu.duel_ui.show_round(result, names, last, result.finished(), local, edit_deck, network_duel.deck_time_remaining())
+	front_menu.duel_ui.show_round(result, names, last, result.finished(), local, network_duel.deck_time_remaining())
 	_show_front_menu_layer()
 
-func _open_network_deck() -> void:
-	if _network_deck != null or network_duel == null: return
-	var panel := ELNetworkDeck.new()
-	_network_deck = panel
-	add_child(panel)
-	panel.build(network_duel)
-	panel.visibility_changed.connect(func():
-		if _network_deck == panel and not panel.visible: _close_network_deck())
-	panel.popup_centered(panel.min_size)
+## Whether the online player has a reserve spell to exchange.
+func _network_reserve() -> bool:
+	return profile.id == "el2" and network_duel.round_preset().reserve.values().any(func(count: int): return count > 0)
 
-func _close_network_deck() -> void:
-	if _network_deck == null: return
-	var panel := _network_deck
-	_network_deck = null
-	panel.hide()
-	panel.queue_free()
+func _close_round_deck() -> void:
+	if _round_deck == null: return
+	_round_deck.queue_free()
+	_round_deck = null
 
 func _wait_for_network_round() -> void:
-	_close_network_deck()
-	if front_menu.screen == "duel_round": front_menu.duel_ui.wait_for_network_round()
+	_close_round_deck()
+	if front_menu.screen == "duel_round":
+		front_menu.duel_ui.wait_for_network_round()
+		_show_front_menu_layer()
 
 func _network_closed(reason: String) -> void:
 	game_console.refresh_chat()
 	if network_duel.match_state != null and network_duel.match_state.finished(): return
+	_close_round_deck()
 	network_duel = null
 	if _network_lobby != null:
 		_network_lobby.set_waiting(false)
 		_network_lobby.set_status(reason)
 	elif _show_front_menu():
 		front_menu.show_screen("mp_start")
-		front_menu.inform_hosted(reason, func(): pass)
+		front_menu.inform_hosted(ELRemakeText.t(reason, front_menu.profile), func(): pass)
 
 func _stage_strategic_save(row: Dictionary) -> void:
 	if _strategic_lobby != null or not profiles.has("el1"): return
@@ -11862,7 +12230,62 @@ func _open_duel_screen(hot_seat := false) -> void:
 	if hot_seat: front_menu.duel_ui.start_hot_seat()
 	else: front_menu.show_screen("duel")
 
+func _open_allods(lobby := false) -> void:
+	if _campaign_battle() != null or network_duel != null or strategic_session != null: return
+	if allods == null:
+		allods = ELAllodsSession.new()
+		add_child(allods)
+	if lobby: allods.open_lobby(profiles[front_menu.edition])
+	else: allods.open(profiles[front_menu.edition])
+
+const NEEDS_ISLANDS := "This duel needs Evil Islands. Switch it on in the main menu."
+
+## The usual loading screen until the Allods cards and heroes of `edition`'s
+## duels are photographed; the Duel screen has started that already.
+func _allods_pictures(edition: String) -> void:
+	var source: ELProfile = profiles[edition]
+	var books := ELAllodsProfile.for_duels(source)
+	if books == null or books.photographed() or DisplayServer.get_name() == "headless": return
+	var cover := _loading_cover(source)
+	var caption := _label("", 22, Color("ffe5b8"))
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_constant_override("outline_size", 6)
+	caption.add_theme_color_override("font_outline_color", Color("130902dc"))
+	cover.panel.add_child(caption)
+	caption.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
+	caption.anchor_top = 0.66
+	caption.anchor_bottom = 0.66
+	var progress := func(done: int, total: int):
+		caption.text = ELAllodsText.say("Preparing portraits   %d / %d", books.russian) % [done + 1, total]
+		cover.panel.show_progress(float(done + 1) / total, false)
+	if front_menu != null and front_menu.profile == source:
+		front_menu.duel_ui.find_books()
+		await front_menu.duel_ui.photograph(progress)
+	else:
+		await ELAllodsStudio.prepare(self, books, progress)
+		books._icons.clear()
+	cover.hide()
+	cover.queue_free()
+
+## The menus take the pictures before a battle. One that begins without them
+## (from a script or over the network) gets them while it runs, heroes first.
+func _fill_allods_pictures() -> void:
+	var books := profile as ELAllodsProfile
+	var shown := duel
+	var fill := func(_done := 0, _total := 0):
+		if duel != shown: return
+		for side in 2:
+			if portraits[side].texture == null and int(portraits[side].get_meta("face", -1)) >= 0: portraits[side].texture = books.portrait(portraits[side].get_meta("face"))
+	if not await ELAllodsStudio.prepare(self, books, fill): return
+	books._icons.clear()
+	fill.call()
+	if duel == shown: _refresh()
+
+func _allods_match(wanted: ELDuelMatch) -> bool:
+	return wanted.presets.any(func(preset: Dictionary) -> bool: return preset.get("faction") == ELAllodsProfile.COLOR)
+
 func _begin_duel_match(started: ELDuelMatch) -> void:
+	if _allods_match(started): await _allods_pictures(started.edition)
 	duel_match = started
 	# The second game records every round of a Duel mode match.
 	match_recording = ELDuelRecording.new() if started.edition == "el2" else null
@@ -11889,7 +12312,11 @@ func _play_match_round(battle_seed := -1, first_side := -1) -> void:
 	var previous := duel
 	_match_starting = true
 	if battle_seed < 0: battle_seed = (duel_match.seed_value + duel_match.played * 0x39) & 0x7fffffff
-	var options := duel_match.round_options(profiles[edition])
+	# The Allods tables are built on the card balance this battle will have.
+	if edition == "el1" and _allods_match(duel_match): _use_second_balance()
+	var source := ELAllodsProfile.for_players(profiles[edition], duel_match.presets)
+	if allods: allods.tray.hide()
+	var options := duel_match.round_options(source if source != null else profiles[edition])
 	if first_side in [0, 1]: options.first_side = first_side
 	_start(edition, options, null, battle_seed)
 	_match_starting = false
@@ -11897,7 +12324,7 @@ func _play_match_round(battle_seed := -1, first_side := -1) -> void:
 		match_recording.track(duel, battle_seed)
 		if duel_match.played == 0: _label_recording()
 	if duel_report != null and duel != null and duel != previous:
-		if duel_match.played == 0: duel_report.open(profiles[edition], duel_match, duel, _match_names())
+		if duel_match.played == 0: duel_report.open(source, duel_match, duel, _match_names())
 		duel_report.round_start(duel_match.played + 1, duel)
 	_first_tutorial_battle()
 	if duel == null or duel == previous:
@@ -11941,11 +12368,7 @@ func _show_round_result() -> void:
 	var last := 0 if duel.winner < 0 else (1 if duel.winner == 0 else -1)
 	if duel_match.edition == "el2":
 		front_menu.replay_ui.recording = match_recording
-		# Between rounds the local players may change their decks (in hot seat
-		# each in turn; player report #77).
-		var edit_deck := Callable()
-		if not duel_match.finished() and _local_deck_sides().size() > 0: edit_deck = _open_local_decks.bind(_local_deck_sides())
-		front_menu.duel_ui.show_round(duel_match, _match_names(), last, duel_match.finished(), 0, edit_deck)
+		front_menu.duel_ui.show_round(duel_match, _match_names(), last, duel_match.finished())
 	elif duel_match.finished(): front_menu.duel_ui.show_result(duel_match, _match_names())
 	else: front_menu.duel_ui.show_round(duel_match, _match_names(), last)
 	_show_front_menu_layer()
@@ -11959,23 +12382,46 @@ func _local_deck_sides() -> Array[int]:
 		if ELLocalRoundDeck.available(duel_match, side): sides.append(side)
 	return sides
 
-var _local_deck: ELNetworkDeck
+## OK on a round's result: as in the original, each player of this computer
+## changes the deck on the round-end screen, one after the other, and then the
+## next round begins (player report #501).
+func _change_decks(sides: Array[int]) -> void:
+	_hide_front_menu()
+	if sides.is_empty(): return _begin_next_round()
+	var host := _battle_host() if duel_match != null and duel_match.hot_seat else null
+	if host == null: return _open_round_deck(sides)
+	host.inform_hosted(_handover_text(sides[0]), _open_round_deck.bind(sides))
+	options_layer.show()
+	host.show()
 
-## Opens the deck change of the first of `sides`; closing it opens the next.
-func _open_local_decks(sides: Array[int]) -> void:
-	if sides.is_empty() or duel_match == null or (_local_deck != null and is_instance_valid(_local_deck)): return
+func _open_round_deck(sides: Array[int]) -> void:
+	_close_round_deck()
 	var side := sides[0]
-	var name := String(duel_match.names[side]) if duel_match.hot_seat else ""
-	var panel := ELNetworkDeck.new()
-	_local_deck = panel
-	add_child(panel)
-	panel.build(ELLocalRoundDeck.new(profile, duel, duel_match, side, name))
-	panel.popup_centered(panel.min_size)
-	panel.visibility_changed.connect(func():
-		if panel.visible: return
-		panel.queue_free()
-		_local_deck = null
-		if sides.size() > 1: _open_local_decks.call_deferred(sides.slice(1)))
+	var played: ELDuelMatch = duel_match if network_duel == null else network_duel.match_state
+	if played == null: return
+	var link: Object = network_duel
+	if link == null: link = ELLocalRoundDeck.new(profile, duel, duel_match, side)
+	var title := str(played.names[side]) if played.hot_seat else str(played.presets[side].get("name", ""))
+	if title.is_empty(): title = _side_name(side)
+	var screen := ELRoundEndDuelView.new()
+	if not screen.edit(profile, link, title, str(played.templates[side])):
+		screen.free()
+		return _begin_next_round()
+	ui.add_child(screen)
+	_round_deck = screen
+	screen.accepted.connect(func():
+		if sides.size() > 1: _open_round_deck(sides.slice(1))
+		else: _begin_next_round())
+	screen.surrendered.connect(func(): _ask_battle("T_MB_SURRENDER", func():
+		if _round_deck == null: return
+		_close_round_deck()
+		_show_front_menu_layer()
+		_duel_round_closed(false)))
+
+func _begin_next_round() -> void:
+	_close_round_deck()
+	if network_duel != null: network_duel.continue_round()
+	else: _play_match_round()
 
 ## Continue after a finished round (end button / Space): the result panel for
 ## a multi-round match, the Duel screen after a single-round duel.
@@ -11990,13 +12436,12 @@ func _continue_match() -> void:
 func _duel_round_closed(proceed: bool) -> void:
 	if network_duel != null and network_duel.match_state != null:
 		if proceed and not network_duel.match_state.finished():
-			network_duel.continue_round()
+			_change_decks([network_duel.local_side] as Array[int] if _network_reserve() else [] as Array[int])
 		elif _show_front_menu(): front_menu.show_screen("mp_start")
 		return
 	if duel_match == null: return
 	if proceed and not duel_match.finished():
-		_hide_front_menu()
-		_play_match_round()
+		_change_decks(_local_deck_sides())
 		return
 	# Second game: OK on the end-of-duel panel, then the match summary.
 	if proceed and duel_match.edition == "el2" and front_menu.screen == "duel_round" and duel_match.rounds >= 2:
@@ -12109,6 +12554,7 @@ func _start_puzzle_attempt(source: ELProfile, attempt: ELPuzzles.Run) -> void:
 ## Leave on the strip, or Back on the list opened from the main menu.
 func _leave_puzzles() -> void:
 	_use_second_balance()
+	ELRemakeText.use(_shown_profile())
 	if front_menu != null and front_menu.is_visible_in_tree(): return
 	if not _show_front_menu(): _open_setup()
 
@@ -12222,8 +12668,11 @@ func _begin_replay(path: String) -> void:
 		_notice("Finish or surrender the campaign battle first.")
 		return
 	var player := ELDuelReplayPlayer.new()
-	var battle := ELDuel.new()
-	if not player.load_file(profiles.el2, path) or not player.begin(battle):
+	var battle: ELDuel = null
+	if player.load_file(profiles.el2, path):
+		if player.profile is ELAllodsProfile: await _allods_pictures("el2")
+		battle = player.new_battle()
+	if battle == null or not player.begin(battle):
 		if front_menu != null and front_menu.is_visible_in_tree(): front_menu.duel_ui.show_message(player.error, Callable(), false, 300.0)
 		else: _notice(player.error)
 		return
@@ -12269,7 +12718,7 @@ func _begin_replay(path: String) -> void:
 ## Rewind (TP_Back): the same battle from its start, paused.
 func _rewind_replay() -> void:
 	if replay_player == null: return
-	var battle := ELDuel.new()
+	var battle := replay_player.new_battle()
 	if not replay_player.begin(battle):
 		_notice(replay_player.error)
 		return
@@ -12424,7 +12873,7 @@ func _can_retry_battle() -> bool:
 	if _expedition_battle != null and expedition_run != null and expedition_run.evolved(): return false
 	if duel == null or duel.phase == ELDuel.Phase.FINISHED or demo or replay_player != null or combat_tutorial != null or network_duel != null or strategic_session != null: return false
 	if _campaign_battle() != null: return not _encounter_start.is_empty()
-	return duel_match != null or _expedition_battle != null or _practice_restart_seed >= 0
+	return duel_match != null or _expedition_battle != null or _practice_restart_seed >= 0 or duel is ELAllodsDuel
 
 func _retry_battle() -> void:
 	if not _can_retry_battle(): return
@@ -12432,7 +12881,7 @@ func _retry_battle() -> void:
 	if _campaign_battle() != null:
 		var checkpoint := _encounter_start
 		var codec := ELAdventureSave.new()
-		var restored := codec.decode(checkpoint, profiles)
+		var restored := codec.decode(checkpoint, _chapter_profiles(checkpoint.get("scenario")))
 		if restored.is_empty():
 			_notice(codec.error)
 			return
@@ -12453,6 +12902,9 @@ func _retry_battle() -> void:
 		# A new coin flip for the first attacker, as a new practice battle
 		# (ELDuelSetup) or Duel mode round takes one.
 		var first := randi() & 1
+		if duel is ELAllodsDuel and allods and duel_match == null:
+			allods.retry(battle_seed, first)
+			return
 		if duel_match == null:
 			var options := match_options.duplicate(true)
 			options.first_side = first
@@ -12477,7 +12929,7 @@ static func _redeal_encounter(encounter: ELAdventureEncounter) -> void:
 	var kept: Dictionary = variables.values.duplicate() if variables != null else {}
 	var chosen: ELDuel = null
 	for attempt in 8:
-		var next := ELDuel.new()
+		var next := ELAdventureEncounter.new_battle(old.profile)
 		next.attach_session(encounter.state)
 		# Who moves first is decided again as for a new battle: the home
 		# terrain when it favours one side, otherwise the new seed's coin flip.

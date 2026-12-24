@@ -1,0 +1,2308 @@
+[
+ {
+  "key": "MV_AL0_S01_P01",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "LAMBDA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Soldier Alpha, the teleporter fragment is mounted. The stronger equipment has arrived from Axis City.",
+  "ru": "Воин Альфа, обломок телепорта закреплен. Оборудование помощнее доставлено из Осевого города."
+ },
+ {
+  "key": "MV_AL0_S01_P02",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "ALPHA",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Turn the fragment, Lambda. I promised the scientists I would find out where it leads.",
+  "ru": "Поворачивай обломок, Лямбда. Я обещал ученым узнать, куда он ведет."
+ },
+ {
+  "key": "MV_AL0_S01_P03",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "By the Flame of Chaos! I followed the trail of the Pale to the very edge of the world, and who stands at the end of it? Rusties, playing with a hoop!",
+  "ru": "Клянусь пламенем Хаоса! До самого края света шел я по следу бледных тварей, и кто же стоит в конце следа? Ржавые – обруч гоняют!"
+ },
+ {
+  "key": "MV_AL0_S01_P04",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "ALPHA",
+  "mood": "calm",
+  "journal": 0,
+  "en": "It is a door, barbarian. Its direction is being corrected.",
+  "ru": "Это дверь, варвар. Мы исправляем ее направление."
+ },
+ {
+  "key": "MV_AL0_S01_P05",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "A door! So that is the hole they crawled out of. The Great Shaman has not been paid for yet, Rusty. Open it, or I shall open it with your head.",
+  "ru": "Дверь! Вот, значит, из какой норы они лезли. За Великого шамана еще не заплачено, Ржавый. Открывай, или я открою ее твоей головой."
+ },
+ {
+  "key": "MV_AL0_S01_P06",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "EILEEN",
+  "mood": "low",
+  "journal": 1,
+  "en": "Be quiet, warrior, let me smell. There is earth behind that frame. Wet, living earth, with worms in it... and under the earth there is nothing at all.",
+  "ru": "Помолчи, воин, дай принюхаться. За этой рамой земля. Сырая, живая, с червями... А под землей – ничего. Совсем ничего."
+ },
+ {
+  "key": "MV_AL0_S01_P07",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "How curious. If there is nothing beneath that land, then somebody is holding it up. The Council of Sixteen would dearly like to make his acquaintance.",
+  "ru": "Любопытно. Если под той землей ничего нет, значит, кто-то ее держит. Совет Шестнадцати был бы счастлив свести с ним знакомство."
+ },
+ {
+  "key": "MV_AL0_S01_P08",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "LAMBDA",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Direction found! The passage is locked from the far side... Correction. It was locked. Somebody has broken the lock, and not long ago.",
+  "ru": "Направление найдено! Проход заперт с той стороны... Поправка. Был заперт. Засов кто-то сломал, и совсем недавно."
+ },
+ {
+  "key": "MV_AL0_S01_P09",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "ALPHA",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Then it is open. Forward, soldiers of the Synthesis! Count everything you see.",
+  "ru": "Значит, открыто. Вперед, воины Синтеза! Пересчитывать все, что увидите.",
+  "say_ru": "Значит, открыто. Вперед, воины Синтеза! Пересчитывать всё, что увидите."
+ },
+ {
+  "key": "MV_AL0_S01_P10",
+  "scene": "AL0 S01 The fragment turns",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 0,
+  "en": "After them! Let nobody say that a Chaot came in behind a Rusty!",
+  "ru": "За ними! Не бывать тому, чтобы хаот вошел после Ржавого!"
+ },
+ {
+  "key": "MV_AL1_S01_P01",
+  "scene": "AL1 S01 Arrival at the portal",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 1,
+  "en": "Naya's letter had one word in it: \"Come.\" From Naya, that is shouting. So I came running, and there isn't a soul to meet me.",
+  "ru": "В письме Наи было одно слово: «Приезжай». Для Наи это все равно что крик. Ну, я и примчался. И хоть бы одна живая душа встретила!",
+  "say_ru": "В письме Наи было одно слово: «Приезжай». Для Наи это всё равно что крик. Ну, я и примчался. И хоть бы одна живая душа встретила!"
+ },
+ {
+  "key": "MV_AL1_S02_P01",
+  "scene": "AL1 S02 The hunter (errand)",
+  "speaker": "HUNTER",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Stand still, whoever you are! ...Well, I'll be! The Chosen! And they told us you were called At-Zako now, and red all over.",
+  "ru": "А ну стой, кто идет! ...Тьфу ты, Избранный! А нам говорили, ты теперь Ат-Зако и весь красный."
+ },
+ {
+  "key": "MV_AL1_S02_P02",
+  "scene": "AL1 S02 The hunter (errand)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "So I am. But in Khadagan they pay good money for a red Joon skin, so I wear a charm that gives me the old face, and my Lu-a-Jalla is staying with friends. Where is everybody?",
+  "ru": "Так и есть. Только за красную джуновскую шкуру в Хадагане хорошо платят. Вот и ношу амулет, он мне старую рожу возвращает. А моя Лу-а-Джалла у друзей отсиживается. Где народ-то?"
+ },
+ {
+  "key": "MV_AL1_S02_P03",
+  "scene": "AL1 S02 The hunter (errand)",
+  "speaker": "HUNTER",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Indoors. Six days ago men of iron came down from the mountain. I put an arrow into one of them. He thanked me and wrote it down.",
+  "ru": "По домам сидит. Шесть дней назад сошли с горы железные люди. Я в одного стрелу всадил. А он мне спасибо сказал и записал."
+ },
+ {
+  "key": "MV_AL1_S02_P04",
+  "scene": "AL1 S02 The hunter (errand)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Wrote what down?",
+  "ru": "Чего записал?"
+ },
+ {
+  "key": "MV_AL1_S02_P05",
+  "scene": "AL1 S02 The hunter (errand)",
+  "speaker": "HUNTER",
+  "mood": "calm",
+  "journal": 1,
+  "en": "The arrow. How long, how heavy, goose feathers. Go east to the bridge, Zak, the village is just behind it. Only mind their iron beast, it sits there counting.",
+  "ru": "Стрелу. Длина такая-то, вес такой-то, перо гусиное. Иди на восток, к мосту, сразу за ним Поселок. Только гляди, там ихняя железная тварь сидит. Считает, кто прошел."
+ },
+ {
+  "key": "MV_AL1_S05_P01",
+  "scene": "AL1 S05 The inventory page (optional)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 1,
+  "en": "\"Item one hundred and eighteen: goat. Use unknown. Item one hundred and nineteen: goat. See one hundred and eighteen.\" Somebody has been working hard.",
+  "ru": "«Номер сто восемнадцать: коза. Назначение неизвестно. Номер сто девятнадцать: коза. Смотри номер сто восемнадцать». Трудился человек, старался!"
+ },
+ {
+  "key": "MV_AL1_S06_P01",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Good day to you, Babur! Your forge is roaring. Making swords for the village?",
+  "ru": "Здорово, Бабур! Горн-то как гудит. Мечи куешь для Поселка?",
+  "say_ru": "Здорово, Бабур! Горн-то как гудит. Мечи куёшь для Посёлка?"
+ },
+ {
+  "key": "MV_AL1_S06_P02",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "BABUR",
+  "mood": "low",
+  "journal": 0,
+  "en": "Aye, well... in a manner of speaking. Nails. It's an order, see. A big one.",
+  "ru": "Э... Ну, вроде того. Гвозди. Заказ у меня. Большой."
+ },
+ {
+  "key": "MV_AL1_S06_P03",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "And who in this village needs nails by the barrel?",
+  "ru": "И кому это в Поселке понадобились гвозди бочками?"
+ },
+ {
+  "key": "MV_AL1_S06_P04",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "BABUR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Who said anything about the village? They came polite, the iron lads, and stood in a queue! And they brought their own iron. Iron, Chosen! They even showed me how to heat it.",
+  "ru": "А кто говорит, что Поселку? Пришли железные, вежливо, в очередь встали! И железо свое принесли. Железо, Избранный! Показали, значит, как его греть."
+ },
+ {
+  "key": "MV_AL1_S06_P05",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "You sell nails to the people who are pulling the island to pieces!",
+  "ru": "Ты продаешь гвозди тем, кто растаскивает остров по кусочкам!"
+ },
+ {
+  "key": "MV_AL1_S06_P06",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "BABUR",
+  "mood": "low",
+  "journal": 1,
+  "en": "Not the island! The old Khadaganian camp, nobody's lived there for years. Emm... and a wee bit of the mill.",
+  "ru": "Почему остров? Старый хадаганский лагерь! Там и так никто не живет. Ну... и мельницу. Самую малость."
+ },
+ {
+  "key": "MV_AL1_S06_P07",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "And after the mill?",
+  "ru": "А после мельницы что?"
+ },
+ {
+  "key": "MV_AL1_S06_P08",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "BABUR",
+  "mood": "low",
+  "journal": 1,
+  "en": "I did ask. Their headman, the Stocktaker, says after the goats comes the smithy. I took it for a joke. But they don't joke, those lads.",
+  "ru": "Да я спрашивал. Старший ихний, Учетчик, говорит: после коз, значит, кузница. Я думал, шутит. А они не шутят."
+ },
+ {
+  "key": "MV_AL1_S06_P09",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "BABUR",
+  "mood": "calm",
+  "journal": 1,
+  "en": "He's in the camp, north of here, past the gorge, and he owes me for two barrels! If you're going, I'm with you. On account of the barrels.",
+  "ru": "В лагере он сидит, на севере, за ущельем. И за две бочки мне должен! Если ты туда, то и я с тобой. Из-за бочек, значит. Только из-за бочек."
+ },
+ {
+  "key": "MV_AL1_S06_P10",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Fine, on account of the barrels. Only lend me something off the shelf.",
+  "ru": "Ладно, пускай из-за бочек. Только и мне чего-нибудь с полки дай."
+ },
+ {
+  "key": "MV_AL1_S06_P11",
+  "scene": "AL1 S06 Babur (arrival at the chief)",
+  "speaker": "BABUR",
+  "mood": "low",
+  "journal": 0,
+  "en": "Take my chisel. It's lent, mind! Lent!",
+  "ru": "Вот, резак мой бери. На время! Слышишь? На время!"
+ },
+ {
+  "key": "MV_AL1_S07_P01",
+  "scene": "AL1 S07 Naya",
+  "speaker": "NAYA",
+  "mood": "calm",
+  "journal": 0,
+  "en": "You came.",
+  "ru": "Приехал."
+ },
+ {
+  "key": "MV_AL1_S07_P02",
+  "scene": "AL1 S07 Naya",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "You shouted, so I came. Where did these iron people come from?",
+  "ru": "Ты крикнула, я приехал. Откуда взялись эти железные?"
+ },
+ {
+  "key": "MV_AL1_S07_P03",
+  "scene": "AL1 S07 Naya",
+  "speaker": "NAYA",
+  "mood": "low",
+  "journal": 1,
+  "en": "Out of the mountain behind the Dead City. There was no way out there before. Now there is one. Square.",
+  "ru": "Из горы, что за Мертвым городом. Раньше там выхода не было. Теперь есть. Квадратный."
+ },
+ {
+  "key": "MV_AL1_S07_P04",
+  "scene": "AL1 S07 Naya",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "But under that mountain is the vault where Tka-Rik and I burned the Curse!",
+  "ru": "Погоди. Под этой горой то самое подземелье, где мы с Тка-Риком сожгли Проклятие!"
+ },
+ {
+  "key": "MV_AL1_S07_P05",
+  "scene": "AL1 S07 Naya",
+  "speaker": "NAYA",
+  "mood": "low",
+  "journal": 0,
+  "en": "Yes.",
+  "ru": "Да."
+ },
+ {
+  "key": "MV_AL1_S07_P06",
+  "scene": "AL1 S07 Naya",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "There was something else after that \"yes\".",
+  "ru": "После этого «да» еще что-то было."
+ },
+ {
+  "key": "MV_AL1_S07_P07",
+  "scene": "AL1 S07 Naya",
+  "speaker": "NAYA",
+  "mood": "low",
+  "journal": 1,
+  "en": "There was. Drive them out of the camp first. Then ask me again.",
+  "ru": "Было. Сначала выгони их из лагеря. Потом спросишь еще раз."
+ },
+ {
+  "key": "MV_AL1_S08_P01",
+  "scene": "AL1 S08 The gorge guard falls",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "And here's the camp. No bigger than a farmyard, and it rattles like ten smithies!",
+  "ru": "А вот и лагерь. Сам с хутор, а гремит, как десять кузниц!"
+ },
+ {
+  "key": "MV_AL1_S09_P01",
+  "scene": "AL1 S09 The Stocktaker (before the duel)",
+  "speaker": "STOCKTAKER",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Halt. You have no number. State your name, your use, and your weight without boots.",
+  "ru": "Стоять. У тебя нет номера. Назови имя, назначение и вес без сапог."
+ },
+ {
+  "key": "MV_AL1_S09_P02",
+  "scene": "AL1 S09 The Stocktaker (before the duel)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Zak. Good for nothing, anyone will tell you. And the boots stay on.",
+  "ru": "Зак. Ни на что не гожусь, тут тебе всякий скажет. А сапоги не сниму."
+ },
+ {
+  "key": "MV_AL1_S09_P03",
+  "scene": "AL1 S09 The Stocktaker (before the duel)",
+  "speaker": "BABUR",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Never mind the boots! What about my two barrels of nails?",
+  "ru": "Да погоди ты с сапогами! Где деньги за мои две бочки гвоздей?"
+ },
+ {
+  "key": "MV_AL1_S09_P04",
+  "scene": "AL1 S09 The Stocktaker (before the duel)",
+  "speaker": "STOCKTAKER",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Supplier Babur is entered under raw materials. We do not pay raw materials.",
+  "ru": "Поставщик Бабур записан в сырье. Сырью мы не платим."
+ },
+ {
+  "key": "MV_AL1_S09_P05",
+  "scene": "AL1 S09 The Stocktaker (before the duel)",
+  "speaker": "BABUR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Under what?! Zak, stand aside, lad. Let me have him!",
+  "ru": "Куда записан?! Зак, отойди-ка. Дай я ему сам врежу!"
+ },
+ {
+  "key": "MV_AL1_S10_P01",
+  "scene": "AL1 S10 Who fights",
+  "speaker": "BABUR",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Well, do I get first crack at him? Then hold my apron!",
+  "ru": "Ну что, пустишь меня вперед? Тогда подержи фартук!"
+ },
+ {
+  "key": "MV_AL1_S10_P02",
+  "scene": "AL1 S10 Who fights",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "No, Babur. It was me he wanted to weigh.",
+  "ru": "Нет, Бабур. Взвешивать-то он меня хотел."
+ },
+ {
+  "key": "MV_AL1_S11_P01",
+  "scene": "AL1 S11 After the duel",
+  "speaker": "STOCKTAKER",
+  "mood": "low",
+  "journal": 1,
+  "en": "Stocktaking is suspended. Column, withdraw in order. Leave the scales. We are not going because of you, barbarian. Look behind you.",
+  "ru": "Учет приостановлен. Колонна, отходить по порядку номеров. Весы бросить. Не из-за тебя уходим, варвар. Обернись."
+ },
+ {
+  "key": "MV_AL1_S11_P04",
+  "scene": "AL1 S11 After the duel",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "There's a forest there. Babur... was there a forest there yesterday?",
+  "ru": "Там лес. Слышь, Бабур... А вчера там был лес?"
+ },
+ {
+  "key": "MV_AL1_S11_P05",
+  "scene": "AL1 S11 After the duel",
+  "speaker": "BABUR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "There was a turnip field there yesterday! MY turnip field!",
+  "ru": "Вчера там была репа! МОЯ репа!"
+ },
+ {
+  "key": "MV_AL1_S12_P01",
+  "scene": "AL1 S12 Barks for optional things",
+  "speaker": "BABUR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "For you there's a discount. A wee one.",
+  "ru": "Тебе – скидка. Небольшая."
+ },
+ {
+  "key": "MV_AL1_S12_P02",
+  "scene": "AL1 S12 Barks for optional things",
+  "speaker": "HUNTER",
+  "mood": "calm",
+  "journal": 0,
+  "en": "East, Zak, over the bridge. I'd come along, only somebody must watch the portal. From this side of the river.",
+  "ru": "На восток, Зак, за мост. Я бы с тобой, да надо же кому-то портал стеречь. С этого берега."
+ },
+ {
+  "key": "MV_AL1_S12_P03",
+  "scene": "AL1 S12 Barks for optional things",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "The smithy first. That forge is roaring, and Babur never lights it for nothing.",
+  "ru": "Сперва в кузницу. Вон как горн гудит, а Бабур его за так не разжигает."
+ },
+ {
+  "key": "MV_AL2_S01_P01",
+  "scene": "AL2 S01 Airy at the gate (arrival)",
+  "speaker": "AIRY",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Zak! I sat on the mill roof all night! There are four camps, and I know what each of them wants! I mean... I know where they are.",
+  "ru": "Зак! Я всю ночь на крыше мельницы просидела и все видела! Лагерей четыре, и я знаю, кому чего надо! Ну... то есть знаю, где они стоят.",
+  "say_ru": "Зак! Я всю ночь на крыше мельницы просидела и всё видела! Лагерей четыре, и я знаю, кому чего надо! Ну... то есть знаю, где они стоят."
+ },
+ {
+  "key": "MV_AL2_S01_P02",
+  "scene": "AL2 S01 Airy at the gate (arrival)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Let's start with where, then.",
+  "ru": "Тогда начнем с того, где стоят."
+ },
+ {
+  "key": "MV_AL2_S01_P03",
+  "scene": "AL2 S01 Airy at the gate (arrival)",
+  "speaker": "AIRY",
+  "mood": "calm",
+  "journal": 1,
+  "en": "To the west, the wood that grew up overnight, with women in it, all in green. South, with the orcs, the hairy ones with the red flag. They out-drink the orcs! East, on the lake, the blue ones. Very clean, those.",
+  "ru": "На западе – лес, который за ночь вырос, в нем женщины живут, все в зеленом. На юге, у орков, косматые какие-то, под красным знаменем. Пьют больше орков! На востоке, на озере, синие. Чистые такие, аж страшно."
+ },
+ {
+  "key": "MV_AL2_S01_P04",
+  "scene": "AL2 S01 Airy at the gate (arrival)",
+  "speaker": "AIRY",
+  "mood": "calm",
+  "journal": 1,
+  "en": "And the iron ones stand to the north, by the mountain, under that square hole of theirs. They've pulled up the ladder, and they don't let anyone near.",
+  "ru": "А железные на севере, у самой горы, под своей квадратной дырой. Лестницу убрали и никого не подпускают."
+ },
+ {
+  "key": "MV_AL2_S01_P05",
+  "scene": "AL2 S01 Airy at the gate (arrival)",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Four armies and one village with a fence. Why are we still alive?",
+  "ru": "Четыре войска на один Поселок с забором. А почему мы до сих пор живы?",
+  "say_ru": "Четыре войска на один Посёлок с забором. А почему мы до сих пор живы?"
+ },
+ {
+  "key": "MV_AL2_S01_P06",
+  "scene": "AL2 S01 Airy at the gate (arrival)",
+  "speaker": "AIRY",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Naya says that while there are four of them they get in each other's way. She's by the old oak, just outside the fence, waiting for you. Only she'll never admit it!",
+  "ru": "Ная говорит, пока их четверо, они друг дружке мешают. Она у старого дуба, сразу за забором, тебя ждет. Только сама ни за что не признается!"
+ },
+ {
+  "key": "MV_AL2_S02_P01",
+  "scene": "AL2 S02 Naya's other half of the yes",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "I've driven them out of the camp, Naya. Now let's have the rest of that \"yes\".",
+  "ru": "Из лагеря я их выгнал, Ная. Так что там было после того «да»?"
+ },
+ {
+  "key": "MV_AL2_S02_P02",
+  "scene": "AL2 S02 Naya's other half of the yes",
+  "speaker": "NAYA",
+  "mood": "low",
+  "journal": 1,
+  "en": "On the day you left, Tka-Rik shut up the vault. He used a stone as big as a house. He carried it by himself.",
+  "ru": "В тот день, когда ты уехал, Тка-Рик закрыл подземелье. Камнем величиной с дом. Сам нес."
+ },
+ {
+  "key": "MV_AL2_S02_P04",
+  "scene": "AL2 S02 Naya's other half of the yes",
+  "speaker": "NAYA",
+  "mood": "low",
+  "journal": 1,
+  "en": "I asked him. He said there was nothing in there. He doesn't know how to lie.",
+  "ru": "Я спросила. Он сказал: там ничего нет. Врать он не умеет."
+ },
+ {
+  "key": "MV_AL2_S02_P05",
+  "scene": "AL2 S02 Naya's other half of the yes",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Then why doesn't he come out and burn these four armies to cinders? He could!",
+  "ru": "Так пускай выйдет и спалит все четыре войска! Ему же это раз плюнуть!"
+ },
+ {
+  "key": "MV_AL2_S02_P06",
+  "scene": "AL2 S02 Naya's other half of the yes",
+  "speaker": "NAYA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "He could. And the island with them.",
+  "ru": "Спалит. Вместе с островом."
+ },
+ {
+  "key": "MV_AL2_S02_P07",
+  "scene": "AL2 S02 Naya's other half of the yes",
+  "speaker": "NAYA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "The stone is to the north, at the Dead City. It's Joon work. GoGo's Eye Stone was cut from the same rock, and like opens like. Find GoGo. He's south, at the orc camp, and he's crying.",
+  "ru": "Камень на севере, у Мертвого города. Работа джуновская. Глаз-камень Го-Го той же породы, свой своего откроет. Найди Го-Го. Он на юге, у орков. Плачет."
+ },
+ {
+  "key": "MV_AL2_S02_P08",
+  "scene": "AL2 S02 Naya's other half of the yes",
+  "speaker": "NAYA",
+  "mood": "low",
+  "journal": 0,
+  "en": "Take this. For when you'd rather not be seen.",
+  "ru": "Держи. Пригодится, когда захочешь, чтобы тебя не видели."
+ },
+ {
+  "key": "MV_AL2_S03_P01",
+  "scene": "AL2 S03 The grove (Eileen)",
+  "speaker": "EILEEN",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Mind where you step, brother! There's an oak under your left foot. It's one day old.",
+  "ru": "Осторожнее, брат! У тебя под левой ногой дуб. Ему один день от роду."
+ },
+ {
+  "key": "MV_AL2_S03_P02",
+  "scene": "AL2 S03 The grove (Eileen)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Yesterday this was a turnip field. There's a man in the village who is in mourning for it.",
+  "ru": "Вчера тут было поле с репой. Один человек в Поселке по ней до сих пор убивается."
+ },
+ {
+  "key": "MV_AL2_S03_P05",
+  "scene": "AL2 S03 The grove (Eileen)",
+  "speaker": "EILEEN",
+  "mood": "low",
+  "journal": 1,
+  "en": "The field was tired, the Forest let it rest. Now listen, brother. A thief cut the living heart out of our Spring of Life, and it runs like a wound. But your land hangs over nothing and does not wither. So it has a root.",
+  "ru": "Поле устало, Лес дал ему отдохнуть. А теперь послушай, брат. Воровка вырезала живое сердце из нашего Источника Жизни, и он течет, будто рана. А ваша земля висит над пустотой и не вянет. Значит, есть у нее корень."
+ },
+ {
+  "key": "MV_AL2_S03_P06",
+  "scene": "AL2 S03 The grove (Eileen)",
+  "speaker": "EILEEN",
+  "mood": "calm",
+  "journal": 1,
+  "en": "I want one cutting from that root, brother. A single one.",
+  "ru": "Мне нужен один черенок от этого корня, брат. Один-единственный."
+ },
+ {
+  "key": "MV_AL2_S03_P07",
+  "scene": "AL2 S03 The grove (Eileen)",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "One cutting. And you've brought spades enough for an orchard.",
+  "ru": "Черенок один. А лопат вы привезли на целый сад."
+ },
+ {
+  "key": "MV_AL2_S03_P09",
+  "scene": "AL2 S03 The grove (Eileen)",
+  "speaker": "EILEEN",
+  "mood": "calm",
+  "journal": 1,
+  "en": "I can hear people groaning behind your fence: the iron ones have fouled your water. Let my healers in, and by morning everyone will be on their feet. We take no payment. We'll only dig a little by the well.",
+  "ru": "За вашим забором стонут, я отсюда слышу: железные вам воду испортили. Пусти в Поселок моих целительниц, и к утру все будут на ногах. Платы не возьмем. Только покопаем немного у колодца."
+ },
+ {
+  "key": "MV_AL2_S03_P10",
+  "scene": "AL2 S03 The grove (Eileen)",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "I'll think it over. Airy minds the gate, I'll settle it with her. And people who take no payment get watched closely here.",
+  "ru": "Подумаю. Ворота у нас на Айри, с ней и решу. А кто платы не берет, за тем у нас глядят в оба."
+ },
+ {
+  "key": "MV_AL2_S04_P01",
+  "scene": "AL2 S04 The orc camp: Eila and GoGo",
+  "speaker": "EILA",
+  "mood": "light",
+  "journal": 0,
+  "en": "Well, look who's here! Sit down, the soup's fresh. Don't look in the pot, though. You're better off not knowing.",
+  "ru": "Ой, кто пришел! Садись, похлебка свежая. Только в котел не гляди. Не надо тебе этого."
+ },
+ {
+  "key": "MV_AL2_S04_P02",
+  "scene": "AL2 S04 The orc camp: Eila and GoGo",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Thanks, Eila, I'm full. Have been since last year. What's wrong with GoGo?",
+  "ru": "Спасибо, Эйла, я сыт. С прошлого года. А что это с Го-Го?"
+ },
+ {
+  "key": "MV_AL2_S04_P03",
+  "scene": "AL2 S04 The orc camp: Eila and GoGo",
+  "speaker": "GOGO",
+  "mood": "low",
+  "journal": 1,
+  "en": "Zaka! Ya no shout. Me sad. Red man say: put hand on table, ya push, me push. Me push with two hand and leg. Table broke. Me lose Eye Stone!",
+  "ru": "Зака! Твоя не кричать. Моя горевать. Красный человек говорить: рука на стол ставить, твоя давить, моя давить. Моя два рука давить и нога! Стол ломаться. Моя Глаз-камень проиграть!"
+ },
+ {
+  "key": "MV_AL2_S04_P04",
+  "scene": "AL2 S04 The orc camp: Eila and GoGo",
+  "speaker": "GOGO",
+  "mood": "low",
+  "journal": 0,
+  "en": "Eye Stone from Old Chief. Old Chief long time soup. What me tell soup now?",
+  "ru": "Глаз-камень – память от старая вождя. Старая вождя давно суп. Что моя теперь супу говорить?"
+ },
+ {
+  "key": "MV_AL2_S04_P05",
+  "scene": "AL2 S04 The orc camp: Eila and GoGo",
+  "speaker": "EILA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Torvald's got it, their strongman. He won't give it back, but he'll fight for it. Only not with you. A guest here gets soup, and fighting's for family. And I'm family.",
+  "ru": "Глаз теперь у Торвальда, это силач у них. Так он не отдаст, а биться за него будет. Только не с тобой. Гостю здесь – похлебка, а драка – она для своих. А я тут своя."
+ },
+ {
+  "key": "MV_AL2_S04_P06",
+  "scene": "AL2 S04 The orc camp: Eila and GoGo",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 1,
+  "en": "So I go and ask their chief for a duel, and you do the hitting? I like it.",
+  "ru": "Выходит, я у их вождя поединок прошу, а по шее даешь ты? Годится!"
+ },
+ {
+  "key": "MV_AL2_S05_P01",
+  "scene": "AL2 S05 Konnar",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 0,
+  "en": "So this is the hero of the island! May the mountain orcs devour me, I expected more meat on him! Sit, drink! Then tell me where you're hiding the Pale.",
+  "ru": "Так это и есть здешний герой! Да сожрут меня горные орки, я думал, мяса в нем побольше! Садись, пей! А потом скажешь, где вы прячете бледных."
+ },
+ {
+  "key": "MV_AL2_S05_P02",
+  "scene": "AL2 S05 Konnar",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Hiding the what?",
+  "ru": "Кого прячем?"
+ },
+ {
+  "key": "MV_AL2_S05_P03",
+  "scene": "AL2 S05 Konnar",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Creatures without color, voice or blood! They came to the Chaos Eye itself, and the Great Shaman died there. Their road ends at a door, and behind the door I find you.",
+  "ru": "Тварей без цвета, без голоса и без крови! Они принесли смерть к самому Глазу Хаоса, и пал там Великий шаман. Дорога их кончается дверью, а за дверью – вы."
+ },
+ {
+  "key": "MV_AL2_S05_P04",
+  "scene": "AL2 S05 Konnar",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "The only pale thing in our village is a goat. And she has a voice, believe me.",
+  "ru": "Из бледных у нас одна коза. Да и та с голосом, уж поверь."
+ },
+ {
+  "key": "MV_AL2_S05_P05",
+  "scene": "AL2 S05 Konnar",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "You joke with a man who has a dead shaman to pay for? In my valley you'd be picking your teeth out of the snow! But you didn't blink. All right. I'll look under every stone myself.",
+  "ru": "Ты шутишь с тем, кто за мертвого шамана еще не поквитался? Ха! В моей долине ты бы уже зубы в снегу искал! Но ты не моргнул. Ладно. Сам под каждый камень загляну."
+ },
+ {
+  "key": "MV_AL2_S05_P06",
+  "scene": "AL2 S05 Konnar",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Look all you like. Only there are people in that village, and the iron ones have numbered them.",
+  "ru": "Гляди на здоровье. Только в Поселке люди живут, а железные им номера раздали."
+ },
+ {
+  "key": "MV_AL2_S05_P07",
+  "scene": "AL2 S05 Konnar",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Rusties, making war on goats and old women? Say the word, and forty of my warriors will stand at your gate. They'll eat you to the last crust, but no Rusty will get past!",
+  "ru": "Ржавые воюют с козами и старухами? Скажи слово, и сорок моих воинов встанут у твоих ворот. Сожрут у вас все до корки, зато ни один Ржавый не пройдет!",
+  "say_ru": "Ржавые воюют с козами и старухами? Скажи слово, и сорок моих воинов встанут у твоих ворот. Сожрут у вас всё до корки, зато ни один Ржавый не пройдет!"
+ },
+ {
+  "key": "MV_AL2_S05_P08",
+  "scene": "AL2 S05 Konnar",
+  "speaker": "KONNAR",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Or did you come for the goblin's glass eye? Torvald won it fairly! Let the orcs send somebody to fight him for it, and may the Flame laugh at the loser!",
+  "ru": "Или ты за гоблинским стеклянным глазом пришел? Торвальд взял его честно! Пусть орки выставят против него бойца, и да посмеется Пламя над проигравшим!"
+ },
+ {
+  "key": "MV_AL2_S06_P01",
+  "scene": "AL2 S06 Eila's duel with Torvald",
+  "speaker": "TORVALD",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Is this the best the orcs could find? Have they nobody bigger?",
+  "ru": "И это все, что нашли орки? Покрупнее у них никого нет?",
+  "say_ru": "И это всё, что нашли орки? Покрупнее у них никого нет?"
+ },
+ {
+  "key": "MV_AL2_S06_P02",
+  "scene": "AL2 S06 Eila's duel with Torvald",
+  "speaker": "EILA",
+  "mood": "light",
+  "journal": 0,
+  "en": "They have. They're over there, putting their money on me.",
+  "ru": "Есть. Вон они, на меня ставят."
+ },
+ {
+  "key": "MV_AL2_S06_P03",
+  "scene": "AL2 S06 Eila's duel with Torvald",
+  "speaker": "EILA",
+  "mood": "light",
+  "journal": 0,
+  "en": "His elbow's like stone, they said. His head too, as it turns out. Here you are, GoGo, catch!",
+  "ru": "Говорили, у него локоть каменный. Голова, как выяснилось, тоже. Лови, Го-Го!"
+ },
+ {
+  "key": "MV_AL2_S06_P04",
+  "scene": "AL2 S06 Eila's duel with Torvald",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Ha-ha! He broke a table, and a woman broke him! There'll be a song about this, Torvald, and you're going to hate it!",
+  "ru": "Ха-ха! Он сломал стол, а женщина сломала его! Быть об этом песне, Торвальд, и она тебе не понравится!"
+ },
+ {
+  "key": "MV_AL2_S06_P05",
+  "scene": "AL2 S06 Eila's duel with Torvald",
+  "speaker": "GOGO",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Eye Stone home! Me happy! Now where we go, Zaka? Good place or bad place?",
+  "ru": "Глаз-камень домой! Моя довольный! Куда теперь ходить, Зака? Хороший место или плохой?"
+ },
+ {
+  "key": "MV_AL2_S06_P06",
+  "scene": "AL2 S06 Eila's duel with Torvald",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 1,
+  "en": "A bad one, GoGo. North, to the big stone at the Dead City. And no more pushing on tables.",
+  "ru": "Плохой, Го-Го. На север, к большому камню у Мертвого города. И на столы больше не дави."
+ },
+ {
+  "key": "MV_AL2_S07_P01",
+  "scene": "AL2 S07 The Kinets on the lake",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Noble youth, you are standing on a bridge of the Council of Sixteen. Kindly stand straighter.",
+  "ru": "Благородный юноша, ты стоишь на мосту Совета Шестнадцати. Будь любезен, выпрямись."
+ },
+ {
+  "key": "MV_AL2_S07_P03",
+  "scene": "AL2 S07 The Kinets on the lake",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "I bring an invitation for the honorable Tka-Rik. The Council offers him the post of Keeper of Keys: a palace, forty-two servants and a view of the sea. It fell vacant quite suddenly.",
+  "ru": "Я привезла приглашение почтенному Тка-Рику. Совет предлагает ему место Хранителя Ключей: дворец, сорок два слуги и вид на море. Место освободилось довольно внезапно."
+ },
+ {
+  "key": "MV_AL2_S07_P04",
+  "scene": "AL2 S07 The Kinets on the lake",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Tka-Rik can't leave. He holds this island up. If he goes, down we all go.",
+  "ru": "Нельзя ему уезжать. На нем весь остров держится. Он за порог – а мы все вниз."
+ },
+ {
+  "key": "MV_AL2_S07_P05",
+  "scene": "AL2 S07 The Kinets on the lake",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "The Council foresaw certain objections. They are answered in appendix nine, which I have not had the leisure to read.",
+  "ru": "Совет предвидел некоторые возражения. На них отвечает девятое приложение. Прочесть его у меня еще не было досуга."
+ },
+ {
+  "key": "MV_AL2_S07_P06",
+  "scene": "AL2 S07 The Kinets on the lake",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "And if he simply says no? How many of you came to deliver this letter?",
+  "ru": "А если он просто скажет «нет»? Сколько вас, кстати, с этим письмом пришло?"
+ },
+ {
+  "key": "MV_AL2_S07_P07",
+  "scene": "AL2 S07 The Kinets on the lake",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Three hundred. We should hate him to feel unimportant.",
+  "ru": "Триста. Нам было бы неприятно, если бы он счел, что его мало ценят."
+ },
+ {
+  "key": "MV_AL2_S08_P03",
+  "scene": "AL2 S08 The bridge captain (side duel)",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "He folded his cloak before he fell down. What people!",
+  "ru": "Прежде чем упасть, он плащ сложил. Ну и народ!"
+ },
+ {
+  "key": "MV_AL2_S09_P01",
+  "scene": "AL2 S09 The Hermit's toll",
+  "speaker": "HERMIT",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Human. Four peoples have crossed my swamp. None has paid the toll. The toll is one true thing that I do not know.",
+  "ru": "Человек. Четыре народа прошли через мое болото. Ни один не заплатил. Плата такая: одна правда, которой я не знаю."
+ },
+ {
+  "key": "MV_AL2_S09_P03",
+  "scene": "AL2 S09 The Hermit's toll",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Then here's mine. Tka-Rik has shut the vault with a great stone and says that it's empty.",
+  "ru": "Тогда вот тебе моя. Тка-Рик завалил подземелье камнем и говорит, что там пусто."
+ },
+ {
+  "key": "MV_AL2_S09_P04",
+  "scene": "AL2 S09 The Hermit's toll",
+  "speaker": "HERMIT",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Accepted. You overpaid. Here is your change: in my people's language \"door\" and \"watchman\" are one word. We have never seen the one without the other.",
+  "ru": "Принято. Ты переплатил. Вот сдача: на языке моего народа «дверь» и «сторож» – одно слово. Мы никогда не видели одного без другого."
+ },
+ {
+  "key": "MV_AL2_S09_P05",
+  "scene": "AL2 S09 The Hermit's toll",
+  "speaker": "HERMIT",
+  "mood": "calm",
+  "journal": 1,
+  "en": "A rune is also due to you. This is not a gift. I have rounded up.",
+  "ru": "Еще тебе причитается руна. Это не подарок. Я округлил."
+ },
+ {
+  "key": "MV_AL2_S10_P01",
+  "scene": "AL2 S10 The gate choice",
+  "speaker": "AIRY",
+  "mood": "hard",
+  "journal": 1,
+  "en": "The green ones sent a basket of herbs, and the red ones sent a barrel. They both want in, and I can't have both, they'd kill each other in the vegetable patch!",
+  "ru": "Зеленые прислали корзину трав, а красные – бочку. И те и другие просятся в Поселок. А обоих я пустить не могу, они же друг дружку прямо в огороде поубивают!"
+ },
+ {
+  "key": "MV_AL2_S10_P02",
+  "scene": "AL2 S10 The gate choice",
+  "speaker": "AIRY",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Decide, Chosen. Do I open the gate to Eileen's healers? If not, I'll send for the red ones.",
+  "ru": "Решай, Избранный. Открывать ворота целительницам Эйлин? Если нет, зову красных."
+ },
+ {
+  "key": "MV_AL2_S10_P03",
+  "scene": "AL2 S10 The gate choice",
+  "speaker": "AIRY",
+  "mood": "low",
+  "journal": 1,
+  "en": "Everybody's up and about! Old Marta is shouting at people again. Only the well has gone dry, Zak. Their roots got to it before our buckets did.",
+  "ru": "Все на ногах! Старая Марта уже на всех орет. Только вот колодец пересох, Зак. Их корни до воды раньше наших ведер добрались."
+ },
+ {
+  "key": "MV_AL2_S10_P04",
+  "scene": "AL2 S10 The gate choice",
+  "speaker": "AIRY",
+  "mood": "low",
+  "journal": 1,
+  "en": "The iron ones came at midnight, and before I'd found my shoes there were no iron ones left. Now it's quiet. And there's no bread. And no beer. And no pigs. The red ones say thank you.",
+  "ru": "В полночь пришли железные. Я обуться не успела, а железных уже нет. Теперь тихо. И хлеба нет. И пива. И свиней. Красные просили передать спасибо."
+ },
+ {
+  "key": "MV_AL2_S11_P01",
+  "scene": "AL2 S11 The seal",
+  "speaker": "SIGMA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Stop. This stone is not on the plan. Nobody passes a stone that is not on the plan. Step onto the scales, barbarian.",
+  "ru": "Стоять. Этого камня нет на плане. Проходить мимо камня, которого нет на плане, запрещено. Встань на весы, варвар."
+ },
+ {
+  "key": "MV_AL2_S11_P02",
+  "scene": "AL2 S11 The seal",
+  "speaker": "GOGO",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Me have stone too! Me have plan! Me go through!",
+  "ru": "Моя тоже камень иметь! Моя тоже план! Моя проходить!"
+ },
+ {
+  "key": "MV_AL2_S11_P04",
+  "scene": "AL2 S11 The seal",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 0,
+  "en": "The last one who wanted to weigh me left without his scales.",
+  "ru": "Последний, кто хотел меня взвесить, остался без весов."
+ },
+ {
+  "key": "MV_AL2_S11_P05",
+  "scene": "AL2 S11 The seal",
+  "speaker": "GOGO",
+  "mood": "low",
+  "journal": 1,
+  "en": "Eye Stone was blue, now is red. Me no like. Me stay here and guard ya. From outside.",
+  "ru": "Глаз-камень синий был, теперь красный. Моя не нравится. Моя здесь стоять, твоя охранять. Снаружи."
+ },
+ {
+  "key": "MV_AL2_S11_P06",
+  "scene": "AL2 S11 The seal",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "The stone is standing in the snow, and it's as warm as a stove. Nothing in there, Tka-Rik? Well, let's go and look at this nothing.",
+  "ru": "Камень в снегу стоит, а теплый, как печка. Ничего там, говоришь, нет, Тка-Рик? Что ж, пойду погляжу на это твое «ничего»."
+ },
+ {
+  "key": "MV_AL2_S11_P07",
+  "scene": "AL2 S11 The seal",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Well, down we go? I won't be coming back up here in a hurry.",
+  "ru": "Ну что, вниз? Обратно я не скоро выберусь."
+ },
+ {
+  "key": "MV_AL2_S12_P03",
+  "scene": "AL2 S12 Barks",
+  "speaker": "GOGO",
+  "mood": "low",
+  "journal": 0,
+  "en": "Eye Stone with red man. Me here. Bad.",
+  "ru": "Глаз-камень у красный человек. Моя здесь. Плохо."
+ },
+ {
+  "key": "MV_AL2_S12_P04",
+  "scene": "AL2 S12 Barks",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Not a crack in it. Without GoGo's Eye Stone there's nothing for me to do here.",
+  "ru": "Ни щелки в этом камне. Без Глаз-камня Го-Го мне тут делать нечего.",
+  "say_ru": "Ни щёлки в этом камне. Без Глаз-камня Го-Го мне тут делать нечего."
+ },
+ {
+  "key": "MV_AL2_S12_P05",
+  "scene": "AL2 S12 Barks",
+  "speaker": "BABUR",
+  "mood": "low",
+  "journal": 0,
+  "en": "My turnips... What will you have, Zak? It's all dearer today. On account of my grief.",
+  "ru": "Репа моя, репа... Тебе чего, Зак? Нынче все дороже. По случаю горя.",
+  "say_ru": "Репа моя, репа... Тебе чего, Зак? Нынче всё дороже. По случаю горя."
+ },
+ {
+  "key": "MV_AL2_S12_P06",
+  "scene": "AL2 S12 Barks",
+  "speaker": "AIRY",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Don't promise anybody anything yet, Zak! The others will be asking to be let in as well, you'll see. Then we'll decide.",
+  "ru": "Пока никому ничего не обещай, Зак! Вот увидишь, другие тоже в Поселок запросятся. Тогда и решим."
+ },
+ {
+  "key": "MV_AL2_S12_P07",
+  "scene": "AL2 S12 Barks",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Too early to go down. First I'll find out what the green ones in the west want, and the blue ones in the east.",
+  "ru": "Рано под землю. Сначала узнаю, чего хотят зеленые на западе и синие на востоке."
+ },
+ {
+  "key": "MV_AL2_S12_P08",
+  "scene": "AL2 S12 Barks",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Too early to go down. First I'll find out what the green ones in the west want.",
+  "ru": "Рано под землю. Сначала узнаю, чего хотят зеленые на западе."
+ },
+ {
+  "key": "MV_AL2_S12_P09",
+  "scene": "AL2 S12 Barks",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Too early to go down. First I'll find out what the blue ones in the east want.",
+  "ru": "Рано под землю. Сначала узнаю, чего хотят синие на востоке."
+ },
+ {
+  "key": "MV_AL2_S12_P10",
+  "scene": "AL2 S12 Barks",
+  "speaker": "TORVALD",
+  "mood": "hard",
+  "journal": 1,
+  "en": "First the chief says yes, then I hit. Go and talk to Konnar.",
+  "ru": "Сначала вождь скажет «да», потом я бью. Иди к Коннару."
+ },
+ {
+  "key": "MV_AL2_S12_P11",
+  "scene": "AL2 S12 Barks",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Airy is still waiting to hear whom we let into the village. Maybe I should go back first.",
+  "ru": "Айри все ждет ответа, кого пускать в Поселок. Может, сперва вернуться."
+ },
+ {
+  "key": "MV_AL3_S01_P01",
+  "scene": "AL3 S01 Under the stone",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "This is where we burned the Curse. The seal is still smoking... and there's an arch standing beyond it. Nobody ever built an arch here.",
+  "ru": "Здесь мы и сожгли Проклятие. Печать до сих пор дымится... А за ней арка стоит. Никто тут никакой арки не строил."
+ },
+ {
+  "key": "MV_AL3_S01_P02",
+  "scene": "AL3 S01 Under the stone",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "Somebody's marching through it! In step, with drums. So that is the door they all come in by.",
+  "ru": "Через нее кто-то идет! В ногу, с барабаном. Вот, значит, через какую дверь они все сюда лезут."
+ },
+ {
+  "key": "MV_AL3_S02_P01",
+  "scene": "AL3 S02 Kharad's news",
+  "speaker": "KHARAD",
+  "mood": "low",
+  "journal": 1,
+  "en": "Brother Blondie. I come from the Last Shelter, and my news is bad. Ur-a-Tani is dead.",
+  "ru": "Брат Желтоволосый. Я из Последнего Укрытия, и вести у меня плохие. Ур-а-Тани мертв."
+ },
+ {
+  "key": "MV_AL3_S02_P02",
+  "scene": "AL3 S02 Kharad's news",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Who's that?",
+  "ru": "Кто это?"
+ },
+ {
+  "key": "MV_AL3_S02_P03",
+  "scene": "AL3 S02 Kharad's news",
+  "speaker": "KHARAD",
+  "mood": "low",
+  "journal": 1,
+  "en": "A cobbler. For forty years he mended boots in Suslanger under another man's face. When he lay dead, his own came back. It was red.",
+  "ru": "Сапожник. Сорок лет чинил на Суслангере сапоги, и лицо носил чужое. А как умер, проступило свое. Красное."
+ },
+ {
+  "key": "MV_AL3_S02_P04",
+  "scene": "AL3 S02 Kharad's news",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 0,
+  "en": "The Khadaganian guards?",
+  "ru": "Хадаганская стража?"
+ },
+ {
+  "key": "MV_AL3_S02_P05",
+  "scene": "AL3 S02 Kharad's news",
+  "speaker": "KHARAD",
+  "mood": "low",
+  "journal": 1,
+  "en": "Guards leave footprints. Here there was a light in the window, and then the cobbler was dead, and his neighbors with him. That is the Joon Curse. It used to be fooled by another man's face. Not any more.",
+  "ru": "Стража оставляет следы. А тут был свет в окне – и не стало ни сапожника, ни соседей. Так убивает Проклятие джунов. Раньше его обманывало чужое лицо. Теперь не обманывает."
+ },
+ {
+  "key": "MV_AL3_S02_P06",
+  "scene": "AL3 S02 Kharad's news",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "The Curse is dead! I burned it myself, right here! ...Kharad. Lu-a-Jalla stayed with you. Is she...",
+  "ru": "Проклятие мертво! Я его сам сжег, вот на этом месте! ...Харад. У вас же Лу-а-Джалла осталась. Она..."
+ },
+ {
+  "key": "MV_AL3_S02_P07",
+  "scene": "AL3 S02 Kharad's news",
+  "speaker": "KHARAD",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Alive. Six of my brothers are standing at her door. I know what six men are worth against that thing. So do they.",
+  "ru": "Жива. У ее двери стоят шестеро моих братьев. Я знаю, надолго ли хватит шестерых против этой твари. Они тоже знают."
+ },
+ {
+  "key": "MV_AL3_S02_P08",
+  "scene": "AL3 S02 Kharad's news",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Then I need somebody who can ask questions of ashes.",
+  "ru": "Тогда мне нужен тот, кто умеет расспрашивать пепел."
+ },
+ {
+  "key": "MV_AL3_S02_P09",
+  "scene": "AL3 S02 Kharad's news",
+  "speaker": "KHARAD",
+  "mood": "calm",
+  "journal": 1,
+  "en": "There is one such. He led me in here by the dead men's way, which opens to nobody else. Look in the crypt to the east, where the candles are. And keep a hand on your purse.",
+  "ru": "Есть такой. Он и меня сюда провел, ходом для мертвецов. Без него там не пройти. Ищи в склепе на востоке, где свечи горят. Кошелек придерживай."
+ },
+ {
+  "key": "MV_AL3_S03_P01",
+  "scene": "AL3 S03 Kholai's terms",
+  "speaker": "KHOLAI",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Young man! Wipe your feet. You are standing on my colleagues.",
+  "ru": "Молодой человек! Вытирайте ноги. Вы стоите на моих коллегах."
+ },
+ {
+  "key": "MV_AL3_S03_P03",
+  "scene": "AL3 S03 Kholai's terms",
+  "speaker": "KHOLAI",
+  "mood": "calm",
+  "journal": 0,
+  "en": "You smell of burning. Therefore you want to talk to somebody you have burned.",
+  "ru": "От вас пахнет гарью. Следовательно, вы желаете побеседовать с тем, кого сожгли."
+ },
+ {
+  "key": "MV_AL3_S03_P04",
+  "scene": "AL3 S03 Kholai's terms",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "With the Curse. It's dead, and it has started killing again. I want to know how.",
+  "ru": "С Проклятием. Оно мертво и опять убивает. Хочу знать, как это у него выходит."
+ },
+ {
+  "key": "MV_AL3_S03_P06",
+  "scene": "AL3 S03 Kholai's terms",
+  "speaker": "KHOLAI",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Bring me three handfuls of the ashes of the Curse. They lie in three burnt circles: to the north, to the south, and on the very edge of the chasm. The locals will object. They do not recognize my authority.",
+  "ru": "Принесите мне пепел Проклятия, три горсти. Он лежит в трех выжженных кругах: один на севере, другой на юге, третий у самого провала. Местные будут против. Они не признают моего авторитета.",
+  "say_ru": "Принесите мне пепел Проклятия, три горсти. Он лежит в трёх выжженных кругах: один на севере, другой на юге, третий у самого провала. Местные будут против. Они не признают моего авторитета."
+ },
+ {
+  "key": "MV_AL3_S03_P07",
+  "scene": "AL3 S03 Kholai's terms",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "And the fee?",
+  "ru": "А чем платить?"
+ },
+ {
+  "key": "MV_AL3_S03_P08",
+  "scene": "AL3 S03 Kholai's terms",
+  "speaker": "KHOLAI",
+  "mood": "light",
+  "journal": 1,
+  "en": "A copy of the answer. I shall sell it to whoever is afraid enough. The market has never been better.",
+  "ru": "Копия ответа. Продам тому, кто достаточно напуган. Спрос нынче превосходный."
+ },
+ {
+  "key": "MV_AL3_S04_P01",
+  "scene": "AL3 S04 The ashes",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 0,
+  "en": "That's one. It has been lying here for half a year, and it's still warm.",
+  "ru": "Первая горсть. Полгода пепел здесь лежит, а до сих пор теплый."
+ },
+ {
+  "key": "MV_AL3_S04_P02",
+  "scene": "AL3 S04 The ashes",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 0,
+  "en": "This one moved. We'll say it was a draft.",
+  "ru": "А этот шевельнулся. Будем считать, что сквозняк."
+ },
+ {
+  "key": "MV_AL3_S04_P03",
+  "scene": "AL3 S04 The ashes",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "Three. They keep crawling towards each other in the bag! Back to the necromancer, and quickly.",
+  "ru": "Третья. Да они в мешке друг к другу ползут! Скорей назад, к некроманту."
+ },
+ {
+  "key": "MV_AL3_S05_P01",
+  "scene": "AL3 S05 Kir and Kel (Lost in Astral only)",
+  "speaker": "KIR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Forgive me, are you At-Zako? I'm Kir-A-Chit-La. I had imagined you taller. Oh... That came out badly.",
+  "ru": "Прости, ты и есть Ат-Зако? Я Кир-А-Чит-Ла. Я представлял тебя выше. Ой... Нехорошо получилось."
+ },
+ {
+  "key": "MV_AL3_S05_P03",
+  "scene": "AL3 S05 Kir and Kel (Lost in Astral only)",
+  "speaker": "KIR",
+  "mood": "low",
+  "journal": 1,
+  "en": "We led nine of our people out of Jigran, to show them the open sky. A light came after us. There are seven of them now, and they've asked to go back under the ground.",
+  "ru": "Мы вывели из Джиграна девятерых наших. Показать им открытое небо. За нами пошел свет. Теперь их семеро, и они просятся обратно под землю."
+ },
+ {
+  "key": "MV_AL3_S05_P04",
+  "scene": "AL3 S05 Kir and Kel (Lost in Astral only)",
+  "speaker": "KEL",
+  "mood": "low",
+  "journal": 0,
+  "en": "He hasn't slept for three nights. I tell him: go to sleep, bookworm, Kel will keep watch. And he says he's just reading.",
+  "ru": "Он третью ночь не спит. Говорю ему: спи, книжник, Кель посторожит. А он врет, что читает."
+ },
+ {
+  "key": "MV_AL3_S05_P05",
+  "scene": "AL3 S05 Kir and Kel (Lost in Astral only)",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Hide them with the Hermit lizard, in the swamp. He'll charge you dear, but he keeps his bargains.",
+  "ru": "Спрячьте их у ящера-Отшельника, на болоте. Возьмет дорого, зато уговор держит."
+ },
+ {
+  "key": "MV_AL3_S05_P06",
+  "scene": "AL3 S05 Kir and Kel (Lost in Astral only)",
+  "speaker": "KIR",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Then please take this, the Celestial Lightning. I was saving it for the worst day, and I believe this is the one.",
+  "ru": "Тогда возьми, пожалуйста, «Небесную молнию». Я берег ее на черный день. По-моему, он сегодня.",
+  "say_ru": "Тогда возьми, пожалуйста, «Небесную молнию». Я берёг ее на чёрный день. По-моему, он сегодня."
+ },
+ {
+  "key": "MV_AL3_S06_P01",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "KHOLAI",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Quiet, now. It has no throat, so it will borrow one of ours. Do not be startled by the voice.",
+  "ru": "А теперь тихо. Горла у него нет, придется одолжить ему наше. Голосу не удивляйтесь."
+ },
+ {
+  "key": "MV_AL3_S06_P02",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "CURSE",
+  "mood": "low",
+  "journal": 0,
+  "en": "...who... is knocking...",
+  "ru": "...кто... стучит..."
+ },
+ {
+  "key": "MV_AL3_S06_P03",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "KHOLAI",
+  "mood": "calm",
+  "journal": 0,
+  "en": "I ask the questions here. What are you?",
+  "ru": "Вопросы здесь задаю я. Что ты такое?"
+ },
+ {
+  "key": "MV_AL3_S06_P04",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "CURSE",
+  "mood": "low",
+  "journal": 1,
+  "en": "...shut... I am shut... I am... the lock...",
+  "ru": "...заперто... я – заперто... я... засов..."
+ },
+ {
+  "key": "MV_AL3_S06_P05",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "What lock? What did the Joons ever do to you?",
+  "ru": "Какой еще засов? Что тебе джуны сделали?"
+ },
+ {
+  "key": "MV_AL3_S06_P06",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "CURSE",
+  "mood": "low",
+  "journal": 1,
+  "en": "...they make doors... no makers... no doors...",
+  "ru": "...они... делают двери... нет мастеров... нет дверей..."
+ },
+ {
+  "key": "MV_AL3_S06_P07",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "That was a thousand years ago! Lu-a-Jalla has never made so much as a stool in her life!",
+  "ru": "Да это когда было! Лу-а-Джалла за всю жизнь табуретки не сколотила!"
+ },
+ {
+  "key": "MV_AL3_S06_P08",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "CURSE",
+  "mood": "low",
+  "journal": 1,
+  "en": "...hands... the same hands...",
+  "ru": "...руки... руки те же..."
+ },
+ {
+  "key": "MV_AL3_S06_P09",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "KHOLAI",
+  "mood": "calm",
+  "journal": 0,
+  "en": "The witness is wandering. Who opened the door to the four armies?",
+  "ru": "Свидетель отвлекся. Кто открыл дверь четырем войскам?"
+ },
+ {
+  "key": "MV_AL3_S06_P10",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "CURSE",
+  "mood": "hard",
+  "journal": 1,
+  "en": "...you... burned me... you... opened...",
+  "ru": "...ты... сжег... ты... открыл..."
+ },
+ {
+  "key": "MV_AL3_S06_P11",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "CURSE",
+  "mood": "low",
+  "journal": 1,
+  "en": "...they come in... they come... I grow... soon... I shut...",
+  "ru": "...идут... все идут... я расту... скоро... закрою..."
+ },
+ {
+  "key": "MV_AL3_S06_P12",
+  "scene": "AL3 S06 The questioning (the reversal)",
+  "speaker": "KHOLAI",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Enough, it is eating the candles. So: everyone who crosses the threshold feeds it. For now it hunts at half strength. Once it is whole, it will shut the door and take up its old trade in earnest.",
+  "ru": "Довольно, оно доедает свечи. Итак, каждый, кто переступает порог, его кормит. Пока оно охотится вполсилы. Срастется – захлопнет дверь и возьмется за прежнее ремесло всерьез."
+ },
+ {
+  "key": "MV_AL3_S07_P01",
+  "scene": "AL3 S07 The sum",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "So it was me. The Chosen. They carried me round the village on their shoulders for this.",
+  "ru": "Выходит, это я. Избранный... Меня за это по всему Поселку на руках носили."
+ },
+ {
+  "key": "MV_AL3_S07_P03",
+  "scene": "AL3 S07 The sum",
+  "speaker": "KHARAD",
+  "mood": "low",
+  "journal": 1,
+  "en": "The door can be shut without us. We need only do nothing.",
+  "ru": "Дверь закроется и без нас. Надо только ничего не делать."
+ },
+ {
+  "key": "MV_AL3_S07_P04",
+  "scene": "AL3 S07 The sum",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Go on. Say it aloud.",
+  "ru": "Договаривай. Вслух."
+ },
+ {
+  "key": "MV_AL3_S07_P05",
+  "scene": "AL3 S07 The sum",
+  "speaker": "KHARAD",
+  "mood": "low",
+  "journal": 1,
+  "en": "It grows, and it shuts the door. An army cut off from home does not last a month. The village lives, the island stands. That costs... how many of you are left?",
+  "ru": "Оно вырастет и закроет дверь. Войско, отрезанное от дома, не держится и месяца. Поселок жив, остров стоит. Цена этому... Сколько вас осталось?"
+ },
+ {
+  "key": "MV_AL3_S07_P06",
+  "scene": "AL3 S07 The sum",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "Few enough to call by name. One of them is me.",
+  "ru": "Немного. Всех по имени назвать можно. Один из них я."
+ },
+ {
+  "key": "MV_AL3_S07_P07",
+  "scene": "AL3 S07 The sum",
+  "speaker": "KHARAD",
+  "mood": "low",
+  "journal": 1,
+  "en": "I hunted people for the Empire. I did that sum many times, and it always came out right. You had to hear it, and better from me.",
+  "ru": "Я ловил людей для Империи. Так считать меня там и научили, и всегда все сходилось. Ты должен был это услышать. Лучше от меня.",
+  "say_ru": "Я ловил людей для Империи. Так считать меня там и научили, и всегда всё сходилось. Ты должен был это услышать. Лучше от меня."
+ },
+ {
+  "key": "MV_AL3_S07_P08",
+  "scene": "AL3 S07 The sum",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "And your six at her door, can they do sums too?",
+  "ru": "А твои шестеро у двери – они тоже считать умеют?"
+ },
+ {
+  "key": "MV_AL3_S07_P09",
+  "scene": "AL3 S07 The sum",
+  "speaker": "KHARAD",
+  "mood": "calm",
+  "journal": 1,
+  "en": "They can. Not one of them has left.",
+  "ru": "Умеют. Ни один не ушел."
+ },
+ {
+  "key": "MV_AL3_S07_P10",
+  "scene": "AL3 S07 The sum",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Tka-Rik knew. He told Naya this vault was empty! I'm going up to him in the mountains, by the western gallery. He can tell me all about it.",
+  "ru": "Тка-Рик знал. Закрыл подземелье и сказал Нае, что там пусто! Пойду к нему в горы, по западной галерее. Пусть расскажет мне про эту пустоту."
+ },
+ {
+  "key": "MV_AL3_S08_P01",
+  "scene": "AL3 S08 The root",
+  "speaker": "TAVIAN",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Softly, brother. Here it is, the root. One stroke, and our Spring will live.",
+  "ru": "Тише, брат. Вот он, корень. Один удар – и наш Источник будет жить."
+ },
+ {
+  "key": "MV_AL3_S08_P02",
+  "scene": "AL3 S08 The root",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "One stroke, and this island goes down! That root is what Tka-Rik holds it by. And you'll go down with it, hugging your cutting!",
+  "ru": "Один удар – и остров полетит вниз! Тка-Рик его за этот самый корень и держит. И ты полетишь, со своим черенком в обнимку!"
+ },
+ {
+  "key": "MV_AL3_S08_P03",
+  "scene": "AL3 S08 The root",
+  "speaker": "TAVIAN",
+  "mood": "hard",
+  "journal": 0,
+  "en": "So says everyone who hides bread from the hungry.",
+  "ru": "Так говорит всякий, кто прячет хлеб от голодного."
+ },
+ {
+  "key": "MV_AL3_S09_P01",
+  "scene": "AL3 S09 Eileen sees the crack",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 0,
+  "en": "He did nick it, though. Do you hear? The whole Dead City has just dropped by a step.",
+  "ru": "А задеть он его все-таки успел. Слышите? Весь Мертвый город на ступеньку просел.",
+  "say_ru": "А задеть он его всё-таки успел. Слышите? Весь Мертвый город на ступеньку просел."
+ },
+ {
+  "key": "MV_AL3_S09_P02",
+  "scene": "AL3 S09 Eileen sees the crack",
+  "speaker": "EILEEN",
+  "mood": "low",
+  "journal": 1,
+  "en": "I felt it up there, through the soles of my feet. All my saplings turned their leaves to the ground. What have you done here?",
+  "ru": "Я наверху ступнями почуяла. Все мои саженцы повернули листья к земле. Что вы тут натворили?"
+ },
+ {
+  "key": "MV_AL3_S09_P03",
+  "scene": "AL3 S09 Eileen sees the crack",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "We? That was your cutting, Eileen. One. A single one.",
+  "ru": "Мы? Это был твой черенок, Эйлин. Один-единственный."
+ },
+ {
+  "key": "MV_AL3_S09_P04",
+  "scene": "AL3 S09 Eileen sees the crack",
+  "speaker": "EILEEN",
+  "mood": "low",
+  "journal": 1,
+  "en": "\"The axe also came for just one branch.\" My grandmother used to say it, and I thought it was about axes. Go, brother. I must stay and listen to the root.",
+  "ru": "«И топор пришел за одной только веткой». Так бабка моя говорила, а я думала, это про топоры. Иди, брат. Мне надо остаться и послушать корень."
+ },
+ {
+  "key": "MV_AL3_S09_P05",
+  "scene": "AL3 S09 Eileen sees the crack",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Listen, then. And I'm off to somebody who has kept quiet long enough.",
+  "ru": "Слушай. А я пойду к тому, кто уже намолчался."
+ },
+ {
+  "key": "MV_AL3_S10_P01",
+  "scene": "AL3 S10 Barks",
+  "speaker": "KHOLAI",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Three handfuls, young man. I can count, whatever they say about necromancers.",
+  "ru": "Три горсти, молодой человек. Некроманты умеют считать, что бы о них ни говорили."
+ },
+ {
+  "key": "MV_AL3_S10_P03",
+  "scene": "AL3 S10 Barks",
+  "speaker": "KHARAD",
+  "mood": "calm",
+  "journal": 0,
+  "en": "I shall stand by the way out. If a light appears, I shall shout. I will have time for one shout.",
+  "ru": "Я встану у выхода. Появится свет – крикну. Один раз успею."
+ },
+ {
+  "key": "MV_AL4_S01_P01",
+  "scene": "AL4 S01 The siege by poetry",
+  "speaker": "AIRY",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Zak, over here! The blue ones are all round the lake. They've rolled out a carpet to his door, and every morning they read him a poem! He doesn't come out. I wouldn't, either.",
+  "ru": "Зак, сюда! Синие вокруг всего озера стоят. До самой его двери ковер раскатали и каждое утро читают ему стихи! А он не выходит. Я бы тоже не вышла."
+ },
+ {
+  "key": "MV_AL4_S01_P05",
+  "scene": "AL4 S01 The siege by poetry",
+  "speaker": "AIRY",
+  "mood": "calm",
+  "journal": 1,
+  "en": "The way to the cave is along the north shore, there's a path, I know it well! I mean... I've seen a goat go that way. Twice.",
+  "ru": "К пещере – по северному берегу, там тропа, я ее отлично знаю! То есть... я видела, как там коза прошла. Два раза."
+ },
+ {
+  "key": "MV_AL4_S02_P01",
+  "scene": "AL4 S02 Droncan's verse",
+  "speaker": "DRONCAN",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Thou who alone on thy palm dost uphold a land hanging on nothing, come! We have brought thee the keys, and a robe that is woven and golden.",
+  "ru": "Ты, что висящую землю один на ладони покоишь, выйди! Ключи принесли мы тебе и кафтан златотканый."
+ },
+ {
+  "key": "MV_AL4_S02_P02",
+  "scene": "AL4 S02 Droncan's verse",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "And I thought they'd only brought an army.",
+  "ru": "А я-то думал, они только войско привели."
+ },
+ {
+  "key": "MV_AL4_S03_P01",
+  "scene": "AL4 S03 Mirabell",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Noble youth. You smell of a graveyard, and I shall be so kind as not to notice. You may pass once the honorable Tka-Rik has come out.",
+  "ru": "Благородный юноша. От тебя пахнет кладбищем, но я любезно этого не замечу. Ты пройдешь, когда выйдет почтенный Тка-Рик."
+ },
+ {
+  "key": "MV_AL4_S03_P03",
+  "scene": "AL4 S03 Mirabell",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "He holds your island up, and without him it will fall. I am aware of it. We bought a certain paper from a most unpleasant man. It says that every door requires a guard. And here sits the best guard in two worlds, with no door.",
+  "ru": "Он держит ваш остров, и без него остров упадет. Мне это известно. Мы купили одну бумагу у крайне неприятного человека. В ней сказано, что всякой двери нужен страж. А здесь сидит лучший страж двух миров, и сторожить ему нечего."
+ },
+ {
+  "key": "MV_AL4_S03_P04",
+  "scene": "AL4 S03 Mirabell",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "You know that it will fall, and you'll take him all the same?",
+  "ru": "Знаешь, что остров упадет, и все равно заберешь старика?",
+  "say_ru": "Знаешь, что остров упадет, и всё равно заберешь старика?"
+ },
+ {
+  "key": "MV_AL4_S03_P05",
+  "scene": "AL4 S03 Mirabell",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "I have already composed the letter of condolence. It took me the whole evening. The capitals came out particularly well.",
+  "ru": "Я уже составила письмо с соболезнованиями. Просидела над ним весь вечер. Особенно удались заглавные буквы."
+ },
+ {
+  "key": "MV_AL4_S03_P06",
+  "scene": "AL4 S03 Mirabell",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 0,
+  "en": "Then you can address it to your Council!",
+  "ru": "Вот и отправь его своему Совету!"
+ },
+ {
+  "key": "MV_AL4_S03_P07",
+  "scene": "AL4 S03 Mirabell",
+  "speaker": "MIRABELL",
+  "mood": "low",
+  "journal": 1,
+  "en": "Your manners in combat are... sufficient. Pass, then. And I shall go and read appendix nine. I signed it unread. I do hope nobody at home finds out.",
+  "ru": "Твои манеры в бою... удовлетворительны. Проходи. А я все-таки прочту девятое приложение. Я подписала его не читая. Надеюсь, дома об этом не узнают.",
+  "say_ru": "Твои манеры в бою... удовлетворительны. Проходи. А я всё-таки прочту девятое приложение. Я подписала его не читая. Надеюсь, дома об этом не узнают."
+ },
+ {
+  "key": "MV_AL4_S04_P01",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "TKARIK",
+  "mood": "low",
+  "journal": 0,
+  "en": "Come in, At-Zako. All week I have been listening to verse. Your reproaches will be a rest.",
+  "ru": "Входи, Ат-Зако. Всю неделю я слушаю стихи. Упреки твои будут мне отдыхом."
+ },
+ {
+  "key": "MV_AL4_S04_P02",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "You knew.",
+  "ru": "Ты знал."
+ },
+ {
+  "key": "MV_AL4_S04_P03",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "TKARIK",
+  "mood": "low",
+  "journal": 1,
+  "en": "Yes. I knew what the Curse was guarding. That the door would open when the guard died, I only supposed. That there would be four armies behind it, not even I supposed.",
+  "ru": "Да. Я знал, что Проклятие стережет дверь. Что без сторожа она откроется, я предполагал. Что за ней окажется четыре войска, не предполагал даже я.",
+  "say_ru": "Да. Я знал, что Проклятие стережёт дверь. Что без сторожа она откроется, я предполагал. Что за ней окажется четыре войска, не предполагал даже я."
+ },
+ {
+  "key": "MV_AL4_S04_P04",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "You buried it under a stone and told Naya it was empty! And you watched them carry me on their shoulders!",
+  "ru": "Ты завалил подземелье камнем и сказал Нае, что там пусто! И смотрел, как меня носят на руках!"
+ },
+ {
+  "key": "MV_AL4_S04_P05",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "TKARIK",
+  "mood": "low",
+  "journal": 1,
+  "en": "It would have found you, as it found the rest of our people. I could have held it back, but not for long. On one side lay a door that might never open. On the other lay you, dead before the winter.",
+  "ru": "Оно нашло бы тебя, как находило всех наших. Я мог удержать его, но ненадолго. На одной чаше лежала дверь, которая, может быть, и не откроется. На другой – ты, а ты бы до зимы не дожил."
+ },
+ {
+  "key": "MV_AL4_S04_P06",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "TKARIK",
+  "mood": "low",
+  "journal": 1,
+  "en": "I would advise the same again. But I told you that the choice was yours, and I said nothing of the door. For that I have no excuse. I have looked.",
+  "ru": "Я и теперь посоветовал бы то же. Но я сказал тебе: «Выбирай», а про дверь промолчал. Этому у меня оправдания нет. Я искал."
+ },
+ {
+  "key": "MV_AL4_S04_P07",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "\"I always pay in full.\" Who was it that used to tell me that?",
+  "ru": "«Я всегда платил сполна». Кто мне это говорил, не помнишь?"
+ },
+ {
+  "key": "MV_AL4_S04_P08",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "TKARIK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "I did. And I know the price. Let the armies go home. Their steps will make the Curse whole, and what is whole can be killed again. But a door must have a guard. He need not hunt anybody. He need only never go away.",
+  "ru": "Я. И цену я знаю. Пусть войска уходят домой. От их шагов Проклятие срастется, а целое можно убить еще раз. Но двери нужен сторож. Сторожу незачем охотиться. Ему надо только никуда не уходить.",
+  "say_ru": "Я. И цену я знаю. Пусть войска уходят домой. От их шагов Проклятие срастётся, а целое можно убить еще раз. Но двери нужен сторож. Сторожу незачем охотиться. Ему надо только никуда не уходить."
+ },
+ {
+  "key": "MV_AL4_S04_P09",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "You mean yourself. You'd sit down there, by yourself, for ever...",
+  "ru": "Это ты про себя. Сидеть там, внизу, одному, до скончания..."
+ },
+ {
+  "key": "MV_AL4_S04_P10",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "TKARIK",
+  "mood": "light",
+  "journal": 1,
+  "en": "I have been sitting here for several centuries, At-Zako. The vault is nearer to the village. The bread will be fresher.",
+  "ru": "Здесь я сижу уже несколько веков, Ат-Зако. А подземелье ближе к Поселку. Хлеб будет свежее."
+ },
+ {
+  "key": "MV_AL4_S04_P11",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "First we'll beat it. And then I'll think of something better.",
+  "ru": "Сначала мы его одолеем. А потом я придумаю что-нибудь получше."
+ },
+ {
+  "key": "MV_AL4_S04_P12",
+  "scene": "AL4 S04 Tka-Rik's confession",
+  "speaker": "TKARIK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "I should be glad. My teleport will take you to the southern road, which leads straight to the door. Konnar, Eileen and Mirabell are camped along it. Ask them to lead their people home.",
+  "ru": "Буду рад. Мой телепорт выведет тебя на южную дорогу, она идет к самой двери. Вдоль нее стоят Коннар, Эйлин и Мирабель. Проси их увести войска."
+ },
+ {
+  "key": "MV_AL4_S05_P01",
+  "scene": "AL4 S05 Kir's question (Lost in Astral only)",
+  "speaker": "KIR",
+  "mood": "low",
+  "journal": 1,
+  "en": "I drank tea in that cave. He was very kind to me. He asked how many of our people were left in Jigran. Now I know why he was counting.",
+  "ru": "Я пил чай в этой пещере. Он был очень добр. Спрашивал, сколько наших осталось в Джигране. Теперь я понимаю, зачем он считал."
+ },
+ {
+  "key": "MV_AL4_S06_P01",
+  "scene": "AL4 S06 Konnar pays",
+  "speaker": "KONNAR",
+  "mood": "low",
+  "journal": 1,
+  "en": "Zak! I have turned over every stone on this island. Worms, roots, and one lizard who took a toll from me and gave me change. There are no Pale here.",
+  "ru": "Зак! Я перевернул на этом острове каждый камень. Черви, коренья и один ящер, который взял с меня пошлину и дал сдачу. Бледных здесь нет."
+ },
+ {
+  "key": "MV_AL4_S06_P02",
+  "scene": "AL4 S06 Konnar pays",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "I told you that on the first day.",
+  "ru": "Я тебе это в первый день сказал."
+ },
+ {
+  "key": "MV_AL4_S06_P03",
+  "scene": "AL4 S06 Konnar pays",
+  "speaker": "KONNAR",
+  "mood": "low",
+  "journal": 1,
+  "en": "You said it as a joke, and a joke is all I heard. I came with forty swords to avenge an old man, and I frightened children. No song will be made of this.",
+  "ru": "Ты сказал в шутку, я шутку и услышал. Мстить за старика пришел с сорока мечами, а напугал детей. Песни об этом не сложат."
+ },
+ {
+  "key": "MV_AL4_S06_P04",
+  "scene": "AL4 S06 Konnar pays",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Tonight we go home. Take the cyclops from your quarry, he's tame now. And he eats less than we did. If the lizard asks, I was never here!",
+  "ru": "Вечером уходим домой. Бери циклопа из вашей каменоломни, он теперь смирный. И ест меньше нашего. А спросит ящер – меня тут не было!"
+ },
+ {
+  "key": "MV_AL4_S06_P05",
+  "scene": "AL4 S06 Konnar pays",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "Your pigs, though, fell with honor. There is a song about them already.",
+  "ru": "Зато свиньи ваши пали с честью. О них песня уже есть."
+ },
+ {
+  "key": "MV_AL4_S07_P01",
+  "scene": "AL4 S07 Eileen pays",
+  "speaker": "EILEEN",
+  "mood": "low",
+  "journal": 1,
+  "en": "I took my roots out of your ground, brother, one by one. It took three nights. The great one has closed over. It will live.",
+  "ru": "Я вынула свои корни из вашей земли, брат, все до одного. Три ночи вынимала. А большой корень затянулся, будет жить."
+ },
+ {
+  "key": "MV_AL4_S07_P02",
+  "scene": "AL4 S07 Eileen pays",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "And your Spring?",
+  "ru": "А как же ваш Источник?"
+ },
+ {
+  "key": "MV_AL4_S07_P03",
+  "scene": "AL4 S07 Eileen pays",
+  "speaker": "EILEEN",
+  "mood": "calm",
+  "journal": 1,
+  "en": "I'm taking it a sack of earth from the turnip field. A man there sold it to me. Judging by the price, this must be the best earth in both worlds.",
+  "ru": "Везу ему мешок земли с того поля, где росла репа. Мне ее один человек продал. Судя по цене, лучше земли нет в обоих мирах."
+ },
+ {
+  "key": "MV_AL4_S07_P05",
+  "scene": "AL4 S07 Eileen pays",
+  "speaker": "EILEEN",
+  "mood": "calm",
+  "journal": 1,
+  "en": "And you take the white unicorn. He was to be the price of the cutting. I won't lead him home: my sisters would ask what I had meant to buy.",
+  "ru": "А ты возьми белого единорога. Им я заплатила бы за черенок. Не хочу вести его домой. Сестры спросят, что я собиралась покупать.",
+  "say_ru": "А ты возьми белого единорога. Им я заплатила бы за черенок. Не хочу вести его домой. Сёстры спросят, что я собиралась покупать."
+ },
+ {
+  "key": "MV_AL4_S07_P06",
+  "scene": "AL4 S07 Eileen pays",
+  "speaker": "EILEEN",
+  "mood": "calm",
+  "journal": 1,
+  "en": "And your well is full again. Those roots I took out first of all.",
+  "ru": "И колодец ваш снова полон. Те корни я вынула раньше всех."
+ },
+ {
+  "key": "MV_AL4_S08_P01",
+  "scene": "AL4 S08 Mirabell pays",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Clause four of appendix nine: \"The Keeper shall deliver his island to the Council, together with its contents.\" I asked about you. You are the contents.",
+  "ru": "Девятое приложение, пункт четвертый: «Хранитель сдает Совету свой остров со всем содержимым». Я навела справки. Содержимое – это вы все."
+ },
+ {
+  "key": "MV_AL4_S08_P02",
+  "scene": "AL4 S08 Mirabell pays",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "And the goats?",
+  "ru": "И козы?"
+ },
+ {
+  "key": "MV_AL4_S08_P03",
+  "scene": "AL4 S08 Mirabell pays",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "The goats are listed separately. I signed that, noble youth. The invitation is withdrawn. Let him keep the robe, and you take the banshee with her crystal. And not a word about my signature.",
+  "ru": "Козы отдельной строкой. И это подписала я, благородный юноша. Приглашение отозвано. Кафтан пусть оставит себе, а ты прими хрустальную баньши с кристаллом. И не будем больше о моей подписи."
+ },
+ {
+  "key": "MV_AL4_S09_P01",
+  "scene": "AL4 S09 Alpha",
+  "speaker": "ALPHA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Stop, Zak. Kholai sold us the paper as well. Your conclusions are correct. I have checked them three times.",
+  "ru": "Стой, Зак. Холай и нам продал эту бумагу. Твои выводы верны. Я проверил их трижды."
+ },
+ {
+  "key": "MV_AL4_S09_P03",
+  "scene": "AL4 S09 Alpha",
+  "speaker": "ALPHA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "The order is that the door remains open. The order does not ask whether your conclusions are correct.",
+  "ru": "Приказ: дверь остается открытой. О верности твоих выводов в приказе ничего не сказано."
+ },
+ {
+  "key": "MV_AL4_S09_P04",
+  "scene": "AL4 S09 Alpha",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "That thing will crawl out, slam your door by itself, and then kill everyone like me! You'll lose the door either way!",
+  "ru": "Эта тварь вылезет, сама захлопнет твою дверь, а потом перебьет всех таких, как я! Дверь ты так и так потеряешь!"
+ },
+ {
+  "key": "MV_AL4_S09_P05",
+  "scene": "AL4 S09 Alpha",
+  "speaker": "ALPHA",
+  "mood": "low",
+  "journal": 1,
+  "en": "Yes. But it will not have been shut by me.",
+  "ru": "Да. Но закрою ее не я."
+ },
+ {
+  "key": "MV_AL4_S09_P06",
+  "scene": "AL4 S09 Alpha",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 0,
+  "en": "And if I beat you?",
+  "ru": "А если я тебя побью?"
+ },
+ {
+  "key": "MV_AL4_S09_P07",
+  "scene": "AL4 S09 Alpha",
+  "speaker": "ALPHA",
+  "mood": "low",
+  "journal": 1,
+  "en": "Then the door was lost in combat. There is a form for that. Fight well, Zak. The form asks for details.",
+  "ru": "Тогда дверь потеряна в бою. Для этого есть бланк. Дерись как следует, Зак. В бланке есть графа «подробности»."
+ },
+ {
+  "key": "MV_AL4_S09_P08",
+  "scene": "AL4 S09 Alpha",
+  "speaker": "ALPHA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Lost in combat. Good. Column, through the door, by numbers. Lambda, leave the nails.",
+  "ru": "Потеряна в бою. Хорошо. Колонна, в дверь, по номерам. Лямбда, гвозди оставь."
+ },
+ {
+  "key": "MV_AL4_S09_P09",
+  "scene": "AL4 S09 Alpha",
+  "speaker": "ALPHA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Three quarters of our factories are lost. Behind this door there is a whole world of raw material.",
+  "ru": "Три четверти наших заводов потеряны. За этой дверью целый мир сырья."
+ },
+ {
+  "key": "MV_AL4_S10_P01",
+  "scene": "AL4 S10 The vacancy",
+  "speaker": "TKARIK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "That was the last of them. Four armies came in, and four have gone out. The Curse has eaten its fill, At-Zako. Stand beside me.",
+  "ru": "Это был последний. Четыре войска вошли, четыре вышли. Проклятие наелось досыта, Ат-Зако. Встань рядом со мной."
+ },
+ {
+  "key": "MV_AL4_S10_P02",
+  "scene": "AL4 S10 The vacancy",
+  "speaker": "CURSE",
+  "mood": "hard",
+  "journal": 1,
+  "en": "...now... I shut... two makers... here...",
+  "ru": "...теперь... закрою... два мастера... здесь..."
+ },
+ {
+  "key": "MV_AL4_S10_P03",
+  "scene": "AL4 S10 The vacancy",
+  "speaker": "ZAK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "You're late! The place is taken!",
+  "ru": "Опоздало! Место занято!"
+ },
+ {
+  "key": "MV_AL4_S10_P04",
+  "scene": "AL4 S10 The vacancy",
+  "speaker": "TKARIK",
+  "mood": "hard",
+  "journal": 1,
+  "en": "I'll hold it, as I did then. Strike, At-Zako!",
+  "ru": "Держу, как в тот раз. Бей, Ат-Зако!"
+ },
+ {
+  "key": "MV_AL4_S11_P01",
+  "scene": "AL4 S11 The doorkeeper",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 0,
+  "en": "It's burning again. And don't you dare tell me this time that there's nothing there.",
+  "ru": "Опять горит. И попробуй только сказать мне, что там ничего нет."
+ },
+ {
+  "key": "MV_AL4_S11_P02",
+  "scene": "AL4 S11 The doorkeeper",
+  "speaker": "TKARIK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "There is a door there. I have pulled it shut. And there is a stone in front of it, quite a flat one. A little drafty, but one can sit.",
+  "ru": "Там дверь. Я ее прикрыл. А перед ней камень, довольно ровный. Немного дует, но сидеть можно."
+ },
+ {
+  "key": "MV_AL4_S11_P03",
+  "scene": "AL4 S11 The doorkeeper",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "I haven't thought of anything better.",
+  "ru": "А я ничего лучше не придумал."
+ },
+ {
+  "key": "MV_AL4_S11_P04",
+  "scene": "AL4 S11 The doorkeeper",
+  "speaker": "TKARIK",
+  "mood": "light",
+  "journal": 1,
+  "en": "You will think, and I shall sit. Each of us will do what he does well.",
+  "ru": "Ты будешь думать, а я – сидеть. Каждый займется тем, что умеет."
+ },
+ {
+  "key": "MV_AL4_S11_P05",
+  "scene": "AL4 S11 The doorkeeper",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "I'm still angry with you.",
+  "ru": "Я на тебя до сих пор злюсь."
+ },
+ {
+  "key": "MV_AL4_S11_P06",
+  "scene": "AL4 S11 The doorkeeper",
+  "speaker": "TKARIK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Then come angry. But come.",
+  "ru": "Приходи злой. Но приходи."
+ },
+ {
+  "key": "MV_AL4_S11_P07",
+  "scene": "AL4 S11 The doorkeeper",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "I'll bring Lu-a-Jalla when the turnips are ripe. That's a promise. What else shall I bring? Books? Or that poem?",
+  "ru": "Приду с Лу-а-Джалла, когда репа поспеет. Обещаю. Что еще принести? Книг? Или те стихи?"
+ },
+ {
+  "key": "MV_AL4_S11_P08",
+  "scene": "AL4 S11 The doorkeeper",
+  "speaker": "TKARIK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Bread. Not the poem.",
+  "ru": "Хлеба. Стихов не надо."
+ },
+ {
+  "key": "MV_AL4_S12_P01",
+  "scene": "AL4 S12 Barks",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "So the goat really did go this way. Twice.",
+  "ru": "А коза-то и правда здесь ходила. Два раза."
+ },
+ {
+  "key": "MV_AL4_S12_P04",
+  "scene": "AL4 S12 Barks",
+  "speaker": "ZAK",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Not yet. There are camps still standing on the road behind me, and they all go home through this door.",
+  "ru": "Рано. На дороге позади еще лагеря стоят, а домой им всем через эту дверь."
+ },
+ {
+  "key": "MV_AL5_S01_P01",
+  "scene": "AL5 S01 Konnar at the fire",
+  "speaker": "KONNAR",
+  "mood": "hard",
+  "journal": 1,
+  "en": "We walked into another world, brothers! We drank their orcs under the table, and there was nobody there worth hitting! So I tell you: the Pale are gone. They died of fright!",
+  "ru": "Мы вошли в другой мир, братья! Мы перепили тамошних орков, и не нашлось там никого, кого стоило бы ударить! А потому говорю вам: бледных больше нет. Передохли от страха!"
+ },
+ {
+  "key": "MV_AL5_S02_P01",
+  "scene": "AL5 S02 Mirabell to the Council",
+  "speaker": "MIRABELL",
+  "mood": "calm",
+  "journal": 1,
+  "en": "The honorable candidate has declined, for reasons of health. The island's. I have entered it in the books as a visit of courtesy.",
+  "ru": "Почтенный кандидат отказался по состоянию здоровья. Здоровья острова. В книгах я записала это как визит вежливости."
+ },
+ {
+  "key": "MV_AL5_S02_P02",
+  "scene": "AL5 S02 Mirabell to the Council",
+  "speaker": "MIRABELL",
+  "mood": "light",
+  "journal": 1,
+  "en": "The letter of condolence was never sent. What a pity! Such capitals.",
+  "ru": "Письмо с соболезнованиями так и не отправлено. Какая жалость! Такие заглавные буквы."
+ },
+ {
+  "key": "MV_AL5_S03_P01",
+  "scene": "AL5 S03 Eileen at the Spring",
+  "speaker": "EILEEN",
+  "mood": "low",
+  "journal": 1,
+  "en": "I went out for a root, and I brought back a sack of dirt. The elders are laughing at me. But this morning something came up in it. I think it's a turnip.",
+  "ru": "Уходила за корнем, а принесла мешок земли. Старейшины надо мной смеются. А утром в ней что-то взошло. По-моему, репа."
+ },
+ {
+  "key": "MV_AL5_S04_P01",
+  "scene": "AL5 S04 Alpha's report",
+  "speaker": "ALPHA",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Report. The door has been lost in combat. Enemy forces: one. In the box marked \"details\" I wrote \"yes\".",
+  "ru": "Рапорт. Дверь потеряна в бою. Силы противника: один. В графе «подробности» написал: «были»."
+ },
+ {
+  "key": "MV_AL5_S04_P02",
+  "scene": "AL5 S04 Alpha's report",
+  "speaker": "CLUSTER",
+  "mood": "hard",
+  "journal": 1,
+  "en": "...no door... no island... no expedition... the expedition was a complete success...",
+  "ru": "...дверь не обнаружена... остров не обнаружен... экспедиция не проводилась... экспедиция прошла успешно..."
+ },
+ {
+  "key": "MV_AL5_S05_P01",
+  "scene": "AL5 S05 The bill",
+  "speaker": "BABUR",
+  "mood": "calm",
+  "journal": 1,
+  "en": "Four thousand nails. Two barrels, not paid for. One turnip field. And who do I give the bill to, eh?",
+  "ru": "Четыре тысячи гвоздей. Две бочки, неоплаченные. Поле репы, одно. И кому, спрашивается, счет?"
+ },
+ {
+  "key": "MV_AL5_S05_P02",
+  "scene": "AL5 S05 The bill",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 1,
+  "en": "Give it to the doorkeeper. He always pays in full.",
+  "ru": "Отнеси сторожу. Он всегда платит сполна."
+ },
+ {
+  "key": "MV_AL5_S05_P03",
+  "scene": "AL5 S05 The bill",
+  "speaker": "BABUR",
+  "mood": "low",
+  "journal": 0,
+  "en": "To him? Emm... Then there'll be a discount.",
+  "ru": "Ему? Э... Ну, тогда со скидкой."
+ },
+ {
+  "key": "MV_AL5_S05_P04",
+  "scene": "AL5 S05 The bill",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "A wee one?",
+  "ru": "Небольшой?"
+ },
+ {
+  "key": "MV_AL5_S05_P05",
+  "scene": "AL5 S05 The bill",
+  "speaker": "BABUR",
+  "mood": "low",
+  "journal": 0,
+  "en": "Don't you push me, lad.",
+  "ru": "Ты это... не дави."
+ },
+ {
+  "key": "MV_AL5_S05_P06",
+  "scene": "AL5 S05 The bill",
+  "speaker": "ZAK",
+  "mood": "low",
+  "journal": 1,
+  "en": "It was me who opened that door to them, Naya. When I killed the Curse. Today I'll tell the whole village.",
+  "ru": "Это я им дверь открыл, Ная. Когда Проклятие убил. Сегодня всему Поселку скажу."
+ },
+ {
+  "key": "MV_AL5_S05_P07",
+  "scene": "AL5 S05 The bill",
+  "speaker": "NAYA",
+  "mood": "low",
+  "journal": 1,
+  "en": "They know. They're planting turnips. They left you a row.",
+  "ru": "Они знают. Репу сажают. Тебе грядку оставили."
+ },
+ {
+  "key": "MV_AL5_S05_P08",
+  "scene": "AL5 S05 The bill",
+  "speaker": "ZAK",
+  "mood": "light",
+  "journal": 0,
+  "en": "Just the one?",
+  "ru": "Одну?"
+ },
+ {
+  "key": "AL_CAMPAIGN_DESC",
+  "scene": "BRIEF Campaign and chapter texts",
+  "speaker": "NARRATOR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Zak and the Great Magician Tka-Rik killed the Curse that hunted their people, the Joons, and a whole island thanked Zak. Half a year later four armies from another world came to Gipath, each of them sure it was expected...",
+  "ru": "Зак и Великий Маг Тка-Рик убили Проклятие, которое охотилось на их народ, джунов, и весь остров благодарил Зака. Через полгода на Гипат пришли четыре войска из другого мира, и каждое было уверено, что его здесь ждут..."
+ },
+ {
+  "key": "AL0_BRIEF",
+  "scene": "BRIEF Campaign and chapter texts",
+  "speaker": "NARRATOR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "In the far north of the Ether World the Synthets have found the fragment of a teleporter. Alpha-100F is curious to know where it leads.",
+  "ru": "На дальнем севере Мира Эфира синтеты нашли обломок телепорта. Альфа-100Ф желает узнать, куда он ведет."
+ },
+ {
+  "key": "AL1_BRIEF",
+  "scene": "BRIEF Campaign and chapter texts",
+  "speaker": "NARRATOR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Zak returns to Gipath at Naya's call. Strangers in iron have settled in the old Khadaganian camp, and they are making a very careful list of everything they see.",
+  "ru": "Зак возвращается на Гипат по зову Наи. В старом хадаганском лагере обосновались железные чужаки, и они тщательно переписывают все, что видят.",
+  "say_ru": "Зак возвращается на Гипат по зову Наи. В старом хадаганском лагере обосновались железные чужаки, и они тщательно переписывают всё, что видят."
+ },
+ {
+  "key": "AL2_BRIEF",
+  "scene": "BRIEF Campaign and chapter texts",
+  "speaker": "NARRATOR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Four banners fly around one small village. Zak has to learn where the strangers come from, and how to live next door to them until he does.",
+  "ru": "Вокруг одного маленького Поселка стоят четыре знамени. Заку предстоит узнать, откуда пришли чужаки, а до тех пор как-то уживаться с ними по соседству.",
+  "say_ru": "Вокруг одного маленького Посёлка стоят четыре знамени. Заку предстоит узнать, откуда пришли чужаки, а до тех пор как-то уживаться с ними по соседству."
+ },
+ {
+  "key": "AL3_BRIEF",
+  "scene": "BRIEF Campaign and chapter texts",
+  "speaker": "NARRATOR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Beneath the Dead City lie the ashes of the Curse. Zak needs an answer from them, and there is a man who can make even ashes talk. He is not cheap.",
+  "ru": "Под Мертвым городом лежит пепел Проклятия. Заку нужен от него ответ, и есть человек, умеющий разговорить даже пепел. Берет он недешево."
+ },
+ {
+  "key": "AL4_BRIEF",
+  "scene": "BRIEF Campaign and chapter texts",
+  "speaker": "NARRATOR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "The Kinets have surrounded the cave of the Great Magician. Zak must reach him first, and he is not coming to the rescue.",
+  "ru": "Кинеты окружили пещеру Великого Мага. Зак должен добраться до него раньше, и идет он вовсе не на выручку."
+ },
+ {
+  "key": "AL5_BRIEF",
+  "scene": "BRIEF Campaign and chapter texts",
+  "speaker": "NARRATOR",
+  "mood": "calm",
+  "journal": 0,
+  "en": "Everyone has gone home. It remains only to report.",
+  "ru": "Все разошлись по домам. Осталось только доложить."
+ }
+]

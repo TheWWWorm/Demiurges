@@ -97,6 +97,7 @@ static func combatants(entry: Dictionary, profile: ELProfile, language := "") ->
 				if translated != key: name = translated
 		if name.is_empty(): name = template
 		if name.is_empty(): name = ("Ваш герой" if side == 0 else "Противник") if locale == "ru" else ("Your hero" if side == 0 else "Opponent")
+		if locale == "fr": name = ELRemakeText.prose(name, profile)
 		result.append({"name": name, "level": int(hero.get("level", 1))})
 	return result
 
@@ -326,7 +327,11 @@ class Run:
 		return duel != null and ELRemakeText.language(duel.profile) == "ru"
 
 	func _localized(key: String, fallback := "") -> String:
-		return String(entry.get(key + "_ru", entry.get(key, fallback))) if _ru() else String(entry.get(key, fallback))
+		return String(entry.get(key + "_ru", entry.get(key, fallback))) if _ru() else _said(String(entry.get(key, fallback)))
+
+	## An English text in the player's language, where that is not Russian.
+	func _said(text: String) -> String:
+		return ELRemakeText.prose(text, duel.profile) if duel != null else text
 
 	func title() -> String:
 		return _localized("title", ("Задача %d" if _ru() else "Puzzle %d") % (index + 1))
@@ -387,7 +392,7 @@ class Run:
 			for item: Dictionary in hero.artifacts:
 				lines.append(("  %s · заряды: %d · готов с раунда %d" if russian else "  %s · charges: %d · ready from round %d") %
 					[duel.artifact_title(item), item.charges, item.ready_round])
-		return "\n".join(lines)
+		return "\n".join(lines) if russian else ELRemakeText.t("\n".join(lines), duel.profile)
 
 	func explanation() -> String:
 		return _localized("explanation")
@@ -426,9 +431,12 @@ class Run:
 		if goal.has("finish_health"): text += (" В конце нужно не меньше %d здоровья." if _ru() else " Finish with at least %d health.") % int(goal.finish_health)
 		if goal.has("finish_mana"): text += (" В конце нужно не меньше %d эфира." if _ru() else " Finish with at least %d ether.") % int(goal.finish_mana)
 		if goal.has("min_allies"): text += (" В конце сохраните не меньше %d союзных созданий." if _ru() else " Finish with at least %d allied creatures.") % int(goal.min_allies)
-		return text
+		return _said(text)
 
 	func failure_text() -> String:
+		return _said(_failure_text())
+
+	func _failure_text() -> String:
 		match reason:
 			"lost": return "Ваш герой погиб." if _ru() else "Your hero has fallen."
 			"protected": return ("Вы потеряли защищаемое существо: %s." if _ru() else "You lost a protected creature: %s.") % _creature_names([failed_target])
@@ -447,7 +455,7 @@ class Run:
 	## The first command of a line that wins, in the player's words.
 	func hint(index := 0) -> String:
 		var stages: Array = entry.get("hints_ru", entry.get("hints", [])) if _ru() else entry.get("hints", [])
-		if not stages.is_empty(): return String(stages[clampi(index, 0, stages.size() - 1)])
+		if not stages.is_empty(): return _said(String(stages[clampi(index, 0, stages.size() - 1)])) if not _ru() else String(stages[clampi(index, 0, stages.size() - 1)])
 		var step: Dictionary = entry.get("hint", {})
 		var card := String(step.get("card", ""))
 		var name := duel.card_name(card) if duel != null and not card.is_empty() else ""

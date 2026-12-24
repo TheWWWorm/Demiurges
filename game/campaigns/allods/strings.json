@@ -1,0 +1,570 @@
+{
+ "AL_CAMPAIGN_NAME": {
+  "en": "The Unlocked Door",
+  "ru": "Незапертая дверь"
+ },
+ "AL0_NAME": {
+  "en": "The Fragment",
+  "ru": "Обломок"
+ },
+ "AL1_NAME": {
+  "en": "Uninvited",
+  "ru": "Без приглашения"
+ },
+ "AL2_NAME": {
+  "en": "Four Flags",
+  "ru": "Четыре знамени"
+ },
+ "AL3_NAME": {
+  "en": "The Price of an Answer",
+  "ru": "Цена ответа"
+ },
+ "AL4_NAME": {
+  "en": "The Vacancy",
+  "ru": "Вакансия"
+ },
+ "AL5_NAME": {
+  "en": "Four Victories",
+  "ru": "Четыре победы"
+ },
+ "AL_P_ALLODS": {
+  "en": "Gipath",
+  "ru": "Гипат"
+ },
+ "AL_P_FRIENDS": {
+  "en": "People of Gipath",
+  "ru": "Жители Гипата"
+ },
+ "AL_P_VITALS": {
+  "en": "Vitals",
+  "ru": "Виталы"
+ },
+ "AL_P_CHAOTS": {
+  "en": "Chaots",
+  "ru": "Хаоты"
+ },
+ "AL_P_KINETS": {
+  "en": "Kinets",
+  "ru": "Кинеты"
+ },
+ "AL_P_SYNTHETS": {
+  "en": "Synthets",
+  "ru": "Синтеты"
+ },
+ "AL_P_WILD": {
+  "en": "Wild beasts",
+  "ru": "Дикие звери"
+ },
+ "AL_N_ZAK": {
+  "en": "Zak",
+  "ru": "Зак"
+ },
+ "AL_N_BABUR": {
+  "en": "Babur the Tightfist",
+  "ru": "Бабур-Скряга"
+ },
+ "AL_N_NAYA": {
+  "en": "Naya the Secretive",
+  "ru": "Ная-Скрытная"
+ },
+ "AL_N_AIRY": {
+  "en": "Airy the Stubborn",
+  "ru": "Айри-Упрямая"
+ },
+ "AL_N_EILA": {
+  "en": "Eila the Sandwoman",
+  "ru": "Эйла-Песчанка"
+ },
+ "AL_N_GOGO": {
+  "en": "GoGo",
+  "ru": "Го-Го"
+ },
+ "AL_N_HERMIT": {
+  "en": "Hermit lizard",
+  "ru": "Ящер-Отшельник"
+ },
+ "AL_N_KHOLAI": {
+  "en": "Kholai",
+  "ru": "Холай"
+ },
+ "AL_N_KHARAD": {
+  "en": "Kharad",
+  "ru": "Харад"
+ },
+ "AL_N_KIR": {
+  "en": "Kir",
+  "ru": "Кир"
+ },
+ "AL_N_KEL": {
+  "en": "Kel",
+  "ru": "Кель"
+ },
+ "AL_N_TKARIK": {
+  "en": "Tka-Rik",
+  "ru": "Тка-Рик"
+ },
+ "AL_N_CURSE": {
+  "en": "The Curse of the Joons",
+  "ru": "Проклятие джунов"
+ },
+ "AL_N_HUNTER": {
+  "en": "Hunter",
+  "ru": "Охотник"
+ },
+ "AL_N_ORC": {
+  "en": "Orc of Shei-Var",
+  "ru": "Орк Шай-Вара"
+ },
+ "AL_N_KONNAR": {
+  "en": "Konnar",
+  "ru": "Коннар"
+ },
+ "AL_N_TORVALD": {
+  "en": "Torvald Stone Elbow",
+  "ru": "Торвальд Каменный Локоть"
+ },
+ "AL_N_CHAOT": {
+  "en": "Chaot warrior",
+  "ru": "Воин хаотов"
+ },
+ "AL_N_EILEEN": {
+  "en": "Eileen",
+  "ru": "Эйлин"
+ },
+ "AL_N_TAVIAN": {
+  "en": "Tavian of the Hazel clan",
+  "ru": "Тавиан из клана Орешника"
+ },
+ "AL_N_HEALER": {
+  "en": "Vital healer",
+  "ru": "Целительница"
+ },
+ "AL_N_MIRABELL": {
+  "en": "Mirabell",
+  "ru": "Мирабель"
+ },
+ "AL_N_DRONCAN": {
+  "en": "Droncan",
+  "ru": "Дронкан"
+ },
+ "AL_N_VALDEMAR": {
+  "en": "Valdemar the Punctual",
+  "ru": "Вальдемар Пунктуальный"
+ },
+ "AL_N_KINET": {
+  "en": "Kinet noble",
+  "ru": "Благородный кинет"
+ },
+ "AL_N_ALPHA": {
+  "en": "Alpha-100F",
+  "ru": "Альфа-100Ф"
+ },
+ "AL_N_LAMBDA": {
+  "en": "Lambda-100C",
+  "ru": "Лямбда-100С"
+ },
+ "AL_N_CLUSTER": {
+  "en": "Cluster",
+  "ru": "Кластер"
+ },
+ "AL_N_STOCKTAKER": {
+  "en": "Epsilon-210D \"Stocktaker\"",
+  "ru": "Эпсилон-210Д \"Учетчик\""
+ },
+ "AL_N_SIGMA": {
+  "en": "Sigma-410B \"Bolt\"",
+  "ru": "Сигма-410В \"Заслон\""
+ },
+ "AL_N_SYNTHET": {
+  "en": "Synthet soldier",
+  "ru": "Воин Синтеза"
+ },
+ "AL_S_PORTAL": {
+  "en": "The Joon portal",
+  "ru": "Портал джунов"
+ },
+ "AL_S_RIVER": {
+  "en": "Village. No spitting in the river.",
+  "ru": "Поселок. В реку не плевать."
+ },
+ "AL_S_VILLAGE": {
+  "en": "Settlement 1. Dwellings 14. Goats 2.",
+  "ru": "Населенный пункт 1. Жилищ 14. Коз 2."
+ },
+ "AL_S_WELL": {
+  "en": "Well. Depth 11. Contents: water, 1 bucket.",
+  "ru": "Колодец. Глубина 11. Содержимое: вода, ведро – 1."
+ },
+ "AL_S_SMITHY": {
+  "en": "Babur. Forging, runes, honest prices.",
+  "ru": "Бабур. Ковка, руны, честные цены."
+ },
+ "AL_S_SMITHY_BELOW": {
+  "en": "Queue here.",
+  "ru": "Очередь сюда."
+ },
+ "AL_S_GORGE": {
+  "en": "Khadaganian camp. Entry forbidden. The Khadaganian army.",
+  "ru": "Хадаганский лагерь. Вход запрещен. Армия Хадагана."
+ },
+ "AL_S_CAMP": {
+  "en": "Entry permitted by number.",
+  "ru": "Вход по номерам."
+ },
+ "AL_S_GROVE": {
+  "en": "Turnips grew here.",
+  "ru": "Здесь росла репа."
+ },
+ "AL_S_ORCS": {
+  "en": "Soup.",
+  "ru": "Суп."
+ },
+ "AL_S_LAKE": {
+  "en": "Bridge of the Council of Sixteen. Keep to the right. Bow to the left.",
+  "ru": "Мост Совета Шестнадцати. Держаться правой стороны, кланяться налево."
+ },
+ "AL_S_SWAMP": {
+  "en": "Toll: one truth.",
+  "ru": "Пошлина: одна правда."
+ },
+ "AL_S_DEADCITY": {
+  "en": "The Dead City",
+  "ru": "Мертвый город"
+ },
+ "AL_S_CRYPT": {
+  "en": "Consultations after sunset. Knock with your own hand.",
+  "ru": "Прием с заката. Стучать своей рукой."
+ },
+ "AL_S_CARPET": {
+  "en": "Please do not tread on the carpet before the honorable Tka-Rik has.",
+  "ru": "Просьба не ступать на ковер прежде почтенного Тка-Рика."
+ },
+ "AL_S_CAVE": {
+  "en": "I am not receiving. Tka-Rik.",
+  "ru": "Не принимаю. Тка-Рик."
+ },
+ "AL_S_GATEROAD": {
+  "en": "Exit by numbers.",
+  "ru": "Выход по номерам."
+ },
+ "AL_M_WELL_DRY": {
+  "en": "The well is dry.",
+  "ru": "Колодец пуст."
+ },
+ "AL_M_STORE_EMPTY": {
+  "en": "The storehouse has been licked clean.",
+  "ru": "Кладовая вылизана дочиста."
+ },
+ "AL_M_WELL": {
+  "en": "The water is cold and tastes of iron.",
+  "ru": "Вода холодная, отдает железом."
+ },
+ "AL_N_VILLAGER": {
+  "en": "Villager",
+  "ru": "Житель"
+ },
+ "AL_B_SEAL": {
+  "en": "The sealing stone",
+  "ru": "Камень-затвор"
+ },
+ "AL_B_ASH": {
+  "en": "Burnt circle",
+  "ru": "Выжженный круг"
+ },
+ "AL_B_CHEST": {
+  "en": "Chest",
+  "ru": "Сундук"
+ },
+ "AL_B_SEAL_TIP": {
+  "en": "Closes the way down into the Joon vaults",
+  "ru": "Закрывает спуск в подземелья джунов"
+ },
+ "AL_B_ASH_TIP": {
+  "en": "The Curse burned here. The ash is still warm",
+  "ru": "Здесь горело Проклятие. Пепел все еще теплый"
+ },
+ "AL_B_CHEST_TIP": {
+  "en": "Holds whatever nobody had time to carry off",
+  "ru": "Хранит то, что не успели унести"
+ },
+ "AL_B_CHEST_OPEN": {
+  "en": "Open chest",
+  "ru": "Открытый сундук"
+ },
+ "AL_B_CHEST_OPEN_TIP": {
+  "en": "Empty. You have already checked",
+  "ru": "Пусто. Вы уже проверяли"
+ },
+ "AL_O_AL1_CAMP_CHEST": {
+  "en": "Stocktaker's chest",
+  "ru": "Сундук учетчика"
+ },
+ "AL_O_AL1_CAMP_CHEST_TIP": {
+  "en": "Numbered, sealed and entered in the books",
+  "ru": "Пронумерован, опечатан и внесен в книгу"
+ },
+ "AL_O_AL2_ORC_CHEST": {
+  "en": "Orc camp chest",
+  "ru": "Сундук орков"
+ },
+ "AL_O_AL2_ORC_CHEST_TIP": {
+  "en": "What belongs to all is guarded by nobody",
+  "ru": "Общее, поэтому никто не сторожит"
+ },
+ "AL_O_AL3_SHRINE_CHEST": {
+  "en": "Offerings",
+  "ru": "Подношения"
+ },
+ "AL_O_AL3_SHRINE_CHEST_TIP": {
+  "en": "The gods never came to collect",
+  "ru": "Боги за ними так и не пришли"
+ },
+ "AL_O_AL3_VAULT_CHEST": {
+  "en": "Sealed Khadaganian chest",
+  "ru": "Запечатанный хадаганский сундук"
+ },
+ "AL_O_AL3_VAULT_CHEST_TIP": {
+  "en": "The golem was told to let nobody near",
+  "ru": "Голему велели никого не подпускать"
+ },
+ "AL_O_AL3_RACK_CHEST": {
+  "en": "Torturer's chest",
+  "ru": "Сундук палача"
+ },
+ "AL_O_AL3_RACK_CHEST_TIP": {
+  "en": "Whatever it is, it does not rattle",
+  "ru": "Что бы там ни было, оно не гремит"
+ },
+ "AL_O_AL3_CRYPT_CHEST": {
+  "en": "Crypt chest",
+  "ru": "Сундук в склепе"
+ },
+ "AL_O_AL3_CRYPT_CHEST_TIP": {
+  "en": "Everything one needs on the last journey",
+  "ru": "Все, что нужно в последний путь"
+ },
+ "AL_O_AL4_CHEST": {
+  "en": "Tka-Rik's travelling chest",
+  "ru": "Дорожный сундук Тка-Рика"
+ },
+ "AL_O_AL4_CHEST_TIP": {
+  "en": "Packed. He has been about to leave for years",
+  "ru": "Собран. Хозяин уезжает уже много лет"
+ },
+ "AL_O_AL4_DRAGON_CHEST": {
+  "en": "Dragon's box",
+  "ru": "Драконья шкатулка"
+ },
+ "AL_O_AL4_DRAGON_CHEST_TIP": {
+  "en": "For things too small to sleep on",
+  "ru": "Для мелочей, на которых неудобно спать"
+ },
+ "AL_O_AL4_KINET_CHEST": {
+  "en": "Mirabell's luggage",
+  "ru": "Багаж Мирабель"
+ },
+ "AL_O_AL4_KINET_CHEST_TIP": {
+  "en": "One of eleven. The others are still on the road",
+  "ru": "Один из одиннадцати. Остальные еще в пути"
+ },
+ "AL_M_CHEST_CAMP": {
+  "en": "Under the gems lies an inventory. The gems are on it.",
+  "ru": "Под самоцветами лежит опись. Самоцветы в ней есть."
+ },
+ "AL_M_CHEST_ORC": {
+  "en": "The orcs look the other way. Very politely.",
+  "ru": "Орки отворачиваются. Очень вежливо."
+ },
+ "AL_M_CHEST_RACK": {
+  "en": "No instruments. Only candles and love letters.",
+  "ru": "Никаких инструментов. Только свечи и любовные письма."
+ },
+ "AL_M_CHEST_CRYPT": {
+  "en": "A map of the crypt with the exit crossed out.",
+  "ru": "План склепа. Выход зачеркнут."
+ },
+ "AL_M_CHEST_RUNE": {
+  "en": "A rune recipe for the Fire Arrow!",
+  "ru": "Рецепт руны для Огненной стрелы!"
+ },
+ "AL_M_CHEST_DRAGON": {
+  "en": "A few gems, a flame and the buttons of eleven knights.",
+  "ru": "Самоцветы, пламя и пуговицы одиннадцати рыцарей."
+ },
+ "AL_M_CHEST_KINET": {
+  "en": "Hats. Under the hats, gems. Under the gems, hats.",
+  "ru": "Шляпы. Под шляпами самоцветы. Под самоцветами шляпы."
+ },
+ "AL_O_AL1_SHOP": {
+  "en": "Babur's shelf",
+  "ru": "Полка Бабура"
+ },
+ "AL_O_AL1_SHOP_TIP": {
+  "en": "Spells from the smithy. No credit",
+  "ru": "Заклинания из кузницы. В долг не отпускают"
+ },
+ "AL_O_AL2_SHOP": {
+  "en": "Babur's shelf",
+  "ru": "Полка Бабура"
+ },
+ "AL_O_AL2_SHOP_TIP": {
+  "en": "Four armies in the valley. The prices have noticed",
+  "ru": "В долине четыре войска. Цены это заметили"
+ },
+ "AL_O_AL3_SHOP": {
+  "en": "Kholai's surplus",
+  "ru": "Излишки Холая"
+ },
+ "AL_O_AL3_SHOP_TIP": {
+  "en": "The previous owners raise no objections",
+  "ru": "Прежние владельцы не возражают"
+ },
+ "AL_O_AL4_SHOP": {
+  "en": "Babur's clearance sale",
+  "ru": "Распродажа Бабура"
+ },
+ "AL_O_AL4_SHOP_TIP": {
+  "en": "No discounts, only a reason to hurry",
+  "ru": "Скидок нет. Есть причина торопиться"
+ },
+ "AL_O_AL1_SPRING": {
+  "en": "Cold spring",
+  "ru": "Холодный ключ"
+ },
+ "AL_O_AL1_SPRING_TIP": {
+  "en": "Older than the village. Not numbered yet",
+  "ru": "Старше поселка. Номера пока нет"
+ },
+ "AL_O_AL1_HOARD": {
+  "en": "Shaman's savings",
+  "ru": "Сбережения шамана"
+ },
+ "AL_O_AL1_HOARD_TIP": {
+  "en": "Mostly other people's",
+  "ru": "В основном чужие"
+ },
+ "AL_O_AL2_STILL": {
+  "en": "Healers' still",
+  "ru": "Настойки целительниц"
+ },
+ "AL_O_AL2_STILL_TIP": {
+  "en": "The bark is bitter, the change is exact",
+  "ru": "Кора горькая, сдача точная"
+ },
+ "AL_O_AL2_DEN": {
+  "en": "Green Clan common fund",
+  "ru": "Общак Зеленого клана"
+ },
+ "AL_O_AL2_DEN_TIP": {
+  "en": "The archer is the bookkeeper",
+  "ru": "Лучник тут за казначея"
+ },
+ "AL_O_AL2_SLEDGE": {
+  "en": "Frozen load",
+  "ru": "Замерзший груз"
+ },
+ "AL_O_AL2_SLEDGE_TIP": {
+  "en": "The carter went for help. Last winter",
+  "ru": "Возчик пошел за помощью. Прошлой зимой"
+ },
+ "AL_O_AL3_COFFER": {
+  "en": "Burial goods",
+  "ru": "Погребальная утварь"
+ },
+ "AL_O_AL3_COFFER_TIP": {
+  "en": "The owner has not asked for it lately",
+  "ru": "Хозяин давно не спрашивал"
+ },
+ "AL_O_AL3_NOTES": {
+  "en": "Kholai's notes",
+  "ru": "Записки Холая"
+ },
+ "AL_O_AL3_NOTES_TIP": {
+  "en": "Case histories. Every ending is the same",
+  "ru": "Истории болезни. Исход везде один"
+ },
+ "AL_O_AL4_STALL": {
+  "en": "Konnar's quartermaster",
+  "ru": "Интендант Коннара"
+ },
+ "AL_O_AL4_STALL_TIP": {
+  "en": "Spoils of war. The war is still going on",
+  "ru": "Трофеи. Война еще идет"
+ },
+ "AL_O_AL4_CACHE": {
+  "en": "Tka-Rik's winter store",
+  "ru": "Зимний запас Тка-Рика"
+ },
+ "AL_O_AL4_CACHE_TIP": {
+  "en": "He was saving it for guests he liked",
+  "ru": "Берег для гостей, которые понравятся"
+ },
+ "AL_O_AL4_SPRING": {
+  "en": "Warm spring",
+  "ru": "Теплый ключ"
+ },
+ "AL_O_AL4_SPRING_TIP": {
+  "en": "Frost all around, and it does not care",
+  "ru": "Кругом мороз, а ему все равно"
+ },
+ "AL_PLACE_GIPATH": {
+  "en": "Gipath",
+  "ru": "Гипат"
+ },
+ "AL_PLACE_RUINS": {
+  "en": "Ruins",
+  "ru": "Развалины"
+ },
+ "AL_PLACE_WITCH_ROAD": {
+  "en": "The road to the Witch",
+  "ru": "Дорога к знахарке"
+ },
+ "AL_PLACE_FOOTHILLS": {
+  "en": "Foothills",
+  "ru": "Предгорья"
+ },
+ "AL_PLACE_REMOTE": {
+  "en": "Remote Mountains",
+  "ru": "Дальние Горы"
+ },
+ "AL_PLACE_CAVE": {
+  "en": "Cave",
+  "ru": "Пещера"
+ },
+ "AL_PLACE_MIDDLE": {
+  "en": "Middle Mountains",
+  "ru": "Средние Горы"
+ },
+ "AL_PLACE_RIVER": {
+  "en": "The river and the islands",
+  "ru": "Река и острова"
+ },
+ "AL_PLACE_SANDS": {
+  "en": "Sands",
+  "ru": "Пески"
+ },
+ "AL_PLACE_DEAD_CITY": {
+  "en": "Dead City",
+  "ru": "Мертвый город"
+ },
+ "AL_PLACE_VILLAGE": {
+  "en": "Village",
+  "ru": "Поселок"
+ },
+ "AL_PLACE_WITCH": {
+  "en": "Witch's cave",
+  "ru": "Пещера знахарки"
+ },
+ "AL_PLACE_TKARIK": {
+  "en": "Great Magician's cave",
+  "ru": "Пещера Великого Мага"
+ },
+ "AL_PLACE_FAR_NORTH": {
+  "en": "The far north of the Ether World",
+  "ru": "Дальний север Мира Эфира"
+ },
+ "AL_PLACE_CAMP": {
+  "en": "Old Khadaganian camp",
+  "ru": "Старый хадаганский лагерь"
+ }
+}

@@ -336,7 +336,17 @@ func _duel_rejoin(profile: ELProfile, port: int, tag: String, host: ELNetworkDue
 		check(steps >= 2 and back._digest() == host._digest(), "%s duel play continues in sync after rejoin (%d phases)" % [tag, steps])
 	check(notices.size() == 2, "%s duel host told of drop and return (%s)" % [tag, notices])
 	check(log.is_empty(), "%s duel no failures around rejoin %s" % [tag, log])
+	# A player who leaves on purpose says so; the host does not wait for a return.
+	if back._peer is ELRelayPeer:
+		# The local stand-in cannot read a closed connection any more, as the
+		# real server does: let it have the goodbye before the end.
+		back._send(["leave"])
+		back._flush()
+		back._remote = 0
+		await _wait(func(): return false, [], 0.2)
 	back.close()
+	await _wait(func(): return not log.is_empty(), [func(): host.poll(true)], 5.0)
+	check(log == ["host closed: The other player left the duel."], "%s duel host told at once that the player left %s" % [tag, log])
 
 # --- Strategic (EL1) -------------------------------------------------------
 func _strategic(profile: ELProfile) -> void:

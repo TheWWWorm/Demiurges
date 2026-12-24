@@ -301,9 +301,13 @@ static var _people := {}
 
 ## Card parents are local to a banner. Empty means the tier alone suffices.
 static func banners(color: String) -> Array:
+	return build_banners(color, BANNERS.get(color, []))
+
+## A local mode may supply a separate graph without modifying campaign data.
+static func build_banners(color: String, sources: Array) -> Array:
 	if not _people.has(color):
 		var result: Array = []
-		for source: Dictionary in BANNERS.get(color, []):
+		for source: Dictionary in sources:
 			var spells := {}
 			var columns := 0
 			for layer in source.layers.size():

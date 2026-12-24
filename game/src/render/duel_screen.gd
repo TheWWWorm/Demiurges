@@ -93,6 +93,16 @@ var hot_stage := -1
 ## Player 1's stored choice: preset id ("" = Random) and portrait template.
 var hot_first: Dictionary = {}
 var _random_portrait: Texture2D
+## The mounted game with the Allods books beside its own races while Evil
+## Islands is switched on (ELAllodsProfile.for_duels), and the game it is for.
+var _books: ELAllodsProfile
+var _books_host: ELProfile
+var _photographing := false
+var _photo_progress: Array[Callable] = []
+signal photographed
+## Shows the usual loading screen until the Allods pictures are ready
+## (ELDuelView._allods_pictures), set by the game.
+var wait_for_pictures := Callable()
 
 func _init(owner: ELFrontMenu) -> void:
 	menu = owner
@@ -104,8 +114,58 @@ func reset() -> void:
 	_random_portrait = null
 	leave_hot_seat()
 
+## The mounted game, or its Allods overlay: the same tables with the Allods
+## rows added.
 func profile() -> ELProfile:
-	return menu.profile
+	return _books if _books != null and _books_host == menu.profile else menu.profile
+
+## Looks for the Allods books again; called when a duel page is opened.
+func find_books() -> void:
+	_books_host = menu.profile
+	_books = ELAllodsProfile.for_duels(menu.profile)
+
+func _allods(faction: String) -> bool:
+	return faction == ELAllodsProfile.COLOR and profile() is ELAllodsProfile
+
+func _say(value: String) -> String:
+	return ELAllodsText.say(value, ELRemakeText.language(menu.profile) == "ru")
+
+## The Allods pictures are models photographed one a frame. The first Duel
+## screen starts that behind its back; it stays with the overlay afterwards.
+## `progress` is called with the number done and the total.
+func photograph(progress := Callable()) -> void:
+	var books := _books
+	if books == null or books.photographed() or DisplayServer.get_name() == "headless": return
+	if progress.is_valid(): _photo_progress.append(progress)
+	if _photographing:
+		await photographed
+		return
+	_photographing = true
+	await ELAllodsStudio.prepare(menu, books, func(done: int, total: int):
+		for listener: Callable in _photo_progress:
+			if listener.is_valid(): listener.call(done, total)
+		# The heroes come first: show each as it arrives.
+		if done <= books.leaders.size() and menu.screen == "duel": update_screen())
+	books._icons.clear()
+	_photo_progress.clear()
+	_photographing = false
+	photographed.emit()
+	if menu.screen == "duel": update_screen()
+
+## Runs `action`, for an Allods hero once its pictures are there.
+func _when_pictured(faction: String, action: Callable) -> void:
+	if _allods(faction) and not _books.photographed() and wait_for_pictures.is_valid() and DisplayServer.get_name() != "headless": await wait_for_pictures.call()
+	action.call()
+
+## A card's picture; a prepared rune shows its stone on it.
+func card_picture(code: String) -> Texture2D:
+	if ELAllodsData.RUNES.has(code) and profile() is ELAllodsProfile: return (profile() as ELAllodsProfile).rune_icon(code)
+	return profile().card_icon(code)
+
+func _shipped() -> Array[Dictionary]:
+	var result := ELDuelPresets.shipped(profile())
+	if profile() is ELAllodsProfile: result.append_array((profile() as ELAllodsProfile).presets())
+	return result
 
 func el1() -> bool:
 	return menu.edition == "el1"
@@ -487,23 +547,32 @@ func preset_name(preset: Dictionary) -> String:
 
 func refresh_pool() -> void:
 	rejected.clear()
-	pool.assign(ELDuelPresets.shipped(profile()) + ELDuelPresets.load_user(profile(), rejected))
+	find_books()
+	pool.assign(_shipped() + ELDuelPresets.load_user(profile(), rejected))
 
 func pick(side: int) -> Dictionary:
 	var id := String(state().picks[side])
 	return {} if id.is_empty() else ELDuelPresets.find(pool, id)
 
 func arenas() -> Array[String]:
-	return ELDuelMatch.arenas(profile())
+	return ELDuelMatch.arenas(profile()) + ELAllodsArenas.offered(profile())
+
+## The chosen entry, 0 for Random: also when the chosen arena is gone because
+## Evil Islands was switched off.
+func arena_index() -> int:
+	var index := int(state().arena)
+	return index if index <= arenas().size() else 0
 
 func arena_id() -> String:
-	var index := int(state().arena)
+	var index := arena_index()
 	return ELDuelMatch.RANDOM if index == 0 else arenas()[index - 1]
 
 func arena_label() -> String:
-	var index := int(state().arena)
+	var index := arena_index()
 	if index == 0: return profile().text(RANDOM_KEY)
-	return profile().text(String(profile().table("ScenesNames").get(arenas()[index - 1], {}).get("ELKName", arenas()[index - 1])))
+	var id := arenas()[index - 1]
+	if ELAllodsArenas.PLACES.has(id): return ELAllodsArenas.title(id)
+	return profile().text(String(profile().table("ScenesNames").get(id, {}).get("ELKName", id)))
 
 ## Random-hero portrait: the "?" art the original draws for an empty side
 ## (EL1: texture EDIT_HERO_PANEL_12, source 221,105 and 221,155,
@@ -552,7 +621,9 @@ func rows() -> Array[Dictionary]:
 		if s.filter and int(preset.resource_level) != int(s.level): continue
 		shown.append(preset)
 	match int(s.sort):
-		SORT_RACE: stl_sort(shown, func(a: Dictionary, b: Dictionary) -> bool: return ELDuelPresets.RACES.find(String(a.faction)) < ELDuelPresets.RACES.find(String(b.faction)))
+		SORT_RACE:
+			var order := ELDuelPresets.races(profile())
+			stl_sort(shown, func(a: Dictionary, b: Dictionary) -> bool: return order.find(String(a.faction)) < order.find(String(b.faction)))
 		SORT_LEVEL: stl_sort(shown, func(a: Dictionary, b: Dictionary) -> bool: return int(a.resource_level) < int(b.resource_level))
 		SORT_NAME: stl_sort(shown, func(a: Dictionary, b: Dictionary) -> bool: return String(a.name) < String(b.name))
 	var result: Array[Dictionary] = [{}]
@@ -736,6 +807,7 @@ func build_screen() -> void:
 	_button("DuStart", start)
 	if not rejected.is_empty(): menu.buttons.DuNew.tooltip_text += "\n" + "Unreadable or invalid user presets were skipped: " + ", ".join(rejected)
 	update_screen()
+	photograph()
 
 ## Refreshes the dynamic parts of the Duel screen without rebuilding it.
 func update_screen() -> void:
@@ -770,9 +842,11 @@ func update_screen() -> void:
 		# the slot and clipped by it, as both originals do.
 		if not preset.is_empty():
 			var name := template(side)
-			if name.is_empty(): name = ELDuelPresets.default_template(profile(), String(preset.faction))
+			if name.is_empty(): name = ELDuelPresets.hero_template(profile(), preset)
 			var row: Dictionary = profile().table("HeroTemplates").get(name, {})
 			if not row.is_empty(): picture.texture = profile().portrait(int(row.Face))
+			# An Allods hero not photographed yet.
+			if picture.texture == null: picture.texture = random_portrait()
 		for control: String in ["DuHeroLeft%d" % (side + 1), "DuHeroRight%d" % (side + 1)]:
 			if menu.buttons.has(control): menu.buttons[control].disabled = preset.is_empty() or portraits(String(preset.faction)).is_empty()
 		menu.labels["frame%d" % side].queue_redraw()
@@ -808,7 +882,7 @@ func change_rounds(step: int) -> void:
 func change_arena(step: int) -> void:
 	if hot_stage == 1: return
 	var count := arenas().size() + 1
-	state().arena = posmod(int(state().arena) + step, count)
+	state().arena = posmod(arena_index() + step, count)
 	update_screen()
 
 func change_portrait(side: int, step: int) -> void:
@@ -987,7 +1061,7 @@ func show_message(text: String, on_ok: Callable = Callable(), ask := false, _wid
 		# cross; the first game's captions (CtrlMBOK / CtrlMBCancel) are empty
 		# and the second game has only tooltips (CtrlTTMBOK / CtrlTTMBCancel).
 		var tip := menu.text(String(menu._controls.get(control, {}).get("ToolTip", ""))).strip_edges()
-		if tip.is_empty() or tip.begins_with("Ctrl"): tip = "OK" if control == "MBOK" else "Отмена"
+		if tip.is_empty() or tip.begins_with("Ctrl"): tip = "OK" if control == "MBOK" else "Cancel"
 		button.tooltip_text = tip
 		button.accessibility_name = tip
 		button.pressed.connect(func():
@@ -1097,6 +1171,9 @@ func message_open() -> bool:
 
 # --- Preset editor -------------------------------------------------------------
 
+## Inside of the frame around the second game's deck name.
+const NAME_FRAME := Rect2(215, 556, 352, 25)
+
 func open_editor(preset: Dictionary, source: String, on_close := Callable(), resource_cap := 0) -> void:
 	var copy := ELDuelPresets.normalize(preset)
 	copy.name = String(preset.get("name", ""))
@@ -1104,8 +1181,9 @@ func open_editor(preset: Dictionary, source: String, on_close := Callable(), res
 	# The first game opens a built-in preset for viewing; the second can save
 	# a changed built-in preset under a new name only.
 	edit = {"preset": copy, "source": source, "builtin": builtin, "view_only": builtin and el1(), "tab": 0, "slot": -1, "item": -1, "art": -1, "owned": -1,
-		"since_race": _race_contents(copy), "on_close": on_close, "resource_cap": resource_cap}
-	menu.show_screen("duel_editor")
+		"since_race": _race_contents(copy), "on_close": on_close, "resource_cap": resource_cap, "network": on_close.is_valid()}
+	if _books_host != menu.profile: find_books()
+	_when_pictured(String(copy.faction), func(): menu.show_screen("duel_editor"))
 
 func cancel_editor() -> void:
 	if message_open():
@@ -1146,9 +1224,14 @@ func build_editor() -> void:
 	var group := "EditHero" if el1() else "EditPresetA6"
 	var race := ELDuelPresets.RACES.find(String(editor_preset().faction))
 	var picture := PieceView.new()
-	for row: Dictionary in menu.rows(group, ["Phase%d" % (race + 1)]):
+	for row: Dictionary in menu.rows(group, ["Phase%d" % (maxi(race, 0) + 1)]):
 		var piece := menu.cut(row, menu.shift(group))
 		if not piece.is_empty(): picture.pieces.append(piece)
+	if _allods(String(editor_preset().faction)) and not picture.pieces.is_empty():
+		# The Allods sign in the place of an original race's picture.
+		var place: Rect2 = picture.pieces[0].rect
+		for piece: Dictionary in picture.pieces: place = place.merge(piece.rect)
+		picture.pieces.assign([_emblem_piece(place)])
 	picture.size = ELFrontMenu.DESIGN
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu.canvas.add_child(picture)
@@ -1186,11 +1269,13 @@ func build_editor() -> void:
 		random.font_size = 14
 		random.caption = ELRemakeText.t("Randomize", profile())
 		random.tooltip_text = "A random hero, skills, artifact, deck and reserve of every colour, as in the community's random deck generator. The hero level stays; the resource level becomes the sandbox (any colour, no budget)."
-		# Inside the right end of the name's frame, clear of its edges.
+		# The right end of the name's frame: the plate fills it to its edges.
+		var plate := Rect2(NAME_FRAME.position + menu.shift("EditPresetA6"), NAME_FRAME.size)
 		var width := 132.0
-		name_edit.size.x = name_rect.size.x - width - 6.0
-		random.position = Vector2(name_rect.end.x - width - 2.0, name_rect.position.y + 2.0)
-		random.size = Vector2(width, name_rect.size.y - 4.0)
+		plate = plate.grow_individual(width - plate.size.x, 0, 0, 0)
+		name_edit.size.x = plate.position.x - name_rect.position.x
+		random.position = plate.position
+		random.size = plate.size
 		random.pressed.connect(random_preset)
 		menu.canvas.add_child(random)
 		menu.buttons["random_deck"] = random
@@ -1214,21 +1299,35 @@ func build_editor() -> void:
 	menu.canvas.add_child(tips)
 	tips.setup(profile())
 
+## The Allods sign cut to a rectangle's shape.
+func _emblem_piece(place: Rect2) -> Dictionary:
+	var sign_picture := (profile() as ELAllodsProfile).emblem()
+	var full := sign_picture.get_size()
+	var cut := place.size * minf(full.x / place.size.x, full.y / place.size.y)
+	return {"texture": sign_picture, "rect": place, "source": Rect2((full - cut) * 0.5, cut)}
+
+## The magics the editor offers. A network duel's editor keeps to the original
+## races: the other player may not have Evil Islands.
+func editor_races() -> Array[String]:
+	return ELDuelPresets.races(menu.profile if edit.get("network", false) else profile())
+
 ## Replaces the edited preset with a random one (ELRandomDeck) at the same
 ## hero level; the typed name stays, an empty one becomes "Random deck".
 func random_preset() -> void:
 	if edit.view_only or el1(): return
 	var preset := editor_preset()
 	var typed := name_edit.text.strip_edges() if is_instance_valid(name_edit) else String(preset.get("name", ""))
-	var fresh := ELRandomDeck.make(profile(), int(preset.level), typed if not typed.is_empty() else ELRemakeText.t("Random deck", profile()))
+	var fresh := ELRandomDeck.make(profile(), int(preset.level), typed if not typed.is_empty() else ELRemakeText.t("Random deck", profile()), null, editor_races())
 	for key: String in ["name", "faction", "resource_level", "level", "specialization", "skills", "cards", "runes", "reserve", "artifacts", "deck"]:
 		preset[key] = fresh[key]
+	preset.erase("hero")
+	if fresh.has("hero"): preset.hero = fresh.hero
 	edit.since_race = _race_contents(preset)
 	edit.slot = -1
 	edit.item = -1
 	edit.art = -1
 	edit.owned = -1
-	menu.show_screen("duel_editor")
+	_when_pictured(String(preset.faction), func(): menu.show_screen("duel_editor"))
 
 func _race_controls(left: String, right: String) -> void:
 	_button(left, change_race.bind(-1))
@@ -1243,8 +1342,9 @@ func change_race(step: int) -> void:
 	if edit.view_only: return
 	var apply := func():
 		var p := editor_preset()
-		var index := ELDuelPresets.RACES.find(String(p.faction))
-		p.faction = ELDuelPresets.RACES[posmod(index + step, ELDuelPresets.RACES.size())]
+		var races := editor_races()
+		p.faction = races[posmod(races.find(String(p.faction)) + step, races.size())]
+		p.erase("hero")
 		p.level = 1
 		p.resource_level = 1
 		p.specialization = "NONE"
@@ -1262,7 +1362,7 @@ func change_race(step: int) -> void:
 		edit.item = -1
 		edit.art = -1
 		edit.owned = -1
-		menu.show_screen("duel_editor")
+		_when_pictured(String(p.faction), func(): menu.show_screen("duel_editor"))
 	if _race_contents(editor_preset()) == edit.get("since_race", {}): apply.call()
 	else: show_message(profile().text("T_MB_CHANGE_RACE"), apply, true)
 
@@ -1302,7 +1402,9 @@ func spell_choices() -> Array[String]:
 	var faction := String(preset.faction)
 	var resource_level := int(preset.resource_level)
 	var colours: Array[String] = [faction]
-	if ELDuelCosts.sandbox(profile(), resource_level): colours.assign(ELDuelPresets.RACES)
+	if ELDuelCosts.sandbox(profile(), resource_level):
+		colours.assign(ELDuelPresets.RACES)
+		if _allods(faction): colours.append(faction)
 	if not el1(): colours.append(ELDuelCosts.EL2_NEUTRAL)
 	var result: Array[String] = []
 	for colour in colours:
@@ -1342,7 +1444,28 @@ func spec_choices() -> Array[String]:
 ## Artifacts the editor sells (ELDuelCosts.duel_artifacts), in the edition's
 ## list order.
 func artifact_choices() -> Array[String]:
-	return ELDuelCosts.duel_artifacts(profile())
+	return ELDuelCosts.duel_artifacts(profile(), String(editor_preset().get("faction", "")))
+
+## Whether the edited hero can prepare rune `code`: its spell is in the deck
+## or the reserve. Artifacts always can be bought.
+func rune_fits(code: String) -> bool:
+	if not ELAllodsData.RUNES.has(code): return true
+	var p := editor_preset()
+	var spell := ELAllodsProfile.base(code)
+	return Array(p.get("cards", [])).has(spell) or int(p.get("reserve", {}).get(spell, 0)) > 0
+
+## The rune the edited deck has for `card`, "" when it could take one, or null.
+func rune_place(card: String) -> Variant:
+	var p := editor_preset()
+	if not _allods(String(p.get("faction", ""))) or not (profile() as ELAllodsProfile).takes_rune(card): return null
+	for code: String in p.artifacts:
+		if ELAllodsProfile.base(code) == card: return code
+	return ""
+
+## Lets go of the runes whose spell left the preset.
+func _prune_runes(p: Dictionary) -> void:
+	if not _allods(String(p.faction)): return
+	p.artifacts.assign((profile() as ELAllodsProfile).formulas(p, Array(p.cards) + Array(p.reserve.keys())))
 
 func _purchase_price(row: Dictionary) -> String:
 	var price := PackedStringArray()
@@ -1393,6 +1516,10 @@ func artifact_charges(code: String) -> int:
 
 func artifact_tooltip(code: String, for_sale := false) -> String:
 	var source := profile()
+	if ELAllodsData.RUNES.has(code):
+		var rune := spell_tooltip(code, for_sale)
+		if for_sale and not rune_fits(code): rune += "\n" + _say("First add %s to the deck.") % spell_name(ELAllodsProfile.base(code))
+		return rune
 	var text := ELCombatRail.preset_artifact_tooltip(source, code)
 	if for_sale and el1():
 		var price := _purchase_price(source.table("CombatSpells").get(code, {}))
@@ -1405,6 +1532,10 @@ func spell_tooltip(card: String, for_sale := false) -> String:
 	if for_sale and el1():
 		var price := _purchase_price(profile().table("CombatSpells").get(card, {}))
 		if not price.is_empty(): text += "\n" + price
+	var rune: Variant = rune_place(card) if edit != null and not edit.is_empty() else null
+	if rune != null:
+		text += "\n" + (_say("Rune: %s") % (profile() as ELAllodsProfile).rune_caption(rune) if not rune.is_empty()
+			else _say("Can take a rune: see the “%s” tab.") % (_say("Special runes") if el1() else menu._caption("EPTabMisc")))
 	return text
 
 func spell_name(code: String) -> String:
@@ -1480,7 +1611,11 @@ func apply(preset: Dictionary, action: String, value: Variant) -> Variant:
 			p.specialization = value
 		"add_artifact":
 			# Copies are allowed; the second game's hero has five cells.
-			var limit := ELDuelCosts.artifact_limit(profile())
+			var limit := ELDuelCosts.artifact_limit(profile(), String(p.faction))
+			if _allods(String(p.faction)):
+				if not rune_fits(value) or p.artifacts.has(value): return null
+				# One rune for a spell: another one takes its place.
+				p.artifacts.assign(p.artifacts.filter(func(other: String) -> bool: return ELAllodsProfile.base(other) != ELAllodsProfile.base(value)))
 			if not artifact_choices().has(value) or (limit >= 0 and p.artifacts.size() >= limit): return null
 			p.artifacts.append(value)
 		"remove_artifact":
@@ -1633,6 +1768,7 @@ func act(action: String, value: Variant) -> bool:
 	var next: Variant = apply(editor_preset(), action, value)
 	if next == null: return false
 	next.name = editor_preset().name
+	_prune_runes(next)
 	edit.preset = next
 	refresh_editor_lists()
 	update_editor()
@@ -1703,7 +1839,8 @@ func describe_error(code: String) -> String:
 		"runes": return "Too many runes in slot %d" % (int(part) + 1)
 		"spec": return "Specialisation not allowed for this race"
 		"skills": return "At most 5 skills"
-		"artifacts": return "At most %d artifacts" % ELDuelCosts.artifact_limit(profile())
+		"artifacts": return "At most %d artifacts" % ELDuelCosts.artifact_limit(profile(), String(editor_preset().get("faction", "")))
+		"rune": return _say("First add %s to the deck.") % spell_name(ELAllodsProfile.base(part))
 		"artifact": return "Artifact not sold in duels: %s" % spell_name(part)
 	return code
 
@@ -1981,7 +2118,7 @@ func save_editor() -> void:
 		show_message(text if not text.begins_with("T_MB") else "A preset name must not be empty or contain: | \\ / : * ? \" < > . [ ] , ; =")
 		return
 	if not el1():
-		for preset: Dictionary in ELDuelPresets.shipped(profile()):
+		for preset: Dictionary in _shipped():
 			if String(preset.name) == name:
 				show_message(profile().text("T_MB_CANT_OVERWRITE_PRESET"))
 				return
@@ -2080,7 +2217,8 @@ func _build_el1_editor() -> void:
 	_button("EHBuy", buy)
 	_button("EHBack", give_back)
 	# Left: artifacts, specialisation and skills, the spellbook.
-	_text("EHArtifacts")
+	var runes := _allods(String(p.faction))
+	_text("EHArtifacts", _say("Special runes") if runes else null)
 	_text("EHSpecAndSkills")
 	_text("EHSpellsText")
 	# The hero's artifacts: five cells between the strip's scroll arrows.
@@ -2108,8 +2246,10 @@ func _build_el1_editor() -> void:
 		var tab := _button(EL1_TABS[index], select_tab.bind(index))
 		if tab != null:
 			tab.active = index == int(edit.tab)
-			_caption_on(tab, menu._caption(EL1_TABS[index]), 15)
-	_text("EHRightCaption%d" % (int(edit.tab) + 1))
+			var caption := _caption_on(tab, _say("Special runes") if runes and index == 3 else menu._caption(EL1_TABS[index]), 15)
+			# The label grew around the caption before it was shrunk to fit.
+			if runes and index == 3 and caption != null: caption.size = tab.size
+	_text("EHRightCaption%d" % (int(edit.tab) + 1), _say("Choice of runes") if runes and int(edit.tab) == 3 else null)
 	choice_view = ChoiceView.new()
 	choice_view.screen = self
 	choice_view.grid = int(edit.tab) in EL1_GRID_TABS
@@ -2161,7 +2301,7 @@ func refresh_editor_lists() -> void:
 					var copies := Array(p.cards).count(card)
 					right_items.append({"action": "add_spell", "value": card, "label": "%s%s" % [spell_name(card), "  ×%d" % copies if copies > 0 else ""], "count": copies, "icon": profile().card_icon(card), "tooltip": spell_tooltip(card, true)})
 			1:
-				for code: String in ELDuelCosts.duel_skills(profile()):
+				for code: String in ELDuelCosts.duel_skills(profile(), String(p.faction)):
 					var rank := int(p.skills.get(code, -1))
 					right_items.append({"action": "add_skill", "value": code, "label": skill_name(code, maxi(rank, 0)) if rank >= 0 else skill_name(code, 0).trim_suffix(" I"), "owned": rank >= 0,
 						"rank": rank, "icon": ELBuildingMessageView.skill_icon(profile(), code, maxi(rank, 0))})
@@ -2173,7 +2313,7 @@ func refresh_editor_lists() -> void:
 			3:
 				for code: String in artifact_choices():
 					var count := Array(p.artifacts).count(code)
-					right_items.append({"action": "add_artifact", "value": code, "label": "%s%s" % [spell_name(code), "  ×%d" % count if count > 0 else ""], "count": count, "icon": profile().card_icon(code), "tooltip": artifact_tooltip(code, true)})
+					right_items.append({"action": "add_artifact", "value": code, "label": "%s%s" % [spell_name(code), "  ×%d" % count if count > 0 else ""], "count": count, "icon": card_picture(code), "dim": not rune_fits(code), "tooltip": artifact_tooltip(code, true)})
 			4:
 				for code: String in spec_choices():
 					right_items.append({"action": "set_spec", "value": code, "label": spec_name(code), "owned": p.specialization == code})
@@ -2325,6 +2465,9 @@ func _build_el2_spells() -> void:
 
 func _build_el2_misc() -> void:
 	for control: String in ["EPHdrSpec", "EPHdrSkills", "EPHdrArtifacts", "EPHdrAllSkills", "EPHdrAllArtifacts"]: _text(control)
+	if _allods(String(editor_preset().faction)):
+		menu.labels.EPHdrArtifacts.text = _say("Prepared runes")
+		menu.labels.EPHdrAllArtifacts.text = _say("Available runes")
 	_text("EPActiveSpec", "", ELFrontMenu.INK_HOVER, HORIZONTAL_ALIGNMENT_LEFT)
 	var drop := _button("EPDrop1Btn", open_spec_menu)
 	if drop != null: menu.buttons["spec_drop"] = drop
@@ -2447,15 +2590,16 @@ func _refresh_el2_lists() -> void:
 			for r: String in ELDuelCosts.EL2_RESOURCES: price.append(int(row.get("Cost" + r, 0)))
 			right_items.append({"action": "add_spell", "value": card, "label": "%s\n%d / %d / %d%s" % [spell_name(card), price[0], price[1], price[2], "  ×%d" % copies if copies > 0 else ""], "icon": profile().card_icon(card), "tooltip": spell_tooltip(card, true)})
 	else:
-		for code: String in ELDuelCosts.duel_skills(profile()):
+		for code: String in ELDuelCosts.duel_skills(profile(), String(p.faction)):
 			var rank := int(p.skills.get(code, -1))
 			right_items.append({"action": "add_skill", "value": code, "label": skill_name(code, mini(rank + 1, 2)), "owned": rank >= 0,
 				"icon": ELBuildingMessageView.skill_icon(profile(), code, mini(rank + 1, 2))})
 		var all: ItemList = menu.labels.get("all_artifacts")
 		if all != null and is_instance_valid(all) and all.item_count == 0:
 			for code: String in artifact_choices():
-				var index := all.add_item("", profile().card_icon(code))
+				var index := all.add_item("", card_picture(code))
 				all.set_item_tooltip(index, artifact_tooltip(code, true))
+				if not rune_fits(code): all.set_item_icon_modulate(index, Color(0.4, 0.4, 0.4))
 		if menu.labels.has("artifacts"): menu.labels.artifacts.queue_redraw()
 	for entry: Dictionary in right_items:
 		# Icon grid: the name and price are the tooltip.
@@ -2483,9 +2627,9 @@ func _update_el2_misc() -> void:
 ## (header T_RR_HDR_END_OF_ROUND, verdict T_RR_ROUND_*, Surrender = RRCancel)
 ## and, with `final`, at the end of the match (T_RR_HDR_END_OF_DUEL, the
 ## match verdict T_RR_DUEL_*, and "Save duel replay" in RRCancel's place).
-func show_round(duel_match: ELDuelMatch, names: Array, last := 0, final := false, perspective := 0, edit_deck := Callable(), deck_seconds := -1) -> void:
+func show_round(duel_match: ELDuelMatch, names: Array, last := 0, final := false, perspective := 0, deck_seconds := -1) -> void:
 	round_info = {"match": duel_match, "names": names, "last": last, "final": final, "perspective": perspective,
-		"edit_deck": edit_deck, "deck_seconds": deck_seconds}
+		"deck_seconds": deck_seconds}
 	menu.show_screen("duel_round")
 
 func wait_for_network_round() -> void:
@@ -2496,31 +2640,20 @@ func show_deck_time(seconds: int) -> void:
 	var label: Label = menu.labels.get("deck_change_clock")
 	if label != null and seconds >= 0: label.text = "%02d:%02d" % [seconds / 60, seconds % 60]
 
-func _round_deck_controls() -> void:
-	var edit: Callable = round_info.edit_deck
+## Online: the time left to change the deck, which OK opens.
+func _round_deck_clock() -> void:
 	var seconds: int = round_info.deck_seconds
-	if not edit.is_valid() and seconds < 0: return
-	var controls := HBoxContainer.new()
-	controls.alignment = BoxContainer.ALIGNMENT_CENTER
-	controls.position = Vector2(_rect("RRCaption").get_center().x - 160.0, _rect("RROK").end.y + 24.0)
-	controls.size.x = 320
-	menu.canvas.add_child(controls)
-	if edit.is_valid():
-		var button := Button.new()
-		button.text = menu.tr("Change deck")
-		button.pressed.connect(edit)
-		controls.add_child(button)
-		menu.buttons["network_deck"] = button
-	if seconds >= 0:
-		var time := Label.new()
-		time.custom_minimum_size.x = 64
-		time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		time.add_theme_font_size_override("font_size", 18)
-		time.add_theme_color_override("font_shadow_color", Color.BLACK)
-		time.add_theme_constant_override("outline_size", 4)
-		controls.add_child(time)
-		menu.labels["deck_change_clock"] = time
-		show_deck_time(seconds)
+	if seconds < 0: return
+	var time := Label.new()
+	time.position = Vector2(_rect("RRCaption").get_center().x - 160.0, _rect("RROK").end.y + 24.0)
+	time.size.x = 320
+	time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	time.add_theme_font_size_override("font_size", 18)
+	time.add_theme_color_override("font_shadow_color", Color.BLACK)
+	time.add_theme_constant_override("outline_size", 4)
+	menu.canvas.add_child(time)
+	menu.labels["deck_change_clock"] = time
+	show_deck_time(seconds)
 
 ## Final duel summary after the last round of a match of two or more rounds:
 ## the T_MB_DUEL_RESULT_1..3 message box.
@@ -2568,6 +2701,7 @@ func round_hero_tooltip(title: String, preset: Dictionary, template: String) -> 
 func build_round() -> void:
 	var m: ELDuelMatch = round_info.get("match")
 	if m == null: return
+	if m.presets.any(func(preset: Dictionary) -> bool: return preset.get("faction") == ELAllodsProfile.COLOR): find_books()
 	var names: Array = round_info.get("names", ["", ""])
 	var final := bool(round_info.get("final", false))
 	var pattern := menu._caption("RRCaption")
@@ -2580,7 +2714,7 @@ func build_round() -> void:
 		var number := _text("RRNumber%d" % (side + 1), str(m.wins[side]), ELFrontMenu.INK_HOVER)
 		if number != null: number.add_theme_font_size_override("font_size", 26)
 		var preset: Dictionary = m.presets[side]
-		var name := String(m.templates[side]) if not String(m.templates[side]).is_empty() else ELDuelPresets.default_template(profile(), String(preset.get("faction", "Red")))
+		var name := String(m.templates[side]) if not String(m.templates[side]).is_empty() else ELDuelPresets.hero_template(profile(), preset)
 		var row: Dictionary = profile().table("HeroTemplates").get(name, {})
 		var picture := TextureRect.new()
 		picture.position = boxes[side].position
@@ -2600,7 +2734,7 @@ func build_round() -> void:
 	# RROK/RRCancel have no CtrlTt tooltip text in either game.
 	var ready := _button("RROK", func(): menu.duel_round_closed.emit(true))
 	if ready != null: ready.disabled = waiting
-	if not final and not waiting: _round_deck_controls()
+	if not final and not waiting: _round_deck_clock()
 	if el1() or not final:
 		_button("RRCancel", func(): menu.duel_round_closed.emit(false))
 	if el1():
@@ -2625,8 +2759,9 @@ class FlatText extends BaseButton:
 	var menu: ELFrontMenu
 	var caption := ""
 	var font_size := 17
-	## A thin outline, for a stand-alone button.
+	## A plate at the end of a framed field, parted from it by a line.
 	var framed := false
+	const FRAME_LINE := Color8(115, 90, 70)
 	var active := false:
 		set(value):
 			active = value
@@ -2642,8 +2777,8 @@ class FlatText extends BaseButton:
 		var color := ELFrontMenu.INK_HOVER if active or hover else ELFrontMenu.TITLE_INK
 		if active: draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.7, 0.4, 0.14))
 		if framed:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.3))
-			draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), Color(0.85, 0.7, 0.4, 0.55 if hover else 0.3), false, 1.0)
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.7, 0.4, 0.14 if hover else 0.05))
+			draw_rect(Rect2(0, 0, 1, size.y), FRAME_LINE)
 		var text_size := menu.arial.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		var at := Vector2((size.x - text_size.x) * 0.5, (size.y - text_size.y) * 0.5 + menu.arial.get_ascent(font_size))
 		draw_string(menu.arial, at + Vector2(1, 1), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.8))
@@ -2726,7 +2861,11 @@ class PresetList extends Control:
 				draw_string(font, Vector2(columns[2], baseline), screen.profile().text(ELDuelScreen.RANDOM_KEY), HORIZONTAL_ALIGNMENT_LEFT, size.x - columns[2] - 4, 15, ink)
 			else:
 				var tile: Rect2 = ELDuelScreen.RACE_TILES.get(String(preset.faction), Rect2())
-				if tiles != null and tile.size.x > 0:
+				if screen._allods(String(preset.faction)):
+					var place := Rect2(Vector2(float(columns[0]) - 15.0, y + (ROW - 23.0) * 0.5).round(), Vector2(30, 23))
+					var piece := screen._emblem_piece(place)
+					draw_texture_rect_region(piece.texture, place, piece.source)
+				elif tiles != null and tile.size.x > 0:
 					draw_texture_rect_region(tiles, Rect2(Vector2(float(columns[0]) - tile.size.x * 0.5, y + (ROW - tile.size.y) * 0.5).round(), tile.size), tile)
 				else:
 					var centre := Vector2(columns[0], y + ROW * 0.5)
@@ -2883,7 +3022,10 @@ class BookView extends Control:
 			# The carried card is on the pointer, its cell left empty.
 			if screen.is_held("reserve" if reserve else "book", index) or String(list[index].card).is_empty(): continue
 			var icon_rect := Rect2(rect.position + Vector2(2, 2), Vector2(minf(c.x, c.y) - 4, minf(c.x, c.y) - 4))
-			draw_texture_rect(screen.profile().card_icon(list[index].card), icon_rect, false)
+			var icon := screen.card_picture(list[index].card)
+			if icon != null: draw_texture_rect(icon, icon_rect, false)
+			var rune: Variant = screen.rune_place(list[index].card)
+			if rune != null: ELAllodsRuneBar.draw_stone(self, screen.profile(), rune, icon_rect, not rune.is_empty())
 			if not reserve and int(screen.edit.get("slot", -1)) == index: draw_rect(icon_rect, ELFrontMenu.INK_HOVER, false, 2)
 			var count: int = list[index].count
 			var label := "" if (reserve or not screen.el1()) else (str(count) if not (screen.el1() and screen._cantrip(list[index].card)) else "∞")
@@ -2934,12 +3076,18 @@ class ArtifactStrip extends Control:
 
 	func _get_tooltip(at: Vector2) -> String:
 		var index := index_at(at)
+		if index < 0 and _rune_slots() > int(at.x / cell().x):
+			return screen._say("This rune slot is empty.") + "\n" + screen._say("Double-click a rune in the list. Its spell must be in the deck; in battle you may cast it as usual or enhanced.")
 		return screen.artifact_tooltip(screen.editor_preset().artifacts[index]) if index >= 0 else ""
+
+	## An Allods hero has two rune slots instead of the artifacts.
+	func _rune_slots() -> int:
+		return ELAllodsProfile.RUNE_PLACES if screen._allods(String(screen.editor_preset().get("faction", ""))) else 0
 
 	func carried(at: Vector2) -> Dictionary:
 		var index := index_at(at)
 		if index < 0: return {}
-		return {"value": index, "icon": screen.profile().card_icon(screen.editor_preset().artifacts[index])}
+		return {"value": index, "icon": screen.card_picture(screen.editor_preset().artifacts[index])}
 
 	func _gui_input(event: InputEvent) -> void:
 		if not (event is InputEventMouseButton and event.pressed): return
@@ -2958,18 +3106,26 @@ class ArtifactStrip extends Control:
 	func _draw() -> void:
 		var list: Array = screen.editor_preset().get("artifacts", [])
 		offset = clampi(offset, 0, maxi(0, list.size() - CELLS))
-		tooltip_text = " " if not list.is_empty() else ""
+		tooltip_text = " " if not list.is_empty() or _rune_slots() > 0 else ""
 		var c := cell()
 		var side := minf(c.x, c.y) - 6
+		for index in range(list.size(), _rune_slots()):
+			var stone := (screen.profile() as ELAllodsProfile).rune_stone()
+			if stone != null: draw_texture_rect(stone, Rect2(cell_rect(index).get_center() - Vector2(side, side) * 0.35, Vector2(side, side) * 0.7), false, Color(1, 1, 1, 0.45))
 		for index in range(offset, mini(list.size(), offset + CELLS)):
 			var rect := cell_rect(index)
 			var icon := Rect2(rect.get_center() - Vector2(side, side) * 0.5, Vector2(side, side))
-			draw_texture_rect(screen.profile().card_icon(list[index]), icon, false)
+			var picture := screen.card_picture(list[index])
+			if picture != null: draw_texture_rect(picture, icon, false)
 			_draw_charges(icon, screen.artifact_charges(list[index]))
 			if int(screen.edit.get("owned", -1)) == index: draw_rect(icon, ELFrontMenu.INK_HOVER, false, 2)
 		if list.size() > CELLS:
 			var count := "%d" % list.size()
 			draw_string(screen.menu.arial, Vector2(size.x - 14, size.y - 3), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ELFrontMenu.BODY_INK)
+		if _rune_slots() > 0:
+			# Only two of the five cells take a rune.
+			var used := "%d / %d" % [list.size(), ELAllodsProfile.RUNE_PLACES]
+			draw_string(screen.menu.arial, Vector2(size.x - screen.menu.arial.get_string_size(used, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x - 6, size.y - 6), used, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ELFrontMenu.BODY_INK)
 
 ## Charge digits over the second game's list of artifacts for sale.
 class ChargeOverlay extends Control:
@@ -3115,7 +3271,7 @@ class ChoiceView extends Control:
 			if grid:
 				var icon: Texture2D = entry.get("icon")
 				var picture := inner.grow(-2)
-				if icon != null: draw_texture_rect(icon, picture, false)
+				if icon != null: draw_texture_rect(icon, picture, false, Color(0.4, 0.4, 0.4) if entry.get("dim", false) else Color.WHITE)
 				# An artifact for sale shows its charges, as in the original (#122).
 				if entry.get("action") == "add_artifact": ELDuelScreen.draw_charge_digits(self, screen.charge_look(), picture, screen.artifact_charges(String(entry.value)), screen.el1())
 				var badge := ""

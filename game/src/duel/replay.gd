@@ -206,8 +206,9 @@ static func _string_bytes(text: String) -> PackedByteArray:
 	return out
 
 ## Windows-1251, the original's text code page (Cyrillic letters; other
-## characters outside ASCII become "?").
+## characters outside ASCII become "?", accented Latin letters plain ones).
 static func cp1251(text: String) -> PackedByteArray:
+	text = ELText.fold(text)
 	var out := PackedByteArray()
 	for index in text.length():
 		var code := text.unicode_at(index)

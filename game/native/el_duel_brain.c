@@ -4886,7 +4886,8 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		if (choice < 0 || ench_holder(choice) == target || ench_price(x, s, ench_holder(choice), choice % ENCH_STRIDE, 1) < 0) return 0;
 	}
 	/* The second game's cleansing costs an ether more for every enchantment
-	 * in play that is not there for good. */
+	 * in play that is not there for good, but nothing for those on creatures
+	 * in the plane, which it cannot reach. */
 	if (c->effect == EFF_CLEANSE && s->second) {
 		for (int holder = 0; holder < 2; holder++) {
 			for (int k = 0; k < HE_COUNT; k++)
@@ -4894,7 +4895,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 			price += s->taxes[holder] + s->banner[holder];
 			for (int r = 0; r < s->hero_enchs; r++) if (s->hero_ench[r].holder == holder && s->hero_ench[r].kind == HE_FOREST && !s->hero_ench[r].fixed) price++;
 		}
-		for (int r = 0; r < s->enchs; r++) price += !s->ench[r].fixed && !(s->u[s->ench[r].unit].flags & F_DEAD);
+		for (int r = 0; r < s->enchs; r++) price += !s->ench[r].fixed && !(s->u[s->ench[r].unit].flags & (F_DEAD | F_PLANE | F_GONE));
 		if (price > s->ether[side]) return 0;
 	}
 	/* The second game's ban needs the other hero to hold more than its caster keeps. */

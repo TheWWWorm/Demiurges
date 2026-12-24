@@ -391,10 +391,14 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 			following = -1
 	_update_camera()
 	_build_ui()
+	_prepare_portraits()
 	if strategic_session != null: strategic_session.management_changed.connect(_refresh_hero_info)
 	_refresh_hero_info()
 	audio = ELAdventureAudio.new()
 	add_child(audio)
+	if profile is ELAllodsCampaignProfile:
+		audio.chapter = ELAllodsCampaignProfile.chapter_of(ELArchive.key(str(state.map.id)).get_file())
+		ELAdventureAudio.IslandMusic.fetch(profile, get_tree())
 	audio.build(profile, preferences)
 	if hud != null: hud.portrait_pressed.connect(audio.effect_sound.bind("Buttons/CardTurn.wav"))
 	apply_settings()
@@ -440,8 +444,8 @@ func build(profile: ELProfile, scenario: Dictionary, preferences: ELSettings, di
 		var point: Variant = saved.get("target")
 		if point is Array and point.size() == 3: target = Vector3(float(point[0]), float(point[1]), float(point[2]))
 		if not director.dialogue.is_empty():
+			audio.voice_from = float(saved.get("voice_position", 0))
 			_present({"kind": "dialogue", "dialogue": director.dialogue})
-			if audio.voice.stream != null: audio.voice.seek(float(saved.get("voice_position", 0)))
 		if not director.movement.is_empty():
 			var at: int = director.movement.index
 			if profile.id == "el1": _draw_route(director.movement.path.slice(at), director.movement.id)
@@ -1118,11 +1122,11 @@ func _encounter_middle(pair: Array) -> Vector3:
 func battle_starting() -> bool:
 	return not _battle_start.is_empty()
 
-## PreCombatCancel (second game) or the remake's X for a neutral creature
-## (first game) declines the battle shown in the panel.
+## PreCombatCancel (second game) or the remake's X for a neutral creature or
+## a hero the player attacked (first game) declines the battle in the panel.
 func decline_encounter() -> void:
 	if pending_encounter.is_empty(): return
-	if director.encounter == null or not director.encounter.declinable(): return
+	if not director.battle_declinable(): return
 	# A tunnel battle's offer looks at the tunnel mouth: declined, the view
 	# goes back to the hero (#338).
 	var tunnel := not _tunnel_mouth(int(pending_encounter[0]), int(pending_encounter[1])).is_empty()
@@ -1149,9 +1153,14 @@ func _open_second_precombat(first: int, second: int, remote := false) -> void:
 	var local := first if int(state.object(first).get("owner", -1)) == 1 else second
 	var other := second if local == first else first
 	var faces: Array = []
-	for id: int in [local, other]:
+	var sides: Array = [state.object(local), state.object(other)]
+	for side in 2:
 		# A tunnel guard waits off the map, hidden; its portrait still shows.
-		faces.append(int(_art.portrait_row(state.object(id)).get("Face", -1)))
+		faces.append(int(_art.portrait_row(sides[side]).get("Face", -1)))
+		var fighter := director.encounter.stand_in(int(sides[side].uid)) if director.encounter != null else {}
+		if fighter.is_empty(): continue
+		sides[side] = fighter
+		faces[side] = int(state.map.profile.table("Shapes")[fighter.shape].Face)
 	pending_encounter = [first, second]
 	# A tunnel guard waits off the map, inside its tunnel: the hero goes into
 	# the mouth, and the view and the dome centre on the mouth (player report
@@ -1178,7 +1187,7 @@ func _open_second_precombat(first: int, second: int, remote := false) -> void:
 	# The side panels stay on screen behind the panel, as in the original
 	# (#31, #341); their buttons wait for the answer (_second_panel_command).
 	_box_opened_hides_map_tip()
-	second_precombat.open(state, local, other, faces)
+	second_precombat.open(sides, faces)
 	if not remote: _start_battle_dome(first, second)
 
 ## The tunnel mouth whose guard one of the two sides is, or {}.
@@ -1265,7 +1274,7 @@ func _start_battle_dome(first: int, second: int) -> void:
 		var model: ELModel = world.actors.get(id)
 		if not is_instance_valid(model): continue
 		var clip := auto_fight_clip(model)
-		if not clip.is_empty(): world.play_actor_clip(id, clip)
+		if not clip.is_empty(): world.play_when_ready(id, clip)
 
 ## The clip a figure fights with under the battle dome: its Summon clip (by
 ## the original's clip code, else "usummon"), else its instant cast clip,
@@ -2122,18 +2131,29 @@ func _step_hero(direction: Vector2i) -> void:
 	if hero.is_empty() or not hero.alive or hero.owner != state.current_player: return
 	var origin := Vector2i(hero.x, hero.y)
 	var tile := origin + step_offset(direction, yaw)
+	# A site, pile or guard in the way is used like a click on it (#502), from
+	# where the hero stands. Own heroes, mines and ether nodes take no order.
+	var use_id := _site_at(tile, id)
+	var site := state.object(use_id)
+	if not site.is_empty() and site.owner == state.current_player and (site.type == "hero" or ELResourceSites.TYPES.has(site.group)): use_id = -1
+	if use_id >= 0:
+		if not ELStrategy.adjacent(director, hero, site): return
+		if site.type in ["el1_spell_shop", "rune_shop"] and _open_strategy_shop(id, use_id): return
 	# A blocked neighbour must never turn a single step into a detour.
-	if director.grid.path(origin, tile).size() != 2: return
+	elif director.grid.path(origin, tile, hero.get("ship", false)).size() != 2: return
 	if strategic_session != null:
-		strategic_session.move(id, tile, -1)
+		strategic_session.move(id, tile, use_id)
+	elif state.map.profile.id == "el1":
+		director.plan_strategy_move(state.current_player, state.day, id, tile, use_id, true)
 	else:
-		director.plan_strategy_move(state.current_player, state.day, id, tile, -1, true)
+		director.request_move(id, tile, use_id)
 	_remark(director.notice)
 
-func _click_ground(tile: Vector2i, use_id := -1) -> void:
+## The object a click on `tile` means, or -1.
+func _site_at(tile: Vector2i, hero_id: int) -> int:
 	var second := state.map.profile.id == "el2"
-	var hero_id := _hero_id()
-	for id: int in state.objects if use_id < 0 else []:
+	var use_id := -1
+	for id: int in state.objects:
 		var item: Dictionary = state.objects[id]
 		var corpse: bool = second and item.type == "corpse"
 		if id == hero_id or not (item.alive or corpse) or not item.visible or not item.enabled or not item.get("placed", true) or item.get("fortified", false) or item.group == "terrain_objects" or _fogged(item): continue
@@ -2141,6 +2161,12 @@ func _click_ground(tile: Vector2i, use_id := -1) -> void:
 		if Rect2i(item.x, item.y, size.x, size.y).has_point(tile):
 			if use_id < 0 or corpse: use_id = id
 			if not second or corpse: break
+	return use_id
+
+func _click_ground(tile: Vector2i, use_id := -1) -> void:
+	var second := state.map.profile.id == "el2"
+	var hero_id := _hero_id()
+	if use_id < 0: use_id = _site_at(tile, hero_id)
 	var site := state.object(use_id)
 	if state.map.profile.id == "el1" and not site.is_empty() and site.type == "hero" and site.owner == state.current_player:
 		_select_hero(use_id)
@@ -2331,12 +2357,18 @@ func _present(data: Dictionary) -> void:
 			var script_loot: bool = speech.get("script_loot", false)
 			if not script_loot and state.map.profile.id == "el2" and camera != null and camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
 				if text_view.is_empty(): text_view = {"zoom": zoom if view_goal.x < 0 else view_goal.x, "pitch": pitch if view_goal.x < 0 else view_goal.y}
-				view_goal = Vector2(SECOND_TEXT_ZOOM, SECOND_TEXT_PITCH)
+				view_goal = ELAllodsCampaignRules.lens(state, Vector2(SECOND_TEXT_ZOOM, SECOND_TEXT_PITCH))
 				_script_lens = false
 			if second_dialogue != null:
 				if not speech.get("direct", false): world.prepare_speech(int(speech.get("actor", -1)))
 				if _mission_fade == null and not _reward_transition() and not _message_before_speech() and not _level_up_before_speech() and not _battle_reports_waiting() and (int(speech.get("actor", -1)) < 0 or _speaker_in_place()): _show_second_dialogue(speech)
 				else: _pending_speech = speech
+				# Whoever speaks or walks next gets ready meanwhile.
+				for command: Dictionary in state.commands:
+					var id: Variant = command.arguments[0] if not command.arguments.is_empty() else null
+					if not (id is int or id is float): continue
+					if command.kind in ["MoveToObject", "Moving", "MoveAndUseObject"]: world.prepare_walk(int(id))
+					elif command.kind in ["Text", "Question"]: world.prepare_speech(int(id))
 				return
 			if _story_line(speech):
 				_show_story_line(speech)
@@ -2370,8 +2402,7 @@ func _present(data: Dictionary) -> void:
 			if second_dialogue != null: second_dialogue.hide()
 			if story_box != null: story_box.hide()
 			_dock_dialogue()
-			audio.voice.stop()
-			audio.voice.stream = null
+			audio.hush()
 		"CameraToObject":
 			var id := int(data.arguments[0])
 			_focus_object(id)
@@ -2430,7 +2461,7 @@ func _present(data: Dictionary) -> void:
 				# whose battle cannot be declined; free movement shows the
 				# check mark and the cross (player report #137).
 				var choice := ELStrategy.free_mode(director)
-				hud.show_precombat(data.hero, data.opponent, number, total, choice and director.encounter != null and director.encounter.declinable(), choice)
+				hud.show_precombat(data.hero, data.opponent, number, total, choice and director.battle_declinable(), choice)
 				if dome_source != null:
 					_start_battle_dome(int(data.hero), int(data.opponent))
 					# The dome rises at the centre of the view; the panel moves
@@ -3147,10 +3178,10 @@ func _second_chapter_end() -> void:
 		if result_kind in ["campaign", "finished"]:
 			ELHallOfFame.record_second_campaign(state, campaign_id, int(progress.hall_points), str(progress.hall_run))
 			progress.hall_points = 0
-		if result_kind != "finished" and not ELSecondCampaign.write(ELSecondCampaign.AUTOSAVE, progress):
+		if not result_kind in ["finished", "ended"] and not ELSecondCampaign.write(ELSecondCampaign.autosave(campaign_id), progress):
 			push_warning("The campaign progress could not be autosaved.")
 	result_progress = progress
-	if result_kind in ["lost", "finished"] or ELSecondCampaign.chapter(profile, progress).is_empty():
+	if result_kind in ["lost", "finished", "ended"] or ELSecondCampaign.chapter(profile, progress).is_empty():
 		_leave_after_result()
 		return
 	campaign_map_requested.emit(progress)
@@ -3195,6 +3226,18 @@ func _show_second_dialogue(speech: Dictionary) -> void:
 	_place_dialogue(speech)
 	if not speech.get("direct", false): world.speak_actor(int(speech.get("actor", -1)))
 	audio.speak(speech.text_id)
+
+## A portrait cut and sharpened as its line opens would hold up that frame, so
+## everyone on the map has theirs made while the map loads, and the hero their
+## first steps and words.
+func _prepare_portraits() -> void:
+	if second_dialogue == null or DisplayServer.get_name() == "headless": return
+	for item: Dictionary in state.objects.values():
+		if str(item.get("group", "")) not in ["heroes", "np_heroes"]: continue
+		var face := ELSecondNotebook.face_of(state, item)
+		if face >= 0: state.map.profile.portrait(face)
+	world.prepare_walk(state.main_hero)
+	world.prepare_speech(state.main_hero)
 
 ## The map shows from black: the second game at a mission's start, both games
 ## after a battle.
@@ -4243,6 +4286,7 @@ func _build_ui() -> void:
 func _build_remake_menu() -> void:
 	var profile := state.map.profile
 	remake_overlay = Control.new()
+	ELUiSounds.cover(remake_overlay, profile)
 	ui.add_child(remake_overlay)
 	remake_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	remake_overlay.hide()
@@ -4457,6 +4501,7 @@ func _build_first_controls() -> void:
 	hud.resized.connect(_refresh_research_button)
 	research_button.visible = false
 	hud.remake_strip.add_child(research_button)
+	ELUiSounds.bind(research_button, state.map.profile)
 	_refresh_research_button()
 	cancel_button = _compact_button("Clear order", compact)
 	cancel_button.tooltip_text = "Cancel the selected hero's planned order (Backspace)."

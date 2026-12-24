@@ -334,13 +334,21 @@ func _prepare_art(objects: Array) -> Array:
 	definitions.resize(objects.size())
 	var profile := map.profile
 	var templates := {}
+	# Figures a script brings in later. They would hold up the picture as they
+	# appear and take their first step, so both are read now.
+	var expected := {}
 	var skins := {}
 	for index in objects.size():
 		var object: Dictionary = objects[index]
 		if object.get("type") in ["hero", "monster"] and not object.get("alive", true): continue
 		var definition := _art.resolve(_known_look(object))
 		definitions[index] = definition
-		if definition.is_empty() or definition.get("hidden", false) or not object.get("visible", true): continue
+		if not object.get("visible", true) and profile.id == "el2" and object.get("type") in ["hero", "monster"]:
+			var shown := object.duplicate()
+			shown.visible = true
+			definition = _art.resolve(shown)
+			if definition.has("model"): expected[ELArchive.key(str(definition.model))] = true
+		if definition.is_empty() or definition.get("hidden", false): continue
 		# EL1 ships use an explicit second-game profile or local geometry.
 		if definition.get("first_ship", false): continue
 		templates[ELArchive.key(str(definition.model))] = true
@@ -358,18 +366,28 @@ func _prepare_art(objects: Array) -> Array:
 	for template: String in templates:
 		var resources: Dictionary = profile.model_resources.get(template, {})
 		var animations: ELArchive = resources.get("animations")
-		if animations != null and animations.has("cidle") and not resources.clips.has("cidle"): clips.append({"resources": resources})
+		if animations == null: continue
+		var walk := _walk_name(resources) if expected.has(template) else ""
+		for clip: String in ["cidle", walk]:
+			if animations.has(clip) and not resources.clips.has(clip): clips.append({"resources": resources, "clip": clip})
 	_on_workers(clips, func(job: Dictionary) -> void:
 		var resources: Dictionary = job.resources
-		job.tracks = ELModel.decode_clip(resources.animations, "cidle", resources.links)
-		job.meshes = ELModel.clip_meshes(resources.figures, "cidle", job.tracks))
+		job.tracks = ELModel.decode_clip(resources.animations, job.clip, resources.links)
+		job.meshes = ELModel.clip_meshes(resources.figures, job.clip, job.tracks))
 	for job: Dictionary in clips:
 		var resources: Dictionary = job.resources
-		resources.clips["cidle"] = job.tracks
+		resources.clips[job.clip] = job.tracks
 		for key: String in job.meshes:
 			if not resources.meshes.has(key): resources.meshes[key] = job.meshes[key]
 	while not profile.finish_textures(): OS.delay_usec(200)
 	return definitions
+
+## The clip `walk_clip` will choose, from a figure's files.
+static func _walk_name(resources: Dictionary) -> String:
+	if resources.animations is ELAllodsModels: return "crun" if resources.animations.has("crun") else "cwalk"
+	for name: String in resources.get("timing", {}):
+		if int(resources.timing[name].get("code", 0)) == WALK_CODE and resources.animations.has(name): return name
+	return "cwalk" if resources.animations.has("cwalk") else "crun"
 
 ## Runs `work` for each job on worker threads. Without a display the
 ## placeholder renderer makes meshes, whose ids it does not hand out safely
@@ -1465,6 +1483,10 @@ func move_actor(uid: int, position: Vector2, moving: bool, tiles_per_second := 0
 				if stride > 0.0 and tiles_per_second > 0.0:
 					model.speed = (15.0 * ELAdventureTerrain.CELL * tiles_per_second) / (model.fps * stride)
 				elif fast and clip != "cidle": model.speed = 2.0
+			if moving and model._animations is ELAllodsModels:
+				var gait := ELAllodsModels.map_gait(model, ELAdventureTerrain.CELL * tiles_per_second)
+				clip = gait[0]
+				model.speed = gait[1]
 		if model.base_clip() != clip: model.play(clip)
 	# Movement through fog stays hidden; an actor appears as it steps into view.
 	if fog_session != null: fog_object(fog_session.object(uid), Vector2i(roundi(position.x), roundi(position.y)))
@@ -1476,6 +1498,7 @@ func move_actor(uid: int, position: Vector2, moving: bool, tiles_per_second := 0
 ## figure, so the mount's legs move with the same clip.
 static func walk_clip(model: ELModel) -> String:
 	if model.has_meta("walk_clip"): return model.get_meta("walk_clip")
+	if model._animations is ELAllodsModels: return ELAllodsModels.map_gait(model, ELAdventureTerrain.CELL * 3.0)[0]
 	var clip := model.clip_for_code(WALK_CODE)
 	if clip.is_empty(): clip = "cwalk" if model.has_clip("cwalk") else ("crun" if model.has_clip("crun") else "cidle")
 	model.set_meta("walk_clip", clip)
@@ -1516,11 +1539,28 @@ func prepare_speech(uid: int) -> void:
 	var model: ELModel = actors.get(uid)
 	if model != null: model.prefetch_clip(_speech_clip(model))
 
+## The same for a figure that is about to walk for the first time.
+func prepare_walk(uid: int) -> void:
+	var model: ELModel = actors.get(uid)
+	if model != null: model.prefetch_clip(walk_clip(model))
+
 func speak_actor(uid: int) -> void:
 	var model: ELModel = actors.get(uid)
 	if model == null: return
 	var clip := _speech_clip(model)
-	if not clip.is_empty(): play_actor_clip(uid, clip)
+	if not clip.is_empty(): play_when_ready(uid, clip)
+
+## A long clip may still be in the works: the figure starts to gesture a
+## moment later instead of holding up the picture.
+func play_when_ready(uid: int, clip: String) -> void:
+	var model: ELModel = actors.get(uid)
+	if model == null: return
+	model.prefetch_clip(clip)
+	var before := model.base_clip()
+	while model.preparing(clip):
+		await get_tree().process_frame
+		if not is_inside_tree() or not is_instance_valid(model) or actors.get(uid) != model or model.base_clip() not in [before, "cidle"]: return
+	play_actor_clip(uid, clip)
 
 func orient_actor(uid: int, direction: Vector2) -> void:
 	if actors.has(uid) and direction.length_squared() > 0.0001:
@@ -1555,6 +1595,13 @@ func _placement(item: Dictionary, row: Dictionary) -> Vector3:
 		# side by side shared one plane and flickered where they met. Each
 		# of a 2 x 2 block of tiles lifts its sheet by a different hair.
 		at.y += ice_lift(item.x, item.y)
+	if item.group == "terrain_objects" and map.profile is ELAllodsCampaignProfile and not bool(row.get("Bridge", 0)):
+		# The campaign's own maps set walls and rocks on sloping shores too.
+		# They stand as deep as the lowest ground under them.
+		var half := Vector2(center.x - item.x, center.y - item.y) * 0.95
+		# Stones of the original reach over their cells.
+		if not str(item.name).begins_with(ELAllodsCampaignScenery.PREFIX): half = (half * 1.35).max(Vector2(1.45, 1.45))
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: at.y = minf(at.y, map.surface_height(center + half * corner))
 	if map.relief.is_empty() or item.group != "terrain_objects": return at
 	var span := center - Vector2(item.x, item.y)
 	if maxf(span.x, span.y) < 1.5: return at

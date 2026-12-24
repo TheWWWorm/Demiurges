@@ -122,8 +122,10 @@ func _second_screen(profile: ELProfile) -> void:
 	menu.show_screen("campaign_menu")
 	menu.show_screen("campaigns")
 	await frames(2)
-	check(menu.cards.size() == 2, "two campaign cards")
-	if menu.cards.size() != 2: return
+	# With Evil Islands switched on the Allods campaign adds a third.
+	var wanted := 3 if ELAllodsCampaignCard.offered(menu) else 2
+	check(menu.cards.size() == wanted, "%d campaign cards" % wanted)
+	if menu.cards.size() != wanted: return
 	var green: ELFrontMenu.CardButton = menu.cards[0]
 	var red: ELFrontMenu.CardButton = menu.cards[1]
 	var red_id := red.campaign

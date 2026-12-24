@@ -132,8 +132,15 @@ func refresh() -> void:
 		var labels: Array = row.get("labels", [])
 		var faces: Array = row.get("faces", [])
 		if name != null: name.text = String(labels[side]) if labels.size() > side else ""
-		if face != null: face.texture = profile().portrait(int(faces[side])) if faces.size() > side and int(faces[side]) >= 0 else null
+		if face != null: face.texture = _face(int(faces[side])) if faces.size() > side and int(faces[side]) >= 0 else null
 	if list != null: list.queue_redraw()
+
+## A hero's portrait; the Allods heroes are in their own overlay, and have none
+## while Evil Islands is off or before their first duel is prepared.
+func _face(index: int) -> Texture2D:
+	if index < ELAllodsProfile.FACE_BASE: return profile().portrait(index)
+	var books := ELAllodsProfile.for_duels(profile())
+	return books.portrait(index) if books != null else null
 
 func choose_row(index: int) -> void:
 	if index < 0 or index >= entries.size(): return

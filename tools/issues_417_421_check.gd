@@ -13,6 +13,7 @@ extends SceneTree
 ## - #421: the held right button on a skill on the shops' hero panel
 ##   (laboratory, component portal, spellbook) shows the skill's tooltip: its
 ##   icon, name, rank and description, as on the hero screen.
+## - #496: the longest names (the Synthets') fit the field under the portrait.
 ## All of them show in the map's one tooltip (#432; ELCombatTooltip
 ## picture_content / text_content); issue_432_check drives it with the button.
 ## Set ISSUES_417_421_OUT to a folder to save captures (run windowed).
@@ -108,6 +109,27 @@ func _run() -> void:
 		return
 	# #419 / #420: the whole screen, no level-up offers.
 	await capture("hero-screen")
+
+	# #496: every hero name of the game fits the name field.
+	var field: Label
+	for entry: Dictionary in screen._labels:
+		if entry.key == "name": field = entry.label
+	var titled: Variant = hero.get("title")
+	var cut: Array[String] = []
+	var longest := ""
+	for key: String in profile.texts:
+		if not (key.begins_with("HrNm") or key.begins_with("Hname")): continue
+		var name := profile.text(key)
+		hero.title = name
+		screen._refresh_sides()
+		if field.get_theme_font("font").get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, field.get_theme_font_size("font_size")).x > field.size.x: cut.append(name)
+		if name.length() > longest.length(): longest = name
+	check(cut.is_empty() and not longest.is_empty(), "#496: hero names cut by their field: %s" % [cut])
+	hero.title = longest
+	screen._refresh_sides()
+	await capture("long-name")
+	hero.title = titled
+	screen._refresh_sides()
 
 	# #417: each hero global spell on the hero.
 	var codes := hero_spells(profile)

@@ -8,6 +8,9 @@ var shop_id := -1
 var zones := {"book": [], "reserve": [], "shop": []}
 var error := ""
 var finished := false
+## Runes of the Allods campaign the shop forges for this hero. They are never
+## part of the shop's saved stock.
+var runes: Array[String] = []
 var _before: Dictionary
 
 static func authored_stock(profile: ELProfile, node: Dictionary) -> Array[String]:
@@ -36,6 +39,8 @@ func open(session: ELAdventureSession, actor: int, building: int) -> bool:
 	for card: String in hero.spell_stock:
 		_add("reserve", card, "hero", int(hero.spell_stock[card]))
 	for card: String in shop.shop_stock: _add("shop", card, "shop")
+	runes = ELAllodsCampaignRules.runes_for_sale(state, hero, shop)
+	for code: String in runes: _add("shop", code, "shop")
 	return true
 
 func _add(zone: String, card: String, origin: String, count := 1) -> void:
@@ -57,6 +62,10 @@ func move(from: String, index: int, to: String) -> bool:
 	error = ""
 	if finished or from == to or not zones.has(from) or not zones.has(to) or index < 0 or index >= zones[from].size(): return _fail("Select a spell to move.")
 	var entry: Dictionary = zones[from][index]
+	# A rune is no spell of the book: bought for it, it is learnt with the reserve.
+	if to == "book" and ELAllodsData.RUNES.has(entry.card):
+		to = "reserve"
+		if from == to: return _fail("A rune takes no place in the spellbook.")
 	if to == "book":
 		if zones.book.size() >= ELSpellInventory.BOOK_SIZE: return _fail("The spellbook already contains 16 spells.")
 		# No colour gate: neither the transfer nor acceptance tests colour
@@ -95,6 +104,7 @@ func problem() -> String:
 	for kind: String in total:
 		if int(wallet.get(kind, 0)) < int(total[kind]): return "Not enough resources for this trade."
 		if int(wallet.get(kind, 0)) - int(total[kind]) > ELResources.MAX_AMOUNT: return "The resource balance would exceed its limit."
+	if zones.book.any(func(entry: Dictionary) -> bool: return ELAllodsData.RUNES.has(entry.card)): return "A rune takes no place in the spellbook."
 	if zones.book.size() != ELSpellInventory.BOOK_SIZE: return "Equip exactly 16 spells before accepting the trade."
 	var copies := {}
 	for entry: Dictionary in zones.book:
@@ -127,11 +137,16 @@ func commit() -> bool:
 	hero.spell_stock.clear()
 	state.object(shop_id).shop_stock.clear()
 	for entry: Dictionary in zones.book: hero.cards.append(entry.card)
-	for entry: Dictionary in zones.reserve: ELSpellInventory.add(state.map.profile, hero, entry.card, entry.count)
+	var bought_runes: Array = []
+	for entry: Dictionary in zones.reserve:
+		if ELAllodsData.RUNES.has(entry.card): bought_runes.append(entry.card)
+		else: ELSpellInventory.add(state.map.profile, hero, entry.card, entry.count)
 	for entry: Dictionary in zones.shop:
+		if ELAllodsData.RUNES.has(entry.card): continue
 		for copy in int(entry.count): state.object(shop_id).shop_stock.append(entry.card)
 	finished = true
 	state.event.emit({"kind": "trade_finished", "hero": hero_id, "shop": shop_id})
+	ELAllodsCampaignRules.take_runes(state, hero, bought_runes)
 	return true
 
 func cancel() -> bool:

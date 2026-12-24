@@ -1,0 +1,1339 @@
+extends SceneTree
+## Launch with mounted E1 / E2 profiles. Set EI_REFERENCE or use the in-game
+## folder picker. Pass -- --with-lia to require both games.
+var checks:=0
+var failures:=0
+var p: ELAllodsProfile
+var extra:=false
+
+## An error inside a check ends that check without a word.
+class Errors extends Logger:
+	var found:=0
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _notify: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if type==ERROR_TYPE_SCRIPT: found+=1
+var errors:=Errors.new()
+
+func want(label: String, got: Variant, expected: Variant=true) -> void:
+	checks+=1
+	if got!=expected:
+		failures+=1
+		if failures<40: printerr("FAIL ",label," GOT ",got," WANT ",expected)
+
+## The leader or creature a figure is: "D00-2" is Zak in better armour.
+func wearer(actor: String) -> String:
+	return actor.get_slice("-",0)
+
+func _initialize() -> void:
+	OS.add_logger(errors)
+	var roots=JSON.parse_string(FileAccess.get_file_as_string("user://profiles.json"))
+	extra=OS.get_cmdline_user_args().has("--with-lia")
+	var count:=0
+	for game in ["el1","el2"]:
+		if roots is not Dictionary or not roots.has(game): continue
+		var base:=ELProfile.new()
+		if not base.mount(game,roots[game]):
+			printerr(base.error)
+			quit(2)
+			return
+		var folders:=ELAllodsProfile.paths(base)
+		var wrong:=ELAllodsProfile.new()
+		want("no base",wrong.open(base,{"EI":"","LiA":folders.LiA}),false)
+		if extra: want("LiA alone",wrong.open(base,{"EI":folders.LiA}),false)
+		var fallback:=ELAllodsProfile.new()
+		want("valid EI with invalid extra",fallback.open(base,{"EI":folders.EI,"LiA":folders.EI}))
+		want("show optional pack issue",not fallback.add_on_error.is_empty())
+		want("base books despite invalid extra",fallback.books.size(),12)
+		want("no partial LiA cards",not fallback.definitions.has("IL01"))
+		# Change only the test profile's in-memory directory, never the game files.
+		var directory: Dictionary=fallback.packs.EI.figures.entries
+		var leader: String=ELAllodsProfile.Looks.ACTORS.D00.model+".bon"
+		directory.erase(leader)
+		want("missing hero skeleton",ELAllodsProfile.missing_art(fallback.packs.EI,false),leader)
+		var old_counts:=[base.table("CombatSpells").size(),base.table("CombatCreatures").size(),base.table("HeroTemplates").size()]
+		for with_lia in ([false,true] if extra else [false]):
+			var begin:=checks
+			p=ELAllodsProfile.new()
+			if not p.open(base,folders,with_lia) or p.lia!=with_lia:
+				printerr("Cannot open pack ",p.error," ",p.add_on_error)
+				quit(2)
+				return
+			want("profile isolation",ELCatalog.rule(base,"IC01").is_empty())
+			want("base flags",ELCatalog.faction_known(base,"Allods"),false)
+			want("base unchanged",[base.table("CombatSpells").size(),base.table("CombatCreatures").size(),base.table("HeroTemplates").size()],old_counts)
+			want("cards",ELCatalog.available_cards(p,"Allods").size(),82 if with_lia else 70)
+			want("books",p.books.size(),15 if with_lia else 12)
+			want("optional formulas",not ELCatalog.rule(p,"IR18").is_empty(),with_lia)
+			want("starter slots",p.deck_slots("D00").size(),15 if game=="el1" else 16)
+			var road:=p.deck_slots("D01")
+			want("two Harpies",road.count("IC13"),2)
+			want("two Fire Arrows for Extra Targets",road.count("IS01"),2)
+			want("E1 drops the spare Spearfighter",road.count("IC07"),1 if game=="el1" else 2)
+			var shell:=p.deck_slots("D07")
+			want("one Big Shell",shell.count("IE05"),1)
+			want("Armadillo Mother in E2",shell.count("IC16"),int(game=="el2"))
+			var workshop:=p.deck_slots("D03")
+			want("one Chisel in both editions",workshop.count("IS17"),1)
+			want("E2 has room for White Flower",workshop.count("IS18"),int(game=="el2"))
+			want("absent or present Kir",not p.choice("D12",5).is_empty(),with_lia)
+			for key: String in p.books:
+				var choice:=p.choice(key,5)
+				want(key+" available",p.matches(choice))
+				for i in [0,1]:
+					var book:=ELAllodsDuel.new()
+					want(key+" opens",book.start(p,3,{"players":[choice,p.choice("D00",5)],"first_side":i}))
+					want(key+" side",book.active_side(),i)
+					want(key+" complete",book.heroes[0].deck.size(),15 if game=="el1" else 16)
+					want(key+" charged",ELSpellCharges.valid(p,book.heroes[0]))
+					want(key+" valid search_copy",book.search_copy() is ELAllodsDuel)
+					want(key+" portrait",book.heroes[0].title,p.text(ELAllodsProfile.hero_id(key)))
+			for preset: Dictionary in ELDuelPresets.shipped(p):
+				var host:=ELAllodsDuel.new()
+				want(preset.id+" v. Allods",host.start(p,3,{"players":[ELDuelPresets.choice(p,preset),p.choice("D09",8)]}))
+			visuals()
+			audio()
+			if extra==with_lia: locomotion()
+			for code: String in p.definitions: cast_matrix(code)
+			opening_income()
+			channel_opening()
+			delayed_scores()
+			bodies()
+			combat()
+			late_turns()
+			printed_text()
+			spells()
+			life()
+			durations()
+			powers()
+			if with_lia:
+				astral()
+				var core:=ELAllodsProfile.new()
+				want("opt out of available LiA",core.open(base,folders,false) and not core.lia)
+				var out:=ELAllodsDuel.new()
+				want("save uses LiA",out.start(p,55,{"players":[p.choice("D00",5),p.choice("D12",5)]}))
+				var doc: Dictionary=JSON.parse_string(JSON.stringify({"format":"etherlords-duel","version":1,"state":out.snapshot()},"",true,true))
+				var restored:=ELAllodsDuel.new()
+				want("no LiA save under EI",not restored.restore(core,doc))
+				want("actionable LiA save error",restored.error.contains("Lost in Astral"))
+				restored=ELAllodsDuel.new()
+				want("load under full installation",restored.restore(p,doc))
+				expansion_progress(core)
+			research_progress()
+			print(game," ", "EI+LiA" if with_lia else "EI"," ",checks-begin," checks · ",p.definitions.size()," casts")
+			count+=1
+	want("no script errors",errors.found,0)
+	print(count," configurations, ",checks," checks, ",failures," failures")
+	quit(1 if failures>0 or count==0 else 0)
+
+func visuals() -> void:
+	var models: Dictionary={}
+	var icons: Dictionary={}
+	var catalogue:=ELCombatEffects.load_catalogue(p)
+	for code: String in p.definitions:
+		var row: Dictionary=p.definitions[code]
+		if not ELAllodsData.RUNES.has(code):
+			if row.has("model"):
+				want(code+" distinct figure",not models.has(row.model))
+				models[row.model]=code
+			else:
+				want(code+" distinct icon",not icons.has(row.skin))
+				icons[row.skin]=code
+		var effects: Array=ELCombatEffects.Table.card_effects(p,code)
+		want(code+" cast effect",not effects.is_empty())
+		effects=effects+ELCombatEffects.Table.trigger_effects(p.id,code)
+		for action: Array in ELCombatEffects.Table.ability_effects(p.id,code): effects.append(action[0])
+		if ELAllodsEffects.ARRIVALS.has(code): effects.append(ELAllodsEffects.ARRIVALS[code])
+		for name: String in effects:
+			want(code+" mounted "+name,catalogue.has(name.to_lower()))
+	want("creature models",models.size(),35 if p.lia else 30)
+	want("spell and gear art",icons.size(),47 if p.lia else 40)
+
+# Measure the posed meshes, including held objects and the actor's root
+# conversion. An unconverted EI cyclops is several times the size of a hero.
+func standing_height(parsed: Dictionary, tracks: Dictionary) -> float:
+	var bounds:=AABB()
+	for part: String in parsed.figures:
+		var pose: Dictionary=tracks[part]
+		var basis:=Basis(pose.rotation_keys[0]).scaled(pose.scale_keys[0])
+		var transform:=Transform3D(basis,pose.position_keys[0])
+		var piece: AABB=transform*parsed.meshes["base/"+part].get_aabb()
+		bounds=piece if not bounds.has_volume() else bounds.merge(piece)
+	return bounds.size.y
+
+func locomotion() -> void:
+	var heights:={}
+	var expected_scale:=1.25 if p.id=="el2" else 1.0
+	for name: String in p.models:
+		var actor: String=p.models[name]
+		var files:=ELModel.read_resources(p,name)
+		var parsed:=ELModel.parse_resources(name,files)
+		want(name+" parsed",not parsed.has("error") and not parsed.meshes.is_empty())
+		if parsed.has("error"): continue
+		var pose: Dictionary=parsed.animations.decode("cidle",parsed.links)
+		var height:=standing_height(parsed,pose)
+		for anchor: String in ["numbers","cast","soul"]:
+			want(name+" "+anchor,pose.has(anchor) and pose[anchor].position_keys[0].y>0.15)
+		if actor=="IC30":
+			var run: Dictionary=parsed.animations.decode("crun",parsed.links)
+			var centred:=true
+			for point: Vector3 in run.hp.position_keys:
+				if absf(point.z-pose.hp.position_keys[0].z)>0.14: centred=false
+			want("running Hyena stays over the ring",centred)
+		heights[actor]=height
+		blows(actor,parsed)
+		if not p.definitions.has(actor):
+			want(name+" leader scale",p.tables.HeroTemplates[wearer(actor)].FigureScale,expected_scale)
+			want(name+" leader fits the field",height>=1.56 and height<=2.50)
+			continue
+		var data: Dictionary=p.tables.CombatCreatures[actor]
+		var scale: float=data.Scale
+		want(name+" edition scale",scale,expected_scale)
+		want(name+" contact",data.AtRange>=1.05 and data.AtRange<=2.50)
+		want(name+" fits the field",height>=0.21 and height<=2.95)
+		for clip: String in ["crun","cwalk"]:
+			var entry: Dictionary=parsed.timing.get(clip,{})
+			var speed: float=entry.get("speed",0.0)*scale
+			want(name+" "+clip+" timing",speed>=0.79 and speed<=3.52)
+			want(name+" "+clip+" code",int(entry.get("code",-1)),ELMeleePlayback.RUN_CODE if clip=="crun" else ELMeleePlayback.WALK_CODE)
+	want("archer taller than the hyena",heights.IC09>heights.IC30)
+	want("orc beside a human",heights.IC11/heights.D02>=0.85 and heights.IC11/heights.D02<=1.12)
+	want("cyclops taller than Kharad",heights.IC26>heights.D06)
+
+## How far forward the posed meshes reach on a host frame, held weapon included.
+func forward_tip(parsed: Dictionary, tracks: Dictionary, record: Dictionary, frame: int) -> Vector2:
+	var key:=float(record.key_start)+frame*float(record.key_rate)
+	var tip:=Vector2(-INF,0.0)
+	for part: String in parsed.figures:
+		var pose: Dictionary=tracks[part]
+		var turn: Quaternion=pose.rotation_keys[clampi(roundi(key),0,pose.rotation_keys.size()-1)]
+		var at: Vector3=pose.position_keys[clampi(roundi(key),0,pose.position_keys.size()-1)]
+		var transform:=Transform3D(Basis(turn).scaled(pose.scale_keys[0]),at)
+		var points: PackedVector3Array=parsed.meshes["base/"+part].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for point: Vector3 in transform*points:
+			if point.z>tip.x: tip=Vector2(point.z,point.y)
+	return tip
+
+## Each blow lands on the ADB hit key of a clip made for the held weapon,
+## within the time and the distance of the host's own attacks.
+func blows(actor: String, parsed: Dictionary) -> void:
+	var look: Dictionary=ELAllodsProfile.Looks.ACTORS[actor]
+	var adb: PackedByteArray=p.packs[ELAllodsModels.folder(actor)].database.read(look.model+".adb")
+	var authored: Dictionary=ELModel.animation_table(adb)[look.clips.uattack]
+	var cue: int=ELAllodsModels.sound_frames(adb)[look.clips.uattack]
+	var swing: Dictionary=parsed.timing.uattack
+	want(actor+" blow on the ADB hit key",absf(swing.key_start+swing.impact*swing.key_rate-authored.impact)<=0.75)
+	want(actor+" blow within its clip",swing.impact>0 and swing.impact<swing.frames)
+	want(actor+" swing length",swing.frames>=20 and swing.frames<=96)
+	want(actor+" authored cadence",swing.key_rate/ELAllodsModels.KEY_RATE>=0.65 and swing.key_rate/ELAllodsModels.KEY_RATE<=1.65)
+	want(actor+" voice before the end",swing.sound>0 and swing.sound<=swing.frames)
+	if cue>0: want(actor+" voice on the ADB sound key",absf(swing.key_start+swing.sound*swing.key_rate-cue)<=0.75)
+	# The bow clips of the human and orc rigs belong to a bow.
+	if look.model in ["unhuma","unhufe","unorma","unorfe"]:
+		want(actor+" clip for its weapon",look.clips.uattack in ["uattack01","uattack02","uattack03"],actor=="D04")
+	want(actor+" death lasts",parsed.timing.udeath.frames>=ELAllodsModels.DEATH_FRAMES and parsed.animations.has("udeath"))
+	if actor=="IC03":
+		var fall: PackedVector3Array=parsed.animations.decode("udeath",parsed.links).hp.position_keys
+		want("the Curse falls",fall[0].y>1.2 and fall[-1].y<0.6)
+	want(actor+" hit reaction",parsed.timing.uhit.frames>=10 and parsed.timing.uhit.frames<=60)
+	if actor!=wearer(actor): want(actor+" moves and strikes as "+wearer(actor),look.clips,ELAllodsProfile.Looks.ACTORS[wearer(actor)].clips)
+	var classes: Array=ELAllodsProfile.COMBAT[wearer(actor)]
+	want(actor+" blood",ELCombatBlood.MATERIALS.has(classes[2]))
+	for skin: String in ["Body","Metal","Stone",classes[1]]:
+		want(actor+" strikes "+skin,ELAudio.sound(p,"HitTable/%s/%s/hit.wav"%[classes[0],skin])!=null)
+	want(actor+" is struck",ELAudio.sound(p,"HitTable/Sword/%s/hit.wav"%classes[1])!=null)
+	if p.packs[ELAllodsModels.folder(actor)].has("sfx"):
+		var voices: Dictionary=p.voices_by_actor.get("island_"+wearer(actor).to_lower(),{})
+		want(actor+" attack voice",voices.has("attack"))
+		want(actor+" death voice",voices.has("death"))
+		# The stone bodies and the Shadow are mute when struck in EI too.
+		want(actor+" hit voice",voices.has("hit"),actor not in ["IC17","IC19","IC24"])
+		for action: String in voices:
+			var level:=p.voice_gain(voices[action][0])
+			want(actor+" "+action+" level",level>0.01 and level<=1.0)
+	if not ELAllodsProfile.REACH.has(actor): return
+	# The Shadow's arm is a vertex morph, absent from the base mesh.
+	if ELAllodsModels.STRIKE.has(actor) and actor!="IC24":
+		var tip:=forward_tip(parsed,parsed.animations.decode("uattack",parsed.links),swing,swing.impact)
+		want(actor+" measured strike",tip.distance_to(ELAllodsModels.STRIKE[actor])<=0.3)
+	if ELAllodsModels.STRIKE.has(actor):
+		for distance: float in [ELAllodsProfile.REACH[actor],1.5,2.0]:
+			var step:=ELAllodsModels.lunge(actor,distance,0.9)
+			var gap: float=distance-ELAllodsModels.STRIKE[actor].x-step.z
+			want(actor+" touches at "+str(distance),gap<=0.7)
+		want(actor+" own contact",absf(ELAllodsProfile.REACH[actor]-ELAllodsModels.STRIKE[actor].x)<=0.75)
+
+func audio() -> void:
+	var quiet:=ELAllodsProfile.new()
+	for pack: String in p.packs:
+		quiet.packs[pack]=p.packs[pack].duplicate()
+		quiet.packs[pack].erase("sfx")
+	for actor: String in ELAllodsProfile.Looks.ACTORS:
+		var optional:=actor.begins_with("IL") or actor in ["D12","D13","D14"]
+		if optional and not p.lia: continue
+		want(actor+" no sound pack",quiet._voices(actor),"")
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=20035
+	for folder: String in p.voices_by_actor:
+		for action: String in p.voices_by_actor[folder]:
+			var path:=p.voice_path(folder,action,rng)
+			want(path+" indexed",path.begins_with("@allods/"))
+			want(path+" RIFF",p.read("sfx",path).slice(0,4).get_string_from_ascii(),"RIFF")
+	want("silent fallback",quiet.voice_path("island_ic01","hit",rng),"")
+
+func fresh(book:="D00") -> ELAllodsDuel:
+	var d:=ELAllodsDuel.new()
+	var start:=d.start(p,123,{"players":[p.choice(book,5),p.choice(book,5)],"card_ids":true})
+	if not start: push_error(d.error)
+	for h: Dictionary in d.heroes:
+		while h.hand.size()>0: d._take_card(h.id,0)
+		h.mana=60
+	return d
+
+## The same empty table against one of the original factions' own books.
+func mixed(preset: String, original_side := 1) -> ELAllodsDuel:
+	var chosen: Dictionary=ELDuelPresets.shipped(p).filter(func(r: Dictionary):return r.id==preset)[0]
+	var players: Array=[p.choice("D01",5),ELDuelPresets.choice(p,chosen)]
+	if original_side==0: players.reverse()
+	var d:=ELAllodsDuel.new()
+	want("mixed duel "+preset,d.start(p,123,{"players":players}))
+	for h: Dictionary in d.heroes:
+		while h.hand.size()>0: d._take_card(h.id,0)
+		h.mana=60
+	return d
+
+func spawn(d: ELAllodsDuel, side: int, code: String, sick := false) -> int:
+	var id:=d.next_id
+	d._summon(side,code)
+	if d.creatures.has(id): d.creatures[id].sick=sick
+	return id
+
+func play(d: ELAllodsDuel, code: String, target := -1, pick := -1, required := true) -> bool:
+	var side:=d.active_side()
+	var formula:=ELAllodsData.RUNES.has(code)
+	var card:=ELAllodsProfile.base(code)
+	if formula: d.setup.players[side].formulas=[code]
+	d._give_card(side,card)
+	var ok:=d.cast(d.heroes[side].hand.size()-1,target,pick,int(code.substr(2)) if formula else 0)
+	if required: want(code+" play "+d.error,ok)
+	return ok
+
+func cast_matrix(code: String) -> void:
+	var d:=fresh()
+	var base:=ELAllodsProfile.base(code)
+	var rule:=ELCatalog.rule(p,code)
+	want(code+" rule",not rule.is_empty())
+	var first:=spawn(d,0,"IC07")
+	var second:=spawn(d,0,"IC02")
+	var target:=spawn(d,1,"IC07")
+	var other:=spawn(d,1,"IC07" if code=="IR03" else "IC14")
+	for h: Dictionary in d.heroes: h.grave=["IC01","IC08","IC03"]
+	d.heroes[0].health-=6
+	d.creatures[second].resting=true
+	if code=="IR09": d.creatures[first].sick=true
+	if code=="IS15": d.creatures[other].resting=true
+	d._enchant("IE09",1,first,ELCatalog.rule(p,"IE09"))
+	if not d.phase_allows(code):
+		d.toggle_attack(first)
+		d.end_phase()
+	var side:=d.active_side()
+	if ELAllodsData.RUNES.has(code):
+		d.setup.players[side].formulas=[code]
+		if not d.setup.players[side].cards.has(base): d.setup.players[side].cards[0]=base
+	d._give_card(side,base)
+	var h: Dictionary=d.heroes[side]
+	var before_mana: int=h.mana
+	var actions:=d.island_commands(0).filter(func(x: Dictionary):return x.card==code)
+	want(code+" has valid options",not actions.is_empty())
+	if actions.is_empty(): return
+	want(code+" castable",d.can_cast_from_hand(0))
+	var copy:=d.search_copy()
+	want(code+" try",ELCombatSearch.apply(copy,actions[0]))
+	want(code+" commit "+str(actions[0]),ELCombatSearch.apply(d,actions[0]))
+	want(code+" payment",before_mana-h.mana,p.definitions[code].cost)
+	want(code+" branch fidelity",hash([d.creatures,d.heroes,d.rng_state]),hash([copy.creatures,copy.heroes,copy.rng_state]))
+	want(code+" action recorded",d.accepted.back().kind,"cast")
+	want(code+" charged",ELSpellCharges.valid(p,h))
+	var restore:=ELAllodsDuel.new()
+	var document: Dictionary=JSON.parse_string(JSON.stringify({"format":"etherlords-duel","version":1,"state":d.snapshot()},"",true,true))
+	want(code+" save",restore.restore(p,document))
+	if not restore.error.is_empty(): printerr(code," ",restore.error)
+	else:
+		want(code+" save state",JSON.stringify(d.snapshot()).hash(),JSON.stringify(restore.snapshot()).hash())
+	if d.is_summon(code):
+		want(code+" summoned",d.creatures.values().any(func(c: Dictionary):return c.card==code and c.owner==side))
+	if p.definitions[code].type=="Enchantment":
+		var holder: int=side if rule.get("self",false) else (1-side if rule.get("opponent",false) else actions[0].target)
+		want(code+" equipped",d._enchantment_count(holder,code),1)
+	if d.entry(base).get("target")=="enemy" and not d.is_summon(base):
+		want(code+" never self",d.valid_targets(base).has(first),false)
+	if d.entry(base).get("target")=="ally": want(code+" never on foe",d.valid_targets(base).has(target),false)
+
+func bodies() -> void:
+	for code in ["IC03","IC08","IC13","IC23","IC29","IC11"]:
+		var d:=fresh()
+		play(d,code)
+		want(code+" no target still arrives",d.army(0).size(),1)
+		if code=="IC11": want("Shaman self",[d.creatures[2].power,d.creatures[2].toughness],[4,5])
+	var d:=fresh()
+	want("no enemy",play(d,"IS01",-1,-1,false),false)
+	want("illegal spell retained",[d.heroes[0].mana,d.heroes[0].hand],[60,["IS01"]])
+	var x:=spawn(d,1,"IC14")
+	want("cannot skip legal cast",play(d,"IC13",-1,-1,false),false)
+	play(d,"IC13",x)
+	want("Harpy clears before blocks",not d.creatures.has(x))
+	x=spawn(d,1,"IC07")
+	play(d,"IC23",x)
+	want("Unicorn bolt",not d.creatures.has(x))
+	x=spawn(d,1,"IC26")
+	d.creatures[x].resting=true
+	play(d,"IC23",x)
+	want("Unicorn punishes rest",d.creatures[x].damage,6)
+	d=fresh()
+	var a:=spawn(d,1,"IC27")
+	var b:=spawn(d,1,"IC11")
+	play(d,"IC27")
+	want("Dragon hits flyers harder",[d.creatures[a].damage,d.creatures[b].damage],[4,2])
+	play(d,"IC22")
+	want("Evileye",not d.creatures.has(b))
+	play(d,"IC28")
+	want("Chisel is generated",d.heroes[0].hand.has("IS17"))
+	var goblin:=spawn(d,0,"IC01")
+	spawn(d,0,"IC05")
+	d.toggle_attack(goblin)
+	want("pack bonus",d.creatures[goblin].power,2)
+	d.toggle_attack(goblin)
+	want("recall removes bonus",d.creatures[goblin].power,1)
+	d=fresh()
+	var golem:=spawn(d,0,"IC17")
+	want("Golem on guard",d.can_attack(golem),false)
+	d._enchant("IE09",1,golem,ELCatalog.rule(p,"IE09"))
+	want("curse gives no order",d.can_attack(golem),false)
+	play(d,"IE01",golem)
+	want("order received",d.can_attack(golem))
+	want("shell",[d.creatures[golem].power,d.creatures[golem].toughness],[2,8])
+	var e:=spawn(d,0,"IC25",true)
+	var new_id:=spawn(d,0,"IC26",true)
+	want("Sentry charges",d.can_attack(e))
+	want("aura",d.can_attack(new_id))
+	d.toggle_attack(new_id)
+	d._kill(e)
+	d._sync_attacks()
+	want("lost aura cancels declaration",d.attacks.has(new_id),false)
+
+func combat() -> void:
+	for block_scout in [true,false]:
+		var d:=fresh()
+		d.heroes[0].mana=3
+		d.heroes[1].health=2
+		var fighter:=spawn(d,0,"IC07")
+		var guard:=spawn(d,1,"IC07")
+		var lookout:=d.next_id
+		play(d,"IC01")
+		want("starter sickness",not d.can_attack(lookout))
+		play(d,"IE06",lookout)
+		want("three ether",d.heroes[0].mana,0)
+		want("old attacker",d.toggle_attack(fighter))
+		want("new attacker",d.toggle_attack(lookout))
+		d.end_phase()
+		want("one guard",d.assign_block(guard,lookout if block_scout else fighter))
+		d.end_phase()
+		want("lethal against either block",d.winner,0)
+	var d:=fresh()
+	var x:=spawn(d,0,"IC07")
+	var guard:=spawn(d,1,"IC12")
+	play(d,"IC11",x)
+	d.toggle_attack(x)
+	d.end_phase()
+	d.assign_block(guard,x)
+	d.end_phase()
+	want("Strengthen wins",d.creatures.has(x) and not d.creatures.has(guard))
+	want("bonus lasts for defence",d.creatures[x].power,4)
+	d.end_phase()
+	want("expires on next attack",d.creatures[x].power,2)
+	for blockers in [0,1,6]:
+		d=fresh()
+		x=spawn(d,0,"IC14")
+		play(d,"IE03",x)
+		for i in blockers: spawn(d,1,"IC01")
+		d.toggle_attack(x)
+		d.end_phase()
+		for c: Dictionary in d.army(1): d.assign_block(c.id,x)
+		d.end_phase()
+		want("one shock "+str(blockers),d.heroes[1].maximum-d.heroes[1].health,6 if blockers==0 else 3)
+	d=fresh()
+	x=spawn(d,0,"IC13")
+	guard=spawn(d,1,"IC09")
+	d.toggle_attack(x)
+	d.end_phase()
+	want("intercept flyer",d.assign_block(guard,x))
+	d.end_phase()
+	want("archer First Strike",d.creatures.has(guard) and not d.creatures.has(x))
+	d=fresh()
+	x=spawn(d,0,"IC24")
+	guard=spawn(d,1,"IC06")
+	var plain:=spawn(d,1,"IC07")
+	d.toggle_attack(x)
+	d.end_phase()
+	want("normal guards miss elusive",not d.assign_block(plain,x))
+	want("watchdog sees shadow",d.assign_block(guard,x))
+
+func spells() -> void:
+	var d:=fresh()
+	var x:=spawn(d,1,"IC11")
+	var y:=spawn(d,1,"IC04")
+	play(d,"IR02",x)
+	want("split hit",d.creatures[x].damage,2)
+	want("other hit",not d.creatures.has(y))
+	play(d,"IS01",x)
+	want("Arrow kills",not d.creatures.has(x))
+	x=spawn(d,0,"IC07")
+	y=spawn(d,1,"IC07")
+	var z:=spawn(d,1,"IC07")
+	play(d,"IS04",y)
+	want("Fireball primary",not d.creatures.has(y))
+	want("Fireball splash one army",[d.creatures[z].damage,d.creatures[x].damage],[1,0])
+	play(d,"IR05")
+	want("filtered fog",not d.creatures.has(z) and d.creatures[x].damage==0)
+	d.heroes[0].health-=1
+	play(d,"IS08")
+	want("Healing capped",d.heroes[0].health,d.heroes[0].maximum)
+	d=fresh()
+	x=spawn(d,1,"IC26")
+	play(d,"IS13",x)
+	want("Head uses power",d.heroes[1].maximum-d.heroes[1].health,8)
+	want("Head leaves creature",d.creatures.has(x))
+	play(d,"IE09",x)
+	play(d,"IS13",x)
+	want("Head uses current power",d.heroes[1].maximum-d.heroes[1].health,14)
+	d=fresh()
+	for victim in [0,1]:
+		var friend:=spawn(d,victim,"IC11")
+		d._enchant("IE12",victim,friend,ELCatalog.rule(p,"IE12"))
+	play(d,"IS03")
+	want("protection against sorcery",[d.creatures[2].damage,d.creatures[3].damage],[0,0])
+	play(d,"IC08",3)
+	want("Cast is a creature ability",d.creatures[3].damage,1)
+	var key: int=d.creatures[3].enchantments[0].id
+	play(d,"IS19",3,key)
+	want("blast strips before dealing damage",[d.creatures[3].enchantments.size(),d.creatures[3].damage],[0,2])
+	d=fresh()
+	x=spawn(d,0,"IC07")
+	d._enchant("IE05",1,x,ELCatalog.rule(p,"IE05"))
+	d._enchant("IE09",1,x,ELCatalog.rule(p,"IE09"))
+	play(d,"IE01",x)
+	want("Big Shell holds",not d.can_attack(x))
+	play(d,"IS18",x)
+	want("Flower leaves own gear",[d.can_attack(x),d.creatures[x].enchantments.size(),d.creatures[x].toughness],[true,1,4])
+	d=fresh()
+	d.heroes[0].mana=7
+	play(d,"IS16")
+	want("Claw reduces printed high costs",[d.cost("IC03"),d.cost("IC11")],[6,3])
+	want("cannot stack Claws",play(d,"IS16",-1,-1,false),false)
+	play(d,"IC03")
+	want("discount used",[d.heroes[0].mana,d.cost("IC03")],[0,9])
+	d=fresh()
+	var seen: Array=d.heroes[1].hand.duplicate()
+	d._give_card(1,"IC29")
+	seen.append("IC29")
+	play(d,"IE17")
+	want("Field of Vision",[d.heroes[0].vision,d.heroes[0].hand.size()],[seen,1])
+	d=fresh()
+	var h: Dictionary=d.heroes[0]
+	h.drawn.clear()
+	var snapshot: Array=h.drawn.duplicate()
+	var offers:=d.draw_menu(0)
+	want("see three",offers.size(),3)
+	want("different names",offers[0].card!=offers[1].card and offers[1].card!=offers[2].card and offers[0].card!=offers[2].card)
+	want("peek reserves nothing",h.drawn,snapshot)
+	want("preview is stable",d.draw_menu(0),offers)
+	play(d,"IS11",-1,1)
+	want("only one taken",[h.mana,h.hand,h.drawn],[59,[offers[1].card],[offers[1].index]])
+	h.drawn=range(h.deck.size()-1)
+	var next:=d.draw_menu(0)
+	want("three across a reshuffle",next.size(),3)
+	want("no duplicated slot",next[0].index!=next[1].index and next[1].index!=next[2].index and next[0].index!=next[2].index)
+	want("new cycle waits for a decision",[next[0].reset,next[1].reset,h.drawn.size()],[false,true,h.deck.size()-1])
+	play(d,"IS11",-1,1)
+	want("only chosen slot committed",h.drawn,[next[1].index])
+	h.drawn=range(h.deck.size()-1)
+	if p.id=="el2":
+		h.spell_uses.fill(0)
+		want("empty pool",d.draw_menu(0).is_empty())
+		h.spell_uses[-1]=1
+		want("do not invent charges",d.draw_menu(0).size(),1)
+		h.spell_uses[-1]=0
+		want("Clairvoyance refused",play(d,"IS11",-1,0,false),false)
+	else:
+		h.deck[-1]="IC26"
+		h.rune_under=[]
+		h.rune_under.resize(h.deck.size())
+		h.rune_under.fill("")
+		h.rune_under[-1]="IC07"
+		h.spell_uses[-1]=0
+		want("spent slot yields under-card",d.draw_menu(0)[0].card,"IC07")
+	d=fresh("D03")
+	d.heroes[0].drawn.clear()
+	play(d,"IS17")
+	want("gear over random draw",d.heroes[0].hand.map(func(card: String):return ELAllodsData.CARDS[card].get("gear",false)),[true])
+	d=fresh()
+	d.heroes[0].grave=["IC07"]
+	play(d,"IS14",0,0)
+	want("question consumes a real body",[d.heroes[0].grave,d.heroes[0].hand.size()],[[],2])
+	d=fresh()
+	x=spawn(d,1,"IC07")
+	y=spawn(d,1,"IC14")
+	spawn(d,1,"IC02")
+	play(d,"IR03")
+	want("area checks printed limit",[d.creatures[x].resting,d.creatures[y].resting],[true,false])
+	d=fresh()
+	x=spawn(d,1,"IC07")
+	play(d,"IR04",x)
+	d.end_phase()
+	want("skip first recovery",d.creatures[x].resting)
+	d.end_phase()
+	d.end_phase()
+	want("only one recovery",not d.creatures[x].resting)
+
+func life() -> void:
+	for source: String in ["IC02","IC16","IC19","IC21","IC24"]:
+		var d:=fresh()
+		var id:=spawn(d,0,source)
+		var hero: Dictionary=d.heroes[0]
+		play(d,"IS09",id)
+		for i in 5: d._give_card(0,"IC07")
+		d._destroy(id,true)
+		d._trim_hand(0)
+		var rail:=d.hand_display(0)
+		want("death loot survives cleanup "+source,[hero.hand[rail[0]],hero.hand[rail[1]],hero.grave,hero.hand.size()],
+			[source,d.entry(source).drop,[],5])
+	var d:=fresh()
+	var h: Dictionary=d.heroes[0]
+	var id:=spawn(d,0,"IC02")
+	play(d,"IS09",id)
+	want("no second portal offered",not d.valid_targets("IS09").has(id))
+	# A passive effect copied by a host card may still arrive twice.
+	d._enchant("IS09",0,id,ELCatalog.rule(p,"IS09"))
+	d._kill(id)
+	want("one return only",h.hand,["IS01","IC02"])
+	d=fresh()
+	id=spawn(d,0,"IC02")
+	d.setup.players[0].formulas=["IR11"]
+	d._give_card(0,"IS10")
+	want("skip identical rune tray",not ELAllodsChoices.needed(d,0))
+	spawn(d,0,"IC01")
+	want("offer distinct rune",ELAllodsChoices.needed(d,0))
+	d=fresh()
+	id=spawn(d,0,"IC02")
+	play(d,"IS09",id)
+	d._remove_creature(id,"exile")
+	want("no reward after banishing",d.heroes[0].hand,[])
+	for order in [false,true]:
+		d=fresh()
+		id=spawn(d,0,"IC02")
+		if order: play(d,"IS09",id)
+		d._enchant("WTLK",0,id,ELCatalog.rule(p,"WTLK"))
+		if not order: play(d,"IS09",id)
+		d._kill(id)
+		want("Water Link and portal share one body",[d.heroes[0].hand.count("IC02"),d.army(0).size()],[1,0] if order else [0,1])
+	for place in 3:
+		for armour in [false,true]:
+			d=fresh()
+			for n in 3:
+				var body:=spawn(d,0,"IC30" if place==n else "IC01")
+				if place==n: id=body
+			if armour: play(d,"IE01",id)
+			play(d,"IS03")
+			want("Hyena group order",[d.creatures.has(id),d.heroes[0].grave.size(),d.heroes[0].hand.size()],[armour,2 if armour else 3,2])
+			if armour: want("both deaths counted",[d.creatures[id].power,d.creatures[id].toughness],[4,5])
+	d=fresh()
+	id=spawn(d,0,"IC21")
+	play(d,"IS09",id)
+	d.heroes[0].mana=2
+	d._destroy(id)
+	want("regen skips death",[d.creatures.has(id),d.heroes[0].mana,d.heroes[0].hand],[true,0,[]])
+	d._destroy(id)
+	want("second hit",d.heroes[0].hand,["IE02","IC21"])
+	d=fresh()
+	id=spawn(d,0,"IC01")
+	play(d,"IE16",id)
+	d._destroy(id)
+	want("enchantment regenerates",[d.creatures.has(id),d.heroes[0].mana],[true,55])
+	d=fresh()
+	id=spawn(d,0,"IC18")
+	d._kill(id)
+	want("Utundry",d.heroes[0].hand.size(),2)
+	d=fresh()
+	id=spawn(d,0,"IC15")
+	var flyer:=spawn(d,1,"IC02")
+	d._kill(id)
+	want("Foxbat kills flyer and generates loot",not d.creatures.has(flyer) and d.heroes[1].hand==["IS01"])
+	d=fresh()
+	id=spawn(d,0,"IC04")
+	d._kill(id)
+	d.end_phase()
+	d.end_phase()
+	want("Deer burst",d.heroes[0].mana-d.heroes[0].channels,2)
+	d.end_phase()
+	d.end_phase()
+	want("Deer only once",d.heroes[0].mana,d.heroes[0].channels)
+
+func durations() -> void:
+	for code: String in ["IE10","IR13","IR14"]:
+		var d:=fresh()
+		var x:=spawn(d,1,"IC07")
+		var y:=spawn(d,1,"IC07")
+		play(d,code,x)
+		want("second paralysis "+code,d.creatures[y].resting,code=="IR13")
+		for i in (2 if code=="IR14" else 1):
+			d.end_phase()
+			want("paralysis holds "+code,d.creatures[x].resting and not d.can_attack(x))
+			d.end_phase()
+		d.end_phase()
+		want("paralysis expires "+code,d.can_attack(x))
+	var d:=fresh()
+	var x:=spawn(d,1,"IC20")
+	play(d,"IE11")
+	d.end_phase()
+	d.heroes[1].mana=10
+	want("Feeblemind ability",not d.can_use_ability(x,"island_bolt"))
+	play(d,"IC01")
+	want("one spell only",not play(d,"IC07",-1,-1,false))
+	d.end_phase()
+	want("Feeblemind removed",d._enchantment_count(1,"IE11"),0)
+	d=fresh()
+	play(d,"IE11")
+	play(d,"IE14")
+	d.end_phase()
+	d.heroes[1].mana=10
+	play(d,"IS20")
+	want("both heroes cleared",[d.heroes[0].enchantments.size(),d.heroes[1].enchantments.size()],[0,0])
+	play(d,"IC07")
+	d=fresh()
+	x=spawn(d,0,"IC07")
+	play(d,"IE02",x)
+	d._damage(x,1)
+	d._damage(x,1)
+	want("first point only",d.creatures[x].damage,1)
+	d.end_phase()
+	d._damage(x,1)
+	want("fresh hide on enemy turn",d.creatures[x].damage,0)
+	d._destroy(x)
+	want("destruction ignores hide",not d.creatures.has(x))
+	for code in ["IE15","IR15","IR16"]:
+		d=fresh()
+		x=spawn(d,0,"IC01")
+		var y:=spawn(d,1,"IC01")
+		var z:=spawn(d,1,"IC02")
+		var q:=spawn(d,1,"IC11")
+		play(d,code)
+		d.end_phase()
+		want("no early damage",d.creatures.has(y))
+		d.end_phase()
+		want("wall ground only "+code,[d.creatures.has(x),d.creatures.has(y),d.creatures.has(z),d.creatures[q].damage],[code=="IR15",false,true,2 if code=="IR16" else 1])
+	d=fresh()
+	x=spawn(d,0,"IC07")
+	play(d,"IR12",x)
+	d.end_phase()
+	d.end_phase()
+	want("duration through next attack",d.has_flag(x,"Elusive"))
+	d.end_phase()
+	want("Elusive ends",not d.has_flag(x,"Elusive"))
+	d=fresh()
+	x=spawn(d,0,"IC07",true)
+	play(d,"IR10")
+	want("fresh all ready",d.can_attack(x))
+	d.toggle_attack(x)
+	d.end_phase()
+	d.end_phase()
+	want("Restless not exhausted",d.ready(x) and not d.has_flag(x,"Restless"))
+
+func powers() -> void:
+	var d:=fresh()
+	var b:=spawn(d,0,"IC20")
+	var a:=spawn(d,1,"IC11")
+	want("Banshee ready",d.can_use_ability(b,"island_bolt"))
+	want("one damage recipient",d.use_ability(b,"island_bolt",a))
+	want("needs rest",[d.creatures[a].damage,d.can_use_ability(b,"island_bolt")],[2,false])
+	play(d,"IS06",b)
+	want("ready and fire again",d.use_ability(b,"island_bolt",a))
+	want("two paid activations",[d.heroes[0].mana,d.creatures.has(a)],[57,false])
+	d=fresh()
+	a=spawn(d,0,"IC14")
+	b=spawn(d,1,"IC07")
+	d.toggle_attack(a)
+	d.end_phase()
+	var before_equip: int=d.heroes[1].mana
+	play(d,"IE08",b)
+	want("Crossbow costs one in defence",d.heroes[1].mana,before_equip-1)
+	want("choice to guard",d.assign_block(b,a))
+	want("cannot do both",not d.can_use_ability(b,"island_bow"))
+	d.assign_block(b,a)
+	want("released bow fires",d.use_ability(b,"island_bow",a))
+	want("bow consumes guard",not d.ready(b) and not d.creatures.has(a))
+	for code in ["IS05","IR07","IR08","IS07"]:
+		d=fresh()
+		a=spawn(d,0,"IC14")
+		b=spawn(d,0,"IC11")
+		var home:=spawn(d,0,"IC01")
+		d.toggle_attack(a)
+		d.toggle_attack(b)
+		d.end_phase()
+		play(d,code)
+		var spent: int=d.heroes[1].maximum
+		d.end_phase()
+		var hit:=1 if code=="IS07" else (0 if code=="IR08" else 2)
+		want("committed attack "+code,spent-d.heroes[1].health,hit)
+		want("reserve "+code,d.creatures.has(home),code!="IR07")
+	d=fresh()
+	a=spawn(d,0,"IC07")
+	b=spawn(d,1,"IC11")
+	d.heroes[1].health-=3
+	d.toggle_attack(a)
+	d.end_phase()
+	play(d,"IE04",b)
+	want("can fit helm on defence",[d.heroes[1].mana,d.creatures[b].toughness],[57,4])
+	d.assign_block(b,a)
+	d.end_phase()
+	want("surviving guard heals",d.heroes[1].maximum-d.heroes[1].health,1)
+	d=fresh()
+	a=spawn(d,0,"IC26")
+	b=spawn(d,1,"IC07")
+	play(d,"IE19",a)
+	d.toggle_attack(a)
+	d.end_phase()
+	want("solo attack evades",not d.assign_block(b,a))
+	d=fresh()
+	a=spawn(d,0,"IC07")
+	b=spawn(d,1,"IC14")
+	play(d,"IE18",b)
+	d.toggle_attack(a)
+	d.end_phase()
+	d.assign_block(b,a)
+	want("strike order",[d.has_flag(b,"FS"),d.has_flag(a,"FS")],[false,true])
+	d.end_phase()
+	want("slowed Tiger falls",d.creatures.has(a) and not d.creatures.has(b))
+	d=fresh()
+	a=spawn(d,0,"IC07")
+	b=spawn(d,1,"IC07")
+	d._enchant("IE07",1,b,ELCatalog.rule(p,"IE07"))
+	d.toggle_attack(a)
+	d.end_phase()
+	want("maul cannot guard",not d.assign_block(b,a))
+
+func astral() -> void:
+	var d:=fresh()
+	var id:=spawn(d,0,"IL03")
+	d._kill(id)
+	want("dead Scholar",d.heroes[0].hand,["IL12"])
+	play(d,"IL08",0,0)
+	var z: int=d.next_id-1
+	want("revived",d.toggle_attack(z))
+	d.end_phase()
+	d.end_phase()
+	want("fleeting body is destroyed",[d.creatures.has(z),d.heroes[0].grave,d.heroes[0].hand.count("IL12")],[false,["IL03"],2])
+	d=fresh()
+	id=spawn(d,1,"IL03")
+	d._enchant("IS09",1,id,ELCatalog.rule(p,"IS09"))
+	play(d,"IL06",id)
+	want("Rift skips grave, amulet, portal",[d.creatures.has(id),d.heroes[1].hand,d.heroes[1].grave],[false,[],[]])
+	d=fresh()
+	id=spawn(d,1,"IC21")
+	d._damage(id,4)
+	play(d,"IL06",id)
+	want("Rift after regen",d.creatures.has(id) and d.creatures[id].regenerated)
+	play(d,"IL07",id)
+	want("unregenerable destruction",not d.creatures.has(id) and d.heroes[1].grave==["IC21"])
+	d=fresh()
+	d.heroes[0].grave=["IC11","IC08","IC26","IL03"]
+	want("Skeleton target cap",d.valid_grave_targets("IL05",0),[1,3])
+	var enemy:=spawn(d,1,"IC07")
+	play(d,"IL05",0,1)
+	want("revived Toad skips its cast",d.creatures[enemy].damage,0)
+	d.heroes[1].grave=["IC21"]
+	play(d,"IL01",1,0)
+	want("Rat feeds in enemy grave",d.heroes[1].grave.is_empty() and d.creatures[d.next_id-1].power==2)
+	d.heroes[0].health-=5
+	play(d,"IL09",0,0)
+	want("Rod retrieves and heals",[d.heroes[0].hand,d.heroes[0].maximum-d.heroes[0].health],[["IC11"],2])
+	d=fresh()
+	var attacker:=spawn(d,0,"IL02")
+	var guard:=spawn(d,1,"IC11")
+	play(d,"IS03")
+	want("injured boar power",d.creature_stats(d.creatures[attacker]).x,6)
+	d.toggle_attack(attacker)
+	d.end_phase()
+	d.assign_block(guard,attacker)
+	d.end_phase()
+	want("trample on hurt guard",d.heroes[1].maximum-d.heroes[1].health,5)
+	want("wounds clear",d.creatures[attacker].power,3)
+	d=fresh()
+	attacker=spawn(d,0,"IC24")
+	guard=spawn(d,1,"IC07")
+	d._enchant("IL11",1,guard,ELCatalog.rule(p,"IL11"))
+	play(d,"IL10",attacker)
+	d.toggle_attack(attacker)
+	d.end_phase()
+	want("Dead Man defeats Sight",not d.assign_block(guard,attacker))
+	d=fresh()
+	id=spawn(d,0,"IL03")
+	play(d,"IL12",id)
+	d._kill(id)
+	want("Amulet price",d.heroes[0].maximum-d.heroes[0].health,2)
+
+func research_progress() -> void:
+	var root_path:="user://allods-check-"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec())
+	if DirAccess.make_dir_absolute(root_path)!=OK:
+		want("temporary study directory",false)
+		return
+	var study:=ELAllodsResearch.new()
+	want("new research",study.open(p,root_path))
+	want("start",study.points(),90)
+	want("single find",study.record().found.size(),1)
+	var covered: Array=ELAllodsData.START.duplicate()
+	for b: Dictionary in study.banners:
+		for code: String in b.spells:
+			var card:="I"+code
+			want("single node "+code,not covered.has(card))
+			want("valid node "+code,p.definitions.has(card))
+			var node: Dictionary=b.spells[code]
+			if node.layer>0: want("reachable "+code,not node.parents.is_empty())
+			covered.append(card)
+	want("total coverage",covered.size(),82 if p.lia else 70)
+	for code: String in ELAllodsData.START: want(code+" starter",study.copies(code),4)
+	want("locked dragon",not study.buy("IC27"))
+	var choose:="IC06" if study.copies("IC06")==0 else "IC08"
+	want("first purchase",study.buy(choose))
+	want("first cost",study.points(),60)
+	want("next copy",study.price(choose),60)
+	want("second purchase",study.buy(choose))
+	want("full spend",study.reach(0),90)
+	want("half spend",study.reach(2),45)
+	var battle:=fresh()
+	battle.phase=ELDuel.Phase.FINISHED
+	battle.winner=0
+	battle.setup.allods_id="practice"
+	battle.setup.local_two=true
+	want("local practice",study.award(battle),0)
+	battle.setup.local_two=false
+	want("win",study.award(battle),120)
+	want("no double award",study.award(battle),0)
+	var other:=ELAllodsResearch.new()
+	want("reload study",other.open(p,root_path))
+	want("purchase retained",other.copies(choose),2)
+	want("win retained",other.points(),120)
+	want("no award after reload",other.award(battle),0)
+	want("last copy",other.buy(choose))
+	want("three max",other.copies(choose),3)
+	ELFirstResearch.earn(other.session,1,100000)
+	for b: Dictionary in other.banners:
+		for code: String in b.spells:
+			var key:="I"+code
+			if other.copies(key)>0: continue
+			want("research "+key,other.problem(key),"")
+			want("unlock "+key,ELFirstResearch.research(other.session,1,code),"")
+	want("all finds",other.record().found.size(),4)
+	want("remove own study",DirAccess.remove_absolute(other.path),OK)
+	want("clean temporary directory",DirAccess.remove_absolute(root_path),OK)
+
+func expansion_progress(core: ELAllodsProfile) -> void:
+	var root_path:="user://allods-migration-"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec())
+	if DirAccess.make_dir_absolute(root_path)!=OK:
+		want("migration directory",false)
+		return
+	var study:=ELAllodsResearch.new()
+	want("new EI study",study.open(core,root_path))
+	var pick:="IC06" if study.copies("IC06")==0 else "IC08"
+	want("basic card",study.buy(pick))
+	var d:=fresh()
+	d.phase=ELDuel.Phase.FINISHED
+	d.winner=0
+	d.setup.allods_id="original"
+	want("basic win",study.award(d),120)
+	var draft:=core.deck_slots("D00")
+	draft[0]=pick
+	var illegal:=draft.duplicate()
+	illegal[1]=pick
+	var edited:={"cards":draft,"runes":[]}
+	var custom:={"D00":edited,"research-D06":edited,"research-D07":{"cards":illegal,"runes":[]},
+		"D10":{"cards":[null],"runes":[]},"D04":{"cards":draft,"runes":[null]}}
+	want("store custom EI decks",ELSafeFile.write_text(study.books_path,JSON.stringify(custom)))
+	want("reject unowned copies and corrupt books",study.load_books(core),{"D00":edited,"research-D06":edited})
+	var add:=ELAllodsResearch.new()
+	want("start LiA from EI",add.open(p,root_path))
+	want("copied unlocks",add.record(),study.record())
+	want("keep trophies",add.award(d),0)
+	want("import base books",add.load_books(p),study.load_books(core))
+	want("save separate reset",ELSafeFile.write_text(add.books_path,"{}"))
+	want("no second import",add.load_books(p),{})
+	want("base decks intact",study.load_books(core).size(),2)
+	want("new LiA purchase",add.buy(pick))
+	var reloaded:=ELAllodsResearch.new()
+	want("switch back",reloaded.open(core,root_path))
+	want("base progress intact",reloaded.record(),study.record())
+	want("separate copy",reloaded.copies(pick),1)
+	want("switch forward",reloaded.open(p,root_path))
+	want("new purchases persist",reloaded.copies(pick),2)
+	want("remove EI books",DirAccess.remove_absolute(study.books_path),OK)
+	want("remove LiA books",DirAccess.remove_absolute(add.books_path),OK)
+	want("remove EI study",DirAccess.remove_absolute(study.path),OK)
+	want("remove LiA study",DirAccess.remove_absolute(add.path),OK)
+	want("remove migration directory",DirAccess.remove_absolute(root_path),OK)
+
+## The left seat of the playable Mantis example has two ether and
+## a six-power Mantis. The payment must leave a legal summon in hand.
+func channel_opening() -> void:
+	var presets:=ELDuelPresets.shipped(p)
+	var at:=presets.find_custom(func(row: Dictionary):return row.id=="PNameG3")
+	want("Vital Mantis preset",at>=0)
+	if at<0: return
+	var preset: Dictionary=presets[at]
+	var d:=ELAllodsDuel.new()
+	var setup:={"players":[ELDuelPresets.choice(p,preset),p.choice("D02",preset.level)],
+		"card_ids":true,"first_side":0,"arena":"Green.001","allods_picks":["PNameG3","D02"]}
+	want("Vital opening",d.start(p,584911,setup))
+	if p.id=="el1":
+		want("Channel opening belongs to E2",d.channel_opening().is_empty())
+		return
+	var before:=d.snapshot()
+	var offer:=d.channel_opening()
+	want("missing ether only",offer.get("power"),9)
+	want("opening is speculative",d.snapshot(),before)
+	if offer.is_empty(): return
+	var hero: Dictionary=d.heroes[0]
+	var hp: int=hero.health
+	hero.health=hp/2
+	want("preserve life",d.channel_opening().is_empty())
+	hero.health=hp
+	var turns: int=hero.turns
+	hero.turns=3
+	want("opening turns only",d.channel_opening().is_empty())
+	hero.turns=turns
+	var restricted:=ELCombatSearch.think(d,{},true)
+	want("hands off in creature-only combat",restricted.get("card")!="CHNL")
+	ELCombatSearch.forget(d)
+	var decision:=ELCombatSearch.think(d)
+	want("pay for a summon on an empty board",decision.get("card"),"CHNL")
+	want("pay the gap",decision.get("power"),9)
+	want("legal payment",ELCombatSearch.apply(d,offer))
+	want("paid nine",[hero.health,hero.mana],[34,9])
+	want("already affordable",d.channel_opening().is_empty())
+	var next:=ELCombatSearch.think(d)
+	want("Mantis ready to summon",next.get("card"),"MTPT")
+	want("legal summon",ELCombatSearch.apply(d,next))
+	want("filled board",d.army(0).size(),1)
+	want("no second payment",d.channel_opening().is_empty())
+	ELCombatSearch.forget(d)
+
+func opening_income() -> void:
+	for first in 2:
+		for left: String in ["D00", "D01"]:
+			var players := [p.choice(left, 8), p.choice("D11", 8)]
+			var options := {"players":players, "first_side":first, "card_ids":true}
+			var d := ELAllodsDuel.new()
+			want("starts in either seat", d.start(p, 344342, options))
+			want("keeps supplied setup intact", not options.has("allods_opening"))
+			want("only advanced pairs", d.setup.get("allods_opening"), left == "D01")
+			for n in 6:
+				var active: Dictionary = d.heroes[d.attacker]
+				var bonus: bool = n in [1, 3] if left == "D01" else (n == 1 and d.second_battle())
+				want("opening ether on turn %d" % n, active.mana - active.channels, int(bonus))
+				if n == 0:
+					var copy := d.search_copy()
+					want("predict next opening", copy.end_phase())
+					var snap := d.snapshot()
+					var saved := ELAllodsDuel.new()
+					want("save before receiving ether", saved.restore(p, {"format":"etherlords-duel", "version":1, "state":snap}))
+					want("restored opening", saved.end_phase())
+					want("AI predicts save", copy.heroes[1-first].mana, saved.heroes[1-first].mana)
+					snap.setup.erase("allods_opening")
+					var older := ELAllodsDuel.new()
+					want("older save", older.restore(p, {"format":"etherlords-duel", "version":1, "state":snap}))
+					want("older opening", older.end_phase())
+					var second: Dictionary = older.heroes[1-first]
+					want("old saves keep their opening", second.mana - second.channels, int(older.second_battle()))
+				want("advance empty turn", d.end_phase())
+	want("original in first seat", not ELAllodsDuel.paired_opening("PNameUSD", "D01"))
+	want("original in second seat", not ELAllodsDuel.paired_opening("D01", "PNameUSD"))
+	want("starter as opponent", not ELAllodsDuel.paired_opening("D01", "D00"))
+
+func delayed_scores() -> void:
+	var d := fresh()
+	var target := spawn(d, 0, "IC11")
+	want("empty starting score", d.delayed_worth(0), 0.0)
+	play(d, "IS09", target)
+	want("return worth a second cast", d.delayed_worth(0) > 0.8)
+	d._enchant("IS09", 0, target, ELCatalog.rule(p, "IS09"))
+	want("one return even with duplicate enchantment", d.delayed_worth(0), 1.04)
+	d.creatures[target].origin = d.origin(target)
+	d.creatures[target].owner = 1
+	want("portal belongs to the original owner", d.delayed_worth(0), 1.04)
+	want("stealing the wearer does not steal the return", d.delayed_worth(1), 0.0)
+	d = fresh()
+	play(d, "IE14")
+	var empty := d.delayed_worth(0)
+	spawn(d, 1, "IC01")
+	want("screen a small attacker", d.delayed_worth(0) > empty)
+	d = fresh()
+	spawn(d, 0, "IC11")
+	spawn(d, 1, "IC02")
+	play(d, "IE15")
+	var friendly := d.delayed_worth(0)
+	spawn(d, 1, "IC09")
+	want("ground enemies make Fire Wall safer", d.delayed_worth(0) > friendly)
+	d = fresh()
+	play(d, "IE11")
+	want("Feeblemind hurts its target", d.delayed_worth(1) < 0.0)
+	var before := d.delayed_worth(1)
+	d.heroes[1].channels = 5
+	d._give_card(1, "IC01")
+	d._give_card(1, "IC02")
+	var after := d.delayed_worth(1)
+	want("Feeblemind hinders a multi-spell turn", after < before)
+	d.heroes[1].hand = ["IC26", "IC27"]
+	want("opposing card identities stay hidden", d.delayed_worth(1), after)
+	# Cards that change no number on the table still have to look worth casting:
+	# a card held in hand counts for about 0.8.
+	for code: String in ["IE08", "IE12", "IE13", "IE16", "IE20", "IL11"]:
+		if not p.definitions.has(code): continue
+		d = fresh()
+		var wearer := spawn(d, 0, "IC26")
+		spawn(d, 1, "IC13")
+		play(d, code, wearer)
+		want(code + " seen by the computer", d.delayed_worth(0) > 0.8)
+		d._enchant(code, 0, wearer, ELCatalog.rule(p, code))
+		want(code + " second copy adds nothing", d.delayed_worth(0) < 2.0)
+	d = fresh()
+	var foe := spawn(d, 1, "IC14")
+	play(d, "IE18", foe)
+	want("Deceleration hurts a First Striker", d.delayed_worth(1) < -0.8)
+	var single := fresh()
+	var double := fresh()
+	for table: ELAllodsDuel in [single, double]:
+		spawn(table, 0, "IC26")
+		spawn(table, 1, "IC26")
+	play(single, "IE10", 3)
+	play(double, "IR14", 3)
+	want("a longer Paralyse is worth more", double.delayed_worth(1) < single.delayed_worth(1))
+	play(double, "IR12", 2)
+	want("a longer Invisibility is worth more", double.delayed_worth(0) > 0.8)
+	single = fresh()
+	double = fresh()
+	for table: ELAllodsDuel in [single, double]:
+		for i in 2: spawn(table, 1, "IC07")
+	play(single, "IE15")
+	play(double, "IR16")
+	want("a stronger Fire Wall is worth more", double.delayed_worth(0) > single.delayed_worth(0))
+
+## Two positions from guided games. Both interactions matter late in a duel,
+## especially when a creature's current health changes the correct guard.
+func late_turns() -> void:
+	var d:=fresh()
+	var giant:=spawn(d,0,"IC26")
+	play(d,"IE14")
+	play(d,"IE14")
+	d.end_phase()
+	d.heroes[1].mana=15
+	var g:=d.next_id
+	play(d,"IC17")
+	want("fresh Golem has no orders",not d.can_attack(g))
+	for item in ["IE01","IE06","IE03","IE02"]:
+		play(d,item,g)
+	want("equipped Golem",[d.heroes[1].mana,d.creatures[g].power,d.creatures[g].toughness],[0,8,10])
+	want("Gauntlets give immediate orders",d.toggle_attack(g))
+	d.end_phase()
+	var before: int=d.heroes[0].health
+	play(d,"IR08")
+	play(d,"IS05")
+	want("Hide absorbed one of six",d.creatures[g].damage,5)
+	want("Cyclops guards",d.assign_block(giant,g))
+	d.end_phase()
+	want("Golem beat Cyclops through two Barriers",d.creatures.has(g) and not d.creatures.has(giant))
+	want("blocked Lightning still hit hero",d.heroes[0].health,before-3)
+	want("Golem still available",d.ready(g))
+
+	d=fresh()
+	d.heroes[1].health=6
+	var unicorn:=spawn(d,0,"IC23")
+	var sentry:=spawn(d,0,"IC25")
+	var marksman:=spawn(d,0,"IC20")
+	var archer:=spawn(d,0,"IC09",true)
+	var troll:=spawn(d,1,"IC21")
+	var deer:=spawn(d,1,"IC04")
+	var guard:=spawn(d,1,"IC20")
+	want("shot wounds Troll",d.use_ability(marksman,"island_bolt",troll))
+	play(d,"IS01",deer)
+	for id in [unicorn,sentry,archer]:
+		want("Sentry lets the Archer join",d.toggle_attack(id))
+	d.end_phase()
+	want("Troll takes the smaller hit",d.assign_block(troll,sentry))
+	want("the Deer takes the Unicorn",d.assign_block(deer,unicorn))
+	want("hold Banshee for Archer",d.assign_block(guard,archer))
+	d.end_phase()
+	want("six health held",d.heroes[1].health,6)
+	want("wounded Troll and Banshee stayed",d.creatures.has(troll) and d.creatures.has(guard))
+	want("Sentry and Archer fell",not d.creatures.has(sentry) and not d.creatures.has(archer))
+	want("only Deer traded for Unicorn's attack",not d.creatures.has(deer) and d.creatures.has(unicorn))
+
+func enchanted(d: ELAllodsDuel, code: String, by: int, on: int) -> void:
+	d._enchant(code,by,on,ELCatalog.rule(p,code))
+
+## Declares every attacker, then the guards as [guard, attacker], and fights.
+func fight(d: ELAllodsDuel, attackers: Array, guards: Array) -> void:
+	for id: int in attackers: want("fight attack",d.toggle_attack(id))
+	d.end_phase()
+	for pair: Array in guards: want("fight guard",d.assign_block(pair[0],pair[1]))
+	d.end_phase()
+
+## Each case here once read differently on the card and on the table.
+func printed_text() -> void:
+	# "to a minimum of 0" applies after every bonus, never before one.
+	var d:=fresh()
+	var hyena:=spawn(d,1,"IC30")
+	d._grow(hyena,3)
+	enchanted(d,"IE09",0,hyena)
+	enchanted(d,"IE09",0,hyena)
+	want("two Weaken Blows on a grown Hyena",d.creatures[hyena].power,1)
+	d=fresh()
+	var goblin:=spawn(d,0,"IC01")
+	spawn(d,0,"IC05")
+	d.toggle_attack(goblin)
+	d.end_phase()
+	play(d,"IS07")
+	want("Doll on a led Goblin",d.creatures[goblin].power,0)
+	if p.id=="el2":
+		# Growth is part of the body. The Colourless Plane does not undo it.
+		d=fresh()
+		hyena=spawn(d,1,"IC30")
+		d._grow(hyena,3)
+		d._damage(hyena,2)
+		d.plane_change(hyena,true)
+		want("wounded grown Hyena survives the plane",d.creatures.has(hyena))
+	# The Hide takes one point, and a strong attacker pays that point.
+	d=fresh()
+	var cyclops:=spawn(d,0,"IC26")
+	var guard:=spawn(d,1,"IC07")
+	enchanted(d,"IE02",1,guard)
+	fight(d,[cyclops],[[guard,cyclops]])
+	want("8 power kills a 2/2 in a Hide",d.creatures.has(guard),false)
+	want("trample left after the Hide",d.heroes[1].maximum-d.heroes[1].health,5)
+	d=fresh()
+	cyclops=spawn(d,0,"IC26")
+	guard=spawn(d,1,"IC07")
+	var other:=spawn(d,1,"IC07")
+	enchanted(d,"IE02",1,guard)
+	d._temporary(cyclops,-3)
+	fight(d,[cyclops],[[guard,cyclops],[other,cyclops]])
+	want("5 power through 2+1 and 2",[d.creatures.has(guard),d.creatures.has(other),d.heroes[1].maximum-d.heroes[1].health],[false,false,0])
+	# "A creature it wounds": a point the Hide stopped wounds nobody.
+	d=fresh()
+	var spider:=spawn(d,0,"IC10")
+	guard=spawn(d,1,"IC26")
+	enchanted(d,"IE02",1,guard)
+	fight(d,[spider],[[guard,spider]])
+	want("Hide stops the Spider's bite",d.creatures.has(guard))
+	d=fresh()
+	spider=spawn(d,0,"IC10")
+	guard=spawn(d,1,"IC26")
+	fight(d,[spider],[[guard,spider]])
+	want("Spider's bite without a Hide",d.creatures.has(guard),false)
+	# Shown power follows orders and wounds as they change.
+	d=fresh()
+	goblin=spawn(d,0,"IC01")
+	d.toggle_attack(goblin)
+	play(d,"IC05")
+	want("Pack Leader cast after the declaration",d.creatures[goblin].power,2)
+	d=fresh()
+	goblin=spawn(d,0,"IC01")
+	guard=spawn(d,1,"IC07")
+	other=spawn(d,1,"IC07")
+	enchanted(d,"IE13",1,guard)
+	enchanted(d,"IE08",1,other)
+	d.toggle_attack(goblin)
+	d.end_phase()
+	d.assign_block(guard,goblin)
+	want("Eagle Sight on guard",d.creatures[guard].power,3)
+	d.use_ability(other,"island_bow",goblin)
+	want("Eagle Sight after the attacker fell",d.creatures[guard].power,2)
+	if p.lia:
+		d=fresh()
+		var boar:=spawn(d,1,"IL02")
+		play(d,"IS01",boar)
+		want("wounded Pyatak shows its power",d.creatures[boar].power,6)
+		# Its attacker strikes first. A wound from that blow comes too late:
+		# 3 power leaves the Armadillo Mother standing, 6 would not.
+		d=fresh()
+		boar=spawn(d,1,"IL02")
+		var mother:=spawn(d,0,"IC16")
+		fight(d,[mother],[[boar,mother]])
+		want("a wound from the fight itself is too late",[d.creatures.has(boar),d.creatures.has(mother)],[true,true])
+		# Wounded by the Barrier before the blows, it does get the bonus.
+		d=fresh()
+		boar=spawn(d,0,"IL02")
+		enchanted(d,"IE14",1,1)
+		fight(d,[boar],[])
+		want("wounded before the blows",d.heroes[1].maximum-d.heroes[1].health,6)
+	# Extra Area picks no target, so a magic screen does not matter.
+	d=fresh()
+	guard=spawn(d,1,"IC07")
+	other=spawn(d,1,"IC01")
+	enchanted(d,"ETAM",1,guard)
+	want("screened creature cannot be chosen",d.valid_targets("IS02").has(guard),false)
+	play(d,"IR03")
+	want("Extra Area rests a screened creature",[d.creatures[guard].resting,d.creatures[other].resting],[true,true])
+	# The guard blocked and lived, however its attacker died.
+	d=fresh()
+	goblin=spawn(d,0,"IC01")
+	guard=spawn(d,1,"IC07")
+	enchanted(d,"IE04",1,guard)
+	enchanted(d,"IE14",1,1)
+	d.heroes[1].health-=5
+	fight(d,[goblin],[[guard,goblin]])
+	want("Helm pays when the Barrier strikes first",d.heroes[1].maximum-d.heroes[1].health,3)
+	originals()
+
+## Island text against cards from the two Etherlords games.
+func originals() -> void:
+	# A death wave is a creature's power, even when a sorcery set it off.
+	var d:=mixed("PNameR3")
+	var horror:=spawn(d,1,"WKHR")
+	var ally:=spawn(d,0,"IC26")
+	enchanted(d,"IE12",0,ally)
+	d.creatures[horror].damage=d.creatures[horror].toughness-1
+	play(d,"IS01",horror)
+	want("Walking Horror's wave is no sorcery",d.creatures[ally].damage,3)
+	# The Black ghosts are undead.
+	d=mixed("PNameB3")
+	ally=spawn(d,0,"IC26")
+	var ghost:=spawn(d,1,"WRSP")
+	if p.lia: enchanted(d,"IL10",0,ally)
+	d.toggle_attack(ally)
+	d.end_phase()
+	want("ghost and Dead Man",d.block_problem(ghost,ally).is_empty(),not p.lia)
+	# Banshee Cloak: the button and the rules agree.
+	d=mixed("PNameR3",0)
+	var priest:=spawn(d,0,"PTRS")
+	ally=spawn(d,1,"IC26")
+	enchanted(d,"IE01",1,ally)
+	var power: String=d.abilities(priest).filter(func(a: Dictionary):return a.target=="enchantment")[0].key
+	var bones: int=d.creatures[ally].enchantments[0].id
+	want("dispel offered without a Cloak",d.ability_accepts_enchantment(priest,power,ally,bones))
+	enchanted(d,"IE20",1,ally)
+	want("dispel not offered on a Cloak",d.ability_accepts_enchantment(priest,power,ally,bones),false)
+	want("dispel refused on a Cloak",d.use_ability(priest,power,ally,bones),false)
+	if p.id=="el1":
+		# First-game masteries answer every dispel, the island's own included.
+		for code: String in ["IS18","IS19","IS20"]:
+			d=mixed("PNameUSD")
+			d.heroes[1].spec="ETEN"
+			d.heroes[1].spec_level=20
+			ally=spawn(d,0,"IC26")
+			var curse: String="IE11" if code=="IS20" else "IE09"
+			var on: int=0 if code=="IS20" else ally
+			enchanted(d,curse,1,on)
+			play(d,code,-1 if code=="IS20" else ally,d.entity(on).enchantments[0].id if code=="IS19" else -1)
+			want(code+" lifts the curse",d.entity(on).enchantments,[])
+			want(code+" and Eternal Enchantment returns it",d.heroes[1].hand,[curse])
+	else:
+		# A rune is a way to cast a spell. A copy in the hand is the spell.
+		d=fresh()
+		d._give_card(0,"IR13")
+		want("woven rune",d.heroes[0].hand,["IE10"])

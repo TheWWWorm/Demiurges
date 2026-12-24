@@ -10,7 +10,8 @@ extends RefCounted
 ## portrait. A level lost again to colourless zones does not take it back.
 
 ## A lord's first shape and how many shapes its list holds ("-1", "-2", ...).
-const LORDS := {"GreenMainHero-1": 3, "BlackMainHero-1": 3, "BlueMainHero-1": 3, "RedMainHero-1": 3, "DiamandaMainHero-1": 4}
+## Zak of the Allods campaign grows like Diamanda, from a shirt to plate.
+const LORDS := {"GreenMainHero-1": 3, "BlackMainHero-1": 3, "BlueMainHero-1": 3, "RedMainHero-1": 3, "DiamandaMainHero-1": 4, "Allods-D00": 4}
 ## The lowest level of each step after the first.
 const STEPS: Array[int] = [4, 8, 12]
 
@@ -18,7 +19,7 @@ const STEPS: Array[int] = [4, 8, 12]
 static func shapes(shape: String) -> Array[String]:
 	var result: Array[String] = [shape]
 	var count := int(LORDS.get(shape, 1))
-	var stem := shape.trim_suffix("1")
+	var stem := shape.trim_suffix("-1") + "-"
 	for step in range(2, count + 1): result.append(stem + str(step))
 	return result
 

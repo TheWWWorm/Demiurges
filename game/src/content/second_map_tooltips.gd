@@ -133,6 +133,8 @@ static func describe(state: ELAdventureSession, item: Dictionary, row: Dictionar
 		"forts":
 			return _fort(state, item, row)
 		"laboratories", "factories":
+			var named := _story_words(state, item)
+			if not named.is_empty(): return _framed(generic(named.title, named.body, int(row.get("Icon", -1))))
 			return _framed(_title_beside_icon(text(profile, str(row.get("ELKName", ""))), int(row.get("Icon", -1))))
 		"mines":
 			return _mine(state, item)
@@ -192,7 +194,16 @@ static func _building(state: ELAdventureSession, item: Dictionary) -> Dictionary
 			body = ELSecondBuildings.first_placeholder(body, ELSecondBuildings.prisoner_name(state, item))
 	if ELSecondGates.is_gate(item) or ELSecondGates.is_warding(item):
 		title = ELSecondBuildings.first_placeholder(title, ELSecondGates.key(item))
+	var named := _story_words(state, item, str(row.get("ELKName", "")))
+	if not named.is_empty():
+		title = named.title
+		body = named.body
 	return generic(title, body, icon)
+
+## The Allods campaign's own words for an object of its maps, or {}.
+static func _story_words(state: ELAdventureSession, item: Dictionary, key := "") -> Dictionary:
+	var story := state.map.profile as ELAllodsCampaignProfile
+	return story.object_words(state.map.id, int(item.get("uid", -1)), key) if story != null else {}
 
 ## Heroes and creatures: portrait, then name, life and level beside it; the
 ## active specialization, if any, below. No owner line.

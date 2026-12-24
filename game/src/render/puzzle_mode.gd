@@ -146,6 +146,10 @@ func blocking() -> bool:
 ## Builds the controls in the look of `source`'s game (once per game).
 func _use(source: ELProfile) -> void:
 	profile = source
+	# The list switches between the two games, whose copies may speak
+	# different languages.
+	ELRemakeText.use(source)
+	ELUiSounds.cover(self, source)
 	if _built == source.id: return
 	_cancel_generation()
 	_cancel_advice()
@@ -591,7 +595,7 @@ func _entry_text(entry: Dictionary, key: String, fallback := "") -> String:
 	if ELRemakeText.language(profile) == "ru":
 		var translated := String(entry.get(key + "_ru", ""))
 		if not translated.is_empty(): return translated
-	return String(entry.get(key, fallback))
+	return ELRemakeText.prose(String(entry.get(key, fallback)), profile)
 
 ## Opens the list of `source`'s puzzles.
 func open_list(source: ELProfile) -> void:
@@ -627,13 +631,16 @@ func _matchup_lines(entry: Dictionary, compact := false) -> PackedStringArray:
 			lines.append(ELRemakeText.t("%s: %s · Hero level %d", profile) % [who, String(hero.name), int(hero.level)])
 	return lines
 
-## Search only descriptions visible before play, in either supported language.
+## Search only descriptions visible before play, in every supported language.
 func _matches_search(entry: Dictionary) -> bool:
 	var words := _search_query.strip_edges().to_lower().split(" ", false)
 	if words.is_empty(): return true
 	var fields := PackedStringArray()
 	for key: String in ["title", "category", "briefing", "title_ru", "category_ru", "briefing_ru"]:
 		fields.append(String(entry.get(key, "")))
+	if ELRemakeText.language(profile) == "fr":
+		for key: String in ["title", "category", "briefing"]: fields.append(_entry_text(entry, key))
+		for hero: Dictionary in ELPuzzles.combatants(entry, profile): fields.append(String(hero.name))
 	for language: String in ["en", "ru"]:
 		for hero: Dictionary in ELPuzzles.combatants(entry, profile, language):
 			fields.append(String(hero.name))

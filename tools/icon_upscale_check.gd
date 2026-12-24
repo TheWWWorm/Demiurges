@@ -98,6 +98,7 @@ func _run() -> void:
 	_check_adopt()
 	_check_fallback()
 	_check_kinds()
+	_check_joins()
 	_check_backends()
 	await _check_real()
 	ELIconUpscale.forced_folder = ""
@@ -245,6 +246,25 @@ func _check_fallback() -> void:
 	check(not job.has("file"), "without the library no picture is made")
 	ELIconUpscale.native = native
 	ELIconUpscale.forced_factor = 0
+
+## Two frame pieces that meet on screen: the line the network draws at the end
+## of a piece is gone at the joint only.
+func _check_joins() -> void:
+	var textures := {"1": {"Name": "SHEET", "Path": "check\\sheet"}}
+	var parts := {"1": {"Ctrl": "Panel", "Txt": "SHEET", "TxtL": 0, "TxtT": 0, "TxtW": 20, "TxtH": 32, "ScrL": 100, "ScrT": 50},
+		"2": {"Ctrl": "Panel", "Txt": "SHEET", "TxtL": 30, "TxtT": 0, "TxtW": 20, "TxtH": 32, "ScrL": 120, "ScrT": 50}}
+	var joins: Array = ELIconUpscale.find_joins(textures, parts).get("interface/check/sheet.mmp", [])
+	check(joins.size() == 2, "the joint of two pieces is found on both (%s)" % [joins])
+	var original := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	original.fill(Color8(100, 100, 100))
+	var sharp := Image.create(192, 96, false, Image.FORMAT_RGBA8)
+	sharp.fill(Color8(120, 120, 120))
+	for y in 96:
+		for x: int in [0, 59, 90]: sharp.set_pixel(x, y, Color.BLACK)
+	ELIconUpscale.join_edges(original, sharp, joins)
+	var row := [0, 59, 90].map(func(x: int) -> int: return sharp.get_pixel(x, 48).r8)
+	check(row[0] == 0 and absi(row[1] - 100) < 4 and absi(row[2] - 100) < 8, "the line at a joint is gone, another edge is kept (%s)" % [row])
+	check(sharp.get_pixel(30, 48).r8 == 120, "away from the joint the picture stays sharp")
 
 func _check_kinds() -> void:
 	check(ELIconUpscale.kind_of("interface/spells/icon_01.mmp") == ELIconUpscale.KIND_ICON, "spell icon sheets are icons")

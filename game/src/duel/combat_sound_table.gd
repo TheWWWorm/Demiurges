@@ -225,7 +225,7 @@ const TRIGGER := {
 	"el1": {
 		"BASO": ["Draw"], "BRMZ": ["BlackRedirect"], "ENVM": ["GreenDamage"], "IRMZ": ["BlackRedirect"], "STMZ": ["BlackRedirect"],  "BROT": ["RedDamage", "Fireball", "FireballExpl"], "ENFL": ["Disenchant"],
 		"ENRG": ["PosSorcery"], "FRBL": ["Fireball", "FireballExpl"], "IMMB": ["LoseLife"], "LSHE": ["GainLife"],
-		"MDNS": ["BlackDamage"], "MNBN": ["RedDamage"], "SWSN": ["GreenDamage"], "TRSN": ["GreenDamage"], "MNTX": ["GainMana"], "QKFX": ["Draw"], "RBRT": ["LoseLife"], "RDIS": ["BlackDamage"], "RIOT": ["Draw"], "RNST": ["RedRainOfStones"],
+		"IRRT": ["BlackDamage"], "MDNS": ["BlackDamage"], "MNBN": ["RedDamage"], "SWSN": ["GreenDamage"], "TRSN": ["GreenDamage"], "MNTX": ["GainMana"], "QKFX": ["Draw"], "RBRT": ["LoseLife"], "RDIS": ["BlackDamage"], "RIOT": ["Draw"], "RNST": ["RedRainOfStones"],
 		"RPST": ["PosSorcery", "BlackDamage", "Draw"], "SACR": ["GreenDamage", "GainMana"], "SCBR": ["PosSorcery"],
 		"SFGS": ["BlackDamage"], "SPLK": ["GreenDamage", "GainMana"], "SPTR": ["LoseMana"], "SPWB": ["GainLife"], "STSI": ["Disenchant"],
 		"STTX": ["BlackDamage"], "WETX": ["BlackDamage"],
@@ -284,6 +284,8 @@ const ABILITY := {
 		# The Wand of Heroes' Hunter shoots HuntersArrow from itself to its
 		# target (HeroAbility), as in the second game.
 		"WNHR": [["HuntersArrow", "line"]],
+		# Breaking the paralysis of either card costs the hero life (#494).
+		"IMMB": [["LoseLife", "at"]], "WNPZ": [["LoseLife", "at"]],
 		"RNST": [["RedRainOfStones", "start"]],
 		"RPST": [["PosSorcery", "at"], ["BlackDamage", "at"], ["Draw", "at"]]
 	},
@@ -368,26 +370,34 @@ const ILLUSION_CARD := "WLIL"
 ## game use the out-of-plane summon, the first game's red one.
 static func summon_effect(edition: String, color: String) -> String:
 	if color in ["Red", "Green", "Blue", "Black"]: return color + "Summon"
+	var island: String = Islands.summon(color)
+	if not island.is_empty(): return island
 	return "OutplanarSummon" if edition == "el2" else "RedSummon"
 
 ## Effects a cast of `card` starts in a profile's edition: the card's own
 ## entry, else a creature card's colour summon. Shared by the combat sounds
 ## (ELBattleAudio) and the combat particles (ELCombatEffects).
 static func card_effects(profile: ELProfile, card: String) -> Array:
+	Islands.bind(profile)
 	var effects := cast_effects(profile.id, card)
 	if effects.is_empty():
 		var row: Dictionary = profile.table("CombatSpells").get(card, {})
 		if row.get("Class", "") == "Creature": effects = [summon_effect(profile.id, String(row.get("Color", "")))]
 	return effects
 
+const Islands = preload("res://src/allods/effects.gd")
+
 static func cast_effects(edition: String, card: String) -> Array:
+	if card.begins_with("I") and not CAST.get(edition, {}).has(card): return Islands.cast(card)
 	return CAST.get(edition, {}).get(card, [])
 
 static func trigger_effects(edition: String, card: String) -> Array:
+	if card.begins_with("I") and not TRIGGER.get(edition, {}).has(card): return Islands.trigger(card)
 	return TRIGGER.get(edition, {}).get(card, [])
 
 ## [[effect, binding], ...] for an ability of `card` in `edition`.
 static func ability_effects(edition: String, card: String) -> Array:
+	if Islands.ABILITIES.has(card): return Islands.ability(card)
 	return ABILITY.get(edition, {}).get(card, [])
 
 ## [[effect, binding], ...] for Wall of Illusion's ability with `grave` creatures

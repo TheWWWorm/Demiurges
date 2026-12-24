@@ -17,7 +17,28 @@ const EL2_ALPHA_TITLE_TYPO := 'Альфа-100 "Сталь"'
 const _OPPONENT_TURN_EN := [["until end of turn", "until the end of the enemy hero's turn"], ["Until end of turn", "Until the end of the enemy hero's turn"]]
 const _OPPONENT_TURN_RU := [["до конца хода", "до конца хода противника"]]
 
+## Whose turn a lasting effect waits for (#491). A toxin strikes as the
+## opponent's turn ends, a poison or venom as the poisoned hero's own does.
+const _OWN_TURN_END := [["at the end of each turn", "at the end of each of his or her turns"], ["в конце каждого хода", "в конце каждого своего хода"],
+	["à la fin de chaque tour", "à la fin de chacun de ses tours"]]
+const _VENOM := [["at the beginning of his or her turn", "at the end of his or her turn"], ["в конце каждого хода", "в конце каждого своего хода"],
+	["au début de son tour", "à la fin de son tour"], ["au début de chaque tour", "à la fin de chacun de ses tours"]]
+const _WEAK_TOXIN := [["в начале каждого хода", "в начале каждого своего хода"], ["au début de chaque tour", "au début de chacun de ses tours"]]
+const _STRONG_TOXIN := [["at the end of each turn", "at the end of each of the opponent's turns"], ["at the end of his or her turn", "at the end of the opponent's turn"],
+	["в конце каждого хода", "в конце каждого хода противника"], ["à la fin de chaque tour", "à la fin de chaque tour de son adversaire"]]
+const _GAS := [["at the end of each turn", "at the end of each of the enchanted hero's turns"], ["в конце каждого хода", "в конце каждого хода зачарованного героя"],
+	["à la fin de chaque tour", "à la fin de chaque tour du héros enchanté"]]
+
 const SHARED := {
+	"WETXTt": _WEAK_TOXIN, "Ab265": _WEAK_TOXIN,
+	"STTXTt": _STRONG_TOXIN, "Ab239": _STRONG_TOXIN,
+	"ENVMTt": _OWN_TURN_END, "Ab76": _OWN_TURN_END,
+	"ESWSTt": _VENOM, "ETRSTt": _VENOM, "Ab288": _VENOM,
+	"SFGSTt": _GAS, "Ab210": _GAS,
+	# It may answer an attack (#500).
+	"CNBLTt": [["equal to sacrificed creature's toughness", "equal to sacrificed creature's toughness. This spell can be cast during block phase"],
+		["в размере здоровья пожертвованного создания", "в размере здоровья пожертвованного создания. Это заклинание может использоваться в фазу защиты"],
+		["égal à l'Endurance de la créature sacrifiée", "égal à l'Endurance de la créature sacrifiée. Ce sort peut être utilisé pendant la phase de blocage"]],
 	# Unsummoned creatures return to their original owner, even when stolen.
 	"UNSMTt": [["it's controller's hand", "its owner's hand"], ["its controller's hand", "its owner's hand"]],
 	"LSUSTt": [["it's controller's hand", "its owner's hand"], ["its controller's hand", "its owner's hand"]],
@@ -33,8 +54,10 @@ const SHARED := {
 		["Controller of the enchanted creature is dealt 2 damage each turn.", "Controller of the enchanted creature suffers 2 damage at the end of each of his or her turns."],
 		["Controller of the enchanted creature is dealt 2 damage each turn", "Controller of the enchanted creature suffers 2 damage at the end of each of his or her turns. Enchanted creature can't use abilities"],
 		["Владелец зачарованного создания получает 2 ед. урона в конце каждого хода", "Владелец зачарованного создания получает 2 ед. урона в конце каждого своего хода. Зачарованное создание не может использовать свои способности"]],
-	"TRSNTt": [["to that hero at the end of each turn", "to that hero at the end of each of his or her turns"], ["этому герою 1 ед. урона в конце каждого хода", "этому герою 1 ед. урона в конце каждого его хода"]],
-	"SWSNTt": [["to that hero at the end of each turn", "to that hero at the end of each of his or her turns"], ["этому герою 1 ед. урона в конце каждого хода", "этому герою 1 ед. урона в конце каждого его хода"]],
+	"TRSNTt": [["to that hero at the end of each turn", "to that hero at the end of each of his or her turns"], ["этому герою 1 ед. урона в конце каждого хода", "этому герою 1 ед. урона в конце каждого его хода"],
+		["au début de chaque tour", "à la fin de chacun de ses tours"]],
+	"SWSNTt": [["to that hero at the end of each turn", "to that hero at the end of each of his or her turns"], ["этому герою 1 ед. урона в конце каждого хода", "этому герою 1 ед. урона в конце каждого его хода"],
+		["au début de chaque tour", "à la fin de chacun de ses tours"]],
 	"FOGGTt": [["no combat damage this turn", "no combat damage until the end of the enemy hero's turn"], ["на текущем ходу", "до конца хода противника"]],
 	"ASSTTt": _OPPONENT_TURN_EN + _OPPONENT_TURN_RU,
 	"FDBKTt": _OPPONENT_TURN_EN + _OPPONENT_TURN_RU,
@@ -96,14 +119,82 @@ const SHARED := {
 	"SWHLTt": [["отбирает у противника 6 ед.", "отбирает у противника до 6 ед."]],
 }
 
+## Second game: these keep working in the Colourless Plane, where other
+## enchantments lie dormant (#498).
+const _PALE_EN := ". Works even while the enchanted creature is in pale aspect"
+const _PALE_RU := ". Заклинание работает, даже если зачарованное создание находится в Бесцветном Плане"
+const _WATER_LINK := [["toughness when it goes to the graveyard", "toughness when it goes to the graveyard" + _PALE_EN],
+	["toughness when it goes to graveyard", "toughness when it goes to graveyard" + _PALE_EN],
+	["на момент попадания его в могильник", "на момент попадания его в могильник" + _PALE_RU]]
+const _BARRIER := [["hero is reduced by 3", "hero is reduced by 3" + _PALE_EN], ["от любой магической атаки", "от любой магической атаки" + _PALE_RU]]
+const _LIFEGUARD := [["This spell can be cast in block phase", "This spell can be cast in block phase" + _PALE_EN], ["this enchantment aftewards", "this enchantment afterwards" + _PALE_EN],
+	["может колдоваться в фазе защиты", "может колдоваться в фазе защиты" + _PALE_RU]]
+const _GIFT := [["2 turns earlier for owner of enchanted creature", "2 turns earlier for owner of enchanted creature" + _PALE_EN],
+	["начнется на 2 хода раньше", "начнется на 2 хода раньше" + _PALE_RU]]
+const _ETHER_SPRING := [["1 эфирный канала", "1 эфирный канал"], ["at the beginning of turn", "at the beginning of his or her turn" + _PALE_EN],
+	["в начале хода", "в начале своего хода" + _PALE_RU]]
+const _DISEASE := [["at the end of turn", "at the end of turn. This includes creatures in pale aspect"],
+	["не восстанавливают здоровье в конце хода", "не восстанавливают здоровье в конце хода. Существа в Бесцветном Плане тоже не могут избежать этого"]]
+## Only a creature left with no health at all dies outright.
+const _DWINDLE := [["is reduced by 4", "is reduced by 4. If it falls to 0, the creature dies: it can neither regenerate nor dissipate"],
+	["Уменьшает на 4 здоровье зачарованного создания", "Уменьшает на 4 здоровье зачарованного создания. Если оно станет равным 0, создание погибает: его не спасут ни регенерация, ни переход в Бесцветный План"],
+	["Здоровье зачарованного создания уменьшается на 4", "Здоровье зачарованного создания уменьшается на 4. Если оно станет равным 0, создание погибает: его не спасут ни регенерация, ни переход в Бесцветный План"]]
+const _PALE_WARP := [["At the begin of each turn if", "At the beginning of each of the enchanted hero's turns, if"], ["В начале хода уничтожается", "В начале хода зачарованного героя уничтожается"]]
+const _CRIPPLE := [["При каждом ходе противник", "В начале каждого своего хода противник"]]
+
 const EDITIONS := {
 	"el1": {
+		"PLMRTt": [["equal to destroyed creature's toughness", "equal to destroyed creature's toughness. Regeneration cannot save the creature"],
+			["может использоваться в фазу защиты", "может использоваться в фазу защиты. Регенерация не спасает создание"],
+			["pendant la phase de blocage", "pendant la phase de blocage. La Régénération ne sauve pas la créature"]],
 		# Every creature it strikes counts, including those that survive.
 		"FRNTTt": [["where X - number of destroyed creatures", "where X is the number of creatures it strikes, including those that survive"],
 			["где X – число уничтоженных созданий", "где X – число созданий, которые оно поразило, включая выживших"]],
+		# The first French edition was printed before the later rule changes the
+		# other editions describe; the battle follows the later rules.
+		"CHNLTt": [["gagnez X éther", "gagnez 4+X éther, le héros ennemi gagne X points de Vie"]],
+		"COPLTt": [["gagne 3 points de Vie", "gagne 5 points de Vie"]],
+		"Ab52": [["gagne 3 points de Vie", "gagne 5 points de Vie"]],
+		"DSIGTt": [["inflige X points de dommages à la créature ciblée, cette créature ne peut pas utiliser Régénération ce tour-ci", "enlève du jeu la créature ciblée dont le coût est inférieur ou égal à X, la Régénération ne peut pas contrer cet effet"]],
+		"FRGSTt": [["de toutes les créatures ennemies", "de toutes les créatures"]],
+		"Ab92": [["de toutes les créatures ennemies", "de toutes les créatures"]],
+		"BRMZTt": [["reçoit 1 point de dommages", "reçoit 2 points de dommages"]],
+		"IRMZTt": [["reçoit 2 points de dommages", "reçoit 4 points de dommages"]],
+		"STMZTt": [["reçoit 3 points de dommages", "reçoit 5 points de dommages"]],
+		"MDBLTt": [["Inflige 3 points", "Inflige 2 points"]],
+		"MNTSTt": [["Repos : force la créature ciblée à se reposer", "Repos, 1 éther : force la créature ciblée à se reposer, sauf pendant la phase de blocage"]],
+		"Ab165": [["Repos : force la créature ciblée à se reposer", "Repos, 1 éther : force la créature ciblée à se reposer, sauf pendant la phase de blocage"]],
+		"MTPTTt": [["Repos : force toutes les créatures ennemies de la race ciblée à se reposer", "Repos, X éther : force les X créatures ennemies de la race ciblée à se reposer, sauf pendant la phase de blocage"]],
+		"Ab170": [["Repos : force toutes les créatures ennemies de la race ciblée à se reposer", "Repos, X éther : force les X créatures ennemies de la race ciblée à se reposer, sauf pendant la phase de blocage"]],
+		"MTSCTt": [["Repos : force tous les murs ennemis à se reposer", "Repos, X éther : force les X murs ennemis à se reposer, sauf pendant la phase de blocage"]],
+		"Ab171": [["Repos : force tous les murs ennemis à se reposer", "Repos, X éther : force les X murs ennemis à se reposer, sauf pendant la phase de blocage"]],
+		"GRFGTt": [["augmentent de 1 point", "augmentent de 1 point. Repos : inflige 2 points de dommages à la créature ou au héros ciblé"]],
+		"BLDGTt": [["Vol. Repos", "Vol. Au début du tour, s'il est dans le cimetière, il revient dans la main de son contrôleur. Repos"]],
+		"BUDGTt": [["Vol. Repos", "Vol. Au début du tour, s'il est dans le cimetière, il revient dans la main de son contrôleur. Repos"]],
+		"GRDGTt": [["Vol. Repos", "Vol. Au début du tour, s'il est dans le cimetière, il revient dans la main de son contrôleur. Repos"]],
+		"RDDGTt": [["Vol. Repos", "Vol. Au début du tour, s'il est dans le cimetière, il revient dans la main de son contrôleur. Repos"]],
+		"SPLKTt": [["Sacrifier une créature : gagnez", "Recyclage. 1 éther, sacrifier une créature : gagnez"]],
+		"SPWBTt": [["gagne 2 points de Vie par créature dans le cimetière", "gagne 1 point de Vie à chaque fois qu'une créature en jeu va dans le cimetière"]],
+		"Ab230": [["gagne 2 points de Vie par créature dans le cimetière", "gagne 1 point de Vie à chaque fois qu'une créature en jeu va dans le cimetière"]],
+		"TRLBTt": [["tire 1 sort supplémentaire pour chaque enchantement ou rituel lancé", "tire 1 sort supplémentaire et reçoit 3 points de dommages pour chaque enchantement ou rituel lancé"]],
+		"Ab255": [["tire 1 sort supplémentaire pour chaque enchantement ou rituel lancé", "tire 1 sort supplémentaire et reçoit 3 points de dommages pour chaque enchantement ou rituel lancé"]],
+		"WKHRTt": [["inflige 6 points", "inflige 3 points"]],
+		"WNPZTt": [["payer 2 points de Vie et 2 éther", "payer 4 points de Vie et 4 éther"]],
+		"Ab301": [["payer 2 points de Vie et 2 éther", "payer 4 points de Vie et 4 éther"]],
 	},
 	"el2": {
 		EL2_ALPHA_TITLE_KEY: [[EL2_ALPHA_TITLE_TYPO, 'Альфа-100Ф "Сталь"']],
+		"WTLKTt": _WATER_LINK, "Ab283": _WATER_LINK, "ENBRTt": _BARRIER, "Ab322": _BARRIER, "LFGRTt": _LIFEGUARD, "Ab328": _LIFEGUARD,
+		"GIFTTt": _GIFT, "Ab363": _GIFT, "MNBRTt": _ETHER_SPRING, "Ab365": _ETHER_SPRING, "MNSTTt": _ETHER_SPRING, "Ab366": _ETHER_SPRING,
+		"FTDSTt": _DISEASE, "Ab97": _DISEASE, "DWNDTt": _DWINDLE, "Ab70": _DWINDLE,
+		"PLWPTt": _PALE_WARP, "Ab343": _PALE_WARP, "OCRPTt": _CRIPPLE, "Ab360": _CRIPPLE,
+		# A Pale creature cannot escape these into the Colourless Plane (#498).
+		"EXILTt": [["can not be used to counter this effect", "can not be used to counter this effect, nor can a Pale creature dissipate"],
+			["чтобы воспротивиться этому", "чтобы воспротивиться этому. Бесцветное создание не спасет и переход в Бесцветный План"]],
+		"DSIGTt": [["to prevent this", "to prevent this, nor can a Pale creature dissipate"],
+			["для предотвращения данного эффекта", "для предотвращения данного эффекта; бесцветное создание не спасет и переход в Бесцветный План"]],
+		"PLMRTt": [["Regeneration ability to prevent this", "Regeneration ability to prevent this, nor can a Pale creature dissipate"],
+			["может использоваться в фазу защиты", "может использоваться в фазу защиты. Создание не спасут ни регенерация, ни переход в Бесцветный План"]],
 		# Unsummoned creatures return to their original owner; Lock Aspect hurts the owner.
 		"PRBNTt": [["enchanted creature's controller loses life", "enchanted creature's owner loses life"]],
 		# Counts the caster's creatures that are not Pale, in either aspect.

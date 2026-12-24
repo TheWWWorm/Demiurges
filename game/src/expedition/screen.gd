@@ -95,6 +95,7 @@ var _service_return_view := {}
 
 func build(data: ELProfile) -> void:
 	profile = data
+	ELUiSounds.cover(self, data)
 	_russian = ELRemakeText.language(profile) == "ru"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP

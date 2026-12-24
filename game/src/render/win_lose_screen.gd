@@ -18,6 +18,9 @@ extends Control
 ## map fades out over the picture in 0.5 s while the picture's clock already
 ## runs (`cross_fade_from`).
 ##
+## The story campaign of the Allods has two pictures of its own in the second
+## game's place, with the installed edition's caption (`allods_pictures`).
+##
 ## The widescreen extensions use the installed edition's picture and caption.
 ## The blurred backdrop remains available for tall windows and missing overlays.
 signal closed
@@ -89,8 +92,13 @@ func setup(source: ELProfile, victory: bool, colour: String) -> bool:
 	focus_mode = Control.FOCUS_ALL
 	if source != null: _collect()
 	var picture := compose_picture(pieces)
-	_wide_picture = wide_picture(picture, _overlay_path())
-	_blurred = _blur(picture)
+	var own := allods_pictures(source, picture, victory)
+	if own.is_empty(): _wide_picture = wide_picture(picture, _overlay_path())
+	else:
+		picture = own.picture
+		pieces = own.pieces
+		_wide_picture = own.wide
+	_blurred = blur(picture)
 	_backdrop = Control.new()
 	_backdrop.name = "WideBackdrop"
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,7 +120,8 @@ func setup(source: ELProfile, victory: bool, colour: String) -> bool:
 	clock = 0.0
 	alpha = 1.0 if first else 0.0
 	last_sound = sound_path(first, victory, colour)
-	_play(last_sound)
+	if not victory: last_sound = ELAdventureAudio.IslandMusic.defeat_sound(source, last_sound)
+	if not last_sound.is_empty(): _play(last_sound)
 	_layout()
 	return not pieces.is_empty()
 
@@ -192,8 +201,36 @@ static func wide_picture(picture: Image, path: String) -> Texture2D:
 	whole.blend_rect(overlay, Rect2i(Vector2i.ZERO, overlay.get_size()), Vector2i.ZERO)
 	return ImageTexture.create_from_image(whole)
 
+## The story campaign's own pictures (ELAllodsEndScene) laid over `picture`,
+## whose caption, ornament and edge stay visible: {picture, pieces, wide}.
+## Empty in every other campaign, and when a picture is missing, so the
+## original is shown.
+static func allods_pictures(source: ELProfile, picture: Image, victory: bool) -> Dictionary:
+	if picture == null or not source is ELAllodsCampaignProfile: return {}
+	var name := "victory" if victory else "defeat"
+	var widened := wide_picture(picture, WIDE_ART + "etherlords-ii-%s-overlay.png" % name)
+	if widened == null: return {}
+	var page := Vector2i(widened.get_size())
+	var narrow := _covered(picture, ELAllodsEndScene.kept(source, name, false))
+	var whole := _covered(widened.get_image(), ELAllodsEndScene.kept(source, name, true))
+	if narrow == null or whole == null: return {}
+	var wide := ImageTexture.create_from_image(whole)
+	wide.set_size_override(page)
+	var pieces_of_one: Array[Dictionary] = [{"texture": ImageTexture.create_from_image(narrow), "source": Rect2(Vector2.ZERO, narrow.get_size()), "rect": Rect2(Vector2.ZERO, DESIGN)}]
+	return {"picture": narrow, "pieces": pieces_of_one, "wide": wide}
+
+## `page` enlarged to the finer picture `over` and covered by it.
+static func _covered(page: Image, over: Image) -> Image:
+	if over == null or over.is_empty(): return null
+	over.convert(Image.FORMAT_RGBA8)
+	var whole := page.duplicate() as Image
+	whole.convert(Image.FORMAT_RGBA8)
+	whole.resize(over.get_width(), over.get_height(), Image.INTERPOLATE_BILINEAR)
+	whole.blend_rect(over, Rect2i(Vector2i.ZERO, over.get_size()), Vector2i.ZERO)
+	return whole
+
 ## A soft copy for the bars when the widescreen art cannot be drawn.
-func _blur(whole: Image) -> Texture2D:
+static func blur(whole: Image) -> Texture2D:
 	if whole == null: return null
 	# Halving steps average neighbouring pixels; one large step would alias.
 	while whole.get_width() > BLUR_SIZE.x * 2:
@@ -237,32 +274,38 @@ func _draw() -> void:
 ## The blurred copy filling the window around the picture (only when the bars
 ## are wide enough), fading with the picture.
 func _draw_backdrop() -> void:
-	if _blurred == null or _art == null or alpha <= 0.0: return
-	var factor := _art.scale.x
-	if factor <= 0.0: return
-	var gap := (size / factor - DESIGN) * 0.5
-	if ELFrontMenu.use_wide_texture(size, _wide_picture): return
-	if maxf(gap.x, gap.y) < ELFrontMenu.WIDE_MINIMUM: return
+	if _art != null: draw_backdrop(_backdrop, size, _blurred, _wide_picture, _art.scale.x, alpha)
+
+## Draws it on `on`, a control that fills the window of `size`; `factor` is
+## the scale of the picture in its middle.
+static func draw_backdrop(on: Control, size: Vector2, blurred: Texture2D, wide_art: Texture2D, factor: float, alpha: float) -> void:
+	if blurred == null or factor <= 0.0 or alpha <= 0.0: return
+	# The widened picture leaves bars in a still wider or a taller window.
+	var widened := ELFrontMenu.use_wide_texture(size, wide_art)
+	var shown := wide_art.get_size() if widened else DESIGN
+	var least := 0.5 if widened else ELFrontMenu.WIDE_MINIMUM
+	var gap := (size / factor - shown) * 0.5
+	if maxf(gap.x, gap.y) < least: return
 	var cover := maxf(size.x / DESIGN.x, size.y / DESIGN.y)
 	var extent := DESIGN * cover
-	_backdrop.draw_texture_rect(_blurred, Rect2((size - extent) * 0.5, extent), false, Color(BLUR_SHADE, BLUR_SHADE, BLUR_SHADE, alpha))
+	on.draw_texture_rect(blurred, Rect2((size - extent) * 0.5, extent), false, Color(BLUR_SHADE, BLUR_SHADE, BLUR_SHADE, alpha))
 	# A soft shadow outside each edge of the picture that has a bar beside it.
-	var picture := Rect2(_art.position, DESIGN * factor)
+	var picture := Rect2((size - shown * factor) * 0.5, shown * factor)
 	var reach := EDGE_SHADOW * factor
 	var dark := Color(0, 0, 0, 0.75 * alpha)
 	var clear := Color(0, 0, 0, 0)
-	if gap.x >= ELFrontMenu.WIDE_MINIMUM:
-		_edge(Rect2(picture.position.x - reach, picture.position.y, reach, picture.size.y), clear, dark, true)
-		_edge(Rect2(picture.end.x, picture.position.y, reach, picture.size.y), dark, clear, true)
-	if gap.y >= ELFrontMenu.WIDE_MINIMUM:
-		_edge(Rect2(picture.position.x, picture.position.y - reach, picture.size.x, reach), clear, dark, false)
-		_edge(Rect2(picture.position.x, picture.end.y, picture.size.x, reach), dark, clear, false)
+	if gap.x >= least:
+		_edge(on, Rect2(picture.position.x - reach, picture.position.y, reach, picture.size.y), clear, dark, true)
+		_edge(on, Rect2(picture.end.x, picture.position.y, reach, picture.size.y), dark, clear, true)
+	if gap.y >= least:
+		_edge(on, Rect2(picture.position.x, picture.position.y - reach, picture.size.x, reach), clear, dark, false)
+		_edge(on, Rect2(picture.position.x, picture.end.y, picture.size.x, reach), dark, clear, false)
 
 ## A rectangle shaded from `from` to `to` across (left to right) or down.
-func _edge(rect: Rect2, from: Color, to: Color, across: bool) -> void:
+static func _edge(on: Control, rect: Rect2, from: Color, to: Color, across: bool) -> void:
 	var points := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
 	var colours := PackedColorArray([from, to, to, from] if across else [from, from, to, to])
-	_backdrop.draw_polygon(points, colours)
+	on.draw_polygon(points, colours)
 
 func _draw_art() -> void:
 	var tint := Color(1, 1, 1, alpha)

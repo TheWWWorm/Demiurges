@@ -5,6 +5,7 @@ extends Control
 ## text registries. The 1024x768 design is scaled uniformly to the window and
 ## letterboxed, so the original 4:3 art is never stretched.
 signal duel_requested
+signal allods_requested
 signal campaign_requested(edition: String, scenario: Dictionary, difficulty: int)
 signal load_requested
 ## Load game -> Single (first game): resume the single-mission save.
@@ -327,6 +328,8 @@ const SECRET_CLICKS := 5
 const SECRET_GAP := 1.0
 var runner_screen: ELLaneRunnerScreen
 var _runner_button: ELLaneRunnerButton
+## Remake: the settings of the optional Evil Islands content (ELAllodsTable).
+var _allods_button: Button
 var _presses := 0
 var _secret_press := -10
 var _secret_count := 0
@@ -367,6 +370,14 @@ func build(available: Dictionary, initial: String) -> bool:
 	_runner_button = ELLaneRunnerButton.new()
 	_runner_button.pressed.connect(open_runner)
 	add_child(_runner_button)
+	if OS.has_feature("pc"): # the Evil Islands folder is chosen on a computer
+		_allods_button = Button.new()
+		_allods_button.name = "EvilIslands"
+		_allods_button.custom_minimum_size = Vector2(176, 52)
+		_allods_button.add_theme_font_size_override("font_size", _choice.font_size)
+		ELGameChoice.plain(_allods_button)
+		_allods_button.pressed.connect(func(): allods_requested.emit())
+		add_child(_allods_button)
 	resized.connect(_layout)
 	duel_ui = ELDuelScreen.new(self)
 	single_ui = ELSingleScreen.new(self)
@@ -420,6 +431,7 @@ func use_edition(id: String) -> bool:
 	_choice.show_state(id, playable)
 	_layout.call_deferred()
 	selected_campaign = ""
+	ELUiSounds.cover(self, profile)
 	ELSingleScenario.SAVE = ELSingleScenario.save_file(id)
 	if single_ui != null: single_ui.reset()
 	if duel_ui != null: duel_ui.reset()
@@ -448,7 +460,33 @@ static func _index_tables(textures: Dictionary, cut_parts: Dictionary, control_r
 		rows[row.get("Ctrl", "")].append(copy)
 	for row: Dictionary in control_rows.values():
 		controls[str(row.get("Name", ""))] = row
+	_add_multiplayer_pages(rows, controls)
 	return {"paths": paths, "rows": rows, "controls": controls}
+
+## The first game's early releases (1.0) have one Multiplayer page without
+## Strategy and Hot seat. The later pages are laid out like their New game
+## page: [page or button, the one it copies, its caption].
+const LATER_PAGES := [
+	["MultiplayerSelectType", "NewGame", ""], ["MSTDuel", "DuelButton", "CtrlDuelButton"],
+	["MSTStrategy", "CampaignButton", "CtrlMSTStrategy"], ["MSTBack", "SingleButton", "CtrlMSBack"],
+	["MultiplayerStartStrategy", "NewGame", ""], ["MSTCPIPS", "DuelButton", "CtrlMSTCPIP"],
+	["MSLANS", "CampaignButton", "CtrlMSLAN"], ["MSGameSpyS", "SingleButton", "CtrlMSGameSpy"],
+	["MSBackS", "BackButton", "CtrlMSBack"],
+	["MSTCPIP", "DuelButton", "CtrlMSTCPIP"], ["MSLAN", "CampaignButton", "CtrlMSLAN"],
+	["MSGameSpy", "SingleButton", "CtrlMSGameSpy"], ["MSHotSeat", "MultiplayerButton", "CtrlMSHotSeat"],
+	["MSBack", "BackButton", "CtrlMSBack"],
+]
+
+static func _add_multiplayer_pages(rows: Dictionary, controls: Dictionary) -> void:
+	if controls.has("MultiplayerSelectType"): return
+	for page: Array in LATER_PAGES:
+		if not controls.has(page[1]) or not rows.has(page[1]): return
+	for page: Array in LATER_PAGES:
+		rows[page[0]] = rows[page[1]]
+		var control: Dictionary = Dictionary(controls[page[1]]).duplicate()
+		control.Name = page[0]
+		if page[2] != "": control.Text = page[2]
+		controls[page[0]] = control
 
 # Warm-up of the other games' menus -------------------------------------------
 
@@ -614,6 +652,11 @@ func show_screen(target: String) -> void:
 	_choice.visible = target == "main" and not hosted
 	_runner_button.visible = target == "main" and not hosted
 	_runner_button.tooltip_text = ELRemakeText.t("Gibberling run", profile)
+	if _allods_button != null:
+		_allods_button.visible = _runner_button.visible
+		var russian := ELRemakeText.language(profile) == "ru"
+		_allods_button.text = ELAllodsText.say("Evil Islands", russian)
+		_allods_button.tooltip_text = ELAllodsText.say("Allods decks and campaign from your copy of Evil Islands", russian)
 	if briefing != null: briefing.stop_voice()
 	if target != "mission": chapter = {}
 	if not target in AI_SCREENS:
@@ -649,7 +692,7 @@ func show_screen(target: String) -> void:
 	_add_wide_frame(target, definition.has("under"))
 	hidden_masks = []
 	_add_art(target)
-	if not target in ["credits", "hall_of_fame"] and not playing_interface(): stop_audio()
+	if not target in ["credits", "hall_of_fame"] and (not playing_interface() or (target != "map" and music_path() == _island_music)): stop_audio()
 	if definition.has("buttons"): _build_text_buttons(definition.buttons)
 	_add_version([definition.get("under", ""), definition.art, SCREENS[edition].main.art if target in ["encyclopaedia", "options"] and not hosted else ""])
 	match target:
@@ -702,10 +745,12 @@ func _add_art(target: String) -> void:
 	elif target == "options" and not hosted or target == "encyclopaedia" and edition == "el2" and not hosted: _add_group(SCREENS[edition].main.art, [])
 	_frame_after = _pieces.size() if definition.has("under") else -1
 	var excluded: Array = definition.get("exclude", []).duplicate()
-	if target == "campaigns" and edition == "el2" and _campaign_offer:
+	var three_cards := target == "campaigns" and ELAllodsCampaignCard.offered(self)
+	if three_cards or target == "campaigns" and edition == "el2" and _campaign_offer:
 		excluded.erase("Type2")
 		excluded.append("Type1")
 	_add_group(definition.art, excluded + (duel_ui.art_exclude(target) if duel_ui != null else []) + (encyclopaedia_ui.art_exclude(target) if encyclopaedia_ui != null else []) + (options_ui.art_exclude(target) if options_ui != null else []))
+	if three_cards: ELAllodsCampaignCard.add_frames(self)
 
 ## The art again for the shown screen (an Options page switch: the page's
 ## panel changes, its controls stay).
@@ -731,7 +776,7 @@ func _add_group(group: String, excluded: Array) -> void:
 	var list := rows(group, [], ["Res1"] + excluded)
 	list.sort_custom(func(a: Dictionary, b: Dictionary): return _layer(a) < _layer(b))
 	var panel_tiles: Array[Dictionary] = []
-	var continuous_backing := (edition == "el2" and group in ["SelectCampaign", "GlobalMapA6"]) or (edition == "el1" and group == "SelectMission")
+	var continuous_backing := edition == "el2" and group in ["SelectCampaign", "GlobalMapA6"]
 	for row: Dictionary in list:
 		var piece := cut(row, offset)
 		if piece.is_empty(): continue
@@ -984,11 +1029,22 @@ func _layout() -> void:
 	canvas.position = (size - DESIGN * scale_factor) * 0.5
 	if is_instance_valid(_wide_frame): _wide_frame.queue_redraw()
 	if _frame_in_art and is_instance_valid(art): art.queue_redraw()
+	if labels.get("island") is ELAllodsIslandMap: labels.island.arrange(size, canvas.position, scale_factor)
 	_place_version()
 	if _runner_button != null:
 		_runner_button.size = Vector2.ONE * ELLaneRunnerButton.SIDE * scale_factor
 		var margin := ELLaneRunnerButton.MARGIN * scale_factor
 		_runner_button.position = Vector2(size.x - margin - _runner_button.size.x, margin).floor()
+		# Evil Islands in the opposite corner, level with the runner's middle.
+		if _allods_button != null:
+			# Inside the picture; the 4:3 one has less room beside the first
+			# game's title, so the button is as small there as the bottom row.
+			var wide := use_wide_texture(size, _wide_texture)
+			var part := scale_factor * (1.0 if wide else 0.78)
+			_allods_button.scale = Vector2.ONE * part
+			_allods_button.size = _allods_button.get_combined_minimum_size()
+			var edge := (size.x - (_wide_texture.get_width() if wide else int(DESIGN.x)) * scale_factor) * 0.5 + (margin if wide else 50.0 * scale_factor)
+			_allods_button.position = Vector2(edge, margin + (_runner_button.size.y - _allods_button.size.y * part) * 0.5).floor()
 	if _choice != null:
 		_choice.size = _choice.get_combined_minimum_size()
 		# Extra standalone modes still fit on a narrow window and in translation,
@@ -1241,7 +1297,7 @@ func _input(event: InputEvent) -> void:
 			return
 		# Text entry (the preset name) keeps its keys.
 		var focus := viewport.gui_get_focus_owner()
-		if focus == _runner_button and _runner_button.is_visible_in_tree() and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_TAB]: return
+		if focus != null and focus in [_runner_button, _allods_button] and focus.is_visible_in_tree() and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_TAB]: return
 		if focus is LineEdit and focus.is_visible_in_tree() and event.keycode != KEY_ESCAPE: return
 		# A shortcut field of the Options screen's remake pages waits for a key.
 		if focus != null and focus.is_visible_in_tree() and focus.has_method("captures_keys") and focus.captures_keys(): return
@@ -1575,6 +1631,7 @@ func _play(stream: AudioStream, channel: String) -> void:
 		preferences.use_edition(edition)
 	_audio.stop()
 	_music_path = ""
+	_music_trim = 0.0
 	_channel = channel
 	_audio.stream = stream
 	_audio.volume_db = _channel_db(preferences.values)
@@ -1589,7 +1646,7 @@ func apply_volumes(values: Dictionary) -> void:
 	ELUiSounds.use_volumes(values)
 	if is_instance_valid(runner_screen) and runner_screen.audio != null: runner_screen.audio.apply_volumes(values)
 	if briefing != null and values.has("effects"): briefing.set_volume(float(values.effects))
-	if _audio != null and not _channel.is_empty(): _audio.volume_db = _channel_db(values)
+	if _audio != null and not _channel.is_empty(): _audio.volume_db = _channel_db(values) + _music_trim
 
 ## Remake setting "helper_overlay": remake-only English explanations.
 func helper_overlay() -> bool:
@@ -1623,7 +1680,39 @@ func music_path() -> String:
 	return _music_path if _audio != null and _audio.playing else ""
 
 func playing_interface() -> bool:
-	return profile != null and not music_path().is_empty() and music_path() == profile.file("Resources/Music/interface.mp3")
+	if profile == null or music_path().is_empty(): return false
+	return music_path() == profile.file("Resources/Music/interface.mp3") or music_path() == _island_music
+
+## The island map of the Allods campaign has a track of Evil Islands. The
+## interface music plays on until it is read; it then stays through the
+## chapter's loading as the interface music does.
+var _island_music := ""
+var _island_wanted := ""
+var _island_due := false
+var _music_trim := 0.0
+
+func _start_island_music(source: ELProfile) -> void:
+	var music := ELAdventureAudio.IslandMusic
+	music.fetch(source, get_tree())
+	var row := int(Dictionary(_first_scenario().get(ELSecondCampaign.KEY, {})).get("row", 0))
+	var chapters := ELAllodsCampaignProfile.chapters()
+	var track: String = music.island(source, chapters[row] if row >= 0 and row < chapters.size() else {})
+	if track.is_empty() or not interface_music or hosted: return
+	var path: String = music.files(source)[track]
+	_island_wanted = path
+	if music_path() == path: return
+	var end: float = music.loop_end(track)
+	_island_due = true
+	_warm_run("music " + path, func(result: Dictionary): music.read(path, end, result), func(result: Dictionary):
+		if path != _island_wanted: return
+		_island_due = false
+		if screen != "map" or not is_visible_in_tree() or not result.get("stream") is AudioStreamMP3 or (_audio.playing and not playing_interface()): return
+		play_music_file(path, result.stream)
+		_music_trim = music.trim(track, music.MENU_LEVEL)
+		_audio.volume_db += _music_trim
+		_island_music = path
+		ELCrashReport.trace("island map music: %s" % track))
+	set_process(true)
 
 ## True while an opaque screen of the game's own menu holds the sound.
 func music_owned() -> bool:
@@ -1647,7 +1736,7 @@ func sync_music() -> void:
 	if not owned:
 		if playing_interface(): stop_audio()
 		return
-	if screen in ["credits", "hall_of_fame"] or playing_interface(): return
+	if screen in ["credits", "hall_of_fame"] or playing_interface() or (screen == "map" and _island_due): return
 	play_music("interface")
 
 ## Ends hold_music: a hidden menu stops the interface music.
@@ -1663,7 +1752,14 @@ func _notification(what: int) -> void:
 
 func _campaign(id: String) -> ELCampaign:
 	var data := ELCampaign.new()
-	return data if data.load_campaign(profile, id) else null
+	var source := _campaign_source(id)
+	return data if source != null and data.load_campaign(source, id) else null
+
+## The mounted game a campaign is read from: the story campaign with Evil
+## Islands brings its own chapters, texts and voices. Null when it cannot be
+## opened.
+func _campaign_source(id: String) -> ELProfile:
+	return ELAllodsCampaignProfile.of(profile) if edition == "el2" and id == ELAllodsCampaignProfile.CAMPAIGN else profile
 
 # --- Campaign choice ---------------------------------------------------------
 
@@ -1675,6 +1771,8 @@ func _build_campaigns() -> void:
 	var choices: Array = CARDS[edition]
 	if edition == "el2" and _campaign_offer:
 		choices = [{"id": str(second.current), "hole": Rect2(400, 185, 223, 341), "name": "SCCenter", "title": "T_SC_CAMP_" + str(second.current).to_upper(), "caption": "SCDesc3"}]
+	var three_cards := ELAllodsCampaignCard.offered(self)
+	if three_cards: choices = ELAllodsCampaignCard.cards(self)
 	for card: Dictionary in choices:
 		var data := _campaign(card.id)
 		if data == null: continue
@@ -1687,17 +1785,21 @@ func _build_campaigns() -> void:
 			if texture != null: button.pieces.append({"texture": texture, "source": part[1], "at": part[2]})
 		button.position = card.hole.position
 		button.size = card.hole.size
+		button.scale = Vector2.ONE * float(card.get("scale", 1.0))
 		button.tooltip_text = data.title
 		canvas.add_child(button)
+		if card.id == ELAllodsCampaignCard.ID:
+			ELAllodsCampaignCard.picture(self, false, button.show_picture)
 		cards.append(button)
 		# Both games play swapcampaign.wav when another card is chosen.
+		ELUiSounds.silence(button)
 		button.pressed.connect(func():
 			if selected_campaign != card.id: ELUiSounds.play(profile, "Buttons/swapcampaign.wav")
 			select_campaign(card.id))
 		button.gui_input.connect(func(event: InputEvent):
 			if event is InputEventMouseButton and event.double_click and event.button_index == MOUSE_BUTTON_LEFT: _confirm_campaign())
-		var title: String = text(card.title) if card.has("title") else data.title
-		_label("card_" + card.id, title, control_rect(card.name), 17)
+		var title: String = card.heading if card.has("heading") else text(card.title) if card.has("title") else data.title
+		_label("card_" + card.id, title, control_rect(card.name) if not three_cards else ELAllodsCampaignCard.area(card.id, control_rect("SCCenter")), 17)
 		if card.has("caption"):
 			# Regular Arial ~15 px centred under its card, gold at its card's
 			# opacity (grey until chosen; measured on the original).
@@ -1705,6 +1807,7 @@ func _build_campaigns() -> void:
 			# The original keeps each caption on one line (wider than the 160 px control).
 			below.size.x = maxf(below.size.x, 300.0)
 			below.position.x = card.hole.get_center().x - below.size.x * 0.5
+			if three_cards: below = ELAllodsCampaignCard.area(card.id, Rect2(control_rect("SCDesc3").position, Vector2(ELAllodsCampaignCard.STEP - 4.0, below.size.y)))
 			var caption := _label("caption_" + card.id, data.title, below, 16, GOLD_INK)
 			caption.add_theme_font_override("font", arial)
 			caption.add_theme_font_size_override("font_size", 15)
@@ -1778,8 +1881,10 @@ func _confirm_campaign() -> void:
 	_research_rules = null
 	if edition == "el1": _open_legend("mission")
 	else:
-		second = ELSecondCampaign.new_game(difficulty)
-		ELSecondCampaign.begin(second, selected_campaign)
+		if selected_campaign == ELSecondCampaign.STANDALONE: second = ELSecondCampaign.new_story(difficulty)
+		else:
+			second = ELSecondCampaign.new_game(difficulty)
+			ELSecondCampaign.begin(second, selected_campaign)
 		show_screen("map")
 
 ## Second game: the global map for the chapter the progress points at, after a
@@ -1816,7 +1921,7 @@ func _build_legend() -> void:
 		_story_box(_story_column(control_rect("CTScrollBounds")), body, STORY_INK_SECOND)
 		text_arrows("CTUp", "CTDown")
 		# The original's text window speaks its text key at once.
-		if briefing != null: briefing.start(profile, _legend_voice, _effects_volume())
+		if briefing != null: briefing.start(_campaign_source(selected_campaign), _legend_voice, _effects_volume())
 		_legend_voice = ""
 	else:
 		# The original keeps the campaign-choice title over the legend.
@@ -1968,7 +2073,8 @@ func _first_scenario() -> Dictionary:
 	if campaign_data == null or campaign_data.scenarios.is_empty(): return {}
 	if edition == "el2" and not second.is_empty() and second.current == campaign_data.id:
 		second.difficulty = clampi(difficulty, 0, ELSecondCampaign.DIFFICULTIES - 1)
-		return ELSecondCampaign.chapter(profile, second)
+		var source := _campaign_source(campaign_data.id)
+		return ELSecondCampaign.chapter(source, second) if source != null else {}
 	var row: Dictionary = campaign_data.scenarios[0].duplicate()
 	row.campaign = campaign_data.id
 	if edition == "el1":
@@ -2063,12 +2169,27 @@ func with_ai(row: Dictionary) -> Dictionary:
 
 func _build_map() -> void:
 	var scenario := _first_scenario()
-	_label("caption", text(str(scenario.get("header", "CtrlGMA6Header"))), control_rect("GMA6Header"), 18)
+	var source := _campaign_source(campaign_data.id)
+	if source == null:
+		show_screen.call_deferred("campaigns")
+		return
+	# The Allods campaign crosses its own island, as Evil Islands shows it.
+	var island := ELAllodsIslandMap.make(self, int(Dictionary(scenario.get(ELSecondCampaign.KEY, {})).get("row", 0)))
+	var heading := control_rect("GMA6Header")
+	var lower := 0.0
+	if island != null:
+		canvas.add_child(island)
+		labels["island"] = island
+		_start_island_music(source)
+		art.visible = false
+		heading.position.y += ELAllodsIslandMap.TITLE_UP
+		lower = ELAllodsIslandMap.BUTTONS_DOWN
+	_label("caption", source.text(str(scenario.get("header", "CtrlGMA6Header"))), heading, 18)
 	var clip_rect := control_rect("GMA6MapClip")
 	var bytes := profile.read("textures", "interface/globalmap/globalmap.mmp")
 	var image := Image.new()
 	# The world map is stored as a plain BMP inside the texture archive.
-	if not bytes.is_empty() and image.load_bmp_from_buffer(bytes) == OK:
+	if island == null and not bytes.is_empty() and image.load_bmp_from_buffer(bytes) == OK:
 		var map := MapView.new()
 		map.map = ImageTexture.create_from_image(image)
 		map.position = clip_rect.position
@@ -2087,6 +2208,8 @@ func _build_map() -> void:
 		if symbols != null and MAP_FIGURES.has(campaign_data.id):
 			map.figure = symbols
 			map.figure_rect = MAP_FIGURES[campaign_data.id]
+		if campaign_data.id == ELAllodsCampaignCard.ID:
+			ELAllodsCampaignCard.picture(self, true, map.show_figure)
 		# The towns and places named on the map (#153).
 		map.locations = map_locations(profile)
 		map.mouse_filter = Control.MOUSE_FILTER_PASS if not map.locations.is_empty() else Control.MOUSE_FILTER_IGNORE
@@ -2100,11 +2223,12 @@ func _build_map() -> void:
 		radio.active = index == difficulty
 		radio.pressed.connect(func(): set_difficulty(index))
 	# The campaign map's dialog reaches lower than the others.
-	add_ai_choices(CHOICE_TOP + 14.0)
+	add_ai_choices(CHOICE_TOP + 14.0 + lower)
 	var briefing := _square("GMA6Briefing")
 	if briefing != null: briefing.pressed.connect(_open_briefing)
 	var start := _square("GMA6Start")
 	if start != null: start.pressed.connect(start_campaign)
+	for button: Control in buttons.values(): button.position.y += lower
 	# The buttons' and places' tooltips in the original frame, also on a right
 	# click (#153).
 	var tips := ELCombatTooltip.new()
@@ -2156,7 +2280,9 @@ func journey(campaign: String, index: int, row: int, played: Array = []) -> Arra
 	for chapter in index + 1:
 		var name := campaign + str(chapter + 1)
 		if campaign == ELSecondCampaign.FINAL and chapter >= 2: name += order
-		var bytes := profile.read("regs", "GlobalMap/%s.reg" % name)
+		var source := _campaign_source(campaign)
+		if source == null: return result
+		var bytes := source.read("regs", "GlobalMap/%s.reg" % name)
 		if bytes.size() < 4: continue
 		var count := bytes.decode_s32(0)
 		var points: Array[Vector2] = []
@@ -2166,11 +2292,20 @@ func journey(campaign: String, index: int, row: int, played: Array = []) -> Arra
 	return result
 
 func _open_briefing() -> void:
+	var source := _campaign_source(campaign_data.id)
+	if source == null:
+		show_screen("campaigns")
+		return
 	var scenario := _first_scenario()
 	_legend_voice = ELBriefingVoice.text_file(str(scenario.get("briefing", "")))
+	# The island has the words beside it: the narrator reads them there.
+	if labels.get("island") is ELAllodsIslandMap:
+		if briefing != null: briefing.start(source, _legend_voice, _effects_volume())
+		_legend_voice = ""
+		return
 	show_screen("legend")
-	labels.caption.text = text(str(scenario.get("header", "")))
-	text_box.text = _story_text(text(str(scenario.get("briefing", ""))))
+	labels.caption.text = source.text(str(scenario.get("header", "")))
+	text_box.text = _story_text(source.text(str(scenario.get("briefing", ""))))
 	_legend_next = "map"
 
 ## Original multi-part text button: left cap, stretched middle, right cap,
@@ -2182,6 +2317,26 @@ func _open_briefing() -> void:
 ## caps keep their size and whose middle repeats. Made once per game.
 const SMALL_PLATE := 0.9
 var _small_plates: Dictionary = {}
+
+## The same plates for a screen that has no menu of its own beside it.
+static func plates_of(source: ELProfile) -> Dictionary:
+	if source == null or not supports(source): return {}
+	var menu := ELFrontMenu.new()
+	menu.edition = source.id
+	menu.profile = source
+	var index := _index(source)
+	menu._paths = index.paths
+	menu._rows = index.rows
+	menu._controls = index.controls
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Times New Roman", "Liberation Serif", "DejaVu Serif", "Noto Serif", "serif"])
+	menu.serif = font
+	menu.arial = font
+	menu.arial_bold = font
+	menu.courier = font
+	var looks := menu.small_plates()
+	menu.free()
+	return looks
 
 func small_plates() -> Dictionary:
 	if _small_plates.has(profile): return _small_plates[profile]
@@ -2443,6 +2598,11 @@ class CardButton extends BaseButton:
 		mouse_exited.connect(refresh, CONNECT_DEFERRED)
 		refresh()
 
+	## One whole picture for the card, in place of the original's pieces.
+	func show_picture(texture: Texture2D) -> void:
+		pieces = [{"texture": texture, "source": Rect2(Vector2.ZERO, texture.get_size()), "at": Vector2.ZERO, "whole": true}]
+		refresh()
+
 	func hovered() -> bool:
 		return get_draw_mode() == DRAW_HOVER or get_draw_mode() == DRAW_HOVER_PRESSED
 
@@ -2465,6 +2625,9 @@ class CardButton extends BaseButton:
 		for piece: Dictionary in pieces: picture.y = maxf(picture.y, piece.at.y + piece.source.size.y)
 		var origin := ((size - picture) * 0.5).floor()
 		var tint := Color(1, 1, 1, shown())
+		if pieces.size() == 1 and pieces[0].has("whole"):
+			draw_texture_rect(pieces[0].texture, Rect2(Vector2.ZERO, size), false, tint)
+			return
 		for piece: Dictionary in pieces:
 			draw_texture_rect_region(piece.texture, Rect2(origin + piece.at, piece.source.size), piece.source, tint)
 
@@ -2498,6 +2661,11 @@ class MapView extends Control:
 	const DOT_CURRENT := Rect2(10, 0, 7, 7)
 	const DOT_PAST := Rect2(30, 0, 7, 7)
 	const DOT_STEP_MS := 334
+
+	func show_figure(texture: Texture2D) -> void:
+		figure = texture
+		figure_rect = Rect2(Vector2.ZERO, texture.get_size())
+		queue_redraw()
 
 	func shown_dots() -> int:
 		return mini(current.size(), int((Time.get_ticks_msec() - started) / DOT_STEP_MS))

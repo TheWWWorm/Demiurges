@@ -272,6 +272,8 @@ func start(source: ELAdventureMap, level := 0, seed_number := 212, scenario_scri
 		persistent = vm.table()
 		vm.globals["__engine_persistent"] = persistent
 		for name: String in _bindings(): vm.bind(name, _native.bind(name))
+		if ELAllodsCampaignRules.applies(self):
+			for name: String in ELAllodsCampaignRules.NATIVES: vm.bind(name, _native.bind(name))
 		var library_post_step: Variant = null
 		for name: String in ["Maps/adventure_lib.scp", script_name + ".scp"]:
 			# Shipped maps' compiled chunks; a custom map's own text script.
@@ -420,6 +422,8 @@ func create_hero(owner: int, template: String, x: int, y: int, visible := true) 
 
 func _water_cell(x: int, y: int) -> bool:
 	if ELFirstNaval.enabled(map): return ELFirstNaval.is_water(map, Vector2i(x, y))
+	# Who is set down on a bridge by a script stands on it and is no ship.
+	if map.profile.id == "el2" and grid != null and grid.contains(Vector2i(x, y)) and grid.bridges[y * map.width + x] != 0: return false
 	return [map.tile(x, y), map.tile(x + 1, y), map.tile(x + 1, y + 1), map.tile(x, y + 1)].count(16) > 2
 
 func hostile(first: Dictionary, second: Dictionary) -> bool:
@@ -642,6 +646,7 @@ func _native(args: Array, name: String) -> Array:
 	if name.begins_with("ExAddCommand"):
 		commands.append({"kind": name.trim_prefix("ExAddCommand"), "arguments": args.duplicate()})
 		return []
+	if name.begins_with("Al"): return ELAllodsCampaignRules.native(self, name, args)
 	var first: Variant = args[0] if not args.is_empty() else null
 	var item := object(first)
 	match name:
@@ -937,7 +942,8 @@ func _native(args: Array, name: String) -> Array:
 		"ExAddSpell", "ExRemoveSpell":
 			if not item.is_empty() and args.size() > 1:
 				var card := str(args[1])
-				if name == "ExAddSpell": ELSpellInventory.add(map.profile, item, card)
+				if name == "ExAddSpell" and ELAllodsData.RUNES.has(card): ELAllodsCampaignRules.take_runes(self, item, [card])
+				elif name == "ExAddSpell": ELSpellInventory.add(map.profile, item, card)
 				else: ELSpellInventory.remove(item, card)
 		"ExHasSpell": return [1.0 if not item.is_empty() and args.size() > 1 and int(item.spell_stock.get(str(args[1]), 0)) > 0 else null]
 		"ExStartLootMessage": _loot_message.clear()

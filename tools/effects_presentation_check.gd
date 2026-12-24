@@ -18,10 +18,28 @@ func _run() -> void:
 	_bounds()
 	_cache_and_fades()
 	_blended_glow()
+	_fading_spell()
 	_weather_lighting()
 	if "--render" in OS.get_cmdline_user_args(): await _render()
 	print("EFFECTS PRESENTATION: %d checks, %d failure(s)" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)
+
+func _fading_spell() -> void:
+	var effects := ELCombatEffects.new()
+	var removed := MeshInstance3D.new()
+	var remaining := MeshInstance3D.new()
+	var weapon := MeshInstance3D.new()
+	remaining.layers = ELGlowLights.SPELL_SOURCE_LAYER | 2
+	weapon.layers = ELGlowLights.SPELL_SOURCE_LAYER | ELGlowLights.FIGURE_LAYERS[0]
+	effects._spell_source = {"parts": [[removed, 1], [remaining, 3], [weapon, 1]]}
+	removed.free()
+	effects._release_spell_source()
+	check(effects._spell_source.is_empty(), "a spell outliving one of its meshes can release the light")
+	check(remaining.layers == 3, "the remaining parts return to their original scene layers")
+	check(weapon.layers == ELGlowLights.FIGURE_LAYERS[0], "a glowing weapon keeps its own layer after the spell")
+	remaining.free()
+	weapon.free()
+	effects.free()
 
 func _image(size := 64, mipmaps := true) -> Image:
 	var image := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)

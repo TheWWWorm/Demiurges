@@ -219,7 +219,9 @@ func _turn(duel: ELDuel, acting: int, number: int) -> void:
 		_detail(side, "%s: %d" % [_text("T_VL_GRAVEYARD"), hero.grave.size()])
 
 func _hero_lines(preset: Dictionary, hero: Dictionary) -> void:
-	_indented(6, "%s: %s" % [_text("T_VL_HERO_RACE"), _text(RACE_KEYS[preset.faction]) if RACE_KEYS.has(preset.get("faction")) else "undefined"])
+	var race: String = _text(RACE_KEYS[preset.faction]) if RACE_KEYS.has(preset.get("faction")) else "undefined"
+	if preset.get("faction") == ELAllodsProfile.COLOR: race = ELAllodsText.say("Allods", ELRemakeText.language(profile) == "ru")
+	_indented(6, "%s: %s" % [_text("T_VL_HERO_RACE"), race])
 	_indented(6, "%s: %d" % [_text("T_VL_HERO_LEV"), int(preset.get("level", hero.get("level", 1)))])
 	_indented(6, "%s: %d" % [_text("T_VL_HERO_LIFE"), int(hero.get("maximum", hero.get("health", 0)))])
 

@@ -93,6 +93,7 @@ static func open(from: Node, target := "", hint := "") -> ELWikiScreen:
 	layer.layer = LAYER
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	layer.add_child(screen)
+	ELUiSounds.cover(layer, profiles.get("el2", profiles.get("el1")))
 	screen._layer = layer
 	from.get_tree().root.add_child(layer)
 	screen.navigate(target if not target.is_empty() else "home", false)

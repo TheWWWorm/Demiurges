@@ -58,7 +58,14 @@ func load_file(source: ELProfile, file: String) -> bool:
 		return true
 	data = ELDuelRecording.read(file, source.id)
 	error = "" if not data.is_empty() else "Error loading replay"
+	if not error.is_empty(): return false
+	profile = ELAllodsProfile.for_players(source, data.options.get("players", []))
+	if profile == null: error = ELAllodsText.say("This duel needs Evil Islands. Switch it on in the main menu.", ELRemakeText.language(source) == "ru")
 	return error.is_empty()
+
+## An empty battle of the kind this replay was recorded in.
+func new_battle() -> ELDuel:
+	return ELAllodsDuel.new() if profile is ELAllodsProfile else ELDuel.new()
 
 ## Starts (or restarts) the recorded battle in `target`, paused at the start.
 func begin(target: ELDuel) -> bool:

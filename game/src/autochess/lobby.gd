@@ -41,6 +41,7 @@ func _t(text: String) -> String:
 func build(data: ELProfile) -> void:
 	profile = data
 	H.sound_profile = data
+	ELUiSounds.cover(self, data)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var look := Theme.new()
 	look.default_font_size = 16

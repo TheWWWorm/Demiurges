@@ -47,6 +47,7 @@ func _run() -> void:
 	cycle.free()
 	_lighting()
 	_arena_calibration()
+	_fixed_hour()
 	_moon_colour()
 	_idle_lighting()
 	if "--render" in OS.get_cmdline_user_args():
@@ -55,6 +56,50 @@ func _run() -> void:
 	if "--scenes" in OS.get_cmdline_user_args(): await _scenes()
 	print("DAY/NIGHT: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+## A map with an hour of its own ("fixed_phase") between ordinary scenes.
+func _fixed_hour() -> void:
+	var cellar := DirectionalLight3D.new()
+	var field := DirectionalLight3D.new()
+	root.add_child(cellar)
+	root.add_child(field)
+	var dark := Environment.new()
+	var open := Environment.new()
+	dark.ambient_light_energy = 0.7
+	open.ambient_light_energy = 0.6
+	var source := {"light": cellar, "environment": dark, "fixed_phase": 0.0}
+	var context := [ELDayNight.Context.OUTDOOR_PLAYING]
+	var cycle := ELDayNight.new()
+	cycle.settings = ELSettings.new()
+	cycle.scene_light = func() -> Dictionary: return source
+	cycle.scene_context = func() -> int: return context[0]
+	for enabled: bool in [true, false]:
+		cycle.settings.values.day_night_cycle = enabled
+		cycle.settings.values.day_night_preview = 0
+		cycle.phase = 0.5
+		source.merge({"light": cellar, "environment": dark, "fixed_phase": 0.0}, true)
+		cycle._process(0.1)
+		var name := "with the cycle " + ("on" if enabled else "off")
+		check(cycle.active and is_equal_approx(dark.ambient_light_energy, 0.7 * ELDayNight.NIGHT_AMBIENT) and is_zero_approx(float(dark.get_meta(ELDayNight.LIGHT_PHASE, -1.0))), "a map at midnight is dark at noon " + name)
+		check(cycle.phase > 0.5 if enabled else is_equal_approx(cycle.phase, 0.5), "the clock is its own " + name)
+		cycle.settings.values.day_night_preview = 1
+		cycle._process(0.0)
+		check(is_zero_approx(float(dark.get_meta(ELDayNight.LIGHT_PHASE, -1.0))), "a previewed time does not move it " + name)
+		cycle.settings.values.day_night_preview = 0
+		cycle.phase = 0.5
+		source.merge({"light": field, "environment": open, "fixed_phase": -1.0}, true)
+		cycle._process(0.0)
+		check(is_equal_approx(dark.ambient_light_energy, 0.7) and is_equal_approx(cellar.light_energy, 1.0) and not dark.has_meta(ELDayNight.LIGHT_PHASE), "leaving it gives its light back " + name)
+		check(cycle.active == enabled and is_equal_approx(open.ambient_light_energy, 0.6) and is_equal_approx(field.light_energy, 1.0), "the next map keeps the ordinary time " + name)
+		source.merge({"light": cellar, "environment": dark, "fixed_phase": 0.0}, true)
+		cycle._process(0.0)
+		context[0] = ELDayNight.Context.ENCLOSED_PLAYING
+		cycle._process(0.0)
+		check(not cycle.active and is_equal_approx(dark.ambient_light_energy, 0.7), "an enclosed battle ends it " + name)
+		context[0] = ELDayNight.Context.OUTDOOR_PLAYING
+	cycle.free()
+	cellar.free()
+	field.free()
 
 func _arena_calibration() -> void:
 	var map_sun := DirectionalLight3D.new()

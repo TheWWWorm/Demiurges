@@ -23,7 +23,7 @@ const MAX_RUNNING := 6
 ## Clips the figures of a battle play: idles, the hero gestures and the
 ## creature actions; missing ones are skipped.
 const CLIPS := ["cidle", "uhit", "udeath", "uinstant", "usummon", "uenchantment", "uvictory", "uattack",
-	"ctapidle", "utap", "uuntap", "untap", "crun", "cwalk", "cspecial1", "cspecial2", "cspecial3", "cspecial4"]
+	"ctapidle", "utap", "uuntap", "untap", "crun", "cwalk", "cspecial1", "cspecial2", "cspecial3", "cspecial4", "uhit_rest", "udeath_rest"]
 ## Effects of every battle, whatever the decks hold.
 const COMMON_EFFECTS := ["GainLife", "LoseLife", "GainMana", "LoseMana", "Draw", "Discard",
 	"PosAttack", "PosDefence", "PosRune", "PosSorcery", "PosEnchantment", "NegAttack", "NegDefence", "NegRune",
@@ -40,6 +40,9 @@ var audio: ELBattleAudio
 var blood: Node
 ## The battlefield, whose floor hides the warming figures.
 var arena: ELArena
+## Evil Islands' effects this battle may show (ELAllodsEffects).
+var _islands: Array[String] = []
+var _cards: Array[String] = []
 ## The out-of-sight figures drawing each material once, and the frames
 ## left to draw them; tries left to find a view down onto the arena.
 var _shader_holder: Node3D
@@ -86,6 +89,7 @@ func begin(data: ELProfile, duel: ELDuel, models: Dictionary, combat_effects: EL
 		for item: Variant in duel.heroes[side].get("artifacts", []):
 			if item is Dictionary: _add_card(cards, item.get("spell", ""))
 	for creature: Dictionary in duel.creatures.values(): _add_card(cards, creature.get("card", ""))
+	_cards = cards
 	var effect_names: Array[String] = []
 	var sounds: Array[String] = []
 	# The casters first: their gestures and voices start every cast.
@@ -101,6 +105,11 @@ func begin(data: ELProfile, duel: ELDuel, models: Dictionary, combat_effects: EL
 	for effect in effect_names:
 		var path := String(audio.effect_files.get(effect.to_lower(), "")) if is_instance_valid(audio) else ""
 		if not path.is_empty() and not sounds.has(path): sounds.append(path)
+		if not Table.Islands.is_ei(effect): continue
+		_islands.append(effect)
+		for own: String in Table.Islands.sounds_of(profile, effect):
+			if not sounds.has(own): sounds.append(own)
+		_steps.append(_queue_island.bind(effect))
 	# Each card's parts in turn, so the cards in hand are ready first.
 	var creatures: Dictionary = profile.table("CombatCreatures")
 	for effect in effect_names: _steps.append(_queue_effect.bind(effect))
@@ -189,10 +198,14 @@ func _process(_delta: float) -> void:
 func _step_shaders() -> void:
 	if _shader_frames == 0: return
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	# Ten metres ahead, two under the floor, and in view.
+	# In the middle of the view, two metres under the floor. Straight under a
+	# spot nearer by would be out of sight from the usual high camera.
 	var spot := Vector3.ZERO
 	if camera != null:
-		spot = camera.global_position - camera.global_basis.z * 10.0
+		var ahead := -camera.global_basis.z
+		var below := arena.ground_height(camera.global_position.x, camera.global_position.z) if is_instance_valid(arena) else 0.0
+		var reach := (camera.global_position.y - below + 2.0) / -ahead.y if ahead.y < -0.1 else 10.0
+		spot = camera.global_position + ahead * clampf(reach, 10.0, camera.far * 0.5)
 		var floor_height := arena.ground_height(spot.x, spot.z) if is_instance_valid(arena) else 0.0
 		spot.y = minf(spot.y, floor_height - 2.0)
 	var hidden := camera != null and camera.is_position_in_frustum(spot)
@@ -280,9 +293,13 @@ func _shader_figures() -> Array[Node3D]:
 	# text on the battlefield while the warm-up ran (player report #107).
 	label.outline_modulate = Color(0, 0, 0, 0)
 	figures.append(label)
-	for material in particles:
+	var island: Array[Material] = []
+	if is_instance_valid(effects): island = Table.Islands.warm_materials(effects, _islands, _cards)
+	for material: Material in particles + island:
 		var multimesh := MultiMesh.new()
 		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		# Those sprites carry their colours a tick apart.
+		multimesh.use_colors = material in island
 		multimesh.use_custom_data = true
 		multimesh.mesh = quad
 		multimesh.instance_count = 1
@@ -344,7 +361,8 @@ func _queue_clips(template: String) -> void:
 		if not particles.is_empty(): _steps.push_front(_queue_particles.bind(particles, false))
 	if names.is_empty(): return
 	var links: Array = resources.links
-	var figures: Dictionary = resources.figures
+	# The worker's own list: a part may be rebuilt meanwhile (ELModel._opaque_first).
+	var figures: Dictionary = resources.figures.duplicate()
 	_figures_busy[template] = true
 	_run(func(result: Dictionary):
 			result.clips = {}
@@ -361,7 +379,7 @@ func _queue_clips(template: String) -> void:
 				resources.clips[clip] = result.clips[clip]
 				for part: String in figures:
 					var key := clip + "/" + part
-					if result.meshes.has(key) and not resources.meshes.has(key): resources.meshes[key] = result.meshes[key],
+					if result.meshes.has(key) and not resources.meshes.has(key) and is_same(figures[part], resources.figures[part]): resources.meshes[key] = result.meshes[key],
 		"Battle clips")
 
 # Sprite sheets and skins ---------------------------------------------------
@@ -405,6 +423,16 @@ func _queue_effect(effect: String) -> void:
 		_steps.append(_queue_model.bind(ELArchive.key(String(object.model))))
 		_steps.append(_queue_texture.bind(String(object.texture), Vector2i.ZERO, Callable()))
 		_steps.append(_build_object.bind(object))
+
+## The sheets an Evil Islands effect draws from.
+func _queue_island(effect: String) -> void:
+	var source := profile as ELAllodsProfile
+	for file: String in Table.Islands.sheets_to_load(source, effect):
+		if not _once("sheet:" + file): continue
+		var bytes: PackedByteArray = Table.Islands.sheet_bytes(source, file)
+		_run(func(result: Dictionary): result.image = Table.Islands.decode_sheet(bytes),
+			func(result: Dictionary): Table.Islands.store_sheet(source, file, result.image),
+			"Battle sheet")
 
 ## Builds an effect model once its figure, clips and skin are in.
 func _build_object(object: Dictionary) -> void:

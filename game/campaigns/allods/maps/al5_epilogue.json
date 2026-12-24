@@ -1,0 +1,110 @@
+{
+"id": "al5_epilogue",
+"title": "AL5_NAME",
+"size": [60, 60],
+"seed": 21,
+"base": {"kind": 1, "mix": [{"kind": 0, "share": 0.45, "grain": 8}, {"kind": 2, "share": 0.2, "grain": 5}]},
+"zones": [
+	{"rect": [0, 38, 28, 22], "ragged": 1.5, "kind": 9, "mix": [{"kind": 11, "share": 0.35, "grain": 6}, {"kind": 10, "share": 0.3, "grain": 5}]},
+	{"rect": [32, 38, 28, 22], "ragged": 1.5, "kind": 4, "mix": [{"kind": 5, "share": 0.4, "grain": 6}, {"kind": 7, "share": 0.15, "grain": 4}]},
+	{"rect": [0, 0, 28, 21], "ragged": 1.5, "kind": 2, "mix": [{"kind": 0, "share": 0.5, "grain": 6}, {"kind": 1, "share": 0.2, "grain": 4}]},
+	{"rect": [32, 0, 28, 21], "ragged": 1.5, "kind": 15, "mix": [{"kind": 14, "share": 0.4, "grain": 6}, {"kind": 3, "share": 0.25, "grain": 4}]},
+	{"center": [30, 29], "radius": [13, 9], "ragged": 1.5, "kind": 0, "mix": [{"kind": 1, "share": 0.4, "grain": 6}]}
+],
+"roads": [
+	{"path": [[18, 29], [25, 30], [29, 29.5], [34, 29], [42, 28]], "width": 1.5},
+	{"path": [[46, 8], [46, 5]], "width": 1.4}
+],
+"clearings": [
+	{"center": [13.5, 47], "radius": [10, 7.5], "ragged": 0.8},
+	{"center": [46, 46], "radius": [10.5, 8], "ragged": 0.8},
+	{"center": [13.5, 13], "radius": [9, 8], "ragged": 0.8},
+	{"center": [46.5, 13], "radius": [9.5, 7], "ragged": 0.8},
+	{"center": [30, 29.5], "radius": [11, 5.5], "ragged": 0.8}
+],
+"masses": [
+	{"rect": [0, 38, 28, 22], "ragged": 1.2, "style": "red_cliff"},
+	{"rect": [32, 38, 28, 22], "ragged": 1.2, "style": "snow_cliff"},
+	{"rect": [32, 0, 28, 21], "ragged": 1.2, "style": "sand_cliff"},
+	{"rect": [0, 0, 28, 21], "ragged": 1.2, "style": "vital_forest"},
+	{"rect": [27, 0, 6, 24], "ragged": 1.2, "style": "green_rocks"},
+	{"rect": [27, 36, 6, 24], "ragged": 1.2, "style": "green_cliff"},
+	{"rect": [0, 34, 60, 4], "ragged": 1, "style": "gipath_forest"},
+	{"rect": [0, 21, 60, 4], "ragged": 1, "style": "gipath_forest"},
+	{"rect": [0, 24, 17, 11], "ragged": 1, "style": "gipath_forest"},
+	{"rect": [43, 24, 17, 11], "ragged": 1, "style": "gipath_forest"}
+],
+"scatter": [
+	{"center": [13.5, 47], "radius": [10, 7.5], "style": "ash", "density": 0.12, "share": 0.6, "drift": 4},
+	{"center": [46, 46], "radius": [10.5, 8], "style": "snowfield", "density": 0.12, "share": 0.6, "drift": 4},
+	{"center": [46.5, 13], "radius": [9.5, 7], "style": "dust", "density": 0.12, "share": 0.6, "drift": 4},
+	{"center": [30, 30], "radius": [11, 6.5], "style": "meadow", "density": 0.2, "share": 0.6, "drift": 4, "kinds": [0, 1, 2]},
+	{"center": [13.5, 13], "radius": [9, 8], "style": "flowers", "density": 0.2, "share": 0.7, "drift": 4}
+],
+"prefabs": [
+	{"prefab": "chaot_camp", "at": [6, 41], "name": "CHAOTS"},
+	{"prefab": "kinet_embassy", "at": [37, 39], "name": "KINETS"},
+	{"prefab": "vital_grove", "at": [6, 7], "name": "GROVE"},
+	{"prefab": "synthet_yard", "at": [41, 7], "name": "YARD"},
+	{"prefab": "gipath_smithy", "at": [26, 28], "name": "SMITHY"}
+],
+"place": [
+	["SFortTower01", 48, 14, 0, {"name": "TOWER"}], ["ei:crate", 43, 9, 0], ["ei:gipath_hut2", 19, 31, 0], ["ei:gipath_hut4", 37, 31, 0], ["ei:well", 35, 29, 0], ["ei:signpost1", 23, 28, 0],
+	["ei:barrel", 33, 32, 0], ["ei:barrel", 34, 31, 0], ["ei:barrel", 24, 31, 0], ["ei:barrel", 24, 32, 0], ["BlackSettlement06", 22, 33, 0], ["ei:crate", 24, 33, 0],
+	["ei:wheel", 24, 34, 0], ["ei:gipath_hut6", 20, 25, 0], ["ei:gipath_hut3", 36, 24, 0], ["ei:earth_heap", 16, 10, 0, {"name": "SPROUT"}], ["Green_Bush_Leaf02", 17, 10, 0, {"over": true}], ["ei:fern", 18, 10, 0, {"over": true}], ["ei:rack_wheel", 33, 34, 0],
+	["ei:khad_forge", 36, 33, 0]
+],
+"lines": [
+	{"piece": "ei:gipath_fence", "path": [[23, 26], [28, 26]], "broken": 0.05}
+],
+"points": {"V_KONNAR": [13, 45], "V_MIRABELL": [46, 46], "V_EILEEN": [13, 12], "V_ALPHA": [47, 12], "V_SMITHY": [30, 30]},
+"players": [
+	{"id": 1, "color": "Green", "name": "AL_P_ALLODS", "friends": [2]},
+	{"id": 2, "color": "Red", "name": "AL_P_CHAOTS", "friends": [1]},
+	{"id": 3, "color": "Blue", "name": "AL_P_KINETS", "friends": [1]},
+	{"id": 4, "color": "Green", "name": "AL_P_VITALS", "friends": [1]},
+	{"id": 5, "color": "Black", "name": "AL_P_SYNTHETS", "friends": [1]},
+	{"id": 6, "color": "Green", "name": "AL_P_FRIENDS", "friends": [1]}
+],
+"mobs": {
+	"zak": {"title": "AL_N_ZAK", "shape": "Allods-D00", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"naya": {"title": "AL_N_NAYA", "shape": "Allods-D04", "hero": true, "level": 5, "hp": 20, "deck": {}},
+	"babur": {"title": "AL_N_BABUR", "shape": "Allods-D03", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"konnar": {"title": "AL_N_KONNAR", "shape": "RedMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"chaot": {"title": "AL_N_CHAOT", "shape": "RedMaleWarrior-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"chaot2": {"title": "AL_N_CHAOT", "shape": "RedMale-2", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"mirabell": {"title": "AL_N_MIRABELL", "shape": "BlueMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"noble": {"title": "AL_N_KINET", "shape": "BlueWingMale-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"noble2": {"title": "AL_N_KINET", "shape": "BlueWingFemale-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"eileen": {"title": "AL_N_EILEEN", "shape": "GreenMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"alpha": {"title": "AL_N_ALPHA", "shape": "BlackMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"cluster": {"title": "AL_N_CLUSTER", "shape": "Cluster", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"soldier": {"title": "AL_N_SYNTHET", "shape": "BlackMaleWarrior-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
+	"villager": {"title": "AL_N_VILLAGER", "shape": "Allods-D08", "hero": true, "level": 8, "hp": 31, "deck": {}}
+},
+"actors": [
+	{"name": "ZAK", "mob": "zak", "player": 1, "at": [31, 30], "turn": 0},
+	{"name": "BABUR", "mob": "babur", "player": 6, "at": [29, 30], "turn": 0},
+	{"name": "NAYA", "mob": "naya", "player": 6, "at": [33, 29], "turn": 0},
+	{"name": "VILLAGER", "mob": "villager", "player": 6, "at": [25, 27], "turn": 0},
+	{"name": "KONNAR", "mob": "konnar", "player": 2, "at": [13, 44], "turn": 0},
+	{"name": "CHAOT1", "mob": "chaot", "player": 2, "at": [10, 45], "turn": 0},
+	{"name": "CHAOT2", "mob": "chaot2", "player": 2, "at": [16, 46], "turn": 0},
+	{"name": "CHAOT3", "mob": "chaot", "player": 2, "at": [11, 47], "turn": 0},
+	{"name": "MIRABELL", "mob": "mirabell", "player": 3, "at": "KINETS.host", "turn": 0},
+	{"name": "NOBLE1", "mob": "noble", "player": 3, "at": "KINETS.left", "turn": 0},
+	{"name": "NOBLE2", "mob": "noble2", "player": 3, "at": "KINETS.right", "turn": 0},
+	{"name": "EILEEN", "mob": "eileen", "player": 4, "at": [14, 11], "turn": 0},
+	{"name": "ALPHA", "mob": "alpha", "player": 5, "at": [47, 11], "turn": 0},
+	{"name": "CLUSTER", "mob": "cluster", "player": 5, "at": [44, 12], "turn": 0},
+	{"name": "SOLDIER1", "mob": "soldier", "player": 5, "at": [48, 6], "turn": 0},
+	{"name": "SOLDIER2", "mob": "soldier", "player": 5, "at": [44, 6], "turn": 0}
+],
+"music": [
+	{"area": [0, 0, 59, 59], "themes": ["Green"]}
+],
+"water": [
+	{"center": [8.2, 12], "radius": [2, 1.7], "ragged": 0.4, "kind": 16, "shore": {"kind": 3, "width": 0.8, "share": 0.8}}
+],
+"playthrough": [{"wait": "idle"}]
+}

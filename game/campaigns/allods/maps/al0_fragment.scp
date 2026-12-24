@@ -1,0 +1,67 @@
+-- Prologue, "The Fragment". Four races watch one door open.
+
+function Local_Hook_Init()
+end;
+
+function Local_Hook_OnStep()
+  if not Idle() then return nil; end;
+  if Once( "Scene" ) then Scene(); end;
+end;
+
+function Enter( who, fromx, fromy, tox, toy )
+  ExAddCommandPlaceObject( who, fromx, fromy );
+  SendTo( who, tox, toy );
+  AddCommandOrientEachOther( who, ALPHA );
+end;
+
+-- The hoop is too tall for the close view of a spoken line.
+function Wide()
+  AlLens( 24, 38 );
+end;
+
+function Close()
+  AlLens();
+end;
+
+function Scene()
+  SetEmphasisColor( "Black" );
+  Later( "Wide" );
+  ExAddCommandCameraAttach( nil );
+  ExStartObservation( "ring", RING_POINT_X, RING_POINT_Y, 14 );
+  ExAddCommandCameraToObject( RING );
+  ExAddCommandWait( 1200 );
+  AddCommandStartEmphasis( "Normal" );
+  AddCommandOrientEachOther( ALPHA, LAMBDA );
+  Still();
+  Play_S01( 1, 2 );
+  Moves();
+  Later( "Close" );
+  AddCommandStartEmphasis( "Precombat" );
+  Enter( KONNAR, KONNAR_FROM_X, KONNAR_FROM_Y, KONNAR_AT_X, KONNAR_AT_Y );
+  Play_S01( 3, 5 );
+  Enter( EILEEN, EILEEN_FROM_X, EILEEN_FROM_Y, EILEEN_AT_X, EILEEN_AT_Y );
+  Play_S01( 6, 6 );
+  Enter( MIRABELL, MIRABELL_FROM_X, MIRABELL_FROM_Y, MIRABELL_AT_X, MIRABELL_AT_Y );
+  Play_S01( 7, 7 );
+  AddCommandStartEmphasis( "Disturbance" );
+  ExAddCommandCameraToObject( RING );
+  Later( "OpenRing" );
+  Later( "Wide" );
+  ExAddCommandWait( 1600 );
+  Still();
+  Play_S01( 8, 9 );
+  ExAddCommandMoving( ALPHA, RING_POINT_X, RING_POINT_Y );
+  ExAddCommandTakeObject( ALPHA );
+  Play_S01( 10, 10 );
+  ExAddCommandMoving( KONNAR, RING_POINT_X, RING_POINT_Y );
+  ExAddCommandTakeObject( KONNAR );
+  ExAddCommandCameraToObject( RING );
+  ExAddCommandWait( 1500 );
+  ExAddCommandWin();
+end;
+
+function OpenRing()
+  Lightning( RING_POINT_X, RING_POINT_Y );
+  ExStartLight( "ring", RING_POINT_X * 2 + 1, RING_POINT_Y * 2 + 1, 2, 14, 120, 255, 150 );
+  if PORTAL_LIGHT then AlShow( "PORTAL_LIGHT" ); end;
+end;

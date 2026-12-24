@@ -76,13 +76,15 @@ enum Context { HIDDEN, OUTDOOR_PAUSED, OUTDOOR_PLAYING, ENCLOSED_PLAYING, ENCLOS
 ## Surface battlefields have a solar cycle. Dungeon and White are enclosed
 ## halls, and Ether is another plane. Unknown/custom arena families retain
 ## their authored lighting until explicitly classified as outdoors.
-const OUTDOOR_ARENAS := ["green", "red", "black", "blue", "fort", "ship", "chaotscity", "vitalscity", "synthetscity", "kinetscity"]
+const OUTDOOR_ARENAS := ["green", "red", "black", "blue", "fort", "ship", "chaotscity", "vitalscity", "synthetscity", "kinetscity", "allods"]
 var settings: ELSettings
 ## Context separates illumination from the shared clock: time still passes
 ## while playing underground, without changing the enclosed scene's lighting.
 var scene_context: Callable
 ## {light, environment, sync: Callable(strength), time_of_day: Callable(gain)}.
 ## The callbacks update the map's relief, shadows and painted surfaces.
+## A map whose hour never changes adds "fixed_phase": it is lit by that phase
+## even with the cycle switched off, while the clock goes on for other scenes.
 var scene_light: Callable
 var phase := 0.5
 var active := false
@@ -109,6 +111,10 @@ func _init() -> void:
 
 func _process(delta: float) -> void:
 	if settings == null or not bool(settings.values.get("day_night_cycle", true)) or not scene_context.is_valid():
+		if settings != null and scene_context.is_valid() and _stands_still(int(scene_context.call())):
+			active = true
+			_update_light()
+			return
 		active = false
 		_restore_light()
 		return
@@ -123,6 +129,10 @@ func apply(enabled: bool, preview: int, delta: float, context: int) -> void:
 	elif context in [Context.OUTDOOR_PLAYING, Context.ENCLOSED_PLAYING]: phase = fposmod(phase + maxf(delta, 0.0) / cycle_seconds(), 1.0)
 	if not active: return
 	_update_light()
+
+## Whether the scene shown now has an hour of its own.
+func _stands_still(context: int) -> bool:
+	return context in [Context.OUTDOOR_PAUSED, Context.OUTDOOR_PLAYING] and scene_light.is_valid() and float(scene_light.call().get("fixed_phase", -1.0)) >= 0.0
 
 ## The chosen length of a full day, in seconds.
 func cycle_seconds() -> float:
@@ -223,6 +233,8 @@ func _update_light() -> void:
 		_colour_body = -1
 		_environment = environment
 		if _environment != null: _authored_ambient = _environment.ambient_light_energy
+	var hour := float(target.get("fixed_phase", -1.0))
+	if hour < 0.0: hour = phase
 	# Options may change a map's base energy (e.g. toggling shadows). Keep
 	# that new setting instead of restoring an obsolete value on exit.
 	if _last_energy >= 0.0 and not is_equal_approx(light.light_energy, _last_energy):
@@ -231,9 +243,9 @@ func _update_light() -> void:
 	var sky: Dictionary
 	if target.has("moon_view"):
 		var view: Vector3 = parent_basis.inverse() * (target.moon_view as Vector3)
-		sky = arena_light(phase, _authored_basis.z, view, float(target.get("moon_energy", ARENA_MOON_ENERGY)))
+		sky = arena_light(hour, _authored_basis.z, view, float(target.get("moon_energy", ARENA_MOON_ENERGY)))
 	else:
-		sky = celestial_light(phase, _authored_basis.z, float(target.get("moon_energy", MOON_ENERGY)))
+		sky = celestial_light(hour, _authored_basis.z, float(target.get("moon_energy", MOON_ENERGY)))
 	_update_colour(light, float(sky.get("mix", 1.0 if sky.moon else 0.0)), target)
 	var toward: Vector3 = sky.direction
 	var basis := Basis.looking_at(-toward, Vector3.FORWARD if absf(toward.y) > 0.99 else Vector3.UP)
@@ -242,15 +254,15 @@ func _update_light() -> void:
 	var strength := float(sky.strength)
 	_last_energy = _authored_energy * strength
 	if not is_equal_approx(light.light_energy, _last_energy): light.light_energy = _last_energy
-	var gain := ambient_strength(phase, float(target.get("night_ambient", NIGHT_AMBIENT)))
+	var gain := ambient_strength(hour, float(target.get("night_ambient", NIGHT_AMBIENT)))
 	if _environment != null:
 		if _last_ambient >= 0.0 and not is_equal_approx(_environment.ambient_light_energy, _last_ambient):
 			_authored_ambient = _environment.ambient_light_energy
 		_last_ambient = _authored_ambient * gain
 		if not is_equal_approx(_environment.ambient_light_energy, _last_ambient): _environment.ambient_light_energy = _last_ambient
 		if float(_environment.get_meta(LIGHT_GAIN, -1.0)) != gain: _environment.set_meta(LIGHT_GAIN, gain)
-		if float(_environment.get_meta(LIGHT_PHASE, -1.0)) != phase: _environment.set_meta(LIGHT_PHASE, phase)
-		var solar := (parent_basis * solar_direction(phase, _authored_basis.z)).normalized()
+		if float(_environment.get_meta(LIGHT_PHASE, -1.0)) != hour: _environment.set_meta(LIGHT_PHASE, hour)
+		var solar := (parent_basis * solar_direction(hour, _authored_basis.z)).normalized()
 		if _environment.get_meta(SUN_DIRECTION, Vector3.ZERO) != solar: _environment.set_meta(SUN_DIRECTION, solar)
 	# Fixed previews and paused clocks keep the same light. Rewriting its
 	# transform and the map uniforms every frame dirties otherwise idle render

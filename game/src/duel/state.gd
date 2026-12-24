@@ -148,7 +148,7 @@ func start(data: ELProfile, seed_value := 212, options: Dictionary = {}) -> bool
 	profile = data
 	error = ""
 	load_note = ""
-	if not profile.table("CombatSceneDB").has(options.get("arena", "Green.001")):
+	if not ELAllodsArenas.known(profile, options.get("arena", "Green.001")):
 		return _fail("Missing battlefield.")
 	var prepared: Array[Dictionary] = []
 	for side in 2:
@@ -532,6 +532,25 @@ func artifact_target_error(side: int, spell: String, target: int, choice := -1) 
 	if (rule.effect == "summon" or rule.effect == "reanimate" or rule.get("control", false)) and army(side).size() >= 10: return "A hero can control at most ten creatures."
 	return ""
 
+## The same for the artifact at `index`, one made from a spell (which follows
+## that spell's own target rules) included. Without a `choice` it answers
+## whether `target` may be aimed at.
+func artifact_choice_error(side: int, index: int, target: int, choice := -1) -> String:
+	var list: Array = heroes[side].get("artifacts", [])
+	if index < 0 or index >= list.size(): return "Select an artifact."
+	var item: Dictionary = list[index]
+	if not item.has("custom"):
+		if choice < 0 and artifact_rule(item).target == "enchantment" and not entity(target).is_empty():
+			var held := entity(target).enchantments as Array
+			return "" if held.any(func(e: Dictionary) -> bool: return dispellable(target, e)) else "Choose an enchantment that can be removed."
+		return artifact_target_error(side, item.spell, target, choice)
+	var rule := ELCatalog.rule(profile, item.spell)
+	var acting := _acting
+	_acting = side
+	var invalid := _target_error(item.spell, target) if choice < 0 else _cast_error(side, item.spell, rule, target, choice)
+	_acting = acting
+	return invalid
+
 func use_artifact(side: int, index: int, target := -1, choice := -1) -> bool:
 	if searching: return _use_artifact_now(side, index, target, choice)
 	return _accept({"kind": "ability", "id": side, "key": "artifact:%d" % index, "target": target, "choice": choice, "amount": -1}, _use_artifact_gated.bind(side, index, target, choice))
@@ -737,11 +756,12 @@ func water_links(id: int) -> Array[Dictionary]:
 func global_enchantment_count(card: String) -> int:
 	return _enchantment_count(0, card) + _enchantment_count(1, card)
 
-## Copies of a creature enchantment that `side` cast, on creatures of either army.
+## Copies of a creature enchantment that `side` cast, on creatures of either
+## army. Ether Breeze and Ether Storm feed their caster, not the creature, so
+## they also pay while it is in the Colourless Plane (#498).
 func _caster_enchantments(side: int, card: String) -> int:
 	var count := 0
 	for c: Dictionary in creatures.values():
-		if not _enchantment_active(int(c.id), card): continue
 		for e: Dictionary in c.enchantments:
 			if e.card == card and int(e.owner) == side: count += 1
 	return count
@@ -950,6 +970,7 @@ func _fatalism(id: int) -> void:
 ## State check death: a bright Pale creature dissipates instead of dying.
 func _lethal(id: int) -> void:
 	if not creatures.has(id): return
+	if _untold_arrivals.has(id): _tell_arrival(creatures[id])
 	if profile.id == "el2" and pale(id) and not in_plane(id) and creatures[id].toughness > 0 and plane_change(id, true, false, true):
 		if creatures.has(id):
 			_emit({"kind": "dissipate", "target": id})
@@ -1010,16 +1031,14 @@ func _settle_control(id: int) -> void:
 		c.erase("origin")
 
 ## Second-game extra prices: cleansing pays 1 per removable enchantment in
-## play; annihilation pays 1 per creature it can affect.
+## play, but nothing for those on creatures in the Colourless Plane, which it
+## cannot reach (#497); annihilation pays 1 per creature it can affect.
 func second_surcharge(card: String) -> int:
 	if not second_rules(card): return 0
 	var count := 0
-	if card == "CLSN":
+	if card in ["CLSN", "DECN"]:
 		for id: int in [0, 1] + creatures.keys():
-			for e: Dictionary in entity(id).enchantments:
-				if not e.get("fixed", false): count += 1
-	elif card == "DECN":
-		for id: int in [0, 1] + creatures.keys():
+			if in_plane(id): continue
 			for e: Dictionary in entity(id).enchantments:
 				if not e.get("fixed", false): count += 1
 	elif card in ["ANHL", "GRUN"]:
@@ -2106,9 +2125,9 @@ func block_problem(blocker: int, target: int) -> String:
 	if phase != Phase.DEFENCE or not creatures.has(blocker) or not ready(blocker) or creatures[blocker].owner != 1 - attacker or in_plane(blocker):
 		return "Select a ready defending creature."
 	if not attacks.has(target) or not creatures.has(target): return "Select an attacking creature to block."
-	if has_flag(target, "Fly") and not has_flag(blocker, "Fly"): return "A ground creature cannot block a flying creature."
+	if has_flag(target, "Fly") and not has_flag(blocker, "Fly") and not has_flag(blocker, "InterceptFly"): return "A ground creature cannot block a flying creature."
 	if has_flag(target, "UB"): return "This creature cannot be blocked."
-	if (creatures[target].card in ELCatalog.WALL_BLOCKED or has_flag(target, "Elusive")) and race(blocker) != "Wall": return "Only bodyguards can block this creature."
+	if (creatures[target].card in ELCatalog.WALL_BLOCKED or has_flag(target, "Elusive")) and race(blocker) != "Wall" and not has_flag(blocker, "InterceptElusive"): return "Only bodyguards can block this creature."
 	if race(target) == "Beholder" and race(blocker) == "Wall" and creatures.values().any(func(c: Dictionary) -> bool: return c.card == "BHMO"):
 		return "Walls cannot block beholders while a beholder mother is in play."
 	return ""
@@ -2264,7 +2283,7 @@ func ability_accepts_enchantment(source: int, key: String, holder: int, choice: 
 	for d: Dictionary in abilities(source):
 		if d.key != key or d.target != "enchantment": continue
 		if d.get("pale", false): return _pale_enchantment_error(side, d, holder, chosen).is_empty()
-		if d.has("artifact"): return artifact_target_error(side, d.card, holder, choice).is_empty()
+		if d.has("artifact"): return artifact_choice_error(side, int(d.artifact), holder, choice).is_empty()
 	return false
 
 func _pale_ability(id: int, d: Dictionary, target: int, choice: int) -> bool:
@@ -2390,6 +2409,11 @@ func grave_ability_targets(id: int, key: String, side: int) -> Array[int]:
 		# Hero graveyard abilities choose any creature card in the own graveyard.
 		for index in heroes[side].grave.size():
 			if profile.table("CombatCreatures").has(heroes[side].grave[index]): result.append(index)
+		return result
+	if id in [0, 1] and key.begins_with("artifact:"):
+		# An artifact made from a graveyard spell takes what the spell may.
+		for index in heroes[side].grave.size():
+			if artifact_choice_error(id, int(key.get_slice(":", 1)), side, index).is_empty(): result.append(index)
 		return result
 	if not creatures.has(id) or side not in [0, 1]: return result
 	var owner: int = creatures[id].owner
@@ -3462,17 +3486,14 @@ func _turn_enchantments(at_start: bool) -> void:
 					if e.owner != attacker: continue
 					price = stasis_upkeep(e)
 					if heroes[attacker].mana < price:
+						# Both games dispel it from its hero when the ether runs out (#486).
+						_emit({"kind": "trigger_cue", "card": "STSI", "target": target})
 						_remove_enchantment(target, e.id, false)
 						continue
 				"SPTR": price = mini(army(attacker).size(), int(heroes[attacker].mana))
 				_: continue
 			_emit({"kind": "upkeep", "side": attacker, "card": e.card, "amount": price})
 			_spend_ether(attacker, price)
-			# EL1 original Stasis owner-start slot 2 registers
-			# one Draw FX at the owner for each paid callback.
-			# The earlier global BlueStasis turn cue is independent.
-			if profile.id == "el1" and e.card == "STSI":
-				_emit({"kind": "stsi_upkeep_draw_cue", "side": attacker})
 			# In both originals each Thirsty Creatures copy shows LoseMana at
 			# the paying hero whenever that hero has creatures, even when no
 			# ether is left to pay.
@@ -3968,15 +3989,10 @@ func _summon(side: int, card: String, after_death := -1) -> void:
 		if scripts.search_only: scripts.bind(self)
 		scripts.summoned(side, card, int(creature.id))
 		if not creatures.has(creature.id): return
+	_untold_arrivals[int(creature.id)] = after_death
 	if not ELCatalog.creature_aura(profile, card).is_empty() or global_enchantment_count("WRBN") > 0: _refresh_armies()
 	else: _refresh_stats(creature)
-	var arrival := {"kind": "summon", "creature": creature.duplicate(true)}
-	# Water Link resolves immediately in the rules. Its new figure's summon
-	# effect waits for the previous one's death clip to start, even when both
-	# share a card (#393, #403).
-	if after_death >= 2: arrival.after_death = after_death
-	_emit(arrival)
-	_aura_arrival_cues(creature)
+	_tell_arrival(creature)
 	# Summon first: the new model must exist before any targeted aura effect.
 	_war_banner_reactions(banner_before, int(creature.id))
 	if creatures.has(creature.id) and creature.damage >= creature.toughness: _lethal(creature.id)
@@ -3988,6 +4004,24 @@ func _summon(side: int, card: String, after_death := -1) -> void:
 			if other.id != creature.id and creatures.has(other.id):
 				if profile.id in ["el1", "el2"]: _emit({"kind": "walking_horror_hit", "target": int(other.id)})
 				_trigger_damage(card, other.id, 3)
+
+## Creatures in play whose summon the screen has not been told of yet: id ->
+## the creature whose death brought it back (-1: none).
+var _untold_arrivals: Dictionary = {}
+
+## Tells of a creature's arrival, once: when its stats have settled, or before
+## its death when settling them kills it (Rage on a frail creature, #493).
+func _tell_arrival(creature: Dictionary) -> void:
+	if not _untold_arrivals.has(int(creature.id)): return
+	var after_death := int(_untold_arrivals[int(creature.id)])
+	_untold_arrivals.erase(int(creature.id))
+	var arrival := {"kind": "summon", "creature": creature.duplicate(true)}
+	# Water Link resolves immediately in the rules. Its new figure's summon
+	# effect waits for the previous one's death clip to start, even when both
+	# share a card (#393, #403).
+	if after_death >= 2: arrival.after_death = after_death
+	_emit(arrival)
+	_aura_arrival_cues(creature)
 
 ## A creature card brought back from a graveyard into play. A second-game Pale
 ## spell-jammer enters play as an enchantment: its trap goes to `side`'s hero
@@ -4634,7 +4668,7 @@ func _remove_creature(id: int, kind: String) -> void:
 			worn.erase(e)
 			_refresh_stats(dead)
 			_leave_enchantment(dead, e, kind)
-			if kind == "death" and e.card == "WTLK": _death_listener(dead, entry, returned)
+			if kind == "death" and e.card in ["WTLK","IS09","IL12"]: _death_listener(dead, entry, returned)
 		elif kind == "death" and entity(holder).get("enchantments", []).has(e) and _enchantment_active(holder, e.card):
 			_death_listener(dead, entry, returned)
 	# The final wave follows every leave callback and also happens on unsummon.
@@ -4856,7 +4890,7 @@ func first_side() -> int:
 ## think as on the duel itself.
 ## `expected_specs_on` makes specialisation rolls use their expected outcome.
 func search_copy(expected_specs_on := false) -> ELDuel:
-	var d := ELDuel.new()
+	var d := _empty_search_copy()
 	d.profile = profile
 	d.hero_template = hero_template
 	d.smart_sides.assign(smart_sides)
@@ -4886,6 +4920,10 @@ func search_copy(expected_specs_on := false) -> ELDuel:
 	d.scripted_turns = scripted_turns or (scripts != null and not scripts.search_only and scripts.acts_on_turns())
 	if scripts != null: d.scripts = scripts.search_layer(d)
 	return d
+
+## Optional local rules must run on the evaluator's copy as well as the board.
+func _empty_search_copy() -> ELDuel:
+	return ELDuel.new()
 
 ## Whether battle scripts are in play in this duel: the same on a duel and on
 ## every lookahead copy of it, which may carry none of the scripts itself.

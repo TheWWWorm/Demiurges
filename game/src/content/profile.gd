@@ -132,6 +132,12 @@ func mount(edition: String, folder: String) -> bool:
 	var ta: ELArchive = archives.text
 	for name: String in ta.entries:
 		texts.merge(ELText.parse(ta.read(name)), true)
+	# The French first game is an early release: texts later ones added.
+	# Its Savage Desert is still in English (ELRestoredMissions has it).
+	if id == "el1" and ELRemakeText.language(self) == "fr":
+		texts.merge(ELRemakeFrench.ORIGINALS)
+		for key: String in texts.keys():
+			if key.begins_with("MT_S01_"): texts.erase(key)
 	# The second game is played by its 1.03 rules; older texts describe them too.
 	if id == "el2": ELPatch103.upgrade_texts(texts, release_is_old())
 	if metal_masks != null: metal_masks.stop()
@@ -157,6 +163,12 @@ func adopt_table(name: String, parsed: Dictionary) -> Dictionary:
 		# Release 1.01 tables are brought up to the 1.03 values (ELPatch103).
 		if name.to_lower() == "combatspells" and second_release.is_empty(): second_release = ELPatch103.release(parsed)
 		if ELPatch103.TABLES.has(name.to_lower()): ELPatch103.upgrade_table(name, parsed, release_is_old())
+	elif name == "CombatSpells" and str(parsed.get("SPLK", {}).get("Class", "")) == "Sorcery":
+		# The first French edition lists Ether Feeding as a one-time spell; the
+		# rules (and every later edition) keep it on the hero as an enchantment.
+		parsed.SPLK.Class = "Enchantment"
+	elif name == "HeroTemplates":
+		ELRestoredMissions.add_heroes(parsed)
 	# Append the extra arena without changing existing scene indices.
 	if name == "ScenesNames" and parsed.has("Blue.001") and not parsed.has("KinetsCity.001"):
 		parsed["KinetsCity.001"] = {"ELKName": "ArenaKinetsCity"}
@@ -238,7 +250,8 @@ func _texture_source(key: String) -> Dictionary:
 		if not bytes.is_empty():
 			# A finished sharp picture of the sheet, read with it (ELIconUpscale).
 			var sharp := icon_upscale.sharp_path(candidate[1]) if icon_upscale != null and candidate[0] == "textures" else ""
-			return {"file": file, "bytes": bytes, "soft": candidate[2], "entry": candidate[1], "sharp": sharp}
+			return {"file": file, "bytes": bytes, "soft": candidate[2], "entry": candidate[1], "sharp": sharp,
+				"joins": icon_upscale.joins_of(candidate[1]) if not sharp.is_empty() else []}
 	return {"file": file, "bytes": PackedByteArray(), "soft": false, "entry": ""}
 
 ## Where a texture is stored, {location (ELArchive.locate), soft}, or {}.
@@ -309,7 +322,7 @@ static func _texture_decode(source: Dictionary) -> Dictionary:
 		coverage = true
 	else: img.generate_mipmaps()
 	var sharp: Image = null
-	if authored == null and not String(source.get("sharp", "")).is_empty(): sharp = ELIconUpscale.load_sharp(source.sharp, bytes, img.get_size())
+	if authored == null and not String(source.get("sharp", "")).is_empty(): sharp = ELIconUpscale.load_sharp(source.sharp, bytes, img.get_size(), img, source.get("joins", []))
 	return {"image": img, "one_bit": one_bit_alpha, "authored": authored != null, "coverage": coverage, "levels": bytes.decode_u32(12), "soft": bool(source.soft), "entry": String(source.get("entry", "")), "sharp": sharp}
 
 func _texture_store(key: String, decoded: Dictionary) -> Texture2D:
@@ -353,7 +366,7 @@ func finish_textures() -> bool:
 	return true
 
 func text(key: String) -> String:
-	if key == "ArenaKinetsCity": return "Город кинетов" if ELRemakeText.language(self) == "ru" else "Kinet City"
+	if key == "ArenaKinetsCity": return "Город кинетов" if ELRemakeText.language(self) == "ru" else ELRemakeText.t("Kinet City", self)
 	return ELTextFixes.apply(id, key, String(texts.get(key, key))).strip_edges()
 
 func card_icon(card: String) -> Texture2D:

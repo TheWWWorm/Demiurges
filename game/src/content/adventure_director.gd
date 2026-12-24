@@ -352,7 +352,8 @@ func advance(delta: float) -> void:
 		# The wait has run out: the next action starts.
 		if action_wait == 0.0: _run_actions()
 	if _waiting and not action_held:
-		wait_remaining -= delta
+		# Never below zero, however long the frame: a save would be refused.
+		wait_remaining = maxf(0.0, wait_remaining - delta)
 		if wait_remaining > 0: return
 		_waiting = false
 		_finish_command()
@@ -1426,10 +1427,21 @@ func finish_encounter() -> bool:
 	encounter_finished.emit(int(battle.winner))
 	return true
 
-## The pre-battle panel's Cancel declines the prepared battle (second game;
-## first game against a neutral creature).
-func decline_encounter() -> bool:
+## Whether the prepared battle may be called off. First game: also a battle
+## with another player's hero, when the local player's own move led to it
+## (#503). A battle begun by a computer player's move or at night may not.
+func battle_declinable() -> bool:
 	if encounter == null: return false
+	encounter.own_attack = false
+	if state.map.profile.id == "el1" and encounter.ethereal_defender < 0 and strategy.get("free", "") == "act" and strategy.get("phase", "") == "combat":
+		for id: int in strategy.actors:
+			if id in [encounter.hero_id, encounter.opponent_id] and int(state.object(id).get("owner", -1)) == state.current_player: encounter.own_attack = true
+	return encounter.declinable()
+
+## The pre-battle panel's Cancel declines the prepared battle (second game;
+## first game against a neutral creature or a hero the player attacked).
+func decline_encounter() -> bool:
+	if not battle_declinable(): return false
 	var sides := [encounter.hero_id, encounter.opponent_id]
 	var stood := {}
 	for id: int in sides: stood[id] = Vector2i(int(state.object(id).get("x", -1)), int(state.object(id).get("y", -1)))
@@ -1448,6 +1460,12 @@ func decline_encounter() -> bool:
 			if _misplaced(hero) and grid.contains(stood[id]): _place_back(hero, stood[id])
 			_step_out_of_zone(hero)
 			if state.map.profile.id == "el1" and not hero.get("intercepted", false): hero.erase("danger_pulse")
+	for id: int in sides if state.map.profile.id == "el1" else []:
+		var other := state.object(id)
+		# The hero left alone may move again on its own turn.
+		if other.get("type") == "hero" and int(other.get("owner", -1)) != state.current_player and not guarded_tile(other):
+			other.intercepted = false
+			other.erase("danger_pulse")
 	return true
 
 ## Off the map, or on a tile another living figure holds.

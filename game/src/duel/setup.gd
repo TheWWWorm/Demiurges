@@ -129,7 +129,7 @@ func _update_resume() -> void:
 
 func _reset_arenas(wanted := "Green.001") -> void:
 	battlefield.clear()
-	for id: String in _profile().table("CombatSceneDB"):
+	for id: String in _profile().table("CombatSceneDB").keys() + ELAllodsArenas.offered(_profile()):
 		battlefield.add_item(ELArena.title(id))
 		battlefield.set_item_metadata(battlefield.item_count - 1, id)
 		if id == wanted: battlefield.select(battlefield.item_count - 1)

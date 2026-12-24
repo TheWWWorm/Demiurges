@@ -37,7 +37,7 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 		return _bad("Missing combatants.")
 	if s.get("attacks") is not Array or s.get("blocks") is not Dictionary or s.get("setup") is not Dictionary:
 		return _bad("Missing duel orders.")
-	if not profile.table("CombatSceneDB").has(s.setup.get("arena", "Green.001")):
+	if not ELAllodsArenas.known(profile, s.setup.get("arena", "Green.001")):
 		return _bad("Missing battlefield in save.")
 	if s.setup.has("first_side") and s.setup.first_side not in [0, 1]: return _bad("Invalid first side in save.")
 	if not ELAstronomicalEvents.valid_battle(profile.id, s.setup): return _bad("Invalid saved astronomical event.")
@@ -47,7 +47,8 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 		var h: Variant = s.heroes[side]
 		if h is not Dictionary: return _bad("Invalid hero.")
 		for key in ["id", "health", "maximum", "mana", "channels", "level", "turns"]:
-			if h.get(key) is not int or h[key] < 0: return _bad("Invalid hero value: " + key)
+			# Channel Warp starts its victim below zero, until the first income.
+			if h.get(key) is not int or h[key] < (-16 if key == "channels" else 0): return _bad("Invalid hero value: " + key)
 		if h.id != side or h.maximum < 1 or h.health > 0x7fffffff: return _bad("Invalid hero health.")
 		if not profile.table("HeroTemplates").has(h.get("template", "")) or not ELCatalog.faction_known(profile, str(h.get("faction", ""))):
 			return _bad("Missing hero definition.")
@@ -173,7 +174,8 @@ static func decode(profile: ELProfile, raw: Dictionary) -> Dictionary:
 				# Scroll of blessing: +4/+4 until a turn of the other side ends
 				# (older saves also stored the user's side, now unused).
 				var bless: bool = effect.get("kind") == "bless" and effect.get("power") == 4 and effect.get("toughness") == 4 and effect.get("until_turn_of", 0) in [0, 1]
-				if not illusion and not frenzy and not hunger and not boost and not bless: return _bad("Invalid temporary creature effect.")
+				var island := profile is ELAllodsProfile and ELAllodsProfile.valid_modifier(effect, s.turn_serial)
+				if not illusion and not frenzy and not hunger and not boost and not bless and not island: return _bad("Invalid temporary creature effect.")
 				# Earlier saves lacked temporary-effect order. Give them stable IDs
 				# after the recorded enchantments; future saves retain exact order.
 				if not effect.has("id"):

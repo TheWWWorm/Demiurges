@@ -534,6 +534,7 @@ static var _second_amounts := {}
 static func _rule(profile: ELProfile, card: String) -> Dictionary:
 	var spell: Dictionary = profile.table("CombatSpells").get(card, {})
 	if spell.is_empty(): return {}
+	if spell.has("AllodsRule"): return spell.AllodsRule
 	# Second-game rules take precedence over the shared table.
 	if second_rules(profile, card) and SECOND_EFFECTS.has(card): return SECOND_EFFECTS[card]
 	if ARTIFACT_EFFECTS.has(card): return ARTIFACT_EFFECTS[card]
@@ -591,6 +592,7 @@ static func deck_uses(profile: ELProfile, name: String) -> Array[int]:
 ## The second game's Colourless lords (the White campaign's own heroes and
 ## its enemies) fight as a fifth, "White" side; it has no starter book.
 static func faction_known(profile: ELProfile, faction: String) -> bool:
+	if faction == "Allods": return profile is ELAllodsProfile
 	return FACTIONS.has(faction) or profile.id == "el2" and faction == "White"
 
 static func faction_name(faction: String) -> String:

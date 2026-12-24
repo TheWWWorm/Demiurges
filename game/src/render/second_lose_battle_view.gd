@@ -7,7 +7,8 @@ extends Control
 ## the map fades in from the black. The screen is black from its first frame,
 ## so the map never shows between the battle and the picture (player report
 ## #139); the battle's last picture lies over the black while the defeat
-## picture fades in, as in the original (#462). Wider windows use the mission defeat picture's extensions. The
+## picture fades in, as in the original (#462). Wider windows use the mission defeat picture's extensions.
+## The story campaign of the Allods shows its own defeat picture. The
 ## screen plays the defeat theme (Buttons/GoodDefeat.wav, as the lost
 ## mission's WinLose picture does) from its start until it closes.
 
@@ -35,6 +36,9 @@ var black: ColorRect
 var battle: TextureRect
 var _pieces: Array[Dictionary] = []
 var _wide_picture: Texture2D
+## The picture's blurred copy beside it in a still wider window.
+var _blurred: Texture2D
+var _backdrop: Control
 var _clock := 0.0
 var _player: AudioStreamPlayer
 
@@ -58,6 +62,12 @@ func build(owner: ELSecondAdventureHud, frame: Image = null) -> void:
 		battle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(battle)
 		battle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_backdrop = Control.new()
+	_backdrop.name = "WideBackdrop"
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_backdrop.draw.connect(func(): ELWinLoseScreen.draw_backdrop(_backdrop, size, _blurred, _wide_picture, canvas.scale.x, 1.0))
+	add_child(_backdrop)
 	canvas = Control.new()
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(canvas)
@@ -81,16 +91,23 @@ func build(owner: ELSecondAdventureHud, frame: Image = null) -> void:
 	for piece_row: Dictionary in hud.rows(PANEL, ["Res2"]):
 		var piece := hud.cut(piece_row)
 		if not piece.is_empty(): _pieces.append(piece)
-	_wide_picture = ELWinLoseScreen.wide_picture(ELWinLoseScreen.compose_picture(_pieces), ELWinLoseScreen.EL2_DEFEAT_OVERLAY)
+	var picture := ELWinLoseScreen.compose_picture(_pieces)
+	var own := ELWinLoseScreen.allods_pictures(hud.profile, picture, false)
+	if own.is_empty(): _wide_picture = ELWinLoseScreen.wide_picture(picture, ELWinLoseScreen.EL2_DEFEAT_OVERLAY)
+	else:
+		_pieces = own.pieces
+		_wide_picture = own.wide
+		picture = own.picture
+	if picture != null: _blurred = ELWinLoseScreen.blur(picture.duplicate())
 	resized.connect(_layout)
-	canvas.modulate.a = 0.0
+	_fade(0.0)
 	_layout()
 	_play_sound(hud.profile)
 
 func _play_sound(profile: ELProfile) -> void:
-	last_sound = SOUND
-	if profile == null or ELUiSounds.volume <= 0.0: return
-	var stream := ELAudio.sound(profile, SOUND)
+	last_sound = ELAdventureAudio.IslandMusic.defeat_sound(profile, SOUND)
+	if profile == null or ELUiSounds.volume <= 0.0 or last_sound.is_empty(): return
+	var stream := ELAudio.sound(profile, last_sound)
 	if stream == null: return
 	_player = AudioStreamPlayer.new()
 	_player.name = "DefeatSound"
@@ -110,6 +127,11 @@ func _layout() -> void:
 	hint.position = Vector2(float(row.get("Left", 43)) + float(row.get("ShiftX", 0)), float(row.get("Top", 540)) + float(row.get("ShiftY", 168)))
 	hint.size = Vector2(maxf(float(row.get("Width", 238)), hint.get_minimum_size().x), float(row.get("Height", 20)))
 	art.queue_redraw()
+	_backdrop.queue_redraw()
+
+func _fade(alpha: float) -> void:
+	canvas.modulate.a = alpha
+	_backdrop.modulate.a = alpha
 
 func _draw_art() -> void:
 	if ELFrontMenu.use_wide_texture(size, _wide_picture):
@@ -121,7 +143,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	match stage:
 		0:
-			canvas.modulate.a = clampf(_clock / FADE_IN, 0.0, 1.0)
+			_fade(clampf(_clock / FADE_IN, 0.0, 1.0))
 			if _clock >= FADE_IN:
 				stage = 1
 				_clock = 0.0
@@ -129,7 +151,7 @@ func _process(delta: float) -> void:
 					battle.queue_free()
 					battle = null
 		2:
-			canvas.modulate.a = clampf(1.0 - _clock / FADE_OUT, 0.0, 1.0)
+			_fade(clampf(1.0 - _clock / FADE_OUT, 0.0, 1.0))
 			if _clock >= FADE_OUT:
 				stage = 3
 				_clock = 0.0

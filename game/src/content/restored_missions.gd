@@ -283,6 +283,31 @@ const MAZE_GUARD_LEVEL := 4
 ## level: a first hero below it starts with the experience for it, and its
 ## skill points to spend.
 const TOURNEY_LEVEL := 3
+## The missions' heroes for an early release that does not have them yet (the
+## first French edition): a hero of the release with the same looks, a
+## spellbook it has, and the level, skills, name and specialisation the
+## mission counts on.
+const STAND_INS := {
+	"BLevStartHero": ["GreenMale3", "STG1", 1, [], "Chosen One", "RVVE"],
+	"BLevHero1": ["RedMaleWarrior3", "RD51", 4, ["MSTR(3)"], "Zarus", "RRTR"],
+	"BLevHero2": ["GreenEggMale4", "LADN", 6, ["HEAL(2)", "CONC(3)"], "Glazzz", "ETTI"],
+	"BLevHero3": ["BlueWingedMale2", "UTS1", 8, ["MSTR(3)", "SUPR(3)", "CONC(1)"], "Valaddin", "MSEN"],
+	"BLevHero4": ["BlackMaleWarrior3", "BTS3", 10, ["MSTR(3)", "HEAL(3)", "CONC(3)"], "Tango", "BVLD"],
+	"BLevHero5": ["RedMale4", "GRAK", 12, ["HEAL(3)", "ARTF(3)", "MSTR(3)", "REGN(3)"], "Warp", "DRSK"],
+	"NewYear2002Lamia": ["BlueFishMale4", "LIEH", 3, ["SUPR1(1)", "HEAL(1)"], "Santa Claus", "WRBD"],
+	"NewYear2002Aviak": ["BlueWingedMale4", "DMNC", 3, ["SUPR1(1)", "HEAL(1)"], "Father Frost", "ETEN"],
+}
+
+## Adds the stand-ins a hero table lacks; a release with the heroes keeps them.
+static func add_heroes(rows: Dictionary) -> void:
+	for name: String in STAND_INS:
+		var stand_in: Array = STAND_INS[name]
+		if rows.has(name) or not rows.has(stand_in[0]): continue
+		var row: Dictionary = rows[stand_in[0]].duplicate(true)
+		row.merge({"ELKName": stand_in[4], "StartDeck": stand_in[1], "Level": stand_in[2], "Specialization": stand_in[5], "Quest": "Yes"}, true)
+		row.erase("Skills")
+		if not Array(stand_in[3]).is_empty(): row.Skills = stand_in[3].duplicate()
+		rows[name] = row
 
 static func recipe(scenario: String) -> Dictionary:
 	return Dictionary(RECIPES.get(scenario, {})).duplicate(true)

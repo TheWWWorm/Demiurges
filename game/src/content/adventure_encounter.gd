@@ -41,6 +41,9 @@ const SECOND_TERRAIN_ARENAS := ["Black", "Green", "Blue", "Red", "Ether"]
 ## panel and spell buttons are always the player's) while hooks, events, the
 ## arena and the first move keep the attacker first.
 var swapped := false
+## First game: the local player's own move led to this battle, so it may still
+## be called off (set by the director).
+var own_attack := false
 ## A duel between a computer hero and a neutral monster on the map.
 var map_ai_duel := false
 ## Second game: a remote attack (a script's ExRemoteUseObjectCmd aimed at a
@@ -57,6 +60,12 @@ func attacker() -> int:
 ## The actor attacked.
 func target() -> int:
 	return hero_id if swapped else opponent_id
+
+## The leader who fights in place of map hero `id`, as its battle side
+## (title, level, health, shape), or {} when the hero fights itself.
+func stand_in(id: int) -> Dictionary:
+	var side := 0 if id == hero_id else 1
+	return battle.setup.players[side] if battle != null and not ELAllodsCampaignRules.champion_of(battle, side).is_empty() else {}
 
 ## The battle side of the local player. Older saves of a defending battle
 ## kept the attacker on side 0.
@@ -183,6 +192,7 @@ func _prepare_duel(state: ELAdventureSession, defender: int, seed_value := -1, f
 				carried.append(entry)
 			if _second_garrison_rod(state, actor): carried.append({"name": "RodOfDefence"})
 			if not carried.is_empty(): options.players[-1].artifacts = carried
+		if profile is ELAllodsCampaignProfile: ELAllodsCampaignRules.dress(state, actor, opponent_id if id == hero_id else hero_id, row, options.players[-1])
 	if profile.id == "el1":
 		# Player battle spells (Lightning Wrath, Channel Warp, Gifts of the
 		# Forest, Hypnotism) act in every battle of the caster's heroes, against
@@ -236,16 +246,23 @@ func _prepare_duel(state: ELAdventureSession, defender: int, seed_value := -1, f
 		# The automatic selector draws its variant roll for every battle.
 		var roll := randi()
 		options.arena = "Ether.001" if remote_attack else second_arena(state, attacker(), target(), roll)
+	if ELAllodsCampaignRules.applies(state):
+		var foe := state.object(target())
+		options.arena = ELAllodsArenas.on_map(profile, str(ELAllodsCampaignProfile.chapter_of(ELArchive.key(state.map.id).get_file()).get("id", "")), Vector2i(int(foe.get("x", -1)), int(foe.get("y", -1))), str(options.get("arena", "Green.001")))
 	# Both original battle constructors take a fresh rand() value. Reloading
 	# a map before combat creates a new battle, while an active battle restores its state.
 	var battle_seed := (randi() & 0x7fff) if seed_value < 0 else seed_value
 	var colours: Array[String] = [String(options.players[0].faction), String(options.players[1].faction)]
 	if swapped: colours.reverse()
 	options.first_side = first_side(state, attacker(), target(), colours, battle_seed, forecast_at) ^ (1 if swapped else 0)
-	battle = ELDuel.new()
+	battle = new_battle(profile)
 	if not battle.start(profile, battle_seed, options): return _fail(battle.error)
 	watch_side = ELFirstScenario.duel_watch(state, hero_id, opponent_id)
 	return true
+
+## A battle by the rules its books need: island spells have their own.
+static func new_battle(data: ELProfile) -> ELDuel:
+	return ELAllodsDuel.new() if data is ELAllodsProfile else ELDuel.new()
 
 static func combat_definition(state: ELAdventureSession, actor: Dictionary, shape: String) -> Dictionary:
 	var profile := state.map.profile
@@ -385,6 +402,7 @@ func finish() -> bool:
 		resolved = true
 		return true
 	if resolved or (not auto and scripted_winner < 0 and (battle == null or battle.phase != ELDuel.Phase.FINISHED)): return _fail("The encounter has not ended.")
+	if ELAllodsCampaignRules.applies(state): ELAllodsCampaignRules.release_champion(state, battle)
 	# Second game, a battle with no local side and no winner: the original
 	# still runs Hook_OnBattleFinishing with winner -1 and,
 	# unless it vetoes, kills both sides; nobody gains experience.
@@ -413,7 +431,7 @@ func finish() -> bool:
 		# a cancelled finish (nil hook result, e.g. the main hero's loss) keeps them.
 		for side in 2:
 			var actor := state.object(hero_id if side == 0 else opponent_id)
-			if actor.get("type") != "hero": continue
+			if actor.get("type") != "hero" or not ELAllodsCampaignRules.champion_of(battle, side).is_empty(): continue
 			var entries: Array = battle.heroes[side].get("artifacts", [])
 			ELSecondArtifacts.write_back(actor, entries, entries.size() - (1 if _second_garrison_rod(state, actor) else 0))
 	if state.map.profile.id == "el1" and scripted_winner < 0:
@@ -474,11 +492,13 @@ func write_back_runes() -> void:
 
 ## Whether this prepared battle may be declined: in the second game every
 ## local battle (PreCombatCancel); in the first game, a remake addition, a
-## local hero's battle with a neutral creature.
+## local hero's battle with a neutral creature, and with another player's hero
+## when the local player attacked.
 func declinable() -> bool:
 	if resolved or auto or battle == null: return false
 	if state.map.profile.id == "el2": return true
 	if state.map.profile.id != "el1": return false
+	if own_attack: return true
 	var first := state.object(hero_id)
 	var second := state.object(opponent_id)
 	for pair: Array in [[first, second], [second, first]]:
@@ -490,8 +510,8 @@ func declinable() -> bool:
 ## with the local side's opponent as the winner and its result is ignored.
 ## Nobody dies, no experience is given and no charges are written back. The
 ## shipped default hook returns the main hero to its last legal position.
-## First game (remake addition): the hero leaves a neutral creature alone and
-## stays where it stands; nothing is written and no script hook runs.
+## First game (remake addition): the hero leaves its opponent alone and stays
+## where it stands; nothing is written and no script hook runs.
 func decline() -> bool:
 	if not declinable(): return _fail("This battle cannot be declined.")
 	var local := hero_id if int(state.object(hero_id).get("owner", -1)) == 1 else opponent_id

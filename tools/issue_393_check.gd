@@ -59,12 +59,14 @@ func _run() -> void:
 		check(aura_targets.is_empty(), edition + " the new owner's aura cues wait for the arrival too")
 		await _shot(edition + "-dying")
 		duel._summon(0, "TIWR")
-		check(not summons.back().has("after_death") and view.models[6].visible, edition + " an unrelated summon of the same card is unaffected")
+		# It enters in its own summon effect too (#488), but waits for no death.
+		check(not summons.back().has("after_death") and view._arrivals.back().ids == [6] and int(view._arrivals.back().after_death) < 0,
+			edition + " an unrelated summon of the same card waits for no death")
 		# Both originals start the summon effect at the owner's side as the old
 		# figure's death clip starts, and show the new figure at the effect's
 		# summon cue while the old one is still falling (#403).
 		view._step_arrivals()
-		check(view._arrivals.size() == 2 and view._arrivals.all(func(a: Dictionary) -> bool: return float(a.shown_at) >= 0.0),
+		check(view._arrivals.size() == 3 and view._arrivals.all(func(a: Dictionary) -> bool: return float(a.shown_at) >= 0.0),
 			edition + " both summon effects start with the death clips")
 		var started_cues := aura_targets.duplicate()
 		check(aura_targets.has(5), edition + " the replacements' aura cues start with their summon effects")

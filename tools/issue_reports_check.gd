@@ -397,6 +397,8 @@ func _battle_view(edition: String) -> void:
 	var kept := _summon(duel, side, "ORSH")
 	view.selection = -1
 	view.ability_selection.clear()
+	# The creature can be clicked once its summon effect has shown it.
+	view._skip_battle_presentation(true)
 	view._target(kept)
 	var mark: String = view.selection_phase
 	check(view.selected_creature == kept and mark == view._phase_mark(), "%s: clicking a creature selects it in this phase" % edition)
@@ -588,18 +590,21 @@ func _hot_seat_decks(profile: ELProfile) -> void:
 	duel_match.hot_seat = false
 	check(view._local_deck_sides() == [0], "el2 #77: against the computer only the player may")
 	view.free()
-	var link := ELLocalRoundDeck.new(profile, duel, duel_match, 1, "Bob")
+	var link := ELLocalRoundDeck.new(profile, duel, duel_match, 1)
 	var before: Dictionary = link.round_preset()
 	var code: String = before.reserve.keys().filter(func(c: String): return int(before.reserve[c]) > 0)[0]
-	var panel := ELNetworkDeck.new()
+	var panel := ELRoundEndDuelView.new()
+	check(panel.edit(profile, link, "Bob"), "el2 #501: the round-end screen opens on the player's deck")
 	root.add_child(panel)
-	panel.build(link)
-	check(panel.title.ends_with(": Bob"), "el2 #77: the deck panel names the hot-seat player")
-	var swapped := link.swap_round_spell(0, code)
+	check(panel.labels.RED_HdrHeroName.text == "Bob", "el2 #77: it names the hot-seat player")
+	panel.click(["bag", panel.bag.find(code)])
+	panel.click(["deck", 0])
+	var swapped: bool = panel.deck[0] == code and panel.bag.has(before.cards[0])
 	var after: Dictionary = duel_match.presets[1]
 	check(swapped and after.cards[0] == code and int(after.reserve.get(before.cards[0], 0)) == int(before.reserve.get(before.cards[0], 0)) + 1, "el2 #77: a reserve spell replaces an active one in the match's preset")
 	check(Dictionary(duel_match.presets[0]).cards == before.cards, "el2 #77: the other player's deck is unchanged")
-	panel._drop_on_active("active", 0, 1)
+	panel.click(["deck", 0])
+	panel.click(["deck", 1])
 	var reordered := link.round_preset()
 	check(reordered.cards[0] == after.cards[1] and reordered.cards[1] == code and reordered.reserve == after.reserve, "el2: dragging within the between-round deck changes its order")
 	var next := duel_match.start_round(profile)

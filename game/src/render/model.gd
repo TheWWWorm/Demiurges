@@ -15,7 +15,13 @@ var template := ""
 var parts: Dictionary = {}
 var figures: Dictionary = {}
 var clips: Dictionary = {}
-var clip := ""
+var clip := "":
+	set(value):
+		clip = value
+		_take = value
+## The clip's own keys and timing: `clip`, unless an imported figure has a
+## different one for its present stance (a hit while it lies down).
+var _take := ""
 var frame := 0.0
 ## Both games advance figure animations by 30 frames per second.
 var fps := 30.0
@@ -37,10 +43,30 @@ var _animations: ELArchive
 var _mesh_cache: Dictionary = {}
 var _clip_prefetch_task := -1
 var _clip_prefetch_name := ""
-var _clip_prefetch_tracks: Dictionary = {}
-var _clip_prefetch_parts: Array[Dictionary] = []
+var _clip_prefetch_made: Dictionary = {}
+var _clip_prefetch_queue: Array[String] = []
+## Parts of an upcoming clip made at once; the picture keeps the other cores.
+const CLIP_PREFETCH_TASKS := 4
 var _previous_morphs: Dictionary = {}
 var _clip_frames := 1
+## Keys of the current clip per host frame, and its first key. Native clips
+## store one key per frame; an imported one may be authored at another rate.
+var _key_rate := 1.0
+var _key_start := 0.0
+## Seconds a new clip takes to replace the last pose (imported figures only,
+## whose clips do not start from a shared stance). Zero snaps, as the originals.
+var blend_seconds := 0.0
+## An imported figure in a battle turns about instead of snapping round, and
+## its idle runs a little faster or slower than its neighbour's.
+var soft_turn := false
+var _turn := 0.0
+var _yaw := NAN
+var _beat := 1.0
+var _blend_left := 0.0
+var _blend_from: Dictionary = {}
+## Offset of the whole figure at the current attack's impact frame, in its own
+## space: it leans in from the clip's first frame and is back by the last.
+var lunge := Vector3.ZERO
 ## Clip records of the figure's animation table ("name" -> record).
 var timing: Dictionary = {}
 ## Random one-off idle variants (cspecial1..N) played from "cidle".
@@ -48,7 +74,9 @@ var idle_specials := true
 var _special := false
 ## An idle variant was chosen and waits for the idle cycle to end.
 var _special_waiting := false
+var _special_next := ""
 var _rng := RandomNumberGenerator.new()
+static var _births := 0
 ## Parts that turn to metal where their skin's mask says: name ->
 ## [material, "main" or "second" skin], and the masks' key (ELMetalMasks).
 var _metal_parts := {}
@@ -70,12 +98,15 @@ static func prepare(profile: ELProfile, model: String) -> String:
 ## The stored files of a model (figures, animations, clip table), read on
 ## the main thread for parse_resources.
 static func read_resources(profile: ELProfile, template: String) -> Dictionary:
+	if profile is ELAllodsProfile and profile.models.has(template):
+		return ELAllodsModels.read_files(profile,profile.models[template])
 	return {"figures": profile.figure(template + ".mod"), "animations": profile.figure(template + ".anm"),
 		"timing": profile.read("animdb", template + ".adb"), "edition": profile.id}
 
 ## Parses a model's files (read_resources) into its shared resources, or
 ## {"error": ...}. Touches nothing shared, so worker threads may run it.
 static func parse_resources(template: String, files: Dictionary) -> Dictionary:
+	if files.has("island"): return ELAllodsModels.parse(files)
 	var package := ELArchive.from_bytes(files.figures)
 	if not package.error.is_empty(): return {"error": template + ": " + package.error}
 	var hierarchy := ELFigure.hierarchy(package.read(template))
@@ -109,6 +140,7 @@ static func clip_meshes(figures: Dictionary, name: String, tracks: Dictionary) -
 ## Decodes a clip's tracks for the parts named in `links` (pure data work:
 ## a loading screen runs it on worker threads).
 static func decode_clip(animations: ELArchive, name: String, links: Array) -> Dictionary:
+	if animations is ELAllodsModels: return animations.decode(name,links)
 	var names := {}
 	for link: Array in links: names[link[0]] = true
 	var arc := ELArchive.from_bytes(animations.read(name))
@@ -135,7 +167,18 @@ func build(data: ELProfile, model: String, texture_name: String, secondary_textu
 	_animations = resources.animations
 	timing = resources.get("timing", {})
 	_rng.seed = hash(template)
+	if _animations is ELAllodsModels:
+		# Each figure rests and fidgets in its own time.
+		_births += 1
+		_rng.seed = hash([template, _births])
+		_beat = _rng.randf_range(0.9, 1.1)
+	blend_seconds = ELAllodsModels.BLEND_SECONDS if _animations is ELAllodsModels else 0.0
 	var material := ELFigure.material(profile.texture(texture_name))
+	if template == "island_ic02":
+		material.emission_enabled = true
+		material.emission_texture = material.albedo_texture
+		material.emission = Color(0.65, 1.0, 0.83)
+		material.emission_energy_multiplier = 1.5
 	var secondary := ELFigure.material(profile.texture(secondary_texture)) if not secondary_texture.is_empty() else material
 	var wave := profile.texture(wave_texture) if not wave_texture.is_empty() else null
 	var wave_material: StandardMaterial3D
@@ -277,8 +320,13 @@ func _opaque_first(resources: Dictionary, part: String, skin: Texture2D) -> bool
 	if image == null: return false
 	if image.is_compressed(): image.decompress()
 	var size := Vector2(image.get_size())
-	var figure: Dictionary = figures[part]
-	var arrays: Array = figure.arrays
+	# A worker may be building the part's clip meshes from this figure
+	# (ELBattleWarmup, prefetch_clip): change a copy, never its arrays.
+	var figure: Dictionary = figures[part].duplicate()
+	var arrays: Array = figure.arrays.duplicate()
+	for slot: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]: arrays[slot] = arrays[slot].duplicate()
+	figure.arrays = arrays
+	figure.source_indices = figure.source_indices.duplicate()
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var solid := PackedByteArray()
@@ -308,6 +356,7 @@ func _opaque_first(resources: Dictionary, part: String, skin: Texture2D) -> bool
 		arrays[Mesh.ARRAY_INDEX] = opaque
 		changed = true
 	if not changed: return false
+	figures[part] = figure
 	_mesh_cache["base/" + part] = ELFigure.mesh(figure)
 	# Clip meshes made before now keep the old order.
 	for key: String in _mesh_cache.keys():
@@ -480,72 +529,107 @@ func _finish_flash() -> void:
 	_flash_overlays.clear()
 	_flash_tween = null
 
-## Prepare an upcoming clip while the camera moves to the speaker. Each
-## deforming part is independent, so a long clip can use several workers.
+## Prepares an upcoming clip on workers: its tracks, then a mesh for every
+## deforming part. A hero's gesture takes a second or more of work in all, so
+## a few parts are made at once: made one by one, the clip came after its line.
 func prefetch_clip(name: String) -> void:
 	if not is_inside_tree() or not has_clip(name) or _clip_prefetch_name == name: return
 	# The dummy renderer cannot create mesh resources concurrently.
 	if DisplayServer.get_name() == "headless": return
 	if OS.has_feature("web") and not OS.has_feature("threads"): return
-	_finish_clip_prefetch()
-	var resources: Dictionary = profile.model_resources[template]
-	var tracks: Dictionary = clips[name] if clips.has(name) else decode_clip(_animations, name, resources.links)
-	var jobs: Array[Dictionary] = []
-	for part: String in tracks:
-		if part in EFFECT_ANCHORS or not figures.has(part): continue
-		var key := name + "/" + part
-		if _mesh_cache.has(key): continue
-		var track: Dictionary = tracks[part]
-		if int(track.get("morph_frames", 0)) > 0 and int(track.get("morph_vertices", 0)) > 0:
-			jobs.append({"key": key, "figure": figures[part], "track": track})
-	if jobs.is_empty():
-		clips[name] = tracks
+	if _clip_prefetch_busy():
+		if not _clip_prefetch_queue.has(name): _clip_prefetch_queue.append(name)
 		return
+	_finish_clip_prefetch()
+	var links: Array = profile.model_resources[template].links
+	var tracks: Dictionary = clips.get(name, {})
+	var shapes := figures.duplicate()
+	var known := {}
+	for key: String in _mesh_cache:
+		if key.begins_with(name + "/"): known[key] = true
+	if clips.has(name) and tracks.keys().all(func(part: String) -> bool: return known.has(name + "/" + part) or not _deforms(tracks[part], part)): return
 	_clip_prefetch_name = name
-	_clip_prefetch_tracks = tracks
-	_clip_prefetch_parts = jobs
+	var made := {"tracks": tracks, "parts": [], "stop": [false]}
+	for part: String in shapes:
+		if part not in EFFECT_ANCHORS and not known.has(name + "/" + part): made.parts.append({"part": part, "figure": shapes[part]})
+	# A clip without parts of its own still has its tracks decoded.
+	if made.parts.is_empty(): made.parts.append({"part": "", "figure": {}})
+	_clip_prefetch_made = made
+	var animations := _animations
+	var decoding := Mutex.new()
+	# Each worker writes only its own part; the first one decodes the tracks.
+	# High priority: play() may wait for this, and must not queue behind the
+	# long jobs that prepare skins and pictures.
 	_clip_prefetch_task = WorkerThreadPool.add_group_task(func(index: int) -> void:
-		var job := jobs[index]
-		job.mesh = ELFigure.mesh(job.figure, job.track), jobs.size(), -1, false, "Map speech animation")
+		if made.stop[0]: return
+		decoding.lock()
+		if made.tracks.is_empty(): made.tracks = decode_clip(animations, name, links)
+		decoding.unlock()
+		var job: Dictionary = made.parts[index]
+		var track: Dictionary = made.tracks.get(job.part, {})
+		if _deforms(track, job.part): job.mesh = ELFigure.mesh(job.figure, track), made.parts.size(), CLIP_PREFETCH_TASKS, true, "Map animation")
+
+func _clip_prefetch_busy() -> bool:
+	return _clip_prefetch_task >= 0 and not WorkerThreadPool.is_group_task_completed(_clip_prefetch_task)
+
+static func _deforms(track: Dictionary, part: String) -> bool:
+	return part not in EFFECT_ANCHORS and int(track.get("morph_frames", 0)) > 0 and int(track.get("morph_vertices", 0)) > 0
 
 func _finish_clip_prefetch() -> void:
 	if _clip_prefetch_task < 0: return
 	WorkerThreadPool.wait_for_group_task_completion(_clip_prefetch_task)
-	if not clips.has(_clip_prefetch_name): clips[_clip_prefetch_name] = _clip_prefetch_tracks
-	for job: Dictionary in _clip_prefetch_parts:
-		if not _mesh_cache.has(job.key): _mesh_cache[job.key] = job.mesh
+	var name := _clip_prefetch_name
+	if not clips.has(name) and not _clip_prefetch_made.tracks.is_empty(): clips[name] = _clip_prefetch_made.tracks
+	for made: Dictionary in _clip_prefetch_made.parts:
+		if not made.has("mesh"): continue
+		# A part rebuilt meanwhile (_opaque_first) makes its clip mesh anew.
+		var key: String = name + "/" + made.part
+		if not _mesh_cache.has(key) and is_same(made.figure, figures.get(made.part)): _mesh_cache[key] = made.mesh
 	_clip_prefetch_task = -1
 	_clip_prefetch_name = ""
-	_clip_prefetch_tracks = {}
-	_clip_prefetch_parts = []
+	_clip_prefetch_made = {}
+
+func _next_clip_prefetch() -> void:
+	if not _clip_prefetch_queue.is_empty() and not _clip_prefetch_busy(): prefetch_clip(_clip_prefetch_queue.pop_front())
+
+## A clip still being prepared: played now, it would hold up the frame.
+func preparing(name: String) -> bool:
+	# A figure at rest after its last clip has no frame loop of its own.
+	_next_clip_prefetch()
+	return _clip_prefetch_queue.has(name) or (_clip_prefetch_name == name and _clip_prefetch_busy())
 
 func _exit_tree() -> void:
+	_clip_prefetch_queue.clear()
+	# Leaving waits only for the parts being made now.
+	if _clip_prefetch_task >= 0: _clip_prefetch_made.stop[0] = true
 	_finish_clip_prefetch()
 
 func play(name: String) -> bool:
 	if _animations == null or not _animations.has(name):
 		return false
-	if _clip_prefetch_name == name: _finish_clip_prefetch()
-	if not clips.has(name):
-		var arc := ELArchive.from_bytes(_animations.read(name))
-		var tracks := {}
-		for part: String in arc.entries:
-			if parts.has(part):
-				var decoded := ELFigure.track(arc.read(part))
-				if not decoded.is_empty():
-					tracks[part] = decoded
-		clips[name] = tracks
+	var take: String = _animations.take(name, base_clip(), _take, frame / maxf(1.0, _clip_frames - 1)) if _animations is ELAllodsModels else name
+	_clip_prefetch_queue.erase(take)
+	if _clip_prefetch_name == take: _finish_clip_prefetch()
+	if not clips.has(take):
+		clips[take] = decode_clip(_animations, take, profile.model_resources[template].links)
+	lunge = Vector3.ZERO
+	if blend_seconds > 0.0:
+		blend_seconds = ELAllodsModels.BLENDS.get(name, ELAllodsModels.BLEND_SECONDS)
+		_hold_pose()
 	clip = name
+	_take = take
+	_key_rate = float(timing.get(take, {}).get("key_rate", 1.0))
+	_key_start = float(timing.get(take, {}).get("key_start", 0.0))
 	_special = false
 	if name != "cidle": _special_waiting = false
 	_clip_frames = 1
-	if timing.has(name):
+	if timing.has(take):
 		# The clip lasts its recorded frame count; tracks hold their last key.
-		_clip_frames = int(timing[name].frames) + 1
+		_clip_frames = int(timing[take].frames) + 1
 	else:
 		# Without a record, use the motion keys; leftover scale tracks run longer
 		# than the clip and must not stretch it.
-		for track: Dictionary in clips[name].values():
+		for track: Dictionary in clips[take].values():
 			_clip_frames = maxi(_clip_frames, maxi(int(track.rotation_count), maxi(int(track.position_count), int(track.morph_frames))))
 	frame = 0.0
 	playing = true
@@ -558,31 +642,80 @@ func play(name: String) -> bool:
 	_previous_morphs.clear()
 	for part: String in figures:
 		if part in EFFECT_ANCHORS: continue
-		var track: Dictionary = clips[name].get(part, {})
+		var track: Dictionary = clips[take].get(part, {})
 		if int(track.get("morph_frames", 0)) == 0 or int(track.get("morph_vertices", 0)) == 0:
 			parts[part].mesh = _mesh_cache["base/" + part]
 			continue
-		var key := name + "/" + part
+		var key := take + "/" + part
 		if not _mesh_cache.has(key):
 			_mesh_cache[key] = ELFigure.mesh(figures[part], track)
 		parts[part].mesh = _mesh_cache[key]
 	apply_frame(0.0)
+	if _blend_left > 0.0: _blend_pose()
 	animation_started.emit(name)
 	return true
 
+func _lean() -> void:
+	var impact := float(timing.get(_take, {}).get("impact", -1))
+	if impact <= 0.0: return
+	var last := maxf(impact + 1.0, clip_frames() - 1)
+	var weight := smoothstep(0.0, impact, frame) if frame <= impact else 1.0 - smoothstep(impact, last, frame)
+	for part: String in clips.get(_take, {}):
+		parts[part].position += lunge * weight
+
+## The host sets a figure's facing at once. What is still to turn is drawn on
+## the parts, and is gone within a third of a second.
+func _ease_turn(delta: float) -> void:
+	if not is_nan(_yaw): _turn = wrapf(_turn + _yaw - rotation.y, -PI, PI)
+	_yaw = rotation.y
+	_turn = move_toward(_turn, 0.0, maxf(absf(_turn) * 9.0, 2.0) * delta)
+
+func _turn_pose() -> void:
+	var about := Quaternion(Vector3.UP, _turn)
+	for part: String in clips.get(_take, {}):
+		var node: MeshInstance3D = parts[part]
+		node.quaternion = about * node.quaternion
+		node.position = about * node.position
+
+## Remembers the shown pose for the next clip to grow out of.
+func _hold_pose() -> void:
+	_blend_from.clear()
+	_blend_left = 0.0
+	if clip.is_empty() or not is_inside_tree(): return
+	for part: String in clips.get(_take, {}):
+		var node: MeshInstance3D = parts[part]
+		_blend_from[part] = [node.quaternion, node.position]
+	_blend_left = blend_seconds
+
+## Mixes the pose just applied with the held one.
+func _blend_pose() -> void:
+	var weight := smoothstep(0.0, 1.0, 1.0 - _blend_left / blend_seconds)
+	for part: String in _blend_from:
+		var node: MeshInstance3D = parts[part]
+		var held: Array = _blend_from[part]
+		node.quaternion = (held[0] as Quaternion).slerp(node.quaternion, weight)
+		node.position = (held[1] as Vector3).lerp(node.position, weight)
+
 func _process(delta: float) -> void:
+	_next_clip_prefetch()
 	if not playing or clip.is_empty():
+		# A figure whose clip is over may still have to finish its turn.
+		if _turn == 0.0 or clip.is_empty(): return
+		_ease_turn(delta)
+		apply_frame(frame)
+		_turn_pose()
+		set_process(_turn != 0.0)
 		return
 	var length := clip_frames()
 	var before := frame
-	frame += delta * fps * speed
+	frame += delta * fps * speed * (_beat if clip in ["cidle", "ctapidle"] else 1.0)
 	_frame_events(before, frame, length)
 	if frame >= length - 1 and _special:
 		# A variant plays once, then the figure returns to its idle.
 		play("cidle")
 		return
 	if frame >= length - 1:
-		if clip == "cidle" and _special_waiting:
+		if clip == "cidle" and _special_waiting and not preparing(_special_next):
 			# The variant chosen during the cycle starts as the cycle ends
 			# (original EL1/EL2 idle cycle callback, EL2).
 			_special_waiting = false
@@ -596,15 +729,23 @@ func _process(delta: float) -> void:
 			playing = false
 			animation_finished.emit(clip)
 	if skip_hidden_pose and (not on_screen or not is_visible_in_tree()): _pose_stale = true
-	else: apply_frame(frame, true)
-	set_process(playing)
+	else:
+		# Still parts take part in a blend or lunge too, and settle as it ends.
+		var blending := _blend_left > 0.0 or _turn != 0.0
+		if blending: _blend_left -= delta
+		if soft_turn: _ease_turn(delta)
+		apply_frame(frame, not blending and _turn == 0.0 and lunge == Vector3.ZERO)
+		if lunge != Vector3.ZERO: _lean()
+		if _blend_left > 0.0: _blend_pose()
+		if _turn != 0.0: _turn_pose()
+	set_process(playing or _turn != 0.0)
 	if playing and clip == "cidle" and idle_specials and not _special_waiting and _rng.randf() < 0.04 * delta:
-		_special_waiting = special_count() > 0
+		_choose_special()
 
 ## Emits frame_event for each recorded event frame in (from, to], also
 ## across a looping clip's wrap (original EL1 / EL2).
 func _frame_events(from: float, to: float, length: int) -> void:
-	var events: Array = timing.get(clip, {}).get("events", [])
+	var events: Array = timing.get(_take, {}).get("events", [])
 	if events.is_empty(): return
 	var span := maxf(1.0, length - 1)
 	for e: int in events:
@@ -628,10 +769,17 @@ func special_count() -> int:
 	while _animations != null and _animations.has("cspecial%d" % (count + 1)): count += 1
 	return count
 
-func _play_special() -> void:
+## Picks the variant that follows the current idle cycle. Its meshes are made
+## on workers meanwhile: done at once they can stop the picture for 0.1 s.
+func _choose_special() -> void:
 	var count := special_count()
 	if count == 0: return
-	if play("cspecial%d" % (_rng.randi() % count + 1)): _special = true
+	_special_next = "cspecial%d" % (_rng.randi() % count + 1)
+	_special_waiting = true
+	prefetch_clip(_special_next)
+
+func _play_special() -> void:
+	if play(_special_next): _special = true
 
 ## The clip recorded under an original clip code (the record's with
 ## its low bits cleared), or "". The originals pick movement clips by code:
@@ -707,13 +855,14 @@ func _on_screen_changed(shown: bool) -> void:
 ## other callers pose everything, as they may have moved parts themselves.
 func apply_frame(at: float, moving_only := false) -> void:
 	_pose_stale = false
+	at = _key_start + at * _key_rate
 	# A constant idle still advances its clock and cues, but writes no pose.
 	# Keep the tracer's held geometry valid through those no-op samples.
 	# Explicit poses still invalidate it, even for an empty clip, since a
 	# caller may have changed the parts before asking for a full refresh.
 	var sampled := not moving_only
 	if sampled: sample_count += 1
-	var tracks: Dictionary = clips.get(clip, {})
+	var tracks: Dictionary = clips.get(_take, {})
 	for name: String in tracks:
 		var track: Dictionary = tracks[name]
 		if moving_only and track.get("still", false): continue

@@ -129,6 +129,7 @@ static func button(parent: Node, text: String, action: Callable, primary := fals
 	result.add_theme_color_override("font_color", PAPER)
 	result.add_theme_color_override("font_disabled_color", Color("858b80"))
 	# The original click first; an action's own sound then replaces it.
+	result.set_meta("ui_sound", ELUiSounds.DEFAULT)
 	result.pressed.connect(func(): play_sound(ELUiSounds.DEFAULT))
 	if action.is_valid(): result.pressed.connect(action)
 	if parent != null: parent.add_child(result)

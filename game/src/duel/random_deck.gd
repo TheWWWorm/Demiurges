@@ -28,15 +28,16 @@ const RESERVE := [[["common", "rare"], 1], [["rare"], 10], [["rare", "unique"], 
 ## Skills: Providence and Sorcery always, one of each pair, Concentration.
 const SKILL_PAIRS := [["ARTF", "MSTR"], ["REGN", "HEAL"]]
 
-## The spell pools by rarity (coloured cards) and the colourless ones.
-static func pools(profile: ELProfile) -> Dictionary:
+## The spell pools by rarity (coloured cards) and the colourless ones. Only an
+## Allods hero also draws Allods spells.
+static func pools(profile: ELProfile, faction := "Red") -> Dictionary:
 	var spells := profile.table("CombatSpells")
 	var codes: Array = spells.keys()
 	codes.sort()
 	var result := {"cantrip": [], "common": [], "rare": [], "unique": [], "neutral": [], "neutral_creatures": [], "control": [], "dispel": []}
 	var level := ELDuelCosts.EL2_SANDBOX_LEVEL
 	for code: String in codes:
-		if code in EXCLUDED or not ELDuelCosts.spell_allowed(profile, code, "Red", level): continue
+		if code in EXCLUDED or not ELDuelCosts.spell_allowed(profile, code, faction, level): continue
 		if String(spells[code].get("Color", "")) == ELDuelCosts.EL2_NEUTRAL:
 			result["neutral_creatures" if code in NEUTRAL_CREATURES else "neutral"].append(code)
 		else:
@@ -44,21 +45,22 @@ static func pools(profile: ELProfile) -> Dictionary:
 			if result.has(rarity): result[rarity].append(code)
 	for pair: Array in [["control", CONTROL], ["dispel", DISPEL]]:
 		for code: String in pair[1]:
-			if ELDuelCosts.spell_allowed(profile, code, "Red", level): result[pair[0]].append(code)
+			if ELDuelCosts.spell_allowed(profile, code, faction, level): result[pair[0]].append(code)
 	return result
 
-## A new preset at `hero_level`; `name` is kept.
-static func make(profile: ELProfile, hero_level: int, name := "", random: RandomNumberGenerator = null) -> Dictionary:
+## A new preset at `hero_level`; `name` is kept. `races` are the magics to
+## choose from.
+static func make(profile: ELProfile, hero_level: int, name := "", random: RandomNumberGenerator = null, races: Array[String] = ELDuelPresets.RACES) -> Dictionary:
 	if random == null:
 		random = RandomNumberGenerator.new()
 		random.randomize()
 	var levels := ELDuelCosts.hero_levels(profile)
 	hero_level = clampi(hero_level, levels.x, levels.y)
-	var faction: String = ELDuelPresets.RACES[random.randi() % ELDuelPresets.RACES.size()]
+	var faction: String = races[random.randi() % races.size()]
 	var preset := ELDuelPresets.blank(faction, ELDuelCosts.EL2_SANDBOX_LEVEL)
 	preset.name = name
 	preset.level = hero_level
-	var available := pools(profile)
+	var available := pools(profile, faction)
 	var cards: Array[String] = []
 	for draw: Array in DECK:
 		for i in int(draw[1]): cards.append(_pick(available, draw[0], random))
@@ -73,12 +75,28 @@ static func make(profile: ELProfile, hero_level: int, name := "", random: Random
 			if not code.is_empty(): reserve[code] = int(reserve.get(code, 0)) + 1
 	preset.reserve = reserve
 	preset.skills = skills(profile, hero_level, random)
+	if faction == ELAllodsProfile.COLOR:
+		_allods_runes(profile as ELAllodsProfile, preset, random)
+		return preset
 	var offered := ELDuelCosts.duel_artifacts(profile)
 	var artifacts: Array[String] = []
 	var choices := ARTIFACTS.filter(func(code: String): return offered.has(code))
 	if not choices.is_empty(): artifacts.append(choices[random.randi() % choices.size()])
 	preset.artifacts = artifacts
 	return preset
+
+## An Allods hero carries no artifacts: it takes one of the leaders' looks and
+## runes for the spells it drew.
+static func _allods_runes(books: ELAllodsProfile, preset: Dictionary, random: RandomNumberGenerator) -> void:
+	preset.hero = books.leaders[random.randi() % books.leaders.size()]
+	if preset.skills.has("ARTF"):
+		preset.skills["MSTR"] = preset.skills["ARTF"]
+		preset.skills.erase("ARTF")
+	var fitting: Array = books.duel_runes().filter(func(code: String) -> bool: return preset.cards.has(ELAllodsProfile.base(code)))
+	while not fitting.is_empty() and preset.artifacts.size() < ELAllodsProfile.RUNE_PLACES:
+		var code: String = fitting[random.randi() % fitting.size()]
+		preset.artifacts.append(code)
+		fitting = fitting.filter(func(other: String) -> bool: return ELAllodsProfile.base(other) != ELAllodsProfile.base(code))
 
 static func _pick(available: Dictionary, names: Array, random: RandomNumberGenerator) -> String:
 	var merged: Array = []

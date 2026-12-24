@@ -15,6 +15,7 @@ extends Node
 ## A missing file is skipped silently.
 const VOICED_CASTS := ["summon", "instant", "enchantment"]
 const SoundTable := preload("res://src/duel/combat_sound_table.gd")
+const IslandMusic := preload("res://src/allods/music.gd")
 
 var profile: ELProfile
 var edition := ""
@@ -63,6 +64,7 @@ func cut() -> void:
 	_held_sounds.clear()
 	_hurts.clear()
 	_hurt_voices.clear()
+	_voice_cues.clear()
 	for voice in voices:
 		if voice.playing: voice.stop()
 	_glides.clear()
@@ -80,6 +82,12 @@ func release_held() -> void:
 
 var tracks: Array[String] = []
 var track_index := 0
+## The duel's setup, set before build(): music may follow the opponent.
+var setup := {}
+## Duels with the Allods play Evil Islands' tracks, each fading into the next.
+var playlist: IslandMusic.Playlist
+var _island_out: AudioStreamPlayer
+var _island_fade := IslandMusic.FADE
 var ambient_sounds: Array[String] = []
 var ambient_clock := 4.0
 var random := RandomNumberGenerator.new()
@@ -140,6 +148,7 @@ func _exit_tree() -> void:
 	# Leaving the panned buses at exit: otherwise the music and ambience
 	# playbacks were still held when the program quit (exit leak warning).
 	for voice in voices: voice.bus = &"Master"
+	if playlist != null: IslandMusic.settle()
 
 func build(data: ELProfile, arena: Dictionary, volumes: Dictionary, preview := false, placement := Transform3D.IDENTITY) -> void:
 	profile = data
@@ -159,8 +168,14 @@ func build(data: ELProfile, arena: Dictionary, volumes: Dictionary, preview := f
 	ambience = AudioStreamPlayer.new()
 	add_child(ambience)
 	var configured: Variant = arena.get("Music", [])
-	tracks.assign(configured if configured is Array else [configured])
-	_next_track()
+	var own := IslandMusic.battle(profile, arena, setup)
+	if own.is_empty():
+		tracks.assign(configured if configured is Array else [configured])
+		_next_track()
+	else:
+		playlist = IslandMusic.Playlist.new(profile, own)
+		_island_out = AudioStreamPlayer.new()
+		add_child(_island_out)
 	var ambient := "Ambient/" + String(arena.get("Ambient", "")) + "/circle.wav"
 	var sound := ELAudio.sound(profile, ambient)
 	if sound != null:
@@ -1613,10 +1628,41 @@ func _next_track() -> void:
 		music.play()
 		return
 
+## The first track starts at once, a later one fades in over the last one.
+func _step_island(delta: float) -> void:
+	if paused: return
+	var stream := playlist.step(delta)
+	if stream != null:
+		if music.playing:
+			var old := music
+			music = _island_out
+			_island_out = old
+			_island_fade = 0.0
+		music.stream = stream
+		music.set_meta("trim", IslandMusic.trim(playlist.name, IslandMusic.BATTLE_LEVEL.get(edition, -21.0)))
+		music.volume_db = _music_db(music)
+		music.play()
+		ELCrashReport.trace("battle music: %s" % playlist.name)
+	if _island_fade >= IslandMusic.FADE: return
+	_island_fade += delta
+	_apply_music()
+	if _island_fade >= IslandMusic.FADE:
+		_island_out.stop()
+		_island_out.stream = null
+
+func _music_db(player: AudioStreamPlayer) -> float:
+	return linear_to_db(maxf(0.0001, ELAudio.option_gain(float(settings.music), edition))) - 6.0 + float(player.get_meta("trim", 0.0))
+
+## Both players of a change, at equal power.
+func _apply_music() -> void:
+	var part := clampf(_island_fade / IslandMusic.FADE, 0.0, 1.0)
+	music.volume_db = _music_db(music) + (linear_to_db(maxf(0.0001, sqrt(part))) if part < 1.0 else 0.0)
+	if _island_out != null: _island_out.volume_db = _music_db(_island_out) + linear_to_db(maxf(0.0001, sqrt(1.0 - part)))
+
 func apply_volumes(values: Dictionary) -> void:
 	settings.merge(values, true)
 	ELUiSounds.use_volumes(settings)
-	if music != null: music.volume_db = linear_to_db(maxf(0.0001, ELAudio.option_gain(float(settings.music), edition))) - 6.0
+	if music != null: _apply_music()
 	if ambience != null: ambience.volume_db = ambience_db()
 	for voice in voices:
 		var level := ELAudio.option_gain(float(settings.effects), edition) * float(voice.get_meta("spatial_gain", 1.0))
@@ -1630,6 +1676,8 @@ func ambience_db() -> float:
 	return linear_to_db(float(settings.ambience)) - 8.0 if bool(settings.get("ambient_sounds", true)) else -80.0
 
 func _process(delta: float) -> void:
+	if not _voice_cues.is_empty(): _play_voice_cues()
+	if playlist != null: _step_island(delta)
 	if ambient_sounds.is_empty(): return
 	ambient_clock -= delta
 	if ambient_clock > 0: return
@@ -1659,6 +1707,8 @@ func play(path: String, spatial_gain := 1.0, loop := false) -> bool:
 		get_tree().create_timer(wait).timeout.connect(func() -> void:
 			if not _held_sounds.has(held): return
 			_held_sounds.erase(held)
+			# The battle may have been left during the gesture.
+			if not is_inside_tree(): return
 			_pan_source = source
 			play(path, spatial_gain))
 		return true
@@ -1773,7 +1823,7 @@ func play_released(path: String, gain: Callable) -> void:
 		get_tree().create_timer(wait).timeout.connect(func() -> void:
 			if not _held_sounds.has(held): return
 			_held_sounds.erase(held)
-			play(path, float(gain.call())))
+			if is_inside_tree(): play(path, float(gain.call())))
 		return
 	play(path, float(gain.call()))
 
@@ -1985,6 +2035,9 @@ func hit_path(attacker: Node, target: Node) -> String:
 	var weapon := String(attacker.get_meta("attack_sound", "")).strip_edges()
 	var skin := String(target.get_meta("skin_sound", "")).strip_edges()
 	if weapon.is_empty() or skin.is_empty(): return ""
+	# An EI figure's weapon has its own sound on each material.
+	var island: String = SoundTable.Islands.hit_sound(profile, attacker, target)
+	if not island.is_empty(): return SoundTable.Islands.sound_path(island)
 	return "HitTable/%s/%s/hit.wav" % [weapon, skin]
 
 func hit(attacker: Node, target: Node) -> void:
@@ -1998,20 +2051,66 @@ func hit(attacker: Node, target: Node) -> void:
 		_pan_source = target.global_position
 		var distance := Vector2(offset.x, offset.z).length()
 		gain = clampf((40.0 - distance) / 20.0, 0.0, 1.0)
-	play(path, gain)
+	if play(path, gain) and path.begins_with("@allods/weapons/") and is_instance_valid(_last_voice):
+		_last_voice.volume_db = minf(_last_voice.volume_db + SoundTable.Islands.level(path.trim_prefix("@allods/")), 0.0)
 
 ## A figure's own sound for an action (hit, death, attack, summon, ...).
 func unit_path(model: Node, action: String) -> String:
 	var directory: String = model.get_meta("sound_directory", "")
 	if directory.is_empty(): return ""
+	if profile is ELAllodsProfile and directory.begins_with("island_"):
+		return (profile as ELAllodsProfile).voice_path(directory, action, random)
 	if model.get_meta("voice", false) and (action == "hit" or (bool(settings.get("heroes_voices", true)) and action in VOICED_CASTS)):
 		return "Creatures/%s/voice/%s%02d.wav" % [directory, action, random.randi_range(1, 3)]
 	return "Creatures/" + directory + "/" + action + ".wav"
 
+## Length of the last Evil Islands death cry; two of them outlast the fall.
+var cry_seconds := 0.0
+
 func unit(model: Node, action: String) -> void:
-	if action == "death": _hurts.erase(model)
+	if action == "death":
+		_hurts.erase(model)
+		cry_seconds = 0.0
+	var folder := String(model.get_meta("sound_directory", ""))
+	if action == "idle00" and profile is ELAllodsProfile and folder.begins_with("island_") and not (profile as ELAllodsProfile).idle_voice(folder, random): return
+	if _cue_voice(model, action): return
 	var path := unit_path(model, action)
-	if not path.is_empty(): play(path)
+	if path.is_empty() or not play(path, _island_gain(path)): return
+	if action == "death" and path.begins_with("@allods/") and is_instance_valid(_last_voice): cry_seconds = _last_voice.stream.get_length()
+
+func _island_gain(path: String) -> float:
+	return (profile as ELAllodsProfile).voice_gain(path) if profile is ELAllodsProfile else 1.0
+
+## An EI clip carries its voice some way in: a wolf snarls as it springs and
+## a banshee screams as she lets go. The original figures' own sounds start
+## with their clips and never wait here.
+var _voice_cues: Array[Dictionary] = []
+
+## Holds the voice until the figure's clip reaches its sound frame. The
+## caller starts that clip in the same frame, before or after this call.
+func _cue_voice(model: Node, action: String) -> bool:
+	if not (profile is ELAllodsProfile and model is ELModel and action in ["attack", "death", "idle00"]): return false
+	if not String(model.get_meta("sound_directory", "")).begins_with("island_"): return false
+	var clip := "cidle" if action == "idle00" else "u" + action
+	var at := int((model as ELModel).timing.get(clip, {}).get("sound", 0))
+	# An idle of a frame or two, between a run and a blow, is not one to talk in.
+	if action == "idle00": at = maxi(at, 8)
+	if at <= 2: return false
+	_voice_cues.append({"model": model, "action": action, "clip": clip, "frame": at, "started": false})
+	return true
+
+func _play_voice_cues() -> void:
+	for cue: Dictionary in _voice_cues.duplicate():
+		var model: ELModel = cue.model if is_instance_valid(cue.model) else null
+		if model != null and model.clip == cue.clip and model.playing and model.frame < float(cue.frame):
+			cue.started = true
+			continue
+		_voice_cues.erase(cue)
+		# Another clip took over before the voice: nothing is left to hear.
+		# A figure that never swung (its motion is hidden) speaks at once.
+		if model == null or ((bool(cue.started) or cue.action == "idle00") and model.clip != cue.clip): continue
+		var path := unit_path(model, cue.action)
+		if not path.is_empty(): play(path, _island_gain(path))
 
 ## A figure's own hurt sound waits for the end of the frame, and a death of
 ## the same figure in that frame takes its place: both originals start one
@@ -2053,6 +2152,10 @@ func step_folder(model: Node) -> String:
 func step(model: Node) -> void:
 	var folder := step_folder(model)
 	if folder.is_empty(): return
+	if profile is ELAllodsProfile and String(model.get_meta("sound_directory", "")).begins_with("island_"):
+		var path := (profile as ELAllodsProfile).step_path(model.get_meta("sound_directory"), terrain, random)
+		if not path.is_empty(): play(path, _island_gain(path))
+		return
 	var top := 7
 	while top >= 1:
 		var n := random.randi_range(1, top) if top > 1 else 1

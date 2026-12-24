@@ -53,6 +53,8 @@ const BOTTOM_CLEAR := 55.0
 const UNKNOWN_FACE := 205
 const TAN := Color8(0xd6, 0xbb, 0x88)
 const SHADE := Color(0, 0, 0, 136.0 / 255.0)
+## The Allods campaign speaks over sunlit snow.
+const STORY_SHADE := Color(0, 0, 0, 200.0 / 255.0)
 ## MessageBox: text wrap width, gap above the buttons, frame growth.
 const MESSAGE_WIDTH := 512.0
 const MESSAGE_GAP := 10.0
@@ -408,7 +410,7 @@ func _text_height(width: float, font_size: int) -> float:
 func _draw_surface() -> void:
 	var rect := Rect2(Vector2.ZERO, box.size)
 	if style == "text":
-		surface.draw_rect(rect, SHADE)
+		surface.draw_rect(rect, STORY_SHADE if hud.state != null and ELAllodsCampaignRules.applies(hud.state) else SHADE)
 		return
 	_draw_frame(rect)
 	for index in loot.size():

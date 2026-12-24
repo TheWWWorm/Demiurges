@@ -78,6 +78,10 @@ func _spoken(director: ELAdventureDirector) -> Array:
 		director.acknowledge("OK")
 	return said
 
+## A story line [who, English, Russian] as the edition's language shows it.
+func _line(profile: ELProfile, line: Array) -> String:
+	return str(line[2]) if ELRemakeText.language(profile) == "ru" else ELRemakeText.t(str(line[1]), profile)
+
 func _savage_desert(profile: ELProfile, entry: Dictionary) -> void:
 	var generator := ELFirstRandomMap.new()
 	var map := generator.generate(profile, entry.random_map)
@@ -122,10 +126,9 @@ func _savage_desert(profile: ELProfile, entry: Dictionary) -> void:
 		elif item.get("type") == "hero" and int(item.owner) == 1: hero = item
 	check(ELRestoredMissions.goal_monster(state) == "Cyclope", "the session knows the mission's goal")
 	# The story: the hero's first words, then each beat once, where it belongs.
-	var russian := ELRemakeText.language(profile) == "ru"
 	ELFirstScenario.opening(director)
 	var said := _spoken(director)
-	check(said.size() == 1 and said[0][0] == int(hero.uid) and said[0][1] == ELRestoredStory.STORY[ELRestoredMissions.SAVAGE_DESERT][0].lines[0][2 if russian else 1], "the mission opens with the hero's words, in the edition's language")
+	check(said.size() == 1 and said[0][0] == int(hero.uid) and said[0][1] == _line(profile, ELRestoredStory.STORY[ELRestoredMissions.SAVAGE_DESERT][0].lines[0]), "the mission opens with the hero's words, in the edition's language")
 	var home := Vector2i((ELRestoredMissions.SYNTHET_HOME * Vector2(map.width, map.height)).round())
 	var start_at := Vector2i(hero.x, hero.y)
 	# Walked through on the way, the move ending well beyond it: the beat is
@@ -431,10 +434,9 @@ func _snowflake_maze(profile: ELProfile) -> void:
 	check(state.hostile({"owner": 1}, {"owner": 2}) and state.hostile({"owner": 2}, {"owner": 3}), "the Kinet lords are rivals of one another")
 	check(int(own.level) == ELRestoredMissions.TOURNEY_LEVEL and int(own.skill_points) == ELRestoredMissions.TOURNEY_LEVEL - 1, "the player's hero starts at the rivals' level, with its skill points to spend")
 	check(int(santa.level) == ELRestoredMissions.TOURNEY_LEVEL and int(santa.experience) == ELHeroProgression.threshold(profile, ELRestoredMissions.TOURNEY_LEVEL), "the rivals' heroes keep their own level")
-	var russian := ELRemakeText.language(profile) == "ru"
 	ELFirstScenario.opening(director)
 	var said := _spoken(director)
-	check(said.size() == 1 and said[0][0] == int(own.uid) and said[0][1] == ELRestoredStory.STORY[ELRestoredMissions.SNOWFLAKE_MAZE][0].lines[0][2 if russian else 1], "the tournament opens with the hero's words")
+	check(said.size() == 1 and said[0][0] == int(own.uid) and said[0][1] == _line(profile, ELRestoredStory.STORY[ELRestoredMissions.SNOWFLAKE_MAZE][0].lines[0]), "the tournament opens with the hero's words")
 	check(ELFirstScenario.evaluate(director) == "", "the tournament is not won while rival castles stand")
 	own.x = int(santa.x) + 3
 	own.y = int(santa.y)
