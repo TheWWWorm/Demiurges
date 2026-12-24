@@ -1,0 +1,37 @@
+DEMIURGES ON macOS
+
+First start
+1. Open Demiurges.app. macOS blocks it, because the app is not notarized
+   by Apple. Close the message; do not move the app to the Trash.
+2. Open System Settings > Privacy & Security and scroll down.
+3. Next to the message about Demiurges, choose Open Anyway and confirm.
+You only need to do this once.
+
+If macOS still refuses, or says the app is damaged
+1. Open Terminal and type this, with a space at the end:
+   xattr -dr com.apple.quarantine 
+2. Drag Demiurges.app into the Terminal window and press Return.
+3. Open Demiurges.app again.
+
+The original Etherlords game files are required. The game asks for them on
+the first start. Saves from earlier versions are kept.
+
+
+DEMIURGES НА macOS
+
+Первый запуск
+1. Откройте Demiurges.app. macOS заблокирует программу, потому что она не
+   заверена Apple. Закройте сообщение; не перемещайте программу в Корзину.
+2. Откройте «Системные настройки» > «Конфиденциальность и безопасность» и
+   прокрутите вниз.
+3. Рядом с сообщением о Demiurges нажмите «Все равно открыть» и подтвердите.
+Это нужно сделать только один раз.
+
+Если macOS всё равно не открывает программу или пишет, что она повреждена
+1. Откройте Терминал и введите команду с пробелом в конце:
+   xattr -dr com.apple.quarantine 
+2. Перетащите Demiurges.app в окно Терминала и нажмите Return.
+3. Снова откройте Demiurges.app.
+
+Нужны оригинальные файлы игры Etherlords. Игра спросит о них при первом
+запуске. Сохранения из прежних версий остаются на месте.

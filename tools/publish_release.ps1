@@ -63,9 +63,10 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $macArchive = Join-Path $AssetsDirectory "Demiurges-$Version-macos-universal.zip"
 if (-not (Test-Path -LiteralPath $macArchive -PathType Leaf)) { throw 'Missing macOS release artifact.' }
 $macZip = [IO.Compression.ZipFile]::OpenRead($macArchive)
-try { $macSealed = @($macZip.Entries | Where-Object { $_.FullName -like '*.app/Contents/_CodeSignature/CodeResources' }).Count }
+try { $macNames = @($macZip.Entries | ForEach-Object { $_.FullName }) }
 finally { $macZip.Dispose() }
-if ($macSealed -ne 1) { throw 'The macOS app is not signed. Export it with the ad-hoc code signature enabled and check the export log for CodeSign errors.' }
+if ($macNames -notcontains 'Demiurges.app/Contents/_CodeSignature/CodeResources') { throw 'The macOS app is not signed. Export it with the ad-hoc code signature enabled and check the export log for CodeSign errors.' }
+if ($macNames -notcontains 'README - macOS.txt') { throw 'Make the macOS package with tools/package_macos.py.' }
 $hashes = @{}
 foreach ($name in $names) {
     $file = Join-Path $AssetsDirectory $name
