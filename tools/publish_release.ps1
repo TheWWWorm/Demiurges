@@ -57,6 +57,15 @@ $names = @(
     "Demiurges-$Version-macos-universal.zip",
     "Demiurges-$Version-web.zip"
 ) + $windowsNames
+# Without its own signature the macOS app keeps the one of Godot's export
+# template, which does not match it, and macOS calls the download damaged.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$macArchive = Join-Path $AssetsDirectory "Demiurges-$Version-macos-universal.zip"
+if (-not (Test-Path -LiteralPath $macArchive -PathType Leaf)) { throw 'Missing macOS release artifact.' }
+$macZip = [IO.Compression.ZipFile]::OpenRead($macArchive)
+try { $macSealed = @($macZip.Entries | Where-Object { $_.FullName -like '*.app/Contents/_CodeSignature/CodeResources' }).Count }
+finally { $macZip.Dispose() }
+if ($macSealed -ne 1) { throw 'The macOS app is not signed. Export it with the ad-hoc code signature enabled and check the export log for CodeSign errors.' }
 $hashes = @{}
 foreach ($name in $names) {
     $file = Join-Path $AssetsDirectory $name
@@ -76,6 +85,8 @@ $downloadNotes = @"
 **[Download the Windows launcher]($downloadBase/Demiurges-Launcher-$launcherVersion-windows-x86_64.zip)** $dash recommended. Extract the entire ZIP into a folder, run **Demiurges Launcher.exe**, and choose **Install Demiurges**. This same ZIP is also used for automatic launcher updates.
 
 [Windows with the game included (offline package)]($downloadBase/Demiurges-$Version-windows-x86_64.zip) $dot [Linux]($downloadBase/Demiurges-$Version-linux-x86_64.tar.gz) $dot [macOS]($downloadBase/Demiurges-$Version-macos-universal.zip) $dot [Android]($downloadBase/Demiurges-$Version-android.apk) $dot [Play in your browser](https://demiurges.wwworm.com/)
+
+**macOS:** the app is not notarized, so macOS blocks the first start. Close the message, then choose **Open Anyway** under **System Settings > Privacy & Security**.
 
 Original Etherlords game files are required. The game component ZIP and JSON feed below are used automatically by the launcher.
 
