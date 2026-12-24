@@ -89,8 +89,7 @@ func options(key: String, level: int, mode: String) -> Dictionary:
 			if idx<0: continue
 			slots[idx]=swap[1]
 		var runes: Array=overrides.get("formulas",{}).get(key,p.books[key].recipes).duplicate()
-		for rune: String in runes.duplicate():
-			if not slots.has(ELAllodsData.RUNES[rune].spell): runes.erase(rune)
+		runes.assign(ELAllodsProfile.fitting(runes,slots))
 		result=p.choice(key,level,slots,runes if mode!="plain" else [])
 	else:
 		result=ELDuelPresets.choice(p,pool[key])

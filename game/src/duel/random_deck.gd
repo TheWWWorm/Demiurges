@@ -96,7 +96,7 @@ static func _allods_runes(books: ELAllodsProfile, preset: Dictionary, random: Ra
 	while not fitting.is_empty() and preset.artifacts.size() < ELAllodsProfile.RUNE_PLACES:
 		var code: String = fitting[random.randi() % fitting.size()]
 		preset.artifacts.append(code)
-		fitting = fitting.filter(func(other: String) -> bool: return ELAllodsProfile.base(other) != ELAllodsProfile.base(code))
+		fitting = fitting.filter(func(other: String) -> bool: return ELAllodsProfile.fitting(preset.artifacts + [other], preset.cards).size() > preset.artifacts.size())
 
 static func _pick(available: Dictionary, names: Array, random: RandomNumberGenerator) -> String:
 	var merged: Array = []

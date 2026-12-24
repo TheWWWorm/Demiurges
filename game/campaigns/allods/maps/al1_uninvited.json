@@ -111,7 +111,7 @@
 	{"id": 3, "color": "Black", "name": "AL_P_SYNTHETS"}
 ],
 "mobs": {
-	"zak": {"title": "AL_N_ZAK", "shape": "Allods-D00", "hero": true, "level": 1, "hp": 12, "deck": {"IC01": 3, "IC02": 3, "IC07": 4, "IC30": 1, "IS01": 1, "IS02": 4}, "normal": {"hp": 10}, "hard": {"hp": 10}},
+	"zak": {"title": "AL_N_ZAK", "shape": "Allods-D00", "hero": true, "level": 1, "hp": 12, "deck": {"IC01": 3, "IC02": 3, "IC07": 4, "IC30": 1, "IS01": 2, "IS02": 3}, "normal": {"hp": 10}, "hard": {"hp": 10}},
 	"hunter": {"title": "AL_N_HUNTER", "shape": "Allods-IC28", "hero": true, "level": 2, "hp": 13, "deck": {}},
 	"babur": {"title": "AL_N_BABUR", "shape": "Allods-D03", "hero": true, "level": 5, "hp": 20, "deck": {}},
 	"naya": {"title": "AL_N_NAYA", "shape": "Allods-D04", "hero": true, "level": 5, "hp": 20, "deck": {}},

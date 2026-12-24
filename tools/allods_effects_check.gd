@@ -163,8 +163,8 @@ func _missing(base: ELProfile, folders: Dictionary) -> void:
 	bare.open(base, folders, p.lia)
 	bare.packs.EI.textures.entries.erase("firearrowsmoke.mmp")
 	bare.packs.EI.sfx.entries.erase("magic/healing/start.wav")
-	bare.packs.EI.textures.entries.erase("teleport.mmp")
-	bare.packs.EI.sfx.entries.erase("magic/enlarge/start.wav")
+	bare.packs.EI.textures.entries.erase(ELAllodsEmitter.SHEETS[0x2030] + ".mmp")
+	bare.packs.EI.sfx.entries.erase(FX.sound_path(FX.FX[FX.SUMMON].cast).trim_prefix("@allods/"))
 	FX.bind(bare)
 	want("no arrow sheet, the host's stream", FX.cast("IS01"), FX.CAST.IS01)
 	want("no arrow sheet, the host's arrival", FX.arrival("IC13"), FX.ARRIVALS.IC13)
@@ -175,9 +175,9 @@ func _missing(base: ELProfile, folders: Dictionary) -> void:
 	want("a missing sound leaves the effect", FX.cast("IS08"), ["ei:heal"])
 	want("and is known to be missing", FX.has_sound(bare, "healing/start"), false)
 	var host_summon := ELCombatEffects.Table.summon_effect(p.id, "")
-	want("no portal sheet, the host's summon", ELCombatEffects.Table.card_effects(bare, "IC01"), [host_summon])
+	want("no lightning sheet, the host's summon", ELCombatEffects.Table.card_effects(bare, "IC01"), [host_summon])
 	want("and its time", ELCombatEffects.summon_delay(bare, "IC01") > 0.0)
-	want("no summon sound, the host's sound", not FX.has_sound(bare, "enlarge/start") and FX.stock(bare, FX.SUMMON) == host_summon)
+	want("no summon sound, the host's sound", not FX.has_sound(bare, FX.FX[FX.SUMMON].cast) and FX.stock(bare, FX.SUMMON) == host_summon)
 	bare.set_meta("ei_noise", PackedByteArray())
 	FX._bound = 0
 	FX.bind(bare)
@@ -315,10 +315,7 @@ func table(code: String) -> int:
 	for h: Dictionary in d.heroes:
 		while not h.hand.is_empty(): d._take_card(h.id, 0)
 	var side := d.active_side()
-	if ELAllodsData.RUNES.has(code):
-		d.setup.players[side].formulas = [code]
-		if not d.setup.players[side].cards.has(base): d.setup.players[side].cards[0] = base
-	d._give_card(side, base)
+	d._give_card(side, base, ELSpellCharges.loose_page(code))
 	return side
 
 func move(code: String, side: int) -> Dictionary:
@@ -464,8 +461,9 @@ func _summons() -> void:
 		var began := -1.0
 		var stood := -1.0
 		var ended := -1.0
-		var most := 0
-		var reach := 0.0
+		var struck := -1.0
+		var strokes := {}
+		var crackles := {}
 		for i in 150:
 			await tick()
 			if began < 0.0 and game.effects.requested.any(func(effect: String) -> bool: return effect.ends_with("ummon")): began = game.elapsed
@@ -474,17 +472,20 @@ func _summons() -> void:
 			if on == null or on.runs.is_empty():
 				if began >= 0.0 and ended < 0.0: ended = game.elapsed
 				continue
-			most = maxi(most, on.runs[0].items.size())
 			for item in on.runs[0].items:
-				if item.age == 2: reach = maxf(reach, Vector2(item.centre.x - game.models[id].global_position.x, item.centre.z - game.models[id].global_position.z).length())
+				if item.bolt == null: continue
+				struck = game.elapsed
+				var steep: bool = item.bolt.a.z - item.bolt.b.z > float(FX.FX[FX.SUMMON].sky) * 0.9
+				(strokes if steep else crackles)[item.get_instance_id()] = Vector2(item.centre.x - game.models[id].global_position.x, item.centre.z - game.models[id].global_position.z).length()
 		if card == native:
 			want(card + " keeps its colour's summon", game.effects.requested.has("GreenSummon") and not game.effects.requested.has(FX.SUMMON))
 			continue
 		want(card + " arrives in the Allods summon", game.effects.requested.count(FX.SUMMON), 1)
 		want(card + " stands there on the cue (%.2f)" % (stood - began), absf(stood - began - int(spec.hit) * STEP) <= 0.07)
-		want(card + " summon ends in time (%.2f)" % (ended - began), ended > stood and ended - began <= int(spec.frames) * STEP + 0.07)
-		want(card + " has the ring and the column", most, int(spec.parts[0][4].ring) + 1)
-		want(card + " has the ring at its one size (%.2f)" % reach, absf(reach / stage().unit - float(spec.parts[0][4].wide)) < 0.2)
+		want(card + " is struck in time (%.2f)" % (struck - began), struck > stood and struck - began <= int(spec.frames) * STEP + 0.07)
+		want(card + " summon leaves only stars for a moment (%.2f)" % (ended - began), ended > struck and ended - began <= int(spec.frames) * STEP + 0.4)
+		want(card + " is struck three times, after some crackling (%d)" % crackles.size(), strokes.size() == 3 and crackles.size() >= 2)
+		want(card + " stands where the lightning struck", strokes.values().all(func(away: float) -> bool: return away < 0.1))
 		for slot: String in ["cast", "land"]: want(card + " is heard, " + slot, game.battle_audio.requested.has(FX.sound_path(spec[slot])))
 		want(card + " without the host's sound", game.battle_audio.requested.has(game.battle_audio.effect_sound(table.summon_effect(p.id, ""))), false)
 		want(card + " summon leaves no node", strays(), 0)

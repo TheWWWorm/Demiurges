@@ -291,6 +291,7 @@ func face(host: Control, area: Rect2, data: Dictionary, full:=true) -> Control:
 		while px>13 and _text_height(body,text,w-48,px)>lines-minf(w*0.64,h*0.51):
 			px-=1
 		edge=floorf(minf(edge,maxf(minf(w*0.54,h*0.45),lines-maxf(30,_text_height(body,text,w-48,px)))))
+	edge=minf(edge,data.get("picture",edge))
 	var x:=roundf((w-edge)/2.0)
 	var y:=29
 	panel(node,Rect2(x-4,y-4,edge+8,edge+8),"slot")

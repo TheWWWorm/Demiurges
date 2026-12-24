@@ -649,7 +649,9 @@ static func fair_view(duel: ELDuel, viewer: int) -> ELDuel:
 		hero.drawn.clear()
 		hero.hand_slots.fill(-1)
 		for i in hero.hand.size():
-			if int(duel.heroes[other].hand_slots[i]) < 0: continue
+			if int(duel.heroes[other].hand_slots[i]) < 0:
+				hero.hand_slots[i] = duel.heroes[other].hand_slots[i]
+				continue
 			var page := ELSpellCharges.choose(hero, seen.random_index)
 			if page >= 0:
 				hero.hand[i] = hero.deck[page]
@@ -3516,10 +3518,16 @@ static func _casts(ctx: Context, line: Line, s: ELDuel, side: int) -> void:
 	for i in range(hero.hand.size() - 1, -1, -1):
 		var card: String = hero.hand[i]
 		if ctx.restricted and i < hero.hand_slots.size() and int(hero.hand_slots[i]) >= 0: continue
-		if seen.has(card): continue
-		seen[card] = true
+		# A copy with a rune on it is a choice of its own.
+		var rune: String = (s as ELAllodsDuel).rune_at(side, i) if s is ELAllodsDuel else ""
+		if seen.has(card + rune): continue
+		seen[card + rune] = true
 		if s is ELAllodsDuel and s.island(card):
+			# The ordinary spell is cast from a copy without a rune, if there is one.
+			var spare: bool = not rune.is_empty() and range(hero.hand.size()).any(func(other: int) -> bool:
+				return hero.hand[other] == card and (s as ELAllodsDuel).rune_at(side, other).is_empty() and not (ctx.restricted and int(hero.hand_slots[other]) >= 0) and s.hand_uses(side, other) != 0)
 			for move: Dictionary in s.island_commands(i):
+				if spare and int(move.power) == 0: continue
 				var priority := (s as ELAllodsDuel).cast_priority(move)
 				move.card = card
 				_add(line, move, priority, MOVE_CAST)

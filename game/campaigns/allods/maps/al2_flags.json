@@ -167,7 +167,7 @@
 	{"id": 7, "color": "Red", "name": "AL_P_CHAOTS", "friends": [1, 4]}
 ],
 "mobs": {
-	"zak": {"title": "AL_N_ZAK", "shape": "Allods-D00", "hero": true, "level": 4, "hp": 19, "deck": {"IC01": 3, "IC02": 3, "IC07": 4, "IC30": 1, "IS01": 1, "IS02": 4}},
+	"zak": {"title": "AL_N_ZAK", "shape": "Allods-D00", "hero": true, "level": 4, "hp": 19, "deck": {"IC01": 3, "IC02": 3, "IC07": 4, "IC30": 1, "IS01": 2, "IS02": 3}},
 	"airy": {"title": "AL_N_AIRY", "shape": "Allods-D05", "hero": true, "level": 5, "hp": 20, "deck": {}},
 	"naya": {"title": "AL_N_NAYA", "shape": "Allods-D04", "hero": true, "level": 5, "hp": 20, "deck": {}},
 	"babur": {"title": "AL_N_BABUR", "shape": "Allods-D03", "hero": true, "level": 5, "hp": 20, "deck": {}},

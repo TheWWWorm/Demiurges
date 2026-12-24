@@ -775,7 +775,6 @@ func _add_group(group: String, excluded: Array) -> void:
 	var offset := shift(group)
 	var list := rows(group, [], ["Res1"] + excluded)
 	list.sort_custom(func(a: Dictionary, b: Dictionary): return _layer(a) < _layer(b))
-	var panel_tiles: Array[Dictionary] = []
 	var continuous_backing := edition == "el2" and group in ["SelectCampaign", "GlobalMapA6"]
 	for row: Dictionary in list:
 		var piece := cut(row, offset)
@@ -783,50 +782,6 @@ func _add_group(group: String, excluded: Array) -> void:
 		piece.masks = row.masks
 		if continuous_backing: piece.continuous_backing = true
 		_pieces.append(piece)
-		if group == "Duel" and row.masks.has("Type1") and row.masks.has("Last"):
-			panel_tiles.append(piece)
-	if panel_tiles.size() > 1: _mark_panel_joins(panel_tiles)
-
-## Restore the original color and alpha where the sharpened tiles meet.
-func _mark_panel_joins(tiles: Array[Dictionary]) -> void:
-	var bounds: Rect2 = tiles[0].rect
-	for tile: Dictionary in tiles: bounds = bounds.merge(tile.rect)
-	for tile: Dictionary in tiles:
-		var rect: Rect2 = tile.rect
-		tile.joins = [rect.position.x > bounds.position.x, rect.position.y > bounds.position.y,
-			rect.end.x < bounds.end.x, rect.end.y < bounds.end.y]
-		if not tile.texture.changed.is_connected(_forget_joined_tiles):
-			tile.texture.changed.connect(_forget_joined_tiles)
-
-func _forget_joined_tiles() -> void:
-	for piece: Dictionary in _pieces: piece.erase("joined")
-	if is_instance_valid(art): art.queue_redraw()
-
-static func _joined_tile(texture: Texture2D, source: Rect2i, joins: Array) -> ImageTexture:
-	var original: Image = texture.get_meta(ELIconUpscale.ORIGINAL)
-	var sharp := texture.get_image()
-	if sharp == null or original == null or original.is_empty(): return null
-	var factor := sharp.get_width() / original.get_width()
-	if factor < 2: return null
-	var cropped := sharp.get_region(Rect2i(source.position * factor, source.size * factor))
-	cropped.convert(Image.FORMAT_RGBA8)
-	var edge := ELTexture.readable(original).get_region(source)
-	edge.convert(Image.FORMAT_RGBA8)
-	edge.resize(cropped.get_width(), cropped.get_height(), Image.INTERPOLATE_BILINEAR)
-	var band := 6 * factor
-	for side in 4:
-		if not joins[side]: continue
-		var vertical := side % 2 == 0
-		var across := cropped.get_width() if vertical else cropped.get_height()
-		var length := cropped.get_height() if vertical else cropped.get_width()
-		for distance in mini(band, across):
-			var at := distance if side < 2 else across - 1 - distance
-			var amount := 1.0 - smoothstep(0.0, float(band), float(distance))
-			for along in length:
-				var pixel := Vector2i(at, along) if vertical else Vector2i(along, at)
-				cropped.set_pixelv(pixel, cropped.get_pixelv(pixel).lerp(edge.get_pixelv(pixel), amount))
-	cropped.generate_mipmaps()
-	return ImageTexture.create_from_image(cropped)
 
 static func _layer(row: Dictionary) -> int:
 	for index in [3, 2, 1]:
@@ -944,12 +899,6 @@ func _draw_art() -> void:
 		if piece.get("continuous_backing", false):
 			art.draw_texture_rect_region(_backing_sheet(piece.texture), piece.rect, piece.source)
 			continue
-		if piece.has("joins") and piece.texture.has_meta(ELIconUpscale.ORIGINAL):
-			if not piece.has("joined"): piece.joined = _joined_tile(piece.texture, Rect2i(piece.source), piece.joins)
-			if piece.joined != null:
-				art.draw_texture_rect(piece.joined, piece.rect, false)
-				continue
-		piece.erase("joined")
 		art.draw_texture_rect_region(piece.texture, piece.rect, piece.source)
 
 ## These backings are continuous paintings split into atlas tiles. Sharpening

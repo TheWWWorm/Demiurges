@@ -455,29 +455,47 @@ func _play_ground(run: Run, spec: Dictionary, _from: Array, to: Array) -> void:
 			_at(run, float(part[3]) if part.size() > 3 else 0.0, _stand.bind(run, spec, part, foot))
 		if spec.get("lamp", false): _flash(run, spec, world(body(target)))
 
-## The ring a creature steps out of: one size for all of them, as the host's
-## summons are, and on the ground also under a flyer.
-func _play_summon(run: Run, spec: Dictionary, _from: Array, to: Array) -> void:
+## The lightning a creature arrives in: of one size for all of them, as the
+## host's summons are, and down to the ground also under a flyer.
+func _play_storm(run: Run, spec: Dictionary, _from: Array, to: Array) -> void:
 	for target: Node3D in to:
 		var foot := ei(target.global_position)
-		for part: Array in spec.parts:
-			var ring: Dictionary = part[4] if part.size() > 4 else {}
-			var count := int(ring.get("ring", 1))
-			for i in count:
-				var place := foot
-				if count > 1:
-					place += Vector3(cos(TAU * i / count), sin(TAU * i / count), 0) * float(ring.wide)
-					place.z = maxf(ground(place.x, place.y), foot.z)
-				# Its lamp lights for the whole ring: a source for each puff
-				# would crowd out the arena's own lights.
-				_at(run, float(part[3]), _stand.bind(run, spec if count == 1 else spec.merged({"glow": 0.0}, true), part, place))
-		# The light grows until the creature is there and dies away after it.
+		# It crackles over the ground, then strikes three times, each stroke on
+		# a way of its own.
+		for crackle in 3: _at(run, run.hit * (0.35 + 0.2 * crackle), _crackle.bind(run, spec, foot))
+		for stroke in 3: _at(run, run.hit + TICK * (stroke * 4 - 1), _descend.bind(run, spec, foot, stroke))
+		# A glimmer gathers, the stroke lights the place up, and it dies away.
 		var places := PackedVector3Array()
 		var levels := PackedFloat32Array()
+		var hit := int(spec.hit)
 		for i in int(spec.frames):
 			places.append(target.global_position + Vector3(0, 2.3, 0))
-			levels.append(float(spec.light) * minf(float(i) / float(spec.hit), 1.0 - float(i - int(spec.hit)) / float(int(spec.frames) - int(spec.hit))))
+			var left := 1.0 - float(i - hit) / float(int(spec.frames) - hit)
+			levels.append(float(spec.light) * (0.2 * i / hit if i < hit else left * left))
 		_lamp(places, spec.reach / unit, HUES[spec.hue], levels)
+
+func _crackle(run: Run, spec: Dictionary, foot: Vector3) -> void:
+	var turn := TAU * (rnd() % 360) / 360.0
+	var item := bolt(foot + Vector3(cos(turn), sin(turn), 0.5) * 1.3, foot + Vector3(0, 0, 0.15), 1.2, false, 1, run)
+	if item == null: return
+	item.ticks = 2
+	item.hue = HUES[spec.hue]
+	item.strength = 3.0
+
+func _descend(run: Run, spec: Dictionary, foot: Vector3, stroke: int) -> void:
+	var turn := TAU * (rnd() % 360) / 360.0
+	var above := foot + Vector3(cos(turn) * 1.5, sin(turn) * 1.5, spec.sky)
+	var item := bolt(above, foot + Vector3(0, 0, 0.2), float(spec.power) * (1.0 - 0.3 * stroke), false, 5 - stroke, run)
+	if item != null:
+		item.bolt.bend = spec.bend
+		item.ticks = 3 if stroke == 0 else 2
+		item.hue = HUES[spec.hue]
+		item.strength = 6.0
+	if stroke > 0: return
+	var blast := emit(0x2030, foot, spec.size, null, {"rate": 0.5}, run)
+	if blast != null:
+		blast.hue = HUES[spec.hue]
+		blast.strength = 5.0
 
 func _stand(run: Run, spec: Dictionary, part: Array, foot: Vector3) -> void:
 	var options := {"seconds": part[2]}

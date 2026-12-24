@@ -158,8 +158,28 @@ func _place(base: ELProfile, id: String) -> void:
 		things.append({"name": "%s at (%.0f, %.0f)" % [one.thing.model, one.where.origin.x, one.where.origin.z], "one": one, "box": box, "shape": body.generate_triangle_mesh(), "back": one.where.affine_inverse()})
 	_whole(id, base, maker, things)
 	_rests(id, maker, things)
+	_dressed(id, maker, things)
+	_lamps(id, stage)
 	_views(id, stage, things)
 	stage.free()
+
+## Everything a place is dressed with by name found room there.
+func _dressed(id: String, maker: ELAllodsArenas, things: Array[Dictionary]) -> void:
+	var there := things.map(func(entry: Dictionary) -> Dictionary: return entry.one.thing)
+	for thing: Dictionary in maker._added():
+		if thing.strewn: continue
+		want("%s has its %s at %s" % [id, thing.model, thing.at], there.any(func(one: Dictionary) -> bool: return one.kind == "prop" and one.model == thing.model and one.at.is_equal_approx(thing.at)))
+
+## The Compatibility renderer lights a mesh with eight lamps. No piece of the
+## land takes more than five, which leaves three for spells.
+func _lamps(id: String, stage: ELArena) -> void:
+	want(id + " has light at night", stage._window_lamps.size() > 1)
+	for name: String in stage._ground.parts:
+		var box: AABB = (stage._ground.parts[name] as MeshInstance3D).mesh.get_aabb()
+		var count := 0
+		for lamp in stage._window_lamps:
+			if AABB(lamp.position - Vector3.ONE * lamp.omni_range, Vector3.ONE * lamp.omni_range * 2.0).intersects(box): count += 1
+		want("%s %s is lit by few lamps (%d)" % [id, name, count], count <= 5)
 
 static func _flat(at: Vector3) -> Vector2:
 	return Vector2(at.x, at.z)

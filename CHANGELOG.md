@@ -7,15 +7,16 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 ### Evil Islands (optional, desktop)
 
 - **New campaign for Etherlords II: The Unlocked Door.** Zak returns to Gipath and finds the armies of all four Etherlords there. A prologue, four missions and an epilogue on their own maps, voiced in English and Russian, with the floating island as the map before each mission. It needs the files of Evil Islands. Lost in Astral is optional.
-- **The Book of the Allods**: a fifth set of cards, heroes and ready-made decks for duels in both games. Runes give a spell of the deck a second, stronger version to choose from in battle. Decks are edited in the ordinary deck editor.
+- **The Book of the Allods**: a fifth set of cards, heroes and ready-made decks for duels in both games. A rune on a card gives it a second, stronger version to choose from in battle. Decks are edited in the ordinary deck editor.
 - **Evil Islands** at the top left of the main menu switches it on or off and sets up its files: an installed folder, the GOG installer or the Lost in Astral disc. The files of an installed Cursed Lands are found by themselves.
-- Seven battlefields made from places of Evil Islands, its music on the campaign's maps and in duels with the Allods, a summoning effect of their own, and win and lose screens made from its figures.
+- Seven battlefields made from places of Evil Islands, its music on the campaign's maps and in duels with the Allods, summoned creatures that arrive in a stroke of lightning, and win and lose screens made from its figures.
 
 ### Both games
 
 - French game versions are supported: their texts and fonts load, and the remake's own menus, messages and puzzles are in French (#483).
 - Fixed battles that never went on after some casts, such as a Pale Enchanter's Mystic (#484 may be the same fault).
 - Buttons added by the remake play the menus' button sounds.
+- Sharper art: the menu buttons have smooth outlines, and their frames and those of the deck editor join without dark cuts.
 - Stasis breaks with its dispel effect when the ether for it runs out (#486). Hand cards stay readable while you choose the X of a creature's ability (#487). Jumpers returning from the graveyard, and creatures killed by Rage as they arrive, play their animations (#488, #493).
 - Descriptions of a number of spells now say whose turn they wait for and what they do in the Colourless Plane (#491, #498, #500).
 - Network duels: when the opponent leaves, the other player is told at once instead of after two minutes.

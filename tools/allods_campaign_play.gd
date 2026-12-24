@@ -308,8 +308,8 @@ func _step(step: Dictionary) -> void:
 	elif step.has("runes"):
 		var hero := state.object(state.main_hero)
 		for code: String in step.runes:
-			if not hero.get("recipes", []).has(code): _problem("rune %s is not known" % code)
-		hero.formulas = step.runes.filter(func(code: String) -> bool: return hero.get("recipes", []).has(code))
+			if step.runes.count(code) > hero.get("recipes", []).count(code): _problem("rune %s is not known" % code)
+		hero.formulas = step.runes.filter(func(code: String) -> bool: return step.runes.count(code) <= hero.get("recipes", []).count(code))
 		at_step += 1
 	elif step.has("check"):
 		if not _lua(str(step.check)): _problem("check failed: " + str(step.check))
@@ -455,6 +455,8 @@ func _deck(wanted: Dictionary) -> void:
 		if int(owned[code]) <= 0: owned.erase(code)
 	hero.cards.assign(next)
 	hero.spell_stock = owned
+	# Every rune that finds a card in the new deck goes on it.
+	hero.formulas = ELAllodsProfile.fitting(hero.get("recipes", []), hero.cards)
 	_note("deck " + str(_counted(hero.cards)))
 
 # --- Battles --------------------------------------------------------------------

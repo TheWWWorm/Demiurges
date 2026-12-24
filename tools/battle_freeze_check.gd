@@ -92,7 +92,7 @@ func _book(books: Dictionary, faction: String, rng: RandomNumberGenerator, size:
 		if result.count(card) < 4: result.append(card)
 	return result.slice(0, size)
 
-## Up to two runes for spells the book holds.
+## A few runes for cards the book holds.
 func _runes(profile: ELProfile, player: Dictionary, rng: RandomNumberGenerator) -> void:
 	var keys: Array = ELAllodsProfile.Data.RUNES.keys().filter(func(key: String) -> bool: return profile.definitions.has(key))
 	player.formulas = []

@@ -70,10 +70,10 @@ func handover() -> void:
 	await idle()
 	want("new hand",game.hot_side==game.duel.active_side() and not game.hot_pending)
 
-func tap(key: String) -> void:
+func tap(key: String, rune:="") -> void:
 	var h: Dictionary=d.heroes[d.active_side()]
 	while not h.hand.is_empty(): d._take_card(h.id,0)
-	d._give_card(h.id,key)
+	d._give_card(h.id,rune if not rune.is_empty() else key)
 	game._refresh()
 	await idle()
 	want(key+" human turn",game._human_turn())
@@ -357,7 +357,8 @@ func launch() -> void:
 	screen._inspect_card("IC12")
 	want("rune choices stay in place",screen.focus,"IS01")
 	screen._rune("IR01")
-	want("replace rune",screen.recipes.has("IR01") and not screen.recipes.has("IR02"))
+	want("add a rune",screen.recipes.has("IR01"))
+	want("as many as its spell has cards",screen.recipes.filter(func(code: String):return code in ["IR01","IR02"]).size()<=screen.selection.count("IS01"))
 	await snap("edit-rune")
 	screen._mode(true)
 	want("researched starter",screen.selection,screen.book.deck_slots("D00"))
@@ -469,7 +470,7 @@ func choices() -> void:
 	want("Clairvoyance costs one",d.heroes[0].mana,amount-1)
 	var victim:=await spawn(1,"IC16")
 	var other:=await spawn(1,"IC21")
-	await tap("IS01")
+	await tap("IS01","IR02")
 	amount=d.heroes[0].mana
 	await snap("formula")
 	await pick("IR02")

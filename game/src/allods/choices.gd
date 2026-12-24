@@ -19,10 +19,9 @@ static func needed(d: ELAllodsDuel, index: int) -> bool:
 	var key: String=cards[index]
 	if not d.island(key): return false
 	if d.target_kind(key) in ["grave","enchantment","draw"] or key=="IC11": return true
-	if not d.prepared(d.active_side(),key).is_empty():
-		for move: Dictionary in d.island_commands(index):
-			if move.power: return true
-	return false
+	# A card with a rune always shows both versions, also when only one of them
+	# can be cast: the other one says why not.
+	return not d.rune_at(d.active_side(),index).is_empty()
 
 ## Question the Dead always draws two. In an island duel the identity of
 ## our payment matters only if we can bring that creature back later.
@@ -63,7 +62,9 @@ func offer(d: ELAllodsDuel, index: int) -> void:
 		var slot: int=move.grave
 		var line: Dictionary
 		if key=="IS11":
-			line=read_card(d.catalogue(),d.draw_menu(owner)[slot].card)
+			var pick: Dictionary=d.draw_menu(owner)[slot]
+			line=read_card(d.catalogue(),pick.card)
+			if not pick.rune.is_empty(): line.hint=_t("Rune: %s")%d.catalogue().rune_caption(pick.rune)
 		elif targets=="grave" and id>=0:
 			var grave: Array=d.heroes[id].grave
 			var card: String=grave[slot]
@@ -104,12 +105,24 @@ func offer(d: ELAllodsDuel, index: int) -> void:
 			line=read_card(d.catalogue(),key)
 			line.price=d.cost(key)
 			line.title=d.card_name(held)
-			line.tag=d.catalogue().definitions[key].rune_name if move.power else _t("Original spell")
+			line.tag=_t("Rune: %s")%d.catalogue().rune_caption(key) if move.power else _t("Without the rune")
 			if d.target_kind(key)=="creature":
 				move=move.duplicate()
 				move.target=-2 # Next click selects a figure directly in the arena.
 		line.move=move
 		actions.append(line)
+	var rune:=d.rune_at(owner,index)
+	for code: String in [held,rune]:
+		if rune.is_empty() or offered.has(code): continue
+		var line:=read_card(d.catalogue(),code)
+		line.price=d.cost(code)
+		line.title=d.card_name(held)
+		line.tag=_t("Rune: %s")%d.catalogue().rune_caption(code) if code==rune else _t("Without the rune")
+		line.blocked=true
+		line.hint=_t("Needs %d ether, you have %d")%[d.cost(code),d.available_mana(owner)] if d.available_mana(owner)<d.cost(code) else _t(d.version_error(index,code))
+		line.move={}
+		if code==held: actions.push_front(line)
+		else: actions.append(line)
 	# Grave copies are grouped by owner and identity. Resolve a sole option
 	# directly, after grouping. Show Acid Blast even with one enchantment
 	# so the player can see which creature will be wounded before casting.
@@ -177,13 +190,19 @@ func _render() -> void:
 		b.name="Choice"+str(i)
 		b.pivot_offset=area.size*0.5
 		var card:=face(b,Rect2(Vector2.ZERO,area.size),item)
+		if item.get("blocked",false):
+			card.modulate=Color(0.5,0.5,0.5)
+			strip(b,Rect2(18,h-61,w-36,31),item.hint,17,CORAL)
+			b.disabled=true
+			b.focus_mode=Control.FOCUS_NONE
+			b.mouse_default_cursor_shape=Control.CURSOR_ARROW
 		var rules:=card.get_node("Rules") as Label
 		if rules.max_lines_visible>0: attached.insert(0,_t(item.text))
 		if not attached.is_empty(): b.tooltip_text="\n".join(attached)
 		if not vision:
 			var key_label:=label(b,Rect2(40,0,w-80,22),str(i+1),17,LIT,true,CENTER)
 			key_label.add_theme_constant_override("outline_size",4)
-		b.mouse_entered.connect(b.grab_focus)
+		if not b.disabled: b.mouse_entered.connect(b.grab_focus)
 		b.focus_entered.connect(_light.bind(b,true))
 		b.focus_exited.connect(_light.bind(b,false))
 		ELUiSounds.bind(b,battle.profile,"DuEdit")
@@ -201,7 +220,10 @@ func _render() -> void:
 		button(sheet,Rect2(774,y,175,43),"Next    ›",_turn.bind(PAGE)).disabled=offset+PAGE>=actions.size()
 		label(sheet,Rect2(955,y,82,43),page,19,LIT,true,CENTER)
 	button(sheet,Rect2(539,y,202,43),"Close" if vision else "Cancel   ·   Esc",cancel)
-	if n>0: _tiles[0].grab_focus()
+	for tile in _tiles:
+		if tile.disabled: continue
+		tile.grab_focus()
+		break
 
 func _light(b: Button, on: bool) -> void:
 	if not b.is_inside_tree(): return
@@ -239,7 +261,7 @@ func _input(event: InputEvent) -> void:
 		var number:=int(event.keycode)-KEY_1
 		if number>=0 and number<_tiles.size() and not vision:
 			get_viewport().set_input_as_handled()
-			_choose(actions[offset+number].move)
+			if not _tiles[number].disabled: _choose(actions[offset+number].move)
 		elif event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
 			get_viewport().set_input_as_handled()
 			_turn(-PAGE if event.keycode==KEY_PAGEUP else PAGE)

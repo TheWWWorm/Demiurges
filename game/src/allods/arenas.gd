@@ -26,29 +26,59 @@ extends RefCounted
 ##   add      things to dress it with: [a prop of the campaign map, x, z in
 ##            arena units, degrees, colour of a light in it]
 ##   strew    [a prop, how many, from, to units from the middle], anywhere
+##   paint    [a tile of the ground as [sheet, number], x, z, half its length and
+##            width, degrees]: a patch of another ground with a ragged edge
+##   moon     the colour the open sky gives a night there
+##   air      what moves in it: snow, leaves, fireflies, or [mist, colour]
 
 const PLACES := {
-	"Allods.Village": {"names": ["Gipath village", "Деревня на Гипате"], "map": "zone1", "at": [192.0, 122.0], "like": "Green.001", "sky": ["Blue.001", [0, 1, ~1, ~0]], "colour": 0.78, "haze": "a9b6c6",
-		"strew": [["grass_tuft", 34, 14, 44], ["fern", 8, 15, 40], ["fir", 8, 44, 55]],
-		"add": [["gipath_hut2", 11.5, -19.5, -20], ["well", -9.5, -13.5, 0], ["cart", 2.5, -16.5, 25], ["crate", 15.2, -8.0, 20], ["barrel", 16.2, -6.4, 0], ["barrel", 15.0, -5.4, 70], ["sack", 16.6, -8.6, 130],
+	"Allods.Village": {"names": ["Gipath village", "Деревня на Гипате"], "map": "zone1", "at": [192.0, 122.0], "like": "Green.001", "sky": ["Blue.001", [0, 1, ~1, ~0]], "colour": 0.78, "haze": "a9b6c6", "moon": "48566f", "air": ["fireflies", "leaves"],
+		"paint": [[[0, 1], 13.0, -10.5, 4.5, 2.0, -35], [[0, 1], -14.5, 8.0, 3.0, 1.8, 10]],
+		"strew": [["bush", 10, 16, 40], ["mushroom_brown", 5, 14, 26], ["rock_low", 3, 17, 34], ["grass_tuft", 34, 14, 44], ["fern", 8, 15, 40], ["fir", 8, 44, 55]],
+		"add": [["torch_pole", -13.4, -11.2, 40], ["torch_pole", 16.6, 1.4, 200], ["torch_pole", 6.8, 16.2, 100], ["basket_yellow", 13.6, -9.6, 0], ["kettle", -4.0, -16.4, 0], ["log", -8.0, -18.0, 70],
+			["gipath_hut2", 11.5, -19.5, -20], ["well", -9.5, -13.5, 0], ["crate", 15.2, -8.0, 20], ["barrel", 16.2, -6.4, 0], ["barrel", 15.0, -5.4, 70], ["sack", 16.6, -8.6, 130],
 			["campfire", -15.5, -5.5, 0], ["bench", -17.4, -4.0, 80], ["training_dummy", 17.4, 5.0, 200], ["training_dummy", 18.4, 8.6, 230], ["hide_rack", 3.0, 17.0, 180], ["barrow", -5.0, 15.6, 40], ["crate", -14.6, 9.0, 0], ["barrel", -15.6, 7.4, 0], ["signpost1", 10.4, 14.2, 200]]},
-	"Allods.Ruins": {"names": ["Ruins of Gipath", "Руины на Гипате"], "map": "zone1", "at": [63.0, 139.0], "like": "Green.002", "sky": ["Blue.001", [0, 1, ~1, ~0]], "colour": 0.78, "haze": "a9b6c6",
-		"strew": [["grass_tuft", 44, 14, 46], ["fern", 18, 14, 42], ["joon_rubble", 3, 18, 34], ["flat_stone", 5, 15, 36], ["mushroom_brown", 6, 15, 30], ["stump", 3, 17, 34], ["fir", 10, 30, 54]],
-		"add": [["joon_colonnade_broken", 1.0, -17.5, 8], ["joon_rubble", -12.5, -13.5, 40], ["joon_column_broken", 16.0, 3.5, 0], ["joon_column", -16.0, 2.5, 0], ["joon_bird", 12.5, 14.0, 222], ["joon_column_broken", -6.0, 16.5, 60], ["joon_post", 4.5, 15.2, 20], ["fern", 14.6, -5.0, 0], ["fern", -14.4, -4.5, 50], ["fern", -13.0, 10.5, 90]]},
-	"Allods.DeadCity": {"names": ["Dead City", "Мёртвый город"], "map": "zone9", "at": [297.0, 168.0], "like": "Black.002", "sky": ["Fort.001", [0, ~0, 0, ~0]], "colour": 0.7, "haze": "8d8d84",
-		"strew": [["dead_tree1", 16, 34, 55], ["dead_tree2", 16, 34, 55], ["gravestone1", 6, 22, 46], ["grave", 4, 22, 46], ["grass_tuft", 16, 14, 40]],
-		"add": [["gravestone1", 6.0, -14.6, 10], ["grave", -14.8, -6.5, 80], ["gravestone2", -15.2, -3.2, 95], ["gravestone1", 15.4, 6.5, 260], ["dead_tree1", 17.5, -7.5, 0], ["dead_tree2", -15.5, 9.5, 0], ["ruin_wall", 4.5, 17.5, 175], ["bones", 13.8, -3.6, 0], ["iron_torch", -10.0, -13.6, 0], ["iron_torch", 11.0, -13.4, 0], ["iron_torch", 10.5, 13.8, 0], ["iron_torch", -10.5, 13.6, 0]]},
-	"Allods.Ingos": {"names": ["Ingos settlement", "Посёлок на Ингосе"], "map": "zone11", "at": [289.0, 325.0], "like": "Blue.001", "sky": ["Blue.001", [0, 1, ~1, ~0]], "haze": "c3d2e2",
+	"Allods.Ruins": {"names": ["Ruins of Gipath", "Руины на Гипате"], "map": "zone1", "at": [63.0, 139.0], "like": "Green.002", "sky": ["Blue.001", [0, 1, ~1, ~0]], "colour": 0.78, "haze": "a9b6c6", "moon": "4a5a7c", "air": ["fireflies", "leaves", ["mist", Color(0.69, 0.74, 0.76, 0.2)]],
+		"paint": [[[0, 1], 6.0, -14.0, 6.5, 2.4, 20], [[0, 48], 14.5, 9.5, 4.0, 2.4, 70], [[0, 48], -14.0, -8.5, 4.0, 2.4, 40]],
+		"strew": [["bush", 12, 16, 40], ["rock_low", 5, 16, 36], ["rock_split", 6, 15, 36], ["mushroom_blue", 7, 14, 28], ["grass_tuft", 44, 14, 46], ["fern", 18, 14, 42], ["joon_rubble", 3, 18, 34], ["flat_stone", 5, 15, 36], ["mushroom_brown", 6, 15, 30], ["stump", 3, 17, 34], ["fir", 10, 30, 54]],
+		"add": [["joon_bird_idol", 8.8, -16.6, 335, "5a9aff"], ["joon_bird_idol", -8.4, -15.8, 25, "5a9aff"], ["campfire", 15.2, -3.0, 0], ["log", 18.4, -5.4, 60], ["sack", 13.9, -0.6, 0], ["crate", 15.6, 0.4, 25], ["joon_block", -9.0, 12.8, 30],
+			["joon_colonnade_broken", 1.0, -17.5, 8], ["joon_rubble", -12.5, -13.5, 40], ["joon_column_broken", 16.6, 5.0, 0], ["joon_column", -16.0, 2.5, 0], ["joon_bird", 12.5, 14.0, 222], ["joon_column_broken", -6.0, 16.5, 60], ["joon_post", 4.5, 15.2, 20], ["fern", -14.4, -4.5, 50], ["fern", -13.0, 10.5, 90]]},
+	"Allods.DeadCity": {"names": ["Dead City", "Мёртвый город"], "map": "zone9", "at": [297.0, 168.0], "like": "Black.002", "sky": ["Fort.001", [0, ~0, 0, ~0]], "colour": 0.7, "haze": "8d8d84", "moon": "5a6a72", "air": [["mist", Color(0.65, 0.67, 0.65, 0.26)]],
+		"strew": [["rock_split", 5, 15, 34], ["bones", 3, 14, 26], ["dead_tree1", 16, 34, 55], ["dead_tree2", 16, 34, 55], ["gravestone1", 6, 22, 46], ["grave", 4, 22, 46], ["grass_tuft", 16, 14, 40]],
+		"add": [["iron_torch", 1.5, -15.8, 0], ["gravestone2", 8.6, -14.8, -15], ["grave", 3.8, -15.6, 5], ["cow_skull", 12.8, -5.6, 40],
+			["gravestone1", 6.0, -14.6, 10], ["grave", -14.8, -6.5, 80], ["gravestone2", -15.2, -3.2, 95], ["gravestone1", 15.4, 6.5, 260], ["dead_tree1", 17.5, -7.5, 0], ["dead_tree2", -15.5, 9.5, 0], ["ruin_wall", 4.5, 17.5, 175], ["bones", 15.0, -3.6, 0], ["iron_torch", -10.0, -13.6, 0], ["iron_torch", 11.0, -13.4, 0], ["iron_torch", 10.5, 13.8, 0], ["iron_torch", -10.5, 13.6, 0]]},
+	"Allods.Ingos": {"names": ["Ingos settlement", "Посёлок на Ингосе"], "map": "zone11", "at": [289.0, 325.0], "like": "Blue.001", "sky": ["Blue.001", [0, 1, ~1, ~0]], "haze": "c3d2e2", "moon": "3a4866", "air": ["snow"],
 		"strew": [["snow_fir", 30, 40, 56], ["snow_oak", 5, 40, 54]],
-		"add": [["snow_fir", -13.5, -15.0, 0], ["snow_fir", 18.5, -6.5, 60], ["wagon", 9.0, -15.5, 25], ["barrel", 15.0, 2.0, 0], ["crate", 15.4, 3.8, 15], ["crate", 14.8, 5.4, 60], ["ingos_awning", -2.0, 19.0, 180], ["snow_fir", 14.5, 14.0, 0], ["crate", -14.8, 4.0, 0], ["sack", -14.4, 5.6, 0], ["bonfire", -16.0, -4.0, 0]]},
-	"Allods.Suslanger": {"names": ["Suslanger", "Суслангер"], "map": "zone17", "at": [214.0, 112.0], "like": "Red.001", "colour": 0.66, "haze": "c9a98c",
+		"add": [["great_fire", 2.0, -16.6, 0], ["log", -2.6, -17.2, 70], ["torch_pole", 14.0, -8.0, 220], ["torch_pole", -14.6, -8.8, 30], ["torch_pole", 13.8, 9.0, 160], ["barrel", 13.2, -11.8, 40], ["crate", -12.4, -11.6, 20], ["barrel", -11.0, -12.6, 0], ["sack", 12.0, -12.6, 0], ["log_split", -9.0, 16.0, 15], ["barrow", 14.0, -4.6, 200],
+			["snow_fir", -13.5, -15.0, 0], ["snow_fir", 18.5, -6.5, 60], ["wagon", 9.0, -15.5, 25], ["barrel", 15.0, 2.0, 0], ["crate", 15.4, 3.8, 15], ["crate", 14.8, 5.4, 60], ["ingos_awning", -2.0, 23.5, 180], ["snow_fir", 14.5, 14.0, 0], ["crate", -14.8, 4.0, 0], ["sack", -14.4, 5.6, 0], ["bonfire", -16.0, -4.0, 0]]},
+	"Allods.Suslanger": {"names": ["Suslanger", "Суслангер"], "map": "zone17", "at": [214.0, 112.0], "like": "Red.001", "colour": 0.66, "haze": "c9a98c", "moon": "454a62",
+		"paint": [[[0, 2], 9.0, -9.5, 6.0, 2.6, -30], [[0, 2], -8.5, 8.0, 5.0, 2.4, -20], [[0, 20], 5.0, 3.0, 4.5, 3.0, 10]],
 		"strew": [["dry_bush", 22, 14, 46], ["palm", 7, 34, 54], ["cactus", 8, 24, 54]],
-		"drop": [[250.3, 128.3, 2.5]], "add": [["palm", -13.0, -13.5, 0], ["palm_low", -15.0, -11.0, 80], ["khad_jug", 7.0, -14.6, 0], ["khad_jug", 8.2, -15.0, 50], ["khad_well", 14.5, -12.0, 30], ["khad_warrior", 17.0, 3.5, 270], ["cactus", -17.0, 3.0, 0], ["khad_awning", 2.0, 19.0, 180], ["dry_bush", 14.6, 8.0, 0], ["khad_pillar_broken", -14.5, 9.5, 0]]},
-	"Allods.Mountains": {"names": ["Mountain pass", "Горный перевал"], "map": "zone6", "at": [48.0, 305.0], "like": "Blue.002", "sky": ["Blue.001", [0, 1, ~1, ~0]], "ground": "grass", "colour": 0.85, "haze": "a9b6c6",
-		"strew": [["fir", 14, 30, 54], ["fir_big", 8, 36, 54], ["grass_tuft", 26, 14, 40], ["fern", 8, 15, 36], ["stump", 3, 18, 34]],
-		"add": [["fir_big", 14.0, -14.5, 0], ["fir", 16.5, -11.5, 60], ["log", -7.5, -15.5, 20], ["goblin_totem", -16.2, -3.5, 90], ["ogre_skull_pole", 15.8, 4.5, 260], ["bones", 13.8, 7.0, 0], ["tipi", 7.0, 18.0, 180], ["fir", -13.0, 12.5, 0], ["ogre_bone", -14.6, 5.5, 0], ["bonfire", -13.5, -10.5, 0]]},
+		"drop": [[250.3, 128.3, 2.5]], "add": [["fire_pot", -10.0, -14.0, 0], ["fire_pot", 12.6, -10.6, 0], ["fire_pot", 14.4, 5.6, 0], ["fire_pot", -13.6, 5.6, 0], ["khad_chest", 10.4, -14.4, 200], ["jug1", 13.0, -7.6, 0], ["jug2", 13.8, -6.6, 0], ["basket_red", -13.0, -9.4, 0], ["basket_yellow", -13.4, -7.8, 0], ["bones", -15.6, 0.4, 60],
+			["palm", -13.0, -13.5, 0], ["palm_low", -15.0, -11.0, 80], ["khad_jug", 7.0, -14.6, 0], ["khad_jug", 8.2, -15.0, 50], ["khad_well", 14.5, -12.0, 30], ["khad_warrior", 17.0, 3.5, 270], ["cactus", -17.0, 3.0, 0], ["khad_awning", 2.0, 19.0, 180], ["dry_bush", 14.6, 8.0, 0], ["khad_pillar_broken", -14.5, 9.5, 0]]},
+	"Allods.Mountains": {"names": ["Mountain pass", "Горный перевал"], "map": "zone6", "at": [48.0, 305.0], "like": "Blue.002", "sky": ["Blue.001", [0, 1, ~1, ~0]], "ground": "grass", "colour": 0.85, "haze": "a9b6c6", "moon": "53617f", "air": ["fireflies"],
+		"paint": [[[0, 38], 1.0, 0.5, 9.0, 5.0, 25], [[0, 38], 12.5, -7.0, 8.0, 2.4, -32], [[0, 38], -11.5, 6.5, 8.0, 2.2, -28], [[0, 4], 11.0, 7.5, 7.0, 4.6, 40], [[0, 2], 11.5, 8.0, 3.8, 2.0, 40], [[0, 4], -5.0, 10.5, 7.0, 3.8, 10], [[0, 2], -5.5, 11.5, 3.6, 1.6, 10], [[0, 4], 17.0, 2.0, 5.0, 3.4, 80], [[0, 2], -7.5, -9.5, 3.2, 1.6, -10], [[0, 10], 3.0, -14.5, 7.0, 3.0, 0]],
+		"strew": [["fir", 14, 30, 54], ["fir_big", 8, 36, 54], ["grass_tuft", 44, 13.6, 34], ["fern", 10, 15, 36], ["bush", 9, 17, 36], ["stump", 4, 18, 34], ["rock_low", 7, 16, 40], ["rock_split", 9, 15, 40], ["boulder", 3, 22, 40], ["mushroom_brown", 7, 14, 26], ["mushroom_red", 4, 15, 28]],
+		"add": [["great_fire", 1.0, -17.0, 0], ["log", -4.6, -17.6, 70], ["log", 6.0, -20.4, 160], ["witch_kettle", 5.2, -16.4, 0], ["war_drum", 7.8, -15.6, 200],
+			["goblin_house", 13.0, -21.5, 215], ["tipi", -9.5, -20.0, 30], ["tipi", 21.0, -13.5, 250], ["ogre_chest", 11.2, -15.4, 205], ["crate", 13.4, -13.8, 15], ["barrel", 15.4, -12.4, 0], ["crate", 15.0, -15.0, 40], ["sack", 12.4, -12.6, 0],
+			["goblin_totem", 15.4, -6.0, 250], ["torch_pole", 17.2, -2.2, 200], ["ogre_skull_pole", 16.0, 3.6, 260], ["bones", 13.9, 6.4, 0], ["bones", 15.2, 7.6, 120], ["cow_skull", 14.4, 5.2, 40], ["ogre_bone", 13.6, 8.8, 0],
+			["wagon", -15.0, -10.0, 35], ["wheel", -13.0, -7.4, 0], ["barrel", -12.0, -9.6, 80], ["sack", -13.4, -6.2, 0], ["goblin_totem", -15.8, -2.6, 90], ["torch_pole", -16.4, 0.6, 20], ["ogre_bone", -14.6, 5.5, 0],
+			["bonfire", 5.0, 17.6, 0], ["log", 9.6, 17.0, 60], ["tipi", 7.0, 22.5, 180], ["hide_rack", -1.6, 18.4, 170], ["fir", -13.0, 12.5, 0], ["fir_big", -17.0, 10.5, 40], ["rock_split", -9.6, 14.2, 30], ["rock_low", -7.8, 15.0, 80], ["rock_split", 18.6, 9.4, 0]]},
 	"AllodsCave.Hall": {"names": ["Hall of the Curse", "Зал Проклятия"], "map": "zone20", "at": [82.0, 113.0], "like": "Dungeon.001", "glow": 5.0, "dark": "b4bac2", "light": [[190, 192, 204], [146, 152, 166]], "wall": [8, 4.6],
-		"add": [["joon_torch", -11.5, -13.5, 0], ["joon_torch", 11.5, -13.5, 0], ["joon_torch", -11.5, 13.5, 0], ["joon_torch", 11.5, 13.5, 0], ["joon_dragon_fallen", 0.5, -18.5, 10], ["joon_bird_idol", 17.0, 0.0, 270, "5a9aff"], ["joon_bird_idol", -17.0, 0.0, 90, "5a9aff"], ["joon_rubble", 4.0, 17.0, 60]]},
+		"add": [["joon_torch", -11.5, -13.5, 0], ["joon_torch", 11.5, -13.5, 0], ["joon_torch", -11.5, 13.5, 0], ["joon_torch", 11.5, 13.5, 0], ["joon_bird_idol", 17.0, 0.0, 270, "5a9aff"], ["joon_bird_idol", -17.0, 0.0, 90, "5a9aff"]]},
+}
+
+## Things of the game the campaign's maps have no use for, as [figure, skin,
+## parts, {shape, rest, flames: where it burns, in its own metres, reach: how
+## far that shines}].
+const THINGS_HERE := {
+	"rock_low": ["nast17", "stone02", "", {}],
+	"rock_split": ["nast19", "stone02", "", {}],
+	"boulder": ["nast7", "stone02", "", {"shape": Vector3(0.5, 0.5, 0.0)}],
+	"bush": ["naflbu6", "tree02", "", {}],
+	"torch_pole": ["stto6", "torchbase00", "", {"shape": Vector3(0.5, 1.0, 1.0), "flames": [Vector3(0.8, 0.08, 2.15)], "reach": 10.0}],
+	"great_fire": ["stto5", "campfire00", "", {"shape": Vector3(0.5, 0.5, 1.0), "flames": [Vector3(0.0, 0.0, 0.3), Vector3(0.28, 0.12, 0.2), Vector3(-0.24, 0.2, 0.2)], "reach": 13.0}],
+	"fire_pot": ["stst127", "potfire00", "", {"flames": [Vector3(0.0, 0.0, 0.3), Vector3(0.3, 0.2, 0.25), Vector3(-0.3, 0.1, 0.25)], "reach": 12.0}],
 }
 
 ## Units per metre: a hut stands to a hero as it does in Evil Islands.
@@ -292,7 +322,19 @@ static func definition(profile: ELProfile, id: String) -> Dictionary:
 			for key: String in ["Background", "BackGroundLayer", "BackGroundOverlay", "RotSpeed1", "RotSpeed2"]: row[key] = sky.get(key, "")
 			row.Sky = place.sky[0]
 			row.Panels = place.sky[1]
+	for one: Variant in place.get("air", []):
+		if one is String and WEATHER.has(one):
+			for i in WEATHER[one].size():
+				row.Particles.append("CombatArenas/%s.pfx" % WEATHER[one][i])
+				row.ParticlesCP.append_array([0.0, 0.0, 0.0])
+				row.ParticlesObjectLinks.append(-1)
+				row.ParticlesRandomPlayTime.append([20.0, 50.0, 90.0][i] if one == "leaves" else 0.0)
+				row.ParticlesSnd.append(["ambient/wind/300f.wav", "ambient/wind/200f.wav", "ambient/wind/140f.wav"][i] if one == "leaves" else "")
 	return row
+
+
+## The original arenas' own weather, which a place may share.
+const WEATHER := {"snow": ["BlueSnow"], "leaves": ["GreenFall00", "GreenFall01", "GreenFall02"]}
 
 
 static func stand_in(id: String) -> String:
@@ -447,7 +489,27 @@ func build(stage: ELArena, id: String) -> bool:
 	_ground(sheets)
 	_water(sheets)
 	_scenery(things, pack)
+	_air()
 	return true
+
+
+## What is in the air: the original arenas' fireflies and low mist, and the
+## light a night sky gives an open place, so that its ground is never mud.
+func _air() -> void:
+	for one: Variant in _place.get("air", []):
+		if one is Array:
+			_stage._ground_fog = ELArena.GroundFog.new()
+			_stage._ground_fog.name = "GroundFog"
+			_stage._ground_fog.build(one[1], 0.0)
+			_stage.add_child(_stage._ground_fog)
+		elif one == "fireflies":
+			_stage._fireflies = ELArena.Night.fireflies(_stage)
+			_stage.add_child(_stage._fireflies)
+	if _place.has("moon"):
+		var sky := _lamp(Vector3(0, 26, 0), Color(_place.moon), 90.0)
+		sky.name = "NightSky"
+		sky.omni_attenuation = 0.0
+		sky.light_specular = 0.0
 
 
 ## The props a place is dressed with, as things of its map. They stand in arena
@@ -462,40 +524,69 @@ func _added() -> Array[Dictionary]:
 			var spot := Vector2.from_angle(dice.randf() * TAU) * sqrt(lerpf(some[2] * some[2], some[3] * some[3], dice.randf()))
 			entries.append([some[0], spot.x, spot.y, dice.randi() % 360, "", true])
 	for entry: Array in entries:
-		var prop: Array = ELAllodsCampaignScenery.PROPS[entry[0]]
+		var here: bool = THINGS_HERE.has(entry[0])
+		var prop: Array = THINGS_HERE[entry[0]] if here else ELAllodsCampaignScenery.PROPS[entry[0]]
 		var at := _turn.inverse() * Vector3(entry[1], 0, entry[2]) / SCALE
 		var thing := {"kind": "prop", "model": prop[0], "skin": prop[1], "parts": PackedStringArray(str(prop[2]).split(" ", false)), "shape": Vector3.ONE * 0.5,
 			"at": Vector3(_middle.x + at.x, _middle.y - at.z, 0.0), "turn": Quaternion(_turn.inverse() * Basis(Vector3.UP, deg_to_rad(entry[3])))}
-		var about: Dictionary = prop[5]
+		var about: Dictionary = prop[3] if here else prop[5]
+		thing.shape = about.get("shape", thing.shape)
 		if entry.size() > 4 and not str(entry[4]).is_empty(): thing.shine = Color(entry[4])
 		thing.strewn = entry.size() > 5
 		thing.rest = about.get("rest", false)
 		thing.lay = about.get("lay", false)
 		if about.has("fire"): thing.flame = Vector3(0, 0, float(about.fire[1]) / float(about.get("scale", 1.0)))
+		if about.has("flames"):
+			thing.flame = about.flames[0]
+			thing.flames = about.flames
+			thing.reach = about.reach
 		things.append(thing)
 	return things
 
 
-## A looping flame and its light, both the battle's own. It goes out of sight
-## with the thing it burns on.
-func _fire(at: Vector3, on: ELModel) -> void:
-	_stage.definition.ParticlesObjectLinks.append(-1 if on == null else _stage._scenery.size())
-	if on != null: _stage._scenery[_stage._scenery.size()] = on
-	_stage.definition.Particles.append("CombatArenas/DungeonFire%d.pfx" % (1 + _stage._window_lamps.size() % 3))
-	_stage.definition.ParticlesCP.append_array([at.x, -at.z, at.y])
-	_lamp(at + Vector3.UP * 0.6, Color("ffa050"))
+## Fires nearer to each other than this have one lamp.
+const SHARED := 9.0
+
+## Looping flames and their light, both the battle's own. They go out of sight
+## with the thing they burn on.
+func _fire(where: Transform3D, thing: Dictionary, on: ELModel) -> void:
+	var link := -1 if on == null else _stage._scenery.size()
+	if on != null: _stage._scenery[link] = on
+	# A map gives the place of a flame along its own axes, not the thing's.
+	if thing.kind == "torch": where = Transform3D(_turn, where.origin)
+	var middle := where * (ELFigure.vector(thing.flame) * SCALE)
+	for flame: Vector3 in thing.get("flames", [thing.flame]):
+		var at := where * (ELFigure.vector(flame) * SCALE)
+		_stage.definition.ParticlesObjectLinks.append(link)
+		_stage.definition.Particles.append("CombatArenas/DungeonFire%d.pfx" % (1 + _stage.definition.Particles.size() % 3))
+		_stage.definition.ParticlesCP.append_array([at.x, -at.z, at.y])
+	if _place.has("glow"):
+		_lamp(middle + Vector3.UP * 1.6, Color("ffa050"), 15.0)
+		return
+	middle += Vector3.UP * 0.6
+	# Neighbouring fires share a lamp, so that lamps are left for the spells.
+	for lamp in _stage._window_lamps:
+		var apart := lamp.position.distance_to(middle)
+		if apart > SHARED: continue
+		lamp.position = (lamp.position + middle) * 0.5
+		lamp.omni_range = minf(lamp.omni_range + apart * 0.25, 13.0)
+		return
+	# Brighter than white light: a fire is what a night is seen by.
+	_lamp(middle, Color("ffa050") * 1.35, thing.get("reach", 10.0))
 
 
-func _lamp(at: Vector3, colour: Color) -> void:
+## A light of the night (of the whole day in a place with a glow).
+func _lamp(at: Vector3, colour: Color, reach := 0.0) -> OmniLight3D:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = colour
 	lamp.light_energy = 0.0
-	lamp.omni_range = 9.0 if not _place.has("glow") else 15.0
+	lamp.omni_range = reach if reach > 0.0 else 15.0 if _place.has("glow") else 9.0
 	lamp.omni_attenuation = 1.25
 	lamp.visible = false
 	lamp.position = at
 	_stage.add_child(lamp)
 	_stage._window_lamps.append(lamp)
+	return lamp
 
 
 func _spot(x: float, y: float) -> Vector2:
@@ -594,8 +685,12 @@ func _part(model: ELModel, name: String, mesh: Mesh, material: Material, albedo:
 	return part
 
 
+## Meshes of the land.
+const PIECES := 44
+
 func _ground(sheets: Array[Image]) -> void:
 	var picture := paint(_land, sheets, _land.tiles)
+	_patches(picture, sheets)
 	picture.generate_mipmaps()
 	var texture := ImageTexture.create_from_image(picture)
 	var vertices := PackedVector3Array()
@@ -610,20 +705,22 @@ func _ground(sheets: Array[Image]) -> void:
 				_heights[_land.at(x, mini(y + 1, SIDE))] - _heights[_land.at(x, maxi(y - 1, 0))])
 			normals.append(_turn * slope.normalized())
 			uvs.append(Vector2(x, SIDE - y) / SIDE)
-	# The fighting circle is one mesh and the land around it eight: a renderer
-	# that lights a mesh with few lamps would leave some out on a great one.
+	# The Compatibility renderer lights a mesh with eight lamps and leaves the
+	# others out, which shows as a straight edge in the light. Spells need up to
+	# five of them, so the land is in many pieces: squares of nine units, and a
+	# ring of eight pieces around them.
 	var pieces: Array[PackedInt32Array] = []
-	pieces.resize(10)
+	pieces.resize(PIECES + 1)
 	var wall: Array = _place.get("wall", [])
 	var faces: Array[PackedInt32Array] = []
-	faces.resize(9)
+	faces.resize(PIECES)
 	for y in SIDE:
 		for x in SIDE:
 			var a := _land.at(x, y)
 			var middle := (vertices[a] + vertices[a + SIDE + 2]) * 0.5
 			var out := Vector2(middle.x, middle.z).length()
 			if out > EDGE + 2.0: continue
-			var piece := 0 if out < 14.0 else 1 + int(fposmod(atan2(middle.z, middle.x) / TAU, 1.0) * 8.0) % 8
+			var piece := int((middle.x + 27.0) / 9.0) + int((middle.z + 27.0) / 9.0) * 6 if maxf(absf(middle.x), absf(middle.z)) < 27.0 else 36 + int(fposmod(atan2(middle.z, middle.x) / TAU, 1.0) * 8.0) % 8
 			if wall.is_empty():
 				pieces[piece].append_array([a, a + SIDE + 1, a + 1, a + 1, a + SIDE + 1, a + SIDE + 2])
 				continue
@@ -631,20 +728,66 @@ func _ground(sheets: Array[Image]) -> void:
 				var normal := _normal(vertices, corners)
 				var high := (vertices[corners[0]].y + vertices[corners[1]].y + vertices[corners[2]].y) / 3.0
 				if normal.y < 0.62: faces[piece].append_array(corners)
-				else: pieces[piece if high < wall[1] * 0.7 else 9].append_array(corners)
+				else: pieces[piece if high < wall[1] * 0.7 else PIECES].append_array(corners)
 	var model := _model("Land")
 	var material := _material(texture)
 	var rim := INF
 	for i in pieces.size():
 		if pieces[i].is_empty(): continue
 		var arrays := _compact(_arrays(vertices, normals, uvs, pieces[i]))
-		_part(model, "land%d" % i, _mesh(arrays), material if i < 9 else _material(texture, ELArena.LIT_SHADER, Color("34363a")), texture)
+		_part(model, "land%d" % i, _mesh(arrays), material if i < PIECES else _material(texture, ELArena.LIT_SHADER, Color("34363a")), texture)
 		model.figures["land%d" % i] = {"arrays": arrays}
 		for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
 			if Vector2(vertex.x, vertex.z).length() > EDGE - 5.0: rim = minf(rim, vertex.y)
 	if not wall.is_empty(): _walls(model, vertices, faces, sheets, wall[0])
 	_stage._ground = model
 	_stage.definition.Foot = rim - 0.3
+
+
+## Patches of other ground, and the ash about the fires. Their edges are as
+## ragged as those between the map's own tiles.
+func _patches(picture: Image, sheets: Array[Image]) -> void:
+	var rows: Array = _place.get("paint", []).duplicate()
+	for entry: Array in _place.get("add", []):
+		if entry[0] in ["campfire", "bonfire", "kettle", "great_fire"]: rows.append(["ash", entry[1], entry[2], 3.4 if entry[0] == "great_fire" else 2.2, 2.0, entry[3]])
+	var inner := _land.tile - _land.tile / 8 * 2
+	var scale := inner * 0.5 / SCALE
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.07
+	noise.fractal_octaves = 5
+	noise.fractal_gain = 0.8
+	for i in rows.size():
+		var row: Array = rows[i]
+		# Shapes are found at half the picture's size: there are many pixels.
+		var half := Vector2(row[3], row[4]) * scale * 0.5
+		var size := int(maxf(half.x, half.y) * 1.25) * 2
+		noise.seed = i * 7 + int(_place.at[0])
+		var wild := noise.get_image(size, size, false, false, false).get_data()
+		var along := Vector2.from_angle(deg_to_rad(row[5]))
+		var shape := PackedByteArray()
+		shape.resize(size * size * 2)
+		for y in size:
+			for x in size:
+				var from := Vector2(x - size * 0.5, y - size * 0.5)
+				var out := Vector2(from.dot(along) / half.x, from.cross(along) / half.y).length_squared()
+				if out + (wild[y * size + x] - 128) * 0.012 < 0.55: shape[(y * size + x) * 2 + 1] = 255
+		var mask := Image.create_from_data(size, size, false, Image.FORMAT_LA8, shape)
+		mask.convert(Image.FORMAT_RGBA8)
+		mask.resize(size * 2, size * 2, Image.INTERPOLATE_NEAREST)
+		var ground := Image.create_empty(size * 2, size * 2, false, Image.FORMAT_RGBA8)
+		if row[0] is String: ground.fill(Color(0.05, 0.045, 0.04, 0.5))
+		else:
+			var one := Land.new()
+			one.side = 2
+			one.tile = _land.tile
+			one.sheet_size = _land.sheet_size
+			var tile := paint(one, sheets, PackedInt32Array([int(row[0][0]) << 6 | int(row[0][1])]))
+			for y in range(0, size * 2, inner):
+				for x in range(0, size * 2, inner): ground.blit_rect(tile, Rect2i(0, 0, inner, inner), Vector2i(x, y))
+			ground.adjust_bcs(1.0, 1.0, 0.9)
+		var at := _turn.inverse() * Vector3(row[1], 0, row[2]) / SCALE
+		var middle := Vector2(_middle.x + at.x - _land.from.x, SIDE - (_middle.y - at.z - _land.from.y)) * inner * 0.5
+		picture.blend_rect_mask(ground, mask, Rect2i(0, 0, size * 2, size * 2), Vector2i(middle) - Vector2i.ONE * size)
 
 
 static func _normal(vertices: PackedVector3Array, corners: Array) -> Vector3:
@@ -822,18 +965,17 @@ func _scenery(things: Array[Dictionary], pack: Dictionary) -> void:
 		var tall := top - where.origin.y > KNEE
 		if near < (TALL if tall else LOW): continue
 		if thing.get("strewn", false):
-			if absf(_height(thing.at.x + 1.0, thing.at.y) - _height(thing.at.x - 1.0, thing.at.y)) + absf(_height(thing.at.x, thing.at.y + 1.0) - _height(thing.at.x, thing.at.y - 1.0)) > 2.4: continue
-			if taken.any(func(spot: Vector3) -> bool: return Vector2(spot.x, spot.y).distance_to(at) < spot.z + minf(wide, 1.0)): continue
+			if absf(_height(thing.at.x + 1.0, thing.at.y) - _height(thing.at.x - 1.0, thing.at.y)) + absf(_height(thing.at.x, thing.at.y + 1.0) - _height(thing.at.x, thing.at.y - 1.0)) > (2.4 if wide < 2.0 or thing.model.begins_with("naf") else 0.7): continue
+			if taken.any(func(spot: Vector3) -> bool: return Vector2(spot.x, spot.y).distance_to(at) < spot.z + minf(wide, 1.0 if thing.model.begins_with("naf") else 4.0)): continue
 		taken.append(Vector3(at.x, at.y, wide))
 		var skin := _skin(pack.textures, thing.skin)
 		if skin.is_empty(): continue
 		if thing.has("shine"): _lamp(Vector3(at.x, where.origin.y + 2.2, at.y) - Vector3(at.x, 0, at.y).normalized() * 1.2, thing.shine)
 		standing.append({"thing": thing, "where": where, "figure": figure, "node": null})
-		var flame: Vector3 = where * (ELFigure.vector(thing.get("flame", Vector3.ZERO)) * SCALE)
 		var shell: bool = thing.model in SHELLS
 		if (near > FAR or not tall) and not shell:
 			var key := [thing.skin, int(fposmod(at.angle() / TAU, 1.0) * 8.0) % 8, near > FAR]
-			if thing.has("flame"): _fire(flame, null)
+			if thing.has("flame"): _fire(where, thing, null)
 			if not bulk.has(key): bulk[key] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedInt32Array()]
 			var heap: Array = bulk[key]
 			var first: int = heap[0].size()
@@ -853,7 +995,7 @@ func _scenery(things: Array[Dictionary], pack: Dictionary) -> void:
 		model.parts.body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if plant and not model.parts.body.material_override in _stage._lit_materials: _stage._lit_materials.append(model.parts.body.material_override)
 		_stage._camera_obstacles.append(model)
-		if thing.has("flame"): _fire(flame, model)
+		if thing.has("flame"): _fire(where, thing, model)
 	for key: Array in bulk:
 		var heap: Array = bulk[key]
 		var model := _model("%s_%d" % [key[0], key[1]])

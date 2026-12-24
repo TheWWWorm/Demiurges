@@ -172,11 +172,12 @@ const FX := {
 		"cast": "lightning/start", "stock": "RedLightning"},
 	"ei:dart": {"do": "missile", "size": 0.6, "thick": 1.6, "hit": 4, "land": "weapons/pierce/leather/1", "stock": "HuntersArrow"},
 	"ei:quarrel": {"do": "missile", "size": 0.9, "thick": 1.2, "hit": 9, "cast": "weapons/8", "land": "weapons/pierce/leather/1", "stock": "HuntersArrow"},
-	# Every creature arrives in this one: the ring of EI's portals closes and its
-	# column rises from it. "hit" is the frame the creature appears on,
-	# "frames" the whole length, both as in the host's summons.
-	"ei:summon": {"do": "summon", "parts": [[0x2019, 0.3, 0.2, 0.0, {"ring": 9, "wide": 0.95, "rate": 0.1}], [0x2019, 0.6, 0.25, 0.15, {"rate": 0.45}]], "hit": 15, "frames": 41, "hue": "violet", "glow": 1.0, "reach": 4.0, "light": 0.5,
-		"cast": "enlarge/start", "land": "link/end"},
+	# Every creature arrives in this one: a stroke of lightning, and it stands
+	# where that struck. "hit" is the frame of the stroke, "frames" the length
+	# of the strokes and their light, both as in the host's summons. The last
+	# stars drift off a little longer.
+	"ei:summon": {"do": "storm", "power": 4.5, "bend": 9.0, "size": 0.5, "sky": 11.0, "hit": 12, "frames": 29, "hue": "violet", "glow": 1.0, "reach": 5.0, "light": 1.6,
+		"cast": "weaken/end", "land": "invokelight/start"},
 	# What a figure leaves as it dies. EI has no spell for these: the shapes
 	# are its own, chosen for what the card gives.
 	"ei:wisp-out": {"do": "wear", "parts": [[0x2043, 1.6, 0.2], [0x2024, -6.0, -1.0, 0.0, {"thick": 1.8}]], "hit": 0, "hue": "acid"},
@@ -265,7 +266,7 @@ const LEVELS := {
 	"acidray/circle": 3.0, "lightning/start": -4.0, "invokelight/start": 1.5, "fireball/end": -2.0, "poison/start": 0.0,
 	"firework/2": 3.0, "firework/end": 3.0, "firewall/start": 1.0, "lightwall/circle": 2.0, "antimagic/start": 3.0,
 	"lightsheild/start": 2.5, "poisonshield/start": -5.0, "regeneration/start": 3.0, "speed/start": 3.0,
-	"silence/start": 2.5, "weaken/start": 2.0, "link/start": 3.0, "link/end": 3.0, "charm/start": 2.0,
+	"silence/start": 2.5, "weaken/start": 2.0, "weaken/end": 3.0, "link/start": 3.0, "link/end": 3.0, "charm/start": 2.0,
 	"feeblemind/start": 1.0, "invisibility/start": -3.0, "acidcolumn/start": -1.0, "shapechange/start": -1.0, "shrink/start": 1.5,
 	"lichdom/end": -3.0, "tools/metal": -3.0, "enlarge/start": -1.0,
 	"weapons/crash": 1.0, "weapons/slash": 1.0, "weapons/pierce": 3.0, "weapons/hands4": -5.0, "weapons/hands6": -6.0,
@@ -291,7 +292,7 @@ static func bind(data: ELProfile) -> void:
 		for file: String in files(FX[effect]):
 			if file.is_empty() or not pack.textures.has(file + ".mmp"): there = false
 		if FX[effect].do == "missile" and not pack.figures.has(MISSILE[0] + ".fig"): there = false
-		if FX[effect].do in ["bolt", "sky"] and not bolts: there = false
+		if FX[effect].do in ["bolt", "sky", "storm"] and not bolts: there = false
 		if there: _live[effect] = true
 	if not pack.has("sfx"): return
 	var sounds: Array[String] = []
@@ -314,9 +315,9 @@ static func files(spec: Dictionary) -> Array[String]:
 	if spec.do == "missile": result.append(MISSILE[1])
 	if spec.do == "stream": kinds.append(0x2014)
 	if spec.has("spark"): kinds.append(0x2043)
-	if spec.do == "sky": kinds.append(0x2030)
+	if spec.do in ["sky", "storm"]: kinds.append(0x2030)
 	for kind: int in kinds: result.append(ELAllodsEmitter.SHEETS.get(kind, ""))
-	if spec.do in ["bolt", "sky"]: result.append_array(["demonlightning", "demonlight"] if spec.get("red", false) else ["lightning", "smtglight"])
+	if spec.do in ["bolt", "sky", "storm"]: result.append_array(["demonlightning", "demonlight"] if spec.get("red", false) else ["lightning", "smtglight"])
 	return result
 
 static func sound_path(sound: String) -> String:

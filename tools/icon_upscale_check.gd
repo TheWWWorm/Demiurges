@@ -99,6 +99,7 @@ func _run() -> void:
 	_check_fallback()
 	_check_kinds()
 	_check_joins()
+	_check_outlines()
 	_check_backends()
 	await _check_real()
 	ELIconUpscale.forced_folder = ""
@@ -253,18 +254,57 @@ func _check_joins() -> void:
 	var textures := {"1": {"Name": "SHEET", "Path": "check\\sheet"}}
 	var parts := {"1": {"Ctrl": "Panel", "Txt": "SHEET", "TxtL": 0, "TxtT": 0, "TxtW": 20, "TxtH": 32, "ScrL": 100, "ScrT": 50},
 		"2": {"Ctrl": "Panel", "Txt": "SHEET", "TxtL": 30, "TxtT": 0, "TxtW": 20, "TxtH": 32, "ScrL": 120, "ScrT": 50}}
-	var joins: Array = ELIconUpscale.find_joins(textures, parts).get("interface/check/sheet.mmp", [])
+	var joins: Array = ELIconUpscale.find_parts(textures, parts).get("interface/check/sheet.mmp", {}).get("joins", [])
 	check(joins.size() == 2, "the joint of two pieces is found on both (%s)" % [joins])
 	var original := Image.create(64, 32, false, Image.FORMAT_RGBA8)
 	original.fill(Color8(100, 100, 100))
 	var sharp := Image.create(192, 96, false, Image.FORMAT_RGBA8)
-	sharp.fill(Color8(120, 120, 120))
+	sharp.fill(Color8(100, 100, 100))
 	for y in 96:
 		for x: int in [0, 59, 90]: sharp.set_pixel(x, y, Color.BLACK)
+	# A fine bright line that crosses the joint.
+	for x in 192: sharp.set_pixel(x, 40, Color8(180, 180, 180))
 	ELIconUpscale.join_edges(original, sharp, joins)
-	var row := [0, 59, 90].map(func(x: int) -> int: return sharp.get_pixel(x, 48).r8)
-	check(row[0] == 0 and absi(row[1] - 100) < 4 and absi(row[2] - 100) < 8, "the line at a joint is gone, another edge is kept (%s)" % [row])
-	check(sharp.get_pixel(30, 48).r8 == 120, "away from the joint the picture stays sharp")
+	var row := [0, 59, 90].map(func(x: int) -> int: return sharp.get_pixel(x, 60).r8)
+	check(row[0] == 0 and absi(row[1] - 100) < 5 and absi(row[2] - 100) < 5, "the line at a joint is gone, another edge is kept (%s)" % [row])
+	var crossing := [57, 59, 90, 92].map(func(x: int) -> int: return sharp.get_pixel(x, 40).r8 - sharp.get_pixel(x, 42).r8)
+	check(crossing.min() > 60, "a line that crosses the joint stays sharp (%s)" % [crossing])
+	# What the network does to the whole piece it may do at the joint too.
+	sharp.fill(Color8(70, 70, 70))
+	ELIconUpscale.join_edges(original, sharp, joins)
+	check(absi(sharp.get_pixel(59, 48).r8 - 70) < 3, "a joint looks like the rest of its piece (%d)" % sharp.get_pixel(59, 48).r8)
+
+## The strips a drop-down list repeats are plain; a cutout's steps are rounded.
+func _check_outlines() -> void:
+	var textures := {"1": {"Name": "SHEET", "Path": "check\\sheet"}}
+	var parts := {"1": {"Ctrl": "SpecPopupTexturesCtrl", "Txt": "SHEET", "TxtL": 0, "TxtT": 0, "TxtW": 10, "TxtH": 16, "ScrL": 0, "ScrT": 0},
+		"2": {"Ctrl": "Button", "Txt": "SHEET", "TxtL": 16, "TxtT": 0, "TxtW": 16, "TxtH": 16, "ScrL": 0, "ScrT": 0}}
+	var found: Dictionary = ELIconUpscale.find_parts(textures, parts).get("interface/check/sheet.mmp", {})
+	check(found.get("plain") == [Rect2i(0, 0, 10, 16)] and found.get("cutouts") == [Rect2i(16, 0, 16, 16)], "list strips and cutouts are told apart (%s)" % [found])
+	var original := Image.create(32, 16, false, Image.FORMAT_RGBA8)
+	original.fill(Color8(40, 40, 40))
+	# A slope of whole pixels, solid down to the piece's lower and left edge.
+	for y in 16:
+		for x in 16:
+			if x > y: original.set_pixel(16 + x, y, Color.TRANSPARENT)
+	var sharp := original.duplicate() as Image
+	sharp.resize(96, 48, Image.INTERPOLATE_NEAREST)
+	for y in 48:
+		sharp.set_pixel(0, y, Color.BLACK)
+		sharp.set_pixel(29, y, Color.BLACK)
+	ELIconUpscale.mend(original, sharp, found)
+	check(sharp.get_pixel(0, 20).r8 == 40 and sharp.get_pixel(29, 20).r8 == 40, "a list strip has no dark sides")
+	var wide := 0
+	var between := 0
+	for y in range(9, 39):
+		var edge := 0.0
+		for x in range(48, 96):
+			var solid := sharp.get_pixel(x, y).a8
+			edge += solid / 255.0
+			between += int(solid > 0 and solid < 255)
+		wide = maxi(wide, roundi(absf(edge - (y + 1.5)) * 10.0))
+	check(wide <= 10 and between > 15, "the steps of an outline are a slope (off by %.1f, %d soft pixels)" % [wide / 10.0, between])
+	check(sharp.get_pixel(48, 40).a8 == 255 and sharp.get_pixel(60, 47).a8 == 255 and sharp.get_pixel(95, 2).a8 == 0, "inside, at the piece's own edges and outside nothing changes")
 
 func _check_kinds() -> void:
 	check(ELIconUpscale.kind_of("interface/spells/icon_01.mmp") == ELIconUpscale.KIND_ICON, "spell icon sheets are icons")

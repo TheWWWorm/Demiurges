@@ -20,6 +20,8 @@ var b := Vector3.ZERO
 var power := 5.0
 var red := false           # the Curse's lightning
 var steps := 32
+## The game bends a steep bolt far less than a level one. This makes up for it.
+var bend := 1.0
 var rng := RandomNumberGenerator.new()
 var _amp := 1.0
 var _ribbons: Array[Dictionary] = []
@@ -68,6 +70,7 @@ func _points(ribbon: Dictionary, frac: float) -> PackedVector3Array:
 	from += ribbon.aside
 	var d: Vector3 = b + ribbon.aside - from
 	var across := Vector3(d.y + 0.0666 * d.z, 0.013 * d.z - d.x, -0.0666 * d.x - 0.013 * d.y)
+	across *= bend
 	var other := d.cross(across).normalized() * across.length()
 	var t := fmod(_tick + frac, 4.0) / 4.0
 	var blend := [0.5 - t + t * t * 0.5, t + 0.5 - t * t, t * t * 0.5]

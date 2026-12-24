@@ -408,6 +408,9 @@ func _save_and_load(edition: String) -> void:
 	await _turns(3)
 	view._save_duel()
 	var state: Dictionary = view.duel.snapshot()
+	var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(ELMatchSave.quick_save_path(edition)))
+	check(file is Dictionary and file.state.heroes[0].hand == state.heroes[0].hand and int(file.state.turn_serial) == state.turn_serial, "the save has the cards and the turn")
+	var others: bool = not view._human_turn()
 	var played: int = view.duel_match.played
 	var tallies: Array = view.duel_match.wins.duplicate()
 	await _turns(2)
@@ -416,7 +419,9 @@ func _save_and_load(edition: String) -> void:
 	await frames()
 	check(view.duel != before and view.duel is ELAllodsDuel and view.duel_match != null, "F9 returns to the Allods battle of the match")
 	if view.duel_match != null: check(view.duel_match.played == played and view.duel_match.wins == tallies, "with its tallies")
-	check(view.duel.heroes[0].hand == state.heroes[0].hand and view.duel.turn_serial == state.turn_serial, "and its cards and turn")
+	# The computer goes on at once where it was its turn, and may have ended it.
+	var on: int = view.duel.turn_serial - state.turn_serial
+	check(view.duel.heroes[0].hand.slice(0, state.heroes[0].hand.size()) == state.heroes[0].hand and on >= 0 and on <= int(others), "and its cards and turn (%d on)" % on)
 	# From the menu, or from another battle, the same save opens.
 	view._drop_battle()
 	view.profile = view.profiles[edition]

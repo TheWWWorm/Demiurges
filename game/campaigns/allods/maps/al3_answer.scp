@@ -187,7 +187,7 @@ function Local_Hook_OnPreUse( target, hero )
   if Kept( target, SHRINE_CHEST, UTUNDRIY ) or Kept( target, VAULT_CHEST, GOLEM ) then return nil; end;
   if Opened( target, SHRINE_CHEST, SHRINE_CHEST_OPEN, 8, 4, 0 ) or Opened( target, RACK_CHEST, RACK_CHEST_OPEN, 0, 0, 10, "AL_M_CHEST_RACK" ) then return nil; end;
   if Opened( target, CRYPT_CHEST, CRYPT_CHEST_OPEN, 0, 8, 4, "AL_M_CHEST_CRYPT" ) then return nil; end;
-  if Opened( target, VAULT_CHEST, VAULT_CHEST_OPEN, 0, 0, 0, "AL_M_CHEST_RUNE" ) then Later( "AlRune", "IR02" ); return nil; end;
+  if Opened( target, VAULT_CHEST, VAULT_CHEST_OPEN, 0, 0, 0, "AL_M_CHEST_RUNE" ) then Later( "AlRune", "IR02", 2 ); return nil; end;
   if target == CAGE then Later( "GiveGoods", 10, 0, 0 ); Later( "GiveSpells", "IS20" ); return 1; end;
   return 1;
 end;

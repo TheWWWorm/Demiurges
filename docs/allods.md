@@ -9,14 +9,14 @@ An optional local duel mode for desktop Demiurges. Use your installation of Evil
 
 The [playtest notes](allods-playtest.md) cover matchups, weaknesses, sample games and battlefield scale.
 
-Zak has a starter book and an advanced book. The starter already carries two runes, for the Fire Arrow and Fireworks. Each rune adds an alternative cast to one of the cards. The card count excludes those alternatives.
+Zak has a starter book and an advanced book. The starter already carries four runes: one on each of its two Fire Arrows and two different ones on two of its three Fireworks. A rune belongs to one card and gives that copy an enhanced version beside the usual one. The card count excludes those alternatives.
 
 ## Start a duel
 
 1. Set up Etherlords I or II in Demiurges. Choose **Evil Islands** (Проклятые Земли) at the main menu’s top left.
 2. An installed Evil Islands is found by itself, and so are the files an installed Cursed Lands uses, in its Godot or its Unreal version. The button opens the settings, where you can also switch Evil Islands off. For Evil Islands choose the installed **folder**, or under **Installer…** the GOG installer (`setup_evil_islands*.exe`) or a Cursed Lands data pack (`.eipack`). For Lost in Astral choose the installed folder, or under **Discs…** the ISO image of the first disc or a data pack. A disc in the drive, or a copy of its files, is chosen as a folder. **Use Lost in Astral** switches the expansion off and on.
 3. Open **Duel** in the main menu as usual. The ready-made Allods books stand in the deck list with a purple rune tile, beside the decks of the other four races. Either side can take one, against any race, in single player and hot seat.
-4. **Edit** or **New** opens the game's own deck editor. The race arrows include the Allods, budgets and copy limits are the usual ones, and saved decks go next to your others. Prepared runes take the place of artifacts: two at most, one per spell, and only for a spell in the deck. They are on the **Special runes** tab in Etherlords and on the **Misc** tab in Etherlords II. Spells that can take one carry a small rune stone.
+4. **Edit** or **New** opens the game's own deck editor. The race arrows include the Allods, budgets and copy limits are the usual ones, and saved decks go next to your others. Runes take the place of artifacts: five at most, each on one card of its spell, so three Fireworks can carry up to three runes, equal or different ones. They are on the **Special runes** tab in Etherlords and on the **Misc** tab in Etherlords II. Spells that can take one carry a small rune stone.
 
 Take **First steps on Gipath**, Zak's starter book, for a first game. When two Allods decks meet, the second player receives one extra ether on each of their first two turns in both editions. Matches against another race keep the host game's opening.
 
@@ -30,7 +30,7 @@ In E2, a Vital opponent with Channel can spend health on an early summon. Watch 
 
 | Book | Try this |
 | --- | --- |
-| Zak · First steps on Gipath | Let the small ones fall: a Lookout draws a spell, a Wisp leaves a Fire Arrow and the Hyena grows with every death. Rest the guard with Fireworks, then attack. Both of its spells have a rune: for 3 ether the Arrow deals 4 damage, for 2 Fireworks rest every guard of 2 power or less. |
+| Zak · First steps on Gipath | Let the small ones fall: a Lookout draws a spell, a Wisp leaves a Fire Arrow and the Hyena grows with every death. Rest the guard with Fireworks, then attack. The cards with a rune give a choice: for 3 ether the Arrow deals 4 damage, for 2 Fireworks rest every guard of 2 power or less, or keep one resting for a turn longer. |
 | Zak · The road home | Put Teleportation on the Red Harpy. If she dies, cast her again for another shot. |
 | Eila · One strong arm | Strengthen a single attacker with the Orc Shaman. If you run out of spells, send Utundry into combat to draw two on death. |
 | Babur · Orders for the Golem | The Golem can guard without orders. Fit Shell Bones to let it attack and stay ready. In E2, save White Flower to free it from Big Shell. |
@@ -75,8 +75,8 @@ With Etherlords II and Evil Islands installed, **Single player › Campaign** sh
 | 4. The Vacancy | The Remote Mountains | 11–13 |
 | Epilogue: Four Victories | Five places, one bill | — |
 
-- Zak starts with the sixteen spells of his starter book and his two runes. A short note shows them after the first scene. Deck, level, skills, runes and goods carry over from mission to mission. Shops sell Allods spells, and people you help give you more.
-- Shops also sell runes for the spells you own or they stock. A bought rune is yours for good. Spells cost mostly herbs, and battles and piles bring mostly herbs too; gems and flames go into rare spells and runes. Open the hero's screen (**I**) and choose it in one of the two rune slots at the bottom; its spell must be in the active deck. In battle that spell then asks for the ordinary or the enhanced version.
+- Zak starts with the sixteen spells of his starter book and his four runes. A short note shows them after the first scene. Deck, level, skills, runes and goods carry over from mission to mission. Shops sell Allods spells, and people you help give you more.
+- Shops also sell runes for the spells you own or they stock. A bought rune is yours for good, and you may own several of a kind. Spells cost mostly herbs, and battles and piles bring mostly herbs too; gems and flames go into rare spells and runes. It goes on a free card of its spell at once. To move runes, open the hero's screen (**I**) and press **Edit runes**: click a rune or drag it onto a card, click the socket to take it off, and compare the card without and with the rune. In battle only the card that carries the rune asks for the ordinary or the enhanced version.
 - Zak's armour improves at levels 4, 8 and 12, from a leather jerkin to full plate.
 - **Easy**, **Normal** and **Hard** change the enemy heroes’ level, health and your starting level. A lost battle sends you back to try again.
 - Look off the road: every chest can be opened, some have guards. There are also prisoners to free, second shops, a shrine, springs, and stone lakes that show you a distant part of the map. Whoever stands beside a treasure has to be beaten first.
@@ -92,7 +92,7 @@ How it is put together, for anyone who wants to change it: `game/campaigns/allod
 ## Building and casting
 
 - **Edit my book** changes your seat. Pick a slot and a replacement in either order. E1 books use 15 slots and E2 books use 16. The free collection allows up to four copies. Save to keep the edited book, or use **Reset** and save to restore the preset. The opposing seat keeps its original list.
-- Select an eligible spell to prepare a rune. There are two rune slots and one recipe per spell. Removing the last matching spell clears its rune. On casting, pick the ordinary or enhanced version when both make sense. The game spends the cost of the selected version.
+- A rune stands on one card. Removing that card from the deck frees the rune. On casting the card, pick the ordinary or the enhanced version; one that is not possible now is dark and says why, for example that you lack the ether. The game spends the cost of the selected version. The copies without a rune are cast at once.
 - Click an upright card or press its number. **Esc** or right-click cancels before casting. Use the wheel or **Page Up** and **Page Down** for longer offers. Ordinary targets use the battlefield. A single eligible graveyard choice resolves at once. Identical creatures from the same grave share one card. In Allods duels, **Question the Dead** spends the oldest eligible creature automatically unless your book can retrieve one. Against an original faction you keep the choice. A multi-target rune either affects the whole group or picks its additional target at random.
 - **Clairvoyance** costs 1. It looks across the draw cycle boundary, offers up to three available slots and takes one card. E2 can run out of charges. **Cast** effects occur when playing a creature from hand. Reviving a creature skips its Cast effect.
 - When you cast the **Gipath Orc Shaman**, you can strengthen an ally or the new Shaman herself. The gold label tells you which allies are attacking, ready or resting. The number under the picture is their place in your army. For identical allies, check the enchantment icons on the portrait. Hover to read their names. The bottom line previews the new power and remaining health.
@@ -193,7 +193,7 @@ godot --headless --path game --script ../tools/battle_freeze_check.gd -- --game=
 godot --headless --path game --script ../tools/shared_figure_check.gd
 ```
 
-Every Allods creature arrives in one summon effect of its own, in both games and whoever summons it, just as each host creature keeps the effect of its colour. A ring of Evil Islands' teleport sprites opens on the ground, closes, and a column rises from it as the creature appears after half a second. Like the host's summons it has one size for a wisp and a troll. The sounds are EI's Enlarge spell with the low end of its Link spell under the moment of appearance, set to the level of the host's four. If the mounted copy lacks a sheet, the host's own summon plays; if only the opening sound is missing, the host's sound does. The entry is `ei:summon` in `effects.gd`. The battle's warm-up loads its sheet, sounds and shader before the first summon.
+Every Allods creature arrives in one summon effect of its own, in both games and whoever summons it, just as each host creature keeps the effect of its colour. Evil Islands' lightning crackles over the ground and strikes, the creature stands there after 0.4 seconds, and two weaker strokes follow. It is over in a second. The bolts are bent more than EI bends its steep ones, which look like a straight beam. Like the host's summons it has one size for a wisp and a troll. The sounds are the end of EI's Weaken spell and the start of its Invoke Light, whose burst falls on the strike. If the mounted copy lacks a sheet, the host's own summon plays; if only the opening sound is missing, the host's sound does. The entry is `ei:summon` in `effects.gd`. The battle's warm-up loads its sheet, sounds and shader before the first summon.
 
 The effects test plays every spell, arrival shot and trigger through the battle scene. It checks that each uses Evil Islands' effect and sound, that damage shows as the effect lands, that Space ends it and that nothing is left behind. With a graphics driver, `--images=<absolute-folder>` saves a sheet of frames per card instead. Add `--cards=IS01,IC27` to pick cards and `--stock` to see the Etherlords effects that stand in when an Evil Islands file is missing.
 

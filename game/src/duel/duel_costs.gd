@@ -230,8 +230,8 @@ static func errors(profile: ELProfile, preset: Dictionary) -> Array[String]:
 	var artifact_cap := artifact_limit(profile, faction)
 	if artifact_cap >= 0 and artifacts.size() > artifact_cap: result.append("artifacts")
 	elif faction == ELAllodsProfile.COLOR and profile is ELAllodsProfile:
-		var usable: Array = (profile as ELAllodsProfile).formulas(preset, cards + Array(preset.get("reserve", {}).keys()))
+		var usable: Array = (profile as ELAllodsProfile).formulas(preset, ELAllodsProfile.all_cards(preset))
 		for code: String in artifacts:
-			if offered.has(code) and not usable.has(code): result.append("rune:" + code)
+			if offered.has(code) and artifacts.count(code) > usable.count(code) and not result.has("rune:" + code): result.append("rune:" + code)
 	for r: String in shortfall(profile, cost(profile, preset), resource_level): result.append("budget:" + r)
 	return result

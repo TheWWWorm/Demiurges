@@ -47,8 +47,8 @@ const ADVENTURE_SCALE := 1.25
 ## Herbs, gems and flames by rarity, plus herbs for each point of ether, near
 ## the averages of the original shops.
 const PRICES := {"Cantrip": [0, 0, 0, 0], "Common": [8, 0, 0, 2], "Rare": [17, 5, 0, 1], "Unique": [20, 9, 6, 1]}
-## A rune is bought once and serves every copy of its spell for good.
-const RUNE_PRICES := {"Cantrip": [8, 7, 4, 2], "Common": [8, 7, 4, 2], "Rare": [14, 12, 7, 2], "Unique": [16, 16, 12, 2]}
+## A rune is bought for good and enhances one card.
+const RUNE_PRICES := {"Cantrip": [3, 3, 1, 1], "Common": [3, 3, 2, 1], "Rare": [5, 5, 3, 1], "Unique": [6, 6, 5, 1]}
 const MISSING := {
 	"en": "This campaign needs Etherlords II and Evil Islands. In the main menu open Evil Islands at the top left, switch it on and choose its folder or installer. Then load the game again.",
 	"ru": "Для этой кампании нужны «Демиурги II» и «Проклятые Земли». В главном меню слева вверху откройте «Проклятые Земли», включите их и укажите папку или установщик. Затем загрузите игру снова.",

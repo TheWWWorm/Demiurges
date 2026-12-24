@@ -2,6 +2,16 @@ class_name ELSpellCharges
 extends RefCounted
 ## Charges belong to individual book slots. Cards in hand reserve, not spend, them.
 
+## A hand card without a page has the slot -1. One of the Allods' cards with a
+## rune on it, which has been returned to a hand, keeps the rune in that number:
+## IR01 is -2, IR02 is -3 and so on.
+static func loose_page(card: String) -> int:
+	return -1 - int(card.substr(2)) if ELAllodsData.RUNES.has(card) else -1
+
+static func loose_rune(slot: int) -> String:
+	var code := "IR%02d" % (-1 - slot)
+	return code if slot < -1 and ELAllodsData.RUNES.has(code) else ""
+
 static func providence(skills: Dictionary) -> int:
 	return [1, 2, 4, 7][int(skills.get("PRVD", -1)) + 1]
 
@@ -121,8 +131,9 @@ static func valid(profile: ELProfile, hero: Dictionary) -> bool:
 		elif count < 0 or count > 0x7fffffff: return false
 	for index in hero.hand.size():
 		var slot: Variant = hero.hand_slots[index]
-		if slot is not int or slot < -1 or slot >= hero.deck.size(): return false
-		if slot == -1: continue
+		if slot is not int or slot >= hero.deck.size(): return false
+		if slot == -1 or loose_rune(slot) != "" and ELAllodsProfile.base(loose_rune(slot)) == hero.hand[index]: continue
+		if slot < 0: return false
 		if hero.hand[index] != hero.deck[slot]: return false
 		reserved[slot] += 1
 		if hero.spell_uses[slot] >= 0 and reserved[slot] > hero.spell_uses[slot]: return false

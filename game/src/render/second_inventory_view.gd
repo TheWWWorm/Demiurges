@@ -36,7 +36,7 @@ var cursor: Control
 var labels: Dictionary = {}
 var buttons: Dictionary = {}
 var spec_popup: ELArtDropList
-## The rune slots of an Evil Islands hero, null for everyone else.
+## The runes of an Evil Islands hero, null for everyone else.
 var runes: ELAllodsRuneBar
 ## Refusals (T_MB_SHOP_DECK_NOT_FULL, ...) in the original MessageBox.
 var message_box: ELSecondDialogueBox
@@ -108,7 +108,7 @@ func build(session: ELAdventureSession, id: int) -> void:
 	if ELAllodsRuneBar.wanted(self): runes = ELAllodsRuneBar.make(self)
 	_build_message_box()
 	var tips := ELCombatTooltip.new()
-	tips.blocked = func() -> bool: return message_box.visible or not model.carried().is_empty()
+	tips.blocked = func() -> bool: return message_box.visible or not model.carried().is_empty() or runes != null and runes.opened() and not runes.screen.carried.is_empty()
 	root_control.theme = ELCombatTooltip.hidden_theme()
 	root_control.add_child(tips)
 	tips.setup(profile)
@@ -221,7 +221,6 @@ func spec_name(code: String) -> String:
 ## when the hero owns a specialisation; the current one is in the brighter ink.
 func show_specs(value: bool) -> void:
 	if spec_popup == null: return
-	if runes != null: runes.open(-1)
 	if value:
 		var names: Array = []
 		var tips: Array = []
@@ -395,10 +394,11 @@ func show_message(value: String) -> void:
 	message_box.move_to_front()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if runes != null and runes.opened(): return
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	if event.keycode == KEY_ESCAPE or ELSettings.hotkey_action(hotkey_settings, "el2", "Map", event) == "inventory":
 		if message_box.visible: message_box.hide()
-		elif spec_popup.visible or runes != null and runes.opened >= 0: show_specs(false)
+		elif spec_popup.visible: show_specs(false)
 		else: cancel()
 	elif event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		if message_box.visible: message_box.hide()
@@ -420,11 +420,10 @@ func draw_surface(target: Control) -> void:
 		var rect := cell_rect("bag", index)
 		if rect.size != Vector2.ZERO:
 			_draw_card(target, model.bag[index], rect, hero)
-			if runes != null: runes.mark(target, model.bag[index], rect, false)
 	for slot in ELSecondInventory.DECK_SLOTS:
 		if model.deck[slot].is_empty() or model.picked_zone == "deck" and model.picked == slot: continue
 		_draw_card(target, model.deck[slot], cell_rect("deck", slot), hero)
-		if runes != null: runes.mark(target, model.deck[slot], cell_rect("deck", slot), true)
+		if runes != null: runes.mark(target, slot, cell_rect("deck", slot))
 	var items: Array = hero.get("artifacts", [])
 	for index in mini(items.size(), 2 * ARTIFACT_COLUMNS):
 		var icon := profile.card_icon(ELSecondArtifacts.spell(profile, items[index]))
@@ -487,7 +486,7 @@ func tooltip_at(at: Vector2) -> String:
 			var card := ""
 			if target[0] == "bag" and target[1] >= 0: card = model.bag[target[1]]
 			elif target[0] == "deck" and target[1] >= 0: card = model.deck[target[1]]
-			if not card.is_empty(): return card_tooltip(card)
+			if not card.is_empty(): return card_tooltip(card, target[1] if target[0] == "deck" else -1)
 		"artifact":
 			var items: Array = hero.get("artifacts", [])
 			if target[1] < items.size(): return ELSecondArtifacts.tooltip(profile, items[target[1]])
@@ -511,8 +510,9 @@ func skill_tip_at(at: Vector2) -> String:
 			return ELHeroSkills.tooltip(profile, code, int(hero.skills[code]))
 	return ""
 
-func card_tooltip(card: String) -> String:
-	var about := runes.note(card) if runes != null else ""
+## `slot`: the card's place in the active deck, -1 in the bag.
+func card_tooltip(card: String, slot := -1) -> String:
+	var about := runes.note(card, slot) if runes != null else ""
 	return ELCombatTooltip.spell_text(profile, card) + ("\n" + about if not about.is_empty() else "")
 
 class Surface extends Control:

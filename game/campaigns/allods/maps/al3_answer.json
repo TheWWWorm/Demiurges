@@ -79,7 +79,7 @@
 	{"id": 6, "color": "Black", "name": "AL_P_SYNTHETS"}
 ],
 "mobs": {
-	"zak": {"title": "AL_N_ZAK", "shape": "Allods-D00", "hero": true, "level": 7, "hp": 28, "deck": {"IC01": 3, "IC02": 3, "IC07": 4, "IC30": 1, "IS01": 1, "IS02": 4}},
+	"zak": {"title": "AL_N_ZAK", "shape": "Allods-D00", "hero": true, "level": 7, "hp": 28, "deck": {"IC01": 3, "IC02": 3, "IC07": 4, "IC30": 1, "IS01": 2, "IS02": 3}},
 	"kharad": {"title": "AL_N_KHARAD", "shape": "Allods-D06", "hero": true, "level": 8, "hp": 31, "deck": {}},
 	"kholai": {"title": "AL_N_KHOLAI", "shape": "Allods-D09", "hero": true, "level": 8, "hp": 31, "deck": {}},
 	"kir": {"title": "AL_N_KIR", "shape": "Allods-D12", "hero": true, "level": 5, "hp": 22, "deck": {}},

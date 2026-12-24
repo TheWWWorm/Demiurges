@@ -19,6 +19,9 @@ var _pool_of := -1
 var _pool := 0
 var _fighting := false
 var _wounded: Array[int] = []
+## The runes of the two books and the card each stands on, worked out when
+## first asked for.
+var _sockets: Array = [null,null]
 
 ## Both advanced books use the same second-player allowance in either
 ## edition. Keep starters and original-faction opponents on the host rules.
@@ -67,7 +70,9 @@ func restore(data: ELProfile, document: Dictionary) -> bool:
 	return super.restore(data,document)
 
 func _empty_search_copy() -> ELDuel:
-	return ELAllodsDuel.new()
+	var copy:=ELAllodsDuel.new()
+	copy._sockets=_sockets.duplicate()
+	return copy
 
 func catalogue() -> ELAllodsProfile:
 	return profile as ELAllodsProfile
@@ -78,11 +83,27 @@ func island(card: String) -> bool:
 func entry(card: String) -> Dictionary:
 	return catalogue().definitions.get(card,{})
 
-func prepared(side: int, card: String) -> String:
+## The rune on the hand card `index`, or "". A rune belongs to one card of the
+## book and comes back with it in every cycle; a card without a page (one that
+## was returned to the hand) has its rune noted in its place.
+func rune_at(side: int, index: int) -> String:
+	var hero: Dictionary=heroes[side]
+	if index<0 or index>=hero.hand_slots.size(): return ""
+	return page_rune(side,int(hero.hand_slots[index]))
+
+func page_rune(side: int, page: int) -> String:
+	if page<0: return ELSpellCharges.loose_rune(page)
 	if heroes[side].faction!=ELAllodsProfile.COLOR: return ""
-	for key: String in setup.players[side].get("formulas",[]):
-		if Data.RUNES[key].spell==card: return key
-	return ""
+	var runes: Array=setup.players[side].get("formulas",[])
+	if _sockets[side]==null or _sockets[side][0]!=runes or _sockets[side][1].size()!=heroes[side].deck.size():
+		_sockets[side]=[runes.duplicate(),ELAllodsProfile.sockets(runes,heroes[side].deck)]
+	return _sockets[side][1][page]
+
+## The first game deals its cantrips without a page: such a card brings the
+## rune of the page it came from.
+func _drawn_slot(side: int, drawn: Dictionary, page: int) -> int:
+	if int(drawn.slot)>=0 or heroes[side].deck[page]!=drawn.card: return int(drawn.slot)
+	return ELSpellCharges.loose_page(page_rune(side,page))
 
 func printed(card: String) -> int:
 	return int(profile.table("CombatSpells").get(card,{}).get("Cost",0))
@@ -114,10 +135,13 @@ func _hand_cast_error(side: int, card: String) -> String:
 	if card=="IR10" and army(side).is_empty(): return "You have no creatures to rally."
 	return ""
 
-## A rune is one way to cast a spell, never a spell of its own. An ability
-## that copies or takes back its enchantment gives the spell from the book.
+## A rune is one way to cast a spell, never a spell of its own: an enhanced
+## enchantment goes back to a hand as its spell, with the rune on it.
 func hand_card(card: String) -> String:
 	return super.hand_card(ELAllodsProfile.base(card))
+
+func _give_card(side: int, card: String, slot := -1, front := false) -> void:
+	super._give_card(side,card,ELSpellCharges.loose_page(card) if slot==-1 else slot,front)
 
 func coloured_enchantment(card: String) -> bool:
 	return island(card) or super.coloured_enchantment(card)
@@ -232,7 +256,7 @@ func island_commands(index: int, first_only := false) -> Array:
 	var hero: Dictionary=heroes[side]
 	if phase==Phase.FINISHED or index<0 or index>=hero.hand.size() or hand_uses(side,index)==0: return result
 	var held: String=hero.hand[index]
-	for code: String in [held,prepared(side,held)]:
+	for code: String in [held,rune_at(side,index)]:
 		if not island(code) or not _hand_cast_error(side,code).is_empty(): continue
 		var rule:=ELCatalog.rule(profile,code)
 		for t: int in valid_targets(code):
@@ -242,6 +266,17 @@ func island_commands(index: int, first_only := false) -> Array:
 					"power":int(code.substr(2)) if code!=held else 0})
 				if first_only: return result
 	return result
+
+## Why the version `code` of the hand card `index` cannot be cast now, or "".
+func version_error(index: int, code: String) -> String:
+	var side:=active_side()
+	var reason:=_hand_cast_error(side,code)
+	if not reason.is_empty(): return reason
+	var rule:=ELCatalog.rule(profile,code)
+	for t: int in valid_targets(code):
+		for choice: int in _picks(code,t):
+			if _legal_cast_option(side,code,rule,t,choice): return ""
+	return "There is no target for it."
 
 func can_cast_from_hand(index: int) -> bool:
 	var hand: Array=heroes[active_side()].hand
@@ -260,7 +295,7 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 		if grave_index<0 or grave_index>=offers.size(): return _fail("Choose an available draw.")
 		_sight_pick=offers[grave_index]
 	if extra_ether==0: return super._cast_now(hand_index,target,grave_index,0)
-	var formula:=prepared(side,card)
+	var formula:=rune_at(side,hand_index)
 	if formula.is_empty() or extra_ether!=int(formula.substr(2)): return _fail("That formula was not prepared.")
 	# Keep the original hand ID and slot for payment. Resolve the formula's
 	# own cost and targeting. Restore a refused cast or a retained charge.
@@ -312,13 +347,16 @@ func draw_menu(side: int, gear_only := false) -> Array:
 			if index<0: break
 			pick={"card":pool.deck[index],"slot":index}
 		pick.index=pool.drawn.back()
+		if first: pick.slot=_drawn_slot(side,pick,pick.index)
 		pick.reset=reset
 		if gear_only:
 			if entry(pick.card).get("gear",false): return [pick]
 			continue
-		if names.has(pick.card): copies.append(pick)
+		# A copy with a rune on it is another offer than one without.
+		pick.rune=page_rune(side,int(pick.slot))
+		if names.has(pick.card+pick.rune): copies.append(pick)
 		else:
-			names.append(pick.card)
+			names.append(pick.card+pick.rune)
 			offers.append(pick)
 		if offers.size()==3: break
 	return (offers+copies).slice(0,3)
@@ -947,7 +985,7 @@ func cast_priority(move: Dictionary) -> float:
 			if printed(candidate)>=5 and cost(candidate)-3<=available_mana(attacker)-cost(code): return 0.97
 		return 0.0
 	if code in ["IS04","IS12","IL07","IL08"]: return 0.87
-	if code in ["IS01","IL06"] and not c.is_empty(): return 0.9 if c.toughness-c.damage<=2 else 0.35
+	if code in ["IS01","IL06"] and not c.is_empty(): return 0.9 if c.toughness-c.damage<=(4 if card in ["IR01","IR17"] else 2) else 0.35
 	if code=="IS02": return _dazzle_priority(card)
 	if code in ["IS11","IS17","IE17","IS14"]: return 0.6
 	if code=="IS19" and not c.is_empty():

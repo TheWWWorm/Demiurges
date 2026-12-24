@@ -381,6 +381,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func draw_surface(target: Control) -> void:
 	target.draw_rect(Rect2(Vector2.ZERO, target.size), Color(0, 0, 0, 0.35))
 	for piece: Dictionary in _pieces: target.draw_texture_rect_region(piece.texture, piece.rect, piece.source)
+	var runes := _deck_runes()
 	for which: String in ["bag", "shop", "deck"]:
 		var entries := model.zone(which)
 		for index in entries.size():
@@ -389,8 +390,15 @@ func draw_surface(target: Control) -> void:
 			if rect.size == Vector2.ZERO: continue
 			var icon := profile.card_icon(str(entries[index].card))
 			if icon != null: target.draw_texture_rect(icon, rect, false)
+			if which == "deck" and index < runes.size(): ELAllodsRuneBar.draw_stone(target, profile, runes[index], rect)
 			if model.picked_zone == which and model.picked == index: target.draw_rect(rect, PICK_TINT)
 			if ELSecondSpellShop.marked(which, entries[index]): target.draw_rect(rect, MARK_TINT)
+
+## The rune on every card of the active deck, in an Allods campaign.
+func _deck_runes() -> Array:
+	if not profile is ELAllodsProfile: return []
+	var cards: Array = model.zone("deck").map(func(entry: Dictionary) -> String: return str(entry.get("card", "")))
+	return ELAllodsProfile.sockets(trade.state.object(trade.hero_id).get("formulas", []), cards)
 
 func _draw_cursor() -> void:
 	var entry := model.carried()
@@ -411,7 +419,10 @@ func tooltip_at(at: Vector2) -> String:
 	if entry.is_empty(): return ""
 	var text := ELCombatTooltip.spell_text(profile, str(entry.card))
 	if profile is ELAllodsProfile and ELAllodsData.RUNES.has(entry.card):
-		text += "\n" + ELAllodsText.say("A bought rune takes no place in the deck. Set it in a rune slot at the bottom of the hero's screen.", profile.russian)
+		text += "\n" + ELAllodsText.say("A bought rune takes no place in the deck: it enhances one card. Move it with “Edit runes” on the hero's screen.", profile.russian)
+	var target := hit(at)
+	var runes: Array = _deck_runes() if target[0] == "deck" else []
+	if target[1] < runes.size() and not runes[target[1]].is_empty(): text += "\n" + profile.rune_line(runes[target[1]])
 	return text
 
 class Surface extends Control:

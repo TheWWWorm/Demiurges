@@ -883,19 +883,15 @@ func _editor() -> void:
 		b.mouse_entered.connect(_inspect_card.bind(card))
 		b.focus_entered.connect(_inspect_card.bind(card))
 		pip(b,-2,-2,_price(card))
-	strip(head,Rect2(6,345,305,28),_t("Prepared runes")+"    "+str(recipes.size())+" / 2")
-	for i in 2:
-		var y:=381+55*i
+	strip(head,Rect2(6,345,305,28),_t("Prepared runes")+"    "+str(recipes.size())+" / "+str(ELAllodsProfile.RUNE_PLACES))
+	for i in ELAllodsProfile.RUNE_PLACES:
+		var x:=13+59*i
 		if i>=recipes.size():
-			if look.frame: art(head,Rect2(15,y,46,46),look.frame)
-			label(head,Rect2(70,y,232,46),"Empty rune slot",16,DIM,true,CENTER)
+			if look.frame: art(head,Rect2(x,390,52,52),look.frame)
 		else:
 			var code: String=recipes[i]
-			var b:=hot(head,Rect2(13,y,295,47),_rune.bind(code),"Click to remove this rune")
-			art(b,Rect2(2,0,46,46),book.art(code))
-			label(b,Rect2(59,0,202,24),_card_name(Data.RUNES[code].spell),16,LIT,true)
-			label(b,Rect2(59,23,202,23),_rune_caption(code),14,AQUA)
-			label(b,Rect2(257,4,27,36),"×",23,GOLD,true,CENTER)
+			var b:=hot(head,Rect2(x,390,52,52),_rune.bind(code),_rune_caption(code))
+			art(b,Rect2(0,0,52,52),book.art(code))
 			b.mouse_entered.connect(_inspect_card.bind(code))
 	button(sheet,Rect2(53,604,140,38),"Reset",_reset,false,16)
 	button(sheet,Rect2(197,604,167,38),"Research",_editor_tree,false,16)
@@ -1018,10 +1014,11 @@ func _rune(code: String) -> void:
 		return
 	if recipes.has(code): recipes.erase(code)
 	else:
-		for old: String in recipes.duplicate():
-			if Data.RUNES[old].spell==base: recipes.erase(old)
-		if recipes.size()>=2:
-			_notice("Both rune slots are occupied. Remove a prepared rune first.")
+		# One rune for each card of the spell: with none left the first gives way.
+		var on: Array=recipes.filter(func(old: String) -> bool: return Data.RUNES[old].spell==base)
+		if on.size()>=selection.count(base): recipes.erase(on[0])
+		if recipes.size()>=ELAllodsProfile.RUNE_PLACES:
+			_notice("All rune slots are occupied. Remove a prepared rune first.")
 			return
 		recipes.append(code)
 	focus=base

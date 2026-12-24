@@ -1939,13 +1939,15 @@ func _hand_button_input(event: InputEvent, button: TextureButton) -> void:
 	_leave_power(index)
 	if not _human_turn(): return
 	var card: String = cards[index]
-	if duel is ELAllodsDuel and ELAllodsChoices.needed(duel, index): return
+	# A card with a rune can be dropped on its target; the version is chosen then.
+	var runed: bool = duel is ELAllodsDuel and not duel.rune_at(duel.active_side(), index).is_empty()
+	if duel is ELAllodsDuel and not runed and ELAllodsChoices.needed(duel, index): return
 	# A card that asks for X first opens its choice on the press as before.
 	if duel.variable_power(card) or not duel.can_cast_from_hand(index): return
 	var untargeted := duel.target_kind(card) == "none"
 	_hand_drag = {"index": index, "card": card, "from": button.get_global_transform_with_canvas() * event.position,
-		"started": false, "untargeted": untargeted, "deferred": false, "button": weakref(button)}
-	if untargeted and button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS:
+		"started": false, "untargeted": untargeted, "deferred": false, "button": weakref(button), "runed": runed}
+	if (untargeted or runed) and button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS:
 		# A mouse press would cast it at once; the cast waits for the release,
 		# a click on the card or a drop on the battlefield.
 		_hand_drag.deferred = true
@@ -1989,7 +1991,13 @@ func _hand_drag_start() -> bool:
 		_hand_drag_cancel()
 		return false
 	if not _hand_drag.untargeted and selection != index:
-		_cast_card(index)
+		if _hand_drag.runed:
+			ability_selection.clear()
+			exchange_target = -1
+			selection_power = 0
+			selection = index
+			_refresh()
+		else: _cast_card(index)
 		if selection != index:
 			_hand_drag_cancel()
 			return false
@@ -2033,6 +2041,11 @@ func _hand_drop(drag: Dictionary, at: Vector2) -> void:
 	var cards: Array = duel.heroes[duel.active_side()].hand
 	var playable: bool = _human_turn() and index < cards.size() and cards[index] == drag.card
 	var target := _hand_drop_target(at) if playable else -2
+	if drag.runed and target != -2 and allods:
+		selection = -1
+		ELUiSounds.play(profile, ELCombatStrip.SOUND)
+		allods.card_pressed(duel, index, target)
+		return
 	if drag.untargeted:
 		if target == -2: _hint("Cast cancelled.")
 		else:
@@ -6582,7 +6595,7 @@ func _refresh() -> void:
 		button.tooltip_text = card_tooltip(card)
 		if duel is ELAllodsDuel:
 			ELAllodsSession.mark_overflow(button, place >= 5 and not peek and hand_side == duel.attacker and duel.phase != ELDuel.Phase.FINISHED, duel.catalogue().russian)
-			if not peek: ELAllodsRuneBar.mark_hand(button, duel, hand_side, card)
+			if not peek: ELAllodsRuneBar.mark_hand(button, duel, hand_side, int(hero.hand_slots[i]))
 		if helper_overlay():
 			button.tooltip_text += "\n%s ether" % price
 			if uses >= 0:

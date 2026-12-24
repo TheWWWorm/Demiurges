@@ -1454,18 +1454,18 @@ func rune_fits(code: String) -> bool:
 	var spell := ELAllodsProfile.base(code)
 	return Array(p.get("cards", [])).has(spell) or int(p.get("reserve", {}).get(spell, 0)) > 0
 
-## The rune the edited deck has for `card`, "" when it could take one, or null.
-func rune_place(card: String) -> Variant:
+## The rune on the edited deck's card `index` (a place of the book or active
+## deck), "" when a card could take one, or null.
+func rune_place(card: String, index := -1) -> Variant:
 	var p := editor_preset()
 	if not _allods(String(p.get("faction", ""))) or not (profile() as ELAllodsProfile).takes_rune(card): return null
-	for code: String in p.artifacts:
-		if ELAllodsProfile.base(code) == card: return code
-	return ""
+	var cards: Array = Array(p.cards) if el1() else deck_slots(p)
+	return ELAllodsProfile.sockets(p.artifacts, cards)[index] if index >= 0 and index < cards.size() else ""
 
-## Lets go of the runes whose spell left the preset.
+## Lets go of the runes whose card left the preset.
 func _prune_runes(p: Dictionary) -> void:
 	if not _allods(String(p.faction)): return
-	p.artifacts.assign((profile() as ELAllodsProfile).formulas(p, Array(p.cards) + Array(p.reserve.keys())))
+	p.artifacts.assign((profile() as ELAllodsProfile).formulas(p, ELAllodsProfile.all_cards(p)))
 
 func _purchase_price(row: Dictionary) -> String:
 	var price := PackedStringArray()
@@ -1527,14 +1527,14 @@ func artifact_tooltip(code: String, for_sale := false) -> String:
 	return text
 
 ## A spell's type, ether cost and description, using the battle tooltip text.
-func spell_tooltip(card: String, for_sale := false) -> String:
+func spell_tooltip(card: String, for_sale := false, index := -1) -> String:
 	var text := ELCombatTooltip.spell_text(profile(), card)
 	if for_sale and el1():
 		var price := _purchase_price(profile().table("CombatSpells").get(card, {}))
 		if not price.is_empty(): text += "\n" + price
-	var rune: Variant = rune_place(card) if edit != null and not edit.is_empty() else null
+	var rune: Variant = rune_place(card, index) if edit != null and not edit.is_empty() else null
 	if rune != null:
-		text += "\n" + (_say("Rune: %s") % (profile() as ELAllodsProfile).rune_caption(rune) if not rune.is_empty()
+		text += "\n" + ((profile() as ELAllodsProfile).rune_line(rune) if not rune.is_empty()
 			else _say("Can take a rune: see the “%s” tab.") % (_say("Special runes") if el1() else menu._caption("EPTabMisc")))
 	return text
 
@@ -1613,9 +1613,14 @@ func apply(preset: Dictionary, action: String, value: Variant) -> Variant:
 			# Copies are allowed; the second game's hero has five cells.
 			var limit := ELDuelCosts.artifact_limit(profile(), String(p.faction))
 			if _allods(String(p.faction)):
-				if not rune_fits(value) or p.artifacts.has(value): return null
-				# One rune for a spell: another one takes its place.
-				p.artifacts.assign(p.artifacts.filter(func(other: String) -> bool: return ELAllodsProfile.base(other) != ELAllodsProfile.base(value)))
+				# Each stands on a card of its own. With none left, or no place
+				# left, it takes the place of another rune of the same spell.
+				var all := ELAllodsProfile.all_cards(p)
+				if not rune_fits(value): return null
+				if ELAllodsProfile.fitting(p.artifacts + [value], all).size() <= p.artifacts.size() or p.artifacts.size() >= limit:
+					var others: Array = p.artifacts.filter(func(other: String) -> bool: return other != value and ELAllodsProfile.base(other) == ELAllodsProfile.base(value))
+					if others.is_empty(): return null
+					p.artifacts.remove_at(p.artifacts.rfind(others.back()))
 			if not artifact_choices().has(value) or (limit >= 0 and p.artifacts.size() >= limit): return null
 			p.artifacts.append(value)
 		"remove_artifact":
@@ -2309,7 +2314,7 @@ func refresh_editor_lists() -> void:
 				var capacity := ELDuelCosts.rune_capacity(p.skills)
 				for i in p.cards.size():
 					var runes := int(p.runes[i]) if i < p.runes.size() else 0
-					right_items.append({"action": "add_rune", "value": i, "label": "%d. %s" % [i + 1, spell_name(p.cards[i])], "count_text": "∞" if _cantrip(p.cards[i]) else "%d/%d" % [runes, capacity], "tooltip": spell_tooltip(p.cards[i])})
+					right_items.append({"action": "add_rune", "value": i, "label": "%d. %s" % [i + 1, spell_name(p.cards[i])], "count_text": "∞" if _cantrip(p.cards[i]) else "%d/%d" % [runes, capacity], "tooltip": spell_tooltip(p.cards[i], false, i)})
 			3:
 				for code: String in artifact_choices():
 					var count := Array(p.artifacts).count(code)
@@ -2945,7 +2950,7 @@ class BookView extends Control:
 	func _get_tooltip(at: Vector2) -> String:
 		var index := slot_at(at)
 		if index < 0 or String(entries()[index].card).is_empty(): return ""
-		var tip := screen.spell_tooltip(entries()[index].card)
+		var tip := screen.spell_tooltip(entries()[index].card, false, -1 if reserve else index)
 		if reserve and not screen.edit.view_only:
 			tip += "\n" + ELRemakeText.t("Drag to All spells to remove this copy.", screen.profile())
 		return tip
@@ -3024,8 +3029,8 @@ class BookView extends Control:
 			var icon_rect := Rect2(rect.position + Vector2(2, 2), Vector2(minf(c.x, c.y) - 4, minf(c.x, c.y) - 4))
 			var icon := screen.card_picture(list[index].card)
 			if icon != null: draw_texture_rect(icon, icon_rect, false)
-			var rune: Variant = screen.rune_place(list[index].card)
-			if rune != null: ELAllodsRuneBar.draw_stone(self, screen.profile(), rune, icon_rect, not rune.is_empty())
+			var rune: Variant = screen.rune_place(list[index].card, -1 if reserve else index)
+			if rune != null: ELAllodsRuneBar.draw_stone(self, screen.profile(), rune, icon_rect)
 			if not reserve and int(screen.edit.get("slot", -1)) == index: draw_rect(icon_rect, ELFrontMenu.INK_HOVER, false, 2)
 			var count: int = list[index].count
 			var label := "" if (reserve or not screen.el1()) else (str(count) if not (screen.el1() and screen._cantrip(list[index].card)) else "∞")
@@ -3077,10 +3082,10 @@ class ArtifactStrip extends Control:
 	func _get_tooltip(at: Vector2) -> String:
 		var index := index_at(at)
 		if index < 0 and _rune_slots() > int(at.x / cell().x):
-			return screen._say("This rune slot is empty.") + "\n" + screen._say("Double-click a rune in the list. Its spell must be in the deck; in battle you may cast it as usual or enhanced.")
+			return screen._say("This rune slot is empty.") + "\n" + screen._say("Double-click a rune in the list. It stands on one card of its spell; in battle you may cast that card as usual or enhanced.")
 		return screen.artifact_tooltip(screen.editor_preset().artifacts[index]) if index >= 0 else ""
 
-	## An Allods hero has two rune slots instead of the artifacts.
+	## An Allods hero has runes instead of the artifacts.
 	func _rune_slots() -> int:
 		return ELAllodsProfile.RUNE_PLACES if screen._allods(String(screen.editor_preset().get("faction", ""))) else 0
 
@@ -3122,10 +3127,6 @@ class ArtifactStrip extends Control:
 		if list.size() > CELLS:
 			var count := "%d" % list.size()
 			draw_string(screen.menu.arial, Vector2(size.x - 14, size.y - 3), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ELFrontMenu.BODY_INK)
-		if _rune_slots() > 0:
-			# Only two of the five cells take a rune.
-			var used := "%d / %d" % [list.size(), ELAllodsProfile.RUNE_PLACES]
-			draw_string(screen.menu.arial, Vector2(size.x - screen.menu.arial.get_string_size(used, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x - 6, size.y - 6), used, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ELFrontMenu.BODY_INK)
 
 ## Charge digits over the second game's list of artifacts for sale.
 class ChargeOverlay extends Control:

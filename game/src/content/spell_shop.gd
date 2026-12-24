@@ -139,7 +139,8 @@ func commit() -> bool:
 	for entry: Dictionary in zones.book: hero.cards.append(entry.card)
 	var bought_runes: Array = []
 	for entry: Dictionary in zones.reserve:
-		if ELAllodsData.RUNES.has(entry.card): bought_runes.append(entry.card)
+		if ELAllodsData.RUNES.has(entry.card):
+			for copy in int(entry.count): bought_runes.append(entry.card)
 		else: ELSpellInventory.add(state.map.profile, hero, entry.card, entry.count)
 	for entry: Dictionary in zones.shop:
 		if ELAllodsData.RUNES.has(entry.card): continue

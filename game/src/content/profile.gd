@@ -251,7 +251,7 @@ func _texture_source(key: String) -> Dictionary:
 			# A finished sharp picture of the sheet, read with it (ELIconUpscale).
 			var sharp := icon_upscale.sharp_path(candidate[1]) if icon_upscale != null and candidate[0] == "textures" else ""
 			return {"file": file, "bytes": bytes, "soft": candidate[2], "entry": candidate[1], "sharp": sharp,
-				"joins": icon_upscale.joins_of(candidate[1]) if not sharp.is_empty() else []}
+				"parts": icon_upscale.parts_of(candidate[1]) if not sharp.is_empty() else {}}
 	return {"file": file, "bytes": PackedByteArray(), "soft": false, "entry": ""}
 
 ## Where a texture is stored, {location (ELArchive.locate), soft}, or {}.
@@ -322,7 +322,7 @@ static func _texture_decode(source: Dictionary) -> Dictionary:
 		coverage = true
 	else: img.generate_mipmaps()
 	var sharp: Image = null
-	if authored == null and not String(source.get("sharp", "")).is_empty(): sharp = ELIconUpscale.load_sharp(source.sharp, bytes, img.get_size(), img, source.get("joins", []))
+	if authored == null and not String(source.get("sharp", "")).is_empty(): sharp = ELIconUpscale.load_sharp(source.sharp, bytes, img.get_size(), img, source.get("parts", {}))
 	return {"image": img, "one_bit": one_bit_alpha, "authored": authored != null, "coverage": coverage, "levels": bytes.decode_u32(12), "soft": bool(source.soft), "entry": String(source.get("entry", "")), "sharp": sharp}
 
 func _texture_store(key: String, decoded: Dictionary) -> Texture2D:

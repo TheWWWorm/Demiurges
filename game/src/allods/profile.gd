@@ -276,6 +276,38 @@ static func hero_id(book: String) -> String:
 static func base(code: String) -> String:
 	return Data.RUNES[code].spell if Data.RUNES.has(code) else code
 
+## A rune stands on one card. The runes of a deck are kept as a plain list, as
+## equal cards are alike: this gives the rune of each card of `cards` ("" for
+## none), the first copies of a spell first. Runes without a card are left out.
+static func sockets(runes: Array, cards: Array) -> Array[String]:
+	var result: Array[String]=[]
+	result.resize(cards.size())
+	result.fill("")
+	for code: Variant in runes:
+		if code is not String or not Data.RUNES.has(code): continue
+		var spell: String=Data.RUNES[code].spell
+		for i in cards.size():
+			if result[i].is_empty() and cards[i]==spell:
+				result[i]=code
+				break
+	return result
+
+## Every card of a duel preset, the reserve's too.
+static func all_cards(preset: Dictionary) -> Array:
+	var result:=Array(preset.get("cards",[])).duplicate()
+	var reserve: Dictionary=preset.get("reserve",{})
+	for card: String in reserve:
+		for copy in int(reserve[card]): result.append(card)
+	return result
+
+## The runes among `runes` that find a card in `cards`, in their order.
+static func fitting(runes: Array, cards: Array) -> Array[String]:
+	var result: Array[String]=[]
+	for code: Variant in runes:
+		if code is String and Data.RUNES.has(code) and result.filter(func(other: String) -> bool: return base(other)==base(code)).size()<cards.count(base(code)):
+			result.append(code)
+	return result
+
 func _register(code: String, row: Dictionary) -> bool:
 	if tables.CombatSpells.has(code) or tables.CombatCreatures.has(code):
 		error = "Allods spell code already in use: "+code
@@ -308,7 +340,11 @@ func _register(code: String, row: Dictionary) -> bool:
 	tables.CombatSpells[code] = {"Color":COLOR,"Name":code+"Nm","ToolTip":code+"Tt","Class":row.type,
 		"Icon":index,"Cost":row.cost,"OriginalCost":row.cost,"Rarity":row.rarity,"Use":"+","UseIn":use,
 		"Support":"True" if row.has("base") else "False","AllodsRule":rule}
-	tables.CombatSpells[code].merge(_duel_price(str(row.rarity),int(row.cost)))
+	var price:=_duel_price(str(row.rarity),int(row.cost))
+	# A rune improves one card, for about a third of what a card costs.
+	if row.has("base"):
+		for part: String in price: price[part]=ceili(int(price[part])/3.0)
+	tables.CombatSpells[code].merge(price)
 	if row.type=="Creature":
 		var model := "island_"+code.to_lower()
 		models[model] = code
@@ -319,11 +355,12 @@ func _register(code: String, row: Dictionary) -> bool:
 
 # --- The ordinary duel screen -------------------------------------------------
 # There the books are presets like the shipped ones (ELDuelPresets), and the
-# two prepared runes of a book take the place of the artifacts: they are kept
-# in `artifacts` and handed to the battle as `formulas`.
+# runes of a book take the place of the artifacts: they are kept in
+# `artifacts` and handed to the battle as `formulas`.
 
-## Runes a book may prepare, at most one for a spell.
-const RUNE_PLACES := 2
+## Runes a duel deck may carry, each on a card of its own: the five cells the
+## editor has for artifacts.
+const RUNE_PLACES := 5
 ## The game's own rune stones (textures modifier00..), by the rune's name.
 const RUNE_STONES := {"Extra Targets":3, "Extra Area":6, "Extra Effect":9, "Minor enhancement":9, "Extra Duration":12, "Enemy Filter":17}
 const MASS_STONE := 13
@@ -428,7 +465,7 @@ func presets() -> Array[Dictionary]:
 		preset.builtin=true
 		preset.hero=hero_id(key)
 		preset.cards.assign(deck_slots(key))
-		preset.artifacts.assign(books[key].recipes)
+		preset.artifacts.assign(fitting(books[key].recipes,preset.cards))
 		for step: Array in _duel_steps(key):
 			preset.resource_level=step[0]
 			preset.level=step[1]
@@ -500,6 +537,11 @@ func rune_caption(code: String) -> String:
 func takes_rune(spell: String) -> bool:
 	return Data.RUNES.keys().any(func(code: String) -> bool: return Data.RUNES[code].spell==spell and definitions.has(code))
 
+## What a tooltip adds for a card with the rune `code`, under the card's own
+## cost and text: the version the rune gives.
+func rune_line(code: String) -> String:
+	return ELAllodsText.say("With the rune “%s” (ether: %d): %s",russian)%[rune_caption(code),int(table("CombatSpells")[code].Cost),card_description(code)]
+
 ## The race's sign, 100 by 70 like a portrait: the rune over the haze of one
 ## of the game's own spell pictures, as dark as the original races' signs.
 func emblem() -> Texture2D:
@@ -528,9 +570,8 @@ func emblem() -> Texture2D:
 ## The prepared runes of a preset that work with `cards`.
 func formulas(preset: Dictionary, cards: Array) -> Array[String]:
 	var result: Array[String]=[]
-	for code: String in preset.get("artifacts",[]):
-		if Data.RUNES.has(code) and definitions.has(code) and cards.has(base(code)) and result.size()<RUNE_PLACES and not result.any(func(other: String): return base(other)==base(code)):
-			result.append(code)
+	for code: String in fitting(preset.get("artifacts",[]),cards):
+		if definitions.has(code) and result.size()<RUNE_PLACES: result.append(code)
 	return result
 
 func deck_slots(key: String) -> Array[String]:
@@ -542,16 +583,17 @@ func deck_slots(key: String) -> Array[String]:
 
 func choice(key: String, level: int, slots: Array = [], runes: Variant = null) -> Dictionary:
 	if not books.has(key): return {}
+	var cards: Array = deck_slots(key) if slots.is_empty() else slots.duplicate()
 	var options := {"faction":COLOR, "hero":hero_id(key), "level":level, "book":key,
-		"cards":deck_slots(key) if slots.is_empty() else slots.duplicate(),
+		"cards":cards,
 		"skills":training(key,level),
-		"formulas":books[key].recipes.duplicate() if runes==null else runes.duplicate()}
+		"formulas":fitting(books[key].recipes if runes==null else runes,cards)}
 	return options
 
 ## Same training for either seat. No named specialisation from a host
 ## faction can be assumed to apply to imported spells or creature races.
 func training(key: String, level: int) -> Dictionary:
-	# The starter's two runes are its training.
+	# The starter's runes are its training.
 	if key=="D00": return {}
 	if level<3: return {}
 	var skills:={"MSTR":0}
@@ -602,15 +644,11 @@ func matches(choice_data: Dictionary) -> bool:
 	return _runes_match(choice_data,cards)
 
 func _runes_match(choice_data: Dictionary, cards: Array) -> bool:
-	var seen := {}
 	var runes: Variant = choice_data.get("formulas",[])
 	if runes is not Array or runes.size()>RUNE_PLACES: return false
 	for key: Variant in runes:
 		if key is not String or not definitions.has(key) or not Data.RUNES.has(key): return false
-		var spell: String = Data.RUNES[key].spell
-		if not cards.has(spell) or seen.has(spell): return false
-		seen[spell]=true
-	return true
+	return fitting(runes,cards).size()==runes.size()
 
 func icon_at(index: int) -> Texture2D:
 	if index<ICON_BASE or index-ICON_BASE>=by_icon.size(): return super.icon_at(index)
@@ -641,11 +679,16 @@ func art(code: String) -> Texture2D:
 	_art[card]=texture
 	return texture
 
+const SPELL_FRAME:=5.0/64.0
+
 func _archive_icon(code: String, folder: String) -> Texture2D:
 	var file: String=definitions[code].skin
 	if not file.begins_with("spell"): return null # ELAllodsStudio photographs the remaining cards.
 	var img:=ELAllodsModels.picture(packs[folder].textures.read(file+".mmp"))
-	return ImageTexture.create_from_image(img) if img else null
+	if img==null: return null
+	# A gold frame is painted into the spell pictures; cards bring their own.
+	var frame:=ceili(img.get_width()*SPELL_FRAME)
+	return ImageTexture.create_from_image(img.get_region(Rect2i(Vector2i.ZERO,img.get_size()).grow(-frame)))
 
 func portrait(index: int) -> Texture2D:
 	if index<FACE_BASE or index-FACE_BASE>=leaders.size(): return super.portrait(index)

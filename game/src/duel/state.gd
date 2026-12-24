@@ -3869,13 +3869,17 @@ func _draw(side: int, reject := "", source_card := "") -> bool:
 		var selected := ELSpellCharges.choose_el1(hero, profile.table("CombatSpells"), random_index)
 		if selected.is_empty(): return false
 		card = selected.card
-		slot = selected.slot
+		slot = _drawn_slot(side, selected, hero.drawn.back() if not hero.drawn.is_empty() else 0)
 	if not reject.is_empty() and (profile.table("CombatSpells")[card].get("Class") == "Creature") == (reject == "creatures"): return false
 	_give_card(side, card, slot, true)
 	var drawn := {"kind": "draw", "side": side, "card": card}
 	if not source_card.is_empty(): drawn.source_card = source_card
 	_emit(drawn)
 	return true
+
+## The hand slot of a first-game card just chosen from book page `page`.
+func _drawn_slot(_side: int, drawn: Dictionary, _page: int) -> int:
+	return int(drawn.slot)
 
 ## The card a creature goes back to the hand as: a second-game Pale spell-jammer
 ## returns as its trap card, the way it entered play (#314).

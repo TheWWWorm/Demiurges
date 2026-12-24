@@ -93,6 +93,7 @@ func _initialize() -> void:
 			audio()
 			if extra==with_lia: locomotion()
 			for code: String in p.definitions: cast_matrix(code)
+			rune_copies()
 			opening_income()
 			channel_opening()
 			delayed_scores()
@@ -310,20 +311,89 @@ func play(d: ELAllodsDuel, code: String, target := -1, pick := -1, required := t
 	var side:=d.active_side()
 	var formula:=ELAllodsData.RUNES.has(code)
 	var card:=ELAllodsProfile.base(code)
-	if formula: d.setup.players[side].formulas=[code]
-	d._give_card(side,card)
+	d._give_card(side,card,ELSpellCharges.loose_page(code))
 	var ok:=d.cast(d.heroes[side].hand.size()-1,target,pick,int(code.substr(2)) if formula else 0)
 	if required: want(code+" play "+d.error,ok)
 	return ok
+
+## What a cast did to the table, without the ether it cost or its own name.
+func outcome(d: ELAllodsDuel) -> Array:
+	var figures: Array=[]
+	for id: int in d.creatures:
+		var c: Dictionary=d.creatures[id]
+		var worn:=str(c)
+		for code: String in ELAllodsData.RUNES:
+			if not code in ["IR14","IR15","IR16"]: worn=worn.replace(code,ELAllodsProfile.base(code))
+		figures.append([id,worn,d.cannot_rise(id)])
+	return [figures,d.heroes.map(func(h: Dictionary) -> Array:return [h.health,h.enchantments.map(func(e: Dictionary) -> String:return e.card)])]
+
+## A rune belongs to one card: of three Fireworks with two runes exactly two are
+## enhanced in every round through the book, wherever the cards have been.
+func rune_copies() -> void:
+	var d:=fresh("D00")
+	var runes: Array=ELAllodsProfile.fitting(p.books.D00.recipes,d.heroes[0].deck)
+	runes.sort()
+	for h: Dictionary in d.heroes: h.drawn.clear()
+	want("the starter's runes",runes,["IR01","IR03","IR04"] if p.id=="el1" else ["IR01","IR01","IR03","IR04"])
+	for turn in 2:
+		var got: Array=[]
+		for i in d.heroes[0].deck.size(): d._draw(0)
+		for i in d.heroes[0].hand.size():
+			var rune:=d.rune_at(0,i)
+			if rune.is_empty(): continue
+			got.append(rune)
+			want("on a card of its spell",d.heroes[0].hand[i],ELAllodsProfile.base(rune))
+		got.sort()
+		want("each rune once in round %d"%(turn+1),got,runes)
+		want("the other copies have none",d.heroes[0].hand.count("IS02")-got.count("IR03")-got.count("IR04"),1)
+		while not d.heroes[0].hand.is_empty(): d._take_card(0,0)
+	d=fresh()
+	d._give_card(0,"IR01")
+	d._give_card(0,"IS01")
+	var goblin:=spawn(d,1,"IC26")
+	var codes:=func(index: int) -> Array: return d.island_commands(index).map(func(x: Dictionary) -> String:return x.card)
+	want("only the card with the rune is enhanced",[codes.call(0),codes.call(1)],[["IS01","IR01"],["IS01"]])
+	want("and only it asks",[ELAllodsChoices.needed(d,0),ELAllodsChoices.needed(d,1)],[true,false])
+	want("the usual copy refuses the enhanced cast",d.cast(1,goblin,-1,1),false)
+	d.heroes[0].mana=2
+	want("it asks with too little ether",ELAllodsChoices.needed(d,0))
+	want("and says what is missing",d.version_error(0,"IR01").is_empty(),false)
+	want("nor can it be cast",d.cast(0,goblin,-1,1),false)
+	want("the card is still there",d.heroes[0].hand,["IS01","IS01"])
+	d.heroes[0].mana=3
+	var document: Dictionary=JSON.parse_string(JSON.stringify({"format":"etherlords-duel","version":1,"state":d.snapshot()},"",true,true))
+	var again:=ELAllodsDuel.new()
+	want("a save keeps it "+again.error,again.restore(p,document))
+	want("on the same card",[again.rune_at(0,0),again.rune_at(0,1)],["IR01",""])
+	want("the enhanced cast",d.cast(0,goblin,-1,1))
+	want("deals four",[d.creatures[goblin].damage,d.heroes[0].mana,d.rune_at(0,0)],[4,0,""])
+	# An enhanced enchantment returned to the hand keeps its rune.
+	d=fresh()
+	goblin=spawn(d,1,"IC26")
+	play(d,"IR14",goblin)
+	var id: int=d.creatures[goblin].enchantments[0].id
+	play(d,"IS19",goblin,id)
+	want("a removed enhanced spell is one card",d.creatures[goblin].enchantments.size(),0)
+	# The computer pays for the rune where only that kills.
+	d=fresh()
+	d.heroes[0].mana=3
+	d.heroes[1].health=1
+	var guard:=spawn(d,1,"IC26")
+	d.creatures[guard].damage=3
+	d._give_card(0,"IR01")
+	ELCombatSearch.forget(d)
+	var choice:=ELCombatSearch.think(d)
+	want("the computer uses the rune",[choice.get("card"),choice.get("power")],["IS01",1])
 
 func cast_matrix(code: String) -> void:
 	var d:=fresh()
 	var base:=ELAllodsProfile.base(code)
 	var rule:=ELCatalog.rule(p,code)
 	want(code+" rule",not rule.is_empty())
-	var first:=spawn(d,0,"IC07")
+	# Four damage instead of two shows on a big body only.
+	var first:=spawn(d,0,"IC26" if code in ["IR06","IR08"] else "IC07")
 	var second:=spawn(d,0,"IC02")
-	var target:=spawn(d,1,"IC07")
+	var target:=spawn(d,1,"IC26" if code=="IR17" else "IC07")
 	var other:=spawn(d,1,"IC07" if code=="IR03" else "IC14")
 	for h: Dictionary in d.heroes: h.grave=["IC01","IC08","IC03"]
 	d.heroes[0].health-=6
@@ -335,16 +405,22 @@ func cast_matrix(code: String) -> void:
 		d.toggle_attack(first)
 		d.end_phase()
 	var side:=d.active_side()
-	if ELAllodsData.RUNES.has(code):
-		d.setup.players[side].formulas=[code]
-		if not d.setup.players[side].cards.has(base): d.setup.players[side].cards[0]=base
-	d._give_card(side,base)
+	d._give_card(side,base,ELSpellCharges.loose_page(code))
 	var h: Dictionary=d.heroes[side]
 	var before_mana: int=h.mana
 	var actions:=d.island_commands(0).filter(func(x: Dictionary):return x.card==code)
 	want(code+" has valid options",not actions.is_empty())
 	if actions.is_empty(): return
 	want(code+" castable",d.can_cast_from_hand(0))
+	if base!=code:
+		# The same card on the same table, without and with its rune.
+		var usual:=d.search_copy()
+		var plain: Array=usual.island_commands(0).filter(func(x: Dictionary):return x.card==base)
+		want(code+" leaves the usual version",not plain.is_empty())
+		if not plain.is_empty():
+			var enhanced:=d.search_copy()
+			want(code+" usual cast",ELCombatSearch.apply(usual,plain[0]) and ELCombatSearch.apply(enhanced,actions[0]))
+			want(code+" does more than the usual version",outcome(enhanced)!=outcome(usual))
 	var copy:=d.search_copy()
 	want(code+" try",ELCombatSearch.apply(copy,actions[0]))
 	want(code+" commit "+str(actions[0]),ELCombatSearch.apply(d,actions[0]))
@@ -616,11 +692,13 @@ func life() -> void:
 	want("one return only",h.hand,["IS01","IC02"])
 	d=fresh()
 	id=spawn(d,0,"IC02")
-	d.setup.players[0].formulas=["IR11"]
-	d._give_card(0,"IS10")
-	want("skip identical rune tray",not ELAllodsChoices.needed(d,0))
+	d._give_card(0,"IS10",ELSpellCharges.loose_page("IR11"))
+	want("a rune's card always asks",ELAllodsChoices.needed(d,0))
+	want("the rune says why not",[d.version_error(0,"IS10"),d.version_error(0,"IR11")],["","This rune needs a second eligible creature."])
 	spawn(d,0,"IC01")
-	want("offer distinct rune",ELAllodsChoices.needed(d,0))
+	want("now both are possible",d.version_error(0,"IR11"),"")
+	d._give_card(0,"IS10")
+	want("the copy without one is cast at once",ELAllodsChoices.needed(d,1),false)
 	d=fresh()
 	id=spawn(d,0,"IC02")
 	play(d,"IS09",id)
@@ -1333,7 +1411,8 @@ func originals() -> void:
 			want(code+" lifts the curse",d.entity(on).enchantments,[])
 			want(code+" and Eternal Enchantment returns it",d.heroes[1].hand,[curse])
 	else:
-		# A rune is a way to cast a spell. A copy in the hand is the spell.
+		# A rune is a way to cast a spell: a copy in the hand is the spell, with
+		# the rune still on it.
 		d=fresh()
 		d._give_card(0,"IR13")
-		want("woven rune",d.heroes[0].hand,["IE10"])
+		want("woven rune",[d.heroes[0].hand,d.rune_at(0,0)],[["IE10"],"IR13"])

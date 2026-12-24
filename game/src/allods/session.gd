@@ -6,6 +6,8 @@ var game: Node
 var table: ELAllodsTable
 var tray: ELAllodsChoices
 var result_shown:=false
+## The creature a card with a rune was dropped on, until its version is chosen.
+var _aim:=-1
 
 func _ready() -> void:
 	layer=8
@@ -21,7 +23,9 @@ func _ready() -> void:
 	tray.hide()
 	add_child(tray)
 	tray.chosen.connect(_choose)
-	tray.cancelled.connect(game._refresh)
+	tray.cancelled.connect(func():
+		_aim=-1
+		game._refresh())
 
 ## Use the same loading screen and cut parts as chapter loading. The
 ## portrait studio already yields a frame for each shot, so enqueue each
@@ -99,9 +103,10 @@ static func mark_overflow(button: TextureButton, risk: bool, ru: bool) -> void:
 	elif button.has_meta("rim"):
 		button.remove_meta("rim")
 
-func card_pressed(d: ELAllodsDuel, index: int) -> bool:
+func card_pressed(d: ELAllodsDuel, index: int, aim:=-1) -> bool:
 	var legal:=d.island_commands(index)
 	if legal.is_empty(): return false
+	_aim=aim
 	if ELAllodsChoices.needed(d,index):
 		game.selection=-1
 		game._hand_drag_cancel()
@@ -118,6 +123,11 @@ func _choose(action: Dictionary) -> void:
 	if not d or d.phase==ELDuel.Phase.FINISHED: return
 	game.selection=-1
 	game.selection_power=0
+	var aim:=_aim
+	_aim=-1
+	if action.target==-2 and aim>=2 and d.valid_targets(action.card).has(aim):
+		action=action.duplicate()
+		action.target=aim
 	if action.target==-2:
 		game.selection=int(action.index)
 		game.selection_power=int(action.power)

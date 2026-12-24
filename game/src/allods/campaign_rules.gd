@@ -1,10 +1,12 @@
 class_name ELAllodsCampaignRules
 extends RefCounted
 ## What the story campaign adds to an adventure map: six script natives, the
-## leader who stands in for the main hero, and the rune recipes a hero knows.
-## Runes are kept in the hero record: `recipes` are the known ones, `formulas`
-## the (at most two) active ones, one for a spell. A formula whose spell left
-## the book waits and works again when the spell is back.
+## leader who stands in for the main hero, and the runes a hero owns.
+## Runes are kept in the hero record: `recipes` lists every one he has, the same
+## one as often as he has it, `formulas` those that stand on a card. Each stands
+## on one card of its spell, and equal cards are alike, so ["IR03", "IR03"]
+## means two of the Fireworks (ELAllodsProfile.sockets). One whose card left the
+## book waits and works again when the card is back.
 ##
 ##   AlChampion(code [, id])  the main hero's next battle is fought by leader
 ##                          `code` ("D02"), CHAMPION_LEAD levels above the
@@ -16,12 +18,11 @@ extends RefCounted
 ##                          Local_Hook_OnBattleFinishing. 1, or nil for a
 ##                          leader this installation lacks
 ##   AlHasLia()             1 with Lost in Astral, else nil
-##   AlRune(code)           the main hero learns a recipe ("IR02") for good; it
-##                          is active at once when its spell is in the book and
-##                          a slot is free. Another one for the same spell when
-##                          it is known already (shops sell them too). 1, or nil
-##                          when there is none left
-##   AlRunes()              shows the runes the main hero knows and where they
+##   AlRune(code [, count]) gives the main hero a rune ("IR02"), or several. It
+##                          stands on a card at once when the book has a free
+##                          one of its spell. 1, or nil for a rune this
+##                          installation lacks
+##   AlRunes()              shows the runes the main hero has and where they
 ##                          are used; nothing once that has been said
 ##   AlFlag(name [, value]) a whole number kept for the rest of the campaign;
 ##                          returns it (0 when never set)
@@ -40,9 +41,11 @@ const RIVAL := "AL_CHAMPION_RIVAL"
 const FLAG := "AL_FLAG_"
 const RUNES_TOLD := "AL_RUNES_TOLD"
 const RUNES_CHOICE := "AL_RUNES_CHOICE"
+## The most a hero owns of one rune, and a shop sells of one at a visit.
+const MAX_RUNES := 16
+const RUNES_ON_SALE := 2
 const LENS := "AL_LENS"
 const LENS_ANGLE := "AL_LENS_ANGLE"
-const RUNE_SLOTS := 2
 ## The hours too dark to fight by: a battle met between them starts at the
 ## second one. The green and black arenas are nearly black at night.
 const NIGHTFALL := 0.72
@@ -69,18 +72,18 @@ static func native(state: ELAdventureSession, name: String, args: Array) -> Arra
 			return [1.0]
 		"AlRune":
 			var hero := state.object(state.main_hero)
-			if hero.is_empty(): return [null]
-			for code: String in [str(first)] + ELAllodsData.RUNES.keys().filter(func(other: String) -> bool: return ELAllodsProfile.base(other) == ELAllodsProfile.base(str(first))):
-				if hero.get("recipes", []).has(code) or not profile.definitions.has(code): continue
-				_show_runes(state, "You have a new rune:", [code])
-				take_runes(state, hero, [code])
-				return [1.0]
-			return [null]
+			var code := str(first)
+			if hero.is_empty() or not ELAllodsData.RUNES.has(code) or not profile.definitions.has(code): return [null]
+			var given: Array = []
+			for n in maxi(1, int(args[1]) if args.size() > 1 and args[1] is float else 1): given.append(code)
+			_show_runes(state, "You have a new rune:" if given.size() == 1 else "You have new runes:", given)
+			take_runes(state, hero, given)
+			return [1.0]
 		"AlRunes":
 			var hero := state.object(state.main_hero)
 			var known: Array = hero.get("recipes", [])
 			if known.is_empty() or state.variables.values.get(RUNES_TOLD) != null: return [null]
-			_show_runes(state, "Zak knows a rune:" if known.size() == 1 else "Zak knows these runes:", known)
+			_show_runes(state, "Zak has a rune:" if known.size() == 1 else "Zak has these runes:", known)
 			_tell_runes(state, hero, str(known[0]))
 			return [1.0]
 		"AlFlag":
@@ -160,9 +163,13 @@ static func dress(state: ELAdventureSession, actor: Dictionary, foe: int, row: D
 	if row.has("HeroTemplate"):
 		side.hero = row.HeroTemplate
 		side.book = row.HeroTemplate
-		# Enemy leaders bring the recipes of their own book.
-		var known: Array = actor.get("formulas", []) if int(actor.uid) == state.main_hero else profile.books[row.HeroTemplate].recipes
-		side.formulas = active(known, actor.cards)
+		var runes: Array = actor.get("formulas", [])
+		if int(actor.uid) != state.main_hero:
+			# Enemy leaders have the runes of their own book, on every card that takes one.
+			runes = []
+			for code: String in profile.books[row.HeroTemplate].recipes:
+				for copy in 0 if runes.has(code) else MAX_RUNES: runes.append(code)
+		side.formulas = ELAllodsProfile.fitting(runes, actor.cards)
 	# A creature fights in its own figure by the rules of any Allods hero.
 	elif str(row.get("Color", "")) == ELAllodsProfile.COLOR: side.hero = "D00"
 	var champion: Variant = state.variables.values.get(CHAMPION) if state.variables != null else null
@@ -200,9 +207,11 @@ static func release_champion(state: ELAdventureSession, battle: ELDuel) -> void:
 static func learn(profile: ELAllodsProfile, hero: Dictionary, code: String) -> bool:
 	if not ELAllodsData.RUNES.has(code) or not profile.definitions.has(code): return false
 	var recipes: Array = hero.get("recipes", [])
-	if recipes.has(code): return false
+	if recipes.count(code) >= MAX_RUNES: return false
 	hero.recipes = recipes + [code]
-	hero.formulas = toggled(hero.get("formulas", []), code, true) if hero.cards.has(ELAllodsProfile.base(code)) else hero.get("formulas", [])
+	var formulas: Array = hero.get("formulas", [])
+	# Stands on a card at once if one is free.
+	hero.formulas = formulas + [code] if ELAllodsProfile.fitting(formulas + [code], hero.cards).size() > ELAllodsProfile.fitting(formulas, hero.cards).size() else formulas
 	return true
 
 ## The runes Zak sets out with, before a carried hero brings his own.
@@ -225,20 +234,28 @@ static func take_runes(state: ELAdventureSession, hero: Dictionary, codes: Array
 	state.event.emit({"kind": "inventory_changed", "id": int(hero.uid)})
 	_tell_runes(state, hero, str(codes[0]))
 
-## Says once in a campaign where a rune goes, and once, with the first rune
-## that waits in reserve, how to choose it.
+## Says once in a campaign what a rune does and where it is moved, and once,
+## with the first rune that finds no card, what it waits for.
 static func _tell_runes(state: ELAdventureSession, hero: Dictionary, code: String) -> void:
-	var waits: bool = not hero.get("formulas", []).has(code)
+	var placed := ELAllodsProfile.fitting(hero.get("formulas", []), hero.cards)
+	var waits: bool = not placed.has(code)
 	var told := RUNES_CHOICE if waits else RUNES_TOLD
 	if state.variables.values.get(told) != null: return
 	state.set_variable(told, 1.0, true)
 	var profile: ELAllodsCampaignProfile = state.map.profile
-	var names: Array = ([code] if waits or hero.formulas.size() < RUNE_SLOTS else hero.formulas).map(func(rune: String) -> String:
-		return profile.text(str(profile.table("CombatSpells")[ELAllodsProfile.base(rune)].Name)))
-	var text := "The rune already stands in one of the two rune slots, at the bottom of the hero's screen. In battle %s now offers two versions: the usual one and the enhanced one."
-	if names.size() > 1: text = "Both runes already stand in the two rune slots, at the bottom of the hero's screen. In battle %s and %s now offer two versions each: the usual one and the enhanced one."
-	if waits: text = "To use the rune, put %s into the active deck. Then choose the rune in one of the two slots at the bottom of the hero's screen."
-	state.event.emit({"kind": "message_box", "speaker": -1, "text": ELAllodsText.say(text, profile.russian) % names, "question": false, "hook": false, "box": "message", "speaker_box": false})
+	var text := "The rune has no card yet. Put %s into the active deck, then press “Edit runes” on the hero's screen." if waits \
+		else "Each rune enhances one card. They already stand on: %s. In battle you may cast such a card as usual or enhanced. To move runes, press “Edit runes” on the hero's screen."
+	state.event.emit({"kind": "message_box", "speaker": -1, "text": ELAllodsText.say(text, profile.russian) % card_list(profile, [code] if waits else placed), "question": false, "hook": false, "box": "message", "speaker_box": false})
+
+## The cards that some runes stand on: "Fire Arrow, Fireworks ×2".
+static func card_list(profile: ELAllodsProfile, runes: Array) -> String:
+	var counts := {}
+	for code: String in runes: counts[ELAllodsProfile.base(code)] = int(counts.get(ELAllodsProfile.base(code), 0)) + 1
+	var names := PackedStringArray()
+	for spell: String in counts:
+		var title := profile.text(str(profile.table("CombatSpells")[spell].Name))
+		names.append(title + (" ×%d" % counts[spell] if counts[spell] > 1 else ""))
+	return ", ".join(names)
 
 ## A save can hold a rune among the spells, where it keeps the hero from every
 ## battle. It is learnt, and its place in the book goes to the rune's spell.
@@ -254,40 +271,28 @@ static func free_runes(profile: ELAllodsProfile, hero: Dictionary) -> void:
 			else:
 				hero.cards[hero.cards.find(code)] = owned[0]
 				ELSpellInventory.remove(hero, owned[0])
-			if not found.has(code): found.append(code)
-		if hero.spell_stock.erase(code) and not found.has(code): found.append(code)
+			found.append(code)
+		for copy in int(hero.spell_stock.get(code, 0)): found.append(code)
+		hero.spell_stock.erase(code)
 	for code: String in found: learn(profile, hero, code)
 
-## The runes a shop has for this hero: for each spell he owns or it sells.
+## The runes a shop has for this hero: for the cards he owns or it sells, as
+## long as he has fewer of a rune than cards for it.
 static func runes_for_sale(state: ELAdventureSession, hero: Dictionary, shop: Dictionary) -> Array[String]:
 	var result: Array[String] = []
 	if not applies(state) or int(hero.get("uid", -1)) != state.main_hero: return result
 	var profile: ELAllodsCampaignProfile = state.map.profile
-	var spells: Array = hero.cards + hero.spell_stock.keys() + shop.shop_stock
-	if shop.get("node") is Dictionary: spells += ELSpellShop.authored_stock(profile, shop.node)
+	var authored: Array = ELSpellShop.authored_stock(profile, shop.node) if shop.get("node") is Dictionary else []
 	for code: String in ELAllodsData.RUNES:
-		if profile.definitions.has(code) and spells.has(ELAllodsProfile.base(code)) and not hero.get("recipes", []).has(code): result.append(code)
+		if not profile.definitions.has(code): continue
+		var spell := ELAllodsProfile.base(code)
+		var cards: int = hero.cards.count(spell) + int(hero.spell_stock.get(spell, 0)) + maxi(shop.shop_stock.count(spell), authored.count(spell))
+		for copy in clampi(mini(cards, 4) - hero.get("recipes", []).count(code), 0, RUNES_ON_SALE): result.append(code)
 	return result
 
-## `chosen` with `code` added; unchanged when its spell already has a rune or
-## both slots are taken, unless `keep_others` is false: then it replaces the
-## spell's other rune.
-static func toggled(chosen: Array, code: String, keep_others: bool) -> Array:
-	var spell := ELAllodsProfile.base(code)
-	var result := chosen.filter(func(other: String) -> bool: return keep_others or ELAllodsProfile.base(other) != spell)
-	if result.size() >= RUNE_SLOTS or result.any(func(other: String) -> bool: return ELAllodsProfile.base(other) == spell): return chosen
-	return result + [code]
-
-static func active(formulas: Array, cards: Array) -> Array:
-	return formulas.filter(func(code: String) -> bool: return cards.has(ELAllodsProfile.base(code)))
-
 static func valid_runes(profile: ELAllodsProfile, codes: Variant) -> bool:
-	if not codes is Array or codes.size() > RUNE_SLOTS: return false
-	var spells := {}
-	for code: Variant in codes:
-		if not code is String or not ELAllodsData.RUNES.has(code) or not profile.definitions.has(code) or spells.has(ELAllodsProfile.base(code)): return false
-		spells[ELAllodsProfile.base(code)] = true
-	return true
+	return codes is Array and codes.size() <= MAX_RUNES * ELAllodsData.RUNES.size() and codes.all(func(code: Variant) -> bool:
+		return code is String and ELAllodsData.RUNES.has(code) and profile.definitions.has(code) and codes.count(code) <= MAX_RUNES)
 
 ## Checks a hero of a loaded save.
 static func valid_hero(profile: ELAllodsProfile, hero: Dictionary) -> bool:
@@ -295,7 +300,4 @@ static func valid_hero(profile: ELAllodsProfile, hero: Dictionary) -> bool:
 		if not profile.table("CombatSpells").has(card): return false
 	var recipes: Variant = hero.get("recipes", [])
 	var formulas: Variant = hero.get("formulas", [])
-	if not recipes is Array or recipes.size() > ELAllodsData.RUNES.size() or not valid_runes(profile, formulas): return false
-	for code: Variant in recipes:
-		if not code is String or not ELAllodsData.RUNES.has(code) or recipes.count(code) > 1: return false
-	return formulas.all(func(code: String) -> bool: return recipes.has(code))
+	return valid_runes(profile, recipes) and valid_runes(profile, formulas) and formulas.all(func(code: String) -> bool: return formulas.count(code) <= recipes.count(code))
