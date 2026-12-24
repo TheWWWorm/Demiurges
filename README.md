@@ -204,6 +204,20 @@ The Godot export templates for 4.8 must be installed. See [the engine overview](
 
 For the Windows launcher, install Node.js 26 and run `./tools/build_launcher.ps1 -Test`. Use `tools/export_windows.py` and `tools/package_windows.ps1` to produce a complete distribution and signed update packages. Publish releases with `tools/publish_release.ps1`, which automatically includes and verifies the launcher update feed. See [Windows launcher building, packaging and publication](docs/windows_launcher.md).
 
+### macOS package
+
+The macOS app can be exported on Windows, Linux or macOS. It must carry its own signature, or macOS tells players that the download is damaged:
+
+- Keep **Code Signing** in the macOS export preset on **Built-in (ad-hoc only)** (`codesign/codesign=1`).
+- Check the export log for `CodeSign` and `MachO` errors. Godot writes the ZIP even when signing fails.
+- Do not change anything inside `Etherlords Duel.app` after the export. Add the licenses and `tools` beside it, preferably straight into Godot's ZIP: extracting and packing it again on Windows can lose the executable permission. `_CodeSignature` must stay in the app.
+- Build the native libraries with `game/native/build.py`, which leaves room for the signature. Do not run `codesign` on a library built any other way: without that room it damages the Intel code, and the verification below does not notice.
+- On a Mac, check the final package, then start the app once from a downloaded copy:
+
+```sh
+codesign --verify --deep --strict --all-architectures -v "Etherlords Duel.app"
+```
+
 ### Local threaded PT on Windows
 
 The optional [`tools/run_threaded_pt.ps1`](tools/run_threaded_pt.ps1) runs the live game with a local Godot 4.8 development engine and separate rendering. That engine is stock 4.8 with the three fixes separate rendering needs. The script checks the exact engine hash and the game's required submission/lifecycle interface. First inspect the launch without starting the game:
