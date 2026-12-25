@@ -2,11 +2,11 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
-## Unreleased
+## 0.51.0
 
 ### Etherlords II
 
-- **Two online modes of the original master server are back: Вслепую and Втемную.** Nobody brings a hero. Each player is dealt 72 cards and has five minutes to build a deck of 16. In Вслепую both get the same cards; in Втемную each gets their own. Both heroes are level 10 with the same five skills, and the first to win two rounds wins. Between rounds you can change the deck, the specialization and even the race. Choose **Mode** when hosting a multiplayer duel. They work with a room code, on a LAN and by address.
+- **Two online modes of the original master server are back: Blind (Вслепую) and Random Blind (Втемную).** Nobody brings a hero. Each player is dealt 72 cards and has five minutes to build a deck of 16. In Blind both get the same cards; in Random Blind each gets their own. Both heroes are level 10 with the same five skills, and the first to win two rounds wins. Between rounds you can change the deck, the specialization and even the race. Choose **Mode** when hosting a multiplayer duel. They work with a room code, on a LAN and by address.
 - Both players of a network duel need this version.
 
 ## 0.50.2

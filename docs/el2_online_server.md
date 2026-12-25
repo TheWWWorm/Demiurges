@@ -54,7 +54,7 @@ Our network duel already works like this, with room codes instead of a room list
 
 - Two modes with the same rules and settings but for the deal [code]:
   - **«Вслепую»** (Blind): both players get **the same** pool.
-  - **«Втемную»** (Blind New, added by patch 1.03): each player gets a pool of **their own**.
+  - **«Втемную»** (Blind New, "Random Blind" in the English game, added by patch 1.03): each player gets a pool of **their own**.
 - **Pool** [cfg][code]: `s.nSpellPackSize = 77` is **72 spells and 5 skills**. The spells are 10 cantrips, 21 common, 21 rare and 20 unique, each drawn at random from every spell of that rarity in use, with repeats. Artifacts and support spells are left out. White spells exist only among the uniques. The pool is dealt again until some colour, together with white, has at least 16 cards, counting at most 3 copies of each.
 - **Skills** [code]: both players have the same five. Resources is always one of them. The other four are drawn from the duel skills except the artifact skill, and each has a random rank from 1 to 3.
 - **Hero** [code]: level 10 for both, so 37 health, or 41, 44 or 48 with the health skill at rank 1, 2 or 3. The player chooses the race and the specialisation. There are no artifacts.

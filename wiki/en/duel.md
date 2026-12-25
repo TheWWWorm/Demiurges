@@ -48,12 +48,12 @@ In Etherlords II, the host can set **Turn limit (s)** to 10–3600 seconds, or l
 
 Between Etherlords II rounds, select **Change deck** on the score screen if your hero has reserve spells. Select one spell in each column and swap them. The deck stays at 16 spells, with up to four copies of each spell. The host can set a separate **Deck change (s)** limit of 10–3600 seconds, or 0 for unlimited. When time runs out, your staged deck is confirmed for the next round.
 
-### Sealed duels
+### Blind and Random Blind
 
-Etherlords II's master server had two modes in which nobody brings a hero. Choose one under **Mode** when hosting. The guest joins as usual and needs no hero preset. The list shows the names of your copy of the game.
+Etherlords II's master server had two modes in which nobody brings a hero. Choose one under **Mode** when hosting. The guest joins as usual and needs no hero preset.
 
-- **Вслепую** (same pool): both players get the same 72 cards.
-- **Втемную** (separate pools): each player gets 72 cards of their own.
+- **Blind** (Вслепую): both players get the same 72 cards.
+- **Random Blind** (Втемную): each player gets 72 cards of their own.
 
 The cards are 10 cantrips, 21 common, 21 rare and 20 unique spells drawn at random, so some repeat. Both heroes are level 10 and have the same five random skills. Resources is always one of them. There are no artifacts.
 
