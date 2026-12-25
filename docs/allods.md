@@ -2,21 +2,21 @@
 
 An optional local duel mode for desktop Demiurges. Use your installation of Evil Islands with either Etherlords game. Lost in Astral (LiA) adds a second set of books. The same rules handle solo play against the computer and two players sharing a screen.
 
-| Mounted files | Playable cards | Distinct creatures | Prepared runes | Leaders | Ready-made books |
+| Mounted files | Playable cards | Distinct creatures | Kinds of runes | Leaders | Ready-made books |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Evil Islands | 70 | 30 | 16 | 11 | 12 |
-| Evil Islands + Lost in Astral | 82 | 35 | 20 | 14 | 15 |
+| Evil Islands | 70 | 30 | 7 | 11 | 12 |
+| Evil Islands + Lost in Astral | 82 | 35 | 7 | 14 | 15 |
 
 The [playtest notes](allods-playtest.md) cover matchups, weaknesses, sample games and battlefield scale.
 
-Zak has a starter book and an advanced book. The starter already carries four runes: one on each of its two Fire Arrows and two different ones on two of its three Fireworks. A rune belongs to one card and gives that copy an enhanced version beside the usual one. The card count excludes those alternatives.
+Zak has a starter book and an advanced book. The starter already carries eight runes of six kinds on seven cards: one Fire Arrow has two. A rune belongs to one card, and all runes of a card together give that copy one enhanced version beside the usual one. The card count excludes those alternatives.
 
 ## Start a duel
 
-1. Set up Etherlords I or II in Demiurges. Choose **Evil Islands** (Проклятые Земли) at the main menu’s top left.
+1. Set up Etherlords I or II in Demiurges. Choose **Evil Islands (beta)** («Проклятые Земли (бета)») at the main menu’s top left.
 2. An installed Evil Islands is found by itself, and so are the files an installed Cursed Lands uses, in its Godot or its Unreal version. The button opens the settings, where you can also switch Evil Islands off. For Evil Islands choose the installed **folder**, or under **Installer…** the GOG installer (`setup_evil_islands*.exe`) or a Cursed Lands data pack (`.eipack`). For Lost in Astral choose the installed folder, or under **Discs…** the ISO image of the first disc or a data pack. A disc in the drive, or a copy of its files, is chosen as a folder. **Use Lost in Astral** switches the expansion off and on.
 3. Open **Duel** in the main menu as usual. The ready-made Allods books stand in the deck list with a purple rune tile, beside the decks of the other four races. Either side can take one, against any race, in single player and hot seat.
-4. **Edit** or **New** opens the game's own deck editor. The race arrows include the Allods, budgets and copy limits are the usual ones, and saved decks go next to your others. Runes take the place of artifacts: five at most, each on one card of its spell, so three Fireworks can carry up to three runes, equal or different ones. They are on the **Special runes** tab in Etherlords and on the **Misc** tab in Etherlords II. Spells that can take one carry a small rune stone.
+4. **Edit** or **New** opens the game's own deck editor. The race arrows include the Allods, budgets and copy limits are the usual ones, and saved decks go next to your others. Runes take the place of artifacts: a deck holds up to 24, and one card up to eight of them. The ready-made books have seven to nine, with two on some cards, and random decks eight to fourteen. They are on the **Special runes** tab in Etherlords and on the **Misc** tab in Etherlords II. Cards that can take one carry a small rune stone.
 
 Take **First steps on Gipath**, Zak's starter book, for a first game. When two Allods decks meet, the second player receives one extra ether on each of their first two turns in both editions. Matches against another race keep the host game's opening.
 
@@ -30,7 +30,7 @@ In E2, a Vital opponent with Channel can spend health on an early summon. Watch 
 
 | Book | Try this |
 | --- | --- |
-| Zak · First steps on Gipath | Let the small ones fall: a Lookout draws a spell, a Wisp leaves a Fire Arrow and the Hyena grows with every death. Rest the guard with Fireworks, then attack. The cards with a rune give a choice: for 3 ether the Arrow deals 4 damage, for 2 Fireworks rest every guard of 2 power or less, or keep one resting for a turn longer. |
+| Zak · First steps on Gipath | Let the small ones fall: a Lookout draws a spell, a Wisp leaves a Fire Arrow and the Hyena grows with every death. Rest the guard with Fireworks, then attack. The cards with runes give a choice: for 3 ether the Arrow deals 4 damage, Fireworks rest every weak guard or the Hyena attacks at once; for 4 an Arrow hits a second enemy as well. |
 | Zak · The road home | Put Teleportation on the Red Harpy. If she dies, cast her again for another shot. |
 | Eila · One strong arm | Strengthen a single attacker with the Orc Shaman. If you run out of spells, send Utundry into combat to draw two on death. |
 | Babur · Orders for the Golem | The Golem can guard without orders. Fit Shell Bones to let it attack and stay ready. In E2, save White Flower to free it from Big Shell. |
@@ -75,8 +75,11 @@ With Etherlords II and Evil Islands installed, **Single player › Campaign** sh
 | 4. The Vacancy | The Remote Mountains | 11–13 |
 | Epilogue: Four Victories | Five places, one bill | — |
 
-- Zak starts with the sixteen spells of his starter book and his four runes. A short note shows them after the first scene. Deck, level, skills, runes and goods carry over from mission to mission. Shops sell Allods spells, and people you help give you more.
-- Shops also sell runes for the spells you own or they stock. A bought rune is yours for good, and you may own several of a kind. Spells cost mostly herbs, and battles and piles bring mostly herbs too; gems and flames go into rare spells and runes. It goes on a free card of its spell at once. To move runes, open the hero's screen (**I**) and press **Edit runes**: click a rune or drag it onto a card, click the socket to take it off, and compare the card without and with the rune. In battle only the card that carries the rune asks for the ordinary or the enhanced version.
+- Zak starts with the sixteen spells of his starter book and its eight runes. A short note shows them after the first scene. Deck, level, skills, runes and goods carry over from mission to mission. Shops sell Allods spells, and people you help give you more.
+- Runes come from chests, from beaten casters and commanders and from people you help, about a dozen in each mission; all seven kinds can be found by the end of the second. Every shop also sells four of each kind you have found, new ones at every visit, for about the price of a cheap card. A rune is yours for good: taking it off a card gives it back. There is no limit to how many you carry, and equal ones lie in one slot with their number.
+- A new rune goes on a card without one at once, if one is free that it fits. To move runes, open the hero's screen (**I**) and press **Edit runes**: click a rune, then one of the cards that stay lit, or drag it there. The others go dark and say why the rune cannot change them. Click a rune on a card to take it off, and compare the card without and with its runes.
+- Spells cost mostly herbs, and battles and piles bring mostly herbs too; gems and flames go into rare spells.
+- Your rivals use runes as well, the commanders and the creatures of the islands most of all. In the map files a mob's `"runes"` names them with their cards: `"IC07+EF+RA IS01+EF"`.
 - Zak's armour improves at levels 4, 8 and 12, from a leather jerkin to full plate.
 - **Easy**, **Normal** and **Hard** change the enemy heroes’ level, health and your starting level. A lost battle sends you back to try again.
 - Look off the road: every chest can be opened, some have guards. There are also prisoners to free, second shops, a shrine, springs, and stone lakes that show you a distant part of the map. Whoever stands beside a treasure has to be beaten first.
@@ -87,12 +90,32 @@ With Etherlords II and Evil Islands installed, **Single player › Campaign** sh
 
 The story, maps, dialogue and voices are new and ship with Demiurges. All models, textures and music come from your own installed games. The campaign needs a computer: it is left out of the browser and Android builds.
 
-How it is put together, for anyone who wants to change it: `game/campaigns/allods` holds `lines.json` (spoken lines), `strings.json` (names and signs), `voices.json` (casting), `kit.json` (scenery sets) and `maps/` (a layout and a script for each chapter). The screen before a chapter shows Gipath in the astral, as the travel map of Evil Islands does: `island` in `campaign.json` says where the arrow, the way and the banners stand (`game/src/allods/island_map.gd`). The prologue plays in the far north and not on Gipath: its `island` has only a `place`, and the island rests in the astral without marks. The two pictures at the end of a mission are photographed from the figures of your own Evil Islands (`game/src/allods/end_scene.gd`): once, behind the first chapter's loading screen, and kept in `user://allods`. Without them the Etherlords II pictures are shown. The chapter's own map is built from the layout when it opens. Saves hold a checksum of it, so once a version is released, a changed chapter needs a new version number in `campaign.json`. `tools/allods_voices.py` records changed lines.
+How it is put together, for anyone who wants to change it: `game/campaigns/allods` holds `lines.json` (spoken lines), `strings.json` (names and signs), `voices.json` (casting), `kit.json` (scenery sets) and `maps/` (a layout and a script for each chapter). The screen before a chapter shows Gipath in the astral, as the travel map of Evil Islands does: `island` in `campaign.json` says where the arrow, the way and the banners stand (`game/src/allods/island_map.gd`). The prologue plays in the far north and not on Gipath: its `island` has only a `place`, and the island rests in the astral without marks. The two pictures at the end of a mission are photographed from the figures of your own Evil Islands (`game/src/allods/end_scene.gd`): once, behind the first chapter's loading screen, and kept in `user://allods`. Without them the Etherlords II pictures are shown. The chapter's own map is built from the layout when it opens. Saves hold a checksum of it, so once a version is released, a changed chapter needs a new version number in `campaign.json`. `tools/allods_voices.py` records changed lines. A changed Russian line also needs its stress marks in `tools/allods_stress.json`.
+
+## Runes
+
+A rune is general: it goes on any card it can mean something for, a creature or an enchantment as well as a spell, and on most cards of the original races in the campaign.
+
+| Rune | What the card does with it | Ether |
+|:--|:--|--:|
+| **Extra Effect** | Its numbers grow: more damage, healing, cards or strength. A creature arrives with +1/+1, from 4 ether on with +2/+2. | +1 or +2 |
+| **Extra Targets** | One more random creature gets the same. | about half the card's price |
+| **Extra Area** | Every creature it can reach gets the same. | about the card's price again |
+| **Extra Duration** | What it does lasts a round longer. | +1 or +2 |
+| **Enemy Filter** | It spares your own side. | +1 or +2 |
+| **Economy** | It costs 1 to 3 ether less, but your hero loses 2 health for each. | −1 to −3 |
+| **Haste** | The creature can attack on the turn it arrives. | +1 or +2 |
+
+**Several runes on one card.** A card takes up to eight. Extra Effect, Extra Targets and Extra Duration add up as often as you put them there; the other four count once. The order does not matter: the card costs its own price plus that of every rune, less what Economy saves on its own price, and has one text for everything it does. Nothing stops you from making a card too dear to cast.
+
+In battle there are always two choices, the plain card or the card with all its runes. The computer weighs the same two and never plans one it cannot pay for.
+
+A rune is refused only where it would change nothing: Haste on a spell, Extra Duration on a card that acts at once, Extra Targets on one that already reaches everyone, or on a card that has Extra Area. The screens say which it is. The new price and text always stand on the card. The rules are in [runes.gd](../game/src/allods/runes.gd); `allods_check.gd` casts every allowed set of kinds, and repeats of two, three and eight, in both games and compares it with its text.
 
 ## Building and casting
 
 - **Edit my book** changes your seat. Pick a slot and a replacement in either order. E1 books use 15 slots and E2 books use 16. The free collection allows up to four copies. Save to keep the edited book, or use **Reset** and save to restore the preset. The opposing seat keeps its original list.
-- A rune stands on one card. Removing that card from the deck frees the rune. On casting the card, pick the ordinary or the enhanced version; one that is not possible now is dark and says why, for example that you lack the ether. The game spends the cost of the selected version. The copies without a rune are cast at once.
+- Runes stand on one card. Removing that card from the deck frees them. On casting the card, pick the ordinary version or the one with all its runes; one that is not possible now is dark and says why, for example that you lack the ether. The game spends the cost of the selected version. The copies without runes are cast at once.
 - Click an upright card or press its number. **Esc** or right-click cancels before casting. Use the wheel or **Page Up** and **Page Down** for longer offers. Ordinary targets use the battlefield. A single eligible graveyard choice resolves at once. Identical creatures from the same grave share one card. In Allods duels, **Question the Dead** spends the oldest eligible creature automatically unless your book can retrieve one. Against an original faction you keep the choice. A multi-target rune either affects the whole group or picks its additional target at random.
 - **Clairvoyance** costs 1. It looks across the draw cycle boundary, offers up to three available slots and takes one card. E2 can run out of charges. **Cast** effects occur when playing a creature from hand. Reviving a creature skips its Cast effect.
 - When you cast the **Gipath Orc Shaman**, you can strengthen an ally or the new Shaman herself. The gold label tells you which allies are attacking, ready or resting. The number under the picture is their place in your army. For identical allies, check the enchantment icons on the portrait. Hover to read their names. The bottom line previews the new power and remaining health.
@@ -164,12 +187,13 @@ godot --headless --path game --script ../tools/allods_arenas_check.gd
 
 The last one builds every Evil Islands battlefield: the fight stands on level, free ground, nothing hides it from any camera, and every object is whole, rests on something and shows no hollow side. It also steps through the arena choice.
 
-The campaign has its own checks. The first builds all maps, looks for unreachable goals and missing texts and compares the maps with and without Lost in Astral. The second tests saves and carried heroes. The third plays the chapters from first line to last. The fourth measures how hard each battle is. The fifth plays in unusual ways. The last one checks the island shown before each mission.
+The campaign has its own checks. The first builds all maps, looks for unreachable goals and missing texts and compares the maps with and without Lost in Astral. It also fails on a painted road that cannot be walked or walked round, a road that ends before nothing, a strip of dry ground too thin to stand on, open ground cut off without a fence, and a bog without water, reeds or stones. The second tests saves and carried heroes. The third plays the chapters from first line to last. The fourth measures how hard each battle is. The fifth plays in unusual ways. The last one checks the island shown before each mission.
 
 After a change to a map, `tools/allods_campaign_sight.gd` measures what the game's camera sees of it: roads, people and goods hidden by scenery, narrow passages, and pieces that hover above the ground. With `--out=<folder>` it draws a picture of each map. `tools/allods_campaign_shots.gd` photographs them.
 
 ```powershell
 godot --headless --path game --script ../tools/allods_campaign_check.gd
+godot --headless --path game --script ../tools/allods_props_check.gd      # no prop shows a missing back
 godot --headless --path game --script ../tools/allods_campaign_state_check.gd
 godot --headless --path game --script ../tools/allods_campaign_play.gd -- --capture=x.png --capture-after=99999 --no-movies --chapter=0 --to=5 --battles=force
 python tools/allods_campaign_battles.py --godot <godot> --appdata <copy of the user folder> --chapters 1-4 --games 24
@@ -233,4 +257,4 @@ Use a new output directory for each run. Each fixture replays a seed with both s
 - `--modes trace --left D10 --right D07 --level 8 --seed 1653` records an individual pairing in both starting orders. An optional `--tuning` JSON file supplies experimental card stats, swaps, hero skills or recipes for that run only. The report accepts isolated book and rune edits and marks altered lists. It rejects different combat rules, card stats and training overrides.
 - [allods_collection.json](../tools/allods_collection.json) exercises cards and rune variants missing from the starting lists. [allods_key.json](../tools/allods_key.json) makes a starter with one Traps Key.
 
-The main definitions live in [data.gd](../game/src/allods/data.gd). [profile.gd](../game/src/allods/profile.gd) supplies the local catalog and [duel.gd](../game/src/allods/duel.gd) implements the effects. [effects.gd](../game/src/allods/effects.gd) names the Evil Islands effect and sounds of each card, and [particles.gd](../game/src/allods/particles.gd) plays them with [emitter.gd](../game/src/allods/emitter.gd) and [lightning.gd](../game/src/allods/lightning.gd). [music.gd](../game/src/allods/music.gd) finds and chooses the music; a chapter's own choice is `music` in `campaign.json`. [table.gd](../game/src/allods/table.gd) reuses the native duel screen and research banners. [choices.gd](../game/src/allods/choices.gd) renders the same legal destinations that the AI receives.
+The main definitions live in [data.gd](../game/src/allods/data.gd), those of the runes in [runes.gd](../game/src/allods/runes.gd). [profile.gd](../game/src/allods/profile.gd) supplies the local catalog and [duel.gd](../game/src/allods/duel.gd) implements the effects. [effects.gd](../game/src/allods/effects.gd) names the Evil Islands effect and sounds of each card, and [particles.gd](../game/src/allods/particles.gd) plays them with [emitter.gd](../game/src/allods/emitter.gd) and [lightning.gd](../game/src/allods/lightning.gd). [music.gd](../game/src/allods/music.gd) finds and chooses the music; a chapter's own choice is `music` in `campaign.json`. [table.gd](../game/src/allods/table.gd) reuses the native duel screen and research banners. [choices.gd](../game/src/allods/choices.gd) renders the same legal destinations that the AI receives.

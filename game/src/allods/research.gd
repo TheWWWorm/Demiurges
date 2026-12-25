@@ -69,7 +69,9 @@ func load_books(profile: ELAllodsProfile) -> Dictionary:
 		if row is not Dictionary or row.get("cards") is not Array or row.get("runes") is not Array: continue
 		var key:=name.trim_prefix("research-")
 		if not profile.books.has(key) or row.cards.is_empty(): continue
-		if ELAllodsProfile.fitting(row.runes,row.cards).size()!=row.runes.size(): continue
+		var runes:=ELAllodsProfile.fitting(row.runes,row.cards)
+		if runes.size()!=row.runes.size(): continue
+		row.runes=runes
 		if not profile.matches(profile.choice(key,8,row.cards,row.runes)): continue
 		if name!=key:
 			if not error.is_empty(): continue

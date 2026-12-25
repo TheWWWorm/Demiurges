@@ -4,11 +4,11 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
-### Evil Islands (optional, desktop)
+### Evil Islands (beta, optional, desktop)
 
-- **New campaign for Etherlords II: The Unlocked Door.** Zak returns to Gipath and finds the armies of all four Etherlords there. A prologue, four missions and an epilogue on their own maps, voiced in English and Russian, with the floating island as the map before each mission. It needs the files of Evil Islands. Lost in Astral is optional.
-- **The Book of the Allods**: a fifth set of cards, heroes and ready-made decks for duels in both games. A rune on a card gives it a second, stronger version to choose from in battle. Decks are edited in the ordinary deck editor.
-- **Evil Islands** at the top left of the main menu switches it on or off and sets up its files: an installed folder, the GOG installer or the Lost in Astral disc. The files of an installed Cursed Lands are found by themselves.
+- **New campaign for Etherlords II: The Unlocked Door.** Zak returns to Gipath and finds the armies of all four Etherlords there. A prologue, four missions and an epilogue on their own maps, voiced in English and Russian, with the floating island as the map before each mission. Runes are found in chests, won in battles and sold in every shop, and rivals use them too. It needs the files of Evil Islands. Lost in Astral is optional.
+- **The Book of the Allods**: a fifth set of cards, heroes and ready-made decks for duels in both games. Seven kinds of runes go on almost any card, creatures and enchantments included. One card takes up to eight and a deck 24; in battle you choose between the plain card and the one with all its runes. Decks are edited in the ordinary deck editor.
+- **Evil Islands (beta)** at the top left of the main menu switches it on or off and sets up its files: an installed folder, the GOG installer or the Lost in Astral disc. The files of an installed Cursed Lands are found by themselves.
 - Seven battlefields made from places of Evil Islands, its music on the campaign's maps and in duels with the Allods, summoned creatures that arrive in a stroke of lightning, and win and lose screens made from its figures.
 
 ### Both games

@@ -128,7 +128,7 @@ function Local_Hook_OnStep()
   if Near( ZAK, HERMIT, 3 ) and Once( "Hermit" ) then
     Meet( HERMIT, "Normal" );
     Play_S09( 3 );
-    Later( "AlRune", "IR07" );
+    Later( "AlRune", "IS05+AR" );
     Later( "GiveSpells", "IS01", "IS05" );
     Part();
     return nil;
@@ -344,8 +344,8 @@ function Local_Hook_OnPreUse( target, hero )
   if Kept( target, PILE_SWAMP, SPIDER ) or Kept( target, PILE_RUINS, TROLL ) or Kept( target, PILE_POND, UNICORN ) then return nil; end;
   if Kept( target, PILE_TOWER, HARPY ) or Kept( target, MINE_HERBS, BEES ) or Kept( target, MINE_GEMS, SNOWMAN ) then return nil; end;
   if Kept( target, DEN, ARCHER2 ) or Kept( target, SLEDGE, TIGER ) then return nil; end;
-  if Opened( target, DEN, DEN_OPEN, 10, 0, 10 ) or Opened( target, SLEDGE, SLEDGE_OPEN, 0, 14, 0, nil, "IS15" ) then return nil; end;
-  if Opened( target, ORC_CHEST, ORC_CHEST_OPEN, 6, 0, 6, "AL_M_CHEST_ORC" ) then return nil; end;
+  if Opened( target, DEN, DEN_OPEN, 10, 0, 10, nil, nil, "IREF IRRA" ) or Opened( target, SLEDGE, SLEDGE_OPEN, 0, 14, 0, nil, "IS15", "IRDU" ) then return nil; end;
+  if Opened( target, ORC_CHEST, ORC_CHEST_OPEN, 6, 0, 6, "AL_M_CHEST_ORC", nil, "IRTG IREN" ) then return nil; end;
   if target == CAGE then Later( "GiveGoods", 12, 0, 0 ); Later( "GiveSpells", "IC12" ); return 1; end;
   if target == TORVALD_B then return nil; end;
   if target == TORVALD and S.Torvald ~= "Called" then
@@ -358,6 +358,12 @@ function Local_Hook_OnPreUse( target, hero )
 end;
 
 function Local_Hook_OnBattleFinishing( attacker, defender, winner )
+  Spoils( TORVALD, "IREF", attacker, defender, winner );
+  Spoils( VALDEMAR, "IRTG IRFI", attacker, defender, winner );
+  Spoils( SIGMA, "IRAR", attacker, defender, winner );
+  Spoils( CLERIC, "IRFI", attacker, defender, winner );
+  Spoils( CYCLOPS, "IREF IRDU", attacker, defender, winner );
+  Spoils( UNICORN, "IRTG IRRA", attacker, defender, winner );
   if Beat( HARPY, attacker, defender, winner ) then S.Tower = 1; end;
   if Beat( TORVALD, attacker, defender, winner ) then S.EyeWon = 1; end;
   if Beat( VALDEMAR, attacker, defender, winner ) then S.CaptainDown = 1; end;

@@ -36,6 +36,13 @@ const HEAD := 2.2
 const TRAVEL := 6.0
 const WOUNDED := 0x800000
 const SOLE := 0.25
+## Ground that carries nobody: water, lava and bog.
+const LIQUID := [16, 17, 19]
+const WATER := 16
+const BOG := 19
+## Open cells cut off from the hero: fewer are a gap between bushes, more a land of its own.
+const POCKET := 4
+const ISLAND := 60
 ## They hang in the air in Evil Islands too.
 const HOVERING := ["IC02", "IC03", "IC03-Great", "IC13", "IC15", "IC20", "IC22", "IC25", "IC27"]
 var tag := ""
@@ -183,6 +190,16 @@ func _check_words(layout: Dictionary, profile: ELAllodsCampaignProfile, built: D
 				if not spells.has(code): _fail("mob %s: no card %s" % [name, code])
 			for code: String in row.get("deck", {}):
 				if code.begins_with("IL"): _fail("mob %s: %s needs Lost in Astral" % [name, code])
+			var whole := mob.merged(row, true)
+			var cards: Array = []
+			for code: String in whole.get("deck", {}):
+				for copy in int(whole.deck[code]): cards.append(code)
+			var runes := str(whole.get("runes", "")).split(" ", false)
+			for code in runes:
+				if not profile.prepare(code): _fail("mob %s: no rune version %s" % [name, code])
+				# Ether grows by one a turn: a dearer card would never be seen.
+				elif int(spells[code].Cost) > maxi(7, int(spells[ELAllodsRunes.base(code)].Cost) + 3): _fail("mob %s: %s costs %d ether" % [name, code, int(spells[code].Cost)])
+			if ELAllodsProfile.fitting(runes, cards).size() != runes.size(): _fail("mob %s: a rune without a card" % name)
 	for body: Dictionary in layout.get("corpses", []):
 		if _lia(str(body.get("figure", ""))): _fail("corpse %s needs Lost in Astral" % body.get("name", ""))
 	for actor: Dictionary in layout.get("actors", []):
@@ -473,6 +490,7 @@ func _check_ways(layout: Dictionary, built: Dictionary, state: ELAdventureSessio
 					if state._water_cell(cell.x, cell.y) and grid.passability(cell, false, false) >= 0: _fail("%s guards the bridge at %s: whoever loses there is stuck" % [item.name, cell])
 			for friend: Vector2i in friends:
 				if maxi(absi(at.x - friend.x), absi(at.y - friend.y)) <= 1 and not item.get("duelist", false): _warn("%s guards the cell of a friend at %s" % [item.name, friend])
+	_check_open(layout, built, state, grid, open, friends)
 	for gate: Dictionary in gates:
 		var at := _cell(built, gate)
 		var closed := friends.duplicate()
@@ -493,6 +511,130 @@ func _check_ways(layout: Dictionary, built: Dictionary, state: ELAdventureSessio
 		var object := state.object(id)
 		state.vm.invoke("ExPlaceObject", [id, int(object.x), int(object.y)])
 	grid.rebuild(state.objects)
+
+## What looks like a way is one. A painted road can be walked, or walked round
+## within a few steps, and leads to something. No dry strip is too thin to
+## stand on, no open ground is cut off without a fence, and a bog shows water,
+## reeds or stones all over, so that nobody takes it for grass.
+func _check_open(layout: Dictionary, built: Dictionary, state: ELAdventureSession, grid: ELAdventureGrid, open: PackedInt32Array, friends: Dictionary) -> void:
+	var map := state.map
+	var w := map.width
+	var h := map.height
+	var used := {}
+	for list: String in GROUPS:
+		for item: Dictionary in layout.get(list, []):
+			var at := _cell(built, item)
+			var size: Vector2i = Vector2i.ONE
+			if item.has("name") and built.ids.has(item.name): size = grid.footprints.get(int(state.object(int(built.ids[item.name])).uid), {}).get("size", Vector2i.ONE)
+			for y in size.y:
+				for x in size.x: used[at + Vector2i(x, y)] = true
+	var bridges: Array[Rect2i] = []
+	for bridge: Dictionary in layout.get("bridges", []):
+		var from := Vector2i(int(bridge.from[0]), int(bridge.from[1]))
+		var to := Vector2i(int(bridge.to[0]), int(bridge.to[1]))
+		bridges.append(Rect2i(from.min(to), (from - to).abs() + Vector2i.ONE).grow(1))
+	var beside := func(cell: Vector2i, rects: Array[Rect2i], far: int) -> bool: return rects.any(func(rect: Rect2i) -> bool: return rect.grow(far).has_point(cell))
+	# Roads.
+	var shut := {}
+	for y in h:
+		for x in w:
+			var cell := Vector2i(x, y)
+			var road: bool = built.ways[y * w + x] == 2 or [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)].all(func(off: Vector2i) -> bool: return built.painted.has((y + off.y) * (w + 1) + x + off.x))
+			if road and open[y * w + x] < 0 and not friends.has(cell) and not beside.call(cell, bridges, 0): shut[cell] = true
+	while not shut.is_empty():
+		var run := _gather(shut, shut.keys()[0], 1)
+		var ring := {}
+		var goal := false
+		for cell: Vector2i in run:
+			shut.erase(cell)
+			goal = goal or used.has(cell)
+		var box := Rect2i(run[0], Vector2i.ONE)
+		for cell: Vector2i in run:
+			box = box.expand(cell).expand(cell + Vector2i.ONE)
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					var near := cell + Vector2i(x, y)
+					if grid.contains(near) and open[near.y * w + near.x] >= 0: ring[near] = true
+		if ring.is_empty():
+			if not goal: _fail("nobody reaches the road at %s" % run[0])
+			continue
+		# The way round, on the ground beside it.
+		var near := {}
+		for y in range(maxi(0, box.position.y - 3), mini(h, box.end.y + 3)):
+			for x in range(maxi(0, box.position.x - 3), mini(w, box.end.x + 3)):
+				if open[y * w + x] >= 0 or friends.has(Vector2i(x, y)): near[Vector2i(x, y)] = true
+		var round_ := _gather(near, ring.keys()[0], 1)
+		for cell: Vector2i in ring:
+			if cell in round_: continue
+			_fail("the road is closed at %s: no way from %s round to %s" % [run[0], ring.keys()[0], cell])
+			break
+	# Where roads end.
+	var roads: Array = layout.get("roads", [])
+	for index in roads.size():
+		var road: Dictionary = roads[index]
+		if int(road.get("kind", 0)) < 0: continue
+		for end: Array in [road.path[0], road.path[-1]]:
+			var at := Vector2(float(end[0]), float(end[1]))
+			var cell := Vector2i(int(at.x), int(at.y))
+			if cell.x < 4 or cell.y < 4 or cell.x >= w - 4 or cell.y >= h - 4: continue
+			var leads: bool = beside.call(cell, built.yards, 2) or beside.call(cell, bridges, 3)
+			for other: Vector2i in used: leads = leads or Vector2(other - cell).length() <= 4.0
+			for piece: Array in layout.get("place", []): leads = leads or Vector2(int(piece[1]), int(piece[2])).distance_to(at) <= 4.0
+			for prefab: Dictionary in layout.get("prefabs", []): leads = leads or beside.call(Vector2i(int(prefab.at[0]) + 3, int(prefab.at[1]) + 3), [Rect2i(cell, Vector2i.ONE)] as Array[Rect2i], 6)
+			for other in roads.size():
+				if other == index: continue
+				var path: Array = roads[other].path
+				for i in path.size() - 1:
+					var a := Vector2(float(path[i][0]), float(path[i][1]))
+					var b := Vector2(float(path[i + 1][0]), float(path[i + 1][1]))
+					leads = leads or Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) <= 3.0
+			if not leads: _fail("the road %d ends at %s before nothing" % [index, cell])
+	# The script sets people down on the points. One that borrows the spot of a
+	# prefab marks a thing.
+	for name: String in layout.get("points", {}):
+		if not layout.points[name] is Array: continue
+		var spot := Vector2i(int(layout.points[name][0]), int(layout.points[name][1]))
+		if grid.passability(spot, false, false) < 0: _fail("something stands on the point %s at %s" % [name, spot])
+	# Dry strips thinner than a cell.
+	var dry := func(x: int, y: int) -> bool: return not (map.tile(x, y) & 0x3f) in LIQUID
+	var firm := func(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < w and y < h and dry.call(x, y) and dry.call(x + 1, y) and dry.call(x, y + 1) and dry.call(x + 1, y + 1)
+	for y in range(1, h):
+		for x in range(1, w):
+			if not dry.call(x, y) or beside.call(Vector2i(x, y), bridges, 1): continue
+			if dry.call(x + 1, y) and not firm.call(x, y) and not firm.call(x, y - 1) or dry.call(x, y + 1) and not firm.call(x, y) and not firm.call(x - 1, y): _fail("a strip of dry ground at %d,%d is too thin to walk on" % [x, y])
+	# Open ground without a way to it.
+	var lost := {}
+	for y in range(2, h - 2):
+		for x in range(2, w - 2):
+			var cell := Vector2i(x, y)
+			if open[y * w + x] < 0 and grid.passability(cell, false, false) >= 0 and not friends.has(cell) and not beside.call(cell, built.yards, 0): lost[cell] = true
+	while not lost.is_empty():
+		var pocket := _gather(lost, lost.keys()[0], 0)
+		for cell: Vector2i in pocket: lost.erase(cell)
+		if pocket.size() >= POCKET and pocket.size() <= ISLAND: _fail("%d open cells at %s are cut off" % [pocket.size(), pocket[0]])
+	# Bog.
+	for y in range(1, h - 1):
+		for x in range(1, w - 1):
+			if not [map.tile(x, y) & 0x3f, map.tile(x + 1, y) & 0x3f, map.tile(x + 1, y + 1) & 0x3f, map.tile(x, y + 1) & 0x3f].all(func(kind: int) -> bool: return kind == BOG): continue
+			var plain := true
+			for v in range(maxi(0, y - 2), mini(h, y + 3)):
+				for u in range(maxi(0, x - 2), mini(w, x + 3)): plain = plain and grid.blockers[v * w + u] == 0 and map.tile(u, v) & 0x3f != WATER
+			if plain: _fail("the bog at %d,%d looks like a meadow" % [x, y])
+
+## The cells of a set that hang together with one of them, over corners or not.
+static func _gather(cells: Dictionary, first: Vector2i, corners: int) -> Array[Vector2i]:
+	var found: Array[Vector2i] = [first]
+	var known := {first: true}
+	var index := 0
+	while index < found.size():
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				var next := found[index] + Vector2i(x, y)
+				if known.has(next) or not cells.has(next) or corners == 0 and x != 0 and y != 0: continue
+				known[next] = true
+				found.append(next)
+		index += 1
+	return found
 
 ## Optional guards leave the story's way alone, and nobody robs them unseen.
 func _check_optional(layout: Dictionary, built: Dictionary, state: ELAdventureSession, grid: ELAdventureGrid, start: Vector2i, friends: Dictionary, links: Array) -> void:

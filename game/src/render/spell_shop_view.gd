@@ -390,7 +390,8 @@ func draw_surface(target: Control) -> void:
 			if rect.size == Vector2.ZERO: continue
 			var icon := profile.card_icon(str(entries[index].card))
 			if icon != null: target.draw_texture_rect(icon, rect, false)
-			if which == "deck" and index < runes.size(): ELAllodsRuneBar.draw_stone(target, profile, runes[index], rect)
+			if which == "deck" and index < runes.size(): ELAllodsRuneBar.draw_runes(target, profile, runes[index], rect)
+			ELAllodsRuneBar.draw_count(target, profile, rect, int(entries[index].get("count", 1)))
 			if model.picked_zone == which and model.picked == index: target.draw_rect(rect, PICK_TINT)
 			if ELSecondSpellShop.marked(which, entries[index]): target.draw_rect(rect, MARK_TINT)
 
@@ -418,7 +419,11 @@ func tooltip_at(at: Vector2) -> String:
 	var entry := _entry_at(at)
 	if entry.is_empty(): return ""
 	var text := ELCombatTooltip.spell_text(profile, str(entry.card))
-	if profile is ELAllodsProfile and ELAllodsData.RUNES.has(entry.card):
+	if profile is ELAllodsProfile and ELAllodsRunes.is_kind(entry.card):
+		var owned: Array = trade.state.object(trade.hero_id).get("recipes", [])
+		# By itself it costs no ether: the price depends on the card.
+		text = ELAllodsRunes.caption(entry.card, profile.russian) + "\n" + ELAllodsRunes.about(entry.card, profile.russian)
+		text += "\n" + ELAllodsText.say("You already have: %d", profile.russian) % owned.map(ELAllodsRunes.kind_of).count(entry.card)
 		text += "\n" + ELAllodsText.say("A bought rune takes no place in the deck: it enhances one card. Move it with “Edit runes” on the hero's screen.", profile.russian)
 	var target := hit(at)
 	var runes: Array = _deck_runes() if target[0] == "deck" else []

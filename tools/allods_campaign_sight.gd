@@ -374,6 +374,11 @@ func _judge(layout: Dictionary, built: Dictionary, state: ELAdventureSession, di
 			for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: beside = beside or steps[(y + off.y) * w + x + off.x] >= 0
 			if beside and _bare(x, y): odd.append(Vector2i(x, y))
 	print("  %d closed cells look open: %s" % [odd.size(), ", ".join(odd.slice(0, limit).map(func(cell: Vector2i) -> String: return "%d,%d" % [cell.x, cell.y]))])
+	# A trunk or a gable leaves corners of its cells bare, but a small thing on
+	# one cell has to show why that cell is closed.
+	for thing: Dictionary in things:
+		var cell := Vector2i(int(thing.x), int(thing.y))
+		if cell in odd and grid.footprints.get(int(thing.get("id", -1)), {}).get("size", Vector2i.ZERO) == Vector2i.ONE: _fail("%s at %s closes its cell and is hardly seen" % [thing.name, cell])
 	if not _arg("out").is_empty(): _picture(steps, roads, cover, odd)
 
 func _bare(x: int, y: int) -> bool:

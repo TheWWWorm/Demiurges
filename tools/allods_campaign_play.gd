@@ -9,7 +9,7 @@ extends SceneTree
 ##       --resolution 1280x720 --script ../tools/allods_campaign_play.gd -- \
 ##       --capture=x.png --capture-after=99999 --no-movies --chapter=1 \
 ##       [--to=N] [--from-save] [--difficulty=0..2] [--battles=force|fight|measure] \
-##       [--games=8] [--shard=I/N] [--engine-ms=N] [--shots=<folder>] [--speed=6] \
+##       [--games=8] [--shard=I/N] [--only=al3_answer/08,...] [--engine-ms=N] [--shots=<folder>] [--speed=6] \
 ##       [--limit=600]
 ##
 ## --to: goes on through chapter N, each with the hero the last one left.
@@ -19,7 +19,7 @@ extends SceneTree
 ##   --games times from the hero's real state (book, level, skills, runes),
 ##   prints a BATTLE line for each game and then wins it. --shard=I/N plays
 ##   only every Nth of those games: tools/allods_campaign_battles.py runs and
-##   adds up the shards.
+##   adds up the shards. --only measures these battles and wins the others.
 ## --shots: a picture of every dialogue and battle (needs a window).
 ## --capture / --capture-after keep the game's own start screen closed.
 ## --by-hand: only opens the chapter, for a person to play.
@@ -36,7 +36,7 @@ extends SceneTree
 ##   {"answer": "yes"|"no"}     for the next question; unasked: yes
 ##   {"wait": seconds}          of game time, or "idle": until talk is over
 ##   {"deck": {CODE: copies}}   the 16 active spells, from those owned
-##   {"runes": [CODE, CODE]}
+##   {"runes": [CODE, CODE]}, a card and its runes: "IS01+EF+TG"
 ##   {"buy": [CODE,...]}        in the shop that is open (goto it first), into
 ##                              the reserve: use "deck" afterwards. A shop has
 ##                              one copy for each entry of its "spells"
@@ -271,6 +271,9 @@ func _boxes() -> bool:
 			if not key.is_empty() and state.object(int(talk.actor)).is_empty(): _problem("nobody speaks " + label)
 			elif not key.is_empty() and not state.object(int(talk.actor)).get("visible", true): _problem("%s is said by %s, who is not to be seen" % [label, talk.get("title", "")])
 			_note("%s%s %s: %s" % ["? " if question else "", key, talk.get("title", ""), (story.text(key) if not key.is_empty() else str(talk.get("text", ""))).left(90).replace("\n", " ")])
+			if not _arg("shots").is_empty() and view.building_message != null:
+				view._close_building_message()
+				await _wait(0.4)
 			await _shot(label)
 		var yes: bool = answers.pop_front() if question and not answers.is_empty() else true
 		if question: _note("answer " + ("yes" if yes else "no"))
@@ -307,9 +310,10 @@ func _step(step: Dictionary) -> void:
 		at_step += 1
 	elif step.has("runes"):
 		var hero := state.object(state.main_hero)
-		for code: String in step.runes:
-			if step.runes.count(code) > hero.get("recipes", []).count(code): _problem("rune %s is not known" % code)
-		hero.formulas = step.runes.filter(func(code: String) -> bool: return step.runes.count(code) <= hero.get("recipes", []).count(code))
+		var wanted := ELAllodsProfile.stones(step.runes)
+		for rune in wanted:
+			if wanted.count(rune) > hero.get("recipes", []).count(rune): _problem("not enough runes %s" % rune)
+		hero.formulas = step.runes.duplicate()
 		at_step += 1
 	elif step.has("check"):
 		if not _lua(str(step.check)): _problem("check failed: " + str(step.check))
@@ -321,7 +325,9 @@ func _step(step: Dictionary) -> void:
 	elif step.has("reload"):
 		at_step += 1
 		await _reload()
-	elif step.has("goto"): await _goto(step.goto)
+	elif step.has("goto"):
+		if _arg("battles", "force") != "force": _arrange()
+		await _goto(step.goto)
 	else:
 		_problem("unknown step " + str(step))
 		at_step += 1
@@ -455,9 +461,33 @@ func _deck(wanted: Dictionary) -> void:
 		if int(owned[code]) <= 0: owned.erase(code)
 	hero.cards.assign(next)
 	hero.spell_stock = owned
-	# Every rune that finds a card in the new deck goes on it.
-	hero.formulas = ELAllodsProfile.fitting(hero.get("recipes", []), hero.cards)
+	_arrange()
 	_note("deck " + str(_counted(hero.cards)))
+
+## The runes on the deck as a player with some sense has them: one on each card
+## that takes one, the rest where a version stays payable.
+func _arrange() -> void:
+	var hero := state.object(state.main_hero)
+	var book: ELAllodsProfile = state.map.profile
+	var stones: Array = hero.get("recipes", [])
+	hero.recipes = []
+	hero.formulas = []
+	for rune: String in stones: ELAllodsCampaignRules.learn(book, hero, rune)
+	var left: Array = stones.duplicate()
+	for rune in ELAllodsProfile.stones(hero.formulas): left.erase(rune)
+	var most := clampi(int(hero.level) + 2, 4, 7)
+	for rune: String in left:
+		var places := ELAllodsProfile.sockets(hero.formulas, hero.cards)
+		var best := -1
+		var least := most + 1
+		for slot in places.size():
+			var code: String = places[slot] if not places[slot].is_empty() else hero.cards[slot]
+			if not book.fits(code, rune): continue
+			var price := ELAllodsRunes.full_cost(book, hero.cards[slot], ELAllodsRunes.set_of(ELAllodsRunes.with(code, rune)))
+			if price < least:
+				best = slot
+				least = price
+		if best >= 0: hero.formulas = Array(ELAllodsProfile.changed(hero.formulas, hero.cards, best, rune))
 
 # --- Battles --------------------------------------------------------------------
 
@@ -484,7 +514,7 @@ func _battle() -> bool:
 		await _wait(1.0)
 		if director.encounter != null: _problem("the battle %s cannot be declined" % label)
 		return director.encounter == null
-	if _arg("battles") == "measure": _measure(encounter.battle, side, label)
+	if _arg("battles") == "measure" and (_arg("only").is_empty() or label.get_slice(" ", 0) in _arg("only").split(",")): _measure(encounter.battle, side, label)
 	view.begin_encounter()
 	for i in 600:
 		await process_frame

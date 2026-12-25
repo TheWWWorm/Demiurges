@@ -135,12 +135,16 @@ function Local_Hook_OnPreUse( target, hero )
   end;
   if Kept( target, PILE_SHRINE, DEER ) or Kept( target, PILE_CAVE, TROLL ) or Kept( target, PILE_TOWER, ARCHER ) then return nil; end;
   if Kept( target, CORPSE_LAKE, TOAD ) or Kept( target, HOARD, SHAMAN ) or Kept( target, CAMP_CHEST, WHEEL ) then return nil; end;
-  if Opened( target, CAMP_CHEST, CAMP_CHEST_OPEN, 0, 6, 4, "AL_M_CHEST_CAMP" ) then return nil; end;
-  if Found( target, SPRING, 0, 0, 0, "IS08" ) or Opened( target, HOARD, HOARD_OPEN, 4, 6, 0 ) then return nil; end;
+  if Opened( target, CAMP_CHEST, CAMP_CHEST_OPEN, 0, 6, 4, "AL_M_CHEST_CAMP", nil, "IREF" ) then return nil; end;
+  if Found( target, SPRING, 0, 0, 0, "IS08" ) or Opened( target, HOARD, HOARD_OPEN, 4, 6, 0, nil, nil, "IRTG IREN" ) then return nil; end;
   return 1;
 end;
 
 function Local_Hook_OnBattleFinishing( attacker, defender, winner )
+  Spoils( SHAMAN, "IRDU", attacker, defender, winner );
+  Spoils( ARCHER, "IRRA", attacker, defender, winner );
+  Spoils( TROLL, "IREF IRAR", attacker, defender, winner );
+  Spoils( STOCKTAKER, "IRTG", attacker, defender, winner );
   if Beat( ARCHER, attacker, defender, winner ) then S.Tower = 1; end;
   if Beat( PASS_GUARD, attacker, defender, winner ) then S.PassFree = 1; end;
   if Beat( STOCKTAKER, attacker, defender, winner ) then S.Won = 1;

@@ -47,8 +47,8 @@ const ADVENTURE_SCALE := 1.25
 ## Herbs, gems and flames by rarity, plus herbs for each point of ether, near
 ## the averages of the original shops.
 const PRICES := {"Cantrip": [0, 0, 0, 0], "Common": [8, 0, 0, 2], "Rare": [17, 5, 0, 1], "Unique": [20, 9, 6, 1]}
-## A rune is bought for good and enhances one card.
-const RUNE_PRICES := {"Cantrip": [3, 3, 1, 1], "Common": [3, 3, 2, 1], "Rare": [5, 5, 3, 1], "Unique": [6, 6, 5, 1]}
+## A rune is bought for good, for about what a cheap card costs.
+const RUNE_PRICES := {"IREF": [9, 0, 0, 0], "IRTG": [9, 0, 0, 0], "IRAR": [10, 2, 1, 0], "IRDU": [6, 0, 0, 0], "IRFI": [6, 0, 0, 0], "IREN": [8, 0, 0, 0], "IRRA": [10, 1, 2, 0]}
 const MISSING := {
 	"en": "This campaign needs Etherlords II and Evil Islands. In the main menu open Evil Islands at the top left, switch it on and choose its folder or installer. Then load the game again.",
 	"ru": "Для этой кампании нужны «Демиурги II» и «Проклятые Земли». В главном меню слева вверху откройте «Проклятые Земли», включите их и укажите папку или установщик. Затем загрузите игру снова.",
@@ -126,12 +126,12 @@ static func refusal(profiles: Dictionary, scenario: Variant, heroes: Array = [])
 		if not hero is Dictionary: continue
 		# Its travellers already stand on the map.
 		if hero.get("visible", false) and hero.get("alive", true) and str(hero.get("shape", "")) in ELAllodsCampaignScenery.ADD_ON: return say(MISSING_ADD_ON, profiles.el2)
-		for list: String in ["cards", "spell_stock", "formulas", "recipes"]:
+		for list: String in ["cards", "spell_stock", "formulas"]:
 			var entries: Variant = hero.get(list, [])
 			if entries is Dictionary: entries = entries.keys()
 			if not entries is Array: continue
 			for code: Variant in entries:
-				if (Data.CARDS.has(code) or Data.RUNES.has(code)) and not overlay.definitions.has(code): return say(MISSING_ADD_ON, profiles.el2)
+				if code is String and Data.CARDS.has(Runes.base(Runes.modern(code))) and not overlay.definitions.has(Runes.base(Runes.modern(code))): return say(MISSING_ADD_ON, profiles.el2)
 	return ""
 
 ## Every hero block a between-chapter progress carries.
@@ -245,6 +245,17 @@ func _add_shapes(host: ELProfile) -> void:
 			if ".st." in str(Looks.ACTORS[outfit].layers) or ".mt." in str(Looks.ACTORS[outfit].layers): later.SkinSndType = "Metal"
 			_creature_faces.append(outfit)
 			_shape(outfit, later, later.Texture2)
+	# People without a name (Looks) sound like a hero of their sex.
+	for person: String in Looks.ACTORS:
+		if not person.begins_with("V"): continue
+		var leader := "D04" if Looks.ACTORS[person].model == "unhufe" else "D08"
+		var row: Dictionary = tables.HeroTemplates[leader].duplicate()
+		var skin := "island_" + person.to_lower()
+		row.merge({"HeroTemplate": leader, "Model": skin, "Texture": skin, "Face": CREATURE_FACE + _creature_faces.size()}, true)
+		row.erase("Texture2")
+		if Looks.ACTORS[person].has("second"): row.Texture2 = skin + "-kit"
+		_creature_faces.append(person)
+		_shape(person, row, str(row.get("Texture2", "")))
 	for code: String in Data.CARDS:
 		if not tables.CombatCreatures.has(code): continue
 		var row: Dictionary = tables.CombatCreatures[code].duplicate()
@@ -264,9 +275,9 @@ static func shape_of(code: String) -> String:
 
 func _add_prices() -> void:
 	var own: Dictionary = plan().get("prices", {})
-	for code: String in definitions:
+	for code: String in definitions.keys() + RUNE_PRICES.keys():
 		var row: Dictionary = tables.CombatSpells[code]
-		var usual: Array = (RUNE_PRICES if Data.RUNES.has(code) else PRICES)[row.Rarity]
+		var usual: Array = RUNE_PRICES[code] if RUNE_PRICES.has(code) else PRICES[row.Rarity]
 		var price: Array = own.get(code, [int(usual[0]) + int(usual[3]) * int(row.OriginalCost), usual[1], usual[2]])
 		row.CostRoot = int(price[0])
 		row.CostRuby = int(price[1])
@@ -388,10 +399,6 @@ static func _journey(row: int) -> PackedByteArray:
 func portrait(index: int) -> Texture2D:
 	return _creature_portrait(index - CREATURE_FACE) if index >= CREATURE_FACE and index - CREATURE_FACE < _creature_faces.size() else super.portrait(index)
 
-## A rune is shown as its spell with the rune stone on it.
-func card_icon(card: String) -> Texture2D:
-	return rune_icon(card) if Data.RUNES.has(card) else super.card_icon(card)
-
 func fighters() -> Array[String]:
 	return _creature_faces
 
@@ -410,19 +417,11 @@ func _creature_portrait(index: int) -> Texture2D:
 ## Campaign books grow and shrink, a creature carries any spells, and a
 ## hero's runes were checked when they were learned.
 func matches(choice_data: Dictionary) -> bool:
-	if choice_data.get("faction") != COLOR: return true
+	# Rivals of the other races use runes here too.
+	if choice_data.get("faction") != COLOR: return ELAllodsCampaignRules.valid_places(self, choice_data.get("formulas", []))
 	if choice_data.has("hero") and not leaders.has(choice_data.hero): return false
 	var cards: Variant = choice_data.get("cards", [])
 	if not cards is Array: return false
 	for card: Variant in cards:
-		if not card is String or not tables.CombatSpells.has(card) or Data.RUNES.has(card): return false
-	return ELAllodsCampaignRules.valid_runes(self, choice_data.get("formulas", []))
-
-## A rune's name as the narrow fields of the game show it.
-func rune_caption(code: String) -> String:
-	if russian:
-		match str(Data.RUNES[code].name):
-			"Extra Targets": return ELAllodsText.say("Extra target", true)
-			"Extra Area": return ELAllodsText.say("More area", true)
-			"Minor enhancement": return ELAllodsText.say("Boost", true)
-	return ELAllodsText.say("Mass Haste", russian) if code == "IR10" else str(definitions[code].rune_name)
+		if not card is String or not tables.CombatSpells.has(card) or Runes.is_rune(card): return false
+	return ELAllodsCampaignRules.valid_places(self, choice_data.get("formulas", []))

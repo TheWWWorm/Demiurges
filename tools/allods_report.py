@@ -38,7 +38,16 @@ def source_data():
         text = source.split(f"const {key} := {{", 1)[1].split("\n}", 1)[0].strip()
         return json.loads("{" + text.rstrip(",") + "}")
 
-    return mapping("BOOKS"), mapping("CARDS"), mapping("RUNES")
+    return mapping("BOOKS"), mapping("CARDS")
+
+
+def rune_versions(folders):
+    """What the runes make of the cards, as the runs wrote it down."""
+    known = {}
+    for folder in folders:
+        for file in sorted(Path(folder).glob("versions-*.json")):
+            known.update(json.loads(file.read_text(encoding="utf-8")))
+    return known
 
 
 def key(r):
@@ -142,7 +151,7 @@ def deck_list(code, listing, runes, edition, mode, edits):
             slots[slots.index(old)] = new
             notes.append((old, new))
     recipes = edits.get("formulas", {}).get(code, listing["recipes"])
-    recipes = [k for k in recipes if runes[k]["spell"] in slots and mode != "plain"]
+    recipes = [k for k in recipes if k.split("+")[0] in slots and mode != "plain"]
     return slots, recipes, notes
 
 
@@ -249,7 +258,8 @@ def main():
                         help="Link to another local journal, for instance the previous test build")
     parser.add_argument("--out", type=Path, required=True, help="Destination directory")
     args = parser.parse_args()
-    books, cards, runes = source_data()
+    books, cards = source_data()
+    runes = rune_versions(path for _, path in args.series)
     args.out.mkdir(exist_ok=True, parents=True)
     series = []
     for label, path in args.series:

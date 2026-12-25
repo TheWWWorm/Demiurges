@@ -39,7 +39,11 @@ extends RefCounted
 ##           edge, moved that much down and to the front, and laid aside
 ##   back    [side, u, v, u, v]: the figure is a shell, open to the north (-1) or
 ##           south (1); stone from that patch of its skin closes it, for a player
-##           who turns the camera
+##           who turns the camera. A sixth number is the share of the height
+##           it reaches, for a roof with spikes. Its faces are doubled as well
+##   cap     [u, v, u, v]: every open end, such as that of a cut trunk or a
+##           gate meant to stand between rocks, is closed with that patch
+##   double  true: faces show from both sides, for thin bowls and cups
 ##   title   text key: a layout's "buildings" may use the prop as an object
 ##           that a script lets the hero use
 const PREFIX := "ei:"
@@ -89,7 +93,7 @@ const PROPS := {
 	"well": ["stwe3", "well00", "", 1, 1, {"scale": 1.0, "tall": 1.9}],
 	"hide_rack": ["stst4", "skin00", "", 1, 1, {}],
 	"hide_rack_big": ["stst14", "bigshop01", "", 2, 1, {}],
-	"cellar": ["stst16", "cellar00", "", 2, 2, {}],
+	"cellar": ["stst16", "cellar00", "", 2, 2, {"back": [-1, 0.05, 0.3, 0.45, 0.5]}],
 	"campfire": ["stto5", "campfire00", "", 1, 1, {"scale": 1.0, "fire": CAMP_FIRE, "light": WARM}],
 	"bonfire": ["stto8", "torchbase00", "", 1, 1, {"scale": 1.3, "fire": CAMP_FIRE, "light": WARM}],
 	"kettle": ["stst80", "kanianfurniture00", "", 1, 1, {"scale": 0.85, "fire": CAMP_FIRE, "light": WARM}],
@@ -123,7 +127,7 @@ const PROPS := {
 	"ash_tree": ["nafltr57", "tree02", "", 2, 2, {"scale": 0.8, "plant": true}],
 	"fir": ["nafltr59", "tree02", "", 1, 1, {"scale": 1.2, "plant": true}],
 	"fir_big": ["nafltr59", "tree02", "", 2, 2, {"scale": 1.5, "plant": true}],
-	"old_oak": ["nafltr76", "tree02", "", 3, 3, {"scale": 1.0, "plant": true}],
+	"old_oak": ["nafltr76", "tree02", "", 3, 3, {"scale": 1.0, "plant": true, "open": [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]]}],
 	"hollow_tree": ["nafltr75", "tree02", "", 2, 2, {"scale": 0.95}],
 	"dead_tree1": ["nafltr68", "tree02", "", 2, 2, {"scale": 0.8, "plant": true}],
 	"dead_tree2": ["nafltr69", "tree02", "", 2, 2, {"scale": 0.8, "plant": true}],
@@ -149,7 +153,7 @@ const PROPS := {
 	# The Joon
 	"joon_portal": ["stbuho40", "teleport00", "", 5, 5, {"open": [[1, 0], [2, 0], [3, 0], [2, 1], [2, 2], [2, 3], [1, 4], [2, 4], [3, 4]], "floor": 3.25, "trim": 9.2, "light": [3.5, 11.0, 70, 150, 255]}],
 	"joon_pad": ["stbuho67", "teleportsmall00", "", 2, 2, {"open": "all", "floor": 0.65, "light": [1.0, 7.0, 90, 160, 255]}],
-	"joon_gate": ["stga2", "dgungate00", "", 3, 2, {}],
+	"joon_gate": ["stga2", "dgungate00", "", 3, 2, {"back": [-1, 0.05, 0.03, 0.6, 0.2]}],
 	"joon_temple": ["stga4", "dgungate00", "", 4, 3, {}],
 	"joon_colossus": ["stst001", "dgunface01", "", 4, 4, {"fill": 0.98, "back": [-1, 0.57, 0.82, 0.84, 0.97]}],
 	"joon_face": ["stst002", "dgunface02", "", 2, 2, {"fill": 1.05, "back": [-1, 0.48, 0.42, 0.84, 0.64]}],
@@ -157,7 +161,7 @@ const PROPS := {
 	"joon_bird": ["stst1", "dgunbird00", "", 2, 1, {"scale": 0.95}],
 	"joon_bird_idol": ["stst2", "dgunbird01", "", 1, 1, {"scale": 0.95, "light": BLUE}],
 	"joon_dragon": ["stst12", "dgundragon00", "", 2, 2, {}],
-	"joon_dragon_fallen": ["stst121", "dgundragon00", "", 3, 3, {"fill": 0.9}],
+	"joon_dragon_fallen": ["stst121", "dgundragon00", "", 3, 3, {"fill": 0.9, "open": [[0, 0], [2, 0]]}],
 	"joon_column": ["stst21", "dguntorchruins01", "", 1, 1, {"tall": 1.25}],
 	"joon_column_dark": ["stst21", "dguntorch00", "", 1, 1, {"tall": 1.25}],
 	"joon_column_broken": ["stst22", "dguntorchruins01", "", 1, 1, {}],
@@ -173,9 +177,9 @@ const PROPS := {
 	"joon_aquarium": ["stst3", "dgunakvarium00", "", 1, 1, {"scale": 1.0, "rest": true, "light": BLUE}],
 	"joon_plate": ["stst139", "brokenplate00", "", 3, 3, {"open": "all", "floor": 0.39, "light": [0.6, 8.0, 90, 170, 255]}],
 	"joon_plate_dark": ["stst108", "brokenplate01", "base", 3, 3, {"open": "all", "floor": 0.39}],
-	"joon_seal": ["stst139", "brokenplate00", "", 5, 2, {"tilt": 80, "scale": 1.55, "rest": true, "lift": -0.5, "title": "AL_B_SEAL"}],
-	"joon_seal_red": ["stst139", RED_PLATE, "", 5, 2, {"tilt": 80, "scale": 1.55, "rest": true, "lift": -0.5, "title": "AL_B_SEAL"}],
-	"joon_door_seal": ["stst139", "brokenplate00", "", 5, 2, {"tilt": 80, "scale": 2.0, "rest": true, "lift": -0.5, "light": [2.5, 12.0, 90, 170, 255]}],
+	"joon_seal": ["stst139", "brokenplate00", "", 5, 2, {"tilt": 80, "scale": 1.55, "rest": true, "lift": -0.5, "title": "AL_B_SEAL", "back": [-1, 0.05, 0.3, 0.55, 0.39]}],
+	"joon_seal_red": ["stst139", RED_PLATE, "", 5, 2, {"tilt": 80, "scale": 1.55, "rest": true, "lift": -0.5, "title": "AL_B_SEAL", "back": [-1, 0.05, 0.3, 0.55, 0.39]}],
+	"joon_door_seal": ["stst139", "brokenplate00", "", 5, 2, {"tilt": 80, "scale": 2.0, "rest": true, "lift": -0.5, "light": [2.5, 12.0, 90, 170, 255], "back": [-1, 0.05, 0.3, 0.55, 0.39]}],
 	"burnt_circle": ["stst108", "brokenplate01", "", 2, 2, {"light": [0.7, 7.0, 255, 95, 35], "title": "AL_B_ASH"}],
 	"joon_altar": ["stst34", "altar00", "", 1, 1, {}],
 	"joon_lever": ["stsi5", "level00", "", 1, 1, {"scale": 1.4}],
@@ -185,7 +189,7 @@ const PROPS := {
 	"joon_table": ["stst27", "crypt00", "", 2, 1, {"fill": 0.8}],
 	"stone_hand": ["stst63", "kaniantower00", "", 2, 2, {}],
 	"joon_pyramid": ["stbuto1", "dgunpyramid00", "", 8, 8, {"look": [1.0, 1.0, 1.0]}],
-	"cave_mouth": ["stst17", "cave01", "", 3, 3, {"tall": 1.2, "turn": 90}],
+	"cave_mouth": ["stst17", "cave01", "", 3, 3, {"tall": 1.2, "turn": 90, "back": [-1, 0.15, 0.2, 0.55, 0.9]}],
 	# Old stone: Ingos and the graveyards
 	"stone_tower": ["stbuto2", "kaniantower00", "", 2, 2, {}],
 	"stone_wall": ["stwa1", "kanianwalls00", "wall00", 2, 1, {"fill": 1.05, "tall": 0.8}],
@@ -199,8 +203,8 @@ const PROPS := {
 	"great_arch": ["stwa3", "kanianarc00", "crownarc arccol1 arccol2", 5, 1, {"fill": 1.05, "open": [[1, 0], [2, 0], [3, 0]], "light": [3.0, 7.0, 70, 230, 110]}],
 	"ruin_hall": ["stst50", "kanianruins00", "", 4, 3, {"fill": 1.0, "tall": 0.9}],
 	"ruin_hall_open": ["stst51", "kanianruins00", "", 4, 3, {"fill": 1.0, "tall": 0.9}],
-	"ruin_corner1": ["stst54", "kanianruins00", "", 2, 3, {"fill": 1.0}],
-	"ruin_corner2": ["stst55", "kanianruins00", "", 2, 3, {"fill": 1.0}],
+	"ruin_corner1": ["stst54", "kanianruins00", "", 2, 3, {"fill": 1.0, "open": [[1, 0], [1, 1]]}],
+	"ruin_corner2": ["stst55", "kanianruins00", "", 2, 3, {"fill": 1.0, "open": [[1, 0], [1, 1]]}],
 	"ruin_wall": ["stst52", "kanianruins00", "", 2, 1, {"fill": 1.0}],
 	"gravestone1": ["stst46", "crypt00", "rip1", 1, 1, {"scale": 1.8}],
 	"gravestone2": ["stst46", "crypt00", "rip2", 1, 1, {"scale": 1.8}],
@@ -222,7 +226,7 @@ const PROPS := {
 	"ingos_awning": ["stbuho16", "armytent00", "", 4, 2, {}],
 	"ingos_tent": ["stbuho17", "shoppertent00", "", 3, 3, {}],
 	"mine_entrance": ["stbuho33", "kanianhouse00", "", 2, 3, {}],
-	"mine_shed": ["stst29", "mine00", "", 1, 1, {"fill": 1.05}],
+	"mine_shed": ["stst29", "mine00", "", 1, 1, {"fill": 1.05, "turn": 180, "back": [-1, 0.03, 0.25, 0.35, 0.55]}],
 	"crystal_green": ["stst48", "kanianarc00", "", 1, 1, {"scale": 1.6, "light": GREEN}],
 	"crystal_blue": ["stst49", "kanianarc00", "", 1, 1, {"scale": 1.6, "light": [1.0, 6.5, 70, 190, 255]}],
 	"ice_tree_dead": ["stwa7", "driadfence00", "", 1, 1, {"fill": 1.3}],
@@ -279,7 +283,7 @@ const PROPS := {
 	"witch_kettle": ["stst141", "witchstuff00", "", 1, 1, {"scale": 1.1, "rest": true}],
 	"stake": ["stbr7", "orcbridge00", "verkol", 1, 1, {"scale": 0.42, "rest": true}],
 	"stake_short": ["stst96", "sortir00", "", 1, 1, {"scale": 2.6, "rest": true}],
-	"lizard_house": ["stbuho10", "lizardhouse00", "", 4, 3, {}],
+	"lizard_house": ["stbuho10", "lizardhouse00", "", 4, 3, {"turn": 180, "open": [[0, 0], [3, 0]], "back": [-1, 0.12, 0.72, 0.26, 0.95, 0.895]}],
 	"fish_trap": ["stst32", "lizardcage00", "", 2, 1, {}],
 	# Flying men and the catacombs
 	"kinet_pavilion": ["stbuho56", "paneltent00", "", 2, 2, {"fill": 1.1, "tall": 1.2}],
@@ -287,16 +291,16 @@ const PROPS := {
 	"carpet": ["", WOVEN, "", 2, 2, {"open": "all"}],
 	"synthet_ring": ["", "kaniantower00", "", 5, 1, {"form": "ring"}],
 	"ring_light": ["", PORTAL, "", 5, 1, {"form": "disc", "open": "all", "light": [2.6, 12.0, 90, 255, 140]}],
-	"root_huge": ["nafltr75", "tree02", "trunk crownbr", 4, 4, {"fill": 1.2, "tall": 1.15, "tilt": 180, "rest": true}],
-	"root_arm": ["nafltr75", "tree02", "trunk crownbr", 3, 2, {"scale": 0.8, "tilt": 97, "turn": 90, "rest": true, "lift": -0.9}],
+	"root_huge": ["nafltr75", "tree02", "trunk crownbr", 4, 4, {"fill": 1.2, "tall": 1.15, "tilt": 180, "rest": true, "cap": [0.87, 0.3, 0.97, 0.6]}],
+	"root_arm": ["nafltr75", "tree02", "trunk crownbr", 3, 2, {"scale": 0.8, "tilt": 97, "turn": 90, "rest": true, "lift": -0.9, "cap": [0.87, 0.3, 0.97, 0.6]}],
 	"root_claw": ["nafltr75", "tree02", "crownbr", 2, 2, {"fill": 1.3, "tilt": 180, "rest": true, "lift": -1.5}],
 	"joon_door": ["stga4", "dgungate00", "", 5, 4, {"rest": true}],
 	"portal_light": ["", PORTAL, "", 5, 1, {"open": "all", "light": [1.6, 11.0, 70, 255, 120]}],
-	"iron_torch": ["stto10", "cavedoor00", "", 1, 1, {"scale": 0.8, "fire": ["CombatArenas/DungeonFire1.pfx", 2.0], "light": TORCH}],
-	"iron_candelabra": ["stto11", "cavedoor00", "", 1, 1, {"scale": 0.8, "fire": ["CombatArenas/DungeonFire1.pfx", 2.4], "light": TORCH}],
+	"iron_torch": ["stto10", "cavedoor00", "", 1, 1, {"scale": 0.8, "fire": ["CombatArenas/DungeonFire1.pfx", 2.0], "light": TORCH, "double": true}],
+	"iron_candelabra": ["stto11", "cavedoor00", "", 1, 1, {"scale": 0.8, "fire": ["CombatArenas/DungeonFire1.pfx", 2.4], "light": TORCH, "double": true}],
 	"lava_bowl": ["stst76", "flyerfurniture00", "", 2, 2, {"fill": 0.85, "light": [1.0, 8.0, 255, 90, 40]}],
 	"dark_temple": ["stbuho60", "flyertemple00", "", 7, 7, {"open": "all", "light": [2.0, 16.0, 255, 80, 40]}],
-	"cave_gate": ["stst57", "cavedoor00", "", 4, 1, {"open": [[1, 0], [2, 0]], "floor": 0.67}],
+	"cave_gate": ["stst57", "cavedoor00", "", 4, 1, {"open": [[1, 0], [2, 0]], "floor": 0.67, "cap": [0.02, 0.05, 0.6, 0.2]}],
 }
 
 ## Map buildings of the second game that stand as mere scenery, "el2:<name>".
@@ -727,6 +731,13 @@ static func _resources(figures: ELArchive, name: String) -> Dictionary:
 		vertices[i] = (vertices[i] - middle) * stretch + lift
 		normals[i] = (normals[i] * Vector3(tall, 1.0, tall)).normalized()
 	if about.has("back"): _close(vertices, normals, uvs, indices, about.back)
+	if about.has("cap"): _cap(vertices, normals, uvs, indices, about.cap)
+	if about.get("double", false) or about.has("back"):
+		var first := vertices.size()
+		vertices.append_array(vertices.duplicate())
+		uvs.append_array(uvs.duplicate())
+		for i in first: normals.append(-normals[i])
+		for i in range(0, indices.size(), 3): indices.append_array([first + indices[i], first + indices[i + 2], first + indices[i + 1]])
 	return _packed(vertices, normals, uvs, indices)
 
 ## Swings a chest's lid about its lower back edge, which lies in the north.
@@ -748,6 +759,7 @@ static func _close(vertices: PackedVector3Array, normals: PackedVector3Array, uv
 	var side := float(about[0])
 	var top := 0.0
 	for vertex: Vector3 in vertices: top = maxf(top, vertex.y)
+	if about.size() > 5: top *= float(about[5])
 	var levels := int(top / STEP)
 	var first := vertices.size()
 	var rows := 0
@@ -780,7 +792,7 @@ static func _close(vertices: PackedVector3Array, normals: PackedVector3Array, uv
 			vertices.append(Vector3(x, y, (far - INSIDE) * side))
 			normals.append(Vector3.ZERO)
 			# The patch of the skin is laid out and back again, without a seam.
-			uvs.append(Vector2(lerpf(about[1], about[3], float(column) / COLUMNS), lerpf(about[2], about[4], pingpong(level / 10.0, 1.0))))
+			uvs.append(Vector2(lerpf(about[1], about[3], float(column) / COLUMNS), lerpf(about[2], about[4], pingpong(y / 3.5, 1.0))))
 		rows += 1
 	for row in rows - 1:
 		for column in COLUMNS:
@@ -792,6 +804,55 @@ static func _close(vertices: PackedVector3Array, normals: PackedVector3Array, uv
 				var across := (vertices[corners[i + 2]] - vertices[corners[i]]).cross(vertices[corners[i + 1]] - vertices[corners[i]])
 				for k in 3: normals[corners[i + k]] += across
 	for i in range(first, vertices.size()): normals[i] = normals[i].normalized()
+
+## A face over every open end of a figure: the edges that only one of its faces
+## has, followed round and filled with a patch of the skin.
+static func _cap(vertices: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array, patch: Array) -> void:
+	const SMALL := 0.02
+	var edges := {}
+	for i in range(0, indices.size(), 3):
+		for k in 3:
+			var a := vertices[indices[i + k]].snappedf(0.002)
+			var b := vertices[indices[i + (k + 1) % 3]].snappedf(0.002)
+			if a == b: continue
+			if edges.has([b, a]): edges.erase([b, a])
+			else: edges[[a, b]] = true
+	var next := {}
+	for edge: Array in edges: next[edge[0]] = edge[1]
+	while not next.is_empty():
+		var from: Vector3 = next.keys()[0]
+		var at := from
+		var loop := PackedVector3Array()
+		while next.has(at):
+			loop.append(at)
+			var after: Vector3 = next[at]
+			next.erase(at)
+			at = after
+		if at != from or loop.size() < 3: continue
+		var across := Vector3.ZERO
+		for i in loop.size(): across += (loop[i] - from).cross(loop[(i + 1) % loop.size()] - from)
+		if across.length() * 0.5 < SMALL: continue
+		across = across.normalized()
+		var right := across.cross(Vector3.UP if absf(across.y) < 0.9 else Vector3.RIGHT).normalized()
+		var up := right.cross(across)
+		var flat := PackedVector2Array()
+		for point: Vector3 in loop: flat.append(Vector2(point.dot(right), point.dot(up)))
+		var low := flat[0]
+		var high := flat[0]
+		for point in flat:
+			low = low.min(point)
+			high = high.max(point)
+		var first := vertices.size()
+		for i in loop.size():
+			var share := (flat[i] - low) / (high - low).max(Vector2.ONE * 0.001)
+			vertices.append(loop[i])
+			normals.append(across)
+			uvs.append(Vector2(lerpf(patch[0], patch[2], share.x), lerpf(patch[1], patch[3], share.y)))
+		var faces := Geometry2D.triangulate_polygon(flat)
+		for i in range(0, faces.size(), 3):
+			var a := loop[faces[i]]
+			var turned := (loop[faces[i + 2]] - a).cross(loop[faces[i + 1]] - a).dot(across) < 0.0
+			indices.append_array([first + faces[i], first + faces[i + (2 if turned else 1)], first + faces[i + (1 if turned else 2)]])
 
 static func _packed(vertices: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, indices: PackedInt32Array) -> Dictionary:
 	var arrays := []

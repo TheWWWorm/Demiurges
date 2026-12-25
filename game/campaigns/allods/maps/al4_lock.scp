@@ -205,19 +205,24 @@ end;
 
 function Local_Hook_OnPreUse( target, hero )
   if hero ~= ZAK then return 1; end;
-  if Opened( target, CHEST, CHEST_OPEN, 15, 20, 15 ) or Opened( target, KINET_CHEST, KINET_CHEST_OPEN, 0, 10, 0, "AL_M_CHEST_KINET" ) then return nil; end;
+  if Opened( target, CHEST, CHEST_OPEN, 15, 20, 15, nil, nil, "IREF IRTG" ) or Opened( target, KINET_CHEST, KINET_CHEST_OPEN, 0, 10, 0, "AL_M_CHEST_KINET" ) then return nil; end;
   if target == AIRY or target == DRONCAN or target == TKARIK or target == KIR or target == KEL or target == NAYA then return nil; end;
   if target == KONNAR or target == EILEEN or target == MIRABELL2 or target == LAMBDA then return nil; end;
   if Kept( target, PILE_PEAK, TIGER ) or Kept( target, MINE_FLAMES, GOLEM ) then return nil; end;
   if Kept( target, PILE_DRAGON, DRAGON ) or Kept( target, PILE_DRAGON2, DRAGON ) then return nil; end;
   if Kept( target, MINE_GEMS, SNOWMAN ) or Kept( target, CACHE, GIBBER ) then return nil; end;
-  if Kept( target, DRAGON_CHEST, DRAGON ) or Opened( target, DRAGON_CHEST, DRAGON_CHEST_OPEN, 0, 10, 14, "AL_M_CHEST_DRAGON" ) then return nil; end;
-  if Opened( target, CACHE, CACHE_OPEN, 10, 15, 10 ) or Found( target, SPRING, 0, 0, 0, "IS08" ) then return nil; end;
+  if Kept( target, DRAGON_CHEST, DRAGON ) or Opened( target, DRAGON_CHEST, DRAGON_CHEST_OPEN, 0, 10, 14, "AL_M_CHEST_DRAGON", nil, "IREF IRAR IRRA" ) then return nil; end;
+  if Opened( target, CACHE, CACHE_OPEN, 10, 15, 10, nil, nil, "IRDU IRFI" ) or Found( target, SPRING, 0, 0, 0, "IS08" ) then return nil; end;
   if target == CAGE then Later( "GiveGoods", 10, 10, 5 ); Later( "GiveSpells", "IC14" ); return 1; end;
   return 1;
 end;
 
 function Local_Hook_OnBattleFinishing( attacker, defender, winner )
+  Spoils( MIRABELL, "IRTG", attacker, defender, winner );
+  Spoils( ALPHA, "IREF", attacker, defender, winner );
+  Spoils( BANSHEE, "IRDU", attacker, defender, winner );
+  Spoils( LAMIA, "IRTG IREN", attacker, defender, winner );
+  Spoils( DRAGON, "IREF IREF", attacker, defender, winner );
   if Beat( MIRABELL, attacker, defender, winner ) then S.Siege = "Won"; end;
   if Beat( ALPHA, attacker, defender, winner ) then S.Door = "Won"; end;
   if Beat( CURSE, attacker, defender, winner ) then S.Won = 1; end;

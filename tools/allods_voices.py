@@ -20,9 +20,20 @@ soundfile, plus ffmpeg:
 
   python tools/allods_voices.py design --models DIR --whisper DIR
   python tools/allods_voices.py choose --models DIR --whisper DIR
-  python tools/allods_voices.py bake --models DIR --whisper DIR --lang en ru
+  python tools/allods_voices.py bake --models DIR --whisper DIR --lang en
+  python tools/allods_voices.py bake --models DIR --whisper DIR --lang ru --stress DIR
 
-DIR holds the VoiceDesign and Base folders of Qwen3-TTS-12Hz-1.7B. The
+The plain model puts the stress of about one Russian word in fifteen on the
+wrong syllable. tools/allods_stress.json holds every Russian line with its stress
+written out; `--stress DIR` gives the add-on that follows those marks and the
+ear that checks them:
+
+  DIR/lora/adapter.safetensors, DIR/meter/head.pt  siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf
+  DIR/w2v                                          jonatasgrosman/wav2vec2-large-xlsr-53-russian
+
+A changed Russian line needs its entry in allods_stress.json changed too.
+
+The --models DIR holds the VoiceDesign and Base folders of Qwen3-TTS-12Hz-1.7B. The
 work folder keeps every take, so a stopped run resumes. The finished clips are
 mp3 data named .voice, so that the Godot editor leaves them alone.
 """
@@ -44,6 +55,7 @@ os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 ROOT = Path(__file__).resolve().parent.parent
 CAMPAIGN = ROOT / "game/campaigns/allods"
+STRESS = ROOT / "tools/allods_stress.json"
 LANGUAGE = {"en": "English", "ru": "Russian"}
 RATE = 24000
 # Integrated loudness and true peak of the finished clips.
@@ -82,14 +94,16 @@ class Studio:
         self.args = args
         self._models = {}
         self._asr = None
+        self._ear = None
         self.crew = ProcessPoolExecutor(args.workers)
 
     def model(self, name):
         if name not in self._models:
             from qwen_tts import Qwen3TTSModel
             self._models[name] = Qwen3TTSModel.from_pretrained(
-                str(self.args.models / name), device_map=self.args.device, dtype=self.torch.bfloat16,
+                str(self.args.models / ("Base" if name == "Stressed" else name)), device_map=self.args.device, dtype=self.torch.bfloat16,
                 attn_implementation="sdpa", local_files_only=True)
+            if name == "Stressed": self.follow_stress(self._models[name])
             # Turning codes into sound takes far more memory than speaking: a few takes at a time.
             tokenizer = self._models[name].model.speech_tokenizer
             whole = tokenizer.decode
@@ -103,6 +117,28 @@ class Studio:
                 return clips, rate
             tokenizer.decode = in_parts
         return self._models[name]
+
+    def follow_stress(self, model):
+        """Works the stress add-on into the model. At full strength it also makes
+        every voice lower and faster; at half of it many vowels slide into й."""
+        from safetensors.torch import load_file
+        pairs = load_file(str(self.args.stress / "lora/adapter.safetensors"))
+        with self.torch.no_grad():
+            for key in pairs:
+                if not key.endswith(".lora_A.weight"): continue
+                weight = model.model.talker.model.get_submodule(key[:-len(".lora_A.weight")]).weight
+                a, b = (pairs[k].to(weight.device).float() for k in (key, key.replace("lora_A", "lora_B")))
+                weight.copy_((weight.float() + 2 * self.args.strength * (b @ a)).to(weight.dtype))
+
+    def listen(self, clip, text):
+        """The words of a Russian take that are stressed on the wrong syllable, and
+        the share of letters a recogniser without a dictionary hears differently."""
+        import librosa
+        if self._ear is None:
+            from russian_stress import Ear
+            self._ear = Ear(self.args.stress / "w2v", self.args.stress / "meter/head.pt", self.args.device)
+        clip = librosa.resample(clip, orig_sr=RATE, target_sr=16000)
+        return self._ear.faults(clip, text), mismatch(text, self._ear.written(clip))
 
     def hear(self, clips, language):
         if self._asr is None:
@@ -315,6 +351,15 @@ def spoken(text, language, cast):
     return re.sub(r"\s+", " ", text).strip()
 
 
+def stressed(line, marks):
+    """The Russian line with its stress, after checking that the marks belong to this wording."""
+    plain = lambda text: "".join(words(text.replace("\u0301", "").replace("Альфа Сто Эф", "Альфа-100Ф")))
+    text = marks.get(line["key"], "")
+    if plain(text) != plain(line.get("say_ru") or line["ru"]):
+        raise SystemExit(f"{STRESS.name}: {line['key']} does not have the words of the line")
+    return text
+
+
 def treat(clip, role, room, key):
     """The part's own colour, then the place it is heard in. Both stay mild."""
     import numpy as np
@@ -400,10 +445,14 @@ def bake(args, studio):
     from dataclasses import replace
     cast = read(args.cast)
     middle = np.load(args.work / "refs/middle.npy")
+    marks = read(STRESS)
     for language in args.lang:
+        marked = language == "ru"
+        if marked and args.stress is None: raise SystemExit("Russian needs --stress: the plain model misplaces the stress")
+        voice = "Stressed" if marked else "Base"
         prompts, jobs = {}, []
         for line, role, mood, take in lines_of(args, cast, language):
-            say = spoken(line.get("say_" + language) or line[language], language, cast)
+            say = spoken(stressed(line, marks) if marked else line.get("say_" + language) or line[language], language, cast)
             ref = args.work / "refs" / line["speaker"] / f"{language}-{mood}.wav"
             stamp = hashlib.sha256((say + ref.with_suffix(".json").read_text(encoding="utf-8")).encode()).hexdigest()[:16]
             note = take.with_suffix(".json")
@@ -434,7 +483,7 @@ def bake(args, studio):
                         vector = studio.torch.tensor(anchor * float(old.float().norm()), dtype=old.dtype, device=old.device).reshape(old.shape)
                         prompts[j["id"]] = replace(prompt, ref_spk_embedding=vector), anchor
                 studio.seed(language, attempt, *[j["key"] for j in group])
-                waves, rate = studio.model("Base").generate_voice_clone(
+                waves, rate = studio.model(voice).generate_voice_clone(
                     text=[j["say"] for j in group], language=[LANGUAGE[language]] * len(group),
                     voice_clone_prompt=[prompts[j["id"]][0] for j in group],
                     max_new_tokens=int(60 + 2.6 * max(len(j["say"]) for j in group)), temperature=0.9 if attempt < args.least else 0.7)
@@ -446,6 +495,9 @@ def bake(args, studio):
                     m.update(cer=mismatch(j["say"], text), rate=len("".join(words(j["say"]))) / max(0.1, m["active"]),
                              same=float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b))))
                     score = grade(m, j["want"]) + 0.6 * max(0, 0.6 - m["same"])
+                    if marked:
+                        m["stress"], m["letters"] = studio.listen(clip, j["say"])
+                        score += 1.5 * len(m["stress"]) + 4 * max(0, m["letters"] - 0.06)
                     takes = attempt + 1
                     if j["best"] is None or score < j["best"]["score"]:
                         j["take"].parent.mkdir(parents=True, exist_ok=True)
@@ -458,6 +510,8 @@ def bake(args, studio):
             print(language, "take", attempt + 1, "spoke", len(todo), flush=True)
         bad = sorted((j for j in jobs if j["best"]["cer"] > 0.05), key=lambda j: -j["best"]["cer"])
         print(language, "words in doubt:", len(bad))
+        for j in jobs:
+            if j["best"].get("stress"): print("  wrong stress", j["key"], "; ".join(j["best"]["stress"]))
         for j in bad[:40]: print("  %.2f %s\n     want %s\n     got  %s" % (j["best"]["cer"], j["key"], j["say"], j["best"]["heard"]))
     finish(args, studio)
 
@@ -468,6 +522,8 @@ def main():
     p.add_argument("step", choices=["design", "choose", "bake", "finish"])
     p.add_argument("--models", type=Path, required=True)
     p.add_argument("--whisper", type=Path, required=True)
+    p.add_argument("--stress", type=Path, help="folder of the Russian stress add-on and its ear")
+    p.add_argument("--strength", type=float, default=0.7, help="how much of the add-on is worked in")
     p.add_argument("--cast", type=Path, default=CAMPAIGN / "voices.json")
     p.add_argument("--lines", type=Path, default=CAMPAIGN / "lines.json")
     p.add_argument("--work", type=Path, default=ROOT / "tmp/allods_dev/voices")

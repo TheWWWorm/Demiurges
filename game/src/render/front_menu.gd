@@ -655,7 +655,7 @@ func show_screen(target: String) -> void:
 	if _allods_button != null:
 		_allods_button.visible = _runner_button.visible
 		var russian := ELRemakeText.language(profile) == "ru"
-		_allods_button.text = ELAllodsText.say("Evil Islands", russian)
+		_allods_button.text = ELAllodsText.say("Evil Islands (beta)", russian)
 		_allods_button.tooltip_text = ELAllodsText.say("Allods decks and campaign from your copy of Evil Islands", russian)
 	if briefing != null: briefing.stop_voice()
 	if target != "mission": chapter = {}
@@ -989,9 +989,9 @@ func _layout() -> void:
 			# Inside the picture; the 4:3 one has less room beside the first
 			# game's title, so the button is as small there as the bottom row.
 			var wide := use_wide_texture(size, _wide_texture)
-			var part := scale_factor * (1.0 if wide else 0.78)
-			_allods_button.scale = Vector2.ONE * part
 			_allods_button.size = _allods_button.get_combined_minimum_size()
+			var part := scale_factor * (1.0 if wide else minf(0.78, 154.0 / _allods_button.size.x))
+			_allods_button.scale = Vector2.ONE * part
 			var edge := (size.x - (_wide_texture.get_width() if wide else int(DESIGN.x)) * scale_factor) * 0.5 + (margin if wide else 50.0 * scale_factor)
 			_allods_button.position = Vector2(edge, margin + (_runner_button.size.y - _allods_button.size.y * part) * 0.5).floor()
 	if _choice != null:

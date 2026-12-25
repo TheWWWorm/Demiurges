@@ -85,18 +85,30 @@ static func make(profile: ELProfile, hero_level: int, name := "", random: Random
 	preset.artifacts = artifacts
 	return preset
 
+## Runes an Allods hero takes along, and the dearest version it makes of a card
+## by adding a rune to those already there.
+const RUNES := Vector2i(8, 14)
+const RUNES_ETHER := 6
+
 ## An Allods hero carries no artifacts: it takes one of the leaders' looks and
-## runes for the spells it drew.
+## runes for the spells it drew, several on some.
 static func _allods_runes(books: ELAllodsProfile, preset: Dictionary, random: RandomNumberGenerator) -> void:
 	preset.hero = books.leaders[random.randi() % books.leaders.size()]
 	if preset.skills.has("ARTF"):
 		preset.skills["MSTR"] = preset.skills["ARTF"]
 		preset.skills.erase("ARTF")
-	var fitting: Array = books.duel_runes().filter(func(code: String) -> bool: return preset.cards.has(ELAllodsProfile.base(code)))
-	while not fitting.is_empty() and preset.artifacts.size() < ELAllodsProfile.RUNE_PLACES:
-		var code: String = fitting[random.randi() % fitting.size()]
-		preset.artifacts.append(code)
-		fitting = fitting.filter(func(other: String) -> bool: return ELAllodsProfile.fitting(preset.artifacts + [other], preset.cards).size() > preset.artifacts.size())
+	var wanted := random.randi_range(RUNES.x, RUNES.y)
+	for n in wanted * 6:
+		if ELAllodsProfile.stones(preset.artifacts).size() == wanted: break
+		# One kind of rune at a time, or the cards that take most would get them all.
+		var rune: String = ELAllodsRunes.KINDS.keys()[random.randi() % ELAllodsRunes.KINDS.size()]
+		var places := ELAllodsProfile.sockets(preset.artifacts, preset.cards)
+		var free: Array[int] = []
+		for slot in places.size():
+			var code: String = places[slot] if not places[slot].is_empty() else preset.cards[slot]
+			if not books.fits(code, rune): continue
+			if places[slot].is_empty() or ELAllodsRunes.full_cost(books, preset.cards[slot], ELAllodsRunes.set_of(ELAllodsRunes.with(code, rune))) <= RUNES_ETHER: free.append(slot)
+		if not free.is_empty(): preset.artifacts.assign(ELAllodsProfile.changed(preset.artifacts, preset.cards, free[random.randi() % free.size()], rune))
 
 static func _pick(available: Dictionary, names: Array, random: RandomNumberGenerator) -> String:
 	var merged: Array = []

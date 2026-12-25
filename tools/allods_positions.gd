@@ -21,10 +21,10 @@ const ROAD := [
 	"IC18",
 	"A5 A7 IC08.8 IC01 IC30",
 	"IS01.11 IC02 IC01 IC11.8",
-	"IS01.12 A5 A7 A9 A10 IE18.8 IR04.13 IS19.8.16 / B8.7 B14.9",
+	"IS01.12 A5 A7 A9 A10 IE18.8 IS02+DU.13 IS19.8.16 / B8.7 B14.9",
 	"IC29.7 A14",
 	"IC08.13 A5",
-	"IR02.5 IC13.5 IS09.15 A14 A15 / B10.15",
+	"IS01+EF.5 IC13.16 IS09.15 A14 A15 / B10.15",
 	"IS11.0 IC25 A18",
 	"IC01 IC01 IS20 IS20 A14 A15 A17 IC01",
 	"A18 IS01.17 IC08.17 / B19.18",
@@ -40,7 +40,7 @@ const SHELL := [
 	"IC16 A3 / B2.3",
 	"IC02",
 	"IE14 IC02 A3 A5 / B6.3 B4.5",
-	"IR06 IS01.5",
+	"IS03+EF IS01.5",
 	"IC06 IE01.8 IE04.8",
 	"IC18",
 	"IC26",
@@ -77,7 +77,7 @@ const BABUR := [
 	"IS12 A11",
 	"IE01.12 IS04.10 A16 A12 A20 / B10.12",
 	"IE14",
-	"IE03.12 IE02.12 A12 A16 A20 / IR08 IS05 B11.12",
+	"IE03.12 IE02.12 A12 A16 A20 / IS05+EF IS05 B11.12",
 	"IS08",
 	"IS17 IE01.16 A12 A16",
 ]
@@ -88,7 +88,7 @@ const RINAS := [
 	"A2 IC08.3 IC04",
 	"IS02.5 IC14 A3 / B4.3",
 	"IC20",
-	"IR13.7 A6 A3",
+	"IE10+TG.7 A6 A3",
 	"A2 IS04.6",
 	"IC23.7 A3",
 	"IC23.3 A2",
@@ -131,11 +131,11 @@ const KIR := [
 	"IL12.4 IC11.4 A4 A6",
 	"A9 A7 A5 A3 IC09 IE16.5",
 	"IC13.11 IL06.5 A4 A10 A6",
-	"IR06 A5",
+	"IS03+EF A5",
 	"IS16 IC21 IL09.1",
 	"A5 IS16 IC03.13 IC02",
 	"IC24 IS09.16",
-	"A14 A5 A15 IC06 IS14.0 IR06",
+	"A14 A5 A15 IC06 IS14.0 IS03+EF",
 	"IS16 IC29.14 IL09.3",
 	"IC04 IS14.0 IC24",
 	"IC13.19 IC24 A18 / B20.18",
@@ -179,12 +179,12 @@ const CROSSBOW := [
 	"IC25",
 	"IC25 A11 A13 / B9.11",
 	"IC23.11 S4.11 IS06.4 A4 A12 A14",
-	"IR13.4 IC14 A11 A13 A15",
-	"IC20 S16.13 IR01.13",
+	"IE10+TG.4 IC14 A11 A13 A15",
+	"IC20 S16.13 IS01+EF.13",
 	"IC19 A11 A15 / B12.15",
 	"IC28 IS17 IC09 A4 A16 A18 A12 A14 A19 / IS05 B17.4",
 	"IC19 A11 A17",
-	"IR01.20 A12 A14",
+	"IS01+EF.20 A12 A14",
 ]
 
 # Original E2 Vital preset in the left seat. The number after Channel
@@ -235,7 +235,7 @@ const FLOWER := [
 	"IC12",
 	"IC06 IS17 IE01.16",
 	"IC23.7 A8 A17 / B11.17",
-	"IS18.7 A7 A13 A16 A14 / IR08 B15.7 B19.13 B21.16",
+	"IS18.7 A7 A13 A16 A14 / IS05+EF B15.7 B19.13 B21.16",
 	"IS08",
 	"IC17 IC17 A7 A13 A18 A20 / IS05 B8.7 B19.7 B19.13",
 	"IC06",
@@ -328,12 +328,30 @@ func replay(p: ELAllodsProfile, picks: Array, seed_value: int, first: int, arena
 		players=[p.choice(picks[0],8),p.choice(picks[1],8)]
 	if picks[0]=="D02" and p.id=="el2": players[0].cards=Array(HUNT.split(" "))
 	if picks[1]=="D07" and p.id=="el2": players[1].cards=Array(OLD_SHELL.split(" "))
+	for seat in 2:
+		var swap: Array={"D01":["IC10","IC18"],"D06":["IS17","IE19"],"D10":["IC10","IC25"]}.get(picks[seat],[])
+		if swap.is_empty(): continue
+		players[seat].cards=Array(players[seat].cards).duplicate()
+		players[seat].cards[players[seat].cards.find(swap[0])]=swap[1]
+	# These games were recorded with other runes than the books carry now.
+	if picks==["D01","D04"]:
+		players[1].formulas=["IS01+TG","IS01+TG","IS02+DU"]
+	if picks[1]=="D07": players[1].formulas=["IS05+EF","IS05+EF"]
+	for seat in 2:
+		if picks[seat]=="D08": players[seat].formulas=["IE10+TG","IS05+AR","IC20+TG"]
+		if picks[seat]=="D10": players[seat].formulas=["IS06+TG","IS01+EF","IC20+TG"]
+	for player: Dictionary in players:
+		if player.has("book"): player.formulas=ELAllodsProfile.fitting(player.formulas,player.cards)
 	var setup:={"players":players,"card_ids":true,"first_side":first,"arena":arena+".001",
 		"allods_picks":picks,"allods_lia":picks[0]=="D12","allods_balanced":false,
 		"local_two":false,"allods_research":false}
 	if not d.start(p,seed_value,setup): return failed_action(d.error)
 	for index in commands.size():
 		if d.turn_serial!=index+1 or d.phase!=ELDuel.Phase.ATTACK: return failed_action("wrong turn")
+		# The Wisp's arrow came without a rune, and this position is about one.
+		if commands[index].begins_with("IS01+EF.5"):
+			d.heroes[0].hand_slots[0]=ELSpellCharges.loose_page("IS01+EF")
+			d.random_index(2)
 		var parts: PackedStringArray=commands[index].split("/")
 		if not phase(parts[0],marks): return false
 		if d.phase==ELDuel.Phase.DEFENCE:
@@ -384,7 +402,7 @@ func act(cmd: String) -> bool:
 	if code=="IS11": return d.cast(i,-1,target)
 	if code=="CHNL": return d.cast(i,-1,-1,target)
 	if code in ["IS14","IL09"]: return d.cast(i,d.active_side(),target)
-	return d.cast(i,target,-1,int(code.substr(2)) if code.begins_with("IR") else 0)
+	return d.cast(i,target,-1,ELAllodsDuel.RUNE_STEP*ELAllodsRunes.number(ELAllodsRunes.set_of(code)))
 
 func failed_action(problem: String) -> bool:
 	printerr("Turn ",d.turn_serial," ",problem," ",d.heroes[d.active_side()].hand if not d.heroes.is_empty() else [])

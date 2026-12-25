@@ -96,12 +96,9 @@ func on_result(d: ELAllodsDuel) -> void:
 ## Only the five leftmost cards on the combat rail survive the end of
 ## your attack. A returned card can sit at the right even if drawn earlier.
 ## The host reuses these buttons whenever the hand changes.
+## The card says so in its hint; its picture stays like the others.
 static func mark_overflow(button: TextureButton, risk: bool, ru: bool) -> void:
-	if risk:
-		button.set_meta("rim",[Color("ffcc70"),Color("c8581c"),Color("912f12")])
-		button.tooltip_text+="\n"+ELAllodsText.say("Outside the five spells you keep after combat. Play a spell to make room.",ru)
-	elif button.has_meta("rim"):
-		button.remove_meta("rim")
+	if risk: button.tooltip_text+="\n"+ELAllodsText.say("Outside the five spells you keep after combat. Play a spell to make room.",ru)
 
 func card_pressed(d: ELAllodsDuel, index: int, aim:=-1) -> bool:
 	var legal:=d.island_commands(index)
@@ -125,6 +122,11 @@ func _choose(action: Dictionary) -> void:
 	game.selection_power=0
 	var aim:=_aim
 	_aim=-1
+	if action.target==-2 and not d.island(action.card):
+		# An original spell with a rune goes on as it does without one.
+		game._aim_card(int(action.index),int(action.power))
+		if aim>=0 and game.selection>=0: game._target(aim)
+		return
 	if action.target==-2 and aim>=2 and d.valid_targets(action.card).has(aim):
 		action=action.duplicate()
 		action.target=aim

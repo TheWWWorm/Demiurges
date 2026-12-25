@@ -140,7 +140,7 @@ def main():
     out.mkdir(exist_ok=False,parents=True)
     # Keep a versioned, path-free record of the tested rules, books and seeds.
     # This also identifies unfinished or mixed runs when building a report.
-    sources = ("game/src/allods/data.gd", "game/src/allods/profile.gd", "game/src/allods/duel.gd",
+    sources = ("game/src/allods/data.gd", "game/src/allods/profile.gd", "game/src/allods/runes.gd", "game/src/allods/duel.gd",
                "game/src/duel/state.gd", "game/src/duel/combat_search.gd", "tools/allods_balance.gd")
     tags = {f: hashlib.sha256((ROOT/f).read_bytes().replace(b"\r\n", b"\n")).hexdigest() for f in sources}
     # Keep the published books and opponent suggestions beside the sample.

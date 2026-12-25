@@ -159,7 +159,7 @@ func _when_pictured(faction: String, action: Callable) -> void:
 
 ## A card's picture; a prepared rune shows its stone on it.
 func card_picture(code: String) -> Texture2D:
-	if ELAllodsData.RUNES.has(code) and profile() is ELAllodsProfile: return (profile() as ELAllodsProfile).rune_icon(code)
+	if ELAllodsRunes.is_version(code) and profile() is ELAllodsProfile: return (profile() as ELAllodsProfile).rune_icon(code)
 	return profile().card_icon(code)
 
 func _shipped() -> Array[Dictionary]:
@@ -464,6 +464,10 @@ func drop_carried(item: Dictionary, point: Vector2) -> bool:
 					done = act("add_rune", slot if slot >= 0 else entry.value)
 				"add_skill>skills", "set_spec>skills": done = act(entry.action, entry.value)
 				"add_artifact>strip": done = buy_artifact(entry.value)
+				"put_rune>strip": done = put_rune(rune_slot(), entry.value)
+				"put_rune>book", "put_rune>cards":
+					var card: int = hit.control.slot_at(hit.local)
+					done = card >= 0 and put_rune(card, entry.value)
 		"artifacts":
 			var choices := artifact_choices()
 			if zone == "strip" and int(item.value) >= 0 and int(item.value) < choices.size(): done = buy_artifact(choices[int(item.value)])
@@ -480,6 +484,11 @@ func drop_carried(item: Dictionary, point: Vector2) -> bool:
 				var slot: int = hit.control.slot_at(hit.local)
 				done = act("reserve_to_slot", [item.value, slot]) if slot >= 0 else act("reserve_to_deck", item.value)
 			elif zone == "choice": done = act("remove_reserve", item.value)
+		"rune":
+			# Off its card, and onto the one it was let go over.
+			if zone == "strip": return false
+			var card: int = hit.control.slot_at(hit.local) if zone in ["book", "cards"] else -1
+			done = move_rune(rune_slot(), item.value, card)
 		"strip":
 			if (el1() and zone == "choice" and tab == 3) or (not el1() and zone == "artifacts"):
 				edit.owned = int(item.value)
@@ -528,7 +537,8 @@ func _carried_skill(control: Control, local: Vector2) -> Dictionary:
 ## book slot's row).
 func choice_selected(index: int) -> void:
 	if int(edit.tab) == 2: edit.slot = index
-	edit.item = index
+	if rune_mode(): pick_rune(-1 if int(edit.item) == index else index)
+	else: edit.item = index
 	update_editor()
 	if choice_view != null: choice_view.queue_redraw()
 
@@ -1444,28 +1454,250 @@ func spec_choices() -> Array[String]:
 ## Artifacts the editor sells (ELDuelCosts.duel_artifacts), in the edition's
 ## list order.
 func artifact_choices() -> Array[String]:
-	return ELDuelCosts.duel_artifacts(profile(), String(editor_preset().get("faction", "")))
+	var faction := String(editor_preset().get("faction", ""))
+	var none: Array[String] = []
+	return none if _allods(faction) else ELDuelCosts.duel_artifacts(profile(), faction)
 
-## Whether the edited hero can prepare rune `code`: its spell is in the deck
-## or the reserve. Artifacts always can be bought.
-func rune_fits(code: String) -> bool:
-	if not ELAllodsData.RUNES.has(code): return true
-	var p := editor_preset()
-	var spell := ELAllodsProfile.base(code)
-	return Array(p.get("cards", [])).has(spell) or int(p.get("reserve", {}).get(spell, 0)) > 0
+# --- The runes of an Allods deck ----------------------------------------------
+# As on the hero's rune screen of their campaign: a rune is clicked and stays
+# picked, a click on a card puts one on, again for another. The strip shows the
+# runes of the chosen card; a click there takes one off. The preset keeps
+# the versions of its cards in `artifacts` (ELAllodsProfile.sockets).
 
-## The rune on the edited deck's card `index` (a place of the book or active
-## deck), "" when a card could take one, or null.
-func rune_place(card: String, index := -1) -> Variant:
+## Whether the open tab is the one that deals with the runes.
+func rune_mode() -> bool:
+	return not edit.is_empty() and _allods(String(editor_preset().get("faction", ""))) and int(edit.tab) == (3 if el1() else 1)
+
+## Every card a rune may stand on: the places of the book or active deck, blank
+## ones too, then the reserve as its view lists it.
+func rune_cards() -> Array[String]:
 	var p := editor_preset()
-	if not _allods(String(p.get("faction", ""))) or not (profile() as ELAllodsProfile).takes_rune(card): return null
-	var cards: Array = Array(p.cards) if el1() else deck_slots(p)
-	return ELAllodsProfile.sockets(p.artifacts, cards)[index] if index >= 0 and index < cards.size() else ""
+	var result: Array[String] = []
+	result.assign(p.cards if el1() else deck_slots(p))
+	var stored: Array = p.reserve.keys()
+	stored.sort()
+	for card: String in stored:
+		for copy in int(p.reserve[card]): result.append(card)
+	return result
+
+## The version on each of rune_cards, "" for a plain one. Equal cards are alike
+## for the preset; the editor remembers which of them was clicked.
+func rune_layout() -> Array[String]:
+	var cards := rune_cards()
+	var kept: Array = edit.get("rune_layout", [])
+	if kept.size() == cards.size():
+		var there := kept.filter(func(code: String) -> bool: return not code.is_empty())
+		var wanted: Array = Array(editor_preset().artifacts).duplicate()
+		there.sort()
+		wanted.sort()
+		if _same_strings(there, wanted) and range(cards.size()).all(func(i: int) -> bool: return kept[i].is_empty() or ELAllodsRunes.base(kept[i]) == cards[i]):
+			return Array(kept, TYPE_STRING, "", null)
+	return ELAllodsProfile.sockets(editor_preset().artifacts, cards)
+
+## The runes on card `slot` of rune_cards, as a version, "" for a plain card, or
+## null for one that takes none.
+func rune_place(slot: int) -> Variant:
+	if edit.is_empty() or not _allods(String(editor_preset().get("faction", ""))): return null
+	var cards := rune_cards()
+	if slot < 0 or slot >= cards.size() or cards[slot].is_empty() or not (profile() as ELAllodsProfile).takes_rune(cards[slot]): return null
+	return rune_layout()[slot]
+
+## The chosen card: the clicked one, else the first with a rune or for one.
+func rune_slot() -> int:
+	var cards := rune_cards()
+	var slot := int(edit.get("rune_slot", -1))
+	if slot >= 0 and slot < cards.size() and not cards[slot].is_empty(): return slot
+	var places := rune_layout()
+	for index in cards.size():
+		if not places[index].is_empty(): return index
+	for index in cards.size():
+		if rune_place(index) != null: return index
+	return -1
+
+## The card `slot` with its runes, or the card alone.
+func rune_code(slot: int) -> String:
+	var cards := rune_cards()
+	if slot < 0 or slot >= cards.size(): return ""
+	var code := rune_layout()[slot]
+	return cards[slot] if code.is_empty() else code
+
+## The kind of rune that was clicked and waits for a card, or "".
+func picked_rune() -> String:
+	var item := int(edit.get("item", -1))
+	if not rune_mode() or edit.view_only or item < 0 or item >= right_items.size() or right_items[item].action != "put_rune": return ""
+	return right_items[item].value
+
+## Why one more `rune` cannot go on card `slot`, or "".
+func rune_refusal(slot: int, rune: String) -> String:
+	var code := rune_code(slot)
+	if code.is_empty(): return _say("This card takes no rune.")
+	var why := ELAllodsRunes.refusal(profile(), code, rune)
+	if why.is_empty() and ELAllodsProfile.stones(editor_preset().artifacts).size() >= ELAllodsProfile.RUNE_PLACES:
+		return _say("A deck holds at most %d runes.") % ELAllodsProfile.RUNE_PLACES
+	return _say(why)
+
+## Puts a rune on card `slot`, or takes one off it.
+func put_rune(slot: int, rune: String, add := true) -> bool:
+	if edit.view_only: return false
+	var cards := rune_cards()
+	var places := rune_layout()
+	if slot >= 0 and slot < cards.size() and not cards[slot].is_empty(): edit.rune_slot = slot
+	var why := rune_refusal(slot, rune) if add else ""
+	if not why.is_empty():
+		edit.rune_note = "%s: %s" % [spell_name(cards[slot]), why] if slot >= 0 and slot < cards.size() and not cards[slot].is_empty() else why
+		_sound(ERROR_SOUND)
+		update_editor()
+		return false
+	var code := rune_code(slot)
+	if not act("put_rune" if add else "take_rune", [slot, rune]): return false
+	code = ELAllodsRunes.with(code, rune) if add else ELAllodsRunes.without(code, rune)
+	places[slot] = code if code.contains(ELAllodsRunes.MARK) else ""
+	edit.rune_layout = places
+	edit.rune_note = ""
+	_sound(SELECT_SOUND)
+	refresh_editor_lists()
+	update_editor()
+	return true
+
+func take_rune(slot: int, rune: String) -> bool:
+	return ELAllodsRunes.kinds(rune_code(slot)).has(rune) and put_rune(slot, rune, false)
+
+## A rune dragged off card `from`: onto card `to`, or back to the others. It stays
+## where it was when `to` refuses it.
+func move_rune(from: int, rune: String, to: int) -> bool:
+	if to == from or edit.view_only: return false
+	var before := editor_preset().duplicate(true)
+	var layout := rune_layout()
+	if not take_rune(from, rune): return false
+	if to < 0 or put_rune(to, rune): return true
+	edit.preset = before
+	edit.rune_layout = layout
+	edit.rune_slot = from
+	refresh_editor_lists()
+	update_editor()
+	return false
+
+## Picks the rune at `item` of the list, or lets the picked one go (-1).
+func pick_rune(item: int) -> void:
+	edit.item = item
+	edit.rune_note = ""
+	if item < 0: clear_choice()
+	_sound(SELECT_SOUND)
+
+## A click on a card of the runes tab.
+func rune_card(slot: int) -> void:
+	if rune_code(slot).is_empty(): return
+	var rune := picked_rune()
+	if not rune.is_empty():
+		put_rune(slot, rune)
+		return
+	edit.rune_slot = slot
+	edit.rune_note = ""
+	_sound(SELECT_SOUND)
+	refresh_editor_lists()
+	update_editor()
+
+## A click on a cell of the strip; `rune` is what lies in it, or "".
+func rune_socket(rune: String) -> void:
+	if not rune_mode(): select_tab(3)
+	elif edit.view_only: return
+	elif not picked_rune().is_empty(): put_rune(rune_slot(), picked_rune())
+	elif not rune.is_empty(): take_rune(rune_slot(), rune)
+
+## The right button lets the picked rune go; with none it takes the last rune
+## off card `slot`.
+func rune_back(slot := -1) -> void:
+	if not rune_mode() or edit.view_only: return
+	if not picked_rune().is_empty():
+		pick_rune(-1)
+		update_editor()
+		return
+	var runes := ELAllodsRunes.kinds(rune_code(slot))
+	if not runes.is_empty(): take_rune(slot, runes.back())
+
+## The next card with runes, for the arrows of the strip.
+func step_rune_card(step: int) -> void:
+	var places := rune_layout()
+	var with := range(places.size()).filter(func(index: int) -> bool: return not places[index].is_empty())
+	if with.is_empty(): return
+	var at := with.find(rune_slot())
+	edit.rune_slot = with[posmod(at + step, with.size())] if at >= 0 else with[0]
+	refresh_editor_lists()
+	update_editor()
+
+## The kinds of runes as entries of the right list, with how many stand on
+## cards. Those that no card of the deck can take are dark.
+func _rune_items() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var used := ELAllodsProfile.stones(editor_preset().artifacts)
+	var full := used.size() >= ELAllodsProfile.RUNE_PLACES
+	var cards := rune_cards()
+	var places := rune_layout()
+	for index in cards.size():
+		if places[index].is_empty(): places[index] = cards[index]
+	var book := profile()
+	for rune: String in ELAllodsRunes.KINDS:
+		var of_use: bool = not full and places.any(func(code: String) -> bool: return not code.is_empty() and ELAllodsRunes.refusal(book, code, rune).is_empty())
+		result.append({"action": "put_rune", "value": rune, "label": ELAllodsRunes.caption(rune, _russian()), "count": used.count(rune), "icon": card_picture(rune),
+			"dim": not edit.view_only and not of_use, "tooltip": rune_tooltip(rune)})
+	return result
+
+func _russian() -> bool:
+	return ELRemakeText.language(menu.profile) == "ru"
+
+## A rune's name, what it does and what it would make of the chosen card.
+func rune_tooltip(rune: String) -> String:
+	var text := ELAllodsRunes.caption(rune, _russian()) + "\n" + ELAllodsRunes.about(rune, _russian())
+	var slot := rune_slot()
+	if slot < 0 or edit.view_only: return text
+	return text + "\n" + rune_prospect(slot, rune)
+
+## What card `slot` becomes with one more `rune`, or why it cannot take it.
+func rune_prospect(slot: int, rune: String) -> String:
+	var why := rune_refusal(slot, rune)
+	return "%s: %s" % [spell_name(rune_cards()[slot]), why] if not why.is_empty() else (profile() as ELAllodsProfile).rune_line(ELAllodsRunes.with(rune_code(slot), rune))
 
 ## Lets go of the runes whose card left the preset.
 func _prune_runes(p: Dictionary) -> void:
 	if not _allods(String(p.faction)): return
 	p.artifacts.assign((profile() as ELAllodsProfile).formulas(p, ELAllodsProfile.all_cards(p)))
+
+## Captions and hints that go with the chosen card.
+func _update_runes() -> void:
+	if not _allods(String(editor_preset().faction)): return
+	var slot := rune_slot()
+	var name := spell_name(rune_cards()[slot]) if slot >= 0 else ""
+	_fit_caption(menu.labels.get("EHArtifacts" if el1() else "EPHdrArtifacts"), _say("Runes: %s") % name if slot >= 0 else _say("Special runes"))
+	if menu.labels.has("artifacts"): menu.labels.artifacts.queue_redraw()
+	if not rune_mode(): return
+	var total := _say("Runes on cards: %d of %d") % [ELAllodsProfile.stones(editor_preset().artifacts).size(), ELAllodsProfile.RUNE_PLACES]
+	_fit_caption(menu.labels.get("EHRightCaption4" if el1() else "EPHdrAllArtifacts"), total if el1() else menu._caption("EPHdrDeck") + "  ·  " + total)
+	for key: String in ["rune_cards", "rune_note", "choices"]:
+		if menu.labels.has(key): menu.labels[key].queue_redraw()
+	var status: Label = menu.labels.get("errors")
+	if status == null or edit.view_only: return
+	var note := String(edit.get("rune_note", ""))
+	if note.is_empty() and status.visible and not status.text.is_empty(): return
+	status.visible = true
+	status.text = note
+	# Clear of the frame below it.
+	if el1(): status.add_theme_constant_override("line_spacing", -3)
+	elif not status.has_meta("raised"):
+		status.set_meta("raised", true)
+		status.position.y -= 5
+	if note.is_empty(): status.text = _say("Click a rune, then a card. To take a rune off, click it on the left.") if picked_rune().is_empty() else _say("Click a card. The right button puts the rune back.")
+	status.add_theme_color_override("font_color", ELFrontMenu.BODY_INK if note.is_empty() else RUNE_WARNING)
+
+const RUNE_WARNING := Color("ffac8b")
+
+func _fit_caption(label: Variant, text: String) -> void:
+	if not label is Label or not is_instance_valid(label): return
+	var px := int(label.get_meta("full_size", label.get_theme_font_size("font_size")))
+	label.set_meta("full_size", px)
+	var font: Font = label.get_theme_font("font")
+	while px > 11 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > label.size.x: px -= 1
+	label.add_theme_font_size_override("font_size", px)
+	label.text = text
 
 func _purchase_price(row: Dictionary) -> String:
 	var price := PackedStringArray()
@@ -1516,10 +1748,6 @@ func artifact_charges(code: String) -> int:
 
 func artifact_tooltip(code: String, for_sale := false) -> String:
 	var source := profile()
-	if ELAllodsData.RUNES.has(code):
-		var rune := spell_tooltip(code, for_sale)
-		if for_sale and not rune_fits(code): rune += "\n" + _say("First add %s to the deck.") % spell_name(ELAllodsProfile.base(code))
-		return rune
 	var text := ELCombatRail.preset_artifact_tooltip(source, code)
 	if for_sale and el1():
 		var price := _purchase_price(source.table("CombatSpells").get(code, {}))
@@ -1532,10 +1760,11 @@ func spell_tooltip(card: String, for_sale := false, index := -1) -> String:
 	if for_sale and el1():
 		var price := _purchase_price(profile().table("CombatSpells").get(card, {}))
 		if not price.is_empty(): text += "\n" + price
-	var rune: Variant = rune_place(card, index) if edit != null and not edit.is_empty() else null
+	var rune: Variant = rune_place(index)
+	if index >= 0 and not picked_rune().is_empty(): return text + "\n" + rune_prospect(index, picked_rune())
 	if rune != null:
 		text += "\n" + ((profile() as ELAllodsProfile).rune_line(rune) if not rune.is_empty()
-			else _say("Can take a rune: see the “%s” tab.") % (_say("Special runes") if el1() else menu._caption("EPTabMisc")))
+			else (_say("Can take a rune.") if rune_mode() else _say("Can take a rune: see the “%s” tab.") % (_say("Special runes") if el1() else menu._caption("EPTabMisc"))))
 	return text
 
 func spell_name(code: String) -> String:
@@ -1612,17 +1841,10 @@ func apply(preset: Dictionary, action: String, value: Variant) -> Variant:
 		"add_artifact":
 			# Copies are allowed; the second game's hero has five cells.
 			var limit := ELDuelCosts.artifact_limit(profile(), String(p.faction))
-			if _allods(String(p.faction)):
-				# Each stands on a card of its own. With none left, or no place
-				# left, it takes the place of another rune of the same spell.
-				var all := ELAllodsProfile.all_cards(p)
-				if not rune_fits(value): return null
-				if ELAllodsProfile.fitting(p.artifacts + [value], all).size() <= p.artifacts.size() or p.artifacts.size() >= limit:
-					var others: Array = p.artifacts.filter(func(other: String) -> bool: return other != value and ELAllodsProfile.base(other) == ELAllodsProfile.base(value))
-					if others.is_empty(): return null
-					p.artifacts.remove_at(p.artifacts.rfind(others.back()))
 			if not artifact_choices().has(value) or (limit >= 0 and p.artifacts.size() >= limit): return null
 			p.artifacts.append(value)
+		"put_rune", "take_rune":
+			return _apply_rune(p, int(value[0]), value[1], action == "put_rune")
 		"remove_artifact":
 			# The first copy, as the second game removes by name.
 			var at: int = p.artifacts.find(value)
@@ -1632,6 +1854,20 @@ func apply(preset: Dictionary, action: String, value: Variant) -> Variant:
 			if int(value) < 0 or int(value) >= p.artifacts.size(): return null
 			p.artifacts.remove_at(int(value))
 	return p
+
+## Puts [rune] on card `slot` of rune_cards in the preset `p`, or takes it off.
+func _apply_rune(p: Dictionary, slot: int, rune: String, add: bool) -> Variant:
+	var cards := rune_cards()
+	var code := rune_code(slot)
+	if code.is_empty() or (not rune_refusal(slot, rune).is_empty() if add else not ELAllodsRunes.kinds(code).has(rune)): return null
+	# The preset's own list may have this version on another of the equal cards.
+	var version := rune_layout()[slot]
+	var places := ELAllodsProfile.sockets(p.artifacts, cards)
+	for index in cards.size():
+		if cards[index] == cards[slot] and places[index] == version:
+			p.artifacts.assign(ELAllodsProfile.changed(p.artifacts, cards, index, rune, add))
+			return p
+	return null
 
 ## Second game: the active deck actions, on the deck's 16 fixed slots.
 const EL2_DECK_ACTIONS := ["reorder_book", "add_spell", "place_spell", "remove_slot", "deck_to_reserve", "reserve_to_deck", "reserve_to_slot"]
@@ -1832,6 +2068,7 @@ func update_editor() -> void:
 	if book_view != null: book_view.queue_redraw()
 	if el1(): _update_el1_left()
 	else: _update_el2_misc()
+	_update_runes()
 
 ## Readable rule error (remake wording; the original shows none).
 func describe_error(code: String) -> String:
@@ -1844,6 +2081,7 @@ func describe_error(code: String) -> String:
 		"runes": return "Too many runes in slot %d" % (int(part) + 1)
 		"spec": return "Specialisation not allowed for this race"
 		"skills": return "At most 5 skills"
+		"artifacts" when _allods(String(editor_preset().get("faction", ""))): return _say("A deck holds at most %d runes.") % ELAllodsProfile.RUNE_PLACES
 		"artifacts": return "At most %d artifacts" % ELDuelCosts.artifact_limit(profile(), String(editor_preset().get("faction", "")))
 		"rune": return _say("First add %s to the deck.") % spell_name(ELAllodsProfile.base(part))
 		"artifact": return "Artifact not sold in duels: %s" % spell_name(part)
@@ -1853,6 +2091,17 @@ func selected_price() -> Dictionary:
 	# An artifact selected in the hero's strip shows its own price.
 	var owned := int(edit.get("owned", -1))
 	var artifacts: Array = editor_preset().get("artifacts", [])
+	if rune_mode() and picked_rune().is_empty():
+		# The runes of the chosen card.
+		var version := rune_code(rune_slot())
+		if not version.contains(ELAllodsRunes.MARK): return {}
+		var bare := editor_preset().duplicate(true)
+		bare.artifacts.erase(version)
+		var with := ELDuelCosts.cost(profile(), editor_preset())
+		var without := ELDuelCosts.cost(profile(), bare)
+		var runes := {}
+		for r: String in with: runes[r] = int(with[r]) - int(without[r])
+		return runes
 	if owned >= 0 and owned < artifacts.size():
 		var result := ELDuelCosts.zero(profile())
 		ELDuelCosts._add(result, profile().table("CombatSpells").get(artifacts[owned], {}), "Cost")
@@ -1891,6 +2140,7 @@ func is_held(zone: String, index: int) -> bool:
 
 func _show_carried() -> void:
 	var card := _carried_spell() if _el2_spells() else ""
+	if card.is_empty(): card = picked_rune()
 	ELCursorDriver.carry(profile(), profile().card_icon(card) if not card.is_empty() else null)
 	for key: String in ["reserve", "book"]:
 		var view: Variant = menu.labels.get(key)
@@ -2040,9 +2290,13 @@ func selected_action() -> Array:
 	var item := int(edit.get("item", -1))
 	if item < 0 or item >= right_items.size(): return []
 	var entry: Dictionary = right_items[item]
+	if entry.action == "put_rune": return [entry.action, [rune_slot(), entry.value]]
 	return [entry.action, entry.value]
 
 func buy() -> void:
+	if not picked_rune().is_empty():
+		put_rune(rune_slot(), picked_rune())
+		return
 	var pending := selected_action()
 	if not pending.is_empty(): act(pending[0], pending[1])
 
@@ -2055,6 +2309,10 @@ func give_back() -> void:
 	if el1() and edit.tab == 0 and int(edit.slot) >= 0:
 		act("remove_slot", int(edit.slot))
 		edit.slot = -1
+		return
+	if rune_mode():
+		var runes := ELAllodsRunes.kinds(rune_code(rune_slot()))
+		if not runes.is_empty(): take_rune(rune_slot(), runes.back())
 		return
 	if el1() and edit.tab == 3:
 		# Back returns the artifact selected in the hero's strip.
@@ -2244,7 +2502,7 @@ func _build_el1_editor() -> void:
 	menu.canvas.add_child(book_view)
 	menu.labels["book"] = book_view
 	_drop_zone(book_view, "book")
-	_drag_source(strip, "strip", strip.carried)
+	_drag_source(strip, "rune" if runes else "strip", strip.carried)
 	_drop_zone(strip, "strip")
 	# Right: five tabs over one list.
 	for index in EL1_TABS.size():
@@ -2267,6 +2525,14 @@ func _build_el1_editor() -> void:
 		choice_view.size = EL1_ROWS_BOX.size
 	menu.canvas.add_child(choice_view)
 	menu.labels["choices"] = choice_view
+	if runes and int(edit.tab) == 3:
+		# Below the seven runes: what they make of the chosen card.
+		var note := RuneNote.new()
+		note.screen = self
+		note.position = choice_view.position + Vector2(0, 2 * EL1_GRID_CELL + 1)
+		note.size = Vector2(choice_view.size.x, 5 * EL1_GRID_CELL - 2)
+		menu.canvas.add_child(note)
+		menu.labels["rune_note"] = note
 	_drag_source(choice_view, "choice", choice_view.carried)
 	_drop_zone(choice_view, "choice")
 	# The views' own scroll arrows: EHScrollU2/D2 (CSpellsView) and U1/D1
@@ -2315,10 +2581,11 @@ func refresh_editor_lists() -> void:
 				for i in p.cards.size():
 					var runes := int(p.runes[i]) if i < p.runes.size() else 0
 					right_items.append({"action": "add_rune", "value": i, "label": "%d. %s" % [i + 1, spell_name(p.cards[i])], "count_text": "∞" if _cantrip(p.cards[i]) else "%d/%d" % [runes, capacity], "tooltip": spell_tooltip(p.cards[i], false, i)})
+			3 when _allods(String(p.faction)): right_items.assign(_rune_items())
 			3:
 				for code: String in artifact_choices():
 					var count := Array(p.artifacts).count(code)
-					right_items.append({"action": "add_artifact", "value": code, "label": "%s%s" % [spell_name(code), "  ×%d" % count if count > 0 else ""], "count": count, "icon": card_picture(code), "dim": not rune_fits(code), "tooltip": artifact_tooltip(code, true)})
+					right_items.append({"action": "add_artifact", "value": code, "label": "%s%s" % [spell_name(code), "  ×%d" % count if count > 0 else ""], "count": count, "icon": card_picture(code), "tooltip": artifact_tooltip(code, true)})
 			4:
 				for code: String in spec_choices():
 					right_items.append({"action": "set_spec", "value": code, "label": spec_name(code), "owned": p.specialization == code})
@@ -2352,8 +2619,8 @@ func _update_el1_left() -> void:
 	_show_skills("EHSkill")
 	if menu.labels.has("artifacts"): menu.labels.artifacts.queue_redraw()
 
-func _artifact_strip(rect: Rect2) -> ArtifactStrip:
-	var strip := ArtifactStrip.new()
+func _artifact_strip(rect: Rect2) -> Control:
+	var strip: Control = RuneStrip.new() if _allods(String(editor_preset().faction)) else ArtifactStrip.new()
 	strip.screen = self
 	strip.position = rect.position
 	strip.size = rect.size
@@ -2470,9 +2737,8 @@ func _build_el2_spells() -> void:
 
 func _build_el2_misc() -> void:
 	for control: String in ["EPHdrSpec", "EPHdrSkills", "EPHdrArtifacts", "EPHdrAllSkills", "EPHdrAllArtifacts"]: _text(control)
-	if _allods(String(editor_preset().faction)):
-		menu.labels.EPHdrArtifacts.text = _say("Prepared runes")
-		menu.labels.EPHdrAllArtifacts.text = _say("Available runes")
+	var runes := _allods(String(editor_preset().faction))
+	if runes: _fit_caption(menu.labels.EPHdrAllSkills, _say("Available skills and runes"))
 	_text("EPActiveSpec", "", ELFrontMenu.INK_HOVER, HORIZONTAL_ALIGNMENT_LEFT)
 	var drop := _button("EPDrop1Btn", open_spec_menu)
 	if drop != null: menu.buttons["spec_drop"] = drop
@@ -2498,6 +2764,9 @@ func _build_el2_misc() -> void:
 	# Artifacts: pick one in the list and drop it on the hero's cells, or pick
 	# a hero artifact and drop it back on the list (double-click buys,
 	# right-click or double-click on the hero's cell returns).
+	if runes:
+		_build_el2_runes(own)
+		return
 	var artifacts := _right_list(_rect("EPAllArtifactsBounds"), true, 8)
 	menu.labels["all_artifacts"] = artifacts
 	# The artifacts for sale show their charges, as in the original (#122).
@@ -2536,6 +2805,49 @@ func _build_el2_misc() -> void:
 	_drag_source(own, "skills", func(local: Vector2): return _carried_skill(own, local))
 	_drop_zone(own, "skills")
 	_drag_source(strip, "strip", strip.carried)
+	_drop_zone(strip, "strip")
+	_refresh_el2_lists()
+
+## An Allods hero has no artifacts. The runes lie below the skills, and the
+## deck with its reserve, which they are put on, takes the artifacts' list.
+func _build_el2_runes(own_skills: Control) -> void:
+	var cards := BookView.new()
+	cards.screen = self
+	cards.runes = true
+	cards.columns = 8
+	cards.slots = 16
+	var place := _rect("EPAllArtifactsBounds")
+	cards.position = place.position
+	cards.size = place.size
+	menu.canvas.add_child(cards)
+	menu.labels["rune_cards"] = cards
+	right_list = _right_list(_rect("EPAllSkillsBounds"), true, 8)
+	# A click picks an entry, a second one lets a picked rune go.
+	var fresh := [false]
+	right_list.item_selected.connect(func(index: int):
+		fresh[0] = true
+		if right_items[index].action == "put_rune": pick_rune(index)
+		else: edit.item = index
+		update_editor())
+	right_list.item_clicked.connect(func(index: int, _at: Vector2, mouse: int):
+		if mouse == MOUSE_BUTTON_RIGHT: rune_back()
+		elif mouse == MOUSE_BUTTON_LEFT and not fresh[0] and not picked_rune().is_empty() and int(edit.item) == index:
+			pick_rune(-1)
+			update_editor()
+		fresh[0] = false)
+	right_list.item_activated.connect(func(index: int):
+		edit.item = index
+		right_list.select(index)
+		buy())
+	_arrow_states(_button("EPScrollUp3", func(): cards.scroll(-1)), _button("EPScrollDown3", func(): cards.scroll(1)),
+		func(): return cards.can_scroll(-1), func(): return cards.can_scroll(1))
+	var strip := _artifact_strip(_rect("EPArtifactsBounds"))
+	_drag_source(right_list, "choice", func(local: Vector2): return _list_item(right_list, local))
+	_drop_zone(right_list, "choice")
+	_drop_zone(cards, "cards")
+	_drag_source(own_skills, "skills", func(local: Vector2): return _carried_skill(own_skills, local))
+	_drop_zone(own_skills, "skills")
+	_drag_source(strip, "rune", strip.carried)
 	_drop_zone(strip, "strip")
 	_refresh_el2_lists()
 
@@ -2599,17 +2911,22 @@ func _refresh_el2_lists() -> void:
 			var rank := int(p.skills.get(code, -1))
 			right_items.append({"action": "add_skill", "value": code, "label": skill_name(code, mini(rank + 1, 2)), "owned": rank >= 0,
 				"icon": ELBuildingMessageView.skill_icon(profile(), code, mini(rank + 1, 2))})
+		if _allods(String(p.faction)):
+			# The runes begin a row of their own.
+			while right_items.size() % right_list.max_columns != 0: right_items.append({"action": "", "value": "", "label": ""})
+			right_items.append_array(_rune_items())
 		var all: ItemList = menu.labels.get("all_artifacts")
 		if all != null and is_instance_valid(all) and all.item_count == 0:
 			for code: String in artifact_choices():
 				var index := all.add_item("", card_picture(code))
 				all.set_item_tooltip(index, artifact_tooltip(code, true))
-				if not rune_fits(code): all.set_item_icon_modulate(index, Color(0.4, 0.4, 0.4))
 		if menu.labels.has("artifacts"): menu.labels.artifacts.queue_redraw()
 	for entry: Dictionary in right_items:
 		# Icon grid: the name and price are the tooltip.
 		var index := right_list.add_item("", entry.get("icon"))
 		right_list.set_item_tooltip(index, entry.get("tooltip", entry.label))
+		if entry.action == "": right_list.set_item_disabled(index, true)
+		if entry.get("dim", false): right_list.set_item_icon_modulate(index, Color(0.4, 0.4, 0.4))
 		if entry.get("owned", false) and int(p.skills.get(entry.value, -1)) >= ELHeroSkills.MAX_RANK: right_list.set_item_icon_modulate(index, Color(0.5, 0.5, 0.5))
 	if int(edit.item) >= 0 and int(edit.item) < right_items.size(): right_list.select(int(edit.item))
 	right_list.get_v_scroll_bar().value = keep
@@ -2893,6 +3210,8 @@ class BookView extends Control:
 	var columns := 5
 	var slots := 15
 	var reserve := false
+	## The deck and the reserve in one, to put runes on (ELDuelScreen.rune_cards).
+	var runes := false
 	var offset := 0
 	var _click_at := Vector2.INF
 	var _double_click := false
@@ -2906,6 +3225,7 @@ class BookView extends Control:
 
 	func entries() -> Array:
 		var p := screen.editor_preset()
+		if runes: return screen.rune_cards().map(func(card: String) -> Dictionary: return {"card": card, "count": 0})
 		if not reserve and not screen.el1():
 			# The second game's deck: its fixed slots, "" on a blank one (#356).
 			var slots: Array = []
@@ -2922,6 +3242,10 @@ class BookView extends Control:
 		for code: String in codes:
 			for copy in int(p.reserve[code]): cells.append({"card": code, "count": 1})
 		return cells
+
+	## The place of cell `index` among ELDuelScreen.rune_cards.
+	func rune_index(index: int) -> int:
+		return index + ELDuelScreen.deck_slots(screen.editor_preset()).size() if reserve else index
 
 	func scroll(step: int) -> void:
 		offset = clampi(offset + step, 0, last_offset())
@@ -2950,7 +3274,7 @@ class BookView extends Control:
 	func _get_tooltip(at: Vector2) -> String:
 		var index := slot_at(at)
 		if index < 0 or String(entries()[index].card).is_empty(): return ""
-		var tip := screen.spell_tooltip(entries()[index].card, false, -1 if reserve else index)
+		var tip := screen.spell_tooltip(entries()[index].card, false, rune_index(index))
 		if reserve and not screen.edit.view_only:
 			tip += "\n" + ELRemakeText.t("Drag to All spells to remove this copy.", screen.profile())
 		return tip
@@ -2959,7 +3283,7 @@ class BookView extends Control:
 	## spell) and picture.
 	func carried(at: Vector2) -> Dictionary:
 		var index := slot_at(at)
-		if index < 0 or String(entries()[index].card).is_empty(): return {}
+		if screen.rune_mode() or index < 0 or String(entries()[index].card).is_empty(): return {}
 		var entry: Dictionary = entries()[index]
 		return {"value": entry.card if reserve else index, "icon": screen.profile().card_icon(entry.card)}
 
@@ -2976,6 +3300,8 @@ class BookView extends Control:
 					_click_at = Vector2.INF
 					if pressed_at.distance_to(event.position) <= DRAG_SLOP and Rect2(Vector2.ZERO, size).has_point(event.position):
 						_click(slot_at(pressed_at), _double_click)
+			elif event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and screen.rune_mode():
+				screen.rune_back(slot_at(event.position))
 			elif event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and not event.shift_pressed:
 				screen.cancel_carried()
 			elif event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and event.shift_pressed:
@@ -2983,12 +3309,15 @@ class BookView extends Control:
 				if index >= 0:
 					if reserve: screen.act("remove_reserve", entries()[index].card)
 					else: screen.act("remove_slot", index)
-			elif event.pressed and reserve and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			elif event.pressed and (reserve or runes) and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 				scroll(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 			accept_event()
 		screen._drag_input(self, "reserve" if reserve else "book", carried, event, true)
 
 	func _click(index: int, double_click: bool) -> void:
+		if screen.rune_mode():
+			screen.rune_card(index)
+			return
 		# Second game: the original's click to pick up and click to place.
 		if screen.click_cell("reserve" if reserve else "book", index, double_click):
 			queue_redraw()
@@ -3014,6 +3343,8 @@ class BookView extends Control:
 			screen.edit.slot = -1
 		elif not reserve:
 			screen.edit.slot = index
+			if screen.rune_place(index) != null: screen.edit.rune_slot = index
+			screen._update_runes()
 			queue_redraw()
 
 	func _draw() -> void:
@@ -3021,6 +3352,9 @@ class BookView extends Control:
 		var c := cell()
 		var font := screen.menu.arial
 		var p := screen.editor_preset()
+		var picking := screen.rune_mode()
+		var waiting := screen.picked_rune()
+		var chosen := screen.rune_slot() if picking else -1
 		for index in list.size():
 			var rect := slot_rect(index)
 			if rect.position.y < -1 or rect.end.y > size.y + 1: continue
@@ -3028,16 +3362,19 @@ class BookView extends Control:
 			if screen.is_held("reserve" if reserve else "book", index) or String(list[index].card).is_empty(): continue
 			var icon_rect := Rect2(rect.position + Vector2(2, 2), Vector2(minf(c.x, c.y) - 4, minf(c.x, c.y) - 4))
 			var icon := screen.card_picture(list[index].card)
-			if icon != null: draw_texture_rect(icon, icon_rect, false)
-			var rune: Variant = screen.rune_place(list[index].card, -1 if reserve else index)
-			if rune != null: ELAllodsRuneBar.draw_stone(self, screen.profile(), rune, icon_rect)
-			if not reserve and int(screen.edit.get("slot", -1)) == index: draw_rect(icon_rect, ELFrontMenu.INK_HOVER, false, 2)
+			var rune: Variant = screen.rune_place(rune_index(index))
+			var dark: bool = picking and not screen.edit.view_only and (rune == null or not waiting.is_empty() and not screen.rune_refusal(index, waiting).is_empty())
+			if icon != null: draw_texture_rect(icon, icon_rect, false, Color(0.35, 0.35, 0.35) if dark else Color.WHITE)
+			if rune != null: ELAllodsRuneBar.draw_runes(self, screen.profile(), rune, icon_rect, 0.0, Color(0.6, 0.6, 0.6) if dark else Color.WHITE)
+			if picking:
+				if index == chosen: draw_rect(icon_rect, ELFrontMenu.INK_HOVER, false, 2)
+			elif not reserve and int(screen.edit.get("slot", -1)) == index: draw_rect(icon_rect, ELFrontMenu.INK_HOVER, false, 2)
 			var count: int = list[index].count
 			var label := "" if (reserve or not screen.el1()) else (str(count) if not (screen.el1() and screen._cantrip(list[index].card)) else "∞")
 			if not label.is_empty():
 				draw_string_outline(font, icon_rect.position + Vector2(3, icon_rect.size.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color.BLACK)
 				draw_string(font, icon_rect.position + Vector2(3, icon_rect.size.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ELDuelScreen.rune_label_ink(label))
-		if not reserve:
+		if not reserve and not runes:
 			var count_text := "%d / %d" % [p.cards.size(), slots]
 			draw_string(font, Vector2(size.x - font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, -4), count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ELFrontMenu.BODY_INK)
 
@@ -3081,13 +3418,7 @@ class ArtifactStrip extends Control:
 
 	func _get_tooltip(at: Vector2) -> String:
 		var index := index_at(at)
-		if index < 0 and _rune_slots() > int(at.x / cell().x):
-			return screen._say("This rune slot is empty.") + "\n" + screen._say("Double-click a rune in the list. It stands on one card of its spell; in battle you may cast that card as usual or enhanced.")
 		return screen.artifact_tooltip(screen.editor_preset().artifacts[index]) if index >= 0 else ""
-
-	## An Allods hero has runes instead of the artifacts.
-	func _rune_slots() -> int:
-		return ELAllodsProfile.RUNE_PLACES if screen._allods(String(screen.editor_preset().get("faction", ""))) else 0
 
 	func carried(at: Vector2) -> Dictionary:
 		var index := index_at(at)
@@ -3111,12 +3442,9 @@ class ArtifactStrip extends Control:
 	func _draw() -> void:
 		var list: Array = screen.editor_preset().get("artifacts", [])
 		offset = clampi(offset, 0, maxi(0, list.size() - CELLS))
-		tooltip_text = " " if not list.is_empty() or _rune_slots() > 0 else ""
+		tooltip_text = " " if not list.is_empty() else ""
 		var c := cell()
 		var side := minf(c.x, c.y) - 6
-		for index in range(list.size(), _rune_slots()):
-			var stone := (screen.profile() as ELAllodsProfile).rune_stone()
-			if stone != null: draw_texture_rect(stone, Rect2(cell_rect(index).get_center() - Vector2(side, side) * 0.35, Vector2(side, side) * 0.7), false, Color(1, 1, 1, 0.45))
 		for index in range(offset, mini(list.size(), offset + CELLS)):
 			var rect := cell_rect(index)
 			var icon := Rect2(rect.get_center() - Vector2(side, side) * 0.5, Vector2(side, side))
@@ -3127,6 +3455,124 @@ class ArtifactStrip extends Control:
 		if list.size() > CELLS:
 			var count := "%d" % list.size()
 			draw_string(screen.menu.arial, Vector2(size.x - 14, size.y - 3), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ELFrontMenu.BODY_INK)
+
+## The runes of the chosen card in the place of an Allods hero's artifacts, one
+## cell for each kind (no card takes more than five). A click takes a rune off, or
+## puts the picked one on; the first game's arrows go from one card with runes
+## to the next.
+class RuneStrip extends Control:
+	var screen: ELDuelScreen
+	const CELLS := 5
+	var _click_at := Vector2.INF
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		clip_contents = true
+		tooltip_text = " "
+
+	func scroll(step: int) -> void:
+		screen.step_rune_card(step)
+
+	func kinds() -> Array:
+		var there := ELAllodsRunes.kinds(screen.rune_code(screen.rune_slot()))
+		return ELAllodsRunes.KINDS.keys().filter(func(rune: String) -> bool: return rune in there)
+
+	func rune_at(point: Vector2) -> String:
+		var index := int(point.x / (size.x / CELLS))
+		return kinds()[index] if Rect2(Vector2.ZERO, size).has_point(point) and index < kinds().size() else ""
+
+	func carried(at: Vector2) -> Dictionary:
+		var rune := rune_at(at)
+		return {"value": rune, "icon": screen.card_picture(rune)} if screen.rune_mode() and not rune.is_empty() else {}
+
+	func _get_tooltip(at: Vector2) -> String:
+		var slot := screen.rune_slot()
+		if slot < 0: return ""
+		var rune := rune_at(at)
+		var book := screen.profile() as ELAllodsProfile
+		var text := "" if rune.is_empty() else book.rune_caption(rune) + "\n" + ELAllodsRunes.about(rune, book.russian) + ("" if screen.edit.view_only else "\n" + screen._say("Click to take one off.")) + "\n"
+		return text + screen.spell_tooltip(screen.rune_cards()[slot], false, slot) if not rune.is_empty() else screen._say("This rune slot is empty.") + "\n" + screen._say("Click a rune in the list, then this card. In battle you choose between the plain card and the one with all its runes.")
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseMotion:
+			if _click_at.distance_to(event.position) > DRAG_SLOP: _click_at = Vector2.INF
+			return
+		if not event is InputEventMouseButton: return
+		accept_event()
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed: _click_at = event.position
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if _click_at.distance_to(event.position) <= DRAG_SLOP: screen.rune_socket(rune_at(_click_at))
+			_click_at = Vector2.INF
+		elif event.pressed and event.button_index == MOUSE_BUTTON_RIGHT: screen.rune_back(screen.rune_slot())
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: scroll(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+
+	func _draw() -> void:
+		var there := ELAllodsRunes.kinds(screen.rune_code(screen.rune_slot()))
+		var shown := kinds()
+		var cell := Vector2(size.x / CELLS, size.y)
+		var side := minf(cell.x, cell.y) - 6
+		var font := screen.menu.arial
+		for index in CELLS:
+			var middle := Vector2((index + 0.5) * cell.x, cell.y * 0.5)
+			var filled: bool = index < shown.size()
+			var part := side * (0.86 if filled else 0.7)
+			var stone := (screen.profile() as ELAllodsProfile).rune_stone(shown[index] if filled else "")
+			var area := Rect2(middle - Vector2(part, part) * 0.5, Vector2(part, part))
+			if stone != null: draw_texture_rect(stone, area, false, Color.WHITE if filled else Color(1, 1, 1, 0.35))
+			if not filled or there.count(shown[index]) < 2: continue
+			var label := "×%d" % there.count(shown[index])
+			var at := Vector2(middle.x + side * 0.5 - font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, cell.y - 5)
+			draw_string_outline(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color.BLACK)
+			draw_string(font, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, ELFrontMenu.INK_HOVER)
+
+## The chosen card in words, plain and with its runes, below the first game's
+## list of runes. With a rune picked it tells what the card would become.
+class RuneNote extends Control:
+	var screen: ELDuelScreen
+	const PAPER := Color("161b18")
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+
+	func _lines() -> Array:
+		var slot := screen.rune_slot()
+		var book := screen.profile() as ELAllodsProfile
+		if slot < 0: return [[screen._say("No card of this deck takes a rune."), ELFrontMenu.BODY_INK]]
+		var card := screen.rune_cards()[slot]
+		var code := screen.rune_code(slot)
+		var result := [[screen.spell_name(card), ELFrontMenu.INK_HOVER, 3]]
+		var part := func(version: String, title: String) -> void:
+			if not book.prepare(version) and version != card: return
+			result.append([title + "  ·  " + screen._say("Ether: %d") % int(book.table("CombatSpells")[version].Cost), ELFrontMenu.TITLE_INK, 1])
+			result.append([book.card_description(version), ELFrontMenu.BODY_INK])
+		part.call(card, screen._say("Without runes"))
+		var rune := screen.picked_rune()
+		var why := screen.rune_refusal(slot, rune) if not rune.is_empty() else ""
+		if rune.is_empty() or not why.is_empty():
+			if code != card: part.call(code, book.rune_caption(code))
+			if not why.is_empty(): result.append([book.rune_caption(rune) + ": " + why, ELDuelScreen.RUNE_WARNING])
+		else: part.call(ELAllodsRunes.with(code, rune), book.rune_caption(ELAllodsRunes.with(code, rune)))
+		return result
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2(1, 0), size - Vector2(2, 0)), PAPER)
+		var font := screen.menu.arial
+		var lines := _lines()
+		var px := 14
+		var wide := size.x - 14
+		var gap := 5.0
+		var tall := func(line: Array, ink: int) -> float: return font.get_multiline_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, wide, ink + (line[2] if line.size() > 2 else 0)).y
+		while px > 10:
+			var total := 8.0
+			for line: Array in lines: total += tall.call(line, px) + gap
+			if total <= size.y: break
+			px -= 1
+		var y := 5.0
+		for line: Array in lines:
+			var ink_size: int = px + (line[2] if line.size() > 2 else 0)
+			draw_multiline_string(font, Vector2(7, y + font.get_ascent(ink_size)), line[0], HORIZONTAL_ALIGNMENT_CENTER if line.size() > 2 else HORIZONTAL_ALIGNMENT_LEFT, wide, ink_size, -1, line[1])
+			y += tall.call(line, px) + gap
 
 ## Charge digits over the second game's list of artifacts for sale.
 class ChargeOverlay extends Control:
@@ -3254,6 +3700,7 @@ class ChoiceView extends Control:
 			if index >= 0:
 				if event.double_click: screen.choice_activated(index)
 				else: screen.choice_selected(index)
+		elif event.button_index == MOUSE_BUTTON_RIGHT and screen.rune_mode(): screen.rune_back()
 		else: return
 		accept_event()
 
@@ -3278,7 +3725,11 @@ class ChoiceView extends Control:
 				var badge := ""
 				if int(entry.get("count", 0)) > 0: badge = "×%d" % int(entry.count)
 				elif int(entry.get("rank", -1)) >= 0: badge = ELDuelScreen._roman(int(entry.rank) + 1)
-				if not badge.is_empty():
+				if not badge.is_empty() and entry.action == "put_rune":
+					var corner := picture.end - Vector2(font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2, 4)
+					draw_string_outline(font, corner, badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color.BLACK)
+					draw_string(font, corner, badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ELFrontMenu.INK_HOVER)
+				elif not badge.is_empty():
 					var at := picture.position + Vector2(3, picture.size.y - 4)
 					draw_string_outline(font, at, badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color.BLACK)
 					draw_string(font, at, badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("9de2d8"))

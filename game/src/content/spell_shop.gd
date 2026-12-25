@@ -63,7 +63,7 @@ func move(from: String, index: int, to: String) -> bool:
 	if finished or from == to or not zones.has(from) or not zones.has(to) or index < 0 or index >= zones[from].size(): return _fail("Select a spell to move.")
 	var entry: Dictionary = zones[from][index]
 	# A rune is no spell of the book: bought for it, it is learnt with the reserve.
-	if to == "book" and ELAllodsData.RUNES.has(entry.card):
+	if to == "book" and ELAllodsRunes.is_kind(entry.card):
 		to = "reserve"
 		if from == to: return _fail("A rune takes no place in the spellbook.")
 	if to == "book":
@@ -104,7 +104,7 @@ func problem() -> String:
 	for kind: String in total:
 		if int(wallet.get(kind, 0)) < int(total[kind]): return "Not enough resources for this trade."
 		if int(wallet.get(kind, 0)) - int(total[kind]) > ELResources.MAX_AMOUNT: return "The resource balance would exceed its limit."
-	if zones.book.any(func(entry: Dictionary) -> bool: return ELAllodsData.RUNES.has(entry.card)): return "A rune takes no place in the spellbook."
+	if zones.book.any(func(entry: Dictionary) -> bool: return ELAllodsRunes.is_kind(entry.card)): return "A rune takes no place in the spellbook."
 	if zones.book.size() != ELSpellInventory.BOOK_SIZE: return "Equip exactly 16 spells before accepting the trade."
 	var copies := {}
 	for entry: Dictionary in zones.book:
@@ -139,11 +139,11 @@ func commit() -> bool:
 	for entry: Dictionary in zones.book: hero.cards.append(entry.card)
 	var bought_runes: Array = []
 	for entry: Dictionary in zones.reserve:
-		if ELAllodsData.RUNES.has(entry.card):
+		if ELAllodsRunes.is_kind(entry.card):
 			for copy in int(entry.count): bought_runes.append(entry.card)
 		else: ELSpellInventory.add(state.map.profile, hero, entry.card, entry.count)
 	for entry: Dictionary in zones.shop:
-		if ELAllodsData.RUNES.has(entry.card): continue
+		if ELAllodsRunes.is_kind(entry.card): continue
 		for copy in int(entry.count): state.object(shop_id).shop_stock.append(entry.card)
 	finished = true
 	state.event.emit({"kind": "trade_finished", "hero": hero_id, "shop": shop_id})

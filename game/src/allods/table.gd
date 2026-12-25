@@ -38,6 +38,8 @@ var journal:=false
 var home_journal:=false
 var selection: Array=[]
 var recipes: Array=[]
+## The card of the edited book whose runes are shown.
+var rune_slot:=-1
 var selected_slot:=-1
 var problem:=""
 var folder_picker: FileDialog
@@ -227,7 +229,7 @@ func files() -> void:
 	var ready:=_verdict("EI").is_empty()
 	var window:=panel(sheet,Rect2(199,64,882,640),"frame")
 	label(window,Rect2(90,0,702,22),"Settings",20,LIT,true,CENTER)
-	strip(window,Rect2(22,37,838,40),"Evil Islands",23,GOLD,"plaque")
+	strip(window,Rect2(22,37,838,40),"Evil Islands (beta)",23,GOLD,"plaque")
 	var main:=_switch(window,Vector2(52,96),"Use Evil Islands",on and ready,func(): _set_active(not on),22)
 	main.name="Active"
 	main.disabled=not ready
@@ -707,15 +709,8 @@ func home() -> void:
 				_t("Hero skills" if not balanced else "Equal skills"),game_name])
 	message=label(sheet,Rect2(266,685,748,37),report,16,INK,false,CENTER,true)
 
-# Short names in the book margin. Hover to see the full combination.
 func _rune_caption(code: String) -> String:
-	if code=="IR10": return _t("Mass Haste")
-	if _russian:
-		match Data.RUNES[code].name:
-			"Extra Targets": return _t("Extra target")
-			"Extra Area": return _t("More area")
-			"Minor enhancement": return _t("Boost")
-	return book.definitions[code].rune_name
+	return book.rune_caption(code)
 
 func _deck(key: String) -> void:
 	selection=_slots(key,seat==0)
@@ -728,6 +723,7 @@ func _deck(key: String) -> void:
 	ordered.sort_custom(func(a: String,b: String): return _price(a)<_price(b) or (_price(a)==_price(b) and a<b))
 	var curve:=[0,0,0,0,0,0,0]
 	var creatures:=0
+	var worn:=ELAllodsProfile.sockets(recipes,ordered)
 	for i in 16:
 		var pos:=Vector2(35+i%4*63,80+int(i/4)*63)
 		if i>=ordered.size():
@@ -738,6 +734,7 @@ func _deck(key: String) -> void:
 		b.mouse_entered.connect(_show.bind(code))
 		b.focus_entered.connect(_show.bind(code))
 		pip(b,-3,-3,_price(code))
+		ELAllodsRuneBar.add_runes(b,book,worn[i],Rect2(0,0,59,59),16)
 		curve[clampi(_price(code)-1,0,6)]+=1
 		if book.table("CombatCreatures").has(code): creatures+=1
 	strip(frame,Rect2(21,341,277,28),_t("%d spells   ·   %d creatures")%[selection.size(),creatures],16)
@@ -751,9 +748,12 @@ func _deck(key: String) -> void:
 		label(frame,Rect2(27,440,265,54),"No prepared runes" if not pool.has(key) else _t("Level %d")%pool[key].level,16,DIM,false,CENTER)
 	for i in recipes.size():
 		var code: String=recipes[i]
-		var b:=hot(frame,Rect2(24+i*140,441,136,54),_show.bind(code),_card_name(code))
-		art(b,Rect2(0,7,40,40),book.art(code))
-		label(b,Rect2(46,0,88,54),_rune_caption(code),13,AQUA,false,CENTER,true)
+		var b: Button
+		if recipes.size()<3:
+			b=hot(frame,Rect2(24+i*140,441,136,54),_show.bind(code),_card_name(code))
+			art(b,Rect2(0,7,40,40),book.rune_icon(code))
+			label(b,Rect2(46,0,88,54),_rune_caption(code),13,AQUA,false,CENTER,true)
+		else: b=_worn(frame,Rect2(24,441,272,56),i,_show.bind(code))
 		b.mouse_entered.connect(_show.bind(code))
 		b.focus_entered.connect(_show.bind(code))
 	button(frame,Rect2(21,515,126,42),"Edit my book",edit,false,16,"Edit my spellbook").disabled=pool.has(picks[0])
@@ -769,13 +769,13 @@ func _show(code: String) -> void:
 	focus=code
 	clear(detail)
 	var data:=read_card(book,code)
-	if Data.RUNES.has(code):
-		data.title=_card_name(Data.RUNES[code].spell)
-		data.tag=book.definitions[code].rune_name
+	if ELAllodsRunes.is_version(code):
+		data.title=_card_name(ELAllodsProfile.base(code))
+		data.tag=book.rune_caption(code)
 	if page=="home":
 		var hero: String=picks[seat]
 		var hint:=_can_guide(hero)
-		face(detail,Rect2(0,0,319,438 if hint else 515),data)
+		_dress(face(detail,Rect2(0,0,319,438 if hint else 515),data),data.code)
 		if hint:
 			var guide:=panel(detail,Rect2(0,441,319,163),"frame")
 			label(guide,Rect2(35,0,249,22),"How to play",18,LIT,true,CENTER)
@@ -784,6 +784,23 @@ func _show(code: String) -> void:
 			strip(detail,Rect2(7,535,305,41),_title(hero))
 	elif page=="edit": _edit_detail(data)
 	elif page=="research": _research_detail(data)
+
+## The runes on the large picture of a card's page.
+func _dress(card: Control, code: String) -> void:
+	for picture in card.get_children():
+		if not picture is TextureRect or picture.size.x<100: continue
+		ELAllodsRuneBar.add_runes(picture,book,code,Rect2(Vector2.ZERO,picture.size),36)
+		return
+
+## Card `index` of those with runes, which share `area`.
+func _worn(host: Control, area: Rect2, index: int, action: Callable) -> Button:
+	var code: String=recipes[index]
+	var across:=5
+	while floorf(area.size.y/(area.size.x/across))*across<recipes.size(): across+=1
+	var step:=minf(area.size.x/across,area.size.y)
+	var b:=cell(host,area.position+Vector2(index%across,int(index/across))*step,step-4,ELAllodsProfile.base(code),action,false,-1,_card_name(ELAllodsProfile.base(code)))
+	ELAllodsRuneBar.add_runes(b,book,code,Rect2(0,0,step-4,step-4))
+	return b
 
 func _seat(side: int) -> void:
 	seat=side
@@ -809,10 +826,11 @@ func _can_guide(key: String) -> bool:
 	return book.books.has(key) and (seat==1 or (not journal and not drafts.has(_draft(key))))
 
 func _price(code: String) -> int:
+	if ELAllodsRunes.is_version(code): book.prepare(code)
 	return int(book.table("CombatSpells").get(code,{}).get("Cost",0))
 
 func _card_name(code: String) -> String:
-	if book.definitions.has(code): return book.definitions[code].name
+	if not book.about(code).is_empty(): return book.about(code).name
 	return book.text(str(book.table("CombatSpells")[code].Name))
 
 func _pairing() -> void:
@@ -871,6 +889,7 @@ func _editor() -> void:
 	_header(_t("Spellbook")+"    ·    "+_name(picks[0]))
 	var key: String=picks[0]
 	var head:=panel(sheet,Rect2(49,87,317,509))
+	var places:=ELAllodsProfile.sockets(recipes,selection)
 	strip(head,Rect2(4,4,309,36),_t("Equipped spells")+"    "+str(selection.size()),20,GOLD,"plaque")
 	for i in 16:
 		var pos:=Vector2(19+i%4*71,51+int(i/4)*71)
@@ -883,16 +902,12 @@ func _editor() -> void:
 		b.mouse_entered.connect(_inspect_card.bind(card))
 		b.focus_entered.connect(_inspect_card.bind(card))
 		pip(b,-2,-2,_price(card))
-	strip(head,Rect2(6,345,305,28),_t("Prepared runes")+"    "+str(recipes.size())+" / "+str(ELAllodsProfile.RUNE_PLACES))
-	for i in ELAllodsProfile.RUNE_PLACES:
-		var x:=13+59*i
-		if i>=recipes.size():
-			if look.frame: art(head,Rect2(x,390,52,52),look.frame)
-		else:
-			var code: String=recipes[i]
-			var b:=hot(head,Rect2(x,390,52,52),_rune.bind(code),_rune_caption(code))
-			art(b,Rect2(0,0,52,52),book.art(code))
-			b.mouse_entered.connect(_inspect_card.bind(code))
+		ELAllodsRuneBar.add_runes(b,book,places[i],Rect2(0,0,66,66),18)
+	strip(head,Rect2(6,345,305,28),_t("Prepared runes")+"    "+str(ELAllodsProfile.stones(recipes).size())+" / "+str(ELAllodsProfile.RUNE_PLACES))
+	for i in recipes.size():
+		var code: String=recipes[i]
+		var b:=_worn(head,Rect2(13,382,292,120),i,_show_worn.bind(code))
+		b.mouse_entered.connect(_inspect_card.bind(ELAllodsProfile.base(code)))
 	button(sheet,Rect2(53,604,140,38),"Reset",_reset,false,16)
 	button(sheet,Rect2(197,604,167,38),"Research",_editor_tree,false,16)
 	detail=Control.new()
@@ -910,7 +925,7 @@ func _editor() -> void:
 		x+=tabs[i]+3
 	var reserve: Array[String]=[]
 	for code: String in book.definitions:
-		if Data.RUNES.has(code) or not _limit(code): continue
+		if not _limit(code): continue
 		if not filter or book.definitions[code].type==filters[filter]: reserve.append(code)
 	reserve.sort_custom(func(a: String,b: String)->bool: return _price(a)<_price(b) or (_price(a)==_price(b) and a<b))
 	offset=clampi(offset,0,int(maxi(reserve.size()-1,0)/30)*30)
@@ -942,22 +957,50 @@ func _editor() -> void:
 
 func _edit_detail(data: Dictionary) -> void:
 	var key:=ELAllodsProfile.base(data.code)
-	var options:=Data.RUNES.keys().filter(func(code: String): return Data.RUNES[code].spell==key)
+	var options:=ELAllodsRunes.KINDS.keys().filter(func(rune: String) -> bool: return book.fits(key,rune))
 	if options.is_empty():
 		face(detail,Rect2(0,0,311,491),data)
 		label(detail,Rect2(16,499,279,60),_t("In spellbook    %d / %d")%[selection.count(key),_limit(key)],17,GOLD,true,CENTER)
 		return
-	face(detail,Rect2(0,0,311,381),data,false)
+	# The card as it stands in the book, and a line for each rune it can take: a
+	# click puts one on, the button at its end takes one off.
+	var version:=_version_of(key)
+	if ELAllodsRunes.is_version(version):
+		data=read_card(book,version)
+		data.title=_card_name(key)
+		data.tag=book.rune_caption(version)
+	var there:=ELAllodsRunes.kinds(version)
+	var top:=564-29*options.size()
+	_dress(face(detail,Rect2(0,0,311,top-4),data,false),data.code)
 	for i in options.size():
-		var code: String=options[i]
-		var info: Dictionary=book.definitions[code]
-		var y:=384+i*88
-		var box:=Rect2(0,y,311,85)
-		panel(detail,box)
-		strip(detail,Rect2(1,y,309,26),("✓  " if recipes.has(code) else "")+str(info.cost)+"   ·   "+str(info.rune_name),16,AQUA if recipes.has(code) else GOLD)
-		label(detail,Rect2(8,y+26,295,57),info.text,14,INK,false,CENTER,true)
-		var b:=hot(detail,box,_rune.bind(code),"Remove rune" if recipes.has(code) else "Prepare rune")
-		b.name=code+"Rune"
+		var rune: String=options[i]
+		var many:=there.count(rune)
+		var why:=ELAllodsRunes.refusal(book,version,rune)
+		var box:=Rect2(0,top+i*29,278 if many else 311,28)
+		strip(detail,box,("×%d   ·   "%many if many else "")+_rune_caption(rune),16,AQUA if many else (DIM if why else GOLD))
+		var b:=hot(detail,box,_rune.bind(rune),"Prepare rune")
+		b.name=rune+"Rune"
+		b.tooltip_text=ELAllodsRunes.about(rune,book.russian)+("\n"+_t(why) if why else "")
+		if not many: continue
+		var less:=Rect2(281,top+i*29,30,28)
+		strip(detail,less,"−",20,LIT)
+		hot(detail,less,_rune.bind(rune,false),"Remove rune").name=rune+"Off"
+
+## The edited card `key` with its runes.
+func _version_of(key: String) -> String:
+	var slot:=_rune_place(key)
+	var code: String=ELAllodsProfile.sockets(recipes,selection)[slot] if slot>=0 else ""
+	return key if code.is_empty() else code
+
+func _rune_place(key: String) -> int:
+	return rune_slot if rune_slot>=0 and rune_slot<selection.size() and selection[rune_slot]==key else selection.find(key)
+
+func _show_worn(code: String) -> void:
+	focus=ELAllodsProfile.base(code)
+	rune_slot=ELAllodsProfile.sockets(recipes,selection).find(code)
+	selected_slot=-1
+	inspect_locked=true
+	_editor()
 
 func _mode(research_only: bool) -> void:
 	if research_only==journal: return
@@ -974,6 +1017,7 @@ func _select_slot(index: int) -> void:
 		_add(pending_card)
 		return
 	focus=selection[index]
+	rune_slot=index
 	selected_slot=-1 if selected_slot==index else index
 	inspect_locked=selected_slot>=0
 	_editor()
@@ -1001,26 +1045,28 @@ func _add(key: String) -> void:
 		return
 	selection[selected_slot]=key
 	pending_card=""
-	inspect_locked=Data.RUNES.values().any(func(row: Dictionary) -> bool: return row.spell==key)
+	inspect_locked=book.takes_rune(key)
 	selected_slot=-1
-	for rune: String in recipes.duplicate():
-		if not selection.has(Data.RUNES[rune].spell): recipes.erase(rune)
+	recipes=ELAllodsProfile.fitting(recipes,selection)
 	_editor()
 
-func _rune(code: String) -> void:
-	var base: String=Data.RUNES[code].spell
+## Puts one more `rune` on the shown card, or takes one off.
+func _rune(rune: String, add:=true) -> void:
+	var base:=ELAllodsProfile.base(focus)
 	if not selection.has(base):
 		_notice(_t("Add %s to your book first.")%_card_name(base))
 		return
-	if recipes.has(code): recipes.erase(code)
-	else:
-		# One rune for each card of the spell: with none left the first gives way.
-		var on: Array=recipes.filter(func(old: String) -> bool: return Data.RUNES[old].spell==base)
-		if on.size()>=selection.count(base): recipes.erase(on[0])
-		if recipes.size()>=ELAllodsProfile.RUNE_PLACES:
-			_notice("All rune slots are occupied. Remove a prepared rune first.")
-			return
-		recipes.append(code)
+	var version:=_version_of(base)
+	var why:=ELAllodsRunes.refusal(book,version,rune) if add else ""
+	if why.is_empty() and add and ELAllodsProfile.stones(recipes).size()>=ELAllodsProfile.RUNE_PLACES:
+		why=_t("A deck holds at most %d runes.")%ELAllodsProfile.RUNE_PLACES
+	if why:
+		_notice(_t(why))
+		return
+	recipes=ELAllodsProfile.changed(recipes,selection,_rune_place(base),rune,add)
+	# Of equal cards the first carry the runes: go on with the one just changed.
+	version=ELAllodsRunes.with(version,rune) if add else ELAllodsRunes.without(version,rune)
+	rune_slot=ELAllodsProfile.sockets(recipes,selection).find(version) if ELAllodsRunes.is_version(version) else -1
 	focus=base
 	selected_slot=-1
 	pending_card=""

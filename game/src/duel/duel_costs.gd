@@ -95,7 +95,9 @@ static func cost(profile: ELProfile, preset: Dictionary) -> Dictionary:
 	if spec != "NONE": _add(total, profile.table("HeroesSpecs").get(spec, {}), "DuelCost")
 	var skills: Dictionary = preset.get("skills", {})
 	for code: String in skills: _add(total, ELHeroSkills.definition(profile, code, int(skills[code])), "DuelCost")
-	for code: String in preset.get("artifacts", []): _add(total, profile.table("CombatSpells").get(code, {}), "Cost")
+	for code: String in preset.get("artifacts", []):
+		if profile is ELAllodsProfile: (profile as ELAllodsProfile).prepare(code)
+		_add(total, profile.table("CombatSpells").get(code, {}), "Cost")
 	var spells := spells_cost(profile, preset)
 	for r: String in total: total[r] += spells[r]
 	return total
@@ -141,9 +143,9 @@ const EL2_ARTIFACTS := 5
 ## also leaves out support spells (the Blank) and generated artifacts. The
 ## first game lists them in spell-table order, the second by template name.
 ## Copies are allowed in both games and keep the same price. An Allods hero
-## prepares runes in their place.
-static func duel_artifacts(profile: ELProfile, faction := "") -> Array[String]:
-	if faction == ELAllodsProfile.COLOR: return (profile as ELAllodsProfile).duel_runes() if profile is ELAllodsProfile else ([] as Array[String])
+## prepares runes in their place, each for one of its `cards`.
+static func duel_artifacts(profile: ELProfile, faction := "", cards: Array = []) -> Array[String]:
+	if faction == ELAllodsProfile.COLOR: return (profile as ELAllodsProfile).duel_runes(cards) if profile is ELAllodsProfile else ([] as Array[String])
 	var result: Array[String] = []
 	var spells := profile.table("CombatSpells")
 	if profile.id == "el1":
@@ -180,7 +182,7 @@ static func rune_capacity(skills: Dictionary) -> int:
 ## hero_level, spec, skills, skill:<code>, book_size, spell:<code>,
 ## colour:<code>, copies:<code>, runes:<slot>, reserve:<code>,
 ## artifact:<code> (not sold in duels), artifacts (too many), rune:<code> (its
-## spell is not in the book, or has another rune), budget:<resource>.
+## spell is not in the book, or every copy has its runes), budget:<resource>.
 static func errors(profile: ELProfile, preset: Dictionary) -> Array[String]:
 	var result: Array[String] = []
 	var faction := String(preset.get("faction", ""))
@@ -223,14 +225,18 @@ static func errors(profile: ELProfile, preset: Dictionary) -> Array[String]:
 		var reserve: Dictionary = preset.get("reserve", {})
 		for card: String in reserve:
 			if int(reserve[card]) < 0 or not spell_allowed(profile, card, faction, resource_level): result.append("reserve:" + card)
-	var offered := duel_artifacts(profile, faction)
 	var artifacts: Array = preset.get("artifacts", [])
+	var islands := profile as ELAllodsProfile if faction == ELAllodsProfile.COLOR and profile is ELAllodsProfile else null
+	# A rune whose card has left the deck is still a rune.
+	var offered: Array = duel_artifacts(profile, faction) if islands == null else artifacts.filter(func(code: String) -> bool: return islands.prepare(code))
 	for code: String in artifacts:
 		if not offered.has(code): result.append("artifact:" + code)
 	var artifact_cap := artifact_limit(profile, faction)
-	if artifact_cap >= 0 and artifacts.size() > artifact_cap: result.append("artifacts")
-	elif faction == ELAllodsProfile.COLOR and profile is ELAllodsProfile:
-		var usable: Array = (profile as ELAllodsProfile).formulas(preset, ELAllodsProfile.all_cards(preset))
+	# One version of a card can hold several runes.
+	var carried := artifacts.size() if islands == null else ELAllodsProfile.stones(artifacts).size()
+	if artifact_cap >= 0 and carried > artifact_cap: result.append("artifacts")
+	elif islands != null:
+		var usable: Array = islands.formulas(preset, ELAllodsProfile.all_cards(preset))
 		for code: String in artifacts:
 			if offered.has(code) and artifacts.count(code) > usable.count(code) and not result.has("rune:" + code): result.append("rune:" + code)
 	for r: String in shortfall(profile, cost(profile, preset), resource_level): result.append("budget:" + r)

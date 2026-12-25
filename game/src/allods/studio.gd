@@ -34,31 +34,31 @@ const FOCUS := {
 	"IC28": {"clip":"cidle01", "phase":0.25, "yaw":30, "pitch":4, "part":"hd", "span":1.21, "y":-0.08, "roll":5, "x":-0.021},
 	"IC29": {"clip":"cidle", "phase":0.25, "yaw":21, "pitch":1, "part":"hd", "span":1.05, "y":-0.18, "roll":2, "x":0, "strength":0.94},
 	"IC30": {"clip":"uattack01", "phase":0.36, "yaw":17, "pitch":-8, "part":"hd", "span":1.27, "y":-0.052, "x":0.013, "roll":8, "strength":1.08},
-	"IS07": {"yaw":-18, "pitch":-23, "roll":-17, "span":1.1, "strength":0.96},
-	"IS13": {"yaw":192, "pitch":39, "roll":151, "x":-0.515, "y":0.18, "span":0.495, "strength":1.15},
+	"IS07": {"yaw":162, "pitch":-23, "roll":163, "span":1.1, "strength":0.96, "y":0.04},
+	"IS13": {"yaw":192, "pitch":39, "roll":-159, "x":-0.193, "y":0.51, "span":0.6, "strength":1.15},
 	"IS14": {"yaw":165, "pitch":16, "roll":150, "span":1.04, "strength":0.8, "y":-0.02},
-	"IS15": {"yaw":25, "pitch":2, "roll":7, "span":1.13, "strength":0.86},
-	"IS16": {"yaw":-32, "pitch":4, "roll":18, "span":1.16},
-	"IS17": {"yaw":-6, "pitch":6, "roll":1, "span":1.07},
-	"IS18": {"yaw":144, "pitch":-5, "roll":-26, "span":1.01, "strength":0.93},
+	"IS15": {"yaw":25, "pitch":2, "roll":-173, "span":1.13, "strength":0.86, "y":0.04},
+	"IS16": {"yaw":148, "pitch":4, "roll":-162, "span":1.16, "y":0.04},
+	"IS17": {"yaw":174, "pitch":6, "roll":-179, "span":1.07, "y":0.04},
+	"IS18": {"yaw":144, "pitch":-5, "roll":-161, "span":1.08, "strength":0.93, "y":0.04},
 	"IS20": {"yaw":33, "pitch":6, "roll":23, "span":1.1, "strength":0.84},
 	"IE01": {"yaw":-39, "pitch":22, "roll":-10, "span":1.13, "strength":0.88},
 	"IE02": {"yaw":65, "pitch":16, "roll":12, "span":1.14, "strength":0.95},
-	"IE03": {"yaw":14, "pitch":-24, "roll":-85, "x":0.38, "y":-0.54, "span":0.58, "strength":1},
-	"IE04": {"yaw":-13, "pitch":4, "roll":6, "span":1.1, "strength":0.9, "x":0, "y":0},
-	"IE05": {"yaw":-30, "pitch":10, "roll":16, "span":1.13, "strength":0.86},
-	"IE06": {"yaw":65, "pitch":21, "roll":32, "span":1.1, "strength":0.83, "x":0, "y":0},
-	"IE07": {"span":0.9, "x":-0.084, "y":0.112, "yaw":11, "pitch":8, "roll":1},
-	"IE08": {"yaw":-22, "pitch":4, "roll":-9, "span":1.1, "strength":0.92},
-	"IE20": {"yaw":17, "pitch":-17, "roll":-29, "span":1.1},
+	"IE03": {"yaw":14, "pitch":-24, "roll":95, "x":-0.38, "y":0.54, "span":0.58, "strength":1},
+	"IE04": {"yaw":167, "pitch":4, "roll":-174, "span":1.1, "strength":0.9, "x":0, "y":-0},
+	"IE05": {"yaw":150, "pitch":10, "roll":-164, "span":1.13, "strength":0.86, "y":0.04},
+	"IE06": {"yaw":65, "pitch":21, "roll":-148, "span":1.1, "strength":0.83, "x":0, "y":-0},
+	"IE07": {"span":1.0, "x":0, "y":0, "yaw":-169, "pitch":8, "roll":-179},
+	"IE08": {"yaw":158, "pitch":4, "roll":171, "span":1.1, "strength":0.92, "y":0.04},
+	"IE20": {"yaw":-163, "pitch":-17, "roll":151, "span":1.1, "y":0.04},
 	"IL01": {"clip":"uattack02", "phase":0.64, "yaw":26, "pitch":5, "part":"hd", "span":1.33, "y":-0.063, "roll":-4, "x":-0.051, "strength":1},
 	"IL02": {"clip":"uattack02", "phase":0.48, "yaw":-31, "pitch":-10, "part":"hd", "span":1.26, "y":-0.06, "x":0},
 	"IL03": {"clip":"uattack", "phase":0.622, "yaw":-8, "part":"hd", "pitch":13, "span":2, "y":-0.131, "x":-0.09, "roll":-6, "strength":0.94, "fov":15},
 	"IL04": {"clip":"ucast03", "phase":0.26, "yaw":21, "pitch":10, "part":"hd", "span":1.49, "y":-0.1, "roll":9, "x":-0.046, "strength":0.94},
 	"IL05": {"clip":"cidle", "phase":0.29, "yaw":-36, "pitch":1, "part":"hd", "span":1.47, "y":-0.086, "roll":-7, "x":0.045},
-	"IL08": {"yaw":-8, "pitch":-7, "roll":1, "span":1.07},
-	"IL09": {"span":0.93, "yaw":25, "pitch":-18, "x":0, "y":0, "roll":36, "strength":0.95},
-	"IL12": {"yaw":22, "pitch":4, "roll":-8, "span":1.13, "strength":1.11},
+	"IL08": {"yaw":172, "pitch":-7, "roll":-179, "span":1.07, "y":0.04},
+	"IL09": {"span":0.93, "yaw":-155, "pitch":-18, "x":0, "y":-0, "roll":-106, "strength":0.95},
+	"IL12": {"yaw":22, "pitch":4, "roll":172, "span":1.13, "strength":1.11, "y":0.04},
 	"D00": {"clip":"cidle01", "part":"hd", "phase":0.14, "span":1.55, "yaw":19, "pitch":7, "y":-0.07},
 	"D02": {"clip":"cidle01", "part":"hd", "phase":0.14, "span":1.55, "yaw":19, "pitch":7, "y":-0.07},
 	"D03": {"clip":"cidle01", "part":"hd", "phase":0.14, "span":1.55, "yaw":19, "pitch":7, "y":-0.07},
@@ -151,6 +151,7 @@ uniform sampler2D runes : filter_linear;
 uniform vec3 ink : source_color;
 uniform float runic = 0.1;
 uniform bool wisp = false;
+uniform float haze = 0.0;
 
 float spark(vec2 xy, vec2 at, float width) {
 	vec2 delta = abs(xy-at);
@@ -169,6 +170,8 @@ void fragment() {
 	vec2 glyph = vec2(UV.x*0.62,0.99-UV.y*0.44);
 	float etching = length(texture(runes,glyph).rgb);
 	vec3 color = ink * (0.25 + light * (0.55 + cloud*0.75) + light*runic*etching);
+	// Behind a thing lies a brighter sky than behind a creature.
+	color = mix(color, mix(ink, vec3(0.6,0.64,0.72), 0.08 + cloud*0.3) * (0.35 + light*0.75) * (0.6 + cloud*1.2), haze);
 	if (wisp) {
 		float glow = exp(-14.0*dot(delta,delta));
 		float spots = spark(UV,vec2(0.76,0.24),0.065) + spark(UV,vec2(0.22,0.62),0.047);
@@ -196,6 +199,10 @@ static func _backdrop(view: SubViewport, profile: ELAllodsProfile) -> ShaderMate
 	if runes: mat.set_shader_parameter("runes",ImageTexture.create_from_image(runes))
 	if sky: mat.set_shader_parameter("clouds",ImageTexture.create_from_image(sky))
 	return mat
+
+## The colour of the sky behind a thing, blue where none is given.
+const SKIES := {"IE01":"6a9068", "IE02":"6a9480", "IE04":"b87482", "IE05":"4a968c", "IE06":"5a94a0", "IE07":"b08a50", "IE20":"8a78b4", "IL08":"8c4894",
+	"IL12":"7c80b8", "IS07":"b88446", "IS13":"b05666", "IS14":"3c8a74", "IS16":"7c78b4", "IS17":"6c9078", "IS18":"4a968c"}
 
 ## A viewport with the camera, sky and lights every picture is taken with.
 static func _room(parent: Node, profile: ELAllodsProfile, size: Vector2i) -> Dictionary:
@@ -260,7 +267,7 @@ static func prepare(parent: Node, profile: ELAllodsProfile, progress:=Callable()
 	for key in profile.leaders:
 		if profile.face(key)==null: pending.append(key)
 	for key: String in profile.definitions:
-		if not ELAllodsData.RUNES.has(key) and profile.art(key)==null: pending.append(key)
+		if profile.art(key)==null: pending.append(key)
 	for code: String in profile.fighters():
 		if not profile._portraits.has("@"+code): pending.append("@"+code)
 	if pending.is_empty() or DisplayServer.get_name()=="headless": return false
@@ -276,10 +283,10 @@ static func prepare(parent: Node, profile: ELAllodsProfile, progress:=Callable()
 		var key:=pending[i].trim_prefix("@")
 		if progress.is_valid(): progress.call(i,pending.size())
 		# Zak in armour ("D00-2") is taken as Zak is, to stay the same man.
-		var hero:=key.begins_with("D")
+		var hero:=key[0] in "DV"
 		var wide:=hero or fighter
 		view.size=HERO_SHOT if wide else CARD_SHOT
-		var shot: Dictionary=FOCUS.get(key.get_slice("-",0),{"part":"hd","span":1.6,"y":-0.1})
+		var shot: Dictionary=FOCUS.get("D00" if key[0]=="V" else key.get_slice("-",0),{"part":"hd","span":1.6,"y":-0.1})
 		# Card art is filled by the head; the map's panels cut a portrait's edges.
 		if fighter and not hero: shot=shot.merged({"span":float(shot.get("span",1.33))*1.3},true)
 		var model:=_model(profile,key,shot)
@@ -290,18 +297,17 @@ static func prepare(parent: Node, profile: ELAllodsProfile, progress:=Callable()
 		light.light_energy=1.32*float(shot.get("strength",1))
 		light.basis=camera.basis*Basis.from_euler(Vector3(-0.54,0.55,0))
 		rim.basis=camera.basis*Basis.from_euler(Vector3(-0.4,-2.35,0))
-		var tint:=Color("583574") if model is ELModel else Color("256468")
-		if hero: tint=Color("423059")
-		elif key.begins_with("IS"): tint=Color("8b344a") if key!="IS14" else Color("24655f")
-		elif key in ["IE03","IE07","IE08"]: tint=Color("374c78")
+		var tint:=Color("423059") if hero else (Color("583574") if model is ELModel else Color(SKIES.get(key,"5a78a8")))
 		background.set_shader_parameter("ink",tint)
 		background.set_shader_parameter("runic",0.30 if model is ELModel else 0.0)
 		background.set_shader_parameter("wisp",key=="IC02")
+		background.set_shader_parameter("haze",0.0 if model is ELModel else 1.0)
 		await parent.get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var image:=view.get_texture().get_image()
 		if image and not image.is_empty():
 			image.resize(400 if wide else 320,280 if wide else 320,Image.INTERPOLATE_LANCZOS)
+			if not wide: image.adjust_bcs(0.9,1.22,1.12 if model is ELModel else 1.4)
 			if wide: profile._portraits[pending[i]]=ImageTexture.create_from_image(image)
 			else: profile._art[key]=ImageTexture.create_from_image(image)
 		view.remove_child(model)

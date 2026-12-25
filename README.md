@@ -78,7 +78,7 @@ Download the package for your system from the [Releases](https://github.com/TheW
    - **Choose installer or data pack…**, then the GOG offline installer (`setup_etherlords*.exe`) or a data pack (`.elpack`). The installer is **not run**: the engine unpacks the game files from it once (usually well under a minute) and keeps them in its own data folder, so the installer is not needed afterwards.
 3. Your choice is remembered. The original start-up videos play, then the main menu opens.
 
-**Optional duel playtest.** In builds with [The Book of the Allods](docs/allods.md), open **Evil Islands** at the main menu's top left to set up your own files; the decks then appear in Duel. Either Etherlords game works. Lost in Astral adds three more leaders and is optional. With Etherlords II there is also a voiced story campaign, **The Unlocked Door**, in the campaign menu.
+**Optional duel playtest.** In builds with [The Book of the Allods](docs/allods.md), open **Evil Islands (beta)** at the main menu's top left to set up your own files; the decks then appear in Duel. Either Etherlords game works. Lost in Astral adds three more leaders and is optional. With Etherlords II there is also a voiced story campaign, **The Unlocked Door**, in the campaign menu.
 
 The main menu shows **Etherlords I** and **Etherlords II** under its buttons: click one to switch games. The game you played last opens at the next start. A game you have not added yet says **not installed — add…** and opens the game files screen for it. **Options › Remake settings › Game files…** opens the same screen to add a game, switch, or remove one; removing a game keeps its saves and settings, and never deletes an installed game folder.
 

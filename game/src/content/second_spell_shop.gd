@@ -6,6 +6,9 @@ extends RefCounted
 ## (5x5 cells). Cards are picked with a click and placed with a second click,
 ## as on the inventory screen; the right button puts a carried card back.
 ##
+## Runes of the Allods campaign are the exception to single copies: those of one
+## kind lie in one cell with their number (`count`), and a click moves one.
+##
 ## Each card remembers where it came from ("hero" or "shop"). A card on the
 ## other side of the counter is marked (drawn with a blue tint) and is valued
 ## at the quote ELSpellShop gives its origin: a shop card costs its full
@@ -26,7 +29,7 @@ const DECK_NOT_FULL := "T_MB_SHOP_DECK_NOT_FULL"
 const TOO_MANY := "T_MB_SHOP_4_EQUAL_SPELLS_IN_DECK"
 
 var trade: ELSpellShop
-## Entries {card, origin}; deck slots hold {} when blank.
+## Entries {card, origin}, runes also with `count`; deck slots hold {} when blank.
 var bag: Array[Dictionary] = []
 var deck: Array[Dictionary] = []
 var shop: Array[Dictionary] = []
@@ -54,10 +57,28 @@ func open(exchange: ELSpellShop) -> void:
 		for copy in int(hero.spell_stock[card]): reserve.append(card)
 	for card: String in ELSecondInventory.sorted_bag(state.map.profile, hero, reserve):
 		bag.append({"card": card, "origin": "hero"})
-	for card: String in state.object(trade.shop_id).shop_stock + trade.runes: shop.append({"card": card, "origin": "shop"})
+	for card: String in state.object(trade.shop_id).shop_stock + trade.runes: _add(shop, {"card": card, "origin": "shop"})
 	picked_zone = ""
 	picked = -1
 	touched = false
+
+## Puts one card into a list, a rune to those of its kind.
+func _add(list: Array[Dictionary], entry: Dictionary) -> void:
+	if not ELAllodsRunes.is_kind(entry.card):
+		list.append(entry)
+		return
+	for other: Dictionary in list:
+		if other.card == entry.card and other.origin == entry.origin:
+			other.count += 1
+			return
+	list.append({"card": entry.card, "origin": entry.origin, "count": 1})
+
+## Takes one card out of a cell; the rest of its runes stay there.
+func _take(list: Array[Dictionary], index: int) -> Dictionary:
+	var entry := list[index]
+	if int(entry.get("count", 1)) > 1: entry.count -= 1
+	else: list.remove_at(index)
+	return entry
 
 func zone(name: String) -> Array[Dictionary]:
 	match name:
@@ -92,7 +113,7 @@ func bill() -> Dictionary:
 			if not marked(where, entry): continue
 			var price := value(entry)
 			var sign_value := -1 if where == "shop" else 1
-			for kind: String in result: result[kind] += int(price[kind]) * sign_value
+			for kind: String in result: result[kind] += int(price[kind]) * sign_value * int(entry.get("count", 1))
 	return result
 
 func wallet() -> Dictionary:
@@ -122,8 +143,8 @@ func _drop_pick() -> void:
 func _sell() -> void:
 	var entry := carried()
 	if picked_zone == "deck": deck[picked] = {}
-	else: bag.remove_at(picked)
-	shop.append(entry)
+	else: entry = _take(bag, picked)
+	_add(shop, entry)
 
 ## A click on a bag cell; -1 (or past the last card) is empty space.
 func click_bag(index: int) -> String:
@@ -143,8 +164,7 @@ func click_bag(index: int) -> String:
 			return _sound(SELECT)
 		"shop":
 			# Buying into the bag.
-			bag.append(shop[picked])
-			shop.remove_at(picked)
+			_add(bag, _take(shop, picked))
 			_drop_pick()
 			return _sound(SELECT)
 	if index == -1: return _sound(ERROR)
@@ -155,7 +175,7 @@ func click_deck(index: int) -> String:
 	touched = true
 	if index >= DECK_SLOTS: index = -1
 	# A rune is no card of the deck: it is bought into the bag.
-	if ELAllodsData.RUNES.has(str(carried().get("card", ""))): return click_bag(-1)
+	if ELAllodsRunes.is_kind(str(carried().get("card", ""))): return click_bag(-1)
 	match picked_zone:
 		"bag":
 			if index == -1:
@@ -243,8 +263,8 @@ func stage() -> void:
 	trade.zones = {"book": [], "reserve": [], "shop": []}
 	for entry: Dictionary in deck:
 		if not entry.is_empty(): trade.zones.book.append({"card": entry.card, "origin": entry.origin, "count": 1})
-	for entry: Dictionary in bag: trade._add("reserve", entry.card, entry.origin)
-	for entry: Dictionary in shop: trade._add("shop", entry.card, entry.origin)
+	for entry: Dictionary in bag: trade._add("reserve", entry.card, entry.origin, int(entry.get("count", 1)))
+	for entry: Dictionary in shop: trade._add("shop", entry.card, entry.origin, int(entry.get("count", 1)))
 
 ## OK: "" when the trade closed, a text key for a refusal, "forbidden" when
 ## the scenario keeps the shop open, or the trade's own error.

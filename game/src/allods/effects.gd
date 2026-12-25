@@ -445,7 +445,7 @@ static func hover(figure: Node3D) -> float:
 # What a card shows ---------------------------------------------------------
 
 static func base(card: String) -> String:
-	return Data.RUNES[card].spell if Data.RUNES.has(card) else card
+	return ELAllodsRunes.base(card)
 
 static func cast(card: String) -> Array:
 	var own: Array = CAST_EI.get(base(card), [])
@@ -543,10 +543,9 @@ static func play(fx: Node, models: Dictionary, pending: Dictionary) -> void:
 		"IE17": if own: ids = [1 - side]
 		"IE14", "IE15": ids = [side]
 		"IS04":
-			var splash := ids.duplicate()
-			splash.erase(target)
-			_bind(fx, models, "ei:splash" if own else "RedDamage", side, splash)
-			ids = [target]
+			var struck: Array = pending.get("island_full", [target])
+			_bind(fx, models, "ei:splash" if own else "RedDamage", side, ids.filter(func(id: int) -> bool: return not struck.has(id)))
+			ids = struck
 		_:
 			if ids.is_empty(): ids = [target if target >= 2 else side]
 	for cue: String in cues:

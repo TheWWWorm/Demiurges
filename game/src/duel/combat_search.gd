@@ -3362,7 +3362,8 @@ static func _needs(duel: ELDuel, leaf: Line, top: Line) -> bool:
 		match String(play.command.get("kind", "")):
 			"cast":
 				var card := String(play.command.card)
-				price = duel.cost(card) + (int(play.command.power) if ELCatalog.rule(duel.profile, card).get("x_source", "") != "health" else 0)
+				if duel is ELAllodsDuel and int(play.command.power) >= ELAllodsDuel.RUNE_STEP: price = duel.cost((duel as ELAllodsDuel).version_of(play.command))
+				else: price = duel.cost(card) + (int(play.command.power) if ELCatalog.rule(duel.profile, card).get("x_source", "") != "health" else 0)
 			"attack": price = tax
 			"attack_set", "attack_plan": price = tax * play.steps.size()
 			"ability": return true
@@ -3532,6 +3533,11 @@ static func _casts(ctx: Context, line: Line, s: ELDuel, side: int) -> void:
 				move.card = card
 				_add(line, move, priority, MOVE_CAST)
 			continue
+		if not rune.is_empty():
+			for move: Dictionary in s.island_commands(i):
+				if int(move.power) == 0: continue
+				move.card = card
+				_add(line, move, _spell_prior(ctx, s, side, card, int(move.target), int(move.grave), 0), MOVE_CAST)
 		if s.cost(card) > s.available_mana(side): continue
 		if not s.phase_allows(card): continue
 		if card == "STSI":

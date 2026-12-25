@@ -353,6 +353,11 @@ func _ability_line(host: Control, area: Rect2, text: String, px: int, code: Stri
 	var space:=area.size.x-used
 	if _line_width(text,px)>space: text=text.replace("   ·   "," · ")
 	while px>11 and _line_width(text,px)>space: px-=1
+	# A long name comes first: the symbols it has no room for stay away.
+	while not row.is_empty() and _line_width(text,px)>space:
+		row.pop_front()
+		used=row.size()*(side+2)+(3 if not row.is_empty() else 0)
+		space=area.size.x-used
 	var wide:=minf(space,_line_width(text,px))
 	var x:=roundf(area.position.x+(area.size.x-used-wide)*0.5)
 	for symbol: int in row:
@@ -366,8 +371,8 @@ func _ability_line(host: Control, area: Rect2, text: String, px: int, code: Stri
 
 func read_card(p: ELAllodsProfile, code: String) -> Dictionary:
 	var row: Dictionary=p.table("CombatSpells").get(code,{})
-	var unit: Dictionary=p.table("CombatCreatures").get(code,{})
-	var info: Dictionary=p.definitions.get(code,{})
+	var unit: Dictionary=p.table("CombatCreatures").get(ELAllodsProfile.base(code),{})
+	var info: Dictionary=p.about(code)
 	var text:=str(info.get("text",p.card_description(code)))
 	var picture:=p.art(code)
 	var tag:=_t(str(info.get("race",info.get("type",row.get("Class","")))))
@@ -378,4 +383,6 @@ func read_card(p: ELAllodsProfile, code: String) -> Dictionary:
 		"price":int(row.get("Cost",0)),"art":picture if picture else p.card_icon(code)}
 	if not unit.is_empty():
 		data.stats=Vector2i(int(unit.get("Power",-1)),int(unit.get("Toughness",-1)))
+		# A creature arrives larger with one of the runes.
+		data.stats+=Vector2i.ONE*ELAllodsRunes.size(int(p.table("CombatSpells")[ELAllodsProfile.base(code)].Cost))*ELAllodsRunes.count(ELAllodsRunes.set_of(code),"IREF")
 	return data

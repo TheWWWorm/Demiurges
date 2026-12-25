@@ -105,6 +105,13 @@
    "pace": 0.95,
    "loud": 0,
    "melody": 1.1
+  },
+  "keen": {
+   "say": "A discovery, spoken with controlled satisfaction, not excitement: the first words are firm and certain. Then she stops, checks herself, and goes on slower and lower, wary, because something does not fit.",
+   "pitch": 0,
+   "pace": 0.95,
+   "loud": 0.0,
+   "melody": 0.95
   }
  },
  "rooms": {
@@ -729,33 +736,28 @@
    }
   },
   "LAMBDA": {
-   "voice": "A female scientist of a machine civilisation, about thirty, with a high, crisp, metallic voice, fast and precise. Excited only by results, slightly irritated by people.",
-   "play": {
-    "alarm": "Firm, never shrill."
-   },
+   "voice": "A senior engineer of a machine civilisation, a grown woman. A calm, low, warm-dark alto of forty with natural authority. Unhurried and exact, used to being obeyed without raising her voice. Entirely serious, never cute, never shrill.",
    "pitch": {
-    "en": [225, 280],
-    "ru": [225, 258]
+    "en": [165, 200],
+    "ru": [160, 195]
    },
    "pace": {
-    "en": [13.5, 17],
-    "ru": [12.5, 15.5]
+    "en": [12, 15.5],
+    "ru": [10.5, 13.5]
    },
    "melody": {
-    "en": 3.0,
-    "ru": 2.6
+    "en": 2.8,
+    "ru": 2.8
    },
-   "rough": 5.0,
-   "metal": 0.5,
-   "filter": "asetrate=44100*0.92,aresample=44100,atempo=1.08,equalizer=f=2600:t=q:w=1.2:g=3",
+   "rough": 7.0,
    "reference": {
     "en": {
-     "dry": "The coil is warm and the needle is steady. I would not lean on that rail, if I were you.",
-     "alarm": "Pressure is rising! Close the second valve! The second one, not the third! Wait... it has stopped."
+     "dry": "The coil is cold and the needle is steady. The second generator will be ready before dawn.",
+     "keen": "We have the signal. It comes from the other shore... No. Wait. This line was cut by hand, and the cut is fresh."
     },
     "ru": {
-     "dry": "Обмотка теплая, стрелка стоит ровно. На этот поручень я бы не опиралась.",
-     "alarm": "Давление растет! Закрыть второй клапан! Второй, а не третий! Стойте... оно остановилось."
+     "dry": "Обмотка остыла, стрелка стоит ровно. Второй генератор будет готов к рассвету.",
+     "keen": "Сигнал получен. Он идёт с другого берега... Нет. Подождите. Кабель перерезан вручную, и срез ещё свежий."
     }
    }
   },
@@ -957,7 +959,7 @@
   "MV_AL0_S01_P05": "angry",
   "MV_AL0_S01_P06": "hush",
   "MV_AL0_S01_P07": "dry",
-  "MV_AL0_S01_P08": "alarm",
+  "MV_AL0_S01_P08": "keen",
   "MV_AL0_S01_P09": "shout",
   "MV_AL0_S01_P10": "shout",
   "MV_AL1_S01_P01": "joke",

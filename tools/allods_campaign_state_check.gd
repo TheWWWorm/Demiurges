@@ -99,33 +99,29 @@ func _settle(director: ELAdventureDirector) -> void:
 # --- Runes --------------------------------------------------------------------
 
 func _the_runes() -> void:
-	var by_spell := {}
-	for code: String in ELAllodsData.RUNES:
-		if profile.definitions.has(code): by_spell.get_or_add(ELAllodsProfile.base(code), []).append(code)
-	var spells: Array = by_spell.keys()
-	var first: String = by_spell[spells[0]][0]
-	var other: String = by_spell[spells[1]][0]
-	var hero := {"cards": [spells[0], spells[0], spells[1]], "recipes": [], "formulas": []}
-	for i in 3: _want("take rune %d" % i, Rules.learn(profile, hero, first))
-	_want("each is a stone of its own", hero.recipes, [first, first, first])
-	_want("one for each card of the spell", hero.formulas, [first, first])
-	_want("on those cards only", ELAllodsProfile.sockets(hero.formulas, hero.cards), [first, first, ""])
-	Rules.learn(profile, hero, other)
-	_want("and one for the other spell", ELAllodsProfile.sockets(hero.formulas, hero.cards), [first, first, other])
-	_want("the third waits", [hero.recipes.count(first), hero.formulas.count(first)], [3, 2])
+	var hero := {"cards": ["IS01", "IS01", "IC07"], "recipes": [], "formulas": []}
+	for i in 3: _want("take rune %d" % i, Rules.learn(profile, hero, "IREF"))
+	_want("each is a stone of its own", hero.recipes, ["IREF", "IREF", "IREF"])
+	_want("one on each card, a creature too", ELAllodsProfile.sockets(hero.formulas, hero.cards).map(ELAllodsRunes.kind), ["IREF", "IREF", "IREF"])
+	Rules.learn(profile, hero, "IRFI")
+	_want("one that fits none waits", [hero.recipes.count("IRFI"), hero.formulas.size()], [1, 3])
 	_want("an unknown rune", Rules.learn(profile, hero, "IR99"), false)
 	_want("the hero is valid", Rules.valid_hero(profile, hero))
-	_want("a rune waits for its spell", ELAllodsProfile.fitting(hero.formulas, [spells[1]]), [other])
-	hero.formulas = [by_spell[spells[3]][0]]
+	_want("a rune waits for its spell", ELAllodsProfile.fitting(["IS01+EF", "IC07+EF"], ["IC07"]), ["IC07+EF"])
+	hero.formulas = ["IC07+RA"]
 	_want("a rune on a card must be owned", Rules.valid_hero(profile, hero), false)
-	hero.formulas = [other, other]
+	hero.formulas = ["IS01+EF", "IS01+EF", "IC07+EF", "IC07+EF"]
 	_want("and as often as it stands", Rules.valid_hero(profile, hero), false)
-	for spell: String in by_spell:
-		if by_spell[spell].size() < 2: continue
-		var pair: Array = by_spell[spell].slice(0, 2)
-		_want("two runes on two copies", ELAllodsProfile.sockets(pair, [spell, spell]), pair)
-		_want("only one on one", ELAllodsProfile.fitting(pair, [spell]), [pair[0]])
-		break
+	_want("two runes on two copies", ELAllodsProfile.sockets(["IS01+EF", "IS01+TG"], ["IS01", "IS01"]), ["IS01+EF", "IS01+TG"])
+	_want("only one on one", ELAllodsProfile.fitting(["IS01+EF", "IS01+TG"], ["IS01"]), ["IS01+EF"])
+	# A save from before the runes became general.
+	hero = {"cards": ["IS01", "IS02", "IC07"], "recipes": ["IR01", "IR03", "IR03"], "formulas": ["IR01", "IR03"]}
+	hero.spell_stock = {}
+	Rules.free_runes(profile, hero)
+	_want("a former hero is valid", Rules.valid_hero(profile, hero))
+	_want("his runes stand where they stood", ELAllodsProfile.sockets(ELAllodsProfile.fitting(hero.formulas, hero.cards), hero.cards), ["IS01+EF", "IS02+AR", ""])
+	Rules.learn(profile, hero, "IRRA")
+	_want("he learns on", [hero.recipes.map(ELAllodsRunes.kind_of), hero.formulas.size()], [["IREF", "IRAR", "IRAR", "IRRA"], 3])
 
 ## Zak's four looks by level: each a figure, skin and portrait of its own.
 func _the_armour() -> void:
@@ -172,23 +168,47 @@ func _the_rune_shop(state: ELAdventureSession) -> void:
 	screen.click_shop(screen.shop.find_custom(func(entry: Dictionary) -> bool: return entry.card == code))
 	screen.click_deck(3)
 	_want("a rune goes to the bag, not into the deck", [screen.bag.back().card, screen.deck[3].card], [code, hero.cards[3]])
+	# Runes of a kind share one cell, and a click moves one of them.
+	var cells := func(list: Array) -> Array:
+		return list.filter(func(entry: Dictionary) -> bool: return ELAllodsRunes.is_kind(entry.card)).map(func(entry: Dictionary) -> Array: return [entry.card, entry.count])
+	var on_sale := {}
+	for rune: String in trade.runes: on_sale[rune] = trade.runes.count(rune)
+	var place_of := func(list: Array) -> int: return list.find_custom(func(entry: Dictionary) -> bool: return entry.card == code)
+	_want("one cell for a kind", [cells.call(screen.bag), cells.call(screen.shop).size(), place_of.call(screen.shop) >= 0],
+		[[[code, 1]], on_sale.size() - int(on_sale[code] == 1), on_sale[code] > 1])
+	var price := screen.bill()
+	if on_sale[code] > 1:
+		screen.click_shop(place_of.call(screen.shop))
+		screen.click_bag(-1)
+		_want("a second one lies with the first", [cells.call(screen.bag), screen.bill()], [[[code, 2]], _times(price, 2)])
+		screen.click_bag(place_of.call(screen.bag))
+		screen.click_shop(-1)
+		_want("and one goes back", [cells.call(screen.bag), screen.bill()], [[[code, 1]], price])
+	var had: int = hero.recipes.count(code)
 	_want("the trade closes", screen.accept(), "")
-	_want("the rune is learned", hero.recipes.has(code))
+	_want("the rune is learned", hero.recipes.count(code), had + 1)
 	_want("the shop's stock is what it was", [shop.shop_stock, hero.spell_stock.has(code)], [stock, false])
-	for i in 4: hero.recipes.append(code)
-	_want("no more than cards to put them on", Rules.runes_for_sale(state, hero, shop).has(code), false)
+	hero.recipes.resize(16)
+	hero.recipes.fill(code)
+	_want("several of each kind he has found, however many he has", Rules.runes_for_sale(state, hero, shop), [code, code, code, code])
 	_the_rune_in_the_book(state, hero, shops[0])
 	shop.merge({"alive": place[0], "enabled": place[1]}, true)
 	hero.merge({"recipes": before[0], "formulas": before[1]}, true)
 	state.players[hero.owner].resources = before[2]
+
+func _times(price: Dictionary, n: int) -> Dictionary:
+	var result := {}
+	for kind: String in price: result[kind] = int(price[kind]) * n
+	return result
 
 ## "Edit runes" on the hero's screen: by click, by drag, kept or dropped.
 func _the_rune_screen(state: ELAdventureSession) -> void:
 	var hero := state.object(state.main_hero)
 	var before := [hero.cards.duplicate(), hero.recipes.duplicate(), hero.formulas.duplicate(), hero.spell_stock.duplicate()]
 	hero.cards.assign(["IS01", "IC01", "IS02", "IS02", "IS02", "IS02", "IC01", "IC01", "IC01", "IC02", "IC02", "IC02", "IC02", "IC07", "IC07", "IC07"])
-	hero.recipes = ["IR01", "IR02", "IR03", "IR03", "IR14"]
-	hero.formulas = ["IR01", "IR03"]
+	hero.recipes = ["IREF", "IRTG", "IRAR", "IRAR", "IRFI"]
+	hero.formulas = ["IS01+EF", "IS02+AR"]
+	var own: Array = hero.recipes.duplicate()
 	var hud := ELSecondAdventureHud.new()
 	hud.size = Vector2(1024, 768)
 	root.add_child(hud)
@@ -201,7 +221,7 @@ func _the_rune_screen(state: ELAdventureSession) -> void:
 	await process_frame
 	view._layout()
 	_want("the button and the count", [view.runes.button.is_visible_in_tree(), view.runes.count.text.count("2"), view.runes.count.text.count("5")], [true, 1, 1])
-	_want("the stones on the hero's screen", range(4).map(func(slot: int) -> String: return view.runes.rune_on(slot)), ["IR01", "", "IR03", ""])
+	_want("the stones on the hero's screen", range(4).map(func(slot: int) -> String: return view.runes.rune_on(slot)), ["IS01+EF", "", "IS02+AR", ""])
 	view.runes.button.pressed.emit()
 	var screen: ELAllodsRuneScreen = view.runes.screen
 	_want("it opens", screen != null)
@@ -214,41 +234,97 @@ func _the_rune_screen(state: ELAdventureSession) -> void:
 	var stand := func() -> Array: return screen.placed.slice(0, 6)
 	var stone := func(code: String) -> Vector2: return screen.rune_rect(screen.kinds.find(code)).get_center()
 	var card := func(slot: int) -> Vector2: return screen.deck_rect(slot).get_center()
-	_want("the runes as they stand", stand.call(), ["IR01", "", "IR03", "", "", ""])
-	_want("those without a card come last", screen.kinds, ["IR01", "IR02", "IR03", "IR14"])
-	_want("how many are free", screen.kinds.map(func(code: String) -> int: return screen.left(code)), [0, 1, 1, 1])
-	_press(screen, stone.call("IR03"))
-	_want("a click puts it on the next free card", stand.call(), ["IR01", "", "IR03", "IR03", "", ""])
-	_press(screen, stone.call("IR03"))
-	_want("none is left", [stand.call(), screen._labels.line.text.is_empty()], [["IR01", "", "IR03", "IR03", "", ""], false])
-	_press(screen, stone.call("IR14"))
-	_want("its spell is not in the deck", stand.call(), ["IR01", "", "IR03", "IR03", "", ""])
+	_want("nothing beside the panel reaches the hero's screen", [screen.mouse_filter, screen.size, screen.get_index() > view.runes.button.get_index()], [Control.MOUSE_FILTER_STOP, view.canvas.size, true])
+	var window := root.size
+	root.size = Vector2i(1920, 1080)
+	view._layout()
+	screen.layout()
+	var pixels := screen._sharp / screen._board.scale.x
+	_want("a small panel in the middle", [(screen._board.position + screen._board.size * screen._board.scale * 0.5).distance_to(view.canvas.size * 0.5) < 2.0, screen._board.scale.x < 1.0, is_equal_approx(screen._sharp, maxf(1.0, pixels / 2.0))], [true, true, true])
+	var fingers := ELTouchInput.enabled
+	ELTouchInput.enabled = true
+	screen.layout()
+	_want("the whole panel for a finger", [screen._board.scale, screen._board.position.distance_to(view._offset) < 1.0], [Vector2.ONE, true])
+	ELTouchInput.enabled = fingers
+	root.size = window
+	view._layout()
+	screen.layout()
+	_want("the runes as they stand", stand.call(), ["IS01+EF", "", "IS02+AR", "", "", ""])
+	_want("how many are free", screen.kinds.map(func(code: String) -> int: return screen.left(code)), [0, 1, 1, 0, 1, 0, 0])
+	_press(screen, stone.call("IRAR"))
+	_want("a click on a rune lights its cards", [screen.lit_rune(), screen.refusal(3, "IRAR"), screen.refusal(1, "IRAR").is_empty()], ["IRAR", "", false])
+	_press(screen, card.call(1))
+	_want("it stays off a card it cannot change", [stand.call()[1], screen.picked, screen._labels.line.text.is_empty()], ["", "IRAR", false])
+	_press(screen, card.call(3))
+	_want("a click on a card puts it there, and the last one is no longer ready", [stand.call(), screen.picked], [["IS01+EF", "", "IS02+AR", "IS02+AR", "", ""], ""])
+	_press(screen, stone.call("IRAR"))
+	_want("none is left", [screen.picked, screen.left("IRAR"), screen._labels.line.text.is_empty()], ["", 0, false])
+	_press(screen, stone.call("IRDU"))
+	_want("one he does not have", [screen.picked, screen._labels.line.text.is_empty()], ["", false])
+	_press(screen, stone.call("IRTG"))
 	_press(screen, card.call(0))
-	_press(screen, stone.call("IR02"))
-	_want("another rune takes its place", [stand.call()[0], screen.left("IR01")], ["IR02", 1])
-	_press(screen, ELAllodsRuneScreen.SOCKET.get_center())
-	_want("the socket gives it back", [stand.call()[0], screen.left("IR02")], ["", 1])
+	_want("another rune joins the first", [stand.call()[0], screen.left("IREF"), screen.left("IRTG")], ["IS01+EF+TG", 0, 0])
+	_press(screen, screen.socket_rect(5).get_center())
+	_want("an empty place of the ring does nothing", stand.call()[0], "IS01+EF+TG")
+	_press(screen, screen.socket_rect(1).get_center())
+	_want("the ring gives back the one that was clicked", [stand.call()[0], screen.left("IRTG")], ["IS01+EF", 1])
+	_press(screen, screen.socket_rect(0).get_center())
+	_want("and the last one", [stand.call()[0], screen.left("IREF")], ["", 1])
 	_press(screen, card.call(3), card.call(5))
-	_want("dragged to another copy", stand.call(), ["", "", "IR03", "", "", "IR03"])
-	_press(screen, card.call(5), card.call(0))
-	_want("not to another spell", stand.call(), ["", "", "IR03", "", "", "IR03"])
-	_press(screen, stone.call("IR01"), card.call(0))
-	_want("from the list onto a card", stand.call()[0], "IR01")
-	_press(screen, card.call(2), stone.call("IR14"))
-	_want("and back to the list", stand.call(), ["IR01", "", "", "", "", "IR03"])
+	_want("dragged to another copy", stand.call(), ["", "", "IS02+AR", "", "", "IS02+AR"])
+	_press(screen, stone.call("IREF"), card.call(1))
+	_want("and onto a creature", [stand.call()[1], screen.left("IREF")], ["IC01+EF", 0])
+	_press(screen, card.call(1), card.call(0))
+	_want("from one spell to another", stand.call(), ["IS01+EF", "", "IS02+AR", "", "", "IS02+AR"])
+	_press(screen, card.call(5), card.call(1))
+	_want("not where it cannot be used", stand.call(), ["IS01+EF", "", "IS02+AR", "", "", "IS02+AR"])
+	_press(screen, card.call(2), stone.call("IRFI"))
+	_want("and back to the list", stand.call(), ["IS01+EF", "", "", "", "", "IS02+AR"])
 	_press(screen, card.call(0), Vector2(5, 590))
-	_want("let go outside it returns", stand.call()[0], "IR01")
+	_want("let go outside it returns", stand.call()[0], "IS01+EF")
+	_press(screen, stone.call("IRTG"))
 	key.call(screen, KEY_ESCAPE)
-	_want("Esc closes only this and keeps nothing", [view.runes.opened(), view.runes.formulas], [false, ["IR01", "IR03"]])
+	_want("Esc puts a waiting rune back first", [view.runes.opened(), screen.picked], [true, ""])
+	key.call(screen, KEY_ESCAPE)
+	_want("Esc closes only this and keeps nothing", [view.runes.opened(), view.runes.formulas], [false, ["IS01+EF", "IS02+AR"]])
 	view.runes.open()
 	screen = view.runes.screen
 	screen.take_off(0)
-	screen.use("IR03")
+	screen.put(3, "IRAR")
 	key.call(screen, KEY_ENTER)
-	_want("OK hands them to the hero's screen", [view.runes.opened(), view.runes.formulas, hero.formulas], [false, ["IR03", "IR03"], ["IR01", "IR03"]])
+	_want("OK hands them to the hero's screen", [view.runes.opened(), view.runes.formulas, hero.formulas], [false, ["IS02+AR", "IS02+AR"], ["IS01+EF", "IS02+AR"]])
 	view.accept()
-	_want("whose OK keeps them", hero.formulas, ["IR03", "IR03"])
+	_want("whose OK keeps them", hero.formulas, ["IS02+AR", "IS02+AR"])
 	_want("the hero is valid", Rules.valid_hero(profile, hero))
+	_want("taking off loses nothing", hero.recipes, own)
+	# Many on one card.
+	hero.recipes = ["IREF", "IREF", "IREF", "IREF", "IREF", "IRTG", "IRTG", "IRTG", "IREN", "IRDU"]
+	hero.formulas = ["IC30+EF"]
+	view.runes.formulas.assign(hero.formulas)
+	view.runes.open()
+	screen = view.runes.screen
+	stand = func() -> Array: return screen.placed.slice(0, 6)
+	_want("a rune whose card is not in the deck is free", screen.left("IREF"), 5)
+	_press(screen, card.call(0))
+	_press(screen, stone.call("IREF"))
+	for n in 3: _press(screen, card.call(0))
+	_want("a clicked rune stays ready while there are more", [stand.call()[0], screen.picked], ["IS01+EF+EF+EF", "IREF"])
+	screen.pick("IREF")
+	for code: String in ["IREF", "IRTG", "IRTG", "IRTG", "IREN"]: _press(screen, stone.call(code), screen.socket_rect(7).get_center())
+	_want("eight stand on it", [stand.call()[0], screen.left("IREF")], ["IS01+EF+EF+EF+EF+TG+TG+TG+EN", 1])
+	_press(screen, stone.call("IREF"), card.call(0))
+	_want("and no ninth", [ELAllodsRunes.kinds(stand.call()[0]).size(), screen.left("IREF")], [8, 1])
+	_press(screen, screen.socket_rect(4).get_center(), Vector2(5, 590))
+	_want("one let go outside returns", stand.call()[0], "IS01+EF+EF+EF+EF+TG+TG+TG+EN")
+	_press(screen, screen.socket_rect(4).get_center(), card.call(1))
+	_want("nor does it go where it cannot be used", [stand.call()[0], stand.call()[1]], ["IS01+EF+EF+EF+EF+TG+TG+TG+EN", ""])
+	_press(screen, screen.socket_rect(0).get_center(), card.call(1))
+	_want("one dragged to another card", [stand.call()[0], stand.call()[1]], ["IS01+EF+EF+EF+TG+TG+TG+EN", "IC01+EF"])
+	key.call(screen, KEY_ENTER)
+	view.accept()
+	_want("all are kept", hero.formulas, ["IS01+EF+EF+EF+TG+TG+TG+EN", "IC01+EF", "IC30+EF"])
+	_want("the count is of stones", ELAllodsProfile.stones(ELAllodsProfile.sockets(view.runes.formulas, hero.cards)).size(), 8)
+	_want("and the hero is valid", Rules.valid_hero(profile, hero))
 	view.queue_free()
 	hud.queue_free()
 	hero.cards.assign(before[0])
@@ -261,12 +337,12 @@ func _press(screen: ELAllodsRuneScreen, at: Vector2, to := Vector2.INF) -> void:
 			for part in [0.5, 1.0]:
 				var move := InputEventMouseMotion.new()
 				move.button_mask = MOUSE_BUTTON_MASK_LEFT
-				move.position = at.lerp(to, part) + screen.view._offset
+				move.position = at.lerp(to, part)
 				screen.surface_input(move)
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = step[0]
-		event.position = step[1] + screen.view._offset
+		event.position = step[1]
 		screen.surface_input(event)
 
 ## Whatever way a rune takes towards the book, it is learnt and the book stays
@@ -276,7 +352,8 @@ func _the_rune_in_the_book(state: ELAdventureSession, hero: Dictionary, shop: in
 	var at := func(trade: ELSpellShop, zone: String, card: String) -> int:
 		return trade.zones[zone].find_custom(func(entry: Dictionary) -> bool: return entry.card == card)
 	var fit := func() -> bool: return profile.matches({"faction": "Allods", "cards": hero.cards, "formulas": hero.formulas})
-	hero.merge({"recipes": [], "formulas": []}, true)
+	var found: Array = ["IREF", "IRRA"]
+	hero.merge({"recipes": found.duplicate(), "formulas": []}, true)
 	var book: Array = hero.cards.duplicate()
 	var stock: Dictionary = hero.spell_stock.duplicate()
 	var money: Dictionary = state.players[hero.owner].resources
@@ -298,37 +375,38 @@ func _the_rune_in_the_book(state: ELAdventureSession, hero: Dictionary, shop: in
 	trade.move("reserve", at.call(trade, "reserve", codes[0]), "shop")
 	_want("given back it costs nothing", trade.bill(), prices[1])
 	_want("cancel", trade.cancel())
-	_want("cancel changes nothing", [hero.cards, hero.spell_stock, hero.recipes, money.values().max()], [book, stock, [], 5000])
+	_want("cancel changes nothing", [hero.cards, hero.spell_stock, hero.recipes, money.values().max()], [book, stock, found, 5000])
 	trade = ELSpellShop.new()
 	trade.open(state, state.main_hero, shop)
 	for code: String in codes: trade.move("shop", at.call(trade, "shop", code), "book")
 	# A spell of the shop goes into the book in the same trade.
 	var spell := ""
 	for entry: Dictionary in trade.zones.shop:
-		if not ELAllodsData.RUNES.has(entry.card) and book.count(entry.card) < 3: spell = entry.card
+		if not ELAllodsRunes.is_rune(entry.card) and book.count(entry.card) < 3: spell = entry.card
 	if not spell.is_empty():
 		trade.move("book", 15, "reserve")
 		_want("a spell with the runes", trade.move("shop", at.call(trade, "shop", spell), "book"))
 	_want("the trade closes with them", trade.commit())
-	_want("both are learnt", codes.all(func(code: String) -> bool: return hero.recipes.has(code)))
+	_want("both are learnt", codes.all(func(code: String) -> bool: return hero.recipes.count(code) == 2))
 	_want("the book is one for battle", [hero.cards.size(), fit.call()], [16, true])
-	_want("no rune among the spells", hero.spell_stock.keys().any(func(card: String) -> bool: return ELAllodsData.RUNES.has(card)), false)
+	_want("no rune among the spells", hero.spell_stock.keys().any(func(card: String) -> bool: return ELAllodsRunes.is_rune(card)), false)
 	# A trade that holds a rune in the book all the same is refused.
-	hero.merge({"recipes": [], "formulas": []}, true)
+	hero.merge({"recipes": found.duplicate(), "formulas": []}, true)
 	trade = ELSpellShop.new()
 	trade.open(state, state.main_hero, shop)
 	trade.zones.book[0] = {"card": codes[0], "origin": "shop", "count": 1}
 	_want("never written into the book", [trade.commit(), hero.cards.has(codes[0])], [false, false])
 	# Rewards of a script.
 	state._native([float(hero.uid), codes[0]], "ExAddSpell")
-	_want("a rune given as a spell is learnt", [hero.recipes.has(codes[0]), hero.spell_stock.has(codes[0])], [true, false])
+	_want("a rune given as a spell is learnt", [hero.recipes.count(codes[0]) == 2, hero.spell_stock.has(codes[0])], [true, false])
 	_want("nor for a duel deck", ELDuelCosts.spell_allowed(profile, codes[0], ELAllodsProfile.COLOR, 5), false)
 	_want("a rune is no spell for the book", ELSpellInventory.is_spell(profile, codes[0]), false)
 	# What he sets out with, and the one word on it.
 	hero.merge({"recipes": [], "formulas": []}, true)
 	state.set_variable(Rules.RUNES_TOLD, null)
 	Rules.outfit(state)
-	_want("Zak's own runes", hero.recipes, ELAllodsData.BOOKS.D00.recipes)
+	_want("Zak's own runes", hero.recipes, ELAllodsProfile.stones(ELAllodsData.BOOKS.D00.recipes))
+	_want("eight of at least four kinds, two on one card", [hero.recipes.size(), hero.formulas.size() < 8, ELAllodsRunes.KINDS.keys().filter(hero.recipes.has).size() >= 4], [8, true, true])
 	hero.recipes = [codes[0]]
 	var boxes: Array = []
 	var hear := func(data: Dictionary) -> void:
@@ -339,7 +417,7 @@ func _the_rune_in_the_book(state: ELAdventureSession, hero: Dictionary, shop: in
 	Rules.take_runes(state, hero, [codes[1]])
 	state.event.disconnect(hear)
 	# The second word is on the first rune that finds no card.
-	var waits: bool = not ELAllodsProfile.fitting(hero.formulas, hero.cards).has(codes[1])
+	var waits: bool = ELAllodsProfile.fitting(hero.formulas, hero.cards).size() < hero.recipes.size()
 	_want("the runes are shown and explained once", boxes, ["loot", "message", "message"] if waits else ["loot", "message"])
 	# A save from before.
 	hero.merge({"recipes": [], "formulas": []}, true)
@@ -515,10 +593,7 @@ func _the_save(director: ELAdventureDirector) -> void:
 	_settle(director)
 	if director.encounter != null: director.decline_encounter()
 	var hero := state.object(state.main_hero)
-	for code: String in ELAllodsData.RUNES:
-		if profile.definitions.has(code) and hero.cards.has(ELAllodsProfile.base(code)):
-			_want("AlRune", Rules.native(state, "AlRune", [code]), [1.0])
-			break
+	for code: String in ["IREF", "IS01+AR", "IR04"]: _want("AlRune " + code, Rules.native(state, "AlRune", [code]), [1.0])
 	Rules.native(state, "AlFlag", ["gate", 2.0])
 	Rules.native(state, "AlChampion", ["D03", 7.0])
 	_want("the script keeps notes", _table(state, "S").is_empty(), false)
@@ -544,8 +619,9 @@ func _the_save(director: ELAdventureDirector) -> void:
 	_want("the champion", [other.variables.values.get(Rules.CHAMPION), other.variables.values.get(Rules.RIVAL)], ["D03", 7.0])
 	Rules.native(state, "AlChampion", [null])
 	hero.formulas = ["IR99"]
-	_want("a damaged rune is refused", codec.decode(JSON.parse_string(JSON.stringify(codec.encode(director, {}), "", true, true)), games).is_empty())
-	hero.formulas = hero.get("recipes", []).slice(0, 1)
+	var mended := codec.decode(JSON.parse_string(JSON.stringify(codec.encode(director, {}), "", true, true)), games)
+	_want("an unknown rune is left out", [mended.is_empty(), [] if mended.is_empty() else mended.state.object(mended.state.main_hero).formulas], [false, []])
+	hero.formulas = [ELAllodsRunes.make("IC07", hero.recipes[0])]
 
 ## The reward cards of a chapter through all that follow. A chapter without a
 ## layout yet is stood in for by this one.

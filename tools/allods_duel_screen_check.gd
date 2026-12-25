@@ -171,23 +171,26 @@ func _editor(host: ELProfile, overlay: ELAllodsProfile) -> void:
 	ui.edit.preset.resource_level = 5 if el1 else 4
 	var choices := ui.spell_choices()
 	check(choices.all(func(c: String) -> bool: return overlay.table("CombatSpells")[c].get("Color") in ["Allods", "White"]), "only Allods and neutral spells are offered")
-	check(not ui.artifact_choices().is_empty() and ui.artifact_choices().all(func(c: String) -> bool: return ELAllodsProfile.Data.RUNES.has(c)), "runes in place of artifacts")
+	check(ui.artifact_choices().is_empty() and ui.rune_slot() == -1, "no runes without a card")
 	check(not ELDuelCosts.duel_skills(overlay, "Allods").has("ARTF"), "no Artificer")
-	var rune := ""
-	for code: String in ui.artifact_choices():
-		if choices.has(ELAllodsProfile.base(code)): rune = code; break
-	var spell := ELAllodsProfile.base(rune)
-	check(not ui.buy_artifact(rune), "a rune needs its spell first")
-	check(ui.act("add_spell", spell) and ui.buy_artifact(rune), "spell, then rune")
-	var twin := ""
-	for code: String in ui.artifact_choices():
-		if code != rune and ELAllodsProfile.base(code) == spell: twin = code
-	if not twin.is_empty():
-		check(ui.buy_artifact(twin) and ui.editor_preset().artifacts == [twin], "another rune of the spell takes its place")
+	var rune := "IS01+EF"
+	var spell := "IS01"
+	check(not ui.put_rune(0, "IREF"), "a rune needs its spell first")
+	check(ui.act("add_spell", spell), "a spell")
+	check(ui.put_rune(0, "IREF") and ui.editor_preset().artifacts == [rune], "then its rune")
+	check(ui.act("add_spell", "IC07") and ui.put_rune(1, "IRRA") and ui.editor_preset().artifacts.has("IC07+RA"), "a creature takes one too")
+	ui.act("remove_slot", 1)
+	check(ui.editor_preset().artifacts == [rune], "and it goes with its card")
+	check(ui.put_rune(0, "IRTG") and ui.put_rune(0, "IREF") and ui.editor_preset().artifacts == ["IS01+EF+EF+TG"], "several stand on one card: %s" % [ui.editor_preset().artifacts])
+	check(ui.take_rune(0, "IREF") and ui.editor_preset().artifacts == ["IS01+EF+TG"], "and come off one by one")
+	check(not ui.take_rune(0, "IRFI"), "only what is on it")
+	while ui.put_rune(0, "IREF"): pass
+	check(ELAllodsRunes.kinds(ui.editor_preset().artifacts[0]).size() == ELAllodsRunes.MOST and not ui.rune_refusal(0, "IRTG").is_empty(), "eight at most")
+	await _full(el1, spell)
 	ui.act("remove_slot", 0)
-	check(ui.editor_preset().artifacts.is_empty(), "without its spell the rune goes back")
+	check(ui.editor_preset().artifacts.is_empty(), "without its spell the runes go back")
 	ui.act("add_spell", spell)
-	ui.buy_artifact(rune)
+	ui.put_rune(0, "IREF")
 	await _drag(el1, spell, rune)
 	# Copies: the usual limit of the game.
 	var copies := 1
@@ -200,6 +203,9 @@ func _editor(host: ELProfile, overlay: ELAllodsProfile) -> void:
 		ui.act("add_spell", "CHNL" if choices.has("CHNL") else choices[0])
 	else:
 		ui.act("add_spell", choices[0])
+	var bearer := ui.rune_layout().find_custom(func(code: String) -> bool: return not code.is_empty())
+	var more := ELAllodsRunes.KINDS.keys().filter(func(kind: String) -> bool: return ui.rune_refusal(bearer, kind).is_empty())
+	check(not more.is_empty() and ui.put_rune(bearer, more[0]) and ELAllodsRunes.kinds(ui.rune_code(bearer)).size() > 1, "one more rune on a tuned deck")
 	for tab in (5 if el1 else 2):
 		ui.select_tab(tab)
 		await frames(1)
@@ -337,8 +343,26 @@ func _round_deck(host: ELProfile, overlay: ELAllodsProfile) -> void:
 	ELDuelPresets.delete_user(host, NAME + " 2")
 	await _open("el2")
 
+## Twenty-four in one deck, eight on each of three equal cards.
+func _full(el1: bool, spell: String) -> void:
+	var kept: Dictionary = ui.editor_preset().duplicate(true)
+	ui.select_tab(3 if el1 else 1)
+	await frames()
+	check(ui.act("add_spell", spell) and ui.act("add_spell", spell) and ui.act("add_spell", "IC07"), "more cards")
+	# The clicked one of three equal cards gets it, not the first.
+	check(ui.put_rune(2, "IRTG") and ui.rune_code(2) == "IS01+TG" and ui.rune_code(1) == spell, "on the card that was clicked")
+	for slot in [1, 2]:
+		for i in 9:
+			if not ui.put_rune(slot, "IREF"): break
+	check(ELAllodsProfile.stones(ui.editor_preset().artifacts).size() == ELAllodsProfile.RUNE_PLACES, "a deck holds %d" % ELAllodsProfile.RUNE_PLACES)
+	check(not ui.put_rune(3, "IRRA") and ui.edit.rune_note.contains(str(ELAllodsProfile.RUNE_PLACES)), "and no more: %s" % ui.edit.get("rune_note"))
+	check(ui.errors().is_empty() or not str(ui.errors()).contains("artifact"), "the rules agree: %s" % [ui.errors()])
+	await frames()
+	ui.edit.preset = kept
+	ui.update_editor()
+
 ## The same by drag and drop: a spell from the list onto the book, then its
-## rune onto the strip, and the rune back.
+## rune onto the strip or a card, and the rune back.
 func _drag(el1: bool, spell: String, rune: String) -> void:
 	ui.edit.preset.artifacts.clear()
 	ui.act("remove_slot", 0)
@@ -348,19 +372,20 @@ func _drag(el1: bool, spell: String, rune: String) -> void:
 	check(ui.editor_preset().cards.has(spell), "and is in it")
 	ui.select_tab(3 if el1 else 1)
 	await frames()
-	var list := "choice" if el1 else "artifacts"
-	check(ui.drop_carried({"source": list, "value": _offer(rune) if el1 else ui.artifact_choices().find(rune)}, _middle("strip")) and ui.editor_preset().artifacts == [rune], "a rune is dragged onto its strip")
-	check(ui.drop_carried({"source": "strip", "value": 0}, _middle(list)) and ui.editor_preset().artifacts.is_empty(), "and dragged back")
-	ui.buy_artifact(rune)
+	check(ui.drop_carried({"source": "choice", "value": _offer("IREF")}, _middle("strip")) and ui.editor_preset().artifacts == [rune], "a rune is dragged onto its strip")
+	check(ui.drop_carried({"source": "choice", "value": _offer("IREF")}, _middle("book" if el1 else "cards", 0.1 if el1 else 0.2)) and ui.editor_preset().artifacts == [rune + "+EF"], "or onto the card: %s" % [ui.editor_preset().artifacts])
+	for i in 2: check(ui.drop_carried({"source": "rune", "value": "IREF"}, _middle("choice")), "and dragged back")
+	check(ui.editor_preset().artifacts.is_empty(), "to the last")
+	check(ui.put_rune(ui.rune_slot(), "IREF"), "and put on again")
 
 func _offer(value: String) -> int:
 	for index in ui.right_items.size():
 		if String(ui.right_items[index].value) == value: return index
 	return -1
 
-func _middle(zone: String) -> Vector2:
+func _middle(zone: String, part := 0.2) -> Vector2:
 	for row: Dictionary in ui.drop_zones:
-		if row.zone == zone and is_instance_valid(row.control) and row.control.is_visible_in_tree(): return ui.canvas_point(row.control, row.control.size * 0.2)
+		if row.zone == zone and is_instance_valid(row.control) and row.control.is_visible_in_tree(): return ui.canvas_point(row.control, row.control.size * part)
 	return Vector2(-1, -1)
 
 func _begin(a: String, b: String, rounds := 1) -> bool:

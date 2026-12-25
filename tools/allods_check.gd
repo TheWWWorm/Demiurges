@@ -1,4 +1,5 @@
 extends SceneTree
+const Runes = preload("res://src/allods/runes.gd")
 ## Launch with mounted E1 / E2 profiles. Set EI_REFERENCE or use the in-game
 ## folder picker. Pass -- --with-lia to require both games.
 var checks:=0
@@ -62,7 +63,7 @@ func _initialize() -> void:
 			want("base unchanged",[base.table("CombatSpells").size(),base.table("CombatCreatures").size(),base.table("HeroTemplates").size()],old_counts)
 			want("cards",ELCatalog.available_cards(p,"Allods").size(),82 if with_lia else 70)
 			want("books",p.books.size(),15 if with_lia else 12)
-			want("optional formulas",not ELCatalog.rule(p,"IR18").is_empty(),with_lia)
+			want("optional formulas",not ELCatalog.rule(p,"IL06+TG").is_empty(),with_lia)
 			want("starter slots",p.deck_slots("D00").size(),15 if game=="el1" else 16)
 			var road:=p.deck_slots("D01")
 			want("two Harpies",road.count("IC13"),2)
@@ -93,7 +94,13 @@ func _initialize() -> void:
 			audio()
 			if extra==with_lia: locomotion()
 			for code: String in p.definitions: cast_matrix(code)
+			for code: String in p.versions: cast_matrix(code)
+			rune_table()
+			rune_numbers()
+			rune_sets()
+			host_runes()
 			rune_copies()
+			ready_decks()
 			opening_income()
 			channel_opening()
 			delayed_scores()
@@ -131,13 +138,12 @@ func visuals() -> void:
 	var catalogue:=ELCombatEffects.load_catalogue(p)
 	for code: String in p.definitions:
 		var row: Dictionary=p.definitions[code]
-		if not ELAllodsData.RUNES.has(code):
-			if row.has("model"):
-				want(code+" distinct figure",not models.has(row.model))
-				models[row.model]=code
-			else:
-				want(code+" distinct icon",not icons.has(row.skin))
-				icons[row.skin]=code
+		if row.has("model"):
+			want(code+" distinct figure",not models.has(row.model))
+			models[row.model]=code
+		else:
+			want(code+" distinct icon",not icons.has(row.skin))
+			icons[row.skin]=code
 		var effects: Array=ELCombatEffects.Table.card_effects(p,code)
 		want(code+" cast effect",not effects.is_empty())
 		effects=effects+ELCombatEffects.Table.trigger_effects(p.id,code)
@@ -180,6 +186,8 @@ func locomotion() -> void:
 				if absf(point.z-pose.hp.position_keys[0].z)>0.14: centred=false
 			want("running Hyena stays over the ring",centred)
 		heights[actor]=height
+		# People without a name stand on the campaign's maps and never fight.
+		if actor.begins_with("V"): continue
 		blows(actor,parsed)
 		if not p.definitions.has(actor):
 			want(name+" leader scale",p.tables.HeroTemplates[wearer(actor)].FigureScale,expected_scale)
@@ -307,25 +315,56 @@ func spawn(d: ELAllodsDuel, side: int, code: String, sick := false) -> int:
 	if d.creatures.has(id): d.creatures[id].sick=sick
 	return id
 
+## What a cast command says for this version of a card.
+func power_of(code: String) -> int:
+	return ELAllodsDuel.RUNE_STEP*Runes.number(Runes.set_of(code))
+
 func play(d: ELAllodsDuel, code: String, target := -1, pick := -1, required := true) -> bool:
 	var side:=d.active_side()
-	var formula:=ELAllodsData.RUNES.has(code)
-	var card:=ELAllodsProfile.base(code)
-	d._give_card(side,card,ELSpellCharges.loose_page(code))
-	var ok:=d.cast(d.heroes[side].hand.size()-1,target,pick,int(code.substr(2)) if formula else 0)
+	d._give_card(side,code)
+	var ok:=d.cast(d.heroes[side].hand.size()-1,target,pick,power_of(code))
 	if required: want(code+" play "+d.error,ok)
 	return ok
 
-## What a cast did to the table, without the ether it cost or its own name.
+## What a cast did to the table, without the ether it cost or the mark of the rune.
 func outcome(d: ELAllodsDuel) -> Array:
 	var figures: Array=[]
 	for id: int in d.creatures:
-		var c: Dictionary=d.creatures[id]
-		var worn:=str(c)
-		for code: String in ELAllodsData.RUNES:
-			if not code in ["IR14","IR15","IR16"]: worn=worn.replace(code,ELAllodsProfile.base(code))
-		figures.append([id,worn,d.cannot_rise(id)])
-	return [figures,d.heroes.map(func(h: Dictionary) -> Array:return [h.health,h.enchantments.map(func(e: Dictionary) -> String:return e.card)])]
+		var c: Dictionary=d.creatures[id].duplicate(true)
+		c.erase("rune")
+		for e: Dictionary in c.enchantments:
+			if e.get("rune","") in ["TG","AR","EN"]: e.erase("rune")
+		figures.append([id,str(c),d.cannot_rise(id)])
+	return [figures,d.heroes.map(func(h: Dictionary) -> Array:return [h.health,h.hand,h.get("claw_save"),h.get("claw"),h.get("look_again"),h.grave,h.enchantments.map(func(e: Dictionary) -> String:return e.card+str(e.get("rune","")))])]
+
+## The ready decks and those of the random button: payable, with several runes on
+## some cards, and nothing in them that would never be cast.
+func ready_decks() -> void:
+	var several:=0
+	for preset: Dictionary in p.presets():
+		want(preset.id+" is a legal deck",ELDuelCosts.errors(p,preset),[])
+		var stones:=ELAllodsProfile.stones(preset.artifacts).size()
+		want("%s has 5 to 10 runes, not %d"%[preset.id,stones],stones>=5 and stones<=10)
+		want(preset.id+" has a card with several",preset.artifacts.any(func(code: String) -> bool: return Runes.kinds(code).size()>1))
+		for code: String in preset.artifacts: want(code+" of "+preset.id+" can be paid for",int(p.table("CombatSpells")[code].Cost)<=9)
+	if p.id!="el2": return
+	var random:=RandomNumberGenerator.new()
+	random.seed=5
+	for n in 60:
+		var preset:=ELRandomDeck.make(p,1+n%13,"",random,[ELAllodsProfile.COLOR] as Array[String])
+		want("random deck %d is legal"%n,ELDuelCosts.errors(p,preset),[])
+		var stones:=ELAllodsProfile.stones(preset.artifacts).size()
+		want("random deck %d has 5 to 14 runes, not %d"%[n,stones],stones>=5 and stones<=14)
+		if preset.artifacts.any(func(code: String) -> bool: return Runes.kinds(code).size()>1): several+=1
+	want("most random decks stack some",several>30)
+	print("   random decks with several runes on a card: %d of 60"%several)
+	var preset: Dictionary=p.presets()[0].duplicate(true)
+	preset.artifacts.assign(["IS01+EF+EF","IS01+TG+DU"])
+	want("what no card can carry is named",ELDuelCosts.errors(p,preset),["artifact:IS01+TG+DU"])
+	preset.artifacts.assign(["IS01+EF","IS01+EF+EF","IS01+TG"])
+	want("and a version without a card",ELDuelCosts.errors(p,preset),["rune:IS01+TG"])
+	preset.artifacts.assign(["IC07+EF+EF+EF+EF+EF+EF+EF+EF","IC07+EF+EF+EF+EF+EF+EF+EF+EF","IC07+EF+EF+EF+EF+EF+EF+EF+EF","IC07+EF"])
+	want("and too many runes",ELDuelCosts.errors(p,preset),["artifacts"])
 
 ## A rune belongs to one card: of three Fireworks with two runes exactly two are
 ## enhanced in every round through the book, wherever the cards have been.
@@ -334,7 +373,7 @@ func rune_copies() -> void:
 	var runes: Array=ELAllodsProfile.fitting(p.books.D00.recipes,d.heroes[0].deck)
 	runes.sort()
 	for h: Dictionary in d.heroes: h.drawn.clear()
-	want("the starter's runes",runes,["IR01","IR03","IR04"] if p.id=="el1" else ["IR01","IR01","IR03","IR04"])
+	want("the starter's runes",runes,["IC01+RA","IC07+EN","IC30+RA"]+([] if p.id=="el1" else ["IS01+EF"])+["IS01+EF+TG","IS02+AR","IS02+DU"])
 	for turn in 2:
 		var got: Array=[]
 		for i in d.heroes[0].deck.size(): d._draw(0)
@@ -345,32 +384,32 @@ func rune_copies() -> void:
 			want("on a card of its spell",d.heroes[0].hand[i],ELAllodsProfile.base(rune))
 		got.sort()
 		want("each rune once in round %d"%(turn+1),got,runes)
-		want("the other copies have none",d.heroes[0].hand.count("IS02")-got.count("IR03")-got.count("IR04"),1)
+		want("the other copies have none",[d.heroes[0].hand.count("IS02")-got.filter(func(code: String) -> bool: return Runes.base(code)=="IS02").size(),d.heroes[0].hand.count("IC07")-got.count("IC07+EN")],[1,3])
 		while not d.heroes[0].hand.is_empty(): d._take_card(0,0)
 	d=fresh()
-	d._give_card(0,"IR01")
+	d._give_card(0,"IS01+EF")
 	d._give_card(0,"IS01")
 	var goblin:=spawn(d,1,"IC26")
 	var codes:=func(index: int) -> Array: return d.island_commands(index).map(func(x: Dictionary) -> String:return x.card)
-	want("only the card with the rune is enhanced",[codes.call(0),codes.call(1)],[["IS01","IR01"],["IS01"]])
+	want("only the card with the rune is enhanced",[codes.call(0),codes.call(1)],[["IS01","IS01+EF"],["IS01"]])
 	want("and only it asks",[ELAllodsChoices.needed(d,0),ELAllodsChoices.needed(d,1)],[true,false])
-	want("the usual copy refuses the enhanced cast",d.cast(1,goblin,-1,1),false)
+	want("the usual copy refuses the enhanced cast",d.cast(1,goblin,-1,power_of("IS01+EF")),false)
 	d.heroes[0].mana=2
 	want("it asks with too little ether",ELAllodsChoices.needed(d,0))
-	want("and says what is missing",d.version_error(0,"IR01").is_empty(),false)
-	want("nor can it be cast",d.cast(0,goblin,-1,1),false)
+	want("and says what is missing",d.version_error(0,"IS01+EF").is_empty(),false)
+	want("nor can it be cast",d.cast(0,goblin,-1,power_of("IS01+EF")),false)
 	want("the card is still there",d.heroes[0].hand,["IS01","IS01"])
 	d.heroes[0].mana=3
 	var document: Dictionary=JSON.parse_string(JSON.stringify({"format":"etherlords-duel","version":1,"state":d.snapshot()},"",true,true))
 	var again:=ELAllodsDuel.new()
 	want("a save keeps it "+again.error,again.restore(p,document))
-	want("on the same card",[again.rune_at(0,0),again.rune_at(0,1)],["IR01",""])
-	want("the enhanced cast",d.cast(0,goblin,-1,1))
+	want("on the same card",[again.rune_at(0,0),again.rune_at(0,1)],["IS01+EF",""])
+	want("the enhanced cast",d.cast(0,goblin,-1,power_of("IS01+EF")))
 	want("deals four",[d.creatures[goblin].damage,d.heroes[0].mana,d.rune_at(0,0)],[4,0,""])
 	# An enhanced enchantment returned to the hand keeps its rune.
 	d=fresh()
 	goblin=spawn(d,1,"IC26")
-	play(d,"IR14",goblin)
+	play(d,"IE10+DU",goblin)
 	var id: int=d.creatures[goblin].enchantments[0].id
 	play(d,"IS19",goblin,id)
 	want("a removed enhanced spell is one card",d.creatures[goblin].enchantments.size(),0)
@@ -380,36 +419,45 @@ func rune_copies() -> void:
 	d.heroes[1].health=1
 	var guard:=spawn(d,1,"IC26")
 	d.creatures[guard].damage=3
-	d._give_card(0,"IR01")
+	d._give_card(0,"IS01+EF")
 	ELCombatSearch.forget(d)
 	var choice:=ELCombatSearch.think(d)
-	want("the computer uses the rune",[choice.get("card"),choice.get("power")],["IS01",1])
+	want("the computer uses the rune",[choice.get("card"),choice.get("power")],["IS01",power_of("IS01+EF")])
 
+## Every card and every version of it on one table: castable, paid for, the same
+## in a branch of the computer, in a save and in the event log.
 func cast_matrix(code: String) -> void:
+	# Sets have a table of their own (set_cast).
+	if Runes.kinds(code).size()>1: return
 	var d:=fresh()
 	var base:=ELAllodsProfile.base(code)
+	var rune:=Runes.kind(code)
 	var rule:=ELCatalog.rule(p,code)
 	want(code+" rule",not rule.is_empty())
-	# Four damage instead of two shows on a big body only.
-	var first:=spawn(d,0,"IC26" if code in ["IR06","IR08"] else "IC07")
+	var first:=spawn(d,0,"IC26" if code in ["IS03+EF","IS05+EF"] else "IC07")
 	var second:=spawn(d,0,"IC02")
-	var target:=spawn(d,1,"IC26" if code=="IR17" else "IC07")
-	var other:=spawn(d,1,"IC07" if code=="IR03" else "IC14")
-	for h: Dictionary in d.heroes: h.grave=["IC01","IC08","IC03"]
-	d.heroes[0].health-=6
+	# Four damage instead of two shows on a big body only.
+	var target:=spawn(d,1,"IC26" if rune=="IREF" or base=="IS04" else "IC07")
+	var other:=spawn(d,1,"IC07" if base=="IS02" else ("IC07" if base=="IS04" else "IC14"))
+	var third:=spawn(d,0,"IC01")
+	for h: Dictionary in d.heroes: h.grave=["IC01","IC08","IC03","IC21"]
+	d.heroes[0].health-=8
+	d.heroes[1].health-=8
 	d.creatures[second].resting=true
-	if code=="IR09": d.creatures[first].sick=true
-	if code=="IS15": d.creatures[other].resting=true
-	d._enchant("IE09",1,first,ELCatalog.rule(p,"IE09"))
-	if not d.phase_allows(code):
+	d.creatures[third].resting=true
+	if base=="IS15":
+		d.creatures[target].resting=true
+		d.creatures[other].resting=true
+	for id: int in [first,third]: d._enchant("IE09",1,id,ELCatalog.rule(p,"IE09"))
+	if not d.phase_allows(base):
 		d.toggle_attack(first)
 		d.end_phase()
 	var side:=d.active_side()
-	d._give_card(side,base,ELSpellCharges.loose_page(code))
+	d._give_card(side,code)
 	var h: Dictionary=d.heroes[side]
 	var before_mana: int=h.mana
 	var actions:=d.island_commands(0).filter(func(x: Dictionary):return x.card==code)
-	want(code+" has valid options",not actions.is_empty())
+	want(code+" has valid options "+d.version_error(0,code),not actions.is_empty())
 	if actions.is_empty(): return
 	want(code+" castable",d.can_cast_from_hand(0))
 	if base!=code:
@@ -420,28 +468,628 @@ func cast_matrix(code: String) -> void:
 		if not plain.is_empty():
 			var enhanced:=d.search_copy()
 			want(code+" usual cast",ELCombatSearch.apply(usual,plain[0]) and ELCombatSearch.apply(enhanced,actions[0]))
-			want(code+" does more than the usual version",outcome(enhanced)!=outcome(usual))
+			want(code+" does more than the usual version",outcome(enhanced)!=outcome(usual) or code in WITHOUT_TRACE)
 	var copy:=d.search_copy()
 	want(code+" try",ELCombatSearch.apply(copy,actions[0]))
 	want(code+" commit "+str(actions[0]),ELCombatSearch.apply(d,actions[0]))
-	want(code+" payment",before_mana-h.mana,p.definitions[code].cost)
+	want(code+" payment",before_mana-h.mana,d.printed(code))
 	want(code+" branch fidelity",hash([d.creatures,d.heroes,d.rng_state]),hash([copy.creatures,copy.heroes,copy.rng_state]))
 	want(code+" action recorded",d.accepted.back().kind,"cast")
 	want(code+" charged",ELSpellCharges.valid(p,h))
+	want(code+" only cards on the table",d.creatures.values().any(func(c: Dictionary):return Runes.is_version(c.card) or c.enchantments.any(func(e: Dictionary):return Runes.is_version(e.card))),false)
 	var restore:=ELAllodsDuel.new()
 	var document: Dictionary=JSON.parse_string(JSON.stringify({"format":"etherlords-duel","version":1,"state":d.snapshot()},"",true,true))
 	want(code+" save",restore.restore(p,document))
 	if not restore.error.is_empty(): printerr(code," ",restore.error)
 	else:
 		want(code+" save state",JSON.stringify(d.snapshot()).hash(),JSON.stringify(restore.snapshot()).hash())
-	if d.is_summon(code):
-		want(code+" summoned",d.creatures.values().any(func(c: Dictionary):return c.card==code and c.owner==side))
-	if p.definitions[code].type=="Enchantment":
+	if d.is_summon(base):
+		want(code+" summoned",d.creatures.values().any(func(c: Dictionary):return c.card==base and c.owner==side))
+	if not Runes.Data.CARDS.has(base): return
+	if p.definitions[base].type=="Enchantment":
 		var holder: int=side if rule.get("self",false) else (1-side if rule.get("opponent",false) else actions[0].target)
-		want(code+" equipped",d._enchantment_count(holder,code),1)
+		if holder>=0: want(code+" equipped",d._enchantment_count(holder,base),1)
 	if d.entry(base).get("target")=="enemy" and not d.is_summon(base):
 		want(code+" never self",d.valid_targets(base).has(first),false)
 	if d.entry(base).get("target")=="ally": want(code+" never on foe",d.valid_targets(base).has(target),false)
+
+## Versions whose difference shows only later or on others: rune_growth and
+## rune_terms look at those.
+const WITHOUT_TRACE := ["IC05+AR","IC15+AR","IC20+TG","IC20+AR","IS02+EF","IL08+EF"]
+
+## Every pair of a card and a rune: fits with a text and a price of its own, or
+## is refused with a reason that holds.
+func rune_table() -> void:
+	for card: String in p.definitions:
+		var fitting: Array=[]
+		var spoken: Array=[p.card_description(card)]
+		for rune: String in Runes.KINDS:
+			var why:=Runes.refusal(p,card,rune)
+			var code:=Runes.make(card,rune)
+			want(code+" row or reason",p.fits(card,rune),why.is_empty())
+			if not why.is_empty():
+				want(code+" reason in Russian",ELAllodsText.WORDS.has(why))
+				refused(card,rune)
+				continue
+			fitting.append(rune)
+			var said:=p.card_description(code)
+			want(code+" says something of its own",spoken.has(said),false)
+			spoken.append(said)
+			want(code+" costs otherwise",d_cost(code)!=d_cost(card))
+			want(code+" is an improvement of one card",[p.card_icon(code),p.versions[code].base],[p.card_icon(card),card])
+		want(card+" takes at least two runes",fitting.size()>=2)
+		if fitting.has("IRTG") and fitting.has("IRAR"): want(card+" area costs more than a target",d_cost(card+"+AR")>d_cost(card+"+TG"))
+	for card: String in p.table("CombatSpells"):
+		if card.contains(Runes.MARK) or p.definitions.has(card) or not p.fits(card,"IRTG"): continue
+		want(card+" area costs more than a target",d_cost(card+"+AR")>d_cost(card+"+TG"))
+
+func d_cost(code: String) -> int:
+	return int(p.table("CombatSpells")[code].Cost)
+
+## The refusals, against what the card is.
+func refused(card: String, rune: String) -> void:
+	var row: Dictionary=Runes.Data.CARDS[card]
+	var english: String=row.text
+	match rune:
+		"IRRA": want(card+" is no creature or has haste",row.type!="Creature" or english.contains("Haste"))
+		"IREN": want(card+" has a price",row.cost,0)
+		"IREF":
+			want(card+" is no creature",row.type!="Creature")
+			var digits:=RegEx.create_from_string("\\d").search(english)
+			# Not a strength of the effect: who may be frozen or how long.
+			want(card+" has no number: "+english,digits==null)
+		"IRFI": want(card+" spares its own: "+english,english.contains("including yours") or english.contains("both sides"),false)
+		"IRDU":
+			var ends:=["this turn","until","next attack","at the end"].any(func(words: String) -> bool:return english.contains(words))
+			want(card+" has nothing that ends: "+english,ends,false)
+		"IRTG","IRAR":
+			var one: bool=["one enemy creature","an enemy creature","one ally","an ally"].any(func(words: String) -> bool:return english.contains(words)) and row.type!="Enchantment"
+			want(card+" names no single creature: "+english,one,false)
+
+## A table with three big creatures on each side; the caster's rest where the
+## card needs that.
+func crowd(card: String, many := 3) -> ELAllodsDuel:
+	var d:=fresh()
+	for side in 2:
+		for i in many:
+			var id:=spawn(d,side,"IC26")
+			if card=="IS02": d.creatures[id].power=2
+			if card=="IS15" or (card=="IS06" and side==0): d.creatures[id].resting=true
+			if card in ["IS18","IS19"]: enchanted(d,"IE09",1-side,id)
+	for h: Dictionary in d.heroes:
+		h.grave=["IC01","IC01","IC01","IC01"]
+		h.health=8
+	return d
+
+## Casts the version on the first creature of the side it is for, or as it asks.
+func cast_first(d: ELAllodsDuel, code: String) -> void:
+	var side:=d.active_side()
+	d._give_card(side,code)
+	var i: int=d.heroes[side].hand.size()-1
+	var moves:=d.island_commands(i).filter(func(m: Dictionary) -> bool:return m.card==code)
+	want(code+" can be cast "+d.version_error(i,code),not moves.is_empty())
+	if not moves.is_empty(): want(code+" cast "+d.error,d.cast(i,moves[0].target,moves[0].grave,moves[0].power))
+
+## What every version does, counted on the table: how many creatures one more
+## target and the area reach, and the numbers its text names.
+func rune_numbers() -> void:
+	for card: String in p.definitions:
+		var row: Dictionary=Runes.Data.CARDS[card]
+		var creature: bool=row.type=="Creature"
+		if p.fits(card,"IREN"):
+			var d:=crowd(card)
+			if not d.phase_allows(card):
+				d.toggle_attack(2)
+				d.end_phase()
+			var side:=d.active_side()
+			for h: Dictionary in d.heroes:
+				h.health=20
+				h.maximum=40
+			d.heroes[side].mana=60
+			var plain:=d.search_copy()
+			var weak:=d.search_copy()
+			cast_first(d,card+"+EN")
+			cast_first(plain,card)
+			want(card+" economy in ether",d.heroes[side].mana-plain.heroes[side].mana,Runes.saving(row.cost))
+			want(card+" economy in health",plain.heroes[side].health-d.heroes[side].health,Runes.toll(row.cost))
+			weak.heroes[side].health=Runes.toll(row.cost)
+			weak._give_card(side,card+"+EN")
+			var i: int=weak.heroes[side].hand.size()-1
+			want(card+" economy never kills",[weak.version_error(i,card+"+EN"),weak.cast(i,2,-1,power_of(card+"+EN"))],["Your hero is too weak to pay with health.",false])
+		if creature:
+			var body: Dictionary=p.table("CombatCreatures")[card]
+			var d:=fresh()
+			cast_first(d,card+"+EF")
+			var grown: Dictionary=d.creatures[2]
+			var by:=2 if card=="IC11" else 0
+			want(card+" arrives larger",[grown.power,grown.toughness],[int(body.Power)+Runes.size(row.cost)+by,int(body.Toughness)+Runes.size(row.cost)+by])
+			var reader:=ELAllodsPanel.new()
+			var panel: Dictionary=reader.read_card(p,card+"+EF")
+			reader.free()
+			want(card+" shows it",panel.stats,Vector2i(int(body.Power)+Runes.size(row.cost),int(body.Toughness)+Runes.size(row.cost)))
+			if p.fits(card,"IRRA"):
+				d=fresh()
+				cast_first(d,card)
+				want(card+" is new on the field",d.can_attack(2),false)
+				d=fresh()
+				cast_first(d,card+"+RA")
+				if card=="IC17": enchanted(d,"IE01",0,2)
+				want(card+" attacks at once",d.can_attack(2))
+				want(card+" says so",ELAllodsSymbols.creature_row(d,2,d.creatures[2],[]).has(ELAllodsSymbols.READY))
+		for rune: String in ["IRTG","IRAR"]:
+			if not p.fits(card,rune) or row.get("target")=="grave" or card=="IC20" or Runes.WIDER.has(card): continue
+			# The same creatures, before and after.
+			var d:=crowd(card)
+			if not d.phase_allows(card):
+				d.toggle_attack(2)
+				d.end_phase()
+			var before:={}
+			for id: int in range(2,8): before[id]=str(d.creatures[id]) if d.creatures.has(id) else ""
+			var owes: int=d.heroes[1].health
+			cast_first(d,Runes.make(card,rune))
+			var side:=1 if row.get("target")!="ally" else 0
+			var touched:=range(2,8).filter(func(id: int) -> bool:return before[id]!=(str(d.creatures[id]) if d.creatures.has(id) else ""))
+			var wanted:=2 if rune=="IRTG" else 3
+			if card=="IS13": want(card+rune+" hits the hero",owes-d.heroes[1].health,mini(8,8*wanted))
+			elif card=="IS04":
+				var blows:=range(5,8).map(func(id: int) -> int:return d.creatures[id].damage)
+				blows.sort()
+				want(card+rune+" full blows",blows,[1,3,3] if rune=="IRTG" else [3,3,3])
+			else: want(card+rune+" reaches",[touched.size(),touched.all(func(id: int) -> bool:return card=="IS19" or (id>=5)==(side==1))],[wanted,true])
+	rune_growth()
+	rune_terms()
+
+## The first damage each creature takes as these attack unguarded.
+func hits(d: ELAllodsDuel, attackers: Array) -> Dictionary:
+	var seen:={}
+	var note:=func(data: Dictionary) -> void:
+		if data.get("kind")=="damage" and int(data.target)>=2 and not seen.has(int(data.target)): seen[int(data.target)]=int(data.amount)
+	d.event.connect(note)
+	fight(d,attackers,[])
+	d.event.disconnect(note)
+	return seen
+
+func rune_growth() -> void:
+	var hit:=func(code: String, body: String, attackers:=0) -> int:
+		var d:=fresh()
+		var foe:=spawn(d,1,body)
+		if attackers:
+			d=fresh()
+			foe=spawn(d,0,body)
+			d.toggle_attack(foe)
+			d.end_phase()
+		if code.begins_with("IS19"): enchanted(d,"IE02",1,foe)
+		if code.begins_with("IS19"): d.creatures[foe].enchantments[0].absorbed=d.turn_serial
+		if code.begins_with("IS19"): d.creatures[foe].enchantments[0].soaked=1
+		cast_first(d,code)
+		return d.creatures[foe].damage if d.creatures.has(foe) else -1
+	for row: Array in [["IS01",1,4],["IS03",2,4],["IS04",3,5],["IS12",4,6],["IL06",3,4],["IS19",1,3]]:
+		if p.definitions.has(row[0]): want(row[0]+" damage",[hit.call(row[0],"IC26"),hit.call(row[0]+"+EF","IC26")],[row[1],row[2]])
+	want("IS05 damage",[hit.call("IS05","IC26",1),hit.call("IS05+EF","IC26",1)],[2,4])
+	for row: Array in [["IS08",4,7],["IS18",2,5],["IL09",3,6]]:
+		if not p.definitions.has(row[0]): continue
+		for i in 2:
+			var d:=fresh()
+			enchanted(d,"IE09",1,spawn(d,0,"IC26"))
+			d.heroes[0].health=5
+			d.heroes[0].grave=["IC01"]
+			cast_first(d,row[0]+["","+EF"][i])
+			want(row[0]+" heals",d.heroes[0].health-5,row[1+i])
+	# Cards drawn, whatever they are.
+	for row: Array in [["IS11",1,2],["IS14",2,3],["IS17",1,2],["IS20",1,2],["IE17",1,2],["IL10",1,2]]:
+		if not p.definitions.has(row[0]): continue
+		for i in 2:
+			var d:=fresh("D03")
+			spawn(d,0,"IC26")
+			d.heroes[0].drawn.clear()
+			d.heroes[0].grave=["IC01"]
+			enchanted(d,"IE14",1,1)
+			cast_first(d,row[0]+["","+EF"][i])
+			want(row[0]+" draws",d.heroes[0].hand.size(),row[1+i])
+			if row[0]=="IS17" and i==1 and p.id=="el2": want("gear, two of it",d.heroes[0].hand.all(func(card: String) -> bool:return Runes.Data.CARDS[card].get("gear",false)))
+	var d:=fresh()
+	var x:=spawn(d,1,"IC26")
+	want("Fireworks in vain",d.valid_targets("IS02").has(x),false)
+	d.creatures[x].base_power=4
+	d.creatures[x].power=4
+	want("Fireworks with Extra Effect",[d.valid_targets("IS02"),d.valid_targets("IS02+EF")],[[],[x]])
+	# Strength an enchantment gives.
+	for row: Array in [["IE01",[8,9],[8,11]],["IE03",[11,9],[13,10]],["IE04",[8,8],[8,9]],["IE06",[9,7],[11,7]],["IE07",[11,7],[13,7]],["IE09",[6,7],[4,7]],["IL12",[10,7],[12,7]]]:
+		if not p.definitions.has(row[0]): continue
+		for i in 2:
+			d=fresh()
+			x=spawn(d,1 if row[0]=="IE09" else 0,"IC26")
+			cast_first(d,row[0]+["","+EF"][i])
+			want(row[0]+" strength",[d.creatures[x].power,d.creatures[x].toughness],row[1+i])
+	for i in 2:
+		var mark: String=["","+EF"][i]
+		d=fresh()
+		x=spawn(d,0,"IC26")
+		cast_first(d,"IE02"+mark)
+		d._damage(x,3)
+		want("hide absorbs"+mark,d.creatures[x].damage,2-i)
+		d._damage(x,1)
+		want("and is spent"+mark,d.creatures[x].damage,3-i)
+		var saved: Dictionary=JSON.parse_string(JSON.stringify({"format":"etherlords-duel","version":1,"state":d.snapshot()},"",true,true))
+		want("a spent hide is saved"+mark,ELAllodsDuel.new().restore(p,saved))
+		# Lightning on the wounded blocker's hero.
+		d=fresh()
+		x=spawn(d,0,"IC07")
+		var guard:=spawn(d,1,"IC26")
+		cast_first(d,"IE03"+mark)
+		var life: int=d.heroes[1].health
+		fight(d,[x],[[guard,x]])
+		want("Lethal Lightning"+mark,life-d.heroes[1].health,3+2*i)
+		d=fresh()
+		x=spawn(d,0,"IC01")
+		guard=spawn(d,1,"IC26")
+		d.heroes[1].health-=6
+		enchanted(d,"IE04",1,guard)
+		if i: d.creatures[guard].enchantments[-1].rune="EF"
+		life=d.heroes[1].health
+		fight(d,[x],[[guard,x]])
+		want("Helm"+mark,d.heroes[1].health-life,2+2*i)
+		d=fresh()
+		x=spawn(d,0,"IC26")
+		guard=spawn(d,1,"IC07")
+		enchanted(d,"IE08",1,guard)
+		if i: d.creatures[guard].enchantments[-1].rune="EF"
+		d.toggle_attack(x)
+		d.end_phase()
+		want("Crossbow shot",d.use_ability(guard,"island_bow",x))
+		want("Crossbow"+mark,d.creatures[x].damage,2+2*i)
+		d=fresh()
+		x=spawn(d,0,"IC01")
+		guard=spawn(d,1,"IC26")
+		enchanted(d,"IE13",1,guard)
+		if i: d.creatures[guard].enchantments[-1].rune="EF"
+		d.toggle_attack(x)
+		d.end_phase()
+		d.assign_block(guard,x)
+		want("Eagle sight"+mark,d.creatures[guard].power,9+2*i)
+		d=fresh()
+		x=spawn(d,0,"IC26")
+		enchanted(d,"IE14",1,1)
+		if i: d.heroes[1].enchantments[-1].rune="EF"
+		want("Barrier"+mark,hits(d,[x]),{x:1+i})
+		d=fresh()
+		x=spawn(d,1,"IC26")
+		cast_first(d,"IE15"+mark)
+		d.end_phase()
+		d.end_phase()
+		want("Fire Wall"+mark,d.creatures[x].damage,1+i)
+		d=fresh()
+		x=spawn(d,0,"IC26")
+		cast_first(d,"IE16"+mark)
+		var left: int=d.heroes[0].mana
+		d._destroy(x)
+		want("Regeneration"+mark,[d.creatures.has(x),left-d.heroes[0].mana],[true,2-i])
+		d=fresh()
+		cast_first(d,"IS16"+mark)
+		want("Claw"+mark,[d.cost("IC26"),d.cost("IC27"),d.cost("IC01")],[4-2*i,5-2*i,1])
+		cast_first(d,"IC26")
+		want("one spell only"+mark,d.cost("IC27"),8)
+		d=fresh()
+		x=spawn(d,1,"IC26")
+		life=d.heroes[1].health
+		d.heroes[1].maximum=40
+		d.heroes[1].health=30
+		cast_first(d,"IS13"+mark)
+		want("Goblin's Head"+mark,30-d.heroes[1].health,8+2*i)
+		d=fresh()
+		x=spawn(d,0,"IC26")
+		d.toggle_attack(x)
+		d.end_phase()
+		cast_first(d,"IS07"+mark)
+		want("Doll"+mark,d.creatures[x].power,6-2*i)
+		if not p.lia: continue
+		d=fresh()
+		x=spawn(d,0,"IC26")
+		d.heroes[1].health=20
+		life=d.heroes[0].health
+		cast_first(d,"IL12"+mark)
+		d._destroy(x)
+		want("Amulet"+mark,life-d.heroes[0].health,2+i)
+		d=fresh()
+		d.heroes[0].grave=["IC29","IC23","IC16"]
+		want("Scroll"+mark,d.valid_grave_targets("IL08"+mark,0),[2] if i==0 else [1,2])
+
+## What ends later, what spares its own, what reaches further.
+func rune_terms() -> void:
+	# Extra Duration, turn by turn: [card, who bears it, the state asked for
+	# after each half of a round], usual and prolonged.
+	var line:=func(code: String, side: int, ask: Callable, attack:=false) -> Array:
+		var d:=fresh()
+		var x:=spawn(d,side,"IC26")
+		if code.begins_with("IS02"): d.creatures[x].power=2
+		if code.begins_with("IS15"): d.creatures[x].resting=true
+		if attack:
+			d.toggle_attack(x)
+			d.end_phase()
+		d.heroes[0].grave=["IC01"]
+		cast_first(d,code)
+		var seen: Array=[ask.call(d,x)]
+		for i in 9:
+			d.end_phase()
+			seen.append(ask.call(d,x))
+		return seen
+	# One turn each, from the cast on: mine, his, mine, his.
+	var term:=func(card: String, side: int, ask: Callable, usual: int, longer: int, attack:=false) -> void:
+		for i in 4:
+			var seen: Array=line.call(card+"+DU".repeat(i),side,ask,attack)
+			want(card+" lasts"+"+DU".repeat(i),seen.find(false) if false in seen else 99,usual if i==0 else longer+2*(i-1))
+	term.call("IS10",0,func(d: ELAllodsDuel, x: int) -> bool:return d.has_flag(x,"Elusive"),1,3)
+	term.call("IS02",1,func(d: ELAllodsDuel, x: int) -> bool:return d.creatures[x].resting,1,3)
+	term.call("IS15",1,func(d: ELAllodsDuel, x: int) -> bool:return d.creatures[x].resting,3,5)
+	term.call("IS07",0,func(d: ELAllodsDuel, x: int) -> bool:return d.creatures[x].power==6,1,3,true)
+	term.call("IC11",0,func(d: ELAllodsDuel, x: int) -> bool:return d.creatures[x].power==10,2,3)
+	term.call("IE10",1,func(d: ELAllodsDuel, x: int) -> bool:return d.cannot_rise(x),2,4)
+	term.call("IE11",1,func(d: ELAllodsDuel, _x: int) -> bool:return d._enchantment_count(1,"IE11")>0,2,4)
+	term.call("IS16",1,func(d: ELAllodsDuel, _x: int) -> bool:return d._claw_ready(0),1,3)
+	var sees:=func(d: ELAllodsDuel, _x: int) -> bool:return d.heroes[0].has("vision")
+	want("Vision comes back",line.call("IE17+DU",1,sees).slice(0,6),[true,false,true,false,false,false])
+	want("Vision comes back three times",line.call("IE17+DU+DU+DU",1,sees),[true,false,true,false,true,false,true,false,false,false])
+	if p.lia:
+		term.call("IL04",1,func(d: ELAllodsDuel, x: int) -> bool:return d.creatures[x].power==7,1,2)
+		term.call("IL08",1,func(d: ELAllodsDuel, _x: int) -> bool:return d.army(0).size()==1,1,3)
+	# Enemy Filter.
+	var d:=crowd("")
+	cast_first(d,"IS03+FI")
+	want("filtered fog",range(2,8).map(func(id: int) -> int:return d.creatures[id].damage),[0,0,0,2,2,2])
+	if p.lia:
+		d=crowd("")
+		cast_first(d,"IL12+FI")
+		d._destroy(2)
+		want("filtered Amulet",[d.heroes[0].health,d.heroes[1].health],[8,6])
+	# Extra Area where the card already works on several.
+	for i in 2:
+		var mark: String=["","+AR"][i]
+		d=fresh()
+		var big:=spawn(d,0,"IC26")
+		cast_first(d,"IC05"+mark)
+		d.toggle_attack(big)
+		want("Pack Leader"+mark,d.creatures[big].power,8+i)
+		d=fresh()
+		cast_first(d,"IC15"+mark)
+		var ground:=spawn(d,1,"IC26")
+		var flyer:=spawn(d,1,"IC27")
+		d._destroy(2)
+		want("Foxbat"+mark,[d.creatures[ground].damage,d.creatures[flyer].damage],[i,1])
+		d=fresh()
+		ground=spawn(d,1,"IC26")
+		flyer=spawn(d,1,"IC27")
+		cast_first(d,"IE15"+mark)
+		d.end_phase()
+		d.end_phase()
+		want("Fire Wall and flyers"+mark,[d.creatures[ground].damage,d.creatures[flyer].damage],[1,i])
+		d=fresh()
+		big=spawn(d,0,"IC26")
+		var home:=spawn(d,0,"IC26")
+		enchanted(d,"IE14",1,1)
+		if i: d.heroes[1].enchantments[-1].rune="AR"
+		want("Barrier and reserves"+mark,hits(d,[big]),{big:1,home:1} if i else {big:1})
+		d=crowd("IS18")
+		enchanted(d,"IE11",1,0)
+		cast_first(d,"IS20"+mark)
+		want("Traps Key"+mark,[d.heroes[0].enchantments.size(),range(2,8).filter(func(id: int) -> bool:return d.creatures[id].enchantments.is_empty()).size()],[0,3*i])
+		# The Banshee's bolt, and what is taken from a graveyard.
+		var rune: String=["+TG","+AR"][i]
+		d=fresh()
+		cast_first(d,"IC20"+rune)
+		d.creatures[2].sick=false
+		for n in 3: spawn(d,1,"IC26")
+		want("bolt",d.use_ability(2,"island_bolt",4))
+		var struck:=range(3,6).map(func(id: int) -> int:return d.creatures[id].damage)
+		want("bolt"+rune,[d.creatures[4].damage,struck.count(2)],[2,2+i])
+	for row: Array in [["IS14",4,2],["IL09",2,2]]:
+		if not p.definitions.has(row[0]): continue
+		d=crowd("")
+		cast_first(d,row[0]+"+TG")
+		want(row[0]+" twice",[d.heroes[0].hand.size(),d.heroes[0].grave.size()],[row[1],row[2]])
+	if p.lia:
+		d=crowd("")
+		cast_first(d,"IL01+TG")
+		want("Rat eats two",[d.creatures[8].power,d.creatures[8].toughness,d.heroes[0].grave.size()+d.heroes[1].grave.size()],[3,3,6])
+		for card: String in ["IL05","IL08"]:
+			d=crowd("")
+			cast_first(d,card+"+TG")
+			want(card+" raises two",[d.heroes[0].grave.size(),d.army(0).size()],[2,6 if card=="IL05" else 5])
+
+## Every set of different kinds a card can hold, and its repeats two, three and
+## eight times over.
+func sets_of(card: String) -> Array[String]:
+	var result: Array[String]=[]
+	var kinds: Array=Runes.KINDS.keys().filter(func(rune: String) -> bool:return p.fits(card,rune))
+	for mask in range(1,1<<kinds.size()):
+		var code:=card
+		for i in kinds.size():
+			if mask&(1<<i)==0 or code.is_empty(): continue
+			code=Runes.with(code,kinds[i]) if p.fits(code,kinds[i]) else ""
+		if not code.is_empty(): result.append(code)
+	for rune: String in Runes.REPEATS:
+		var code:=card
+		while rune in kinds and p.fits(code,rune):
+			code=Runes.with(code,rune)
+			if Runes.kinds(code).size() in [2,3,8]: result.append(code)
+	return result
+
+## Every card with every such set: its price, its text, what it does and that it
+## is the same whichever rune was put on first.
+func rune_sets() -> void:
+	var random:=RandomNumberGenerator.new()
+	random.seed=5
+	var tried:=0
+	for card: String in p.definitions:
+		var row: Dictionary=Runes.Data.CARDS[card]
+		var spoken: Array=[p.card_description(card)]
+		for code in sets_of(card):
+			tried+=1
+			var there:=Runes.set_of(code)
+			var runes:=Runes.kinds(code)
+			var strong:=Runes.count(there,"IREF")
+			var further:=Runes.count(there,"IRTG")
+			var area:=Runes.has(there,"IRAR")
+			want(code+" is known",p.prepare(code))
+			for turn in 3:
+				var made:=card
+				var left: Array=runes.duplicate()
+				while not left.is_empty():
+					var rune: String=left.pop_at(random.randi()%left.size())
+					want(code+" takes %s after %s"%[rune,made],p.fits(made,rune))
+					made=Runes.with(made,rune)
+				want(code+" in another order",made,code)
+			for rune: String in runes: want(code+" gives a rune back",Runes.kinds(Runes.without(code,rune)).size(),runes.size()-1)
+			want(code+" as a number",[Runes.by_number(Runes.number(there)),ELSpellCharges.loose_rune(ELSpellCharges.loose_page(code),card)],[there,code])
+			for rune: String in Runes.KINDS:
+				var why:=Runes.refusal(p,code,rune)
+				if not why.is_empty(): want(code+" reason in Russian: "+why,ELAllodsText.WORDS.has(why))
+			var price: int=row.cost
+			for rune: String in runes: price+=d_cost(Runes.make(card,rune))-int(row.cost)
+			want(code+" price",d_cost(code),maxi(0,price))
+			var said:=p.card_description(code)
+			want(code+" says something of its own",spoken.has(said),false)
+			spoken.append(said)
+			want(code+" text is whole: "+said,["{","}","[","]","|","%"].any(func(mark: String) -> bool:return said.contains(mark)),false)
+			var named: Array=[]
+			if further>1: named.append(further)
+			if strong>0 and row.type=="Creature": named.append("+%d/+%d"%[strong*Runes.size(row.cost),strong*Runes.size(row.cost)])
+			elif strong>0:
+				for key: String in Runes.GROWN[card]:
+					# With the area, the Fireball has no lesser blow.
+					if key in ["price","en","ru"] or (key=="rest" and area) or (key=="draw" and card=="IS11" and strong==1): continue
+					named.append(absi(int(Runes.GROWN[card][key][0])+strong*(int(Runes.GROWN[card][key][1])-int(Runes.GROWN[card][key][0]))))
+			if Runes.has(there,"IREN"): named.append(Runes.toll(row.cost))
+			for number: Variant in named: want("%s names %s: %s"%[code,str(number),said],said.contains(str(number)))
+			set_cast(card,code)
+	print("   sets of runes tried: ",tried)
+
+## Casts a card with its runes and the plain one on the same table of five
+## against five, and counts what is different.
+func set_cast(card: String, code: String) -> void:
+	var row: Dictionary=Runes.Data.CARDS[card]
+	var there:=Runes.set_of(code)
+	var strong:=Runes.count(there,"IREF")
+	var further:=Runes.count(there,"IRTG")
+	var area:=Runes.has(there,"IRAR")
+	var d:=crowd(card,5)
+	for side in 2: d.heroes[side].grave=["IC01","IC01","IC01","IC01","IC01","IC01","IC01"]
+	if not d.phase_allows(card):
+		d.toggle_attack(2)
+		d.end_phase()
+	var side:=d.active_side()
+	for h: Dictionary in d.heroes:
+		h.health=50
+		h.maximum=100
+	d.heroes[side].mana=80
+	d._give_card(side,code)
+	var i: int=d.heroes[side].hand.size()-1
+	var offered:={}
+	for move: Dictionary in d.island_commands(i): offered[move.card]=true
+	want(code+" two choices",offered.keys(),[card,code])
+	if not offered.has(code): return
+	var before:={}
+	for id: int in range(2,12): before[id]=str(d.creatures[id])
+	var struck:={}
+	var note:=func(data: Dictionary) -> void:
+		if data.get("kind")=="damage": struck[int(data.target)]=int(data.amount)
+	d.event.connect(note)
+	var move: Dictionary=d.island_commands(i).filter(func(m: Dictionary) -> bool:return m.card==code)[0]
+	want(code+" named by its command",[d.version_of({"card":card,"power":move.power}),move.power],[code,power_of(code)])
+	var copy:=d.search_copy()
+	want(code+" cast "+d.error,d.cast(i,move.target,move.grave,move.power))
+	d.event.disconnect(note)
+	want(code+" from its command",ELCombatSearch.apply(copy,move))
+	want(code+" the same there",hash([d.creatures,d.heroes,d.rng_state]),hash([copy.creatures,copy.heroes,copy.rng_state]))
+	want(code+" paid",80-d.heroes[side].mana,d_cost(code))
+	if Runes.has(there,"IREN"): want(code+" paid with health",struck.get(side),Runes.toll(row.cost))
+	if row.type=="Creature":
+		var body: Dictionary=p.table("CombatCreatures")[card]
+		var born: Dictionary=d.creatures[12]
+		var more:=strong*Runes.size(row.cost)+(1+further if card=="IL01" else 0)+(2 if card=="IC11" and area else 0)
+		want(code+" arrives",[born.power,born.toughness],[int(body.Power)+more,int(body.Toughness)+more])
+		if Runes.has(there,"IRRA") and card!="IC17": want(code+" attacks at once",d.can_attack(12))
+	var enemy: bool=row.get("target")!="ally"
+	var touched:=range(2,12).filter(func(id: int) -> bool:return before[id]!=(str(d.creatures[id]) if d.creatures.has(id) else ""))
+	if row.get("target") in ["enemy","ally","enchantment"] and card not in ["IS04","IS13"]:
+		want(code+" reaches",[touched.size(),touched.all(func(id: int) -> bool:return card=="IS19" or (id>=7)==enemy)],[5 if area else mini(5,1+further),true])
+	var blow: int={"IC08":1,"IC13":2,"IC22":1,"IC23":3,"IC27":2,"IL04":1}.get(card,-1)
+	if Runes.GROWN.has(card) and row.type=="Sorcery" and Runes.GROWN[card].has("hit"): blow=int(row.get("damage",Runes.GROWN[card].hit[0]))+strong*(int(Runes.GROWN[card].hit[1])-int(Runes.GROWN[card].hit[0]))
+	struck.erase(side)
+	if blow>=0 and card!="IS13":
+		var fair: Array=struck.values()
+		if card=="IS04":
+			fair.sort()
+			want(code+" full blows",fair.count(blow),5 if area else mini(5,1+further))
+		else: want(code+" strikes with %d: %s"%[blow,str(fair)],not fair.is_empty() and fair.all(func(amount: int) -> bool:return amount==blow))
+		if card=="IS03": want(code+" spares its own",struck.keys().any(func(id: int) -> bool:return id<7),not Runes.has(there,"IRFI"))
+	if card=="IS13": want(code+" turns on the hero",50-d.heroes[1-side].health,mini(50,(8+2*strong)*(5 if area else mini(5,1+further))))
+	if card=="IS14": want(code+" draws",[d.heroes[side].hand.size(),d.heroes[side].grave.size()],[mini(d.heroes[side].hand.size(),(2+strong)*mini(7,1+further)),maxi(0,7-1-further)])
+	if card in ["IS08","IS18","IL09"]:
+		var gain: int={"IS08":4,"IS18":2,"IL09":3}[card]+3*strong-(Runes.toll(row.cost) if Runes.has(there,"IREN") else 0)
+		want(code+" heals",d.heroes[side].health-50,gain)
+	var saved: Dictionary=JSON.parse_string(JSON.stringify({"format":"etherlords-duel","version":1,"state":d.snapshot()},"",true,true))
+	var again:=ELAllodsDuel.new()
+	want(code+" save "+again.error,again.restore(p,saved))
+	if again.error.is_empty(): want(code+" save state",JSON.stringify(d.snapshot()).hash(),JSON.stringify(again.snapshot()).hash())
+	else: printerr(code," ",again.error)
+
+## Runes on the cards of the original races in the deck of an Allods hero.
+func host_runes() -> void:
+	var tried:=0
+	for card: String in p.table("CombatSpells").keys():
+		if Runes.Data.CARDS.has(card) or Runes.is_kind(card) or card.contains(Runes.MARK): continue
+		var codes: Array[String]=[]
+		var full:=[card,card]
+		for rune: String in Runes.KINDS:
+			if not p.fits(card,rune): continue
+			codes.append(Runes.make(card,rune))
+			if rune in Runes.REPEATS: codes.append(Runes.make(card,[rune,rune,rune]))
+			# All it takes at once, with one more target and with the area.
+			for n in 2:
+				if p.fits(full[n],rune) and rune!=["IRAR","IRTG"][n]: full[n]=Runes.with(full[n],rune)
+		for code: String in full:
+			if Runes.kinds(code).size()>1 and not codes.has(code): codes.append(code)
+		for code in codes:
+			var rune:=Runes.set_of(code)
+			want(code+" is known",p.prepare(code))
+			want(code+" text",p.card_description(code).length()>p.card_description(card).length())
+			var d:=fresh()
+			for side in 2:
+				for i in 3:
+					var id:=spawn(d,side,"IC26")
+					d.creatures[id].base_power=3
+					d._refresh_stats(d.creatures[id])
+			for h: Dictionary in d.heroes:
+				h.grave=["IC01","IC07"]
+				h.channels=12
+				h.mana=60
+				h.health=20
+				h.maximum=60
+			for i in 5:
+				d._give_card(0,"IS01")
+				d._give_card(1,"IS01")
+			if not d.phase_allows(card):
+				d.toggle_attack(2)
+				d.end_phase()
+			var side:=d.active_side()
+			d._give_card(side,code)
+			var at: int=d.heroes[side].hand.size()-1
+			var moves:=d.island_commands(at).filter(func(m: Dictionary) -> bool:return m.card==code)
+			var usual:=d.island_commands(at).filter(func(m: Dictionary) -> bool:return m.card==card)
+			if moves.is_empty() or usual.is_empty(): continue
+			tried+=1
+			var plain:=d.search_copy()
+			var mana: int=d.heroes[side].mana
+			want(code+" cast "+d.error,ELCombatSearch.apply(d,moves[0]) and ELCombatSearch.apply(plain,usual[0]))
+			var price: int=mana-d.heroes[side].mana
+			if ELCatalog.rule(p,card).get("effect")!="mana" and rune=="EN": want(code+" cheaper",plain.heroes[side].mana<d.heroes[side].mana or plain.heroes[side].mana==0)
+			if rune!="EN": want(code+" does something of its own",outcome(d)!=outcome(plain))
+			var saved: Dictionary=JSON.parse_string(JSON.stringify({"format":"etherlords-duel","version":1,"state":d.snapshot()},"",true,true))
+			var again:=ELAllodsDuel.new()
+			want(code+" save "+again.error,again.restore(p,saved))
+			if again.error!="": printerr(code," ",again.error)
+	want("original cards tried",tried>400)
+	print("   original cards with a rune cast: ",tried)
 
 func bodies() -> void:
 	for code in ["IC03","IC08","IC13","IC23","IC29","IC11"]:
@@ -556,9 +1204,10 @@ func spells() -> void:
 	var d:=fresh()
 	var x:=spawn(d,1,"IC11")
 	var y:=spawn(d,1,"IC04")
-	play(d,"IR02",x)
-	want("split hit",d.creatures[x].damage,2)
-	want("other hit",not d.creatures.has(y))
+	play(d,"IS01+TG",x)
+	want("split hit",d.creatures[x].damage,1)
+	want("other hit",d.creatures[y].damage,1)
+	d._damage(x,1)
 	play(d,"IS01",x)
 	want("Arrow kills",not d.creatures.has(x))
 	x=spawn(d,0,"IC07")
@@ -567,7 +1216,7 @@ func spells() -> void:
 	play(d,"IS04",y)
 	want("Fireball primary",not d.creatures.has(y))
 	want("Fireball splash one army",[d.creatures[z].damage,d.creatures[x].damage],[1,0])
-	play(d,"IR05")
+	play(d,"IS03+FI")
 	want("filtered fog",not d.creatures.has(z) and d.creatures[x].damage==0)
 	d.heroes[0].health-=1
 	play(d,"IS08")
@@ -658,11 +1307,11 @@ func spells() -> void:
 	x=spawn(d,1,"IC07")
 	y=spawn(d,1,"IC14")
 	spawn(d,1,"IC02")
-	play(d,"IR03")
+	play(d,"IS02+AR")
 	want("area checks printed limit",[d.creatures[x].resting,d.creatures[y].resting],[true,false])
 	d=fresh()
 	x=spawn(d,1,"IC07")
-	play(d,"IR04",x)
+	play(d,"IS02+DU",x)
 	d.end_phase()
 	want("skip first recovery",d.creatures[x].resting)
 	d.end_phase()
@@ -692,11 +1341,11 @@ func life() -> void:
 	want("one return only",h.hand,["IS01","IC02"])
 	d=fresh()
 	id=spawn(d,0,"IC02")
-	d._give_card(0,"IS10",ELSpellCharges.loose_page("IR11"))
+	d._give_card(0,"IS10",ELSpellCharges.loose_page("IS10+TG"))
 	want("a rune's card always asks",ELAllodsChoices.needed(d,0))
-	want("the rune says why not",[d.version_error(0,"IS10"),d.version_error(0,"IR11")],["","This rune needs a second eligible creature."])
+	want("the rune says why not",[d.version_error(0,"IS10"),d.version_error(0,"IS10+TG")],["","This rune needs a second eligible creature."])
 	spawn(d,0,"IC01")
-	want("now both are possible",d.version_error(0,"IR11"),"")
+	want("now both are possible",d.version_error(0,"IS10+TG"),"")
 	d._give_card(0,"IS10")
 	want("the copy without one is cast at once",ELAllodsChoices.needed(d,1),false)
 	d=fresh()
@@ -755,13 +1404,13 @@ func life() -> void:
 	want("Deer only once",d.heroes[0].mana,d.heroes[0].channels)
 
 func durations() -> void:
-	for code: String in ["IE10","IR13","IR14"]:
+	for code: String in ["IE10","IE10+TG","IE10+DU"]:
 		var d:=fresh()
 		var x:=spawn(d,1,"IC07")
 		var y:=spawn(d,1,"IC07")
 		play(d,code,x)
-		want("second paralysis "+code,d.creatures[y].resting,code=="IR13")
-		for i in (2 if code=="IR14" else 1):
+		want("second paralysis "+code,d.creatures[y].resting,code=="IE10+TG")
+		for i in (2 if code=="IE10+DU" else 1):
 			d.end_phase()
 			want("paralysis holds "+code,d.creatures[x].resting and not d.can_attack(x))
 			d.end_phase()
@@ -796,7 +1445,7 @@ func durations() -> void:
 	want("fresh hide on enemy turn",d.creatures[x].damage,0)
 	d._destroy(x)
 	want("destruction ignores hide",not d.creatures.has(x))
-	for code in ["IE15","IR15","IR16"]:
+	for code in ["IE15","IE15+FI","IE15+EF"]:
 		d=fresh()
 		x=spawn(d,0,"IC01")
 		var y:=spawn(d,1,"IC01")
@@ -806,10 +1455,10 @@ func durations() -> void:
 		d.end_phase()
 		want("no early damage",d.creatures.has(y))
 		d.end_phase()
-		want("wall ground only "+code,[d.creatures.has(x),d.creatures.has(y),d.creatures.has(z),d.creatures[q].damage],[code=="IR15",false,true,2 if code=="IR16" else 1])
+		want("wall ground only "+code,[d.creatures.has(x),d.creatures.has(y),d.creatures.has(z),d.creatures[q].damage],[code=="IE15+FI",false,true,2 if code=="IE15+EF" else 1])
 	d=fresh()
 	x=spawn(d,0,"IC07")
-	play(d,"IR12",x)
+	play(d,"IS10+DU",x)
 	d.end_phase()
 	d.end_phase()
 	want("duration through next attack",d.has_flag(x,"Elusive"))
@@ -817,8 +1466,12 @@ func durations() -> void:
 	want("Elusive ends",not d.has_flag(x,"Elusive"))
 	d=fresh()
 	x=spawn(d,0,"IC07",true)
-	play(d,"IR10")
-	want("fresh all ready",d.can_attack(x))
+	var also:=spawn(d,0,"IC01",true)
+	play(d,"IS06+AR")
+	want("fresh all ready",d.can_attack(x) and d.can_attack(also))
+	d=fresh()
+	x=spawn(d,0,"IC07",true)
+	play(d,"IS06+DU",x)
 	d.toggle_attack(x)
 	d.end_phase()
 	d.end_phase()
@@ -847,7 +1500,7 @@ func powers() -> void:
 	d.assign_block(b,a)
 	want("released bow fires",d.use_ability(b,"island_bow",a))
 	want("bow consumes guard",not d.ready(b) and not d.creatures.has(a))
-	for code in ["IS05","IR07","IR08","IS07"]:
+	for code in ["IS05","IS05+AR","IS05+EF","IS07"]:
 		d=fresh()
 		a=spawn(d,0,"IC14")
 		b=spawn(d,0,"IC11")
@@ -858,9 +1511,9 @@ func powers() -> void:
 		play(d,code)
 		var spent: int=d.heroes[1].maximum
 		d.end_phase()
-		var hit:=1 if code=="IS07" else (0 if code=="IR08" else 2)
+		var hit:=1 if code=="IS07" else (0 if code=="IS05+EF" else 2)
 		want("committed attack "+code,spent-d.heroes[1].health,hit)
-		want("reserve "+code,d.creatures.has(home),code!="IR07")
+		want("reserve "+code,d.creatures.has(home),code!="IS05+AR")
 	d=fresh()
 	a=spawn(d,0,"IC07")
 	b=spawn(d,1,"IC11")
@@ -1189,16 +1842,16 @@ func delayed_scores() -> void:
 		spawn(table, 0, "IC26")
 		spawn(table, 1, "IC26")
 	play(single, "IE10", 3)
-	play(double, "IR14", 3)
+	play(double, "IE10+DU", 3)
 	want("a longer Paralyse is worth more", double.delayed_worth(1) < single.delayed_worth(1))
-	play(double, "IR12", 2)
+	play(double, "IS10+DU", 2)
 	want("a longer Invisibility is worth more", double.delayed_worth(0) > 0.8)
 	single = fresh()
 	double = fresh()
 	for table: ELAllodsDuel in [single, double]:
 		for i in 2: spawn(table, 1, "IC07")
 	play(single, "IE15")
-	play(double, "IR16")
+	play(double, "IE15+EF")
 	want("a stronger Fire Wall is worth more", double.delayed_worth(0) > single.delayed_worth(0))
 
 ## Two positions from guided games. Both interactions matter late in a duel,
@@ -1219,7 +1872,7 @@ func late_turns() -> void:
 	want("Gauntlets give immediate orders",d.toggle_attack(g))
 	d.end_phase()
 	var before: int=d.heroes[0].health
-	play(d,"IR08")
+	play(d,"IS05+EF")
 	play(d,"IS05")
 	want("Hide absorbed one of six",d.creatures[g].damage,5)
 	want("Cyclops guards",d.assign_block(giant,g))
@@ -1355,7 +2008,7 @@ func printed_text() -> void:
 	other=spawn(d,1,"IC01")
 	enchanted(d,"ETAM",1,guard)
 	want("screened creature cannot be chosen",d.valid_targets("IS02").has(guard),false)
-	play(d,"IR03")
+	play(d,"IS02+AR")
 	want("Extra Area rests a screened creature",[d.creatures[guard].resting,d.creatures[other].resting],[true,true])
 	# The guard blocked and lived, however its attacker died.
 	d=fresh()
@@ -1414,5 +2067,5 @@ func originals() -> void:
 		# A rune is a way to cast a spell: a copy in the hand is the spell, with
 		# the rune still on it.
 		d=fresh()
-		d._give_card(0,"IR13")
-		want("woven rune",[d.heroes[0].hand,d.rune_at(0,0)],[["IE10"],"IR13"])
+		d._give_card(0,"IE10+TG")
+		want("woven rune",[d.heroes[0].hand,d.rune_at(0,0)],[["IE10"],"IE10+TG"])

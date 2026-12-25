@@ -12,8 +12,8 @@
 	{"center": [30, 29], "radius": [13, 9], "ragged": 1.5, "kind": 0, "mix": [{"kind": 1, "share": 0.4, "grain": 6}]}
 ],
 "roads": [
-	{"path": [[18, 29], [25, 30], [29, 29.5], [34, 29], [42, 28]], "width": 1.5},
-	{"path": [[46, 8], [46, 5]], "width": 1.4}
+	{"path": [[18, 29.6], [22, 29.6], [25, 29.4], [29, 29.2], [34, 28.4], [39.6, 28.6]], "width": 1.5, "wobble": 0.3},
+	{"path": [[46.5, 8], [46.5, 5]], "width": 1.4}
 ],
 "clearings": [
 	{"center": [13.5, 47], "radius": [10, 7.5], "ragged": 0.8},
@@ -49,7 +49,7 @@
 	{"prefab": "gipath_smithy", "at": [26, 28], "name": "SMITHY"}
 ],
 "place": [
-	["SFortTower01", 48, 14, 0, {"name": "TOWER"}], ["ei:crate", 43, 9, 0], ["ei:gipath_hut2", 19, 31, 0], ["ei:gipath_hut4", 37, 31, 0], ["ei:well", 35, 29, 0], ["ei:signpost1", 23, 28, 0],
+	["SFortTower01", 48, 14, 0, {"name": "TOWER"}], ["ei:crate", 43, 9, 0], ["ei:gipath_hut2", 19, 31, 0], ["ei:gipath_hut4", 37, 31, 0], ["ei:well", 35, 30, 0], ["ei:signpost1", 23, 27, 0],
 	["ei:barrel", 33, 32, 0], ["ei:barrel", 34, 31, 0], ["ei:barrel", 24, 31, 0], ["ei:barrel", 24, 32, 0], ["BlackSettlement06", 22, 33, 0], ["ei:crate", 24, 33, 0],
 	["ei:wheel", 24, 34, 0], ["ei:gipath_hut6", 20, 25, 0], ["ei:gipath_hut3", 36, 24, 0], ["ei:earth_heap", 16, 10, 0, {"name": "SPROUT"}], ["Green_Bush_Leaf02", 17, 10, 0, {"over": true}], ["ei:fern", 18, 10, 0, {"over": true}], ["ei:rack_wheel", 33, 34, 0],
 	["ei:khad_forge", 36, 33, 0]
@@ -80,13 +80,13 @@
 	"alpha": {"title": "AL_N_ALPHA", "shape": "BlackMainHero-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
 	"cluster": {"title": "AL_N_CLUSTER", "shape": "Cluster", "hero": true, "level": 8, "hp": 31, "deck": {}},
 	"soldier": {"title": "AL_N_SYNTHET", "shape": "BlackMaleWarrior-1", "hero": true, "level": 8, "hp": 31, "deck": {}},
-	"villager": {"title": "AL_N_VILLAGER", "shape": "Allods-D08", "hero": true, "level": 8, "hp": 31, "deck": {}}
+	"villager": {"title": "AL_N_VILLAGER", "shape": "Allods-V02", "hero": true, "level": 8, "hp": 31, "deck": {}}
 },
 "actors": [
 	{"name": "ZAK", "mob": "zak", "player": 1, "at": [31, 30], "turn": 0},
 	{"name": "BABUR", "mob": "babur", "player": 6, "at": [29, 30], "turn": 0},
 	{"name": "NAYA", "mob": "naya", "player": 6, "at": [33, 29], "turn": 0},
-	{"name": "VILLAGER", "mob": "villager", "player": 6, "at": [25, 27], "turn": 0},
+	{"name": "VILLAGER", "mob": "villager", "player": 6, "at": [25, 28], "turn": 0},
 	{"name": "KONNAR", "mob": "konnar", "player": 2, "at": [13, 44], "turn": 0},
 	{"name": "CHAOT1", "mob": "chaot", "player": 2, "at": [10, 45], "turn": 0},
 	{"name": "CHAOT2", "mob": "chaot2", "player": 2, "at": [16, 46], "turn": 0},

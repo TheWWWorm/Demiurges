@@ -5,23 +5,28 @@ extends ELAllodsPanel
 signal chosen(command: Dictionary)
 signal cancelled
 const PAGE:=5
+## The two large cards of a choice between the plain spell and its runes.
+const VERSION:=Vector2(400,548)
 var actions: Array=[]
 var heading:=""
 var battle: ELAllodsDuel
 var offset:=0
 var vision:=false
+## Whether the plain card and the one with its runes are on offer.
+var paired:=false
 var _tiles: Array[Button]=[]
 var _active: Button
 
 static func needed(d: ELAllodsDuel, index: int) -> bool:
 	var cards: Array=d.heroes[d.active_side()].hand
 	if index<0 or index>=cards.size(): return false
-	var key: String=cards[index]
-	if not d.island(key): return false
-	if d.target_kind(key) in ["grave","enchantment","draw"] or key=="IC11": return true
-	# A card with a rune always shows both versions, also when only one of them
+	# A card with runes always shows both versions, also when only one of them
 	# can be cast: the other one says why not.
-	return not d.rune_at(d.active_side(),index).is_empty()
+	return _picks(d,cards[index]) or not d.rune_at(d.active_side(),index).is_empty()
+
+## Whether a card of the islands asks for more than a click on the field.
+static func _picks(d: ELAllodsDuel, code: String) -> bool:
+	return d.island(code) and (d.target_kind(code) in ["grave","enchantment","draw"] or ELAllodsProfile.base(code)=="IC11")
 
 ## Question the Dead always draws two. In an island duel the identity of
 ## our payment matters only if we can bring that creature back later.
@@ -38,33 +43,68 @@ func _start(d: ELAllodsDuel, title: String, peek:=false) -> void:
 	battle=d
 	heading=title
 	vision=peek
+	paired=false
 	actions.clear()
 	offset=0
 	shade.color=Color(0.018,0.008,0.002,0.57)
 	_margin=Vector2(-30,-44)
 	_fit()
 
-func offer(d: ELAllodsDuel, index: int) -> void:
+## The plain card and the card with all its runes side by side.
+func _versions(d: ELAllodsDuel, index: int, made: String) -> void:
 	var owner:=d.active_side()
 	var held: String=d.heroes[owner].hand[index]
-	var targets:=d.target_kind(held)
+	_start(d,"Choose a spell")
+	paired=true
+	var legal:=d.island_commands(index)
+	for code: String in [held,made]:
+		var line:=read_card(d.catalogue(),code)
+		line.price=d.cost(code)
+		line.title=d.card_name(held)
+		line.runes=ELAllodsRunes.kinds(code)
+		line.tag=d.catalogue().rune_caption(code) if code==made else _t("Without runes")
+		var moves:=legal.filter(func(move: Dictionary) -> bool: return move.card==code)
+		if moves.is_empty():
+			line.blocked=true
+			line.hint=_t("Needs %d ether, you have %d")%[d.cost(code),d.available_mana(owner)] if d.available_mana(owner)<d.cost(code) else _t(d.version_error(index,code))
+			line.move={}
+		else:
+			line.move=moves[0].duplicate()
+			if _picks(d,code): line.move.pick=code
+			# The next click selects a figure or a portrait in the arena.
+			elif d.target_kind(code)!="none" and (line.move.target>=0 or not d.island(code)): line.move.target=-2
+		actions.append(line)
+	_render()
+
+func offer(d: ELAllodsDuel, index: int, picked:="") -> void:
+	var owner:=d.active_side()
+	var made:=d.rune_at(owner,index)
+	if picked.is_empty() and not made.is_empty():
+		_versions(d,index,made)
+		return
+	var code: String=d.heroes[owner].hand[index] if picked.is_empty() else picked
+	var held:=ELAllodsProfile.base(code)
+	var targets:=d.target_kind(code)
 	_start(d,{"IS11":"Clairvoyance   ·   Take a spell","IC11":"Choose who to strengthen",
 		"IS19":"Acid Blast   ·   Choose an enchantment"}.get(held,
 		d.card_name(held)+"   ·   "+_t("Choose a creature") if targets=="grave" else "Choose a spell"))
-	var legal:=d.island_commands(index)
+	var legal:=d.island_commands(index).filter(func(move: Dictionary) -> bool: return move.card==code)
 	if held=="IS14" and not legal.is_empty() and _spend_oldest(d,owner):
 		_choose(legal[0])
 		return
 	var offered:={}
 	for move: Dictionary in legal:
-		var key: String=move.card
 		var id: int=move.target
 		var slot: int=move.grave
 		var line: Dictionary
-		if key=="IS11":
+		if held=="IS11":
 			var pick: Dictionary=d.draw_menu(owner)[slot]
 			line=read_card(d.catalogue(),pick.card)
-			if not pick.rune.is_empty(): line.hint=_t("Rune: %s")%d.catalogue().rune_caption(pick.rune)
+			if not pick.rune.is_empty():
+				line.runes=ELAllodsRunes.kinds(pick.rune)
+				line.hint=d.catalogue().rune_caption(pick.rune)
+				line.note=line.hint
+				if line.runes.size()>1 and _line_width(line.hint,14)>230: line.hint=_t("Runes: %d")%line.runes.size()
 		elif targets=="grave" and id>=0:
 			var grave: Array=d.heroes[id].grave
 			var card: String=grave[slot]
@@ -74,7 +114,7 @@ func offer(d: ELAllodsDuel, index: int) -> void:
 			line=read_card(d.catalogue(),card)
 			line.hint=_t("Your graveyard" if id==owner else "Enemy graveyard")
 			if grave.count(card)>1: line.hint+="   ×"+str(grave.count(card))
-		elif key=="IS19":
+		elif held=="IS19":
 			line=read_card(d.catalogue(),d._enchantment_by_id(id,slot).card)
 			var wearer: Dictionary=d.creatures[id]
 			line.erase("price")
@@ -82,9 +122,9 @@ func offer(d: ELAllodsDuel, index: int) -> void:
 			line.tag=_t("On %s")%d.card_name(wearer.card)
 			line.tag+="   ·   %d/%d"%[wearer.power,wearer.toughness-wearer.damage]
 			line.hint=_t("Your ally" if wearer.owner==owner else "Enemy creature")
-			line.hint+=" #"+str(_rank(id))+"   ·   "+_t("1 damage")
-		elif key=="IC11":
-			line=read_card(d.catalogue(),d.creatures[id].card if id>=2 else held)
+			line.hint+=" #"+str(_rank(id))+"   ·   "+_t("%d damage")%ELAllodsRunes.value(held,"hit",ELAllodsRunes.set_of(code))
+		else:
+			line=read_card(d.catalogue(),d.creatures[id].card if id>=2 else code)
 			if id>=2:
 				var c: Dictionary=d.creatures[id]
 				line.stats=Vector2i(c.power,c.toughness-c.damage)
@@ -97,32 +137,10 @@ func offer(d: ELAllodsDuel, index: int) -> void:
 			# The player pays for the Shaman once. The figures on offer
 			# are already in play, so don't quote their summoning costs.
 			line.erase("price")
-			line.text="Strengthen until your next turn."
+			line.text="Strengthen until your next turn." if not ELAllodsRunes.has(ELAllodsRunes.set_of(code),"IRDU") else str(d.entry(code).text)
 			line.hint="+2/+2    →    %d/%d"%[line.stats.x+2,line.stats.y+2]
-		else:
-			if offered.has(key): continue
-			offered[key]=true
-			line=read_card(d.catalogue(),key)
-			line.price=d.cost(key)
-			line.title=d.card_name(held)
-			line.tag=_t("Rune: %s")%d.catalogue().rune_caption(key) if move.power else _t("Without the rune")
-			if d.target_kind(key)=="creature":
-				move=move.duplicate()
-				move.target=-2 # Next click selects a figure directly in the arena.
 		line.move=move
 		actions.append(line)
-	var rune:=d.rune_at(owner,index)
-	for code: String in [held,rune]:
-		if rune.is_empty() or offered.has(code): continue
-		var line:=read_card(d.catalogue(),code)
-		line.price=d.cost(code)
-		line.title=d.card_name(held)
-		line.tag=_t("Rune: %s")%d.catalogue().rune_caption(code) if code==rune else _t("Without the rune")
-		line.blocked=true
-		line.hint=_t("Needs %d ether, you have %d")%[d.cost(code),d.available_mana(owner)] if d.available_mana(owner)<d.cost(code) else _t(d.version_error(index,code))
-		line.move={}
-		if code==held: actions.push_front(line)
-		else: actions.append(line)
 	# Grave copies are grouped by owner and identity. Resolve a sole option
 	# directly, after grouping. Show Acid Blast even with one enchantment
 	# so the player can see which creature will be wounded before casting.
@@ -163,6 +181,12 @@ func _render() -> void:
 	var w:=minf(338,floorf((1176.0-(n-1)*23)/maxi(1,n)))
 	var h:=maxf(428,w+156) if n>3 else w+164
 	if n==0: h=60
+	var edge:=0.0
+	if paired:
+		w=VERSION.x
+		h=VERSION.y
+		edge=w-150
+		for item: Dictionary in actions: edge=minf(edge,h-_version_room(item))
 	var gap:=34 if n<4 else 23
 	var left:=roundf((SIZE.x-n*w-(n-1)*gap)*0.5)
 	var top:=roundf((SIZE.y-h)/2)
@@ -189,10 +213,17 @@ func _render() -> void:
 		b.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
 		b.name="Choice"+str(i)
 		b.pivot_offset=area.size*0.5
-		var card:=face(b,Rect2(Vector2.ZERO,area.size),item)
+		var card:=_version(b,Rect2(Vector2.ZERO,area.size),item,edge) if paired else face(b,Rect2(Vector2.ZERO,area.size),item)
+		if item.has("note"):
+			b.tooltip_text=item.note
+			for picture in card.get_children():
+				if picture is TextureRect and picture.size.x>100:
+					ELAllodsRuneBar.add_runes(picture,battle.catalogue(),pick_code(item),Rect2(Vector2.ZERO,picture.size))
+					break
 		if item.get("blocked",false):
-			card.modulate=Color(0.5,0.5,0.5)
-			strip(b,Rect2(18,h-61,w-36,31),item.hint,17,CORAL)
+			card.modulate=Color(0.55,0.55,0.55)
+			panel(b,Rect2(18,h-26-REASON,w-36,REASON),"strip")
+			label(b,Rect2(28,h-26-REASON,w-56,REASON),item.hint,17,CORAL,false,CENTER,true)
 			b.disabled=true
 			b.focus_mode=Control.FOCUS_NONE
 			b.mouse_default_cursor_shape=Control.CURSOR_ARROW
@@ -225,6 +256,59 @@ func _render() -> void:
 		tile.grab_focus()
 		break
 
+## The card an offer of Clairvoyance would give, with the runes on it.
+func pick_code(item: Dictionary) -> String:
+	return ELAllodsRunes.make(ELAllodsProfile.base(item.code),item.runes)
+
+## Room for the reason why a card cannot be cast now.
+const REASON:=42
+
+func _names_room(item: Dictionary) -> float:
+	return _text_height(body,item.tag,VERSION.x-48,16)+4
+
+## What a version needs of the height besides its picture.
+func _version_room(item: Dictionary) -> float:
+	var room:=29.0+7+41+26+_text_height(body,_t(item.text),VERSION.x-48,_version_ink(item))+12
+	room+=3+_names_room(item) if not item.runes.is_empty() else 30.0
+	if item.has("stats"): room+=26
+	return room+(REASON+2 if item.get("blocked",false) else 0)
+
+## Long texts take smaller letters before they take the picture's room.
+func _version_ink(item: Dictionary) -> int:
+	return 18 if _text_height(body,_t(item.text),VERSION.x-48,18)<150 else 16
+
+## One of the two versions of a card: its picture with the runes in a ring, their
+## names, its name and cost and the whole text.
+func _version(host: Control, area: Rect2, data: Dictionary, edge: float) -> Control:
+	var w:=area.size.x
+	var node:=panel(host,area,"frame")
+	edge=floorf(edge)
+	var picture:=Rect2(roundf((w-edge)/2),29,edge,edge)
+	panel(node,picture.grow(4),"slot")
+	if data.art: art(node,picture,data.art,TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
+	if not data.runes.is_empty(): ELAllodsRuneBar.add_runes(node,battle.catalogue(),data.code,picture,0.0,true)
+	pip(node,picture.position.x-50,picture.position.y-4,int(data.price),true)
+	if data.has("stats"):
+		var around:=Rect2(w*0.5-47,picture.end.y+2,94,29)
+		panel(node,around,"strip")
+		stats(node,around.get_center(),data.stats,22)
+	var top:=picture.end.y+(33 if data.has("stats") else 7)
+	panel(node,Rect2(15,top,w-30,41),"plaque")
+	label(node,Rect2(23,top,w-46,41),str(data.title),23,LIT,true,CENTER)
+	top+=41
+	if data.runes.is_empty():
+		_ability_line(node,Rect2(17,top+3,w-34,24),data.tag,17,data.code)
+		top+=30
+	else:
+		top+=3
+		var names:=_names_room(data)
+		label(node,Rect2(24,top,w-48,names),data.tag,16,GOLD,false,CENTER,true)
+		top+=names
+	var base:=area.size.y-26-(REASON+2 if data.get("blocked",false) else 0)
+	var rules:=label(node,Rect2(24,top+2,w-48,base-top-4),_t(data.text),_version_ink(data),SUB,false,CENTER,true)
+	rules.name="Rules"
+	return node
+
 func _light(b: Button, on: bool) -> void:
 	if not b.is_inside_tree(): return
 	if on and _active and _active!=b: _light(_active,false)
@@ -242,6 +326,9 @@ func _turn(n: int) -> void:
 func _choose(move: Dictionary) -> void:
 	if vision:
 		cancel()
+		return
+	if move.has("pick"):
+		offer(battle,move.index,move.pick)
 		return
 	hide()
 	battle=null

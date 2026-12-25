@@ -124,12 +124,14 @@ func check_book_file() -> void:
 	screen.edit()
 	screen._select_slot(0)
 	screen._add("IC23")
-	screen._rune("IR01")
+	screen.focus="IS01"
+	screen.recipes=[]
+	for rune in ["IRTG","IREF","IREF"]: screen._rune(rune)
 	screen._save_book()
 	want("saved collection",screen._title("D01"),"Custom book")
 	screen.drafts=screen.study.load_books(screen.book)
 	want("persistent custom card",screen._player(0).cards[0],"IC23")
-	want("persistent rune",screen._player(0).formulas.has("IR01"))
+	want("persistent runes",screen._player(0).formulas.has("IS01+EF+EF+TG"))
 	screen._seat(1)
 	want("rival uses original title",screen._title("D01"),screen.book.books.D01.title)
 	want("rival plays original",screen._slots("D01",false),screen.book.deck_slots("D01"))
@@ -260,6 +262,7 @@ func launch() -> void:
 		printerr("Cannot open requested pack ",screen.problem)
 		quit(2)
 		return
+	rune_screen_size()
 	want("book count",screen.book.books.size(),15 if extra else 12)
 	for arg in args:
 		if arg.begins_with("--positions="):
@@ -329,7 +332,7 @@ func launch() -> void:
 	await snap("tree")
 	var banners:=screen._chart as ELAllodsTable.Banners
 	var names:=banners._cells.keys()
-	want("all research nodes visible",names.size(),screen.book.definitions.size()-ELAllodsData.START.size()-(20 if extra else 16))
+	want("all research nodes visible",names.size(),screen.book.definitions.size()-ELAllodsData.START.size())
 	for code: String in names:
 		var square:=banners._picture(banners._cells[code])
 		want("research select "+code,banners._at(square.get_center()),code)
@@ -356,9 +359,19 @@ func launch() -> void:
 	screen._add("IS01")
 	screen._inspect_card("IC12")
 	want("rune choices stay in place",screen.focus,"IS01")
-	screen._rune("IR01")
-	want("add a rune",screen.recipes.has("IR01"))
-	want("as many as its spell has cards",screen.recipes.filter(func(code: String):return code in ["IR01","IR02"]).size()<=screen.selection.count("IS01"))
+	screen.recipes=[]
+	screen._rune("IREF")
+	want("add a rune",screen.recipes,["IS01+EF"])
+	screen._rune("IREF")
+	screen._rune("IRTG")
+	want("several on one card",screen.recipes,["IS01+EF+EF+TG"])
+	screen._rune("IREF",false)
+	want("take one off again",screen.recipes,["IS01+EF+TG"])
+	for i in 9: screen._rune("IREF")
+	want("eight at most",ELAllodsRunes.kinds(screen.recipes[0]).size(),ELAllodsRunes.MOST)
+	for i in 6: screen._rune("IREF",false)
+	screen._rune("IREF")
+	want("as many cards as its spell has",screen.recipes.filter(func(code: String):return ELAllodsRunes.base(code)=="IS01").size()<=screen.selection.count("IS01"))
 	await snap("edit-rune")
 	screen._mode(true)
 	want("researched starter",screen.selection,screen.book.deck_slots("D00"))
@@ -366,7 +379,7 @@ func launch() -> void:
 	want("keep changes across collections",screen.selection.slice(0,2),["IC23","IC19"])
 	screen._editor_tree()
 	screen.back()
-	want("keep changes after research",screen.filter==2 and screen.selection[0]=="IC23" and screen.recipes.has("IR01"))
+	want("keep changes after research",screen.filter==2 and screen.selection[0]=="IC23" and screen.recipes.has("IS01+EF+EF+TG"))
 	screen._mode(true)
 	screen.back()
 	want("cancel restores original collection",not screen.journal)
@@ -407,6 +420,18 @@ func effect_started(cue: String, bindings: Dictionary) -> void:
 	var points: Array=bindings.get("Finish",bindings.get("Target",[]))
 	visuals[cue]=visuals.get(cue,0)+points.size()
 
+func warned(card: TextureButton) -> bool:
+	return card.tooltip_text.contains(ELAllodsText.say("Outside the five spells you keep after combat. Play a spell to make room.",d.catalogue().russian))
+
+## "Edit runes" is drawn at half its size where there is a mouse, but never at
+## less than one pixel of the window for one of its art. Fingers need it whole.
+func rune_screen_size() -> void:
+	for row: Array in [[3840,2160,1125,844],[2560,1440,800,600],[1920,1080,800,600],[1024,768,800,600],[800,600,625,469]]:
+		var real: float=int(row[1])/ELSecondAdventureHud.DESIGN_HEIGHT
+		var drawn: Vector2=(ELAllodsRuneScreen.PANEL*real*ELAllodsRuneScreen.shrink(real,false)).round()
+		want("rune screen at %dx%d"%[row[0],row[1]],drawn,Vector2(row[2],row[3]))
+		want("whole for a finger",ELAllodsRuneScreen.shrink(real,true),1.0)
+
 func check_overflow() -> void:
 	var h: Dictionary=d.heroes[0]
 	while not h.hand.is_empty(): d._take_card(0,0)
@@ -417,10 +442,10 @@ func check_overflow() -> void:
 	for i in 12: await process_frame
 	var flagged:=[]
 	for b in game.hand.get_children():
-		if b is TextureButton and b.has_meta("rim"):
-			flagged.append(b.get_meta("card"))
-			want("warn on hover",b.tooltip_text.contains("пять") if d.catalogue().russian else b.tooltip_text.contains("five spells"))
-	want("only excess cards flagged in display order",flagged,["IC11","IC26"])
+		if b is TextureButton:
+			want("no frame around a card of the hand",not b.has_meta("rim"))
+			if warned(b): flagged.append(b.get_meta("card"))
+	want("only excess cards warn, in display order",flagged,["IC11","IC26"])
 	await snap("overflow")
 	# Keep both buttons and slide them left, out of the discard zone.
 	d._take_card(0,h.hand.find("IC04"))
@@ -429,7 +454,63 @@ func check_overflow() -> void:
 	await idle()
 	for b in game.hand.get_children():
 		if b is TextureButton:
-			want("warning removed from retained spell",not b.has_meta("rim"))
+			want("warning removed from retained spell",not warned(b))
+
+## A card with several runes: always two choices, all runes at once or none.
+func rune_sets() -> void:
+	var hero: Dictionary=d.heroes[0]
+	var victim:=await spawn(1,"IC16")
+	var neighbour:=await spawn(1,"IC16")
+	for code: String in ["IS01+EF","IS01+EF+TG","IS01+EF+EF+TG","IS01+EF+EF+EF+EF+TG+TG+TG+EN"]:
+		var runes:=ELAllodsRunes.kinds(code)
+		hero.mana=60
+		await tap("IS01",code)
+		if not tray.visible:
+			want(code+" offers a choice",false)
+			continue
+		want(code+" two choices",tray.actions.map(func(line: Dictionary):return line.code),["IS01",code])
+		want(code+" full cost",tray.actions[1].price,d.cost(code))
+		want(code+" names its runes",[tray.actions[0].tag,tray.actions[1].tag],[tray._t("Without runes"),screen.book.rune_caption(code)])
+		want(code+" lit",tray._tiles.all(func(tile: Button) -> bool:return not tile.disabled))
+		await snap("runes-%d"%runes.size())
+		tray.cancel()
+		await idle()
+	var code:="IS01+EF+EF+TG"
+	await tap("IS01",code)
+	hero.mana=d.cost("IS01")
+	tray.cancel()
+	game._refresh()
+	game._cast_card(0)
+	await idle()
+	want("too dear is dark",[tray._tiles[0].disabled,tray._tiles[1].disabled],[false,true])
+	want("and says why",tray.actions[1].hint,tray._t("Needs %d ether, you have %d")%[d.cost(code),hero.mana])
+	await snap("runes-dark")
+	tray.cancel()
+	hero.mana=60
+	game._refresh()
+	game._cast_card(0)
+	await idle()
+	await pick(code)
+	want("all runes are cast",game.selection_power,ELAllodsDuel.RUNE_STEP*ELAllodsRunes.number(ELAllodsRunes.set_of(code)))
+	game.logs.clear()
+	game._target(victim)
+	await idle()
+	want("full price",hero.mana,60-d.printed(code))
+	want("stronger by both",not d.creatures.has(victim) and not d.creatures.has(neighbour))
+	want("the log names the runes",game.logs.any(func(line: String) -> bool:return line.contains(screen.book.rune_caption(code))))
+	want("and the history",game.battle_history.entries.any(func(entry: Dictionary) -> bool:return str(entry).contains(screen.book.rune_caption(code))))
+	# A creature on the table tells what its runes made of it.
+	hero.mana=60
+	var beast: int=d.next_id
+	await tap("IC07","IC07+EF+EF+RA")
+	await pick("IC07+EF+EF+RA")
+	want("a creature comes with its runes",d.creatures.has(beast))
+	if not d.creatures.has(beast): return
+	var tip: String=game._creature_tip_text(beast)
+	want("its page names them",[tip.contains(screen.book.rune_caption("IC07+EF+EF+RA")),tip.contains(screen.book.card_description("IC07+EF+EF+RA"))],[true,true])
+	d._kill(beast)
+	hero.grave.clear()
+	await idle()
 
 func choices() -> void:
 	await check_overflow()
@@ -468,20 +549,21 @@ func choices() -> void:
 	await pick(taken)
 	want("Clairvoyance takes chosen draw",d.heroes[0].hand.has(taken))
 	want("Clairvoyance costs one",d.heroes[0].mana,amount-1)
+	await rune_sets()
 	var victim:=await spawn(1,"IC16")
 	var other:=await spawn(1,"IC21")
-	await tap("IS01","IR02")
+	await tap("IS01","IS01+TG")
 	amount=d.heroes[0].mana
 	await snap("formula")
-	await pick("IR02")
-	want("choose one figure",[game.selection,game.selection_power],[0,2])
+	await pick("IS01+TG")
+	want("choose one figure",[game.selection,game.selection_power],[0,ELAllodsDuel.RUNE_STEP*2])
 	watch_effects()
 	game._target(victim)
 	await idle()
 	want("two missiles",visuals.get("ei:arrow",0),2)
-	want("extra target",d.creatures[other].damage,2)
-	want("main target",d.creatures[victim].damage,2)
-	want("alternate price",d.heroes[0].mana,amount-3)
+	want("extra target",d.creatures[other].damage,1)
+	want("main target",d.creatures[victim].damage,1)
+	want("alternate price",d.heroes[0].mana,amount-d.printed("IS01+TG"))
 	await tap("IS09")
 	want("single arena target",not tray.visible and game.selection==0)
 	game._target(first)
@@ -499,7 +581,7 @@ func choices() -> void:
 	await tap("IS19")
 	want("Acid Blast shows wearer",tray.actions[0].get("badges"),["IC11"])
 	want("Acid Blast shows current health",tray.actions[0].tag.ends_with("6/7"))
-	want("Acid Blast warns before hitting an ally",tray.actions[0].hint.ends_with(tray._t("1 damage")))
+	want("Acid Blast warns before hitting an ally",tray.actions[0].hint.ends_with(tray._t("%d damage")%1))
 	await snap("acid")
 	await pick("IS09",first)
 	want("Acid Blast removes one attachment",d._enchantment_count(first,"IS09"),0)
@@ -543,7 +625,7 @@ func choices() -> void:
 		game._target(other)
 		await idle()
 		want("banshee shot",visuals.get("ei:bolt",0),1)
-		want("ranged hit",d.creatures[other].damage,4)
+		want("ranged hit",d.creatures[other].damage,3)
 		want("rest after hit",d.creatures[banshee].resting)
 		await tap("IS06")
 		game._target(banshee)
@@ -1178,10 +1260,10 @@ func remove_evileye() -> void:
 	await click_point(tray._tiles[1].get_global_rect().get_center())
 	want("rune still needs one target",not tray.visible and game.selection>=0)
 	await click_figure(5)
-	want("extra target resolved automatically",d.army(1).size()==2 and d.creatures.has(5) and d.creatures[5].damage==2)
+	want("the enhanced Arrow kills the Evileye",not d.creatures.has(5) and d.heroes[0].mana==6)
 	await click_spell("IC13")
-	await click_figure(5)
-	want("Harpy finishes the Evileye",not d.creatures.has(5) and d.heroes[0].mana==2)
+	await click_figure(16)
+	want("Harpy kills the Toad",not d.creatures.has(16) and d.heroes[0].mana==2)
 	await click_spell("IS09")
 	await click_figure(15)
 	want("Tka Rik carries the portal",d._enchantment_count(15,"IS09")==1 and d.heroes[0].mana==0)

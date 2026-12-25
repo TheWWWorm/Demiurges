@@ -66,6 +66,7 @@ extends RefCounted
 ##   "players": [{"id","color","name": KEY,"herbs","gems","flames",
 ##              "friends":[ids],"allies":[ids]}] everyone else is hostile
 ##   "mobs": {MOB: {"title": KEY,"shape","hero","level","hp","deck":{CODE: n},
+##              "runes": "IS01+EF IC07+EF+RA", for cards of the deck,
 ##              "skills":{TYPE: level},"loot":{"herbs"|"gems"|"flames":[min,max]},
 ##              "script","easy":{...},"hard":{...}}}   overrides by difficulty
 ##   "actors": [{"name","mob","player" 0,"at","turn","hidden","optional"}]
@@ -129,6 +130,9 @@ const OBJECT_COLORS := {"Plants": "2f4a20", "Rocks": "6b6a60", "Settlements": "b
 const FREE := 0
 const LOOSE := 1
 const FIXED := 2
+## Cells of a place that is no mere gap in the scenery.
+const WIDE := 60
+const SINKING: Array[String] = ["GreenBush07", "GreenBush08"]
 ## Kept cells: nothing that blocks, or nothing at all.
 const OPEN := 1
 const BARE := 2
@@ -147,6 +151,8 @@ var taken := PackedByteArray()
 var keep := PackedByteArray()
 ## 2 on the middle line of a road, 1 beside it.
 var ways := PackedByteArray()
+## Tile corners that a road painted.
+var painted := {}
 var objects: Array[Dictionary] = []
 var problems: Array[String] = []
 var notes: Array[String] = []
@@ -166,6 +172,8 @@ var _grounds: Array[Dictionary] = []
 var _clutter: Array[Dictionary] = []
 var _groups := {}
 var _clearings := PackedFloat32Array()
+## Where the fenced prefabs stand.
+var _yards: Array[Rect2i] = []
 ## Areas of the layout and of its prefabs, by list.
 var _areas := {"zones": [], "water": [], "masses": [], "clearings": [], "scatter": []}
 
@@ -242,7 +250,9 @@ func _build(layout: Dictionary, profile: ELProfile) -> Dictionary:
 	ways.resize(w * h)
 	_expand(layout, Transform.new(), "", "")
 	_ground()
-	if not _legalise(): return _result("The game's tileset could not be read.")
+	for round_ in 4:
+		if not _legalise(): return _result("The game's tileset could not be read.")
+		if not _firm_shores(): break
 	_reserve()
 	_put_bridges()
 	for item: Dictionary in _items: _put_fixed(item)
@@ -253,6 +263,7 @@ func _build(layout: Dictionary, profile: ELProfile) -> Dictionary:
 	var scatter: Array = _areas.scatter
 	for index in scatter.size(): _put_scatter(scatter[index], index)
 	_open_ways()
+	_fill_pockets()
 	var templates := {}
 	for index in objects.size():
 		var object: Dictionary = objects[index]
@@ -277,7 +288,7 @@ func _build(layout: Dictionary, profile: ELProfile) -> Dictionary:
 func _result(error: String) -> Dictionary:
 	var members := {}
 	for group: String in _groups: members[group] = _groups[group].map(func(index: int) -> int: return FIRST_SCENERY + index)
-	return {"map": "", "minimap": PackedByteArray(), "script_header": "", "error": error, "notes": notes, "ids": ids, "cells": cells, "groups": members, "ways": ways}
+	return {"map": "", "minimap": PackedByteArray(), "script_header": "", "error": error, "notes": notes, "ids": ids, "cells": cells, "groups": members, "ways": ways, "painted": painted, "yards": _yards}
 
 # --- Places, prefabs --------------------------------------------------------
 
@@ -350,7 +361,9 @@ func _expand(source: Dictionary, frame: Transform, name: String, group: String, 
 			continue
 		var prefab: Dictionary = _prefabs[part.prefab]
 		var called := str(part.get("name", "%s%s#%d" % [name + "/" if not name.is_empty() else "", part.prefab, index]))
-		_expand(prefab, frame.inside(_cell(part.at), int(part.get("turn", 0)) & 3, _pair(prefab.size)), called, part.get("group", group), part.get("without", []))
+		var inner := frame.inside(_cell(part.at), int(part.get("turn", 0)) & 3, _pair(prefab.size))
+		if prefab.has("lines"): _yards.append(Rect2i(inner.origin, Vector2i(inner.size.y, inner.size.x) if inner.turn & 1 else inner.size))
+		_expand(prefab, inner, called, part.get("group", group), part.get("without", []))
 	for ground: Dictionary in source.get("ground", []): _grounds.append(_moved(ground, frame, group))
 	for list: String in _areas:
 		for area: Dictionary in source.get(list, []): _areas[list].append(_moved(area, frame, group))
@@ -641,6 +654,51 @@ func _road_corner(at: Vector2i, kind: int) -> void:
 	if at.x < 0 or at.y < 0 or at.x > w or at.y > h: return
 	if tiles[at.y * (w + 1) + at.x] in LIQUID: return
 	tiles[at.y * (w + 1) + at.x] = kind
+	painted[at.y * (w + 1) + at.x] = true
+
+## Dry ground a corner wide between water shows as a path a cell wide that
+## nobody can walk. It goes under, or becomes a whole cell where a road is
+## painted on it. Tells whether anything changed.
+func _firm_shores() -> bool:
+	var changed := false
+	for round_ in 6:
+		var again := false
+		for y in h + 1:
+			for x in w + 1:
+				if corner(x, y) in LIQUID: continue
+				for side: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+					var other := Vector2i(x, y) + side
+					if other.x > w or other.y > h or corner(other.x, other.y) in LIQUID: continue
+					var across := Vector2i(side.y, side.x)
+					if _dry_cell(x, y) or _dry_cell(x - across.x, y - across.y): continue
+					again = true
+					var here := y * (w + 1) + x
+					var there := other.y * (w + 1) + other.x
+					if painted.has(here) or painted.has(there):
+						var beside := across if x + across.x <= w and y + across.y <= h else -across
+						for at: int in [here, there]: tiles[at + beside.y * (w + 1) + beside.x] = tiles[here] if painted.has(here) else tiles[there]
+						continue
+					var lost := here if _dry_cells_at(x, y) <= _dry_cells_at(other.x, other.y) else there
+					tiles[lost] = _liquid_near(lost % (w + 1), lost / (w + 1))
+					if lost == here: break
+				if corner(x, y) in LIQUID or painted.has(y * (w + 1) + x) or _dry_cells_at(x, y) > 0: continue
+				again = true
+				tiles[y * (w + 1) + x] = _liquid_near(x, y)
+		if not again: break
+		changed = true
+	return changed
+
+func _dry_cell(x: int, y: int) -> bool:
+	return _inside(x, y) and not _wet(x, y)
+
+func _dry_cells_at(x: int, y: int) -> int:
+	return int(_dry_cell(x, y)) + int(_dry_cell(x - 1, y)) + int(_dry_cell(x, y - 1)) + int(_dry_cell(x - 1, y - 1))
+
+func _liquid_near(x: int, y: int) -> int:
+	for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+		var at := Vector2i(x, y) + step
+		if at.x >= 0 and at.y >= 0 and at.x <= w and at.y <= h and corner(at.x, at.y) in LIQUID: return corner(at.x, at.y)
+	return WATER
 
 ## Every cell's four kinds must be one the tileset can blend. A corner that
 ## breaks a cell takes a neighbour's kind.
@@ -739,7 +797,17 @@ func _reserve() -> void:
 						if _inside(at.x + x, at.y + y): taken[(at.y + y) * w + at.x + x] = FIXED
 	for name: String in _layout.get("points", {}): _keep_rect(Rect2i(_cell(_layout.points[name]), Vector2i.ONE))
 
+## A low bush on the bank of a river sinks into the slope, and its cell would
+## be closed for no reason anyone can see. Reeds stand out of it.
+func _on_bank(template: String, x: int, y: int) -> String:
+	if not template in SINKING: return template
+	for v in range(-1, 2):
+		for u in range(-1, 2):
+			if _inside(x + u, y + v) and _wet(x + u, y + v): return "ei:reeds" if (x + y) % 2 == 0 else "ei:rushes"
+	return template
+
 func _add(template: String, x: int, y: int, mr: int, state: int, group := "", mass := "", name := "") -> void:
+	if state == LOOSE: template = _on_bank(template, x, y)
 	var shape := _shape(template, mr)
 	for cell: Vector2i in shape.cells:
 		if _inside(x + cell.x, y + cell.y): taken[(y + cell.y) * w + x + cell.x] = maxi(taken[(y + cell.y) * w + x + cell.x], state)
@@ -954,35 +1022,10 @@ func _closed(at: int) -> bool:
 ## Everything that is used must be reachable: scattered scenery (never walls
 ## or what the designer placed) gives way where it closes a spot.
 func _open_ways() -> void:
-	var start := Vector2i(-1, -1)
-	for actor: Dictionary in _layout.get("actors", []):
-		if int(actor.get("player", 0)) == 1:
-			start = _cell(actor.at)
-			break
-	if start.x < 0: return
-	var bridge_cells := {}
-	for bridge: Dictionary in _layout.get("bridges", []):
-		var from := _cell(bridge.from)
-		var to := _cell(bridge.to)
-		for i in maxi(absi(to.x - from.x), absi(to.y - from.y)) + 1: bridge_cells[from + (to - from).sign() * i] = true
-	# Cost of a cell: free, scenery that may go, never.
-	var tight := {}
-	var masses: Array = _areas.masses
-	for index in masses.size():
-		if masses[index].get("tight", false): tight["mass%d" % index] = true
-	var cost := PackedByteArray()
-	cost.resize(w * h)
-	for at in w * h: cost[at] = 2 if _wet(at % w, at / w) else 0
-	for object: Dictionary in objects:
-		for cell: Vector2i in _shape(object.template, object.mr).cells:
-			if not _inside(object.x + cell.x, object.y + cell.y): continue
-			var at: int = (object.y + cell.y) * w + object.x + cell.x
-			cost[at] = maxi(cost[at], 2 if object.state == FIXED or tight.has(object.mass) else 1)
-	for at in w * h:
-		if taken[at] == FIXED: cost[at] = 2
-	for cell: Vector2i in bridge_cells: cost[cell.y * w + cell.x] = 0
-	var starts: Array[Vector2i] = [start]
-	for link: Array in _layout.get("links", []): starts.append(_cell(link[1]))
+	var starts := _starts()
+	if starts.is_empty(): return
+	var tight := _tight_masses()
+	var cost := _costs(tight)
 	var from := _flood(starts, cost)
 	var cleared := {}
 	for group: String in ["actors", "mines", "piles", "shops", "signs", "buildings", "corpses", "forts"]:
@@ -1014,6 +1057,124 @@ func _open_ways() -> void:
 		if objects[index].group.is_empty(): continue
 		if not _groups.has(objects[index].group): _groups[objects[index].group] = []
 		_groups[objects[index].group].append(index)
+
+## Where the player's hero sets out and where the links lead.
+func _starts() -> Array[Vector2i]:
+	var starts: Array[Vector2i] = []
+	for actor: Dictionary in _layout.get("actors", []):
+		if int(actor.get("player", 0)) == 1:
+			starts.append(_cell(actor.at))
+			break
+	if starts.is_empty(): return starts
+	for link: Array in _layout.get("links", []): starts.append(_cell(link[1]))
+	return starts
+
+func _tight_masses() -> Dictionary:
+	var tight := {}
+	var masses: Array = _areas.masses
+	for index in masses.size():
+		if masses[index].get("tight", false): tight["mass%d" % index] = true
+	return tight
+
+## Cost of a cell: 0 free, 1 scenery that may go, 2 never.
+func _costs(tight: Dictionary) -> PackedByteArray:
+	var cost := PackedByteArray()
+	cost.resize(w * h)
+	for at in w * h: cost[at] = 2 if _wet(at % w, at / w) or taken[at] == FIXED else 0
+	for object: Dictionary in objects:
+		for cell: Vector2i in _shape(object.template, object.mr).cells:
+			if not _inside(object.x + cell.x, object.y + cell.y): continue
+			var at: int = (object.y + cell.y) * w + object.x + cell.x
+			cost[at] = maxi(cost[at], 2 if object.state == FIXED or tight.has(object.mass) else 1)
+	for bridge: Dictionary in _layout.get("bridges", []):
+		var from := _cell(bridge.from)
+		var to := _cell(bridge.to)
+		for i in maxi(absi(to.x - from.x), absi(to.y - from.y)) + 1:
+			var lane := from + (to - from).sign() * i
+			cost[lane.y * w + lane.x] = 0
+	return cost
+
+## Open ground behind a hedge or among rocks that no way leads to looks like
+## a place to go. It is overgrown with what stands around it.
+func _fill_pockets() -> void:
+	var starts := _starts()
+	if starts.is_empty(): return
+	var cost := _costs({})
+	for at in w * h:
+		if cost[at] == 1: cost[at] = 2
+	var seen: PackedInt32Array = _flood(starts, cost).spent
+	var masses: Array = _areas.masses
+	var rng := _rng("pockets")
+	var filled := 0
+	var pockets := _pockets(cost, seen)
+	for y in h:
+		for x in w:
+			var at := y * w + x
+			if pockets[at] == 0 or keep[at] != 0 or taken[at] != FREE: continue
+			var style := _style_near(x, y, masses)
+			if style.is_empty(): continue
+			var pieces: Array = []
+			for tier: Dictionary in style.get("tiers", []): pieces.append(tier.pieces)
+			var small: Array = style.get("plug", []) + style.get("curb", [])
+			for i in small.size(): pieces.append(small.slice(i, i + 1))
+			for choice: Array in pieces:
+				if taken[at] != FREE or choice.is_empty(): continue
+				var template := _pick(choice, rng)
+				var mr := (rng.randi() % 4) * 4
+				for turn in 4:
+					var shape := _shape(template, mr)
+					var place: Vector2i = Vector2i(x, y) - shape.size / 2
+					var here: bool = shape.cells.has(Vector2i(x, y) - place)
+					for cell: Vector2i in shape.cells:
+						var spot := place + cell
+						# Never onto ground that is walked.
+						if not _inside(spot.x, spot.y) or seen[spot.y * w + spot.x] >= 0: here = false
+					if here and _fits(template, place, mr, 0.5, "land"):
+						_add(template, place.x, place.y, mr, LOOSE, "", "pockets")
+						filled += 1
+						break
+					mr = (mr + 4) & 15
+	if filled > 0: notes.append("%d pieces fill ground that no way leads to" % filled)
+
+## Open cells without a way to them, but no yards (a fence says enough) and no
+## wide land of its own beyond water or lava.
+func _pockets(cost: PackedByteArray, seen: PackedInt32Array) -> PackedByteArray:
+	var found := PackedByteArray()
+	found.resize(w * h)
+	var known := {}
+	for at in w * h:
+		if cost[at] != 0 or seen[at] >= 0 or known.has(at): continue
+		var group: Array[int] = [at]
+		known[at] = true
+		var index := 0
+		while index < group.size():
+			var x := group[index] % w
+			var y := group[index] / w
+			index += 1
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if not _inside(x + step.x, y + step.y): continue
+				var next := (y + step.y) * w + x + step.x
+				if cost[next] != 0 or known.has(next): continue
+				known[next] = true
+				group.append(next)
+		if group.size() > WIDE: continue
+		for cell: int in group:
+			var spot := Vector2i(cell % w, cell / w)
+			if not _yards.any(func(yard: Rect2i) -> bool: return yard.has_point(spot)): found[cell] = 1
+	return found
+
+## The style of the scenery that stands closest.
+func _style_near(x: int, y: int, masses: Array) -> Dictionary:
+	var best := 5.0
+	var found := {}
+	for object: Dictionary in objects:
+		if absi(object.x - x) > 7 or absi(object.y - y) > 7 or not str(object.mass).begins_with("mass"): continue
+		for cell: Vector2i in _shape(object.template, object.mr).cells:
+			var far := Vector2(object.x + cell.x - x, object.y + cell.y - y).length()
+			if far >= best: continue
+			best = far
+			found = _styles.get(masses[int(str(object.mass).trim_prefix("mass"))].get("style", ""), {})
+	return found
 
 ## Cheapest ways from the start and from where links lead, counting only scenery that must go.
 func _flood(starts: Array[Vector2i], cost: PackedByteArray) -> Dictionary:
@@ -1104,8 +1265,8 @@ func _mobs() -> String:
 			for code: String in row.get("deck", {}): deck += ("<spell code=\"%s\" components=\"1\"/>" % code).repeat(int(row.deck[code]))
 			var loot := ""
 			for resource: String in row.get("loot", {}): loot += "<s_loot res=\"%d\" rmin=\"%d\" rmax=\"%d\"/>" % [RESOURCES.keys().find(resource), int(row.loot[resource][0]), int(row.loot[resource][1])]
-			parts.append("<mdm_mob Name=\"%s\" ElkName=\"%s\" DifLvl=\"%d\" Lvl=\"%d\" IsHero=\"%d\" AP=\"8\" Hp=\"%d\" Spec=\"NONE\" Script=\"%s\" shape=\"%s\"><skills>%s</skills><deck>%s</deck><loot>%s</loot></mdm_mob>" % [
-				_esc(_mob_name(name)), _esc(row.get("title", "")), difficulty, int(row.get("level", 1)), int(bool(row.get("hero", false))), int(row.get("hp", 10)), _esc(row.get("script", "")), _esc(row.get("shape", "")), skills, deck, loot])
+			parts.append("<mdm_mob Name=\"%s\" ElkName=\"%s\" DifLvl=\"%d\" Lvl=\"%d\" IsHero=\"%d\" AP=\"8\" Hp=\"%d\" Spec=\"NONE\" Script=\"%s\" shape=\"%s\" Runes=\"%s\"><skills>%s</skills><deck>%s</deck><loot>%s</loot></mdm_mob>" % [
+				_esc(_mob_name(name)), _esc(row.get("title", "")), difficulty, int(row.get("level", 1)), int(bool(row.get("hero", false))), int(row.get("hp", 10)), _esc(row.get("script", "")), _esc(row.get("shape", "")), _esc(row.get("runes", "")), skills, deck, loot])
 	return "\n".join(parts)
 
 static func _relation(player: Dictionary, other: Dictionary) -> int:

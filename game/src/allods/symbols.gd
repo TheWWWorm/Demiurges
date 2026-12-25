@@ -49,7 +49,7 @@ const TABLE := {
 ## timing of their card, and the enchantments that give one to the wearer.
 const CREATURES := {"IC30": "growth", "IL02": "fury", "IC12": "guard", "IC09": "reach", "IC06": "sight"}
 const WORN := {"IE08": "action", "IE13": "reach", "IL11": "sight", "IE07": "no_block", "IS09": "return", "IE12": "ward",
-	"IE02": "hide", "IE20": "cloak", "IL10": "cloak", "IR19": "cloak", "IE03": "lightning", "IE04": "heal", "IE19": "steps",
+	"IE02": "hide", "IE20": "cloak", "IL10": "cloak", "IE03": "lightning", "IE04": "heal", "IE19": "steps",
 	"IE18": "slow", "IL12": "amulet"}
 const TIMING := {"Cast": "cast", "Death": "death", "Aura": "aura", "Action": "action", "Attack": "attack", "Defence": "defence", "Either": "either"}
 # Original glyphs these rules can call for (ELCombatSymbols.ICON_CODES).
@@ -116,7 +116,7 @@ static func creature_row(d: ELAllodsDuel, id: int, c: Dictionary, native: Array)
 	if not c.get("temporary", []).is_empty():
 		if _passing(c, 1) != Vector2i.ZERO: codes.append(code_of("boost"))
 		if _passing(c, -1) != Vector2i.ZERO: codes.append(code_of("weaken"))
-	if c.get("scroll", -1) == d.turn_serial: codes.append(code_of("doomed"))
+	if c.get("scroll", -1) >= d.turn_serial: codes.append(code_of("doomed"))
 	codes.sort()
 	row.append_array(codes)
 	return row
@@ -154,7 +154,7 @@ static func hero_row(d: ELAllodsDuel, side: int) -> Array:
 	var hero: Dictionary = d.heroes[side]
 	var row: Array = []
 	if int(hero.get("deer", 0)) > 0: row.append(code_of("ether"))
-	if hero.get("claw", -1) == d.turn_serial: row.append(code_of("claw"))
+	if hero.get("claw", -1) >= d.turn_serial: row.append(code_of("claw"))
 	if d._enchantment_count(side, "IE11") > 0: row.append(code_of("sealed"))
 	return row
 
@@ -171,7 +171,7 @@ static func tip(d: ELAllodsDuel, id: int, code: int) -> String:
 		match key:
 			"ether": return caption + "\n" + body % int(hero.get("deer", 0))
 			"claw": return _card_lines(d, "IS16")
-			"sealed": return _card_lines(d, "IE11")
+			"sealed": return _worn_lines(d, hero, "IE11")
 		return caption
 	if not d.creatures.has(id): return (caption + "\n" + body).strip_edges() if not body.contains("%") else caption
 	var c: Dictionary = d.creatures[id]
@@ -180,13 +180,22 @@ static func tip(d: ELAllodsDuel, id: int, code: int) -> String:
 		return caption + "\n" + body % [by.x, by.y]
 	if key == "doomed": return caption + "\n" + body
 	var lines := PackedStringArray()
-	if own_symbol(d.entry(c.card), c.card) == key: lines.append(caption + "\n" + rule_text(d.entry(c.card)))
+	if own_symbol(d.entry(c.card), c.card) == key: lines.append(caption + "\n" + rule_text(d.entry(ELAllodsRunes.dressed(c.card, str(c.get("rune", ""))))))
 	for card: String in WORN:
 		if WORN[card] != key or d._enchantment_count(id, card) == 0: continue
-		var line := _card_lines(d, card)
+		var line := _worn_lines(d, c, card)
 		if card == "IE02" and d._absorbs(id) == 0: line += "\n" + ELAllodsText.say("Already used this turn.", ru)
 		lines.append(line)
 	return "\n".join(lines) if not lines.is_empty() else (caption + "\n" + body).strip_edges()
+
+## The text of an enchantment as it was cast: with its rune, if it had one.
+static func _worn_lines(d: ELAllodsDuel, wearer: Dictionary, card: String) -> String:
+	var said := PackedStringArray()
+	for e: Dictionary in wearer.get("enchantments", []):
+		if e.card != card: continue
+		var line := _card_lines(d, ELAllodsRunes.dressed(card, str(e.get("rune", ""))))
+		if not said.has(line): said.append(line)
+	return "\n".join(said) if not said.is_empty() else _card_lines(d, card)
 
 static func _card_lines(d: ELAllodsDuel, card: String) -> String:
 	return d.card_name(card) + "\n" + str(d.entry(card).get("text", ""))
@@ -203,10 +212,11 @@ static func rule_text(info: Dictionary) -> String:
 ## The symbols of a card in the order of a figure's row.
 static func card_row(source: ELProfile, card: String) -> Array:
 	var row: Array = []
-	for number: int in ELEncyclopaedia.ability_icons(source, card): row.append(ELCombatSymbols.ICON_CODES[number])
+	for number: int in ELEncyclopaedia.ability_icons(source, ELAllodsProfile.base(card)): row.append(ELCombatSymbols.ICON_CODES[number])
 	if source is not ELAllodsProfile: return row
+	if card.contains(ELAllodsRunes.MARK): row.append(code_of("rune"))
+	card = ELAllodsProfile.base(card)
 	var info: Dictionary = source.definitions.get(card, {})
-	if info.has("rune_name"): row.append(code_of("rune"))
 	if info.get("type") == "Creature":
 		var key := own_symbol(info, card)
 		if not key.is_empty(): row.append(code_of(key))

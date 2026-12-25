@@ -942,7 +942,7 @@ func _native(args: Array, name: String) -> Array:
 		"ExAddSpell", "ExRemoveSpell":
 			if not item.is_empty() and args.size() > 1:
 				var card := str(args[1])
-				if name == "ExAddSpell" and ELAllodsData.RUNES.has(card): ELAllodsCampaignRules.take_runes(self, item, [card])
+				if name == "ExAddSpell" and ELAllodsRunes.is_rune(card): ELAllodsCampaignRules.take_runes(self, item, [card])
 				elif name == "ExAddSpell": ELSpellInventory.add(map.profile, item, card)
 				else: ELSpellInventory.remove(item, card)
 		"ExHasSpell": return [1.0 if not item.is_empty() and args.size() > 1 and int(item.spell_stock.get(str(args[1]), 0)) > 0 else null]
@@ -1026,6 +1026,8 @@ func _native(args: Array, name: String) -> Array:
 			for i in range(blanks.size() - 1, wanted - 1, -1): item.artifacts.remove_at(blanks[i])
 			for i in range(blanks.size(), wanted): item.artifacts.append(_artefact_entry("Blank"))
 		"ExSendLootMessage", "ExSendNoLootMessage":
+			# Runes and trophies come in boxes of their own, so "nothing useful" would be wrong.
+			if name == "ExSendNoLootMessage" and ELAllodsCampaignRules.applies(self): return []
 			var message := {"kind": "loot", "items": _loot_message.duplicate(true) if name == "ExSendLootMessage" else [], "none": name == "ExSendNoLootMessage"}
 			messages.append(message)
 			event.emit(message)

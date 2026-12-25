@@ -3,6 +3,7 @@ extends ELProfile
 ## Optional local-duel overlay. Only this profile owns the extra table rows,
 ## names, icon indices and model cache. Shared host archives remain read-only.
 const Data = preload("res://src/allods/data.gd")
+const Runes = preload("res://src/allods/runes.gd")
 const Looks = preload("res://src/allods/looks.gd")
 const Music = preload("res://src/allods/music.gd")
 const PATHS := "user://allods.json"
@@ -77,6 +78,8 @@ var field_scale: float:
 var packs := {}
 var books := {}
 var definitions := {}
+## What `definitions` says of a card, for each version a rune makes of it.
+var versions := {}
 var by_icon: Array[String] = []
 var leaders: Array[String] = []
 var models := {}
@@ -234,17 +237,7 @@ func open(host: ELProfile, roots: Dictionary, allow_lia := true) -> bool:
 	for code: String in Data.CARDS:
 		if code.begins_with("IL") and not lia: continue
 		if not _register(code,Data.CARDS[code]): return false
-	for code: String in Data.RUNES:
-		var recipe: Dictionary = Data.RUNES[code]
-		if not definitions.has(recipe.spell): continue
-		var row: Dictionary = definitions[recipe.spell].duplicate()
-		row.rune_name = str(ELAllodsText.CARDS[code][0] if russian else recipe.name)
-		row.name += " · "+str(row.rune_name)
-		row.text = ELAllodsText.CARDS[code][1] if russian else recipe.text
-		row.cost = recipe.cost
-		row.base = recipe.spell
-		if recipe.automatic: row.erase("target")
-		if not _register(code,row): return false
+	_register_runes()
 	for key: String in Data.BOOKS:
 		var book: Dictionary = Data.BOOKS[key]
 		if book.pack=="LiA" and not lia: continue
@@ -267,25 +260,105 @@ func open(host: ELProfile, roots: Dictionary, allow_lia := true) -> bool:
 		models[row.Model] = leader
 		texts[leader] = book.hero
 	for outfit: String in Looks.ACTORS:
-		if "-" in outfit: models["island_"+outfit.to_lower()] = outfit
+		if "-" in outfit or outfit.begins_with("V"): models["island_"+outfit.to_lower()] = outfit
 	return true
 
 static func hero_id(book: String) -> String:
 	return "D00" if book=="D01" else book
 
 static func base(code: String) -> String:
-	return Data.RUNES[code].spell if Data.RUNES.has(code) else code
+	return Runes.base(code)
 
-## A rune stands on one card. The runes of a deck are kept as a plain list, as
-## equal cards are alike: this gives the rune of each card of `cards` ("" for
-## none), the first copies of a spell first. Runes without a card are left out.
+## A rune by itself has a name, a picture and a price; with each card it fits it
+## makes a version of that card. The versions are rows like the other spells,
+## marked so that no list, shop or draw offers one as a card. Those with one rune
+## are all made here, those with more when a deck first has one (prepare).
+func _register_runes() -> void:
+	var spells: Dictionary = tables.CombatSpells
+	var cards: Array = spells.keys()
+	for rune: String in Runes.KINDS:
+		texts[rune+"Nm"] = Runes.caption(rune,russian)
+		texts[rune+"Tt"] = Runes.about(rune,russian)
+		spells[rune] = {"Color":COLOR,"Name":rune+"Nm","ToolTip":rune+"Tt","Class":"Rune","Icon":ICON_BASE+by_icon.size(),"Cost":0,"OriginalCost":0,
+			"Rarity":"Rare","Use":"+","UseIn":"Attack","Support":"True","AllodsRule":{}}
+		by_icon.append(rune)
+	for card: String in cards:
+		var row: Dictionary = spells[card]
+		if str(row.get("Support","False")).to_lower()=="true" or row.get("Use","+")!="+": continue
+		for rune: String in Runes.KINDS:
+			if Runes.refusal(self,card,rune).is_empty(): _register_version(card,rune.right(2))
+
+func _register_version(card: String, runes: String) -> void:
+	var code := Runes.dressed(card,runes)
+	var row: Dictionary = tables.CombatSpells[card].duplicate()
+	var island := definitions.has(card)
+	var said := Runes.text(self,card,runes,str(definitions[card].text) if island else card_description(card),russian)
+	var rule: Dictionary = ELCatalog.rule(self,card)
+	var caption := Runes.caption(code,russian)
+	var price := Runes.full_cost(self,card,runes)
+	texts[code+"Nm"] = text(str(row.Name))+" · "+caption
+	texts[code+"Tt"] = said
+	if island:
+		var info: Dictionary = definitions[card].duplicate()
+		info.merge({"name":texts[code+"Nm"],"text":said,"base":card,"rune":runes,"rune_name":caption},true)
+		var strong := Runes.count(runes,"IREF")
+		if strong>0 and info.type=="Creature":
+			info.power += Runes.size(int(row.Cost))*strong
+			info.toughness += Runes.size(int(row.Cost))*strong
+		elif strong>0:
+			for key: String in ["power","toughness"]:
+				if Runes.GROWN[card].has(key): info[key] = Runes.value(card,key,runes)
+			if rule.effect=="enchant": rule = rule.merged({"power":int(info.get("power",0)),"toughness":int(info.get("toughness",0))},true)
+		if Runes.has(runes,"IRAR") and info.get("target") in ["enemy","ally"]:
+			# Nobody is singled out when all are meant.
+			info.erase("target")
+			rule = rule.merged({"target":"none"},true)
+			rule.erase("own")
+		info.cost = price
+		versions[code] = info
+		if info.timing in ["Cast","Death","Action","Aura"]: texts[code+"Tt"] = ELAllodsText.say(str(info.timing),russian)+" · "+said
+	else: rule = Runes.host_rule(rule,runes)
+	row.merge({"Name":code+"Nm","ToolTip":code+"Tt","Cost":price,"Support":"True","AllodsRule":rule},true)
+	# A rune improves one card, for about a third of what a card costs.
+	for part: String in row:
+		if part!="Cost" and (part.begins_with("Cost") or part.begins_with("Charge")) and str(row[part]).is_valid_float(): row[part] = ceili(float(row[part])/3.0*Runes.kinds_in(runes).size())
+	row.OriginalCost = row.Cost
+	tables.CombatSpells[code] = row
+
+## Whether one more `rune` means something on `code`, a card or a version.
+func fits(code: String, rune: String) -> bool:
+	if not code.contains(Runes.MARK): return Runes.is_kind(rune) and tables.CombatSpells.has(Runes.make(code,rune))
+	return Runes.refusal(self,code,rune).is_empty()
+
+## Makes the version `code` known to the tables, or says that there is none. A
+## deck, a save or a command must name its versions here before a duel uses them.
+func prepare(code: String) -> bool:
+	if tables.CombatSpells.has(code): return Runes.is_version(code)
+	if not Runes.is_version(code): return false
+	var made := base(code)
+	for rune in Runes.kinds(code):
+		if not fits(made,rune): return false
+		made = Runes.with(made,rune)
+	_register_version(base(code),Runes.set_of(code))
+	return true
+
+## What is known of a card of the islands or of a version of one.
+func about(code: String) -> Dictionary:
+	if definitions.has(code): return definitions[code]
+	if not versions.has(code) and definitions.has(base(code)): prepare(code)
+	return versions.get(code,{})
+
+## The runes of a deck are kept as a plain list of versions, one for each card
+## that has any, as equal cards are alike: this gives the version of each card of
+## `cards` ("" for a plain one), the first copies of a spell first. Those without
+## a card are left out.
 static func sockets(runes: Array, cards: Array) -> Array[String]:
 	var result: Array[String]=[]
 	result.resize(cards.size())
 	result.fill("")
 	for code: Variant in runes:
-		if code is not String or not Data.RUNES.has(code): continue
-		var spell: String=Data.RUNES[code].spell
+		if code is not String or not code.contains(Runes.MARK): continue
+		var spell:=base(code)
 		for i in cards.size():
 			if result[i].is_empty() and cards[i]==spell:
 				result[i]=code
@@ -300,11 +373,35 @@ static func all_cards(preset: Dictionary) -> Array:
 		for copy in int(reserve[card]): result.append(card)
 	return result
 
-## The runes among `runes` that find a card in `cards`, in their order.
-static func fitting(runes: Array, cards: Array) -> Array[String]:
+## The stones of a list of versions, one by one.
+static func stones(runes: Array) -> Array[String]:
 	var result: Array[String]=[]
 	for code: Variant in runes:
-		if code is String and Data.RUNES.has(code) and result.filter(func(other: String) -> bool: return base(other)==base(code)).size()<cards.count(base(code)):
+		if code is String: result.append_array(Runes.kinds(code))
+	return result
+
+## The list with `rune` put on the card `slot` of `cards`, or taken off it. Runes
+## that wait for a card stay at the end.
+static func changed(runes: Array, cards: Array, slot: int, rune: String, add := true) -> Array[String]:
+	var places:=sockets(runes,cards)
+	var waiting:=runes.duplicate()
+	for code in places: waiting.erase(code)
+	var code: String=places[slot] if not places[slot].is_empty() else cards[slot]
+	places[slot]=Runes.with(code,rune) if add else Runes.without(code,rune)
+	if not places[slot].contains(Runes.MARK): places[slot]=""
+	var result: Array[String]=[]
+	for made in places:
+		if not made.is_empty(): result.append(made)
+	result.append_array(waiting)
+	return result
+
+## The versions among `runes` that find a card in `cards`, in their order. Codes
+## of the first version of these decks come out in today's form.
+static func fitting(runes: Array, cards: Array) -> Array[String]:
+	var result: Array[String]=[]
+	for old: Variant in runes:
+		var code:=Runes.modern(old) if old is String else ""
+		if Runes.is_version(code) and result.filter(func(other: String) -> bool: return base(other)==base(code)).size()<cards.count(base(code)):
 			result.append(code)
 	return result
 
@@ -312,7 +409,7 @@ func _register(code: String, row: Dictionary) -> bool:
 	if tables.CombatSpells.has(code) or tables.CombatCreatures.has(code):
 		error = "Allods spell code already in use: "+code
 		return false
-	if russian and not row.has("base"):
+	if russian:
 		row=row.duplicate()
 		row.name=ELAllodsText.CARDS[code][0]
 		row.text=ELAllodsText.CARDS[code][1]
@@ -331,7 +428,7 @@ func _register(code: String, row: Dictionary) -> bool:
 		rule.toughness=int(row.get("toughness",0))
 	var index := ICON_BASE+by_icon.size()
 	definitions[code]=row
-	by_icon.append(base(code))
+	by_icon.append(code)
 	var label := str(row.name)
 	var description := str(row.text)
 	if row.timing in ["Cast","Death","Action","Aura"]: description = ELAllodsText.say(str(row.timing),russian)+" · "+description
@@ -339,12 +436,8 @@ func _register(code: String, row: Dictionary) -> bool:
 	texts[code+"Tt"] = description
 	tables.CombatSpells[code] = {"Color":COLOR,"Name":code+"Nm","ToolTip":code+"Tt","Class":row.type,
 		"Icon":index,"Cost":row.cost,"OriginalCost":row.cost,"Rarity":row.rarity,"Use":"+","UseIn":use,
-		"Support":"True" if row.has("base") else "False","AllodsRule":rule}
-	var price:=_duel_price(str(row.rarity),int(row.cost))
-	# A rune improves one card, for about a third of what a card costs.
-	if row.has("base"):
-		for part: String in price: price[part]=ceili(int(price[part])/3.0)
-	tables.CombatSpells[code].merge(price)
+		"Support":"False","AllodsRule":rule}
+	tables.CombatSpells[code].merge(_duel_price(str(row.rarity),int(row.cost)))
 	if row.type=="Creature":
 		var model := "island_"+code.to_lower()
 		models[model] = code
@@ -358,12 +451,9 @@ func _register(code: String, row: Dictionary) -> bool:
 # runes of a book take the place of the artifacts: they are kept in
 # `artifacts` and handed to the battle as `formulas`.
 
-## Runes a duel deck may carry, each on a card of its own: the five cells the
-## editor has for artifacts.
-const RUNE_PLACES := 5
-## The game's own rune stones (textures modifier00..), by the rune's name.
-const RUNE_STONES := {"Extra Targets":3, "Extra Area":6, "Extra Effect":9, "Minor enhancement":9, "Extra Duration":12, "Enemy Filter":17}
-const MASS_STONE := 13
+## Runes a duel deck may carry in all, on as many or as few cards as one likes.
+const RUNE_PLACES := 24
+## The plain grey one among the game's own rune stones (textures modifier00..).
 const BLANK_STONE := 16
 ## The race's sign in the deck list and the editor: a rune in bronze.
 const EMBLEM_RUNE := """
@@ -380,6 +470,8 @@ const EMBLEM_RUNE := """
 """
 var _rune_icons := {}
 var _stones := {}
+var _glyphs := {}
+var _inscriptions: Image
 var _emblem: Texture2D
 ## The overlay the duel screen lists, edits and starts Allods presets with.
 static var _for_duels: ELAllodsProfile
@@ -424,7 +516,7 @@ func photographed() -> bool:
 	for key in leaders:
 		if face(key)==null: return false
 	for key: String in definitions:
-		if not Data.RUNES.has(key) and art(key)==null: return false
+		if art(key)==null: return false
 	return true
 
 ## An original card costs its race's gem; the Allods pay in emeralds. The
@@ -488,41 +580,79 @@ func _full_runes(preset: Dictionary) -> Array[int]:
 		runes.append(ELDuelCosts.rune_capacity(preset.skills) if id=="el1" and tables.CombatSpells[card].Rarity!="Cantrip" else 0)
 	return runes
 
-## Every rune of the installed packs, for the editor's list.
-func duel_runes() -> Array[String]:
+## The versions runes can make of `cards`, card by card, for the editor's list.
+func duel_runes(cards: Array) -> Array[String]:
 	var result: Array[String]=[]
-	for code: String in Data.RUNES:
-		if definitions.has(code): result.append(code)
+	for card: String in cards:
+		for rune: String in Runes.KINDS:
+			var code:=Runes.make(card,rune)
+			if fits(card,rune) and not result.has(code): result.append(code)
 	return result
 
-## A rune's picture in the editor: its spell with the rune stone on it. The
-## battle shows the spell alone, as its cards do.
+## A version's picture in the editor: its card with all its runes on it. A rune by
+## itself is its stone.
 func rune_icon(code: String) -> Texture2D:
 	if _rune_icons.has(code): return _rune_icons[code]
-	var full:=art(code)
+	if Runes.is_kind(code): return card_icon(code)
+	var full:=art(code) if definitions.has(base(code)) else card_icon(base(code))
 	if full==null: return null
-	var cell: Image=_cell(full.get_image(),Vector2i(50,50)).get_image()
+	var picture:=full.get_image()
+	if picture==null: return full
+	var cell: Image=_cell(picture,Vector2i(50,50)).get_image()
 	cell.convert(Image.FORMAT_RGBA8)
-	var stone:=_stone(code)
-	if stone!=null:
-		var side:=int(cell.get_width()*0.46)
-		stone.resize(side,side,Image.INTERPOLATE_LANCZOS)
-		cell.fill_rect(Rect2i(cell.get_size()-Vector2i(side+2,side+2),Vector2i(side+2,side+2)),Color(0.03,0.02,0.02))
-		cell.blit_rect(stone,Rect2i(0,0,side,side),cell.get_size()-Vector2i(side,side))
+	var there:=Runes.kinds(code)
+	var places:=ELAllodsRuneBar.rune_rects(Rect2(Vector2.ZERO,cell.get_size()),there.size())
+	for i in there.size():
+		var glyph:=_glyph(there[i])
+		if glyph==null: continue
+		glyph.resize(roundi(places[i].size.x),roundi(places[i].size.x),Image.INTERPOLATE_LANCZOS)
+		cell.blend_rect(glyph,Rect2i(Vector2i.ZERO,glyph.get_size()),Vector2i(places[i].position))
 	var result:=ImageTexture.create_from_image(cell)
 	result.set_size_override(Vector2i(50,50))
 	_rune_icons[code]=result
 	return result
 
-func _stone(code: String) -> Image:
-	var stone:=ELAllodsModels.picture(packs.EI.textures.read("modifier%04d.mmp"%int(RUNE_STONES.get(str(Data.RUNES[code].name),MASS_STONE) if Data.RUNES.has(code) else BLANK_STONE)))
-	if stone==null: return null
-	if stone.is_compressed(): stone.decompress()
-	stone.convert(Image.FORMAT_RGBA8)
-	return stone
+## The flat pictures of Evil Islands are stored upside down.
+func _upright(name: String, folder := "EI") -> Image:
+	var picture:=ELAllodsModels.picture(packs[folder].textures.read(name+".mmp"))
+	if picture==null: return null
+	if picture.is_compressed(): picture.decompress()
+	picture.convert(Image.FORMAT_RGBA8)
+	picture.flip_y()
+	return picture
 
-## A rune's stone alone, the plain grey one without a code: the mark of a slot
-## or of a spell that can take a rune.
+func _stone(code: String) -> Image:
+	var rune:=code if Runes.is_kind(code) else Runes.kind(code)
+	return _upright("modifier%04d"%int(Runes.KINDS[rune].stone if not rune.is_empty() else BLANK_STONE))
+
+## The inscription of the rune `kind` without its stone, as Evil Islands writes it
+## on a spell, with a dark edge that keeps it readable on a bright picture. "" is
+## the inscription of the plain stone.
+func _glyph(kind: String) -> Image:
+	if _inscriptions==null: _inscriptions=_upright("modifiers2")
+	if _inscriptions==null: return null
+	var index:=int(Runes.KINDS[kind].stone if not kind.is_empty() else BLANK_STONE)
+	var cell:=_inscriptions.get_width()/8
+	var glyph:=_inscriptions.get_region(Rect2i(index%8*cell,index/8*cell,cell,cell))
+	glyph.resize(64,64,Image.INTERPOLATE_CUBIC)
+	var edge:=glyph.duplicate() as Image
+	edge.adjust_bcs(0.0,1.0,1.0)
+	var result:=Image.create_empty(72,72,false,Image.FORMAT_RGBA8)
+	for step: Vector2i in [Vector2i(-3,0),Vector2i(3,0),Vector2i(0,-3),Vector2i(0,3),Vector2i(-2,-2),Vector2i(2,-2),Vector2i(-2,2),Vector2i(2,2)]:
+		result.blend_rect(edge,Rect2i(0,0,64,64),Vector2i(4,4)+step)
+	result.blend_rect(glyph,Rect2i(0,0,64,64),Vector2i(4,4))
+	return result
+
+## The same as a texture `px` pixels large.
+func rune_glyph(kind: String, px: int) -> Texture2D:
+	var key:=[kind,px]
+	if not _glyphs.has(key):
+		var glyph:=_glyph(kind)
+		if glyph!=null and px!=glyph.get_width(): glyph.resize(px,px,Image.INTERPOLATE_LANCZOS)
+		_glyphs[key]=ImageTexture.create_from_image(glyph) if glyph!=null else null
+	return _glyphs[key]
+
+## The stone of a rune in stock, the plain grey one without a code.
 func rune_stone(code:="") -> Texture2D:
 	if not _stones.has(code):
 		var stone:=_stone(code)
@@ -531,16 +661,17 @@ func rune_stone(code:="") -> Texture2D:
 	return _stones[code]
 
 func rune_caption(code: String) -> String:
-	return str(definitions[code].rune_name)
+	return Runes.caption(code,russian)
 
-## Whether a rune of the installed packs works with `spell`.
-func takes_rune(spell: String) -> bool:
-	return Data.RUNES.keys().any(func(code: String) -> bool: return Data.RUNES[code].spell==spell and definitions.has(code))
+## Whether any rune means something on `card`.
+func takes_rune(card: String) -> bool:
+	return Runes.KINDS.keys().any(func(rune: String) -> bool: return fits(card,rune))
 
 ## What a tooltip adds for a card with the rune `code`, under the card's own
 ## cost and text: the version the rune gives.
 func rune_line(code: String) -> String:
-	return ELAllodsText.say("With the rune “%s” (ether: %d): %s",russian)%[rune_caption(code),int(table("CombatSpells")[code].Cost),card_description(code)]
+	if not prepare(code): return ""
+	return ELAllodsText.say("With the rune “%s” (ether: %d): %s" if Runes.kinds(code).size()<2 else "With the runes “%s” (ether: %d): %s",russian)%[rune_caption(code),int(table("CombatSpells")[code].Cost),card_description(code)]
 
 ## The race's sign, 100 by 70 like a portrait: the rune over the haze of one
 ## of the game's own spell pictures, as dark as the original races' signs.
@@ -567,11 +698,16 @@ func emblem() -> Texture2D:
 	_emblem=ImageTexture.create_from_image(picture)
 	return _emblem
 
-## The prepared runes of a preset that work with `cards`.
+## The versions of a preset that work with `cards`, as far as the deck may hold
+## their runes.
 func formulas(preset: Dictionary, cards: Array) -> Array[String]:
 	var result: Array[String]=[]
+	var free:=RUNE_PLACES
 	for code: String in fitting(preset.get("artifacts",[]),cards):
-		if definitions.has(code) and result.size()<RUNE_PLACES: result.append(code)
+		var made:=Runes.make(code,Runes.kinds(code).slice(0,free))
+		if not prepare(made): continue
+		free-=Runes.kinds(made).size()
+		result.append(made)
 	return result
 
 func deck_slots(key: String) -> Array[String]:
@@ -616,9 +752,10 @@ static func valid_modifier(effect: Dictionary, turn: int) -> bool:
 	if effect.get("kind")!="island" or effect.get("until_turn_of") not in [0,1]: return false
 	var flags: Variant=effect.get("flags")
 	if flags is not Array or effect.get("power") is not int or effect.get("toughness") is not int: return false
-	if effect.has("skip_end") and (flags!=["Elusive"] or not ELLuaSave._integer(effect.skip_end,0,turn)): return false
+	if effect.has("skip_end") and not ELLuaSave._integer(effect.skip_end,0,turn): return false
+	if effect.has("keep") and not ELLuaSave._integer(effect.keep,0,Runes.MOST): return false
 	if flags.is_empty():
-		return (effect.power==2 and effect.toughness==2) or (effect.power in [-1,-2] and effect.toughness==0)
+		return (effect.power==2 and effect.toughness==2) or (effect.power<0 and effect.power>=-2-2*Runes.MOST and effect.toughness==0)
 	return flags in [["Elusive"],["Restless"]] and effect.power==0 and effect.toughness==0
 
 static func save_path(edition: String) -> String:
@@ -640,19 +777,22 @@ func matches(choice_data: Dictionary) -> bool:
 	if not books.has(book) or choice_data.get("hero")!=hero_id(book): return false
 	if cards is not Array or cards.size() != (15 if id=="el1" else 16): return false
 	for card: Variant in cards:
-		if card is not String or not definitions.has(card) or Data.RUNES.has(card) or cards.count(card)>4: return false
+		if card is not String or not definitions.has(card) or cards.count(card)>4: return false
 	return _runes_match(choice_data,cards)
 
 func _runes_match(choice_data: Dictionary, cards: Array) -> bool:
 	var runes: Variant = choice_data.get("formulas",[])
-	if runes is not Array or runes.size()>RUNE_PLACES: return false
+	if runes is not Array or stones(runes).size()>RUNE_PLACES: return false
 	for key: Variant in runes:
-		if key is not String or not definitions.has(key) or not Data.RUNES.has(key): return false
+		if key is not String or not prepare(key): return false
 	return fitting(runes,cards).size()==runes.size()
 
 func icon_at(index: int) -> Texture2D:
 	if index<ICON_BASE or index-ICON_BASE>=by_icon.size(): return super.icon_at(index)
 	var key:=by_icon[index-ICON_BASE]
+	if Runes.is_kind(key) and not _small.has(key):
+		var stone:=_stone(key)
+		_small[key]=_cell(stone,Vector2i(50,50)) if stone!=null else null
 	if not _small.has(key):
 		var folder:=ELAllodsModels.folder(key)
 		var path:=art_root.path_join(folder+"/icons/"+key.substr(1)+".png")
@@ -684,7 +824,7 @@ const SPELL_FRAME:=5.0/64.0
 func _archive_icon(code: String, folder: String) -> Texture2D:
 	var file: String=definitions[code].skin
 	if not file.begins_with("spell"): return null # ELAllodsStudio photographs the remaining cards.
-	var img:=ELAllodsModels.picture(packs[folder].textures.read(file+".mmp"))
+	var img:=_upright(file,folder)
 	if img==null: return null
 	# A gold frame is painted into the spell pictures; cards bring their own.
 	var frame:=ceili(img.get_width()*SPELL_FRAME)
@@ -761,6 +901,9 @@ func _voices(code: String) -> String:
 		var entries: Array=SILENT.get(code,{}).get(action,[])
 		if entries.is_empty():
 			for take: int in takes.get(clip,[]): entries=entries+["%s/%s/%d"%[look.voice,action.trim_suffix("00"),take]]
+		# The Russian release lacks some takes, all of a bow shot among them.
+		if not entries.is_empty() and not entries.any(func(entry: String) -> bool: return pack.sfx.has(entry+".wav")):
+			entries=range(1,5).map(func(take: int) -> String: return "%s/%s/%d"%[look.voice,action.trim_suffix("00"),take])
 		_offer(voices,action,folder,entries,pack.sfx)
 	if voices.is_empty(): return ""
 	var steps: String=COMBAT[code][3]

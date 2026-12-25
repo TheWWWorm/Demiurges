@@ -183,16 +183,21 @@ function Local_Hook_OnPreUse( target, hero )
   if target == TAVIAN and not S.Answer then return nil; end;
   if Kept( target, PILE_SPRING, SHELL ) or Kept( target, SHRINE, UTUNDRIY ) then return nil; end;
   if Kept( target, COFFER, BANSHEE ) or Kept( target, PILE_GRAVES, BANSHEE ) then return nil; end;
-  if Opened( target, COFFER, COFFER_OPEN, 0, 6, 8 ) or Found( target, NOTES, 0, 0, 0, "IS11" ) then return nil; end;
+  if Opened( target, COFFER, COFFER_OPEN, 0, 6, 8, nil, nil, "IREF" ) or Found( target, NOTES, 0, 0, 0, "IS11" ) then return nil; end;
   if Kept( target, SHRINE_CHEST, UTUNDRIY ) or Kept( target, VAULT_CHEST, GOLEM ) then return nil; end;
-  if Opened( target, SHRINE_CHEST, SHRINE_CHEST_OPEN, 8, 4, 0 ) or Opened( target, RACK_CHEST, RACK_CHEST_OPEN, 0, 0, 10, "AL_M_CHEST_RACK" ) then return nil; end;
-  if Opened( target, CRYPT_CHEST, CRYPT_CHEST_OPEN, 0, 8, 4, "AL_M_CHEST_CRYPT" ) then return nil; end;
-  if Opened( target, VAULT_CHEST, VAULT_CHEST_OPEN, 0, 0, 0, "AL_M_CHEST_RUNE" ) then Later( "AlRune", "IR02", 2 ); return nil; end;
+  if Opened( target, SHRINE_CHEST, SHRINE_CHEST_OPEN, 8, 4, 0, nil, nil, "IRTG IRFI" ) or Opened( target, RACK_CHEST, RACK_CHEST_OPEN, 0, 0, 10, "AL_M_CHEST_RACK" ) then return nil; end;
+  if Opened( target, CRYPT_CHEST, CRYPT_CHEST_OPEN, 0, 8, 4, "AL_M_CHEST_CRYPT", nil, "IREF IRDU" ) then return nil; end;
+  if Opened( target, VAULT_CHEST, VAULT_CHEST_OPEN, 0, 0, 0, "AL_M_CHEST_RUNE", nil, "IREF IRTG IRTG IRAR" ) then return nil; end;
   if target == CAGE then Later( "GiveGoods", 10, 0, 0 ); Later( "GiveSpells", "IS20" ); return 1; end;
   return 1;
 end;
 
 function Local_Hook_OnBattleFinishing( attacker, defender, winner )
+  Spoils( TAVIAN, "IREF", attacker, defender, winner );
+  Spoils( SHADOW_1, "IRDU", attacker, defender, winner );
+  Spoils( GOLEM, "IREN IRRA", attacker, defender, winner );
+  Spoils( BANSHEE, "IRTG", attacker, defender, winner );
+  Spoils( UTUNDRIY, "IREF IRRA", attacker, defender, winner );
   if Beat( TAVIAN, attacker, defender, winner ) then S.Won = 1; end;
   return nil;
 end;

@@ -1784,7 +1784,7 @@ func _target(id: int) -> void:
 				exchange_target = id
 				_hint("Now choose the creature to destroy. Esc cancels.")
 		elif effect == "swap":
-			if duel.cast(selection, exchange_target, id):
+			if duel.cast(selection, exchange_target, id, selection_power):
 				selection = -1
 				exchange_target = -1
 				_hint("Spell cast.")
@@ -1867,12 +1867,19 @@ func _cast_card(index: int) -> void:
 	ability_selection.clear()
 	exchange_target = -1
 	selection_power = 0
-	if duel is ELAllodsDuel and allods and duel.island(card) and allods.card_pressed(duel, index): return
+	if duel is ELAllodsDuel and allods and (duel.island(card) or not duel.rune_at(duel.active_side(), index).is_empty()) and allods.card_pressed(duel, index): return
 	if duel.variable_power(card) and not _target_before_power(card):
 		selection = -1
 		_open_power(index)
 		_refresh()
 		return
+	_aim_card(index)
+
+## Casts a hand card or asks for its target. `power` names the rune it is cast
+## with (ELAllodsDuel), if any.
+func _aim_card(index: int, power := 0) -> void:
+	var card: String = duel.heroes[duel.active_side()].hand[index]
+	selection_power = power
 	if duel.target_kind(card) != "none":
 		selection = -1 if selection == index else index
 		var wanted := "hero portrait to open its graveyard" if duel.target_kind(card) == "grave" else duel.target_kind(card)
@@ -1889,7 +1896,7 @@ func _cast_card(index: int) -> void:
 				inspect_graveyard = true
 				_hint("Choose a creature in this graveyard. Esc cancels.")
 	else:
-		if not duel.cast(index):
+		if not duel.cast(index, -1, -1, power):
 			_hint(duel.error)
 		selection = -1
 	_refresh()
@@ -3186,6 +3193,7 @@ func _event(data: Dictionary) -> void:
 		if not _effect_cast.is_empty():
 			var sites: Array = _effect_cast.get_or_add("island_sites", [])
 			if data.target not in sites: sites.append(data.target)
+			if data.get("full", false): _effect_cast.get_or_add("island_full", []).append(data.target)
 		return
 	if own_attack_pending >= 0 and data.get("kind") in ["combat_start", "strike"] and not _melee_busy():
 		_auto_attack_own(int(data.get("attacking", duel.attacker)), data.get("shown", {}).get("creatures", duel.creatures))
@@ -3498,7 +3506,7 @@ func _show_event(data: Dictionary) -> void:
 			# Particles start after the action resolves, when the figures it
 			# touched (a summoned creature, the damaged ones) are known.
 			_pend_cast_effects(data, false)
-			if not data.get("script", false): _cast_notice(int(data.side), String(data.card))
+			if not data.get("script", false): _cast_notice(int(data.side), _worn_version(data))
 			# First game: the local player's cast by spell class.
 			if profile.id == "el1" and not demo and (data.side == 0 or mode_select.selected == 1 or _hot_seat()):
 				var spell_class := str(profile.table("CombatSpells").get(data.card, {}).get("Class", ""))
@@ -4094,7 +4102,8 @@ func _local_side(side: int) -> bool:
 	return side == local or _hot_seat() or (mode_select != null and mode_select.selected == 1 and combat_tutorial == null)
 
 ## Both heroes' casts go into the text log and the icon list. The first
-## game uses on-screen text instead when "cast_icons" is off.
+## game uses on-screen text instead when "cast_icons" is off. `card` may be the
+## version its runes made: it is named with them.
 func _cast_notice(side: int, card: String) -> void:
 	if profile.id == "el2" or (profile.id == "el1" and bool(settings.values.get("cast_icons", true))):
 		_log(_format_text("T_CASTING", [_hero_name(side), duel.card_name(card)]))
@@ -6595,7 +6604,7 @@ func _refresh() -> void:
 		button.tooltip_text = card_tooltip(card)
 		if duel is ELAllodsDuel:
 			ELAllodsSession.mark_overflow(button, place >= 5 and not peek and hand_side == duel.attacker and duel.phase != ELDuel.Phase.FINISHED, duel.catalogue().russian)
-			if not peek: ELAllodsRuneBar.mark_hand(button, duel, hand_side, int(hero.hand_slots[i]))
+			if not peek: ELAllodsRuneBar.mark_hand(button, duel, hand_side, int(hero.hand_slots[i]), card)
 		if helper_overlay():
 			button.tooltip_text += "\n%s ether" % price
 			if uses >= 0:
@@ -7135,7 +7144,7 @@ func _figure_tip(at: Vector2) -> Dictionary:
 ## A creature figure's tooltip text: name and stats, cost line, description.
 func _creature_tip_text(id: int) -> String:
 	var creature := _inspected_entity(id)
-	var card := str(creature.card)
+	var card := _worn_version(creature)
 	# Both games show the printed card (the second game's variable X/X
 	# included): neither the live stats nor the creature's enchantments.
 	# The cost line is the card's current cost, as in the hand (#397).
@@ -7178,7 +7187,7 @@ func _puzzle_enchantment_reference(id: int) -> String:
 func _enchantment_lines(entity: Dictionary) -> PackedStringArray:
 	var counts := {}
 	for enchantment: Dictionary in _listed(entity.get("enchantments", [])):
-		var card := String(enchantment.card)
+		var card := _worn_version(enchantment)
 		counts[card] = int(counts.get(card, 0)) + 1
 	var lines := PackedStringArray()
 	for card: String in counts:
@@ -7226,6 +7235,11 @@ func _control_note(subject: int, enchantment: Dictionary) -> String:
 ## An enchantment's icon: a creature mark's AbilityIcon, else the card's.
 func _enchantment_icon(card: String) -> Texture2D:
 	return profile.icon_at(int(profile.table("CombatSpells")[card].AbilityIcon)) if not _mark_text(card).is_empty() else profile.card_icon(card)
+
+## The card of an enchantment or a creature, or the version of it that an Allods rune made:
+## that one has a name and a text of its own.
+static func _worn_version(enchantment: Dictionary) -> String:
+	return ELAllodsRunes.dressed(String(enchantment.card), str(enchantment.get("rune", "")))
 
 ## An enchantment's name and card text (a creature mark's own text alone).
 func _enchantment_tip(card: String) -> String:
@@ -7437,7 +7451,8 @@ func _note_history(data: Dictionary) -> void:
 		"cast":
 			if data.get("script", false) and int(data.get("side", -1)) < 0: return
 			var card := String(data.get("card", ""))
-			battle_history.begin(int(data.get("side", -1)), "cast", -1, profile.card_icon(card), duel.card_name(card), _history_text(card))
+			var version := _worn_version(data)
+			battle_history.begin(int(data.get("side", -1)), "cast", -1, profile.card_icon(card), duel.card_name(version), _history_text(version))
 			battle_history.current_entry().card = card
 			if not duel.is_summon(card): _history_target(int(data.get("target", -1)), card)
 		"artifact":
@@ -10499,7 +10514,7 @@ func _refresh_inspector() -> void:
 	# A hidden readout is not built: with dozens of enchantments its rows
 	# cost more than the rest of the refresh.
 	if entity.is_empty() or not inspector.visible: return
-	var title := _side_name(selected_creature) if selected_creature < 2 else duel.card_name(entity.card)
+	var title := _side_name(selected_creature) if selected_creature < 2 else duel.card_name(_worn_version(entity))
 	inspector_rows.add_child(_label(title, 18, ACCENT))
 	if selected_creature < 2 and entity.get("spec", "NONE") != "NONE":
 		var row: Dictionary = profile.table("HeroesSpecs").get(entity.spec, {})
@@ -10581,14 +10596,14 @@ func _refresh_inspector() -> void:
 			rows.add_child(row)
 	else:
 		for enchantment: Dictionary in _shown_enchantments(selected_creature):
-			var row := _button(duel.card_name(enchantment.card), _remove_selected_enchantment.bind(selected_creature, int(enchantment.id)))
+			var row := _button(duel.card_name(_worn_version(enchantment)), _remove_selected_enchantment.bind(selected_creature, int(enchantment.id)))
 			row.set_meta("enchantment", enchantment.id)
 			var reference := _puzzle_enchantment_reference(int(enchantment.id))
 			if not reference.is_empty(): row.text += "\n" + reference
 			if enchantment.card == "STSI":
 				var next_turn := duel.turn_serial + (2 if enchantment.owner == duel.attacker else 1)
 				row.text += "\nNext upkeep: %d ether" % duel.stasis_upkeep(enchantment, next_turn)
-			row.tooltip_text = _enchantment_tip(enchantment.card) if not _mark_text(enchantment.card).is_empty() else profile.card_description(enchantment.card)
+			row.tooltip_text = _enchantment_tip(enchantment.card) if not _mark_text(enchantment.card).is_empty() else profile.card_description(_worn_version(enchantment))
 			if not reference.is_empty(): row.tooltip_text = reference + "\n" + row.tooltip_text
 			row.disabled = not _removal_allowed(enchantment)
 			row.add_theme_color_override("font_disabled_color", INK)
@@ -10819,7 +10834,7 @@ func _fill_strip() -> void:
 		var listed := duel.abilities(subject)
 		for enchantment: Dictionary in _strip_enchantments(subject):
 			var ability := _enchantment_ability(enchantment, subject, listed)
-			var tip := duel.card_name(enchantment.card)
+			var tip := duel.card_name(_worn_version(enchantment))
 			if profile.id == "el2" and not ability.is_empty() and int(ability.get("cost", -1)) >= 0 and profile.text("T_ENCHANTMENT_COST_TT").count("%") == 2:
 				tip = profile.text("T_ENCHANTMENT_COST_TT") % [tip, int(ability.cost)]
 			# A creature's combat mark reads as its own text (#271).
@@ -10828,7 +10843,7 @@ func _fill_strip() -> void:
 			var reference := _puzzle_enchantment_reference(int(enchantment.id))
 			if not reference.is_empty(): tip += "\n" + reference
 			# The card's text too, so a spell on a character can be read.
-			var about := profile.card_description(enchantment.card) if mark.is_empty() else ""
+			var about := profile.card_description(_worn_version(enchantment)) if mark.is_empty() else ""
 			if not about.is_empty() and about != enchantment.card: tip += "\n" + about
 			var own: bool = subject == duel.active_side() or (subject >= 2 and int(entity.get("owner", -1)) == duel.active_side())
 			var enabled: bool = _removal_allowed(enchantment, subject) if pending else (not ability.is_empty() and own and _human_turn() and duel.can_use_ability(subject, ability.key, listed))
@@ -10891,7 +10906,7 @@ func _fill_gap(concealed: bool) -> void:
 		var worn: Array = []
 		var listed := _listed(h.enchantments)
 		for i in range(listed.size() - 1, -1, -1):
-			var card: String = listed[i].card
+			var card := _worn_version(listed[i])
 			if not aura_cells.has(card): aura_cells[card] = {"icon": _enchantment_icon(card), "tooltip": _enchantment_tip(card), "count": -1, "dim": false}
 			worn.append(aura_cells[card])
 		var face: Texture2D = portraits[side].texture if side < portraits.size() else null
@@ -11080,7 +11095,7 @@ func _select_grave_entry(index: int) -> void:
 
 func _reanimate(index: int) -> void:
 	if not _human_turn() or selection < 0: return
-	if duel.cast(selection, selected_creature, index):
+	if duel.cast(selection, selected_creature, index, selection_power):
 		selection = -1
 		inspect_graveyard = false
 		_hint("Creature returned to play.")
@@ -11095,7 +11110,7 @@ func _select_grave_creature(index: int) -> void:
 	var revival: bool = ELCatalog.rule(profile, duel.heroes[duel.active_side()].hand[hand_index]).get("effect") == "pale_revival"
 	selection = -1
 	exchange_target = -1
-	if duel.cast(hand_index, sacrifice, selected_creature * ELDuel.GRAVE_SIDE + index if revival else index):
+	if duel.cast(hand_index, sacrifice, selected_creature * ELDuel.GRAVE_SIDE + index if revival else index, selection_power):
 		_hint("Creature returned to play.")
 	else:
 		selection = hand_index
@@ -11110,7 +11125,7 @@ func _remove_selected_enchantment(target: int, enchantment_id: int) -> void:
 		var hand_index := selection
 		var effect: String = ELCatalog.rule(profile, duel.heroes[duel.active_side()].hand[hand_index]).get("effect", "")
 		var holder := exchange_target if effect == "trade" else target
-		if duel.cast(hand_index, holder, enchantment_id):
+		if duel.cast(hand_index, holder, enchantment_id, selection_power):
 			selection = -1
 			exchange_target = -1
 			_hint("Enchantment removed.")

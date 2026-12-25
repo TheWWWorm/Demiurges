@@ -94,7 +94,7 @@ func _book(books: Dictionary, faction: String, rng: RandomNumberGenerator, size:
 
 ## A few runes for cards the book holds.
 func _runes(profile: ELProfile, player: Dictionary, rng: RandomNumberGenerator) -> void:
-	var keys: Array = ELAllodsProfile.Data.RUNES.keys().filter(func(key: String) -> bool: return profile.definitions.has(key))
+	var keys: Array = (profile as ELAllodsProfile).versions.keys()
 	player.formulas = []
 	for i in 40:
 		player.formulas.append(keys[rng.randi() % keys.size()])

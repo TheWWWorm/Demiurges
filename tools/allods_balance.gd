@@ -12,6 +12,11 @@ var data_file: FileAccess
 var overrides: Dictionary={}
 var failed:=false
 
+## A campaign hero may own a rune for every card, a duel deck holds five.
+class ManyRunes extends ELAllodsProfile:
+	func _runes_match(choice_data: Dictionary, cards: Array) -> bool:
+		return fitting(choice_data.get("formulas",[]),cards).size()==choice_data.get("formulas",[]).size()
+
 func _initialize() -> void:
 	var args:=OS.get_cmdline_user_args()
 	if args.size()!=2:
@@ -34,7 +39,7 @@ func _initialize() -> void:
 		printerr("Host unavailable ",edition)
 		quit(2)
 		return
-	p=ELAllodsProfile.new()
+	p=ManyRunes.new() if plan.get("tuning",{}).get("campaign",false) else ELAllodsProfile.new()
 	var roots:=ELAllodsProfile.paths(base)
 	if not p.open(base,roots,plan.with_lia) or p.lia!=plan.with_lia:
 		printerr(p.error,p.add_on_error)
@@ -65,6 +70,13 @@ func _initialize() -> void:
 	if not data_file:
 		quit(2)
 		return
+	# The reporter needs the words and prices of the runes' versions.
+	var words:=args[1].get_base_dir().path_join("versions-%s.json"%edition)
+	if not FileAccess.file_exists(words):
+		var known:={}
+		for code: String in p.versions: known[code]={"spell":ELAllodsProfile.base(code),"name":p.rune_caption(code),"cost":int(p.table("CombatSpells")[code].Cost),"text":p.versions[code].text}
+		var list:=FileAccess.open(words,FileAccess.WRITE)
+		if list: list.store_string(JSON.stringify(known))
 	var started:=Time.get_ticks_msec()
 	var done:=0
 	for job: Array in plan.jobs:
@@ -79,6 +91,14 @@ func _initialize() -> void:
 	data_file.close()
 	print(edition," finished ",done," matches in ",Time.get_ticks_msec()-started," ms")
 	quit(1 if failed else 0)
+
+## The computer is shy of paying health for ether. With the tuning "thrift" the
+## left hero takes Economy's price whenever he keeps that share of his health.
+func _save_ether(d: ELAllodsDuel, cmd: Dictionary) -> void:
+	if cmd.get("kind")!="cast" or int(cmd.get("power",0))!=0: return
+	var version:=d.rune_at(0,int(cmd.index))
+	if ELAllodsRunes.kind(version)!="IREN" or not d.version_error(int(cmd.index),version).is_empty(): return
+	if d.heroes[0].health-ELAllodsRunes.toll(int(p.tables.CombatSpells[ELAllodsRunes.base(version)].Cost))>=d.heroes[0].maximum*float(overrides.thrift): cmd.power=ELAllodsDuel.RUNE_STEP*ELAllodsRunes.number("EN")
 
 func options(key: String, level: int, mode: String) -> Dictionary:
 	var result: Dictionary
@@ -191,6 +211,7 @@ func battle(job: Array, first: int) -> Dictionary:
 		var stats:={}
 		var cmd:=ELCombatSearch.think(d,stats,false,ask)
 		positions+=int(stats.get("positions",0))
+		if side==0 and overrides.has("thrift"): _save_ether(d,cmd)
 		var previous:=int(h.mana)
 		var serial:=d.accepted_serial
 		moments.before(d,cmd,side)
@@ -212,7 +233,7 @@ func battle(job: Array, first: int) -> Dictionary:
 		match cmd.kind:
 			"cast":
 				var card: String=cmd.card
-				if d.island(card) and cmd.power>0: card="IR%02d"%int(cmd.power)
+				if int(cmd.power)>=ELAllodsDuel.RUNE_STEP: card=ELAllodsRunes.dressed(card,ELAllodsRunes.by_number(int(cmd.power)/ELAllodsDuel.RUNE_STEP))
 				plays[side].append(card)
 				if attack: regular_sequence[side].back().append(card)
 				if d.printed(card)>=6: late[side]+=1
@@ -306,7 +327,7 @@ class Moments:
 				if c.card=="IL02" and c.damage>0: mark(side,"boar")
 				if d.has_flag(id,"Fly"): mark(side,"air")
 				if d._enchantment_count(id,"IE19") and d.attacks.size()==1: mark(side,"quiet")
-				if d._enchantment_count(id,"IL10")+d._enchantment_count(id,"IR19"): mark(side,"disguised")
+				if d._enchantment_count(id,"IL10"): mark(side,"disguised")
 				if d._enchantment_count(id,"IE03"): mark(side,"spear")
 		if cmd.get("kind")=="end_phase" and d.phase==ELDuel.Phase.DEFENCE:
 			for id: int in d.blocks:
@@ -317,7 +338,7 @@ class Moments:
 		if d.island(code) and int(cmd.get("power",0))>0: code="IR%02d"%int(cmd.power)
 		if code=="IC11": mark(side,"ally" if target>=2 else "self")
 		if code=="IC23" and d.creatures.get(target,{}).get("resting",false): mark(side,"double_bolt")
-		if code in ["IS05","IR08","IR07"] and d.attacks.size()>=2: mark(side,"lightning_mass")
+		if ELAllodsProfile.base(code)=="IS05" and d.attacks.size()>=2: mark(side,"lightning_mass")
 		if code=="IS07" and d.attacks.size()>=2: mark(side,"doll_mass")
 		if code=="IS20":
 			for h: Dictionary in d.heroes:

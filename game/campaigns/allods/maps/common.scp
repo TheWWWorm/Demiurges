@@ -158,6 +158,12 @@ function GiveSpells( a, b, c )
   ExSendLootMessage();
 end;
 
+-- Runes that somebody beaten leaves, "IREF IRTG": see AlRune. Called from
+-- Local_Hook_OnBattleFinishing.
+function Spoils( who, runes, attacker, defender, winner )
+  if ( attacker == who or defender == who ) and winner == g_MainHeroId then Later( "AlRune", runes ); end;
+end;
+
 function GiveGoods( herbs, gems, flames )
   ExAddResources( 1, herbs, gems, flames );
 end;
@@ -220,8 +226,9 @@ function Found( target, place, herbs, gems, flames, a, b )
 end;
 
 -- The same: a chest. Its hidden double `open`, the lid up, takes its place for
--- good. `note`: a line for the screen, `spell`: a card inside.
-function Opened( target, chest, open, herbs, gems, flames, note, spell )
+-- good. `note`: a line for the screen, `spell`: a card inside, `runes`: as for
+-- Spoils.
+function Opened( target, chest, open, herbs, gems, flames, note, spell, runes )
   if target ~= chest then return nil; end;
   local x, y = ExGetPos( chest );
   local px, py, pz = ExGetTilePoint( x, y );
@@ -233,6 +240,7 @@ function Opened( target, chest, open, herbs, gems, flames, note, spell )
   if note then ExMessageToScreen( ExGetTextByID( note ) ); end;
   if herbs + gems + flames > 0 then Later( "GiveGoods", herbs, gems, flames ); end;
   if spell then Later( "GiveSpells", spell ); end;
+  if runes then Later( "AlRune", runes ); end;
   return 1;
 end;
 

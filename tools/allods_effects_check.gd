@@ -60,6 +60,11 @@ func _run() -> void:
 			_missing(base, folders)
 			_emitters()
 			for card: String in p.definitions: await _cast(card, false)
+			# One more target and an area strike several at once, and Economy
+			# hurts the caster while he casts.
+			for code: String in p.versions:
+				if ELAllodsRunes.kind(code) in ["IRTG", "IRAR"] and (p.definitions[FX.base(code)].type != "Creature" or not FX.arrival(code).is_empty()): await _cast(code, false)
+			for code: String in ["IS01+EN", "IS08+EN", "IC13+EN", "IC30+RA", "IC26+EF"]: await _cast(code, false)
 			for card: String in ["IS01", "IS04", "IL06" if p.lia else "IS12", "IC27", "IC03"]: await _cast(card, true)
 			await _summons()
 			await _triggers()
@@ -170,7 +175,7 @@ func _missing(base: ELProfile, folders: Dictionary) -> void:
 	want("no arrow sheet, the host's arrival", FX.arrival("IC13"), FX.ARRIVALS.IC13)
 	want("no arrow sheet, the Harpy strikes herself", FX.steps_in("IC13"))
 	want("the Toad still spits", FX.steps_in("IC08"), false)
-	want("a rune falls back with its spell", FX.cast("IR01"), FX.CAST.IS01)
+	want("a rune falls back with its spell", FX.cast("IS01+EF"), FX.CAST.IS01)
 	want("other sheets still count", FX.cast("IS19"), ["ei:acid"])
 	want("a missing sound leaves the effect", FX.cast("IS08"), ["ei:heal"])
 	want("and is known to be missing", FX.has_sound(bare, "healing/start"), false)
@@ -295,19 +300,22 @@ func table(code: String) -> int:
 	first = spawn(0, "IC07")
 	second = spawn(0, "IC26")
 	target = spawn(1, "IC07" if base == "IS02" else "IC12")
-	other = spawn(1, "IC07" if code == "IR03" else "IC14")
+	other = spawn(1, "IC07" if base == "IS02" else "IC14")
 	for h: Dictionary in d.heroes: h.grave = ["IC01", "IC08", "IC03"]
 	d.heroes[0].health -= 6
 	d.creatures[second].resting = true
-	if base == "IS15": d.creatures[other].resting = true
-	if code == "IR09": d.creatures[first].sick = true
+	if base == "IS15":
+		d.creatures[other].resting = true
+		d.creatures[target].resting = ELAllodsRunes.is_version(code)
+	if base == "IS06" and ELAllodsRunes.is_version(code): d.creatures[first].sick = true
 	if base in ["IS18", "IS19", "IS20"]:
 		d._enchant("IE09", 1, first, ELCatalog.rule(p, "IE09"))
 		d._enchant("IE07", 1, target, ELCatalog.rule(p, "IE07"))
+		if ELAllodsRunes.is_version(code): d._enchant("IE07", 1, other, ELCatalog.rule(p, "IE07"))
 		d._enchant("IE11", 1, 0, ELCatalog.rule(p, "IE11"))
 	if not d.phase_allows(code):
 		d.toggle_attack(first)
-		if base in ["IS05", "IS07"] and code != "IR07":
+		if base in ["IS05", "IS07"] and code != "IS05+AR":
 			d.creatures[second].resting = false
 			d.toggle_attack(second)
 		d.end_phase()
@@ -315,7 +323,7 @@ func table(code: String) -> int:
 	for h: Dictionary in d.heroes:
 		while not h.hand.is_empty(): d._take_card(h.id, 0)
 	var side := d.active_side()
-	d._give_card(side, base, ELSpellCharges.loose_page(code))
+	d._give_card(side, code)
 	return side
 
 func move(code: String, side: int) -> Dictionary:
@@ -337,8 +345,13 @@ func wounds() -> Dictionary:
 func worse(before: Dictionary) -> bool:
 	var now := wounds()
 	for id: int in before:
+		# What the caster paid himself shows as he casts.
+		if id == payer: continue
 		if not now.has(id) or now[id] > before[id]: return true
 	return false
+
+## The hero who casts with Economy, or -1.
+var payer := -1
 
 ## The part a hero's spells leave from.
 func _hand(side: int) -> String:
@@ -348,15 +361,16 @@ func _hand(side: int) -> String:
 func _cast(code: String, skip: bool) -> void:
 	var side: int = await table(code)
 	var action := move(code, side)
-	want(code + " can be cast", not action.is_empty())
+	want(code + " can be cast " + (d.version_error(0, code) if action.is_empty() else ""), not action.is_empty())
 	if action.is_empty(): return
 	var effects: Array = FX.cast(code)
 	var shot := FX.arrival(code)
 	var summon := d.is_summon(code)
 	var before := wounds()
+	payer = side if ELAllodsRunes.kind(code) == "IREN" else -1
 	var harm := []
 	var note := func(event: Dictionary) -> void:
-		if event.get("kind") in ["damage", "exile"]: harm.append(event.kind)
+		if event.get("kind") in ["damage", "exile"] and int(event.get("target", -1)) != side: harm.append(event.kind)
 	d.event.connect(note)
 	want(code + " resolves", ELCombatSearch.apply(d, action))
 	var hurt := not harm.is_empty()

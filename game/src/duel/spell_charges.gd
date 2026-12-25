@@ -2,15 +2,22 @@ class_name ELSpellCharges
 extends RefCounted
 ## Charges belong to individual book slots. Cards in hand reserve, not spend, them.
 
-## A hand card without a page has the slot -1. One of the Allods' cards with a
-## rune on it, which has been returned to a hand, keeps the rune in that number:
-## IR01 is -2, IR02 is -3 and so on.
-static func loose_page(card: String) -> int:
-	return -1 - int(card.substr(2)) if ELAllodsData.RUNES.has(card) else -1
+## A hand card without a page has the slot -1. An Allods hero's card with runes
+## on it, which has been returned to a hand, keeps them in that number: -100 less
+## ELAllodsRunes.number.
+const LOOSE := -100
 
-static func loose_rune(slot: int) -> String:
-	var code := "IR%02d" % (-1 - slot)
-	return code if slot < -1 and ELAllodsData.RUNES.has(code) else ""
+static func loose_page(version: String) -> int:
+	return LOOSE - ELAllodsRunes.number(ELAllodsRunes.set_of(version)) if version.contains(ELAllodsRunes.MARK) else -1
+
+static func loose_rune(slot: int, card: String) -> String:
+	if slot >= LOOSE: return ""
+	var runes := ELAllodsRunes.by_number(LOOSE - slot)
+	return ELAllodsRunes.dressed(card, runes) if not runes.is_empty() else ""
+
+## Older saves counted from the recipe: IR01 was -2, IR02 -3.
+static func modern_slot(slot: int) -> int:
+	return loose_page(ELAllodsRunes.modern("IR%02d" % (-1 - slot))) if slot < -1 and slot >= -21 else slot
 
 static func providence(skills: Dictionary) -> int:
 	return [1, 2, 4, 7][int(skills.get("PRVD", -1)) + 1]
@@ -132,7 +139,7 @@ static func valid(profile: ELProfile, hero: Dictionary) -> bool:
 	for index in hero.hand.size():
 		var slot: Variant = hero.hand_slots[index]
 		if slot is not int or slot >= hero.deck.size(): return false
-		if slot == -1 or loose_rune(slot) != "" and ELAllodsProfile.base(loose_rune(slot)) == hero.hand[index]: continue
+		if slot == -1 or profile is ELAllodsProfile and (profile as ELAllodsProfile).prepare(loose_rune(slot, hero.hand[index])): continue
 		if slot < 0: return false
 		if hero.hand[index] != hero.deck[slot]: return false
 		reserved[slot] += 1
