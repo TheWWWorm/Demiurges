@@ -62,6 +62,9 @@ static func _scene(view: Node, t: Callable, game: String) -> Dictionary:
 		var link: ELNetworkDuel = view.get("network_duel")
 		var waiting := link != null and not link.live
 		return {"details": [game, t.call("Network duel")], "state": [t.call("Waiting for an opponent" if waiting else "In the lobby")], "scene": "duel-lobby"}
+	var strategic_room: Window = view.get("_strategic_room")
+	if strategic_room != null and strategic_room.visible:
+		return {"details": [game, t.call("Network strategy")], "state": [t.call("Waiting for an opponent")], "scene": "strategy-lobby"}
 	var strategic_lobby: Window = view.get("_strategic_lobby")
 	if strategic_lobby != null and strategic_lobby.visible:
 		var waiting := bool(strategic_lobby.get("_waiting"))

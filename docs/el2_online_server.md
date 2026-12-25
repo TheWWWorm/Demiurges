@@ -66,7 +66,7 @@ Our network duel already works like this, with room codes instead of a room list
 
 ### Round table (Draft8, `d8`): 8-player booster draft
 
-- **8 seats** (4 also possible since 1.03). Empty seats can be filled with **bots** (`PT_BOT`, `INV_ADD_BOT_OR_DEL`), and bots pick spells automatically (`FA_OUT_DR_BOT_AUTO_SELECT_SPELL`). [str]
+- **8 seats** (4 also possible since 1.03). Empty seats can be filled with **bots** (`PT_BOT`, `INV_ADD_BOT_OR_DEL`), which never fight: whoever meets one goes through [code], and bots pick spells automatically (`FA_OUT_DR_BOT_AUTO_SELECT_SPELL`). [str]
 - **Pack makeup** [cfg]: **10 cantrips, 21 common, 21 rare, 20 unique, 5 skills**, 77 in all, the same as the sealed pool. The corrupted comment under these lines has the word lengths of "не должна быть больше 100", which would mean the total may not exceed 100. [inferred]
 - **Draft** [cfg][str]: the server deals packs (`NEW_PACK`). Each player selects one spell per step (`SELECT_SPELL`). A step ends when everyone has picked or the step timer runs out, and then the server announces `DRAFTING_STEP_PASSED`. The step timer starts at **20 s** (`d8.sDraftingStart`) and shrinks to **8 s** (`d8.sDraftingEnd`) as the draft goes on. The client logs each pick to `%s_Drafting.log`. Admins can turn draft randomization on or off. Packs go around the table: at step *n* the player in seat *s* picks from pack (*n* + *s*) mod the number of players. [code]
 - **Inventory** [cfg]: **300 s** to build the deck. **Deck 120 s**, **turn 40 s**. The short turn timer keeps an 8-player event moving.
@@ -80,7 +80,7 @@ Our network duel already works like this, with room codes instead of a room list
 - After a result, the player's rating changes and the places of everyone between the old and new rating move by one, using `UPDATE … SET place=place±1 WHERE rating BETWEEN …`. There is also a full "places global update". [str]
 - **Level** [code]: ⌊(√(200·R + 2500) − 50) / 100⌋ for a rating R, which is kept between 100 and 10,000,000.
 - **Rated duels** [code]: each player stakes R / (4 · level), at most twice the opponent's stake. The winner gains the loser's stake and the loser loses their own. In a draw each gets half of the pot back. A rating never falls below 100.
-- **Round table** [code]: everyone's ante is R / (4 · level), at most three times the lowest ante. A win in round *k* pays pot · 2^*k* / (N · log₂N / 2) for N players. When neither wins, each gets half.
+- **Round table** [code]: everyone's ante is R / (4 · level), at most three times the lowest ante. A win in round *k* pays pot · 2^*k* / (N · log₂N / 2) for N players. When neither wins, each gets half and both are out.
 - **Overall rating** [code]: the highest of the Duel, Draft and Sealed ratings.
 - The server also records minutes played, the last match ID, and site-wide counters (users online, registered users, games running).
 - The `users` table holds ID, name, password (stored as plain text, up to 40 characters), a banned flag, the CD key and the last login time.
@@ -106,15 +106,16 @@ The first two have the shape of register and login (name up to 32, password up t
 
 | Original service | Demiurges today |
 |---|---|
-| Accounts, CD keys, bans | None. Rooms are reached by code through the relay, and LAN or direct IP also work. |
+| Accounts, CD keys, bans | For rated games only: a nickname and a secret key, no password, CD keys or bans. Other rooms are reached by code through the relay, and LAN or direct IP also work. |
+| Ratings for each race | Not kept; only one per mode. |
 | Peer-to-peer game connection, EthProxy as a fallback | All online games go through the WebSocket relay. LAN and direct connections are also available. |
 | Training duel: custom rooms, turn and deck 120 s | Network duel: host sets the arena, resource cap, rounds (1–99) and optional turn and deck timers. |
-| Rating duel: automatic matching, both accept, rated | No matching and no ratings. |
-| Sealed, both modes: 72 cards, 300 s to build, first to two wins | The same rules, over room codes, LAN or a direct address. Rounds are capped at three, so a draw counts as one. The player starts from a suggested deck, which is played if the time runs out. No ratings or matching. |
-| Round table: 8-seat draft with bots, timers shrinking 20 → 8 s, 45-minute match | Not implemented. Between rounds, players can swap cards from their reserve. |
-| Each side reports the result and the server compares them | Both sides play out the same ordered commands. The host is in charge of the timers. |
+| Rating duel: automatic matching, both accept, rated | The same, with the original's formulas. Heroes up to resource level 3 and first to two wins are our choice. |
+| Sealed, both modes: 72 cards, 300 s to build, first to two wins | The same rules, over room codes, LAN or a direct address. Rounds are capped at three, so a draw counts as one. The player starts from a suggested deck, which is played if the time runs out. Every race can always fill a deck, which the original did not promise. Rated or by code. |
+| Round table: 8-seat draft with bots, timers shrinking 20 → 8 s, 45-minute match | The same draft and knockout for four or eight, rated or by code. At a private table the computer players fight; in the original, meeting one was a free win. There is no limit on the whole match. |
+| Each side reports the result and the server compares them | The same for rated games; reports that disagree void the game. Both sides play out the same ordered commands. The host is in charge of the timers. |
 
-The sealed modes are in `game/src/duel/sealed.gd`. If Demiurges adds the round table, the numbers above are the original defaults to start from. Still open, each needing someone who played on the service:
+The sealed modes are in `game/src/duel/sealed.gd`, the round table in `table_draft.gd` and `round_table.gd` next to it, and the ratings in `ladder.js`. Still open, each needing someone who played on the service:
 - What the "exchange" phase between duels is.
 - What `rd5` means.
 - How the original counted a drawn round of a sealed match.

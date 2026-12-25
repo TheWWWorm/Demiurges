@@ -12,6 +12,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import parts from './parts.json';
 import { admit, newBudget } from './relay_limits.js';
+import { Ladder } from './ladder.js';
 
 // Online play relay: /relay?room=CODE&role=host|guest lets players meet
 // without opening ports. One Durable Object per room passes binary frames
@@ -123,6 +124,95 @@ export class RelayRoom extends DurableObject {
   }
 }
 
+// Rated games: /ladder is one WebSocket per player to the single LadderRoom,
+// which holds the accounts and ratings and finds opponents (ladder.js has the
+// rules). It speaks short JSON text messages. The games themselves are played
+// through relay rooms. A player's key comes in a message, never in the
+// address, and only its hash is kept.
+const LADDER_MESSAGE = 1024;
+const LADDER_RATE = { burst: 40, second: 4 };
+const LADDER_PLAYERS = 2000;
+
+async function hash(value) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export class LadderRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.budgets = new Map();
+    this.ladder = new Ladder({
+      // Tests make many names: wrangler dev --var LADDER_NAMES:1000
+      names: Number(env.LADDER_NAMES) || undefined,
+      sql: (query, ...values) => ctx.storage.sql.exec(query, ...values).toArray(),
+      send: (ws, message) => { try { ws.send(JSON.stringify(message)); } catch { /* it is closing */ } },
+      save: (ws, state) => { try { ws.serializeAttachment(state); } catch { /* it is closed */ } },
+    });
+    for (const ws of ctx.getWebSockets()) {
+      if (ws.readyState === WebSocket.OPEN) this.ladder.open(ws, ws.deserializeAttachment() ?? {});
+    }
+  }
+
+  async fetch(request) {
+    if (this.ctx.getWebSockets().length >= LADDER_PLAYERS) return new Response('The server is full.', { status: 503 });
+    // Where names are made from is only kept as a salted hash, for a day.
+    let salt = await this.ctx.storage.get('salt');
+    if (!salt) {
+      salt = crypto.randomUUID();
+      await this.ctx.storage.put('salt', salt);
+    }
+    const address = request.headers.get('CF-Connecting-IP') || '';
+    const source = address ? await hash(salt + address) : '';
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ source });
+    this.ladder.open(server, { source });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws, message) {
+    const now = Date.now();
+    const budget = this.budgets.get(ws) ?? { left: LADDER_RATE.burst, at: now };
+    budget.left = Math.min(LADDER_RATE.burst, budget.left + ((now - budget.at) / 1000) * LADDER_RATE.second) - 1;
+    budget.at = now;
+    this.budgets.set(ws, budget);
+    if (budget.left < 0 || typeof message !== 'string' || message.length > LADDER_MESSAGE) {
+      ws.close(1008, 'Too many messages.');
+      return this.webSocketClose(ws);
+    }
+    let packet;
+    try { packet = JSON.parse(message); } catch { return; }
+    if (!packet || typeof packet !== 'object') return;
+    if ('key' in packet) packet.key = typeof packet.key === 'string' && /^[0-9a-f]{64}$/.test(packet.key) ? await hash(packet.key) : '';
+    this.ladder.message(ws, packet);
+    await this.wake();
+  }
+
+  async webSocketClose(ws) {
+    this.budgets.delete(ws);
+    this.ladder.gone(ws);
+    await this.wake();
+  }
+
+  async webSocketError(ws) {
+    await this.webSocketClose(ws);
+  }
+
+  async alarm() {
+    const next = this.ladder.tick();
+    if (next) await this.ctx.storage.setAlarm(next);
+  }
+
+  // Sees to it that the clock runs while anybody waits or plays.
+  async wake() {
+    const wait = this.ladder.pending();
+    if (!wait) return;
+    const at = await this.ctx.storage.getAlarm();
+    if (at === null || at > Date.now() + wait) await this.ctx.storage.setAlarm(Date.now() + wait);
+  }
+}
+
 const CONTENT_TYPES = {
   wasm: 'application/wasm',
   js: 'text/javascript; charset=utf-8',
@@ -183,6 +273,10 @@ export default {
         return new Response('Invalid room.', { status: 400 });
       }
       return env.RELAY.get(env.RELAY.idFromName(room)).fetch(request);
+    }
+    if (url.pathname === '/ladder') {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
+      return env.LADDER.get(env.LADDER.idFromName('main')).fetch(request);
     }
     if (url.protocol === 'http:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {
       url.protocol = 'https:';

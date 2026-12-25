@@ -176,9 +176,13 @@ func _strategic_guest(profile: ELProfile) -> void:
 	guest.world_ready.connect(func(_restored: Dictionary): worlds.guest = true; guest.view_opened())
 	var players := Vector2i(entry.seats[0].id, entry.seats[1].id)
 	var port := 27391
-	check(host.link.host(profile, entry.id, port, players, 1, 4242) == OK, "strategic guest: the host opens a port")
+	check(host.link.host(profile, entry.id, port, [players.x, players.y] as Array[int], 1, 4242) == OK, "strategic guest: the host opens a port")
 	await _wait(func(): return host.link._peer != null and host.link._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED, 10.0)
 	check(guest.link.join(profile, "127.0.0.1", port) == OK, "strategic guest: the guest connects")
+	await _wait(func(): return guest.link.in_room(), 10.0)
+	guest.link.agree(true)
+	await _wait(host.link.can_begin, 10.0)
+	check(host.begin(), "strategic guest: the host starts the match")
 	# The map starts without heroes: the host places one for the guest next
 	# to its castle and sends the world again.
 	var placed := await _wait(func(): return worlds.has("host") and host.director != null, 20.0)

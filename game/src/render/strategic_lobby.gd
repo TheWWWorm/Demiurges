@@ -1,19 +1,19 @@
 class_name ELStrategicLobby
 extends AcceptDialog
-## LAN and direct-address setup for two human seats on an authored first-game map.
-signal requested(hosting: bool, address: String, port: int, map_id: String, players: Vector2i, difficulty: int)
+## LAN, direct-address and room-code setup for a match on an authored first-game
+## map. The people who meet choose their castles in ELStrategicRoom.
+signal requested(hosting: bool, address: String, port: int, map_id: String, difficulty: int)
 signal load_requested
 
 const DEFAULT_DIFFICULTY := 2
 const MINIMUM_SIZE := Vector2i(740, 370)
-const INSTRUCTIONS := "Host a map for one guest, or enter the host’s address to join."
-const ROOM_INSTRUCTIONS := "Host a map for one guest, or enter the host’s room code to join."
+const INSTRUCTIONS := "Host a map for your friends, or enter the host’s address to join."
+const ROOM_INSTRUCTIONS := "Host a map for your friends, or enter the host’s room code to join."
 const LAN_INSTRUCTIONS := "Host a map, select a waiting LAN game, or enter the host’s address."
 
 var _maps := OptionButton.new()
 var _map_details := Label.new()
-var _host_seat := OptionButton.new()
-var _guest_seat := OptionButton.new()
+var _name := LineEdit.new()
 var _difficulty := OptionButton.new()
 var _turn_seconds := SpinBox.new()
 var _combat_seconds := SpinBox.new()
@@ -26,7 +26,6 @@ var _load: Button
 var _sessions: OptionButton
 var _discovery: ELNetworkDiscovery
 var _map_titles := {}
-var _seats := Vector2i.ZERO
 var _waiting := false
 var _profile: ELProfile
 var save_path := ""
@@ -80,14 +79,6 @@ func build(profile: ELProfile, saved_path := "", saved_details := "", lan := fal
 	_map_details.clip_text = true
 	mission.add_child(_map_details)
 
-	_host_seat.name = "HostSeat"
-	_guest_seat.name = "GuestSeat"
-	_host_seat.fit_to_longest_item = false
-	_guest_seat.fit_to_longest_item = false
-	_host_seat.item_selected.connect(_select_seat.bind(true))
-	_guest_seat.item_selected.connect(_select_seat.bind(false))
-	_field(mission, "Host seat", _host_seat)
-	_field(mission, "Guest seat", _guest_seat)
 	for difficulty in 5: _difficulty.add_item(str(difficulty + 1), difficulty)
 	_difficulty.select(DEFAULT_DIFFICULTY)
 	_field(mission, "Difficulty", _difficulty)
@@ -110,6 +101,9 @@ func build(profile: ELProfile, saved_path := "", saved_details := "", lan := fal
 		_sessions.item_selected.connect(_select_session)
 		_field(connection, "LAN games", _sessions)
 
+	_name.name = "PlayerName"
+	_name.max_length = ELRoundTable.MAX_NAME
+	_name.text = ELLadder.table_name()
 	_address.name = "JoinAddress"
 	_address.placeholder_text = "IP / DNS"
 	_address.max_length = 253
@@ -119,6 +113,7 @@ func build(profile: ELProfile, saved_path := "", saved_details := "", lan := fal
 	_port.max_length = 5
 	_port.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	var link_fields: VBoxContainer = fields if not save_path.is_empty() else connection
+	_field(link_fields, "Your name", _name)
 	if not lan:
 		_way.add_item(ELRemakeText.t("Direct address", profile))
 		_way.add_item(ELRemakeText.t("Online room", profile))
@@ -153,7 +148,7 @@ func build(profile: ELProfile, saved_path := "", saved_details := "", lan := fal
 	custom_action.connect(_request)
 
 	if not save_path.is_empty():
-		set_status("Host the saved match, then have the guest join again.")
+		set_status("Host the saved match, then have the others join again.")
 	elif _maps.item_count > 0:
 		_select_map(0)
 		set_status(LAN_INSTRUCTIONS if lan else (ROOM_INSTRUCTIONS if relay_mode else INSTRUCTIONS))
@@ -170,15 +165,33 @@ static func catalogue(profile: ELProfile) -> Array[Dictionary]:
 		var map := ELAdventureMap.new()
 		if not map.load_map(profile, entry.id): continue
 		var eligible := ELNetworkStrategy.authored_seats(map)
+		var captions := seat_captions(profile, entry)
 		var seats: Array[Dictionary] = []
 		for player: Dictionary in entry.players:
 			if not eligible.has(player.id): continue
 			eligible.erase(player.id)
-			var caption := profile.text(player.name) if not String(player.name).is_empty() else String(player.color)
-			seats.append({"id": player.id, "caption": "%d · %s" % [player.id, caption]})
+			seats.append({"id": player.id, "caption": captions[player.id]})
 		if seats.size() >= 2:
 			result.append({"id": entry.id, "title": ELSingleScenario.title(profile, entry), "seats": seats, "size": Vector2i(map.width, map.height), "seat_count": map.players.size()})
 	return result
+
+## What the map calls each of its commanders.
+static func seat_captions(profile: ELProfile, entry: Dictionary) -> Dictionary[int, String]:
+	var captions: Dictionary[int, String] = {}
+	for player: Dictionary in entry.get("players", []):
+		var caption := profile.text(player.name).strip_edges() if not String(player.name).is_empty() else String(player.color)
+		captions[int(player.id)] = "%d · %s" % [player.id, caption]
+	return captions
+
+## Every castle of the chosen map is open; the host takes the first of them
+## and may move in the room.
+func open_seats() -> Array[int]:
+	var open: Array[int] = []
+	open.assign((_maps.get_selected_metadata() as Dictionary).seats.map(func(seat: Dictionary): return seat.id))
+	return open
+
+func player_name() -> String:
+	return ELRoundTable.clean_name(_name.text)
 
 ## The address field doubles as the room code field.
 func _show_way() -> void:
@@ -199,24 +212,8 @@ func _field(fields: VBoxContainer, caption: String, input: Control) -> void:
 
 func _select_map(index: int) -> void:
 	var entry: Dictionary = _maps.get_item_metadata(index)
-	_host_seat.clear()
-	_guest_seat.clear()
-	for seat: Dictionary in entry.seats:
-		_host_seat.add_item(seat.caption, seat.id)
-		_guest_seat.add_item(seat.caption, seat.id)
-	_host_seat.select(0)
-	_guest_seat.select(1)
-	_seats = Vector2i(_host_seat.get_selected_id(), _guest_seat.get_selected_id())
 	var dimensions: Vector2i = entry.size
 	_map_details.text = ELRemakeText.t("%d × %d · %d seats", _profile) % [dimensions.x, dimensions.y, entry.seat_count]
-
-func _select_seat(index: int, hosting: bool) -> void:
-	# Choosing the other person's seat swaps the two assignments.
-	if hosting and index == _guest_seat.selected:
-		_guest_seat.select(_guest_seat.get_item_index(_seats.x))
-	elif not hosting and index == _host_seat.selected:
-		_host_seat.select(_host_seat.get_item_index(_seats.y))
-	_seats = Vector2i(_host_seat.get_selected_id(), _guest_seat.get_selected_id())
 
 func _request(action: StringName) -> void:
 	if _waiting: return
@@ -243,13 +240,13 @@ func _request(action: StringName) -> void:
 		return
 	if hosting:
 		if not save_path.is_empty():
-			requested.emit(true, "", port, "", Vector2i.ZERO, DEFAULT_DIFFICULTY)
+			requested.emit(true, "", port, "", DEFAULT_DIFFICULTY)
 			return
-		if _maps.selected < 0 or _seats.x == _seats.y: return
+		if _maps.selected < 0: return
 		var entry: Dictionary = _maps.get_selected_metadata()
-		requested.emit(true, "", port, entry.id, _seats, _difficulty.get_selected_id())
+		requested.emit(true, "", port, entry.id, _difficulty.get_selected_id())
 	else:
-		requested.emit(false, address, port, "", Vector2i.ZERO, DEFAULT_DIFFICULTY)
+		requested.emit(false, address, port, "", DEFAULT_DIFFICULTY)
 
 func set_status(message: String) -> void:
 	_status.text = ELRemakeText.t(message, _profile)
@@ -260,10 +257,11 @@ func set_waiting(waiting: bool) -> void:
 	_host.disabled = waiting or (no_maps and save_path.is_empty())
 	if _join != null: _join.disabled = waiting
 	if _load != null: _load.disabled = waiting
-	for control: OptionButton in [_maps, _host_seat, _guest_seat, _difficulty]:
+	for control: OptionButton in [_maps, _difficulty]:
 		control.disabled = waiting or no_maps
 	_address.editable = not waiting
 	_port.editable = not waiting
+	_name.editable = not waiting
 	_way.disabled = waiting or OS.has_feature("web")
 	_turn_seconds.editable = not waiting and not no_maps
 	_combat_seconds.editable = not waiting and not no_maps

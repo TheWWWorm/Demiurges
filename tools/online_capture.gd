@@ -1,0 +1,495 @@
+extends SceneTree
+## Plays the rated games and the round table through the running client, with
+## the other players driven here, and saves a picture of every screen:
+##   godot --path game --script ../tools/online_capture.gd -- --part=table --shots=DIR
+## Parts: rated (account, search, a rated duel), rated_first (the same in
+## Etherlords I), table (a private table of
+## four with one guest and computers), rated_table (the server's table),
+## return (a dropped connection), join (a table's code typed into the lobby),
+## looks (a table of eight with computers; for pictures in each language).
+##
+## It needs a local server (`npx wrangler dev`), named by DEMIURGES_RELAY and
+## DEMIURGES_LADDER; it refuses to run against the live site.
+
+var view: Node
+var shots := ""
+var part := ""
+var edition := "el2"
+var failures := 0
+var polls: Array[Callable] = []
+
+func want(ok: bool, what: String) -> bool:
+	print("PASS: " if ok else "FAIL: ", what)
+	if not ok: failures += 1
+	return ok
+
+func frames(count: int) -> void:
+	for i in count:
+		for poll in polls: poll.call()
+		await process_frame
+
+func until(done: Callable, seconds := 20.0) -> bool:
+	var end := Time.get_ticks_msec() + int(seconds * 1000)
+	while Time.get_ticks_msec() < end:
+		if done.call(): return true
+		await frames(1)
+	return bool(done.call())
+
+func shot(name: String) -> void:
+	# The offer to prepare sharper art is not what these pictures are of.
+	for part in view.get_children():
+		if part is ELSharperArtScreen: part.visible = false
+	await frames(8)
+	if shots.is_empty(): return
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png(shots.path_join(name + ".png"))
+
+func _account(name: String) -> ELLadder:
+	var ladder := ELLadder.new(Crypto.new().generate_random_bytes(32).hex_encode())
+	polls.append(ladder.poll)
+	ladder.connect_up()
+	await until(func() -> bool: return ladder.state == ELLadder.State.NEW)
+	ladder.register(name + str(randi() % 100000))
+	await until(func() -> bool: return ladder.state == ELLadder.State.IDLE)
+	return ladder
+
+## Clicks a button of the menu where it is on the screen.
+func _press(control: String) -> void:
+	var middle: Vector2 = Vector2.INF
+	for button: Control in view.front_menu.find_children("*", "BaseButton", true, false):
+		if button.is_visible_in_tree() and button.name == control: middle = button.get_global_transform_with_canvas() * (button.size / 2.0)
+	if not want(middle != Vector2.INF, "%s is on the screen" % control): return
+	for down in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.position = middle
+		click.global_position = middle
+		root.push_input(click, true)
+		await frames(2)
+
+## Registers the client's own player.
+func _own_account() -> void:
+	# An account of its own, not the one saved on this computer.
+	view.online.connect_ladder(ELLadder.new(Crypto.new().generate_random_bytes(32).hex_encode()))
+	await _press("MSGameSpy")
+	want(view.online.window != null and view.online.window.visible, "the menu's button opens the rated games")
+	var ladder: ELLadder = view.online.ladder
+	await until(func() -> bool: return ladder.state in [ELLadder.State.NEW, ELLadder.State.IDLE])
+	if ladder.state == ELLadder.State.IDLE:
+		ladder.forget()
+		await until(func() -> bool: return ladder.state == ELLadder.State.NEW)
+	await shot("1-new-player")
+	view.online.window._nickname.text = "Demiurge%d" % (randi() % 100000)
+	view.online.window._register()
+	want(await until(func() -> bool: return ladder.state == ELLadder.State.IDLE), "the client registers a player")
+	await until(func() -> bool: return view.online.window._list.get_root() != null)
+
+## Plays creatures and attacks on both sides while the turn clock runs out in
+## every phase: an attack, and a defence with a blocker chosen.
+func _expire_phases(link: ELNetworkDuel) -> void:
+	var own: ELNetworkDuel = view.network_duel
+	var seen := {}
+	for step in 24:
+		if own.duel.phase == ELDuel.Phase.FINISHED or (seen.has("attack") and seen.has("defence")): break
+		var before := Vector2i(own.duel.turn_serial, own.duel.phase)
+		var mine: bool = own.duel.active_side() == own.local_side
+		var active := own if mine else link
+		if not await until(func() -> bool: return active._clock_phase == before and active.clock_remaining() > 0, 15.0): break
+		print("  %.1f s: turn %d phase %d, %s" % [Time.get_ticks_msec() / 1000.0, before.x, before.y, "own" if mine else "other"])
+		_play_phase(active.duel)
+		var attacked: bool = not active.duel.attacks.is_empty()
+		# The client applies the other's moves once its own fights are shown.
+		var since := Time.get_ticks_msec()
+		await until(func() -> bool: return own._sequence == link._sequence, 45.0)
+		if Time.get_ticks_msec() - since > 4000: print("    the client took %.1f s to follow, fight shown: %s" % [(Time.get_ticks_msec() - since) / 1000.0, view._melee_busy()])
+		if mine and before.y == ELDuel.Phase.DEFENCE and attacked: await shot("clock")
+		active._clock_deadline = Time.get_ticks_msec()
+		if not await until(func() -> bool: return Vector2i(own.duel.turn_serial, own.duel.phase) != before and own._sequence == link._sequence, 45.0): break
+		if mine and before.y == ELDuel.Phase.ATTACK: seen["attack"] = true
+		if mine and before.y == ELDuel.Phase.DEFENCE and attacked: seen["defence"] = true
+	want(seen.has("attack") and seen.has("defence"), "the clock ends this player's attack and defence (%s)" % str(seen.keys()))
+	want(own.live and link.live and own._digest() == link._digest(), "and both games still agree (%s, %s, moves %d and %d)" % [own.live, link.live, own._sequence, link._sequence])
+
+func _play_phase(duel: ELDuel) -> void:
+	var side := duel.active_side()
+	if duel.phase == ELDuel.Phase.ATTACK:
+		for index in range(duel.heroes[side].hand.size() - 1, -1, -1):
+			if duel.can_cast_from_hand(index): duel.cast(index)
+		for id: int in duel.creatures.keys():
+			if duel.can_declare_attack(id): duel.toggle_attack(id)
+	else:
+		for id: int in duel.creatures.keys():
+			for foe: int in duel.attacks:
+				if duel.block_problem(id, foe).is_empty(): duel.assign_block(id, foe)
+
+func _finish_link(link: ELNetworkDuel, rounds: int) -> void:
+	# The other player loses `rounds` rounds.
+	for i in rounds:
+		if not want(await until(func() -> bool: return link.live and link.duel != null and link.duel.phase != ELDuel.Phase.FINISHED and view.network_duel != null and view.network_duel.live, 40.0), "round %d starts" % (i + 1)): return
+		await frames(30)
+		if i == 0:
+			await shot("battle")
+			if part.begins_with("rated") and part != "rated_table": await _expire_phases(link)
+		for turn in 8:
+			if link.duel.active_side() == link.local_side: break
+			view.network_duel.duel.end_phase()
+			await until(func() -> bool: return view.network_duel._sequence == link._sequence, 5.0)
+		link.surrender()
+		if not want(await until(func() -> bool: return view.match_result_shown, 40.0), "round %d ends" % (i + 1)): return
+		await shot("round-%d" % (i + 1))
+		if i + 1 == rounds: return
+		view.front_menu.duel_round_closed.emit(true)
+		await frames(5)
+		if view._round_deck != null: view._round_deck.accept()
+		link.begin_round_selection()
+		link.continue_round()
+
+func _rated() -> void:
+	await _own_account()
+	var online: ELOnlineGames = view.online
+	await shot("2-account")
+	var other := await _account("Rival")
+	var link := ELNetworkDuel.new()
+	other.match_ready.connect(func(info: Dictionary):
+		link.relay_room = info.room
+		link.first_to = ELSealed.WINS
+		var data: ELProfile = view.profiles[edition]
+		var preset: String = ELDuelPresets.shipped(data)[0].id
+		link.offer_received.connect(func(_a, _b, _c, _d, _e): link.confirm_preset(preset))
+		if info.role == "host": link.host(data, ELNetworkDuel.PORT, preset, ELDuelMatch.arenas(data)[0], ELRatedWindow.resource_level(view.profiles[edition]), ELSealed.ROUNDS, false, ELSealed.TURN_SECONDS, ELSealed.DECK_SECONDS)
+		else:
+			# The room opens when the host's client has got there.
+			await create_timer(2.0).timeout
+			link.join(data, "", ELNetworkDuel.PORT)
+		polls.append(link.poll.bind(true)))
+	online.window._look()
+	await frames(20)
+	await shot("3-looking")
+	var kind := ELLadder.modes(view.profiles[edition])[0]
+	other.find_opponent(kind, ELLadder.rules_of(view.profiles[edition]))
+	if not want(await until(func() -> bool: return online.ladder.state == ELLadder.State.FOUND), "an opponent is found"):
+		print("  states ", online.ladder.state, " and ", other.state, ", queued for ", [online.ladder.mode, online.ladder._queue_again], " and ", [other.mode, other._queue_again])
+		return
+	await shot("4-found")
+	online.ladder.answer(true)
+	other.answer(true)
+	await until(func() -> bool: return online.active())
+	await shot("5-meeting")
+	want(link._turn_seconds == ELSealed.TURN_SECONDS or not link.live, "the duel has a time limit")
+	await _finish_link(link, 2)
+	want(view.network_duel == null or view.network_duel._turn_seconds == ELSealed.TURN_SECONDS, "which both games keep")
+	other.report(other_match(online), -1)
+	want(await until(func() -> bool: return int(online.ladder.account.ratings[kind].rating) == 125), "the client reports the win and its rating rises")
+	view.front_menu.duel_round_closed.emit(false)
+	await shot("6-after")
+	want(online.window.visible and not online.active(), "the rated window returns")
+	online.ladder.forget()
+	other.forget()
+	await frames(30)
+
+func other_match(online: ELOnlineGames) -> int:
+	return int(online.meeting.get("match", 0))
+
+## Lets the client's draft and the guests' run to the end.
+func _draft(tables: Array) -> void:
+	var online: ELOnlineGames = view.online
+	want(await until(func() -> bool: return online.draft_view != null), "the draft screen opens")
+	await shot("draft-1")
+	if not want(online.table != null, "the table stays open"): return
+	var screen := online.draft_view
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = screen.entry_rect("pack", 8).get_center()
+	screen._draft_input(click)
+	want(screen.marked == 8 and online.table.choice < 0, "a click marks a card")
+	await shot("draft-2-marked")
+	screen.accept()
+	await shot("draft-3-taken")
+	var pictured := false
+	want(await until(func() -> bool:
+		for one: ELRoundTable in tables + [online.table]:
+			if one != null and one.stage == ELRoundTable.Stage.DRAFT and one.choice < 0: one.pick(one.step % one.pack.size())
+		if online.table.step >= 40 and not pictured:
+			pictured = true
+			root.get_viewport().get_texture().get_image().save_png(shots.path_join("draft-4-middle.png"))
+		return online.table.stage >= ELRoundTable.Stage.DUELS, 90.0), "the draft runs to its end")
+
+func _computer_match() -> void:
+	var online: ELOnlineGames = view.online
+	if not want(await until(func() -> bool: return view._round_deck != null), "the deck screen opens against a computer"): return
+	await shot("bot-1-build")
+	view._round_deck.accept()
+	for i in 2:
+		if not want(await until(func() -> bool: return view.duel_match != null and view.duel_match == online.bot_match and view.duel.phase != ELDuel.Phase.FINISHED), "round %d against the computer starts" % (i + 1)): return
+		await frames(30)
+		if i == 0: await shot("bot-2-battle")
+		view.duel.heroes[1].health = 0
+		view.duel._check_winner()
+		if not want(await until(func() -> bool: return view.match_result_shown, 40.0), "round %d against the computer ends" % (i + 1)): return
+		await shot("bot-3-round-%d" % (i + 1))
+		view.front_menu.duel_round_closed.emit(true)
+		await frames(5)
+		if i == 0:
+			want(view._round_deck != null and view._round_deck._sealed == online.bot_deck, "the drafted deck can be changed between rounds")
+			if view._round_deck != null: view._round_deck.accept()
+	if view.front_menu.screen == "duel_result": view.front_menu.duel_round_closed.emit(true)
+	want(await until(func() -> bool: return online.bot_match == null), "the match with the computer is reported")
+
+func _table() -> void:
+	var online: ELOnlineGames = view.online
+	view._open_network_lobby()
+	var lobby: ELNetworkLobby = view._network_lobby
+	lobby._modes.select(lobby._modes.get_item_index(ELSealed.TABLE))
+	lobby._modes.item_selected.emit(lobby._modes.selected)
+	await shot("1-lobby")
+	lobby._host.pressed.emit()
+	await frames(3)
+	want(online.table != null and view._network_lobby == null, "the lobby opens a table")
+	await until(func() -> bool: return online.table._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED)
+	online.table.set_size(4)
+	var guest := ELRoundTable.new()
+	guest.join(view.profiles.el2, online.table.room, "Виталий")
+	guest._token = "0123456789abcdef0123456789abcdef"
+	polls.append(guest.poll)
+	want(await until(func() -> bool: return online.table.seats.size() == 2), "a guest sits down")
+	await shot("2-table")
+	online.table_window._start.pressed.emit()
+	await _draft([guest])
+	var links: Array[ELNetworkDuel] = []
+	guest.paired.connect(func():
+		if guest.pair.is_empty(): return
+		if guest.pair.role == "computer":
+			guest.report.call_deferred(1)
+			return
+		if not links.is_empty(): return
+		var link := ELNetworkDuel.new()
+		links.append(link)
+		link.relay_room = guest.pair.room
+		link.table = guest.duel_table(ELRoundTable.BUILD_SECONDS, null)
+		link.sealed_dealt.connect(func(): link.confirm_sealed.call_deferred())
+		if guest.pair.role == "host": link.host(view.profiles.el2, ELNetworkDuel.PORT, "", ELDuelMatch.arenas(view.profiles.el2)[0], 1, 1, false, 0, 0, ELSealed.TABLE)
+		else:
+			await create_timer(2.0).timeout
+			link.join(view.profiles.el2, "", ELNetworkDuel.PORT)
+		polls.append(link.poll.bind(true)))
+	for turn in 2:
+		if not await until(func() -> bool: return online.active() or online._building or online.table.stage == ELRoundTable.Stage.OVER, 40.0): break
+		if online.table.stage == ELRoundTable.Stage.OVER: break
+		if online._building: await _computer_match()
+		else:
+			want(await until(func() -> bool: return view._round_deck != null, 40.0), "the deck screen opens against the guest")
+			await shot("duel-1-build")
+			if view._round_deck != null: view._round_deck.accept()
+			await _finish_link(links[0], 2)
+			guest.report(-1)
+			view.front_menu.duel_round_closed.emit(false)
+		await shot("3-bracket-%d" % (turn + 1))
+	want(await until(func() -> bool: return online.table != null and online.table.stage == ELRoundTable.Stage.OVER), "the table is over")
+	want(ELTableDraft.champion(online.table.bracket) == 0, "the client's player won it")
+	await shot("4-winner")
+	want(online.table_window.visible, "the table's window shows the winner")
+	online.table_window._leave.pressed.emit()
+	await frames(5)
+	want(online.table == null and online.table_window == null and not online.busy(), "and the table is left")
+
+func _rated_table() -> void:
+	await _own_account()
+	var online: ELOnlineGames = view.online
+	var ladders: Array[ELLadder] = []
+	var tables := {}
+	for i in 3: ladders.append(await _account("Seat%d" % i))
+	for ladder in ladders:
+		ladder.table_ready.connect(func(info: Dictionary):
+			var table := ELRoundTable.new()
+			tables[ladder] = table
+			table.sit(view.profiles.el2, info.room, int(info.seat), info.names)
+			table._token = "%032x" % (int(info.seat) + 1)
+			# The host has noted its own already; in one process all are the same.
+			if table.is_host: table.seats[0].token = table._token
+			polls.append(table.poll))
+		ladder.table_moved.connect(func(info: Dictionary): tables[ladder].follow(info.bracket, info.pair))
+		ladder.find_opponent("table", ELLadder.rules_of(view.profiles.el2))
+	online.window._modes.select(3)
+	online.window._modes.item_selected.emit(3)
+	online.window._look()
+	if not want(await until(func() -> bool: return online.table != null, 45.0), "the server seats the client"): return
+	await shot("2-waiting")
+	want(await until(func() -> bool: return online.table != null and tables.values().all(func(table: ELRoundTable) -> bool: return table.stage == ELRoundTable.Stage.DRAFT) and online.table.stage == ELRoundTable.Stage.DRAFT, 45.0), "everybody sits down")
+	await _draft(tables.values())
+	if online.table == null: return
+	want(await until(func() -> bool: return online.active() or online.table.pair.is_empty() and not online.table.bracket.is_empty(), 30.0), "the client goes to its first duel")
+	await shot("3-first-duel")
+	# Everybody else plays: against the client they lose, else the lower seat wins.
+	var played := {}
+	var links := {}
+	polls.append(func():
+		for ladder: ELLadder in tables:
+			var table: ELRoundTable = tables[ladder]
+			if table.stage != ELRoundTable.Stage.DUELS or table.pair.is_empty() or online.table == null: continue
+			var pair := table.pair
+			var id := int(pair.get("match", 0))
+			if played.has(id * 10 + table.seat): continue
+			played[id * 10 + table.seat] = true
+			if int(pair.other) != online.table.seat:
+				ladder.report(id, 1 if table.seat < int(pair.other) else -1)
+				continue
+			var link := ELNetworkDuel.new()
+			links[id] = [link, ladder]
+			link.relay_room = pair.room
+			link.table = table.duel_table(ELRoundTable.BUILD_SECONDS, null)
+			link.sealed_dealt.connect(func(): link.confirm_sealed.call_deferred())
+			if pair.role == "host": link.host(view.profiles.el2, ELNetworkDuel.PORT, "", ELDuelMatch.arenas(view.profiles.el2)[0], ELRatedWindow.resource_level(view.profiles[edition]), ELSealed.ROUNDS, false, ELSealed.TURN_SECONDS, ELSealed.DECK_SECONDS, ELSealed.TABLE)
+			else:
+				await create_timer(2.0).timeout
+				link.join(view.profiles.el2, "", ELNetworkDuel.PORT)
+			polls.append(link.poll.bind(true)))
+	for turn in 2:
+		if not want(await until(func() -> bool: return links.size() > turn and view._round_deck != null, 40.0), "duel %d of the table opens" % (turn + 1)): return
+		view._round_deck.accept()
+		var id: int = links.keys()[turn]
+		await _finish_link(links[id][0], 2)
+		links[id][1].report(id, -1)
+		view.front_menu.duel_round_closed.emit(false)
+		await shot("4-after-%d" % (turn + 1))
+	want(await until(func() -> bool: return online.table != null and online.table.stage == ELRoundTable.Stage.OVER), "the rated table is over")
+	want(ELTableDraft.champion(online.table.bracket) == online.table.seat, "the client's player won it")
+	want(await until(func() -> bool: return int(online.ladder.account.ratings.table.rating) > 100), "and is paid from the pot: %s" % online.ladder.account.ratings.table.rating)
+	await shot("5-winner")
+	online.leave_table()
+	want(online.table == null and not online.busy(), "the table is left")
+	want(await until(func() -> bool: return online.ladder.state == ELLadder.State.IDLE), "and the account is free again")
+	online.ladder.forget()
+	for ladder in ladders: ladder.forget()
+	await frames(30)
+
+## The client's line drops in an arranged duel and it comes back; then the
+## other player leaves for good.
+func _return() -> void:
+	await _own_account()
+	var online: ELOnlineGames = view.online
+	var link := ELNetworkDuel.new()
+	link.relay_room = ELRelayPeer.new_code()
+	# The client is there first, before the room is open.
+	online._match_ready({"match": 0, "mode": "same", "room": link.relay_room, "role": "guest", "name": "Rival"})
+	await create_timer(3.0).timeout
+	want(online.active() and view.network_duel == null or not view.network_duel.live, "the client waits for the room")
+	link.sealed_dealt.connect(func(): link.confirm_sealed.call_deferred())
+	link.host(view.profiles.el2, ELNetworkDuel.PORT, "", ELDuelMatch.arenas(view.profiles.el2)[0], ELRatedWindow.resource_level(view.profiles[edition]), ELSealed.ROUNDS, false, ELSealed.TURN_SECONDS, ELSealed.DECK_SECONDS, ELSealed.SAME)
+	polls.append(link.poll.bind(true))
+	want(await until(func() -> bool: return view._round_deck != null, 30.0), "and gets in when it opens")
+	if view._round_deck != null: view._round_deck.accept()
+	want(await until(func() -> bool: return link.live and view.network_duel != null and view.network_duel.live), "the duel starts")
+	await frames(60)
+	view.network_duel._peer.close()
+	want(await until(func() -> bool: return view.network_duel == null, 10.0), "the client's line drops")
+	await shot("return-1-lost")
+	want(await until(func() -> bool: return view.network_duel != null and view.network_duel.live, 40.0), "the client returns to the duel by itself")
+	await frames(60)
+	want(view.duel != null and view.duel == view.network_duel.duel and view.network_duel._digest() == link._digest(), "in the same state as the other player")
+	want(not view.front_menu.is_visible_in_tree() and not online.window.visible, "with nothing over the battlefield")
+	await shot("return-2-back")
+	# Without the goodbye, which can be lost with the connection.
+	link._peer.close()
+	link._peer = null
+	want(await until(func() -> bool: return not online.active(), 25.0), "the other player's leaving ends the duel")
+	await shot("return-3-left")
+	want(online.window.visible and view.network_duel == null, "and the rated window says so")
+	online.ladder.forget()
+	await frames(30)
+
+## The client types a table's code into the lobby.
+func _join() -> void:
+	var online: ELOnlineGames = view.online
+	var host := ELRoundTable.new()
+	host.host(view.profiles.el2, "Виталий")
+	# In one process both have the same.
+	host.seats[0].token = "0123456789abcdef0123456789abcdef"
+	polls.append(host.poll)
+	await until(func() -> bool: return host._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED)
+	await _press("MSTCPIP")
+	var lobby: ELNetworkLobby = view._network_lobby
+	if not want(lobby != null, "the menu's button opens the lobby"): return
+	lobby._address.text = "t-" + host.room.to_lower()
+	await shot("join-1-code")
+	lobby._join.pressed.emit()
+	want(await until(func() -> bool: return host.seats.size() == 2 and online.table != null and online.table.seats.size() == 2), "the code leads to the table")
+	await shot("join-2-table")
+	host.close()
+	want(await until(func() -> bool: return online.table == null or online.table.stage == ELRoundTable.Stage.OVER or not online.busy(), 15.0), "the host's leaving closes the table")
+	want(view.front_menu.screen == "mp_start" and view.front_menu.duel_ui.message != null, "and says so over the menu")
+	await shot("join-3-closed")
+	view.front_menu.duel_ui.close_message()
+	await _press("MSTCPIP")
+	want(view._network_lobby != null, "the lobby opens again")
+
+func _looks() -> void:
+	await _own_account()
+	var online: ELOnlineGames = view.online
+	await shot("looks-1-account")
+	online.window.hide()
+	view._open_network_lobby()
+	var lobby: ELNetworkLobby = view._network_lobby
+	lobby._modes.select(lobby._modes.get_item_index(ELSealed.TABLE))
+	lobby._modes.item_selected.emit(lobby._modes.selected)
+	await shot("looks-2-lobby")
+	lobby._host.pressed.emit()
+	await until(func() -> bool: return online.table != null and online.table._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED)
+	online.table.set_size(8)
+	await shot("looks-3-table")
+	online.table_window._start.pressed.emit()
+	await until(func() -> bool: return online.draft_view != null)
+	await until(func() -> bool:
+		if online.table.choice < 0 and online.table.step < 26: online.table.pick(online.table.step % online.table.pack.size())
+		return online.table.step >= 26, 60.0)
+	await shot("looks-4-draft")
+	await until(func() -> bool:
+		if online.table.stage == ELRoundTable.Stage.DRAFT and online.table.choice < 0: online.table.pick(0)
+		return online.table.stage >= ELRoundTable.Stage.DUELS, 90.0)
+	await _computer_match()
+	if online.table.stage != ELRoundTable.Stage.OVER:
+		want(await until(func() -> bool: return online._building and view._round_deck != null), "the deck screen opens for the next one")
+		view._round_deck.hide()
+		online.show_table()
+		await shot("looks-5-bracket")
+		online.leave_table()
+		await frames(5)
+		want(view._round_deck == null, "leaving closes it")
+	want(online.table == null and not online.busy(), "and other games can be opened")
+	online.ladder.forget()
+	await frames(30)
+
+func _run() -> void:
+	part = "table"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="): shots = arg.trim_prefix("--shots=")
+		if arg.begins_with("--part="): part = arg.trim_prefix("--part=")
+	if not (OS.get_environment("DEMIURGES_RELAY").begins_with("ws://127.0.0.1") and OS.get_environment("DEMIURGES_LADDER").begins_with("ws://127.0.0.1")):
+		print("FAIL: set DEMIURGES_RELAY and DEMIURGES_LADDER to a local server")
+		return quit(1)
+	if not shots.is_empty(): DirAccess.make_dir_recursive_absolute(shots)
+	view = load("res://scenes/duel.tscn").instantiate()
+	view.launch_as_game = true
+	root.add_child(view)
+	await until(func() -> bool: return view.front_menu != null and view.front_menu.is_visible_in_tree(), 20.0)
+	if part.ends_with("_first"): edition = "el1"
+	if view.front_menu == null or not view.profiles.has(edition):
+		print("FAIL: the menu did not open with the game mounted")
+		return quit(1)
+	view.front_menu._choice._chosen(edition)
+	await frames(5)
+	view.front_menu.show_screen("mp_start")
+	await shot("0-menu")
+	match part:
+		"rated", "rated_first": await _rated()
+		"rated_table": await _rated_table()
+		"return": await _return()
+		"join": await _join()
+		"looks": await _looks()
+		_: await _table()
+	print("online capture: %d failures" % failures)
+	quit(1 if failures > 0 else 0)
+
+func _init() -> void:
+	_run.call_deferred()

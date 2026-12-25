@@ -2,6 +2,22 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+### Etherlords I
+
+- **Strategic games for up to eight people.** Until now a network map had room for two. Choose **Multiplayer › Strategy**, host any original map with two or more castles, and give the room code to your friends. In the room everyone picks a castle, talks and agrees before the host starts; the computer leads the castles nobody took. Diplomacy, trade, time limits and saving work between all players. If somebody leaves, the computer takes over that castle and the others play on. A saved match can be continued with fewer people.
+- **Rated duels.** The **GameSpy** button of the duel menu now finds opponents of about your level and keeps a rating, with one nickname for both games. The ratings use Etherlords II's formulas, as the first game had none.
+- All players of a network game need this version.
+
+### Etherlords II
+
+- **Round Table (Круглый стол), the draft of the original master server, is back.** Four or eight players each open a pack of 77 cards and skills, take one and pass the pack on until all are empty. Then everybody builds a deck of 16 from what they took and plays a knockout; each match goes to two wins. Choose **Mode › Round Table** when hosting in **Internet** and give the code to your friends. Computer players take the empty seats.
+- **Rated games.** The **Master server** button of the multiplayer menu works again: pick a nickname, choose Duel, Blind, Random Blind or Round Table, and the server finds an opponent of about your level. Ratings, levels and stakes follow the original's formulas, with a separate rating for duels, blind duels and the Round Table, and a table of the best players. No e-mail or password is needed. Games by room code stay unrated.
+- Blind and Random Blind: every race can now build a deck from the cards dealt. Before, one or two races were often short of cards.
+- Fixed OK doing nothing between the rounds of a network duel when your hero had no reserve cards.
+- Both players of a network duel need this version.
+
 ## 0.51.0
 
 ### Etherlords II

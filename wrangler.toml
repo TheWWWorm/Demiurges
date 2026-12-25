@@ -18,6 +18,16 @@ class_name = "RelayRoom"
 tag = "relay-v1"
 new_sqlite_classes = ["RelayRoom"]
 
+# Accounts, ratings and opponents of the rated games (see LadderRoom in
+# worker.js and ladder.js).
+[[durable_objects.bindings]]
+name = "LADDER"
+class_name = "LadderRoom"
+
+[[migrations]]
+tag = "ladder-v1"
+new_sqlite_classes = ["LadderRoom"]
+
 [assets]
 directory = "./public"
 binding = "ASSETS"

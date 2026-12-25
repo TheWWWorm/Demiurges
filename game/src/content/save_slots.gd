@@ -120,21 +120,26 @@ static func last_used(edition: String) -> String:
 
 ## A strategic slot is one file so the row and world change together. The
 ## ordered seat IDs survive reconnecting; readiness belongs to the live match.
-static func write_strategy(name: String, director: ELAdventureDirector, players: Array[int], camera: Dictionary = {}, turn_seconds := 0, combat_seconds := 0, local_authority := false) -> String:
+## Commanders whose player left or lost are listed as computers.
+static func write_strategy(name: String, director: ELAdventureDirector, players: Array[int], camera: Dictionary = {}, turn_seconds := 0, combat_seconds := 0) -> String:
 	var cleaned := clean_name("el1", name)
 	if cleaned.is_empty(): return "Invalid save name."
 	if turn_seconds < 0 or turn_seconds > ELNetworkStrategy.MAX_TURN_SECONDS: return "Invalid adventure time limit."
 	if combat_seconds < 0 or combat_seconds > ELNetworkStrategy.MAX_TURN_SECONDS: return "Invalid combat time limit."
-	if not _strategy_planning(director, players, local_authority) or director.strategy_seats() != players or local_authority != (director.strategy_commanders().size() == 1):
-		return "Save a strategic match while both players are still planning."
+	if director == null or director.state == null: return "Invalid strategic save."
+	var computers: Array[int] = []
+	for player: int in players:
+		if not director.strategy_commanders().has(player) or not ELFirstScenario.alive(director.state, player): computers.append(player)
+	if not _strategy_planning(director, players, computers) or director.strategy_seats() != players:
+		return "Save a strategic match while everyone is still planning."
 	var codec := ELAdventureSave.new()
 	var world := codec.encode(director, camera)
 	if world.is_empty(): return codec.error
 	var directory := folder("el1", KIND_STRATEGIC)
 	if DirAccess.make_dir_recursive_absolute(directory) != OK: return "Could not open the strategic save folder."
 	var document := {"format": STRATEGY_FORMAT, "version": 1, "name": cleaned, "created": int(Time.get_unix_time_from_system()), "players": players, "world": world}
-	if local_authority:
-		document.merge({"version": 4, "turn_seconds": turn_seconds, "combat_seconds": combat_seconds, "local_authority": true}, true)
+	if players.size() > 2 or not computers.is_empty():
+		document.merge({"version": 5, "turn_seconds": turn_seconds, "combat_seconds": combat_seconds, "computers": computers}, true)
 	elif combat_seconds > 0:
 		document.version = 3
 		document.turn_seconds = turn_seconds
@@ -158,18 +163,19 @@ static func read_strategy(path: String, profile: ELProfile) -> Dictionary:
 	if not _strategy_document_idle(world): return {"error": "The strategic save contains an action in progress."}
 	var restored := codec.decode(world, {"el1": profile})
 	if restored.is_empty(): return {"error": codec.error}
-	if not _strategy_planning(restored.director, header.players, header.local_authority):
+	if not _strategy_planning(restored.director, header.players, header.computers):
 		restored.state.close()
 		return {"error": "The strategic save cannot resume from planning."}
 	restored.players = header.players
 	restored.turn_seconds = header.turn_seconds
 	restored.combat_seconds = header.combat_seconds
 	restored.local_authority = header.local_authority
+	restored.computers = header.computers
 	return restored
 
 static func _strategy_header(document: Variant, profile: ELProfile) -> Dictionary:
 	if profile == null or profile.id != "el1" or not document is Dictionary: return {}
-	if document.get("format") != STRATEGY_FORMAT or not ELLuaSave._integer(document.get("version"), 1, 4): return {}
+	if document.get("format") != STRATEGY_FORMAT or not ELLuaSave._integer(document.get("version"), 1, 5): return {}
 	var turn_seconds := 0
 	var combat_seconds := 0
 	var local_authority: bool = document.version == 4
@@ -178,6 +184,12 @@ static func _strategy_header(document: Variant, profile: ELProfile) -> Dictionar
 	elif document.version == 2:
 		if document.size() != 7 or document.has("combat_seconds") or not ELLuaSave._integer(document.get("turn_seconds"), 1, ELNetworkStrategy.MAX_TURN_SECONDS): return {}
 		turn_seconds = int(document.turn_seconds)
+	elif document.version == 5:
+		if (document.size() != 9 or not document.get("computers") is Array
+			or not ELLuaSave._integer(document.get("turn_seconds"), 0, ELNetworkStrategy.MAX_TURN_SECONDS)
+			or not ELLuaSave._integer(document.get("combat_seconds"), 0, ELNetworkStrategy.MAX_TURN_SECONDS)): return {}
+		turn_seconds = int(document.turn_seconds)
+		combat_seconds = int(document.combat_seconds)
 	else:
 		if (document.size() != (9 if local_authority else 8) or not ELLuaSave._integer(document.get("turn_seconds"), 0, ELNetworkStrategy.MAX_TURN_SECONDS)
 			or not ELLuaSave._integer(document.get("combat_seconds"), 0 if local_authority else 1, ELNetworkStrategy.MAX_TURN_SECONDS)): return {}
@@ -187,11 +199,18 @@ static func _strategy_header(document: Variant, profile: ELProfile) -> Dictionar
 	var name: Variant = document.get("name")
 	if not name is String or clean_name("el1", name).is_empty() or not ELLuaSave._integer(document.get("created"), 0, 253402300799): return {}
 	var seats: Variant = document.get("players")
-	if not seats is Array or seats.size() != 2: return {}
+	if not seats is Array or seats.size() < 2 or seats.size() > (ELNetworkStrategy.MAX_SEATS if document.version == 5 else 2): return {}
 	var players: Array[int] = []
 	for seat: Variant in seats:
 		if not ELLuaSave._integer(seat, 1, 0x7fffffff) or players.has(int(seat)): return {}
 		players.append(int(seat))
+	var computers: Array[int] = []
+	if local_authority: computers.append(players[1])
+	for seat: Variant in document.get("computers", []):
+		if not ELLuaSave._integer(seat, 1, 0x7fffffff) or not players.has(int(seat)) or computers.has(int(seat)) or int(seat) == players[0]: return {}
+		computers.append(int(seat))
+	# Everybody else left the match: the host goes on alone, without a room.
+	local_authority = computers.size() == players.size() - 1
 	var payload: Variant = document.get("world")
 	if not payload is Dictionary or payload.get("format") != ELAdventureSave.FORMAT or payload.get("edition") != "el1": return {}
 	var map_id: Variant = payload.get("map")
@@ -203,9 +222,9 @@ static func _strategy_header(document: Variant, profile: ELProfile) -> Dictionar
 	var map_header := ELSingleScenario.read_header(profile, map_id)
 	if map_header.is_empty() or map_header.campaign: return {}
 	var map := ELAdventureMap.new()
-	if not map.load_map(profile, map_id) or not ELNetworkStrategy._valid_players(map, Vector2i(players[0], players[1])): return {}
+	if not map.load_map(profile, map_id) or not ELNetworkStrategy._valid_players(map, players): return {}
 	return {"map": map_id, "title": ELSingleScenario.title(profile, map_header), "day": int(world.day), "players": players,
-		"seat_count": map_header.players.size(), "turn_seconds": turn_seconds, "combat_seconds": combat_seconds, "local_authority": local_authority}
+		"seat_count": map_header.players.size(), "turn_seconds": turn_seconds, "combat_seconds": combat_seconds, "local_authority": local_authority, "computers": computers}
 
 static func _strategy_document_idle(document: Dictionary) -> bool:
 	# Check before decode, which may drop a stale movement record.
@@ -219,11 +238,13 @@ static func _strategy_document_idle(document: Dictionary) -> bool:
 	var boxes: Variant = playback.get("boxes")
 	return boxes is Array and boxes.is_empty() and playback.get("waiting") == false and playback.get("commands_pending") == false and playback.get("action_wait") == 0.0 and playback.get("actions", []) is Array and playback.get("actions", []).is_empty()
 
-static func _strategy_planning(director: ELAdventureDirector, players: Array[int], local_authority := false) -> bool:
-	if director == null or director.state == null or director.grid == null or players.size() != 2 or players[0] == players[1]: return false
+static func _strategy_planning(director: ELAdventureDirector, players: Array[int], computers: Array[int]) -> bool:
+	if director == null or director.state == null or director.grid == null or players.size() < 2: return false
+	# The host leads the match, so its own commander is still in it.
+	if computers.has(players[0]): return false
 	var state := director.state
 	if not ELFirstScenario.applies(state) or bool(state.scenario.get("campaign", false)) or state.tutorial: return false
-	if not ELXml.child(state.map.document, "campaign").is_empty() or not ELNetworkStrategy._valid_players(state.map, Vector2i(players[0], players[1])):
+	if not ELXml.child(state.map.document, "campaign").is_empty() or not ELNetworkStrategy._valid_players(state.map, players):
 		return false
 	if not ELNetworkStrategy._valid_map_id(state.map.id) or state.script_name != "Maps/" + state.map.id or state.current_player != players[0]:
 		return false
@@ -233,8 +254,8 @@ static func _strategy_planning(director: ELAdventureDirector, players: Array[int
 	if not state.error.is_empty() or not director.can_move() or not director.movement.is_empty() or not director.boxes.is_empty() or director.actions_running() or director._waiting or director._commands_pending:
 		return false
 	for player: int in players:
-		if not state.players.has(player) or director.strategy_ready(player): return false
-		if not ELFirstScenario.alive(state, player) and (not local_authority or player != players[1]): return false
+		if not state.players.has(player) or (director.strategy_ready(player) and not computers.has(player)): return false
+		if not ELFirstScenario.alive(state, player) and not computers.has(player): return false
 	return true
 
 ## File of an automatic save: per edition, kind and autosave key.

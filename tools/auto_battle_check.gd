@@ -393,7 +393,7 @@ func _relay(profile: ELProfile) -> void:
 		check(false, "%s relay: the duel starts (%s)" % [game, duel.error])
 		return
 	var relay := ELStrategicBattleRelay.new()
-	check(relay.attach(1, duel, true, 0, -1), "%s relay: the host attaches a battle whose second side nobody plays" % game)
+	check(relay.attach(1, duel, true, 0), "%s relay: the host attaches a battle whose second side nobody plays" % game)
 	var sent := [0]
 	relay.outbound.connect(func(_id: int, _payload: Array) -> void: sent[0] += 1)
 	var found := [{}, {}]

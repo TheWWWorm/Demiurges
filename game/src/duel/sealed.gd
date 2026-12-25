@@ -5,7 +5,8 @@ extends RefCounted
 ## from it. Both heroes share the level and the skills.
 ##
 ## SAME ("Вслепую"): one pool dealt to both players. SEPARATE ("Втемную",
-## added by patch 1.03): a pool of their own for each.
+## added by patch 1.03): a pool of their own for each. TABLE: a match of a
+## round table (ELRoundTable), played with what the two players drafted there.
 ##
 ## Both machines of a network duel deal the cards themselves from one seed,
 ## so every draw here uses whole numbers and lists in a fixed order.
@@ -13,6 +14,7 @@ extends RefCounted
 const OFF := 0
 const SAME := 1
 const SEPARATE := 2
+const TABLE := 3
 
 ## Cards of each rarity in a pool. White cards exist only among the uniques.
 const RARITIES := [["Cantrip", 10], ["Common", 21], ["Rare", 21], ["Unique", 20]]
@@ -23,8 +25,9 @@ const SKILLS := 5
 const RESOURCES := "PRVD"
 ## Artifacts are not dealt, so their skill would do nothing.
 const LEFT_OUT: Array[String] = ["ARTF"]
-## A pool is dealt again until some colour fills a deck, counting this many
-## copies of a card at most.
+## A pool is dealt again until every colour fills a deck, counting this many
+## copies of a card at most. The original asked it of one colour only, and
+## about one pool in ten left somebody's race unplayable.
 const COUNTED_COPIES := 3
 ## The match: the first to win two of at most three rounds.
 const ROUNDS := 3
@@ -38,12 +41,14 @@ static func valid_mode(mode: Variant) -> bool:
 	return ELLuaSave._integer(mode, OFF, SEPARATE)
 
 static func title(profile: ELProfile, mode: int) -> String:
+	if mode == TABLE: return ELTableDraft.title(profile)
 	var key := "CtrlMM_MultSealed" if mode == SAME else "CtrlMM_MultSealedNew"
 	var text := profile.text(key).strip_edges()
 	# Before patch 1.03 the second mode has no text.
 	return text.capitalize() if not text.is_empty() and text != key else ELRemakeText.t("Same pool" if mode == SAME else "Separate pools", profile)
 
 static func description(profile: ELProfile, mode: int) -> String:
+	if mode == TABLE: return ELRemakeText.t("Four or eight players draft cards from shared packs, then play a knockout.", profile)
 	return ELRemakeText.t("Both players get the same 72 cards and build a deck of 16. First to win two rounds." if mode == SAME else "Each player gets 72 cards of their own and builds a deck of 16. First to win two rounds.", profile)
 
 ## Draw number `count` of the run `seed`, below `limit`.
@@ -90,7 +95,7 @@ static func _pool(profile: ELProfile, dealt: Dictionary, seed: int, side: int) -
 		codes.sort()
 		var pool := {}
 		for code in codes: pool[code] = int(pool.get(code, 0)) + 1
-		if COLOURS.any(func(colour: String) -> bool: return playable(profile, pool, colour, COUNTED_COPIES) >= ELDuelCosts.EL2_DECK): return pool
+		if COLOURS.all(func(colour: String) -> bool: return playable(profile, pool, colour, COUNTED_COPIES) >= ELDuelCosts.EL2_DECK): return pool
 	return {}
 
 ## The skills both heroes have, {code: rank 0..2}.

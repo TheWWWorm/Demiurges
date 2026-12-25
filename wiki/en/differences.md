@@ -18,7 +18,7 @@ Demiurges follows the rules of the original games. It runs on modern systems and
 
 ## Not available
 
-- GameSpy and full strategic multiplayer. Native builds offer [network duels and a strategic preview](duel).
+- The original GameSpy and master server. Demiurges has [a server of its own](duel) that finds opponents for duels; strategic games are joined by room code, on a LAN or by address.
 - Loading saves of the original games. Original Etherlords II replays can be watched.
 - Intro and ending videos in the browser.
 

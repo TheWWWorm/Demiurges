@@ -33,6 +33,7 @@ signal autochess_requested
 ## Remake: the battle puzzles of the shown game (ELPuzzleMode).
 signal puzzles_requested
 signal network_requested(lan: bool)
+signal rated_requested
 signal strategy_requested(lan: bool)
 ## Round-result / duel-summary OK and Cancel.
 signal duel_round_closed(proceed: bool)
@@ -1105,6 +1106,8 @@ func _wire(button: BaseButton, control: String) -> void:
 		button.disabled = true
 		button.tooltip_text = "LAN strategic games require the desktop or mobile game. Use TCP/IP with an online room code."
 		return
+	# The duel page's button for finding opponents opens the rated games.
+	if control == "MSGameSpy": action = "rated"
 	if action.is_empty():
 		button.disabled = true
 		button.tooltip_text = NO_REPLAYS if control == "MM_D_ReplayBtn" else (NO_NETWORK if control in NETWORK_CONTROLS else UNAVAILABLE)
@@ -1121,6 +1124,7 @@ func _run(action: String) -> void:
 		"duel": duel_requested.emit()
 		"hot_seat": duel_ui.start_hot_seat()
 		"network", "lan": network_requested.emit(action == "lan")
+		"rated": rated_requested.emit()
 		"strategy", "strategy_lan": strategy_requested.emit(action == "strategy_lan")
 		"options": options_ui.open("menu")
 		"quit": quit_requested.emit()

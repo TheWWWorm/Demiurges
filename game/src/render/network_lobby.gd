@@ -3,6 +3,8 @@ extends AcceptDialog
 ## LAN games can be picked from the session list or joined by address.
 signal requested(hosting: bool, address: String, port: int, deck: String, arena: String, resource_level: int, rounds: int, turn_seconds: int, deck_seconds: int, sealed: int)
 signal preset_confirmed(deck: String)
+## A round table instead of a duel: its code, or "" to open one.
+signal table_requested(code: String)
 signal edit_requested(preset: Dictionary, cap: int)
 
 var lan_mode := false
@@ -109,6 +111,10 @@ func build(profile: ELProfile, lan := false) -> void:
 		for mode: int in [ELSealed.SAME, ELSealed.SEPARATE]:
 			_modes.add_item(ELSealed.title(profile, mode), mode)
 			_modes.set_item_tooltip(mode, ELSealed.description(profile, mode))
+		# A round table meets by code only.
+		if not lan_mode:
+			_modes.add_item(ELSealed.title(profile, ELSealed.TABLE), ELSealed.TABLE)
+			_modes.set_item_tooltip(ELSealed.TABLE, ELSealed.description(profile, ELSealed.TABLE))
 		_modes.item_selected.connect(_choose_mode)
 		_field(setup, "Mode", _modes)
 	_field(setup, "Resource cap", _levels)
@@ -193,6 +199,9 @@ func _choose_mode(_index: int) -> void:
 		_own_rules = []
 	_filter_presets()
 	set_waiting(false)
+	if mode == ELSealed.TABLE and _way != null and not relay_mode:
+		_way.select(1)
+		_way.item_selected.emit(1)
 	if mode != ELSealed.OFF: _status.text = ELSealed.description(_profile, mode)
 	else: set_status("Host a duel, or enter the host’s room code to join." if relay_mode else "Host a duel, or enter the host’s address to join.")
 
@@ -218,6 +227,11 @@ func _request(action: StringName) -> void:
 		return
 	if (_host.disabled if hosting else _join.disabled): return
 	var address := _address.text.strip_edges()
+	if _profile.id == "el2":
+		var table := "" if hosting else ELRoundTable.code_of(address)
+		if not table.is_empty() or (hosting and _sealed() == ELSealed.TABLE):
+			table_requested.emit(table)
+			return
 	if relay_mode and not hosting:
 		address = ELRelayPeer.clean_code(address)
 		if address.is_empty():

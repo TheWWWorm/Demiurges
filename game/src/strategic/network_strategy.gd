@@ -1,23 +1,32 @@
 class_name ELNetworkStrategy
 extends RefCounted
-## One guest submits orders to the authoritative host. Map state and battle
-## messages use separate reliable ENet channels.
+## The strategic game's connection: one authoritative host and up to seven
+## guests, one for each castle of the map. They meet in a room, where everyone
+## chooses a castle and agrees to the match, and the host starts it. Map state
+## and battle messages use separate reliable channels.
+##
+## A guest who leaves, falls silent or sends nonsense is replaced by the
+## computer; only the host's own departure ends the match for everybody.
 signal message(text: String)
+## The room changed: somebody came, left, moved to another castle or agreed.
+signal roster_changed
+signal chat_received(seat: int, text: String)
 signal started(setup: Dictionary)
 signal plan_received(player: int, day: int, plan: Array)
 signal command_received(player: int, day: int, request: int, command: Array)
 signal command_replied(day: int, request: int, accepted: bool, error: String)
 signal readiness_changed(player: int, day: int, ready: bool)
-signal clock_event(kind: String, day: int)
+signal clock_event(player: int, kind: String, day: int)
 signal snapshot_received(day: int, document: Dictionary)
-signal battle_received(battle_id: int, payload: Array)
+signal battle_received(player: int, battle_id: int, payload: Array)
 signal closed(reason: String)
-signal guest_departed(voluntary: bool)
+## `voluntary`: the guest left; otherwise the connection was lost.
+signal guest_departed(player: int, voluntary: bool)
 
 const PORT := 27186
 const DISCOVERY_PORT := 27187
-# v11 peers wait for the final tactical commit before installing a result.
-const VERSION := 12
+# v13: a room with a seat for every castle, and several guests.
+const VERSION := 13
 const MAX_TURN_SECONDS := 3600
 const EDITION := "el1"
 const PROTOCOL := "DemiurgesStrategy"
@@ -26,12 +35,17 @@ const BATTLE := 2
 const MAX_CONTROL := 16 * 1024
 const MAX_SNAPSHOT := 4 * 1024 * 1024
 const SNAPSHOT_MARKER := 0x53
-## Marker followed by three little-endian u32 values: revision, day, size.
-const SNAPSHOT_HEADER := 13
+## Marker followed by four little-endian u32 values: revision, day, size of the
+## shared world unpacked, and size of the commander's own part before it.
+const SNAPSHOT_HEADER := 17
 const MAX_DAY := 0x7fffffff
 const MAX_SEED := 0xffffffff
+const MAX_SEATS := 8
+const MAX_CHAT := 200
 const CONNECT_TIMEOUT := 15000
 const STARTUP_TRANSPORT_TIMEOUT := 60000
+## A refused guest reads why before the connection closes.
+const FAREWELL_MSEC := 1000
 const PACKETS_PER_POLL := 32
 const MAX_QUEUED := 128
 const MAX_REQUESTS := 16
@@ -40,16 +54,56 @@ const MAX_COMMAND_KIND := 48
 const MAX_COMMAND_TEXT := 96
 const MAX_COMMAND_ERROR := 256
 const VISIT_ORDERS := ["visit_buy_runes", "visit_buy_spells", "visit_close"]
+const REJECTIONS := {
+	"version": "Use the same Demiurges version and Etherlords I edition, with the same Etherlords II card balance option.",
+	"map": "The installed original strategic map differs from the host.",
+	"full": "Every castle of this match is taken.",
+	"started": "This match has already started.",
+	"kicked": "The host removed you from the match.",
+}
 
-enum State { CLOSED, WAIT_GUEST, WAIT_HELLO, WAIT_SETUP, WAIT_READY, WAIT_START, LIVE, REJECTED }
+enum State { CLOSED, WAIT_SETUP, ROOM, LIVE, REJECTED }
+enum Stage { HELLO, MAP, SEATED, REFUSED }
 enum Departure { NONE, LEFT, LOST }
+## What the match does about a guest who is gone: the computer takes over now,
+## later (the map is busy), or the match is over.
+enum Takeover { NOW, LATER, END }
+
+## The host's record of one guest.
+class Guest:
+	var peer := 0
+	var stage := Stage.HELLO
+	var seat := 0
+	var name := ""
+	var agreed := false
+	var ready := false
+	var revision := 0
+	var request_sequence := 0
+	## Request ID to the day it was made, until it is answered.
+	var pending: Dictionary[int, int] = {}
+	var deadline := 0
+	var transport_until := 0
+	var departure := Departure.NONE
+	var connected := true
 
 var is_host := false
 var live := false
 var local_authority := false
+## Host: func(player: int) -> Takeover, asked about a guest who is gone.
 var can_replace_guest: Callable
 var local_player := 0
-var remote_player := 0
+var host_player := 0
+## The human commanders of a running match, the host's first. Those taken over
+## by the computer stay listed here and in `computers`.
+var players: Array[int] = []
+var computers: Array[int] = []
+## The castles people may take, the host's first.
+var seats: Array[int] = []
+## The room: {seat, name, agreed, host} for everyone in it.
+var roster: Array[Dictionary] = []
+## The host may not move: a saved match belongs to its commander.
+var seat_fixed := false
+var player_name := ""
 var current_day := 1
 var snapshot_revision := 0
 var _profile: ELProfile
@@ -57,14 +111,12 @@ var _peer: MultiplayerPeer
 ## A room code: play through the online relay instead of a direct address.
 var relay_room := ""
 var _state := State.CLOSED
-var _remote := 0
+var _guests: Dictionary[int, Guest] = {}
 var _setup: Dictionary = {}
 var _bounds := Vector2i.ZERO
-var _local_ready := false
-var _remote_ready := false
+## Commanders who ended this day; irrevocable until the host starts the next.
+var _ready: Array[int] = []
 var _request_sequence := 0
-## Request ID to original day. The guest tracks sent requests and the host
-## tracks received requests until each is acknowledged.
 var _pending_commands: Dictionary[int, int] = {}
 var _hello_sent := false
 var _early_battle: Array[Array] = []
@@ -72,40 +124,43 @@ var _deadline := 0
 var _startup_transport_until := 0
 var _failure := ""
 var _rejection := ""
-var _departure := Departure.NONE
+var _host_gone := false
 var _discovery: ELNetworkDiscovery
 
-func host(profile: ELProfile, map_id: String, port: int, players: Vector2i, difficulty: int, seed: int, day := 1, turn_seconds := 0, combat_seconds := 0, advertise := false) -> Error:
+## `open_seats`: the castles people may take, the host's first.
+func host(profile: ELProfile, map_id: String, port: int, open_seats: Array[int], difficulty: int, seed: int, day := 1, turn_seconds := 0, combat_seconds := 0, advertise := false) -> Error:
 	if _peer != null or live: return ERR_ALREADY_IN_USE
 	if (not _valid_profile(profile, port) or not _valid_map_id(map_id)
 		or difficulty < 0 or difficulty > 4 or seed < 0 or seed > MAX_SEED or day < 1 or day > MAX_DAY
 		or turn_seconds < 0 or turn_seconds > MAX_TURN_SECONDS or combat_seconds < 0 or combat_seconds > MAX_TURN_SECONDS):
 		return ERR_INVALID_PARAMETER
 	var map := ELAdventureMap.new()
-	if not map.load_map(profile, map_id) or not _valid_players(map, players): return ERR_INVALID_PARAMETER
+	if not map.load_map(profile, map_id) or not _valid_players(map, open_seats): return ERR_INVALID_PARAMETER
 	var map_hash := _map_hash(profile, map_id)
 	if not _valid_hash(map_hash): return ERR_INVALID_DATA
 	var peer: MultiplayerPeer
 	var result: Error
 	if not relay_room.is_empty():
 		peer = ELRelayPeer.new()
-		result = (peer as ELRelayPeer).host_room(relay_room, 1)
+		result = (peer as ELRelayPeer).host_room(relay_room, open_seats.size() - 1)
 	else:
 		peer = ENetMultiplayerPeer.new()
-		result = (peer as ENetMultiplayerPeer).create_server(port, 1, BATTLE)
+		result = (peer as ENetMultiplayerPeer).create_server(port, open_seats.size() - 1, BATTLE)
 	if result != OK: return result
-	_open(profile, peer, true, State.WAIT_GUEST)
+	_open(profile, peer, true, State.ROOM)
 	_bounds = Vector2i(map.width, map.height)
-	local_player = players.x
-	remote_player = players.y
-	_setup = {"map": map_id, "map_hash": map_hash, "players": [players.x, players.y], "difficulty": difficulty,
-		"seed": seed, "day": day, "turn_seconds": turn_seconds, "combat_seconds": combat_seconds}
+	seats = open_seats.duplicate()
+	local_player = seats[0]
+	host_player = local_player
+	_setup = {"map": map_id, "map_hash": map_hash, "difficulty": difficulty, "seed": seed, "day": day,
+		"turn_seconds": turn_seconds, "combat_seconds": combat_seconds}
 	var status := "Room code: %s. Waiting for a strategic player." % relay_room if not relay_room.is_empty() else "Waiting for a strategic player on UDP port %d." % port
 	if advertise and relay_room.is_empty():
 		_discovery = ELNetworkDiscovery.new(DISCOVERY_PORT, PROTOCOL)
 		if _discovery.listen(VERSION, EDITION, port, map_id, day) != OK:
 			_stop_discovery()
 			status += " " + ELRemakeText.t("LAN discovery unavailable. You can join by address.", profile)
+	_refresh_roster()
 	message.emit(status)
 	return OK
 
@@ -124,7 +179,6 @@ func join(profile: ELProfile, address: String, port: int) -> Error:
 		result = (peer as ENetMultiplayerPeer).create_client(address, port, BATTLE)
 	if result != OK: return result
 	_open(profile, peer, false, State.WAIT_SETUP)
-	_remote = MultiplayerPeer.TARGET_PEER_SERVER
 	_deadline = Time.get_ticks_msec() + CONNECT_TIMEOUT
 	message.emit("Connecting to the strategic host…")
 	return OK
@@ -141,156 +195,134 @@ func _open(profile: ELProfile, peer: MultiplayerPeer, host_side: bool, state: St
 func _connected(id: int) -> void:
 	# The first map builds synchronously on each peer. It can suspend ENet
 	# polling while the other peer already has a live connection.
-	var link := (_peer as ENetMultiplayerPeer).get_peer(id) if _peer is ENetMultiplayerPeer else null
-	if link != null: link.set_timeout(32, STARTUP_TRANSPORT_TIMEOUT, STARTUP_TRANSPORT_TIMEOUT)
-	if _state != State.WAIT_GUEST: return
-	_stop_discovery()
-	_remote = id
-	_state = State.WAIT_HELLO
-	_deadline = Time.get_ticks_msec() + CONNECT_TIMEOUT
-	_peer.refuse_new_connections = true
-	message.emit("Player connected. Checking strategic map data…")
+	_transport_timeout(id, STARTUP_TRANSPORT_TIMEOUT, STARTUP_TRANSPORT_TIMEOUT)
+	if not is_host: return
+	var guest := Guest.new()
+	guest.peer = id
+	guest.deadline = Time.get_ticks_msec() + CONNECT_TIMEOUT
+	_guests[id] = guest
+	if _state != State.ROOM: _reject(guest, "started")
+
+func _transport_timeout(id: int, least: int, most: int) -> void:
+	var transport := (_peer as ENetMultiplayerPeer).get_peer(id) if _peer is ENetMultiplayerPeer else null
+	if transport != null: transport.set_timeout(32, least, most)
 
 func _disconnected(id: int) -> void:
-	if id == _remote and _failure.is_empty():
-		_departure = Departure.LOST
+	if not is_host:
+		if id == MultiplayerPeer.TARGET_PEER_SERVER: _host_gone = true
+	elif _guests.has(id):
+		_guests[id].connected = false
+		_drop(_guests[id])
 
-func poll() -> void:
-	if _peer == null: return
-	var peer := _peer
-	peer.poll()
-	if peer != _peer: return
-	if _discovery != null: _discovery.poll()
-	var connection := peer.get_connection_status()
-	if _departure == Departure.NONE and connection == MultiplayerPeer.CONNECTION_CONNECTED and _startup_transport_until > 0 and Time.get_ticks_msec() >= _startup_transport_until:
-		_startup_transport_until = 0
-		var transport := (peer as ENetMultiplayerPeer).get_peer(_remote) if peer is ENetMultiplayerPeer else null
-		if transport != null: transport.set_timeout(32, 5000, CONNECT_TIMEOUT)
-	if _state == State.WAIT_SETUP and not _hello_sent and connection == MultiplayerPeer.CONNECTION_CONNECTED:
-		_hello_sent = _send(["hello", PROTOCOL, VERSION, _rules_id()])
-	if peer.get_available_packet_count() > MAX_QUEUED: _invalid()
-	for index in mini(PACKETS_PER_POLL, peer.get_available_packet_count()):
-		if not _failure.is_empty(): break
-		var sender := peer.get_packet_peer()
-		var channel := peer.get_packet_channel()
-		var mode := peer.get_packet_mode()
-		var bytes := peer.get_packet()
-		if sender != _remote or mode != MultiplayerPeer.TRANSFER_MODE_RELIABLE or channel not in [CONTROL, BATTLE]:
-			_invalid()
-			break
-		_receive(bytes, channel)
-		if peer != _peer: return
-	if _failure.is_empty():
-		if _departure == Departure.LOST:
-			_failure = _rejection if not _rejection.is_empty() else "The other player disconnected."
-		elif connection == MultiplayerPeer.CONNECTION_DISCONNECTED:
-			_departure = Departure.LOST
-			var reason: String = (peer as ELRelayPeer).close_reason if peer is ELRelayPeer else ""
-			_failure = reason if not reason.is_empty() else "The strategic connection closed."
-	elif _departure == Departure.LOST:
-		_departure = Departure.NONE
-	if _deadline > 0 and Time.get_ticks_msec() >= _deadline and _failure.is_empty():
-		_failure = _rejection if not _rejection.is_empty() else "The other player did not finish connecting."
-	if not _failure.is_empty():
-		if live and is_host and _departure != Departure.NONE and can_replace_guest.is_valid() and can_replace_guest.call():
-			var voluntary := _departure == Departure.LEFT
-			_peer.close()
-			_peer = null
-			_remote_ready = false
-			_pending_commands.clear()
-			_failure = ""
-			_departure = Departure.NONE
-			_startup_transport_until = 0
-			local_authority = true
-			guest_departed.emit(voluntary)
-			return
-		var reason := _failure
-		close()
-		closed.emit(reason)
+# --- The room -------------------------------------------------------------
+func in_room() -> bool:
+	return _state == State.ROOM
 
-func _receive(bytes: PackedByteArray, channel: int) -> void:
-	if _state == State.REJECTED: return
-	if not bytes.is_empty() and bytes[0] == SNAPSHOT_MARKER and channel == CONTROL:
-		_receive_snapshot(bytes)
-		return
-	if bytes.is_empty() or bytes.size() > MAX_CONTROL:
-		_invalid()
-		return
-	var packet: Variant = JSON.parse_string(bytes.get_string_from_utf8())
-	if not packet is Array or packet.is_empty() or not packet[0] is String:
-		_invalid()
-		return
-	if channel == BATTLE:
-		_receive_battle(packet)
-		return
-	match packet[0]:
-		"hello": _receive_hello(packet)
-		"setup": _receive_setup(packet)
-		"ready": _receive_start_ready(packet)
-		"start":
-			if _state != State.WAIT_START or packet.size() != 1: _invalid()
-			else: _start()
-		"plan": _receive_plan(packet)
-		"command": _receive_command(packet)
-		"command_reply": _receive_command_reply(packet)
-		"day_ready": _receive_day_ready(packet)
-		"clock_open", "clock_start", "clock_expire": _receive_clock(packet)
-		"reject":
-			if live or _state == State.WAIT_GUEST or packet.size() != 2 or not packet[1] is String or packet[1] not in ["version", "map"]: _invalid()
-			else: _failure = _rejection_text(packet[1])
-		"leave":
-			if packet.size() != 1: _invalid()
-			else:
-				_departure = Departure.LEFT
-				_failure = "The other player left the strategic game."
-		_: _invalid()
+func seat_of(peer_seat: int) -> Dictionary:
+	for row: Dictionary in roster:
+		if row.seat == peer_seat: return row
+	return {}
 
-func _receive_hello(packet: Array) -> void:
-	if _state != State.WAIT_HELLO or packet.size() != 4:
-		_invalid()
-		return
-	if not _compatible(packet, _rules_id()):
-		_reject("version")
-		return
-	_state = State.WAIT_READY
-	_send(["setup", PROTOCOL, VERSION, _rules_id(), _setup.map, _setup.map_hash, _setup.players, _setup.difficulty,
-		_setup.seed, _setup.day, _setup.turn_seconds, _setup.combat_seconds])
+## The name a commander goes by, or "" when the player gave none.
+func name_of(player: int) -> String:
+	return String(seat_of(player).get("name", ""))
 
-func _receive_setup(packet: Array) -> void:
-	if _state != State.WAIT_SETUP or not _hello_sent or packet.size() != 12:
-		_invalid()
-		return
-	if not _compatible(packet, _rules_id()):
-		_reject("version")
-		return
-	if (not _valid_map_id(packet[4]) or not _valid_hash(packet[5]) or not packet[6] is Array or packet[6].size() != 2
-		or not ELLuaSave._integer(packet[7], 0, 4) or not ELLuaSave._integer(packet[8], 0, MAX_SEED)
-		or not ELLuaSave._integer(packet[9], 1, MAX_DAY) or not ELLuaSave._integer(packet[10], 0, MAX_TURN_SECONDS)
-		or not ELLuaSave._integer(packet[11], 0, MAX_TURN_SECONDS)):
-		_invalid()
-		return
-	var seats: Array = packet[6]
-	if not ELLuaSave._integer(seats[0], 1, MAX_DAY) or not ELLuaSave._integer(seats[1], 1, MAX_DAY):
-		_invalid()
-		return
-	var players := Vector2i(int(seats[0]), int(seats[1]))
-	var map := ELAdventureMap.new()
-	if _map_hash(_profile, packet[4]) != packet[5] or not map.load_map(_profile, packet[4]) or not _valid_players(map, players):
-		_reject("map")
-		return
-	_bounds = Vector2i(map.width, map.height)
-	local_player = players.y
-	remote_player = players.x
-	_setup = {"map": packet[4], "map_hash": packet[5], "players": [players.x, players.y], "difficulty": int(packet[7]),
-		"seed": int(packet[8]), "day": int(packet[9]), "turn_seconds": int(packet[10]), "combat_seconds": int(packet[11])}
-	_state = State.WAIT_START
-	_send(["ready", _setup.map_hash])
+func _seated() -> Array[Guest]:
+	var found: Array[Guest] = []
+	for guest: Guest in _guests.values():
+		if guest.stage == Stage.SEATED and guest.departure == Departure.NONE: found.append(guest)
+	found.sort_custom(func(a: Guest, b: Guest): return seats.find(a.seat) < seats.find(b.seat))
+	return found
 
-func _receive_start_ready(packet: Array) -> void:
-	if _state != State.WAIT_READY or packet.size() != 2 or not packet[1] is String or packet[1] != _setup.map_hash:
-		_invalid()
-		return
-	if _send(["start"]): _start()
+func _guest_at(seat: int) -> Guest:
+	for guest: Guest in _guests.values():
+		if guest.stage == Stage.SEATED and guest.seat == seat: return guest
+	return null
+
+## Commanders played by a connected guest (the host's list).
+func guest_players() -> Array[int]:
+	var found: Array[int] = []
+	for guest: Guest in _seated(): found.append(guest.seat)
+	return found
+
+func _free_seat() -> int:
+	for seat: int in seats:
+		if seat != local_player and _guest_at(seat) == null: return seat
+	return 0
+
+func _refresh_roster() -> void:
+	roster = [{"seat": local_player, "name": player_name, "agreed": true, "host": true}]
+	for guest: Guest in _seated(): roster.append({"seat": guest.seat, "name": guest.name, "agreed": guest.agreed, "host": false})
+	if not live:
+		var rows := roster.map(func(row: Dictionary): return [row.seat, row.name, row.agreed, row.host])
+		for guest: Guest in _seated(): _send_to(guest, ["roster", guest.seat, rows])
+	roster_changed.emit()
+
+## Takes another free castle. Whoever moves has to agree again.
+func take_seat(seat: int) -> bool:
+	if _state != State.ROOM or seat == local_player or not seats.has(seat) or not seat_of(seat).is_empty(): return false
+	if not is_host: return _send(["seat", seat])
+	if seat_fixed: return false
+	seats.erase(seat)
+	seats.push_front(seat)
+	local_player = seat
+	host_player = seat
+	for guest: Guest in _seated(): guest.agreed = false
+	_refresh_roster()
+	return true
+
+func agree(on: bool) -> bool:
+	return _state == State.ROOM and not is_host and _send(["agree", on])
+
+func rename(value: String) -> void:
+	player_name = ELRoundTable.clean_name(value)
+	if is_host and _state == State.ROOM: _refresh_roster()
+
+func say(text: String) -> bool:
+	text = clean_chat(text)
+	if text.is_empty() or _state != State.ROOM: return false
+	if not is_host: return _send(["say", text])
+	_tell(local_player, text)
+	return true
+
+static func clean_chat(text: String) -> String:
+	return ELNetworkDuel._clean_chat(text.left(MAX_CHAT * 2)).left(MAX_CHAT).strip_edges()
+
+func _tell(seat: int, text: String) -> void:
+	_broadcast(["chat", seat, text])
+	chat_received.emit(seat, text)
+
+func kick(seat: int) -> void:
+	var guest := _guest_at(seat)
+	if not is_host or _state != State.ROOM or guest == null: return
+	_reject(guest, "kicked")
+	_refresh_roster()
+
+func can_begin() -> bool:
+	if not is_host or _state != State.ROOM: return false
+	var joined := _seated()
+	return not joined.is_empty() and joined.all(func(guest: Guest): return guest.agreed)
+
+## Starts the match with the people in the room. `takeover` lists commanders
+## of a saved match that the computer leads from now on.
+func begin(saved_players: Array[int] = []) -> bool:
+	if not can_begin(): return false
+	_stop_discovery()
+	_peer.refuse_new_connections = true
+	for guest: Guest in _guests.values():
+		if guest.stage in [Stage.HELLO, Stage.MAP]: _reject(guest, "started")
+	var people: Array[int] = [local_player]
+	people.append_array(guest_players())
+	players = saved_players.duplicate() if not saved_players.is_empty() else people
+	computers.assign(players.filter(func(player: int): return not people.has(player)))
+	_setup.players = players.duplicate()
+	_setup.computers = computers.duplicate()
+	for guest: Guest in _seated():
+		guest.transport_until = Time.get_ticks_msec() + STARTUP_TRANSPORT_TIMEOUT
+		_transport_timeout(guest.peer, STARTUP_TRANSPORT_TIMEOUT, STARTUP_TRANSPORT_TIMEOUT)
+	_broadcast(["start", players, computers])
+	_start()
+	return true
 
 func _start() -> void:
 	_deadline = 0
@@ -301,232 +333,565 @@ func _start() -> void:
 	started.emit(_setup.duplicate(true))
 	while live and _failure.is_empty() and not _early_battle.is_empty():
 		var packet: Array = _early_battle.pop_front()
-		battle_received.emit(int(packet[1]), packet[2])
+		battle_received.emit(host_player, int(packet[1]), packet[2])
 
-func _reject(code: String) -> void:
-	if not _send(["reject", code]): return
-	_state = State.REJECTED
-	_rejection = _rejection_text(code)
-	_deadline = Time.get_ticks_msec() + 1000
+# --- Polling --------------------------------------------------------------
+func poll() -> void:
+	if _peer == null: return
+	var peer := _peer
+	peer.poll()
+	if peer != _peer: return
+	# A room without a free castle is not offered to the network.
+	if _discovery != null and _free_seat() != 0: _discovery.poll()
+	if is_host: _poll_host(peer)
+	else: _poll_guest(peer)
+	if peer != _peer or _failure.is_empty(): return
+	var reason := _failure
+	close()
+	closed.emit(reason)
 
-static func _rejection_text(code: String) -> String:
-	return "The installed original strategic map differs from the host." if code == "map" else "Use the same Demiurges version and Etherlords I edition, with the same Etherlords II card balance option."
+func _lost_connection(peer: MultiplayerPeer) -> void:
+	var reason: String = (peer as ELRelayPeer).close_reason if peer is ELRelayPeer else ""
+	_failure = reason if not reason.is_empty() else "The strategic connection closed."
 
+func _poll_guest(peer: MultiplayerPeer) -> void:
+	var connection := peer.get_connection_status()
+	var now := Time.get_ticks_msec()
+	if not _host_gone and connection == MultiplayerPeer.CONNECTION_CONNECTED and _startup_transport_until > 0 and now >= _startup_transport_until:
+		_startup_transport_until = 0
+		_transport_timeout(MultiplayerPeer.TARGET_PEER_SERVER, 5000, CONNECT_TIMEOUT)
+	if _state == State.WAIT_SETUP and not _hello_sent and connection == MultiplayerPeer.CONNECTION_CONNECTED:
+		_hello_sent = _send(["hello", PROTOCOL, VERSION, _rules_id()])
+	if peer.get_available_packet_count() > MAX_QUEUED: _invalid()
+	for index in mini(PACKETS_PER_POLL, peer.get_available_packet_count()):
+		if not _failure.is_empty(): break
+		var sender := peer.get_packet_peer()
+		var channel := peer.get_packet_channel()
+		var mode := peer.get_packet_mode()
+		var bytes := peer.get_packet()
+		if sender != MultiplayerPeer.TARGET_PEER_SERVER or mode != MultiplayerPeer.TRANSFER_MODE_RELIABLE or channel not in [CONTROL, BATTLE]:
+			_invalid()
+			break
+		_receive_from_host(bytes, channel)
+		if peer != _peer: return
+	if not _failure.is_empty(): return
+	if _host_gone or connection == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		if not _rejection.is_empty(): _failure = _rejection
+		elif _host_gone and peer is ENetMultiplayerPeer: _failure = "The host disconnected."
+		else: _lost_connection(peer)
+	elif _deadline > 0 and now >= _deadline:
+		_failure = _rejection if not _rejection.is_empty() else "The host did not finish connecting."
+
+func _poll_host(peer: MultiplayerPeer) -> void:
+	var now := Time.get_ticks_msec()
+	if peer.get_available_packet_count() > MAX_QUEUED * maxi(1, _guests.size()): _drop_flood(peer)
+	for index in mini(PACKETS_PER_POLL * maxi(1, _guests.size()), peer.get_available_packet_count()):
+		var sender := peer.get_packet_peer()
+		var channel := peer.get_packet_channel()
+		var mode := peer.get_packet_mode()
+		var bytes := peer.get_packet()
+		var guest: Guest = _guests.get(sender)
+		# What a guest sent before it was dropped may still be queued.
+		if guest == null or guest.stage == Stage.REFUSED or guest.departure == Departure.LEFT: continue
+		if mode != MultiplayerPeer.TRANSFER_MODE_RELIABLE or channel not in [CONTROL, BATTLE]: _drop(guest)
+		else: _receive_from_guest(guest, bytes, channel)
+		if peer != _peer or not _failure.is_empty(): return
+	if peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		_lost_connection(peer)
+		return
+	for guest: Guest in _guests.values():
+		if guest.departure != Departure.NONE: _settle_departure(guest)
+		elif guest.deadline > 0 and now >= guest.deadline:
+			if guest.stage != Stage.REFUSED: message.emit("The other player did not finish connecting.")
+			_forget(guest)
+		elif guest.transport_until > 0 and now >= guest.transport_until:
+			guest.transport_until = 0
+			_transport_timeout(guest.peer, 5000, CONNECT_TIMEOUT)
+		if peer != _peer or not _failure.is_empty(): return
+
+## Too much is waiting: whoever sent the most of it goes.
+func _drop_flood(peer: MultiplayerPeer) -> void:
+	var sent := {}
+	while peer.get_available_packet_count() > 0:
+		var sender := peer.get_packet_peer()
+		peer.get_packet()
+		sent[sender] = int(sent.get(sender, 0)) + 1
+	# The others' packets went with it, so nobody can go on in step.
+	for sender: int in sent:
+		if _guests.has(sender): _drop(_guests[sender])
+
+func _forget(guest: Guest) -> void:
+	_guests.erase(guest.peer)
+	if guest.connected and _peer != null and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: _peer.disconnect_peer(guest.peer)
+
+## A guest who broke the rules of the connection leaves the match.
+func _drop(guest: Guest) -> void:
+	if guest.departure == Departure.NONE: guest.departure = Departure.LOST
+
+## The match can go on without this commander's player: see Takeover.
+func drop_player(player: int) -> void:
+	var guest := _guest_at(player)
+	if is_host and guest != null: _drop(guest)
+
+func _settle_departure(guest: Guest) -> void:
+	if not live or guest.stage != Stage.SEATED:
+		var was_seated := guest.stage == Stage.SEATED
+		_forget(guest)
+		if was_seated:
+			message.emit("A player left the room.")
+			_refresh_roster()
+		return
+	var answer: Takeover = can_replace_guest.call(guest.seat) if can_replace_guest.is_valid() else Takeover.END
+	if answer == Takeover.LATER: return
+	var voluntary := guest.departure == Departure.LEFT
+	if answer == Takeover.END:
+		_failure = "The other player left the strategic game." if voluntary else "The other player disconnected."
+		return
+	_forget(guest)
+	_ready.erase(guest.seat)
+	if not computers.has(guest.seat): computers.append(guest.seat)
+	_broadcast(["departed", guest.seat, voluntary])
+	if not _guests.values().any(func(other: Guest): return other.stage == Stage.SEATED):
+		# The host plays on alone, with nobody left to wait for.
+		_peer.close()
+		_peer = null
+		_guests.clear()
+		local_authority = true
+	guest_departed.emit(guest.seat, voluntary)
+
+# --- Receiving ------------------------------------------------------------
+func _packet(bytes: PackedByteArray) -> Array:
+	if bytes.is_empty() or bytes.size() > MAX_CONTROL: return []
+	var packet: Variant = JSON.parse_string(bytes.get_string_from_utf8())
+	return packet if packet is Array and not packet.is_empty() and packet[0] is String else []
+
+func _receive_from_guest(guest: Guest, bytes: PackedByteArray, channel: int) -> void:
+	var packet := _packet(bytes)
+	var good := false
+	if packet.is_empty(): pass
+	elif channel == BATTLE: good = guest.stage == Stage.SEATED and _receive_battle(guest.seat, packet)
+	else:
+		match packet[0]:
+			"hello": good = _receive_hello(guest, packet)
+			"map": good = _receive_map(guest, packet)
+			"reject":
+				# Only a different map file is refused by the guest itself.
+				good = guest.stage == Stage.MAP and packet == ["reject", "map"]
+				if good:
+					message.emit(REJECTIONS.map)
+					_forget(guest)
+			"leave":
+				good = packet.size() == 1
+				if good: guest.departure = Departure.LEFT
+			"seat": good = _receive_seat(guest, packet)
+			"agree": good = _receive_agree(guest, packet)
+			"say": good = _receive_say(guest, packet)
+			"plan": good = _receive_plan(guest, packet)
+			"command": good = _receive_command(guest, packet)
+			"day_ready": good = _receive_guest_ready(guest, packet)
+			"clock_open": good = guest.stage == Stage.SEATED and _receive_clock(guest.seat, packet)
+	if not good: _drop(guest)
+
+func _receive_from_host(bytes: PackedByteArray, channel: int) -> void:
+	if _state == State.REJECTED: return
+	if not bytes.is_empty() and bytes[0] == SNAPSHOT_MARKER and channel == CONTROL:
+		_receive_snapshot(bytes)
+		return
+	var packet := _packet(bytes)
+	var good := false
+	if packet.is_empty(): pass
+	elif channel == BATTLE: good = _receive_battle(host_player, packet)
+	else:
+		match packet[0]:
+			"setup": good = _receive_setup(packet)
+			"roster": good = _receive_roster(packet)
+			"start": good = _receive_start(packet)
+			"chat": good = _receive_chat(packet)
+			"command_reply": good = _receive_command_reply(packet)
+			"day_ready": good = _receive_day_ready(packet)
+			"departed": good = _receive_departed(packet)
+			"clock_start", "clock_expire": good = _receive_clock(host_player, packet)
+			"reject":
+				good = not live and packet.size() == 2 and packet[1] is String and REJECTIONS.has(packet[1])
+				if good: _failure = REJECTIONS[packet[1]]
+			"leave":
+				good = packet.size() == 1
+				if good: _failure = "The host left the strategic game." if live else "The host closed the room."
+	if not good: _invalid()
+
+func _receive_hello(guest: Guest, packet: Array) -> bool:
+	if guest.stage != Stage.HELLO or packet.size() != 4: return false
+	if not _compatible(packet, _rules_id()):
+		_reject(guest, "version")
+		return true
+	guest.stage = Stage.MAP
+	return _send_to(guest, ["setup", PROTOCOL, VERSION, _rules_id(), _setup.map, _setup.map_hash, seats, _setup.difficulty,
+		_setup.seed, _setup.day, _setup.turn_seconds, _setup.combat_seconds])
+
+func _receive_setup(packet: Array) -> bool:
+	if _state != State.WAIT_SETUP or not _hello_sent or _setup.has("map") or packet.size() != 12: return false
+	if not _compatible(packet, _rules_id()):
+		_failure = REJECTIONS.version
+		return true
+	if (not _valid_map_id(packet[4]) or not _valid_hash(packet[5]) or not ELLuaSave._integer(packet[7], 0, 4)
+		or not ELLuaSave._integer(packet[8], 0, MAX_SEED) or not ELLuaSave._integer(packet[9], 1, MAX_DAY)
+		or not ELLuaSave._integer(packet[10], 0, MAX_TURN_SECONDS) or not ELLuaSave._integer(packet[11], 0, MAX_TURN_SECONDS)):
+		return false
+	var offered := _seat_list(packet[6])
+	if offered.size() < 2: return false
+	var map := ELAdventureMap.new()
+	if _map_hash(_profile, packet[4]) != packet[5] or not map.load_map(_profile, packet[4]) or not _valid_players(map, offered):
+		_send(["reject", "map"])
+		_state = State.REJECTED
+		_rejection = REJECTIONS.map
+		_deadline = Time.get_ticks_msec() + FAREWELL_MSEC
+		return true
+	_bounds = Vector2i(map.width, map.height)
+	seats = offered
+	_setup = {"map": packet[4], "map_hash": packet[5], "difficulty": int(packet[7]), "seed": int(packet[8]),
+		"day": int(packet[9]), "turn_seconds": int(packet[10]), "combat_seconds": int(packet[11])}
+	return _send(["map", _setup.map_hash, player_name])
+
+func _receive_map(guest: Guest, packet: Array) -> bool:
+	if guest.stage != Stage.MAP or packet.size() != 3 or not packet[1] is String or packet[1] != _setup.map_hash or not packet[2] is String: return false
+	guest.name = ELRoundTable.clean_name(packet[2])
+	guest.seat = _free_seat()
+	if guest.seat == 0 or _state != State.ROOM:
+		_reject(guest, "full" if _state == State.ROOM else "started")
+		return true
+	guest.stage = Stage.SEATED
+	guest.deadline = 0
+	message.emit("A player joined the room.")
+	_refresh_roster()
+	return true
+
+func _receive_roster(packet: Array) -> bool:
+	if live or not _setup.has("map") or packet.size() != 3 or not packet[2] is Array or packet[2].size() > MAX_SEATS: return false
+	var rows: Array[Dictionary] = []
+	var taken := {}
+	for row: Variant in packet[2]:
+		if (not row is Array or row.size() != 4 or not ELLuaSave._integer(row[0], 1, MAX_DAY) or not seats.has(int(row[0])) or taken.has(int(row[0]))
+			or not row[1] is String or not row[2] is bool or not row[3] is bool): return false
+		taken[int(row[0])] = true
+		rows.append({"seat": int(row[0]), "name": ELRoundTable.clean_name(row[1]), "agreed": row[2], "host": row[3]})
+	if not ELLuaSave._integer(packet[1], 1, MAX_DAY) or not taken.has(int(packet[1])) or rows.is_empty() or not rows[0].host: return false
+	roster = rows
+	local_player = int(packet[1])
+	host_player = rows[0].seat
+	_state = State.ROOM
+	_deadline = 0
+	roster_changed.emit()
+	return true
+
+func _receive_seat(guest: Guest, packet: Array) -> bool:
+	if guest.stage != Stage.SEATED or packet.size() != 2 or not ELLuaSave._integer(packet[1], 1, MAX_DAY): return false
+	var seat := int(packet[1])
+	# Two people may reach for the same castle, or for one after the start.
+	if _state != State.ROOM or not seats.has(seat) or seat == local_player or _guest_at(seat) != null: return true
+	guest.seat = seat
+	guest.agreed = false
+	_refresh_roster()
+	return true
+
+func _receive_agree(guest: Guest, packet: Array) -> bool:
+	if guest.stage != Stage.SEATED or packet.size() != 2 or not packet[1] is bool: return false
+	if _state == State.ROOM and guest.agreed != packet[1]:
+		guest.agreed = packet[1]
+		_refresh_roster()
+	return true
+
+func _receive_say(guest: Guest, packet: Array) -> bool:
+	if guest.stage != Stage.SEATED or packet.size() != 2 or not packet[1] is String: return false
+	var text := clean_chat(packet[1])
+	# The match may have started while it was on its way.
+	if not text.is_empty() and _state == State.ROOM: _tell(guest.seat, text)
+	return true
+
+func _receive_chat(packet: Array) -> bool:
+	if packet.size() != 3 or not ELLuaSave._integer(packet[1], 1, MAX_DAY) or not packet[2] is String: return false
+	var text := clean_chat(packet[2])
+	if not text.is_empty(): chat_received.emit(int(packet[1]), text)
+	return true
+
+func _receive_start(packet: Array) -> bool:
+	if _state != State.ROOM or live or packet.size() != 3: return false
+	var people := _seat_list(packet[1])
+	var taken_over := _seat_list(packet[2])
+	if people.size() < 2 or people[0] != host_player or not people.has(local_player) or taken_over.has(local_player): return false
+	for player: int in taken_over:
+		if not people.has(player): return false
+	players = people
+	computers = taken_over
+	_setup.players = players.duplicate()
+	_setup.computers = computers.duplicate()
+	_start()
+	return true
+
+## Distinct commander numbers, or nothing.
+static func _seat_list(value: Variant) -> Array[int]:
+	var list: Array[int] = []
+	if not value is Array or value.size() > MAX_SEATS: return list
+	for seat: Variant in value:
+		if not ELLuaSave._integer(seat, 1, MAX_DAY) or list.has(int(seat)): return [] as Array[int]
+		list.append(int(seat))
+	return list
+
+func _reject(guest: Guest, code: String) -> void:
+	_send_to(guest, ["reject", code])
+	guest.stage = Stage.REFUSED
+	guest.deadline = Time.get_ticks_msec() + FAREWELL_MSEC
+
+func _receive_departed(packet: Array) -> bool:
+	if not live or packet.size() != 3 or not ELLuaSave._integer(packet[1], 1, MAX_DAY) or not packet[2] is bool: return false
+	var player := int(packet[1])
+	if not players.has(player) or player in [local_player, host_player] or computers.has(player): return false
+	computers.append(player)
+	_ready.erase(player)
+	guest_departed.emit(player, packet[2])
+	return true
+
+# --- Orders ---------------------------------------------------------------
 func submit_plan(day: int, plan: Array) -> bool:
-	if not live or day != current_day or _local_ready or not _valid_plan(plan): return false
+	if not live or day != current_day or is_ready(local_player) or not _valid_plan(plan): return false
 	if is_host:
 		plan_received.emit(local_player, day, _normalized_plan(plan))
 		return live and _failure.is_empty()
 	return _send(["plan", day, plan])
 
-func _receive_plan(packet: Array) -> void:
-	if not live or not is_host or _remote_ready or packet.size() != 3 or not ELLuaSave._integer(packet[1], current_day, current_day) or not _valid_plan(packet[2]):
-		_invalid()
-		return
-	plan_received.emit(remote_player, current_day, _normalized_plan(packet[2]))
-
-func _valid_plan(value: Variant) -> bool:
-	if not value is Array or value.size() != 1 or not value[0] is Array or value[0].size() != 4: return false
-	var row: Array = value[0]
-	if not ELLuaSave._integer(row[0], 0, MAX_DAY) or not ELLuaSave._integer(row[1], -1, _bounds.x - 1) or not ELLuaSave._integer(row[2], -1, _bounds.y - 1) or not ELLuaSave._integer(row[3], -1, MAX_DAY):
+func _receive_plan(guest: Guest, packet: Array) -> bool:
+	if not live or guest.stage != Stage.SEATED or guest.ready or packet.size() != 3 or not ELLuaSave._integer(packet[1], current_day, current_day) or not _valid_plan(packet[2]):
 		return false
-	return (row[1] >= 0 and row[2] >= 0) or (row[1] == -1 and row[2] == -1 and row[3] == -1)
-
-static func _normalized_plan(plan: Array) -> Array:
-	var row: Array = plan[0]
-	return [[int(row[0]), int(row[1]), int(row[2]), int(row[3])]]
+	plan_received.emit(guest.seat, current_day, _normalized_plan(packet[2]))
+	return true
 
 ## The guest sends consecutive request IDs for this connection.
 func submit_command(day: int, request: int, command: Array) -> bool:
-	if (not live or is_host or day != current_day or not _next_request(request) or not _valid_command(command)
-		or (_local_ready and command[0] not in VISIT_ORDERS)):
+	if (not live or is_host or day != current_day or not _next_request(request, _request_sequence, _pending_commands) or not _valid_command(command)
+		or (is_ready(local_player) and command[0] not in VISIT_ORDERS)):
 		return false
 	if not _send(["command", day, request, command]): return false
 	_request_sequence = request
 	_pending_commands[request] = day
 	return true
 
-func _receive_command(packet: Array) -> void:
-	if (not live or not is_host or packet.size() != 4
+func _receive_command(guest: Guest, packet: Array) -> bool:
+	if (not live or guest.stage != Stage.SEATED or packet.size() != 4
 		or not ELLuaSave._integer(packet[1], current_day, current_day)
-		or not _next_request(packet[2]) or not _valid_command(packet[3])
-		or (_remote_ready and packet[3][0] not in VISIT_ORDERS)):
-		_invalid()
-		return
+		or not _next_request(packet[2], guest.request_sequence, guest.pending) or not _valid_command(packet[3])
+		or (guest.ready and packet[3][0] not in VISIT_ORDERS)):
+		return false
 	var request := int(packet[2])
 	var command: Array = packet[3]
 	for index in range(1, command.size()):
 		if command[index] is float: command[index] = int(command[index])
-	_request_sequence = request
-	_pending_commands[request] = current_day
-	command_received.emit(remote_player, current_day, request, command)
-
-func _next_request(request: Variant) -> bool:
-	var expected := _request_sequence + 1
-	return expected <= MAX_DAY and _pending_commands.size() < MAX_REQUESTS and ELLuaSave._integer(request, expected, expected)
-
-static func _valid_command(value: Variant) -> bool:
-	if not value is Array or value.is_empty() or value.size() > MAX_COMMAND_FIELDS: return false
-	var kind: Variant = value[0]
-	if (not kind is String or kind.length() > MAX_COMMAND_KIND
-		or not kind.is_valid_identifier() or kind.to_utf8_buffer().size() != kind.length()):
-		return false
-	for index in range(1, value.size()):
-		var argument: Variant = value[index]
-		if argument is String and argument.to_utf8_buffer().size() <= MAX_COMMAND_TEXT: continue
-		if argument is bool or ELLuaSave._integer(argument, -0x80000000, MAX_DAY): continue
-		return false
+	guest.request_sequence = request
+	guest.pending[request] = current_day
+	command_received.emit(guest.seat, current_day, request, command)
 	return true
+
+static func _next_request(request: Variant, sequence: int, pending: Dictionary) -> bool:
+	var expected := sequence + 1
+	return expected <= MAX_DAY and pending.size() < MAX_REQUESTS and ELLuaSave._integer(request, expected, expected)
 
 ## The authority responds to a guest request after applying the game rules.
-func reply_command(day: int, request: int, accepted: bool, error: String) -> bool:
-	if not live or not is_host or day < 1 or _pending_commands.get(request, 0) != day or not _valid_command_reply(accepted, error):
+func reply_command(player: int, day: int, request: int, accepted: bool, error: String) -> bool:
+	var guest := _guest_at(player)
+	if not live or not is_host or guest == null or day < 1 or guest.pending.get(request, 0) != day or not _valid_command_reply(accepted, error):
 		return false
-	if not _send(["command_reply", day, request, accepted, error]): return false
-	_pending_commands.erase(request)
-	return true
+	guest.pending.erase(request)
+	return _send_to(guest, ["command_reply", day, request, accepted, error])
 
-func _receive_command_reply(packet: Array) -> void:
-	if (not live or is_host or packet.size() != 5
+func _receive_command_reply(packet: Array) -> bool:
+	if (not live or packet.size() != 5
 		or not ELLuaSave._integer(packet[1], 1, MAX_DAY) or not ELLuaSave._integer(packet[2], 1, MAX_DAY)
 		or not _valid_command_reply(packet[3], packet[4])):
-		_invalid()
-		return
+		return false
 	var day := int(packet[1])
 	var request := int(packet[2])
-	if _pending_commands.get(request, 0) != day:
-		_invalid()
-		return
+	if _pending_commands.get(request, 0) != day: return false
 	_pending_commands.erase(request)
 	command_replied.emit(day, request, packet[3], packet[4])
-
-static func _valid_command_reply(accepted: Variant, error: Variant) -> bool:
-	return (accepted is bool and error is String and error.to_utf8_buffer().size() <= MAX_COMMAND_ERROR
-		and (not accepted or error.is_empty()))
+	return true
 
 func can_checkpoint() -> bool:
-	return live and is_host and not _local_ready and not _remote_ready and _pending_commands.is_empty()
+	return live and is_host and _guests.values().all(func(guest: Guest): return guest.pending.is_empty() and guest.departure == Departure.NONE)
+
+func is_ready(player: int) -> bool:
+	return _ready.has(player)
+
+## Commanders the night still waits for, as far as this side knows.
+func unready_players() -> Array[int]:
+	var waiting: Array[int] = []
+	waiting.assign(players.filter(func(player: int): return not computers.has(player) and not _ready.has(player)))
+	return waiting
 
 ## Readiness is irrevocable until the host starts the next day.
 func set_ready(day: int, ready: bool) -> bool:
-	if not live or day != current_day or not ready or _local_ready: return false
-	if not local_authority and not _send(["day_ready", day]): return false
-	_local_ready = true
+	if not live or day != current_day or not ready or is_ready(local_player): return false
+	if is_host: _broadcast(["day_ready", day, local_player])
+	elif not _send(["day_ready", day]): return false
+	_ready.append(local_player)
 	readiness_changed.emit(local_player, day, true)
 	return live and _failure.is_empty()
 
-func send_leave() -> void:
-	if live and _send(["leave"]): _flush()
+func _receive_guest_ready(guest: Guest, packet: Array) -> bool:
+	if not live or guest.stage != Stage.SEATED or guest.ready or packet.size() != 2 or not ELLuaSave._integer(packet[1], current_day, current_day): return false
+	guest.ready = true
+	_ready.append(guest.seat)
+	for other: Guest in _seated():
+		if other != guest: _send_to(other, ["day_ready", current_day, guest.seat])
+	readiness_changed.emit(guest.seat, current_day, true)
+	return true
 
-func open_local(map: ELAdventureMap, players: Array[int], day: int) -> void:
+func _receive_day_ready(packet: Array) -> bool:
+	if not live or packet.size() != 3 or not ELLuaSave._integer(packet[1], current_day, current_day) or not ELLuaSave._integer(packet[2], 1, MAX_DAY): return false
+	var player := int(packet[2])
+	if player == local_player or not players.has(player) or _ready.has(player): return false
+	_ready.append(player)
+	readiness_changed.emit(player, current_day, true)
+	return true
+
+func send_leave() -> void:
+	if live and not is_host and _send(["leave"]): _flush()
+
+func open_local(map: ELAdventureMap, commanders: Array[int], day: int, taken_over: Array[int]) -> void:
 	local_authority = true
 	is_host = true
 	live = true
 	_state = State.LIVE
+	players = commanders.duplicate()
+	computers = taken_over.duplicate()
 	local_player = players[0]
-	remote_player = players[1]
+	host_player = local_player
 	current_day = day
 	_bounds = Vector2i(map.width, map.height)
 
-func finish_local_day(day: int) -> void:
-	if local_authority and day == current_day + 1: _apply_snapshot(day, snapshot_revision)
+## The host's own day moves on once every guest has the new one.
+func advance_day(day: int) -> void:
+	if is_host and day == current_day + 1: _apply_day(day)
 
-func _receive_day_ready(packet: Array) -> void:
-	if not live or _remote_ready or packet.size() != 2 or not ELLuaSave._integer(packet[1], current_day, current_day):
-		_invalid()
-		return
-	_remote_ready = true
-	readiness_changed.emit(remote_player, current_day, true)
+func _apply_day(day: int) -> void:
+	if day == current_day: return
+	current_day = day
+	_ready.clear()
+	for guest: Guest in _guests.values(): guest.ready = false
 
+## The host tells every guest; a guest tells the host.
 func send_clock(kind: String, day: int) -> bool:
-	return live and _setup.turn_seconds > 0 and day == current_day and _send([kind, day])
+	if not live or _setup.turn_seconds <= 0 or day != current_day: return false
+	if not is_host: return _send([kind, day])
+	_broadcast([kind, day])
+	return true
 
-func _receive_clock(packet: Array) -> void:
-	if (not live or _setup.turn_seconds <= 0 or packet.size() != 2
-		or not ELLuaSave._integer(packet[1], current_day, current_day)
-		or is_host != (packet[0] == "clock_open")):
-		_invalid()
-		return
-	clock_event.emit(packet[0], current_day)
+func _receive_clock(from: int, packet: Array) -> bool:
+	if not live or _setup.turn_seconds <= 0 or packet.size() != 2 or not ELLuaSave._integer(packet[1], current_day, current_day): return false
+	clock_event.emit(from, packet[0], current_day)
+	return true
 
-func publish_snapshot(day: int, document: Dictionary) -> bool:
-	if not live or not is_host or not _valid_snapshot_day(day) or snapshot_revision == MAX_DAY or document.is_empty() or not _plain(document, 32, true):
-		return false
-	var data := JSON.stringify(document, "", true, true).to_utf8_buffer()
+# --- Checkpoints ----------------------------------------------------------
+## Sends the world as the host has it to the commanders in `own`, each with
+## what is that commander's alone. The large shared part is packed once for
+## all. False only when a document cannot be sent; poll() settles lost guests.
+func publish_snapshot(day: int, world: Dictionary, own: Dictionary[int, Dictionary]) -> bool:
+	if not live or not is_host or not _valid_snapshot_day(day) or world.is_empty() or not _plain(world, 32, true): return false
+	var data := JSON.stringify(world, "", true, true).to_utf8_buffer()
 	if data.size() > MAX_SNAPSHOT: return false
 	var compressed := data.compress(FileAccess.COMPRESSION_ZSTD)
-	if compressed.is_empty() or compressed.size() + SNAPSHOT_HEADER > MAX_SNAPSHOT: return false
-	var revision := snapshot_revision + 1
-	var packet := PackedByteArray()
-	packet.resize(SNAPSHOT_HEADER)
-	packet[0] = SNAPSHOT_MARKER
-	packet.encode_u32(1, revision)
-	packet.encode_u32(5, day)
-	packet.encode_u32(9, data.size())
-	packet.append_array(compressed)
-	if not _send_bytes(packet, CONTROL): return false
-	_apply_snapshot(day, revision)
+	for player: int in own:
+		if not _plain(own[player], 16, true): return false
+		var personal := JSON.stringify(own[player], "", true, true).to_utf8_buffer()
+		if compressed.is_empty() or SNAPSHOT_HEADER + personal.size() + compressed.size() > MAX_SNAPSHOT: return false
+		var guest := _guest_at(player)
+		if guest == null or guest.departure != Departure.NONE: continue
+		if guest.revision == MAX_DAY: return false
+		guest.revision += 1
+		var packet := PackedByteArray()
+		packet.resize(SNAPSHOT_HEADER)
+		packet[0] = SNAPSHOT_MARKER
+		packet.encode_u32(1, guest.revision)
+		packet.encode_u32(5, day)
+		packet.encode_u32(9, data.size())
+		packet.encode_u32(13, personal.size())
+		packet.append_array(personal)
+		packet.append_array(compressed)
+		_send_bytes_to(guest, packet, CONTROL)
 	return true
 
 func _receive_snapshot(packet: PackedByteArray) -> void:
-	if not live or is_host or packet.size() <= SNAPSHOT_HEADER or packet.size() > MAX_SNAPSHOT:
+	if not live or packet.size() <= SNAPSHOT_HEADER or packet.size() > MAX_SNAPSHOT:
 		_invalid()
 		return
 	var revision := packet.decode_u32(1)
 	var day := packet.decode_u32(5)
 	var size := packet.decode_u32(9)
-	if revision != snapshot_revision + 1 or revision > MAX_DAY or not _valid_snapshot_day(day) or size < 2 or size > MAX_SNAPSHOT:
+	var shared := SNAPSHOT_HEADER + packet.decode_u32(13)
+	if revision != snapshot_revision + 1 or revision > MAX_DAY or not _valid_snapshot_day(day) or size < 2 or size > MAX_SNAPSHOT or shared >= packet.size():
 		_invalid()
 		return
-	var data := packet.slice(SNAPSHOT_HEADER).decompress(size, FileAccess.COMPRESSION_ZSTD)
-	if data.size() != size:
+	var data := packet.slice(shared).decompress(size, FileAccess.COMPRESSION_ZSTD)
+	var world: Variant = JSON.parse_string(data.get_string_from_utf8()) if data.size() == size else null
+	var document: Variant = JSON.parse_string(packet.slice(SNAPSHOT_HEADER, shared).get_string_from_utf8())
+	if (not world is Dictionary or world.is_empty() or not _plain(world, 32)
+		or not document is Dictionary or document.has("world") or not _plain(document, 16)):
 		_invalid()
 		return
-	var document: Variant = JSON.parse_string(data.get_string_from_utf8())
-	if not document is Dictionary or document.is_empty() or not _plain(document, 32):
-		_invalid()
-		return
-	_apply_snapshot(day, revision)
+	document.world = world
+	snapshot_revision = revision
+	_apply_day(day)
 	snapshot_received.emit(current_day, document)
 
+## The next day comes only after everybody ended this one.
 func _valid_snapshot_day(day: int) -> bool:
-	return day == current_day or (day == current_day + 1 and day <= MAX_DAY and _local_ready and _remote_ready)
+	return day == current_day or (day == current_day + 1 and day <= MAX_DAY and unready_players().is_empty())
 
-func _apply_snapshot(day: int, revision: int) -> void:
-	snapshot_revision = revision
-	if day == current_day: return
-	current_day = day
-	_local_ready = false
-	_remote_ready = false
-
+# --- Battles --------------------------------------------------------------
+## The host sends to every guest, a guest to the host.
 func send_battle(battle_id: int, payload: Array) -> bool:
 	if not live or battle_id < 1 or battle_id > MAX_DAY or payload.is_empty() or not _plain(payload, 8): return false
-	return _send(["battle", battle_id, payload], BATTLE)
+	if not is_host: return _send(["battle", battle_id, payload], BATTLE)
+	_broadcast(["battle", battle_id, payload], BATTLE)
+	return true
 
-func _receive_battle(packet: Array) -> void:
+func _receive_battle(from: int, packet: Array) -> bool:
 	if packet.size() != 3 or packet[0] != "battle" or not ELLuaSave._integer(packet[1], 1, MAX_DAY) or not packet[2] is Array or packet[2].is_empty() or not _plain(packet[2], 8):
-		_invalid()
-		return
+		return false
 	if live:
-		battle_received.emit(int(packet[1]), packet[2])
-	elif _state == State.WAIT_START and _early_battle.size() < PACKETS_PER_POLL:
-		# Reliable ordering is per channel. The first battle frame can beat
-		# the control channel's start frame after the guest verified the map.
-		_early_battle.append(packet)
-	else:
-		_invalid()
+		battle_received.emit(from, int(packet[1]), packet[2])
+		return true
+	if is_host or _state != State.ROOM or _early_battle.size() >= PACKETS_PER_POLL: return false
+	# Reliable ordering is per channel. The first battle frame can beat
+	# the control channel's start frame after the guest verified the map.
+	_early_battle.append(packet)
+	return true
 
+# --- Sending --------------------------------------------------------------
+func _bytes(packet: Array) -> PackedByteArray:
+	return JSON.stringify(packet, "", true, true).to_utf8_buffer()
+
+## A guest's packet to the host.
 func _send(packet: Array, channel := CONTROL) -> bool:
-	var bytes := JSON.stringify(packet, "", true, true).to_utf8_buffer()
-	return bytes.size() <= MAX_CONTROL and _send_bytes(bytes, channel)
-
-func _send_bytes(bytes: PackedByteArray, channel: int) -> bool:
-	if _peer == null or _remote == 0 or not _failure.is_empty(): return false
-	_peer.set_target_peer(_remote)
+	var bytes := _bytes(packet)
+	if _peer == null or is_host or not _failure.is_empty() or bytes.size() > MAX_CONTROL: return false
+	_peer.set_target_peer(MultiplayerPeer.TARGET_PEER_SERVER)
 	_peer.transfer_channel = channel
 	if _peer.put_packet(bytes) == OK: return true
 	_failure = "The strategic network message could not be sent."
 	return false
+
+func _send_to(guest: Guest, packet: Array, channel := CONTROL) -> bool:
+	var bytes := _bytes(packet)
+	return bytes.size() <= MAX_CONTROL and _send_bytes_to(guest, bytes, channel)
+
+func _send_bytes_to(guest: Guest, bytes: PackedByteArray, channel: int) -> bool:
+	if _peer == null or guest.departure != Departure.NONE: return false
+	_peer.set_target_peer(guest.peer)
+	_peer.transfer_channel = channel
+	if _peer.put_packet(bytes) == OK: return true
+	_drop(guest)
+	return false
+
+func _broadcast(packet: Array, channel := CONTROL) -> void:
+	for guest: Guest in _seated(): _send_to(guest, packet, channel)
 
 func abort(reason: String) -> void:
 	if local_authority:
@@ -542,31 +907,39 @@ func _invalid() -> void:
 func close() -> void:
 	_stop_discovery()
 	if _peer != null:
-		if _state != State.REJECTED and _remote != 0 and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
-			if _send(["leave"]): _flush()
+		if _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+			if is_host: _broadcast(["leave"])
+			elif _state != State.REJECTED and not _host_gone:
+				_failure = ""
+				_send(["leave"])
+			_flush()
 		_peer.close()
 	_peer = null
 	_profile = null
 	_state = State.CLOSED
-	_remote = 0
+	_guests.clear()
 	_deadline = 0
 	_startup_transport_until = 0
 	_failure = ""
 	_rejection = ""
-	_departure = Departure.NONE
+	_host_gone = false
 	_hello_sent = false
 	_early_battle.clear()
 	_setup.clear()
 	_bounds = Vector2i.ZERO
-	_local_ready = false
-	_remote_ready = false
+	_ready.clear()
 	_request_sequence = 0
 	_pending_commands.clear()
 	is_host = false
 	live = false
 	local_authority = false
 	local_player = 0
-	remote_player = 0
+	host_player = 0
+	players.clear()
+	computers.clear()
+	seats.clear()
+	roster.clear()
+	seat_fixed = false
 	current_day = 1
 	snapshot_revision = 0
 
@@ -599,10 +972,13 @@ static func _map_hash(profile: ELProfile, map_id: String) -> String:
 	var path := profile.file(ELSingleScenario.map_path(map_id) + ".map")
 	return FileAccess.get_sha256(path) if not path.is_empty() else ""
 
-static func _valid_players(map: ELAdventureMap, players: Vector2i) -> bool:
-	if players.x == players.y: return false
-	var seats := authored_seats(map)
-	return players.x in seats and players.y in seats
+## The distinct commanders `players` all have a seat on the map.
+static func _valid_players(map: ELAdventureMap, players: Array[int]) -> bool:
+	if players.size() < 2 or players.size() > MAX_SEATS: return false
+	var authored := authored_seats(map)
+	for index in players.size():
+		if not authored.has(players[index]) or players.find(players[index]) != index: return false
+	return true
 
 ## A commander can begin with a castle and use an authored summon spell to
 ## field the first hero. A starting hero also qualifies the authored seat.
@@ -638,3 +1014,31 @@ static func _plain(value: Variant, depth: int, save_keys := false) -> bool:
 				if str(key).length() > 1024 or not _plain(value[key], depth - 1, save_keys): return false
 			return true
 		_: return false
+
+func _valid_plan(value: Variant) -> bool:
+	if not value is Array or value.size() != 1 or not value[0] is Array or value[0].size() != 4: return false
+	var row: Array = value[0]
+	if not ELLuaSave._integer(row[0], 0, MAX_DAY) or not ELLuaSave._integer(row[1], -1, _bounds.x - 1) or not ELLuaSave._integer(row[2], -1, _bounds.y - 1) or not ELLuaSave._integer(row[3], -1, MAX_DAY):
+		return false
+	return (row[1] >= 0 and row[2] >= 0) or (row[1] == -1 and row[2] == -1 and row[3] == -1)
+
+static func _normalized_plan(plan: Array) -> Array:
+	var row: Array = plan[0]
+	return [[int(row[0]), int(row[1]), int(row[2]), int(row[3])]]
+
+static func _valid_command(value: Variant) -> bool:
+	if not value is Array or value.is_empty() or value.size() > MAX_COMMAND_FIELDS: return false
+	var kind: Variant = value[0]
+	if (not kind is String or kind.length() > MAX_COMMAND_KIND
+		or not kind.is_valid_identifier() or kind.to_utf8_buffer().size() != kind.length()):
+		return false
+	for index in range(1, value.size()):
+		var argument: Variant = value[index]
+		if argument is String and argument.to_utf8_buffer().size() <= MAX_COMMAND_TEXT: continue
+		if argument is bool or ELLuaSave._integer(argument, -0x80000000, MAX_DAY): continue
+		return false
+	return true
+
+static func _valid_command_reply(accepted: Variant, error: Variant) -> bool:
+	return (accepted is bool and error is String and error.to_utf8_buffer().size() <= MAX_COMMAND_ERROR
+		and (not accepted or error.is_empty()))

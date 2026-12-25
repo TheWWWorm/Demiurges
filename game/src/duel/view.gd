@@ -260,9 +260,11 @@ var movie_layer: CanvasLayer
 var movie_player: ELMoviePlayer
 ## Original Duel mode match in progress (ELDuelMatch); null outside it.
 var duel_match: ELDuelMatch
+var online: ELOnlineGames
 var network_duel: ELNetworkDuel
 var strategic_session: ELStrategicSession
 var _strategic_lobby: ELStrategicLobby
+var _strategic_room: ELStrategicRoom
 var _strategic_lan := false
 var _strategic_playable := false
 var _strategic_clock: ELFirstClock
@@ -406,6 +408,9 @@ func _ready() -> void:
 	add_child(touch_input)
 	game_console = ELGameConsole.new()
 	game_console.game = self
+	online = ELOnlineGames.new()
+	add_child(online)
+	online.build(self)
 	add_child(game_console)
 	# Options gamma over every screen (front end, map, battle, movies).
 	var gamma := ELGammaLayer.new()
@@ -8410,8 +8415,9 @@ func _offer_sharper_art() -> void:
 	if not wanted[0]: return
 	# Over the main menu, after the start-up movies.
 	for i in 1200:
-		if front_menu != null and front_menu.is_visible_in_tree() and (movie_layer == null or not is_instance_valid(movie_layer)): break
+		if front_menu != null and front_menu.is_visible_in_tree() and (movie_layer == null or not is_instance_valid(movie_layer)) and not online.busy() and network_duel == null and duel_match == null: break
 		await get_tree().create_timer(0.25).timeout
+	if online.busy(): return
 	_open_sharper_art(true, Callable(), all_art)
 
 ## The game window's mode, size and frame rate (computers only).
@@ -11398,6 +11404,14 @@ func _show_front_menu() -> bool:
 		_arena_screen.show_run(null)
 	_close_round_deck()
 	_drop_network_chat()
+	# Leaving an arranged duel or a table's match for the menu gives it up.
+	if network_duel != null and online.active():
+		online.give_up()
+		online.back.call_deferred()
+	if online.bot_match != null:
+		online.bot_finished(duel_match != online.bot_match)
+		duel_match = null
+		online.back.call_deferred()
 	if network_duel != null:
 		if front_menu != null: front_menu.replay_ui.recording = null
 		network_duel.close()
@@ -11436,8 +11450,9 @@ func _show_front_menu() -> bool:
 		front_menu.autochess_requested.connect(_open_autochess)
 		front_menu.puzzles_requested.connect(_open_puzzles)
 		front_menu.network_requested.connect(_open_network_lobby)
+		front_menu.rated_requested.connect(func(): online.open_rated(front_menu.edition))
 		var reserved := front_menu.console_captures
-		front_menu.console_captures = func(event: InputEvent) -> bool: return (network_duel != null and network_duel.building_sealed()) or (reserved.is_valid() and bool(reserved.call(event)))
+		front_menu.console_captures = func(event: InputEvent) -> bool: return (network_duel != null and network_duel.building_sealed()) or online.busy() or (reserved.is_valid() and bool(reserved.call(event)))
 		front_menu.strategy_requested.connect(func(lan: bool): _open_strategic_lobby("", "", {}, lan))
 		front_menu.combat_tutorial_requested.connect(_begin_combat_tutorial)
 		front_menu.replay_requested.connect(_begin_replay)
@@ -11498,12 +11513,16 @@ func _hide_front_menu(keep_music := false) -> void:
 	front_layer.hide()
 
 func _open_network_lobby(lan := false) -> void:
-	if _network_lobby != null: return
+	if _network_lobby != null or online.busy(): return
 	_network_lobby = ELNetworkLobby.new()
 	add_child(_network_lobby)
 	_network_lobby.build(front_menu.profile, lan)
 	_network_lobby.requested.connect(_connect_network_duel)
 	_network_lobby.preset_confirmed.connect(_confirm_network_preset)
+	_network_lobby.table_requested.connect(func(code: String):
+		_network_lobby.hide()
+		if code.is_empty(): online.host_table()
+		else: online.join_table(code))
 	_network_lobby.edit_requested.connect(_open_network_editor)
 	_network_lobby.visibility_changed.connect(func():
 		if _network_lobby != null and not _network_lobby.visible and not _network_editor_open: _close_network_lobby())
@@ -11558,19 +11577,32 @@ func _confirm_network_preset(deck: String) -> void:
 
 ## Both players of a sealed duel build their decks at once, over the menu.
 func _open_sealed_build() -> void:
-	if _network_lobby == null or front_menu == null: return
+	if front_menu == null: return
+	var confirm := func(): network_duel.confirm_sealed()
+	var opened := false
+	if online.active():
+		online.hide_windows()
+		opened = _open_sealed_screen(network_duel.sealed_deck, confirm, func():
+			online.give_up()
+			online.back())
+	elif _network_lobby != null:
+		_network_editor_open = true
+		_network_lobby.hide()
+		opened = _open_sealed_screen(network_duel.sealed_deck, confirm, _close_network_lobby)
+	else: return
+	# Without the original art the suggested deck plays.
+	if not opened: confirm.call_deferred()
+
+## The deck screen of a sealed duel over the menu. False without its art.
+func _open_sealed_screen(deck: ELSealedDeck, confirm: Callable, leave: Callable) -> bool:
 	_close_round_deck()
 	var screen := ELRoundEndDuelView.new()
-	if not screen.edit(network_duel.profile, network_duel.sealed_deck, ""):
-		# Without the original art the suggested deck plays.
+	if not screen.edit(deck.profile, deck, ""):
 		screen.free()
-		network_duel.confirm_sealed.call_deferred()
-		return
-	_network_editor_open = true
-	_network_lobby.hide()
+		return false
 	front_layer.add_child(screen)
 	_round_deck = screen
-	screen.accepted.connect(func(): network_duel.confirm_sealed())
+	screen.accepted.connect(confirm)
 	var leaving := [false]
 	screen.surrendered.connect(func():
 		# The first press only warns: there is no way back in.
@@ -11579,7 +11611,8 @@ func _open_sealed_build() -> void:
 			screen.say("Press again to leave the duel.")
 			return
 		_close_round_deck()
-		_close_network_lobby())
+		leave.call())
+	return true
 
 func _close_sealed_build() -> void:
 	_close_round_deck()
@@ -11684,8 +11717,10 @@ func _show_network_round() -> void:
 		var preset: Dictionary = result.presets[side]
 		var label := String(preset.get("name", ""))
 		names.append(label if not label.is_empty() else _side_name(side))
+	if not network_duel.names.is_empty(): names = network_duel.names.duplicate()
 	var local := network_duel.local_side
 	ELHallOfFame.record_duel(profile, result, names, local)
+	if result.finished() and online.active(): online.duel_finished(result.result(local))
 	var last := 0 if duel.winner < 0 else (1 if duel.winner == local else -1)
 	network_duel.begin_round_selection()
 	front_menu.replay_ui.recording = network_duel.recording if result.finished() else null
@@ -11722,7 +11757,7 @@ func _network_closed(reason: String) -> void:
 		front_menu.inform_hosted(ELRemakeText.t(reason, front_menu.profile), func(): pass)
 
 func _stage_strategic_save(row: Dictionary) -> void:
-	if _strategic_lobby != null or not profiles.has("el1"): return
+	if _strategic_lobby != null or _strategic_room != null or not profiles.has("el1"): return
 	var restored := ELSaveSlots.read_strategy(str(row.path), profiles.el1)
 	if restored.has("error"):
 		if campaign_view != null: campaign_view._remark(restored.error)
@@ -11755,7 +11790,7 @@ func _open_strategic_lobby(save_path := "", details := "", restored: Dictionary 
 		if strategic_session != null and not strategic_session.link.live: _close_strategic_session())
 	_strategic_lobby.popup_centered(_strategic_lobby.min_size)
 
-func _connect_strategic(hosting: bool, address: String, port: int, map_id: String, players: Vector2i, difficulty: int) -> void:
+func _connect_strategic(hosting: bool, address: String, port: int, map_id: String, difficulty: int) -> void:
 	if strategic_session != null: return
 	var restored := _strategic_lobby.pending_save
 	if hosting and not _strategic_lobby.save_path.is_empty() and restored.is_empty():
@@ -11767,27 +11802,50 @@ func _connect_strategic(hosting: bool, address: String, port: int, map_id: Strin
 	var session := _new_strategic_session()
 	var relay := _strategic_lobby.relay_mode
 	if relay: session.link.relay_room = ELRelayPeer.new_code() if hosting else address
+	session.link.player_name = _strategic_lobby.player_name()
+	ELLadder.keep_table_name(session.link.player_name)
 	var result: Error
 	if not restored.is_empty(): result = session.host_saved(restored, port, _strategic_lan)
-	elif hosting: result = session.link.host(session.profile, map_id, port, players, difficulty, randi() & 0x7fffffff, 1,
+	elif hosting: result = session.link.host(session.profile, map_id, port, _strategic_lobby.open_seats(), difficulty, randi() & 0x7fffffff, 1,
 		_strategic_lobby.turn_limit(), _strategic_lobby.combat_limit(), _strategic_lan)
 	else: result = session.link.join(session.profile, address, port)
 	if result != OK:
 		_close_strategic_session()
 		_strategic_lobby.set_status("Could not open the connection. %s" % error_string(result))
 		return
-	_strategic_lobby.set_waiting(true)
-	if hosting and relay:
-		DisplayServer.clipboard_set(session.link.relay_room)
-		_strategic_lobby.set_status("Room code: %s (copied). Waiting for a strategic player." % session.link.relay_room)
+	if hosting:
+		if relay: DisplayServer.clipboard_set(session.link.relay_room)
+		_open_strategic_room()
+	else: _strategic_lobby.set_waiting(true)
+
+## The host's room is there at once, a guest's when the host lets it in.
+func _open_strategic_room() -> void:
+	if _strategic_room != null or strategic_session == null or not strategic_session.link.in_room(): return
+	_strategic_room = ELStrategicRoom.new()
+	add_child(_strategic_room)
+	_strategic_room.build(strategic_session.profile, strategic_session.link, strategic_session.begin)
+	_strategic_room.left.connect(func():
+		_close_strategic_session()
+		_drop_strategic_room()
+		_open_strategic_lobby("", "", {}, _strategic_lan))
+	_drop_strategic_lobby()
+	_strategic_room.popup_centered(_strategic_room.min_size)
+
+func _drop_strategic_room() -> void:
+	if _strategic_room == null: return
+	var room := _strategic_room
+	_strategic_room = null
+	room.hide()
+	room.queue_free()
 
 func _new_strategic_session() -> ELStrategicSession:
 	var session := ELStrategicSession.new()
 	session.profile = front_menu.profile
 	session.presentation_ready = _strategic_presentation_idle
 	session.message.connect(_strategic_message)
+	session.link.roster_changed.connect(_open_strategic_room)
 	session.takeover_notice.connect(func(_text: String):
-		if is_in_group(&"live_network_duel"): remove_from_group(&"live_network_duel"))
+		if session.link.local_authority and is_in_group(&"live_network_duel"): remove_from_group(&"live_network_duel"))
 	var session_id := session.get_instance_id()
 	session.closed.connect(func(reason: String):
 		if strategic_session != null and strategic_session.get_instance_id() == session_id: _strategic_closed(reason))
@@ -11799,6 +11857,7 @@ func _new_strategic_session() -> ELStrategicSession:
 
 func _open_strategic_world(restored: Dictionary) -> void:
 	_drop_strategic_lobby()
+	_drop_strategic_room()
 	_hide_front_menu()
 	if not strategic_session.link.local_authority: add_to_group(&"live_network_duel")
 	var spell_selection := {}
@@ -11845,11 +11904,15 @@ func _close_strategic_session() -> void:
 	if is_in_group(&"live_network_duel"): remove_from_group(&"live_network_duel")
 
 func _strategic_message(message: String) -> void:
-	if _strategic_lobby != null: _strategic_lobby.set_status(message)
+	if _strategic_room != null: _strategic_room.say(message)
+	elif _strategic_lobby != null: _strategic_lobby.set_status(message)
 	elif campaign_view != null: campaign_view._remark(message)
 
 func _strategic_closed(reason: String) -> void:
 	_close_strategic_session()
+	if _strategic_room != null and campaign_view == null:
+		_drop_strategic_room()
+		_open_strategic_lobby("", "", {}, _strategic_lan)
 	if _strategic_lobby != null:
 		_strategic_lobby.set_waiting(false)
 		_strategic_lobby.set_status(reason)
@@ -12458,6 +12521,7 @@ func _show_round_result() -> void:
 func _local_deck_sides() -> Array[int]:
 	var sides: Array[int] = []
 	if duel_match == null: return sides
+	if duel_match == online.bot_match: return [0]
 	for side: int in ([0, 1] if duel_match.hot_seat else [0]):
 		if ELLocalRoundDeck.available(duel_match, side): sides.append(side)
 	return sides
@@ -12481,6 +12545,7 @@ func _open_round_deck(sides: Array[int]) -> void:
 	if played == null: return
 	var link: Object = network_duel
 	if network_duel != null and network_duel.sealed_deck != null: link = network_duel.sealed_deck
+	if link == null and duel_match == online.bot_match: link = online.bot_deck
 	if link == null: link = ELLocalRoundDeck.new(profile, duel, duel_match, side)
 	var title := str(played.names[side]) if played.hot_seat else str(played.presets[side].get("name", ""))
 	if title.is_empty(): title = _side_name(side)
@@ -12501,8 +12566,9 @@ func _open_round_deck(sides: Array[int]) -> void:
 
 func _begin_next_round() -> void:
 	_close_round_deck()
-	if network_duel != null: network_duel.continue_round()
-	else: _play_match_round()
+	if network_duel != null: return network_duel.continue_round()
+	if online.bot_match != null and online.bot_match == duel_match: online.bot_round()
+	_play_match_round()
 
 ## Continue after a finished round (end button / Space): the result panel for
 ## a multi-round match, the Duel screen after a single-round duel.
@@ -12517,8 +12583,13 @@ func _continue_match() -> void:
 func _duel_round_closed(proceed: bool) -> void:
 	if network_duel != null and network_duel.match_state != null:
 		if proceed and not network_duel.match_state.finished():
-			_change_decks([network_duel.local_side] as Array[int] if _network_reserve() else [] as Array[int])
-		elif _show_front_menu(): front_menu.show_screen("mp_start")
+			var sides: Array[int] = []
+			if _network_reserve(): sides.append(network_duel.local_side)
+			_change_decks(sides)
+		else:
+			var arranged := not online.meeting.is_empty()
+			if _show_front_menu(): front_menu.show_screen("mp_start")
+			if arranged: online.back()
 		return
 	if duel_match == null: return
 	if proceed and not duel_match.finished():
@@ -12528,6 +12599,11 @@ func _duel_round_closed(proceed: bool) -> void:
 	if proceed and duel_match.edition == "el2" and front_menu.screen == "duel_round" and duel_match.rounds >= 2:
 		front_menu.duel_ui.show_result(duel_match, _match_names())
 		return
+	if not proceed and not duel_match.finished() and duel_match == online.bot_match:
+		online.bot_finished(true)
+		duel_match = null
+		if _show_front_menu(): front_menu.show_screen("mp_start")
+		return online.back()
 	if not proceed and not duel_match.finished():
 		# Ending early still shows the summary of the rounds played.
 		duel_match.rounds = maxi(duel_match.played, 1)
@@ -12535,6 +12611,9 @@ func _duel_round_closed(proceed: bool) -> void:
 		if duel_match.rounds >= 2:
 			front_menu.duel_ui.show_result(duel_match, _match_names())
 			return
+	if online.bot_match == duel_match:
+		if _show_front_menu(): front_menu.show_screen("mp_start")
+		return
 	var hot := duel_match.hot_seat
 	duel_match = null
 	_open_duel_screen(hot)

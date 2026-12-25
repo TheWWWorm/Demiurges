@@ -18,8 +18,8 @@
   "translation_keys": 17,
   "files": {
     "data/en/index.json": {
-      "bytes": 419858,
-      "sha256": "5f1646705bdfecf5c8a8945d747bae0811a56a9d01433b3bef12f6077f8b21e7"
+      "bytes": 422922,
+      "sha256": "073e423726a257660e1566c64941db8fa3141ed85b19eb7612b1113b2fb6fdb5"
     },
     "data/en/pages/abilities.json": {
       "bytes": 2238,
@@ -1590,12 +1590,12 @@
       "sha256": "72dc65a9bd7c594b24b6d7879f80c5fbb6087360a0a7db9fd4e325e5d7e0a32b"
     },
     "data/en/pages/differences.json": {
-      "bytes": 7418,
-      "sha256": "4f1826a98536beb4270567db456cc9ecf35f92ac0aae494d4917ca518ec03d03"
+      "bytes": 7490,
+      "sha256": "22b9178afcedb65a008dcfddce4100bb475ab9bd91cded6e9c8c21baa951b281"
     },
     "data/en/pages/duel.json": {
-      "bytes": 16994,
-      "sha256": "6b40b25ee894e426507e85e6e36402e5d78f32f8f2b3b3b1abc259ec2bdc1ca2"
+      "bytes": 20394,
+      "sha256": "a92dbc24fd61b11cb5d24b5a2a796b3724dce46d0407292f46bb93af6d6ebd7e"
     },
     "data/en/pages/forts.json": {
       "bytes": 5070,
@@ -1978,8 +1978,8 @@
       "sha256": "d18c0bf1a09af1788f0ca5427f86b6ecbb3cc60bc9a08d9da6d1b068de46ddaa"
     },
     "data/ru/index.json": {
-      "bytes": 741396,
-      "sha256": "2531b63a6482e89aaa97d6f5f7f8adf4ed46fad06ba9593a77170b765d450c5f"
+      "bytes": 746452,
+      "sha256": "3a3172643ac42cea918475bb430c6a5b138fd5259572fdfc1b1d03cc8aff3a5b"
     },
     "data/ru/pages/abilities.json": {
       "bytes": 3685,
@@ -3550,12 +3550,12 @@
       "sha256": "3c9369d7aa813fa967968521f3e2130097449768ceec74ca71ee30e10dcfcc47"
     },
     "data/ru/pages/differences.json": {
-      "bytes": 12607,
-      "sha256": "05319236e261f0b3445334e207f30b5a06291d21780ea68d4740ad8f0ce4ce42"
+      "bytes": 12727,
+      "sha256": "e9c56c334f7b7458bf98497760b4a6b7c62707b0f2a6825c52febfbcd40aa827"
     },
     "data/ru/pages/duel.json": {
-      "bytes": 31506,
-      "sha256": "0ad2b3d041726e4da2b2debc4b24b3ec48f2acb518c7d3e5102e5c41ea5c6a43"
+      "bytes": 36833,
+      "sha256": "db01b7d93da0c0a2332a87fb940e8f5ebbd848dbde0e76ad0963405674ef4c6b"
     },
     "data/ru/pages/forts.json": {
       "bytes": 8159,
@@ -5506,12 +5506,12 @@
       "sha256": "4adb6115472cefb4bd035142888dbbae1d4051a9fbf7d0cc5f4237402bace6d6"
     },
     "en/differences.html": {
-      "bytes": 11037,
-      "sha256": "5f294ff39238da35218eddb2c544291427d6aecbda9aba495cd7098bfbb507d7"
+      "bytes": 11109,
+      "sha256": "d41f882da29f41f83e7a3c717f76ae072faafec7bf9ae2bd2b054bf4933b6db7"
     },
     "en/duel.html": {
-      "bytes": 20713,
-      "sha256": "d433f4902533e9013c8fac10edbcaa14b44ac02280aadde4025d1181a5546005"
+      "bytes": 24105,
+      "sha256": "4a9b84a934e5423a9d4b61bbb45693345ca26a5413db887e1510bebcee2fe18a"
     },
     "en/forts.html": {
       "bytes": 8627,
@@ -10702,12 +10702,12 @@
       "sha256": "1376be6852cfdc2ee59123e2899e4f35a87ac71cca393ca2da378ad97e1c8ff9"
     },
     "ru/differences.html": {
-      "bytes": 16815,
-      "sha256": "ad631691a25d4623816d8b954953685b30c10d50616d873a02305bf920697849"
+      "bytes": 16935,
+      "sha256": "412b2f6655be47fcf7e4a7c0a20bd19b024d3fe5408017bf96a205b16bf4b8f3"
     },
     "ru/duel.html": {
-      "bytes": 35854,
-      "sha256": "08f8814490fd3112a942710ebec2789ed74a38f3ec1ff9e6ed02ca9de9148f60"
+      "bytes": 41166,
+      "sha256": "e20cebf5ab9b786a49e26c5d4e66faa72e11e6bab8ad9644491716933b6f8319"
     },
     "ru/forts.html": {
       "bytes": 12294,
@@ -11102,5 +11102,5 @@
       "sha256": "5c9e96a170ae1196d302c0a7af34d12f3f7dc4f9395ff4d54a69be498eaedb2e"
     }
   },
-  "bytes": 23976310
+  "bytes": 24002245
 }

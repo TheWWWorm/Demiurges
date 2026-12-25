@@ -17,7 +17,7 @@ signal closed(reason: String)
 signal connection_notice(text: String)
 
 const PORT := 27184
-const VERSION := 12
+const VERSION := 13
 const MAX_PACKET := 4096
 ## A rejoining guest receives the whole match in one message.
 const MAX_RESUME := 512 * 1024
@@ -65,7 +65,18 @@ var sealed := ELSealed.OFF
 var sealed_deck: ELSealedDeck
 var _sealed_seed := 0
 var _pools: Array[Dictionary] = []
-var _sealed_skills := {}
+var _skills: Array[Dictionary] = []
+## A round table's match (ELSealed.TABLE), set on both machines before the
+## connection: {"pools", "skills": what each side drafted, "build": seconds to
+## build the deck, "choice": this player's deck of the match before, or null}.
+var table := {}
+## Above zero, an ordinary duel ends as soon as somebody won this many rounds.
+var first_to := 0
+## The players' names by side, when they are known.
+var names: Array[String] = []
+## How the duel ended before its result: "left" (the other player's doing),
+## "lost" (the connection) or "failed" (anything else).
+var ending := ""
 ## The guest's sealed choice, while the host is still building.
 var _guest_choice: Variant
 var _arena := ""
@@ -124,12 +135,14 @@ static func player_token() -> String:
 func host(data: ELProfile, port: int, deck: String, arena: String, resource_level: int, rounds: int, advertise := false, turn_seconds := 0, deck_seconds := 0, sealed_mode := ELSealed.OFF) -> Error:
 	if _peer != null: return ERR_ALREADY_IN_USE
 	if port < 1024 or port > 65535: return ERR_INVALID_PARAMETER
-	if not ELSealed.valid_mode(sealed_mode) or (sealed_mode != ELSealed.OFF and data.id != "el2"): return ERR_INVALID_PARAMETER
+	if (sealed_mode == ELSealed.TABLE) != (not table.is_empty()): return ERR_INVALID_PARAMETER
+	if sealed_mode != ELSealed.TABLE and not ELSealed.valid_mode(sealed_mode): return ERR_INVALID_PARAMETER
+	if sealed_mode != ELSealed.OFF and data.id != "el2": return ERR_INVALID_PARAMETER
 	if sealed_mode != ELSealed.OFF:
 		# These duels have rules of their own, the same for everybody.
 		resource_level = ELDuelCosts.EL2_UNLIMITED_LEVEL
 		rounds = ELSealed.ROUNDS
-		turn_seconds = ELSealed.TURN_SECONDS
+		turn_seconds = ELSealed.TURN_SECONDS if sealed_mode != ELSealed.TABLE else ELTableDraft.TURN_SECONDS
 		deck_seconds = ELSealed.DECK_SECONDS
 	if not ELDuelMatch.arenas(data).has(arena) or not _valid_level(data, resource_level): return ERR_INVALID_PARAMETER
 	if not ELLuaSave._integer(rounds, 1, ELDuelMatch.MAX_ROUNDS): return ERR_INVALID_PARAMETER
@@ -191,12 +204,19 @@ static func lan_detail(data: ELProfile, mode: int) -> int:
 
 ## Deals both players' cards. False when this game's data cannot.
 func _deal(mode: int, seed: int) -> bool:
-	_pools = ELSealed.pools(profile, seed, mode)
-	if _pools.size() != 2: return false
+	if mode == ELSealed.TABLE:
+		if table.is_empty(): return false
+		_pools.assign(table.pools)
+		_skills.assign(table.skills)
+	else:
+		_pools = ELSealed.pools(profile, seed, mode)
+		var learned := ELSealed.skills(profile, seed)
+		_skills.assign([learned, learned])
+	if _pools.size() != 2 or _pools.any(func(pool: Dictionary) -> bool: return ELSealed.colours(profile, pool).is_empty()): return false
 	sealed = mode
 	_sealed_seed = seed
-	_sealed_skills = ELSealed.skills(profile, seed)
-	sealed_deck = ELSealedDeck.new(profile, _pools[local_side], _sealed_skills)
+	sealed_deck = ELSealedDeck.new(profile, _pools[local_side], _skills[local_side])
+	if table.get("choice") != null: sealed_deck.take(table.choice)
 	return true
 
 ## Whether this player is choosing the deck for the first round.
@@ -204,7 +224,7 @@ func building_sealed() -> bool:
 	return sealed_deck != null and _awaiting_pick and _selection == null
 
 func _begin_sealed() -> void:
-	sealed_deck.deadline = Time.get_ticks_msec() + ELSealed.BUILD_SECONDS * 1000
+	sealed_deck.deadline = Time.get_ticks_msec() + int(table.get("build", ELSealed.BUILD_SECONDS)) * 1000
 	_ready_deadline = sealed_deck.deadline + SEALED_GRACE_SECONDS * 1000
 	sealed_dealt.emit()
 
@@ -236,11 +256,12 @@ static func _valid_level(data: ELProfile, level: Variant) -> bool:
 	return ELLuaSave._integer(level, limits.x, limits.y)
 
 static func valid_time_limit(data: ELProfile, seconds: Variant) -> bool:
-	return ELLuaSave._integer(seconds, 0, 0) or (data.id == "el2" and ELLuaSave._integer(seconds, MIN_TURN_SECONDS, MAX_TURN_SECONDS))
+	return ELLuaSave._integer(seconds, 0, 0) or (data != null and ELLuaSave._integer(seconds, MIN_TURN_SECONDS, MAX_TURN_SECONDS))
 
 func _open(data: ELProfile, side: int) -> void:
 	_end_partings()
 	profile = data
+	ending = ""
 	match_state = null
 	local_side = side
 	recording = ELDuelRecording.new() if data.id == "el2" else null
@@ -277,7 +298,9 @@ func _settle_loss() -> void:
 		_remote = 0
 		_rejoin_deadline = Time.get_ticks_msec() + REJOIN_SECONDS * 1000
 		connection_notice.emit("The other player lost the connection. Waiting up to %d minutes for them to rejoin." % (REJOIN_SECONDS / 60))
-	else: _departure = "The other player disconnected."
+	else:
+		_departure = "The other player disconnected."
+		ending = "left" if local_side == 0 else "lost"
 
 func poll(allow_action: bool, advance_phase := Callable()) -> void:
 	if _peer == null: return
@@ -289,11 +312,12 @@ func poll(allow_action: bool, advance_phase := Callable()) -> void:
 	var connection := _peer.get_connection_status()
 	if _joining and connection == MultiplayerPeer.CONNECTION_CONNECTED:
 		_joining = false
-		_send(["hello", VERSION, rules_id(), player_token()])
+		_send(["hello", VERSION, rules_id(profile), player_token()])
 	if connection == MultiplayerPeer.CONNECTION_DISCONNECTED and _departure.is_empty():
 		var reason: String = (_peer as ELRelayPeer).close_reason if _peer is ELRelayPeer else ""
 		if local_side == 1 and live: reason = "The connection to the other player closed. Join the host again to continue the duel."
 		_departure = reason if not reason.is_empty() else "The connection to the other player closed."
+		ending = "lost"
 	for packet in mini(64, _peer.get_available_packet_count()):
 		var sender := _peer.get_packet_peer()
 		var bytes := _peer.get_packet()
@@ -311,7 +335,9 @@ func poll(allow_action: bool, advance_phase := Callable()) -> void:
 	if _failure.is_empty() and _departure.is_empty() and building_sealed() and sealed_deck.closed(): confirm_sealed()
 	if _rejoin_deadline > 0 and _failure.is_empty():
 		if _resume_due and _pending.is_empty(): _send_resume()
-		elif Time.get_ticks_msec() > _rejoin_deadline: _failure = "The other player did not rejoin."
+		elif Time.get_ticks_msec() > _rejoin_deadline:
+			_failure = "The other player did not rejoin."
+			ending = "left"
 	if _failure.is_empty() and live and allow_action:
 		if not _pending.is_empty():
 			var command: Array = _pending.pop_front()
@@ -331,6 +357,7 @@ func poll(allow_action: bool, advance_phase := Callable()) -> void:
 		_failure = _departure
 	if not _failure.is_empty():
 		var reason := _failure
+		if ending.is_empty(): ending = "failed"
 		close()
 		closed.emit(reason)
 
@@ -343,7 +370,7 @@ func _receive(packet: Array) -> void:
 			if _rejoin_deadline > 0:
 				# Only the player who dropped may take the seat back.
 				if _turning_away: return
-				if packet.size() == 4 and packet[1] == VERSION and packet[2] == rules_id() and packet[3] == _guest_token:
+				if packet.size() == 4 and packet[1] == VERSION and packet[2] == rules_id(profile) and packet[3] == _guest_token:
 					_ready_deadline = Time.get_ticks_msec() + 15000
 					_resume_due = true
 				else:
@@ -353,7 +380,7 @@ func _receive(packet: Array) -> void:
 					_ready_deadline = Time.get_ticks_msec() + 1000
 				return
 			if duel != null or _awaiting_pick or _guest_choice != null: return _invalid()
-			if packet[1] != VERSION or packet[2] != rules_id():
+			if packet[1] != VERSION or packet[2] != rules_id(profile):
 				_send(["reject", "version"])
 				_ready_deadline = Time.get_ticks_msec() + 1000
 				return
@@ -361,17 +388,18 @@ func _receive(packet: Array) -> void:
 			_guest_token = packet[3]
 			_awaiting_pick = true
 			_ready_deadline = 0
-			_send(["offer", _resource_level, _arena, _rounds, _turn_seconds, _deck_seconds, sealed, _sealed_seed, _sealed_digest()])
+			_send(["offer", _resource_level, _arena, _rounds, _turn_seconds, _deck_seconds, sealed, _sealed_seed, _sealed_digest(), first_to])
 			message.emit("Waiting for the other player to choose a hero." if sealed == ELSealed.OFF else "Waiting for the other player to build a deck.")
 			_enable_chat()
 			if sealed != ELSealed.OFF: _begin_sealed()
 		"offer":
-			if local_side != 1 or _resource_level != 0 or packet.size() != 9 or not _valid_level(profile, packet[1]):
+			if local_side != 1 or _resource_level != 0 or packet.size() != 10 or not _valid_level(profile, packet[1]):
 				return _invalid()
 			if not packet[2] is String or not ELDuelMatch.arenas(profile).has(packet[2]): return _invalid()
 			if not ELLuaSave._integer(packet[3], 1, ELDuelMatch.MAX_ROUNDS): return _invalid()
 			if not valid_time_limit(profile, packet[4]) or not valid_time_limit(profile, packet[5]): return _invalid()
-			if not _valid_sealed(packet[6], packet[7]): return _invalid()
+			if not _valid_sealed(packet[6], packet[7]) or not ELLuaSave._integer(packet[9], 0, ELDuelMatch.MAX_ROUNDS): return _invalid()
+			first_to = int(packet[9])
 			_resource_level = int(packet[1])
 			_arena = packet[2]
 			_rounds = int(packet[3])
@@ -446,6 +474,7 @@ func _receive(packet: Array) -> void:
 			else: _failure = "Use the same Demiurges version and game edition, with the same Etherlords II card balance option."
 		"leave":
 			_departure = "The other player left the duel."
+			ending = "left"
 		_:
 			_invalid()
 
@@ -461,9 +490,11 @@ func _set_up(guest_pick: Variant) -> void:
 	_send(["setup", _selection, seed, _digest()])
 
 func _sealed_digest() -> String:
+	if sealed == ELSealed.TABLE: return JSON.stringify([_pools, _skills], "", true).sha256_text()
 	return ELSealed.digest(profile, _sealed_seed, sealed) if sealed != ELSealed.OFF else ""
 
 func _valid_sealed(mode: Variant, seed: Variant) -> bool:
+	if not table.is_empty(): return ELLuaSave._integer(mode, ELSealed.TABLE, ELSealed.TABLE) and ELLuaSave._integer(seed, 0, 0x7fffffff)
 	return ELSealed.valid_mode(mode) and (int(mode) == ELSealed.OFF or profile.id == "el2") and ELLuaSave._integer(seed, 0, 0x7fffffff)
 
 func _invalid() -> void:
@@ -477,7 +508,7 @@ func _send_resume() -> void:
 	for side in 2: next.append(_next_choice(side))
 	_resume_digest = _digest()
 	var state := {"match": match_state.snapshot(), "duel": duel.snapshot(), "sequence": _sequence, "round_index": _round_index,
-		"first_attacker": _first_attacker, "settings": [_resource_level, _arena, _rounds, _turn_seconds, _deck_seconds, sealed, _sealed_seed],
+		"first_attacker": _first_attacker, "settings": [_resource_level, _arena, _rounds, _turn_seconds, _deck_seconds, sealed, _sealed_seed, first_to],
 		"ready": [_local_ready, _remote_ready], "next": next, "digest": _resume_digest, "clock": _clock_left()}
 	var bytes := JSON.stringify(["resume", state]).to_utf8_buffer()
 	if bytes.size() > MAX_RESUME:
@@ -490,9 +521,9 @@ func _restore(state: Dictionary) -> bool:
 	for key in ["match", "duel", "sequence", "round_index", "first_attacker", "settings", "ready", "next", "digest"]:
 		if not state.has(key): return false
 	var settings: Variant = state.settings
-	if not settings is Array or settings.size() != 7 or not _valid_level(profile, settings[0]) or not settings[1] is String or not ELDuelMatch.arenas(profile).has(settings[1]): return false
+	if not settings is Array or settings.size() != 8 or not _valid_level(profile, settings[0]) or not settings[1] is String or not ELDuelMatch.arenas(profile).has(settings[1]): return false
 	if not ELLuaSave._integer(settings[2], 1, ELDuelMatch.MAX_ROUNDS) or not valid_time_limit(profile, settings[3]) or not valid_time_limit(profile, settings[4]): return false
-	if not _valid_sealed(settings[5], settings[6]): return false
+	if not _valid_sealed(settings[5], settings[6]) or not ELLuaSave._integer(settings[7], 0, ELDuelMatch.MAX_ROUNDS): return false
 	if not ELLuaSave._integer(state.sequence, 0, 0x7fffffff) or not ELLuaSave._integer(state.first_attacker, 0, 1) or not ELLuaSave._integer(state.round_index, 0, ELDuelMatch.MAX_ROUNDS): return false
 	if not state.ready is Array or state.ready.size() != 2 or not state.ready[0] is bool or not state.ready[1] is bool: return false
 	if not state.next is Array or state.next.size() != 2 or not state.match is Dictionary or not state.duel is Dictionary: return false
@@ -510,6 +541,7 @@ func _restore(state: Dictionary) -> bool:
 	_rounds = int(settings[2])
 	_turn_seconds = int(settings[3])
 	_deck_seconds = int(settings[4])
+	first_to = int(settings[7])
 	_sequence = int(state.sequence)
 	_round_index = int(state.round_index)
 	_first_attacker = int(state.first_attacker)
@@ -518,7 +550,7 @@ func _restore(state: Dictionary) -> bool:
 	if int(settings[5]) != ELSealed.OFF:
 		if not _deal(int(settings[5]), int(settings[6])) or match_state.wins_needed != ELSealed.WINS: return false
 		for side in 2:
-			var played := ELSealed.preset(profile, _pools[side], _sealed_skills, ELSealed.choice_of(match_state.presets[side]))
+			var played := ELSealed.preset(profile, _pools[side], _skills[side], ELSealed.choice_of(match_state.presets[side]))
 			if played.is_empty(): return false
 			match_state.presets[side] = played
 		sealed_deck.take(ELSealed.choice_of(match_state.presets[local_side]))
@@ -592,13 +624,13 @@ func _read_preset(selection: Variant, shipped: Array[Dictionary]) -> Dictionary:
 
 func _prepare(host_pick: Variant, guest_pick: Variant, seed: int) -> bool:
 	var shipped := ELDuelPresets.shipped(profile)
-	var host_preset := _read_preset(host_pick, shipped) if sealed == ELSealed.OFF else ELSealed.preset(profile, _pools[0], _sealed_skills, host_pick)
-	var guest_preset := _read_preset(guest_pick, shipped) if sealed == ELSealed.OFF else ELSealed.preset(profile, _pools[1], _sealed_skills, guest_pick)
+	var host_preset := _read_preset(host_pick, shipped) if sealed == ELSealed.OFF else ELSealed.preset(profile, _pools[0], _skills[0], host_pick)
+	var guest_preset := _read_preset(guest_pick, shipped) if sealed == ELSealed.OFF else ELSealed.preset(profile, _pools[1], _skills[1], guest_pick)
 	if host_preset.is_empty() or guest_preset.is_empty(): return false
 	var next_match := ELDuelMatch.new()
 	if not next_match.begin(profile, shipped, [host_preset, guest_preset], _resource_level, _rounds, _arena, seed).is_empty():
 		return false
-	if sealed != ELSealed.OFF: next_match.wins_needed = ELSealed.WINS
+	next_match.wins_needed = first_to if sealed == ELSealed.OFF else ELSealed.WINS
 	match_state = next_match
 	_first_attacker = seed & 1
 	if profile.id == "el1" and host_preset.level != guest_preset.level:
@@ -742,7 +774,7 @@ func continue_round() -> bool:
 	_local_ready = true
 	_deck_deadline = 0
 	if sealed_deck != null:
-		_next_presets[local_side] = ELSealed.preset(profile, sealed_deck.pool, _sealed_skills, sealed_deck.choice())
+		_next_presets[local_side] = ELSealed.preset(profile, sealed_deck.pool, sealed_deck.skills, sealed_deck.choice())
 		sealed_deck.deadline = 0
 	_send(["next", match_state.played, _sequence, _digest(), _next_choice(local_side)])
 	round_ready.emit()
@@ -766,7 +798,7 @@ func _next_choice(side: int) -> Variant:
 	return Array(preset.cards) if sealed == ELSealed.OFF else ELSealed.choice_of(preset)
 
 func _next_preset(side: int, choice: Variant) -> Dictionary:
-	if sealed != ELSealed.OFF: return ELSealed.preset(profile, _pools[side], _sealed_skills, choice)
+	if sealed != ELSealed.OFF: return ELSealed.preset(profile, _pools[side], _skills[side], choice)
 	if profile.id != "el2" or choice is not Array: return {}
 	return ELDuelPresets.with_reserve_deck(match_state.presets[side], choice)
 
@@ -776,8 +808,8 @@ func _start() -> void:
 	started.emit(duel)
 
 ## The edition and its card balance (ELSecondBalance), which both players must share.
-func rules_id() -> String:
-	return profile.id + ("+second_balance" if ELSecondBalance.active(profile) else "")
+static func rules_id(data: ELProfile) -> String:
+	return data.id + ("+second_balance" if ELSecondBalance.active(data) else "")
 
 func _digest() -> String:
 	var state := duel.snapshot()
@@ -873,7 +905,7 @@ func close(at_exit := false) -> void:
 	sealed_deck = null
 	_sealed_seed = 0
 	_pools.clear()
-	_sealed_skills = {}
+	_skills.clear()
 	_guest_choice = null
 	_resource_level = 0
 	_rounds = 1

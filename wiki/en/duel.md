@@ -48,6 +48,29 @@ In Etherlords II, the host can set **Turn limit (s)** to 10–3600 seconds, or l
 
 Between Etherlords II rounds, select **Change deck** on the score screen if your hero has reserve spells. Select one spell in each column and swap them. The deck stays at 16 spells, with up to four copies of each spell. The host can set a separate **Deck change (s)** limit of 10–3600 seconds, or 0 for unlimited. When time runs out, your staged deck is confirmed for the next round.
 
+### Rated games
+
+**Multiplayer › Master server** in Etherlords II and **Multiplayer › Duel › GameSpy** in Etherlords find opponents for you and keep your rating. The ratings follow the rules of the server Etherlords II had; the first game never had ratings of its own. Choose a nickname once, for both games; no e-mail or password is needed. Then press **Find an opponent**. When one is found, both players have 20 seconds to accept.
+
+- **Duel** is played with a hero of your own, up to resource level 3 in Etherlords II and 5 in Etherlords, first to two wins, with 120 seconds for each phase. Etherlords II also has **Blind**, **Random Blind** and **Round Table** with the rules below.
+- Etherlords II has three ratings: for duels, for Blind and Random Blind together, and for the Round Table. Etherlords duels have a separate one. Each starts at 100. Your level comes from your rating, and the winner takes the loser's stake: 25 points at the start. A rating never falls below 100.
+- The search begins with players of your level and widens the longer you wait. A Round Table starts with eight players, or with four after half a minute.
+- Leaving a rated game counts as a loss. If your connection drops, the game tries to bring you back. If the two players' results contradict each other, the game does not count.
+- Only the first five rated games a day between the same two players count.
+- **Copy key** lets you use the same account on another device. Whoever has the key has the account. **Delete account** removes the nickname and its ratings for good.
+
+The server keeps the nickname, the ratings and the results. Games by room code, on a LAN or by address are never rated, and neither are strategic games.
+
+### Round Table
+
+Etherlords II's draft tournament for four or eight players. Choose **Mode › Round Table** in **Internet** and press **Host**; the others enter the table's code (it begins with T-) to join. Computer players take the seats still empty when you start.
+
+1. **Draft.** Everybody opens a pack of 72 cards and five skills, takes one, and passes the pack on. Click a card to mark it, and press OK or click it again to take it. The time for a choice shrinks from 20 seconds to 8. If it runs out, the marked card is taken.
+2. **Deck.** You have five minutes to build a deck of 16 from the cards you took, with any race they allow, and two minutes before each later match. Your hero is level 10 with the best five skills you took.
+3. **Knockout.** Each match goes to two wins, with 40 seconds a turn. A drawn match puts both players out.
+
+If you lose the connection, the game takes you back to your seat; meanwhile the table chooses for you. The table closes if the player who opened it leaves.
+
 ### Blind and Random Blind
 
 Etherlords II's master server had two modes in which nobody brings a hero. Choose one under **Mode** when hosting. The guest joins as usual and needs no hero preset.
@@ -61,33 +84,35 @@ You have five minutes to choose a race, a specialization and 16 cards. The game 
 
 The first to win two rounds wins the match, and a drawn round counts as one of the three. Turns last two minutes. Between rounds you have two minutes to change anything, the race included.
 
-## Strategic multiplayer preview
+## Strategic multiplayer
 
-In Etherlords, open **New Game › Multiplayer › Strategy**, then choose **Local Network** or **Internet**. The host chooses an original map and two distinct human seats. Additional seats play as AI. On a LAN, select a waiting match under **LAN games** to fill in the host’s address and port. You can also enter the address and UDP port (27186 by default) directly. In **Internet**, **Online room** under **Connection** works the same way as for duels: the host gets a room code and the guest enters it. Both players need the same Demiurges build and original map.
+In Etherlords, two to eight people can play on one map; the map decides how many castles there are. Open **New Game › Multiplayer › Strategy**, then choose **Local Network** or **Internet**. The host chooses an original map and opens a room. On a LAN, select a waiting match under **LAN games** to fill in the host’s address and port. You can also enter the address and UDP port (27186 by default) directly. In **Internet**, **Online room** under **Connection** works the same way as for duels: the host gets a room code and the others enter it. Everybody needs the same Demiurges build and original map.
 
-The preview supports movement orders, resource sites, artifact and scroll pickups, castle assaults, and battles. During planning, both commanders can edit spellbooks, learn offered skills, and rearrange or exchange equipment between their own adjacent heroes. The hero screen can dismiss a hero with confirmation. A commander who still has a castle can continue after dismissing their last hero. Both commanders commit their orders with **End Turn**, then the host resolves one shared night.
+In the room everyone takes a castle, can write to the others, and ticks **I agree**. The host can remove a player and starts the match once all have agreed. The computer leads the castles nobody took. Nobody can join a match that has started.
 
-When one commander fights a neutral creature, the other stays on the adventure map and sees when the battle starts and ends. The night resumes after the battle settles.
+You can give movement orders, take resource sites, pick up artifacts and scrolls, assault castles and fight battles. During planning, every commander can edit spellbooks, learn offered skills, and rearrange or exchange equipment between their own adjacent heroes. The hero screen can dismiss a hero with confirmation. A commander who still has a castle can continue after dismissing their last hero. All commanders commit their orders with **End Turn**, then the host resolves one shared night. A line on the map says whom the night still waits for.
+
+Battles are fought one after another. Those who are not in a battle stay on the adventure map and see when it starts and ends. The night resumes after the battle settles. A commander whose castle has fallen can watch the others or leave. The last ones standing win, allies together.
 
 An adjacent hero can open a laboratory or component portal their commander owns. Orders to visit other shops resolve at night. The night waits for the visiting commander to finish each shop dialog. Owned shops can be upgraded through the buildings list.
 
 Orders to enter forts also resolve at night. During planning you can upgrade a fort you own from the buildings list or release its garrison. The hero returns immediately to the tile used to enter.
 
-If the guest leaves during a night shop visit, the host keeps the map. Captures and completed purchases stand, and any unconfirmed guest purchases are cleared. The host can finish their own open shop before the night continues.
+If a guest leaves during a night shop visit, the match goes on. Captures and completed purchases stand, and that guest's unconfirmed purchases are cleared.
 
 Some maps start players with castles and no heroes. Open **Global Spells** and produce **Summon Recruit**. Once you have invested enough ether, confirm **Cast** to recruit a hero at your castle. Other available global spells use the same prompt, with a choice of target when needed. Cancel production to recover its material cost, or dispel one of your active spells from **Global Spells** or the affected hero's screen.
 
-**Remote Use** lets a hero trade at an explored laboratory or component portal from anywhere on the map. The hero stays put and the shop keeps its owner. The other commander can keep planning while you trade.
+**Remote Use** lets a hero trade at an explored laboratory or component portal from anywhere on the map. The hero stays put and the shop keeps its owner. The others can keep planning while you trade.
 
-Open **Diplomacy** to propose peace terms, counter an offer, or trade resources. Use the inbox and outbox to read, decline, or withdraw offers. Resource trades settle immediately when both commanders can pay. Accepted peace terms and broken alliances take effect at the next dawn.
+Open **Diplomacy** to propose peace terms to any commander, counter an offer, or trade resources. Use the inbox and outbox to read, decline, or withdraw offers. Resource trades settle immediately when both commanders can pay. Accepted peace terms and broken alliances take effect at the next dawn.
 
-When hosting, set **Adventure time limit** in seconds or leave it at zero for unlimited planning. The clock starts when both commanders have loaded the new day. At zero it ends any uncommitted turns, dismisses open planning windows, and refunds the materials for a ready global spell while keeping the ether spent.
+When hosting, set **Adventure time limit** in seconds or leave it at zero for unlimited planning. The clock starts when everybody has loaded the new day. At zero it ends any uncommitted turns, dismisses open planning windows, and refunds the materials for a ready global spell while keeping the ether spent.
 
-**Combat time limit** sets a separate countdown for each attack and defence phase. At zero, the active player ends the phase with their current choices. Leave it at zero for untimed combat. Saved matches keep both limits and start a fresh adventure clock when both commanders reconnect.
+**Combat time limit** sets a separate countdown for each attack and defence phase. At zero, the active player ends the phase with their current choices. Leave it at zero for untimed combat. Saved matches keep both limits and start a fresh adventure clock.
 
-The host can use **Save** or **F5** while both commanders are still planning. To resume, choose **Load** in the Strategy lobby, pick the save, and host it. The guest can find a resumed LAN match in the list or join again by address. The saved day, seats, and queued orders carry over. Both commanders must confirm **End Turn** again.
+The host can use **Save** or **F5** while everybody is still planning. To resume, choose **Load** in the Strategy lobby, pick the save, and host it. The others join again as for a new match and take a castle in the room; the computer leads the castles of those who don't come back. The saved day and queued orders carry over. Everybody must confirm **End Turn** again.
 
-During a live match, **Load** and quick load are unavailable on the map. If the guest quits or loses the connection during planning, the host can keep playing against the AI in the same match. If the guest leaves during a battle between the two commanders, the host wins that battle and the AI takes over on the map. A result already decided stands. Save again after the AI takes over to resume that match from **Load** in the Strategy lobby without waiting for a guest.
+During a live match, **Load** and quick load are unavailable on the map. If a guest quits or loses the connection, the computer takes over that castle and the others play on; there is no way back into the running match. A guest who leaves in the middle of a battle against another commander loses it. The match ends if the host leaves. Once all guests are gone, the host can keep playing alone and resume that match from **Load** without waiting for anybody.
 
 ## Ether Expedition
 

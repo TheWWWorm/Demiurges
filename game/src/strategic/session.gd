@@ -1,7 +1,7 @@
 class_name ELStrategicSession
 extends Node
-## One authority advances the adventure director. The other peer renders
-## checkpoints and sends orders. Both play the same tactical command stream.
+## One authority advances the adventure director. The guests render its
+## checkpoints and send orders. Everyone follows the same tactical commands.
 signal world_ready(restored: Dictionary)
 signal message(text: String)
 signal closed(reason: String)
@@ -30,10 +30,15 @@ var _receiving_day := 0
 var _receiving_revision := 0
 var _world_open := false
 var _send_world := false
+## Guests who need a checkpoint that nobody else is waiting for.
+var _send_players: Array[int] = []
 var _accepted := false
 var _battle_id := 0
 var _own_battle_ready := false
-var _guest_battle_ready := false
+## Host: the battle as it stood when it opened.
+var _battle_digest := ""
+## Host: the guests who have the current battle open.
+var _guests_in_battle: Array[int] = []
 var _finished := false
 var _wire_ready: Array[int] = []
 var _battle_deadline := 0
@@ -43,8 +48,9 @@ var _observer_note_until := 0
 var _next_request := 1
 var _management := {}
 var _management_deadline := 0
+## [hero, object, commander] and commander to hero, for the next checkpoint.
 var _guest_pickups: Array[Array] = []
-var _guest_recruit := -1
+var _guest_recruits: Dictionary[int, int] = {}
 ## Sent with the next checkpoint. A guest can receive several checkpoints
 ## before its view is ready, so it queues the cues until it installs the map.
 var _summon_cues: Array = []
@@ -53,7 +59,8 @@ var _site_cues: Array[Array] = []
 var _active_shop: Array = []
 var _remote_shops := {}
 var _clock_view_day := 0
-var _clock_guest_day := 0
+## Host: the day each guest last had on screen.
+var _clock_guest_days: Dictionary[int, int] = {}
 var _clock_day := 0
 var _clock_deadline := 0
 var _clock_expired_day := 0
@@ -78,6 +85,7 @@ func _ready() -> void:
 	relay.outbound.connect(func(id: int, payload: Array):
 		if not link.local_authority and not link.send_battle(id, payload): relay.transport_failed())
 	relay.failed.connect(link.abort)
+	relay.refused.connect(_battle_refused)
 	relay.host_finished.connect(func(_id: int, _winner: int): _finished = true)
 
 func _exit_tree() -> void:
@@ -91,18 +99,21 @@ func _process(delta: float) -> void:
 	link.poll()
 	if not link.live: return
 	if _battle_deadline > 0 and Time.get_ticks_msec() > _battle_deadline:
-		link.abort("The other player did not open the strategic battle.")
-		return
+		_battle_deadline = 0
+		for guest: int in link.guest_players():
+			if not _guests_in_battle.has(guest): link.drop_player(guest)
 	if _management_deadline > 0 and Time.get_ticks_msec() > _management_deadline:
 		link.abort("The host did not confirm the hero order.")
 		return
 	if _world_open and director != null and director.state.outcome.is_empty() and director.strategy.is_empty() and not turn_committed and not ELFirstScenario.alive(director.state, link.local_player):
 		link.set_ready(director.state.day, true)
 	if battle_started: _tick_battle(delta)
-	if link.is_host and _send_world:
+	if link.is_host and (_send_world or not _send_players.is_empty()):
+		var targets := link.guest_players() if _send_world else _send_players.duplicate()
 		_send_world = false
-		if link.local_authority: link.finish_local_day(director.state.day)
-		else: _publish_world()
+		_send_players.clear()
+		if not link.local_authority: _publish_world(targets)
+		if link.is_host: link.advance_day(director.state.day)
 	elif not _next_world.is_empty() and (_world_open or director == null) and _can_install_snapshot() and _presentation_idle():
 		_open_snapshot()
 
@@ -127,13 +138,23 @@ func host_saved(restored: Dictionary, port: int, advertise := false) -> Error:
 	_restored_host = restored
 	var world: ELAdventureSession = restored.state
 	var players: Array[int] = restored.players
-	return link.host(profile, world.map.id, port, Vector2i(players[0], players[1]), world.difficulty, world.seed_value,
+	# Whoever comes back may lead any commander still in the match.
+	var open: Array[int] = []
+	open.assign(players.filter(func(player: int): return ELFirstScenario.alive(world, player)))
+	link.seat_fixed = true
+	return link.host(profile, world.map.id, port, open, world.difficulty, world.seed_value,
 		world.day, int(restored.get("turn_seconds", 0)), int(restored.get("combat_seconds", 0)), advertise)
+
+## The host starts the match with the people in the room.
+func begin() -> bool:
+	var saved: Array[int] = []
+	if not _restored_host.is_empty(): saved.assign(_restored_host.players)
+	return link.begin(saved)
 
 func resume_local(restored: Dictionary) -> void:
 	_restored_host = restored
-	link.open_local(restored.state.map, restored.players, restored.state.day)
-	_started({"players": restored.players, "turn_seconds": restored.turn_seconds, "combat_seconds": restored.combat_seconds})
+	link.open_local(restored.state.map, restored.players, restored.state.day, restored.computers)
+	_started({"players": restored.players, "computers": restored.computers, "turn_seconds": restored.turn_seconds, "combat_seconds": restored.combat_seconds})
 
 func leave_guest() -> void:
 	_leaving = true
@@ -142,40 +163,58 @@ func leave_guest() -> void:
 	while link.live and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 
-func _can_replace_guest() -> bool:
-	if not _world_open or director == null or not ELFirstScenario.alive(director.state, link.local_player): return false
-	if relay.duel != null: return relay.error.is_empty()
+## A guest is gone: the computer takes the commander over as soon as the map
+## can change hands. The match itself ends only with its last player.
+func _can_replace_guest(player: int) -> ELNetworkStrategy.Takeover:
+	if director == null or not director.error.is_empty(): return ELNetworkStrategy.Takeover.END
+	# Nothing is left to take over once the match is decided.
+	if not director.state.outcome.is_empty(): return ELNetworkStrategy.Takeover.NOW
+	var people := director.strategy_commanders().filter(func(other: int): return other != player and ELFirstScenario.alive(director.state, other))
+	if people.is_empty(): return ELNetworkStrategy.Takeover.END
+	if not _world_open: return ELNetworkStrategy.Takeover.LATER
+	if relay.duel != null: return ELNetworkStrategy.Takeover.NOW if relay.error.is_empty() else ELNetworkStrategy.Takeover.END
 	var night := director.strategy
 	var phase: String = night.get("phase", "")
 	# Keep the current night queue during movement and the later shop hold.
-	if phase in ["movement", "combat"] or (phase == "use" and night.index == night.actors.size()):
-		return director.error.is_empty() and director.state.outcome.is_empty()
-	return director._map_idle() and director.movement.is_empty()
+	if phase in ["movement", "combat"] or (phase == "use" and night.index == night.actors.size()): return ELNetworkStrategy.Takeover.NOW
+	return ELNetworkStrategy.Takeover.NOW if director._map_idle() and director.movement.is_empty() else ELNetworkStrategy.Takeover.LATER
 
-func _guest_departed(voluntary: bool) -> void:
-	var guest := link.remote_player
+func _guest_departed(guest: int, voluntary: bool) -> void:
+	if director != null and not director.state.outcome.is_empty(): return
+	var notice_key := "T_MM_B_SURRENDER_CHANGE2AI" if voluntary else "T_MM_B_CONNECTION_LOST_CHANGE2AI"
+	takeover_notice.emit(profile.text(notice_key).strip_edges() % commander_title(guest))
+	if not link.is_host: return
+	var side := _side_of(guest) if relay.duel != null else -1
 	director.replace_strategy_guest(guest)
-	_wire_ready.clear()
+	_wire_ready.erase(guest)
 	_remote_shops.erase(guest)
-	_site_cues.clear()
+	_clock_guest_days.erase(guest)
+	_guest_recruits.erase(guest)
+	_guests_in_battle.erase(guest)
 	_shop_visits.assign(_shop_visits.filter(func(visit: Array): return visit[2] != guest))
 	if not _active_shop.is_empty() and _active_shop[2] == guest: _active_shop.clear()
 	if relay.duel != null:
-		relay.guest_departed()
-		_guest_battle_ready = false
-		_battle_deadline = 0
+		if side >= 0: relay.forfeit(side)
 		# If the host is still opening its view, view_opened starts the battle.
-		if _own_battle_ready and not battle_started: _battle_began()
-	var commander_name := "Player %d" % guest
-	for slot: Dictionary in director.state.map.players:
-		if int(slot.attrs.id) == guest:
+		_start_battle_if_ready()
+	elif director.strategy.is_empty(): _submit_ready()
+
+func _battle_refused(side: int, _reason: String) -> void:
+	if side < 0 or director.encounter == null: return
+	link.drop_player(int(director.state.object(director.encounter.hero_id if side == 0 else director.encounter.opponent_id).owner))
+
+## The map's name for a commander, with the player's own when it is known.
+func commander_title(player: int) -> String:
+	var title := "Player %d" % player
+	var map: ELAdventureMap = director.state.map if director != null else null
+	if map != null:
+		for slot: Dictionary in map.players:
+			if int(slot.attrs.id) != player: continue
 			var name_key := ELXml.value(slot, "name")
-			if not name_key.is_empty(): commander_name = profile.text(name_key)
+			if not name_key.is_empty(): title = profile.text(name_key).strip_edges()
 			break
-	var notice_key := "T_MM_B_SURRENDER_CHANGE2AI" if voluntary else "T_MM_B_CONNECTION_LOST_CHANGE2AI"
-	takeover_notice.emit(profile.text(notice_key).strip_edges() % commander_name)
-	if relay.duel == null and director.strategy.is_empty() and turn_committed and not director.submit_strategy_turn(link.local_player, director.state.day):
-		link.abort("End Turn was refused by the map.")
+	var name := link.name_of(player)
+	return title if name.is_empty() else "%s (%s)" % [name, title]
 
 func _new_host_world(setup: Dictionary) -> Dictionary:
 	var map := ELAdventureMap.new()
@@ -198,7 +237,9 @@ func _started(setup: Dictionary) -> void:
 	director = restored.director
 	var players: Array[int] = []
 	players.assign(setup.players)
-	if not director.bind_strategy_players(players, link.local_authority):
+	var computers: Array[int] = []
+	computers.assign(setup.get("computers", []))
+	if not director.bind_strategy_players(players, computers):
 		world.close()
 		director = null
 		link.abort("The strategic map could not be started.")
@@ -207,30 +248,43 @@ func _started(setup: Dictionary) -> void:
 	director.strategy_shop_wait = _wait_for_shop_visits
 	world.event.connect(func(data: Dictionary):
 		if data.kind == "mission_finished": _send_world = true
-		elif data.kind == "pickup_taken" and data.player == link.remote_player:
-			_guest_pickups.append([data.hero, data.id])
-		elif data.kind == "hero_placed" and data.get("recruited", false) and world.object(data.id).owner == link.remote_player:
-			_guest_recruit = data.id
+		elif data.kind == "pickup_taken" and _is_guest(data.player):
+			_guest_pickups.append([data.hero, data.id, data.player])
+		elif data.kind == "hero_placed" and data.get("recruited", false) and _is_guest(world.object(data.id).owner):
+			_guest_recruits[int(world.object(data.id).owner)] = data.id
 		elif data.kind == "summon_cast":
 			_summon_cues.append([data.id, data.spell])
 		elif data.kind == "strategy_shop_visit":
 			_shop_visits.append([data.hero, data.shop, data.player])
-		elif data.kind == "resources_collected" and not link.local_authority and data.player == link.remote_player:
+		elif data.kind == "resources_collected" and _is_guest(data.player):
 			_site_cues.append([data.id, data.player])
 			_send_world = true
-		elif data.kind == "building_used" and not link.local_authority and data.player == link.remote_player and ELAdditionalBuildings.is_strategic_visit(world.object(data.id)):
+		elif data.kind == "building_used" and _is_guest(data.player) and ELAdditionalBuildings.is_strategic_visit(world.object(data.id)):
 			if data.has("bonus"): _site_cues.append([data.id, data.player, data.hero, "spring", data.bonus])
 			elif world.object(data.id).name in ELAdditionalBuildings.RUNE_VISITS: _site_cues.append([data.id, data.player, data.hero, "runes"])
 			else: _site_cues.append([data.id, data.player, data.hero, "visit"])
 			_send_world = true
-		elif data.kind in ["site_captured", "shop_captured"] and not link.local_authority and link.remote_player in [data.player, data.previous]:
-			if data.previous == link.remote_player and world.object(data.id).get("group") == "mana_nodes": return
+		elif data.kind in ["site_captured", "shop_captured"] and (_is_guest(data.player) or _is_guest(data.previous)):
 			_site_cues.append([data.id, data.player, data.previous])
 			_send_world = true
 		elif data.kind == "remote_use" and director.strategy_shop_trade(data.player, data.hero, data.shop, true) != null:
 			_remote_shops[data.player] = [data.hero, data.shop])
 	_send_world = true
 	_show_world(restored)
+
+func _is_guest(player: Variant) -> bool:
+	return player != null and link.guest_players().has(int(player))
+
+## The notices of the coming checkpoint that are for `player`.
+func _site_cues_for(player: int) -> Array[Array]:
+	var own: Array[Array] = []
+	for cue: Array in _site_cues:
+		if cue.size() != 3:
+			if int(cue[1]) == player: own.append(cue)
+		elif int(cue[1]) == player: own.append(cue)
+		# The original doesn't tell an owner that a mana node was taken.
+		elif int(cue[2]) == player and director.state.object(cue[0]).get("group") != "mana_nodes": own.append(cue)
+	return own
 
 func _show_world(restored: Dictionary) -> void:
 	_world_open = false
@@ -240,8 +294,7 @@ func view_opened() -> void:
 	_world_open = true
 	if relay.duel == null or _own_battle_ready: return
 	_own_battle_ready = true
-	if link.local_authority: _battle_began()
-	elif link.is_host: _start_battle_if_ready()
+	if link.is_host: _start_battle_if_ready()
 	elif not link.send_battle(relay.battle_id, ["ready", relay.digest()]):
 		link.abort("The battle could not be confirmed.")
 
@@ -255,9 +308,10 @@ func clock_remaining() -> int:
 	if _clock_day == 0 or _clock_day != link.current_day or turn_committed or _clock_expired_day == _clock_day: return -1
 	return maxi(0, ceili(float(_clock_deadline - Time.get_ticks_msec()) / 1000.0))
 
-func _clock_event(kind: String, day: int) -> void:
-	if kind == "clock_open" and _clock_guest_day != day:
-		_clock_guest_day = day
+func _clock_event(player: int, kind: String, day: int) -> void:
+	if kind == "clock_open":
+		if _clock_guest_days.get(player, 0) == day: link.drop_player(player)
+		else: _clock_guest_days[player] = day
 	elif kind == "clock_start" and _clock_day != day and _clock_view_day == day:
 		_start_clock(day)
 	elif kind == "clock_expire" and _clock_day == day and _clock_expired_day != day:
@@ -280,7 +334,7 @@ func _tick_clock() -> void:
 		if not link.is_host and not link.send_clock("clock_open", day):
 			link.abort("The strategic clock could not be synchronized.")
 			return
-	if link.is_host and _clock_day != day and (link.local_authority or _clock_guest_day == day):
+	if link.is_host and _clock_day != day and link.guest_players().all(func(guest: int): return _clock_guest_days.get(guest, 0) == day):
 		if not link.local_authority and not link.send_clock("clock_start", day):
 			link.abort("The strategic clock could not be synchronized.")
 			return
@@ -294,19 +348,17 @@ func _tick_clock() -> void:
 		_expire_clock(day)
 		_clock_ack_deadline = now + ELNetworkStrategy.CONNECT_TIMEOUT
 	if _clock_expired_day != day: return
-	if link.is_host and not link.local_authority and not link._remote_ready and now >= _clock_ack_deadline:
-		link.abort("The other player did not finish the timed turn.")
-		return
+	if link.is_host and now >= _clock_ack_deadline:
+		for guest: int in link.guest_players():
+			if not link.is_ready(guest): link.drop_player(guest)
 	if _world_open and not turn_committed and _management.is_empty() and director._map_idle() and director.movement.is_empty():
 		if not link.set_ready(day, true): link.abort("The timed turn could not be ended.")
 
 func _expire_clock(day: int) -> void:
 	_clock_expired_day = day
 	if link.is_host:
-		for player: int in [link.local_player, link.remote_player]:
-			if not director.is_strategy_human(player): continue
-			var committed := link._local_ready if player == link.local_player else link._remote_ready
-			if committed: continue
+		for player: int in director.strategy_commanders():
+			if link.is_ready(player): continue
 			var production: Dictionary = ELGlobalSpells.data(director.state, player).get("production", {})
 			if production.get("state") == 2: ELGlobalSpells.cancel(director.state, player)
 		_remote_shops.clear()
@@ -316,17 +368,21 @@ func _expire_clock(day: int) -> void:
 	if not turn_committed: turn_timeout.emit()
 
 func can_save() -> bool:
-	return link.can_checkpoint() and not _send_world and _remote_shops.is_empty() and relay.duel == null and can_plan()
+	return _nobody_ready() and link.can_checkpoint() and not _send_world and _remote_shops.is_empty() and relay.duel == null and can_plan()
+
+## A defeated commander's day ends by itself.
+func _nobody_ready() -> bool:
+	return director != null and not link.players.any(func(player: int): return link.is_ready(player) and ELFirstScenario.alive(director.state, player))
 
 func save_problem() -> String:
 	if not link.is_host: return "The strategic host saves the match."
 	if not _remote_shops.is_empty(): return "Finish the remote shop visit first."
-	return "" if can_save() else "Save during planning, before either commander ends the turn."
+	return "" if can_save() else "Save during planning, before any commander ends the turn."
 
 func save(name: String, camera: Dictionary) -> String:
 	var problem := save_problem()
 	if not problem.is_empty(): return problem
-	return ELSaveSlots.write_strategy(name, director, director.strategy_seats(), camera, int(_setup.turn_seconds), int(_setup.combat_seconds), link.local_authority)
+	return ELSaveSlots.write_strategy(name, director, director.strategy_seats(), camera, int(_setup.turn_seconds), int(_setup.combat_seconds))
 
 func manage_hero(order: Array, completed: Callable) -> bool:
 	if order.is_empty(): return false
@@ -346,8 +402,8 @@ func manage_hero(order: Array, completed: Callable) -> bool:
 
 func _accept_management(player: int, day: int, request: int, order: Array) -> void:
 	var reason := _apply_management(player, day, order) if _world_open else "The strategic map is still loading."
-	if not link.reply_command(day, request, reason.is_empty(), reason):
-		link.abort("The hero order could not be confirmed.")
+	# A guest whose connection fails here is settled by the next poll.
+	link.reply_command(player, day, request, reason.is_empty(), reason)
 
 func _management_reply(day: int, request: int, accepted: bool, reason: String) -> void:
 	if _management.get("request") != request or _management.get("day") != day or director.state.day != day:
@@ -442,7 +498,7 @@ func _wait_for_shop_visits() -> bool:
 		var next: Array = _shop_visits.pop_at(index)
 		if director.strategy_shop_trade(next[2], next[0], next[1]) == null: continue
 		_active_shop = next
-		if next[2] == link.remote_player: _send_world = true
+		if next[2] != link.local_player: _send_players.append(int(next[2]))
 		return true
 	return false
 
@@ -500,23 +556,35 @@ func _accept_plan(player: int, day: int, plan: Array) -> void:
 	if row[3] >= 0 and not _supported_target(row[3], row[0]): return
 	_accepted = director.cancel_strategy_move(player, day, row[0]) if row[1] < 0 else director.plan_strategy_move(player, day, row[0], Vector2i(row[1], row[2]), row[3])
 
-func _ready_changed(player: int, day: int, _committed: bool) -> void:
+func _ready_changed(player: int, _day: int, _committed: bool) -> void:
 	if remote_shop_open(player):
-		link.abort("Finish the remote shop visit first.")
+		if link.is_host and player != link.local_player: link.drop_player(player)
+		else: link.abort("Finish the remote shop visit first.")
 		return
-	if player == link.local_player:
-		turn_committed = true
-		if not link.local_authority: message.emit("Waiting for the other commander…")
+	if player == link.local_player: turn_committed = true
+	if turn_committed and not link.local_authority: _tell_waiting()
 	if not link.is_host: return
-	if link.local_authority:
-		if not director.submit_strategy_turn(player, day): link.abort("End Turn was refused by the map.")
-		return
 	_wire_ready.append(player)
-	for commander: int in _wire_ready:
+	_submit_ready()
+
+## Whom the night still waits for.
+func _tell_waiting() -> void:
+	var waiting := link.unready_players()
+	if waiting.is_empty(): return
+	if not ELFirstScenario.alive(director.state, link.local_player):
+		message.emit("Your castle has fallen. You can watch the others play on, or leave the match.")
+		return
+	if waiting.size() == 1 and link.players.size() - link.computers.size() == 2: message.emit("Waiting for the other commander…")
+	else: message.emit(ELRemakeText.t("Waiting for: %s", profile) % ", ".join(waiting.map(commander_title)))
+
+func _submit_ready() -> void:
+	# The night begins with the last living commander, and its checkpoint only
+	# after the defeated ones, who follow the match, have confirmed the day.
+	for commander: int in director.strategy_commanders():
+		if not ELFirstScenario.alive(director.state, commander) and not _wire_ready.has(commander): return
+	for commander: int in _wire_ready.duplicate():
 		if not ELFirstScenario.alive(director.state, commander) or director.strategy_ready(commander): continue
-		var other := link.remote_player if commander == link.local_player else link.local_player
-		if not ELFirstScenario.alive(director.state, other) and not _wire_ready.has(other): continue
-		if not director.submit_strategy_turn(commander, day):
+		if not director.submit_strategy_turn(commander, director.state.day):
 			link.abort("End Turn was refused by the map.")
 			return
 		if not director.strategy.is_empty():
@@ -528,12 +596,15 @@ func _host_presentation(data: Dictionary) -> void:
 		var encounter := director.encounter
 		_battle_id += 1
 		_clear_battle()
-		var forfeit := link.local_authority and director.strategic_forfeit_winner(encounter.hero_id, encounter.opponent_id) >= 0
-		var guest_side := -1 if link.local_authority and not forfeit else _side_of(link.remote_player)
-		if not relay.attach(_battle_id, encounter.battle, true, _side_of(link.local_player), guest_side, int(_setup.combat_seconds)):
+		var winner := director.strategic_forfeit_winner(encounter.hero_id, encounter.opponent_id)
+		var guest_sides: Array[int] = []
+		for guest: int in link.guest_players():
+			if _side_of(guest) >= 0: guest_sides.append(_side_of(guest))
+		if not relay.attach(_battle_id, encounter.battle, true, _side_of(link.local_player), guest_sides, int(_setup.combat_seconds)):
 			link.abort("The strategic battle could not be opened.")
 			return
-		if forfeit: relay.guest_departed()
+		_battle_digest = relay.digest()
+		if winner >= 0: relay.forfeit(1 if winner == encounter.hero_id else 0)
 		if not link.local_authority: _battle_deadline = Time.get_ticks_msec() + 45000
 		_send_world = true
 	elif data.kind == "strategy_phase" and data.phase == "planning":
@@ -546,47 +617,48 @@ func _side_of(player: int) -> int:
 	if int(director.state.object(encounter.opponent_id).owner) == player: return 1
 	return -1
 
-func _publish_world() -> void:
+func _publish_world(targets: Array[int]) -> void:
 	var document := _codec.encode(director)
 	if document.is_empty():
 		link.abort("The strategic map could not be synchronized.")
 		return
-	var player := link.remote_player
-	document.world.current_player = player
-	document.world.main_hero = -1
-	for actor: Dictionary in director.state.objects.values():
-		if actor.type == "hero" and actor.owner == player and actor.alive:
-			document.world.main_hero = actor.uid
-			break
-	if not document.world.outcome.is_empty():
-		document.world.outcome = "win" if ELFirstScenario.alive(director.state, player) else "lose"
-	var visit := _active_shop.slice(0, 2) if not _active_shop.is_empty() and _active_shop[2] == player else []
-	# Earlier builds read only the notice shapes they know how to present.
-	var turns := _site_cues.filter(func(cue: Array) -> bool: return cue.size() != 4 or cue[3] != "runes")
-	var settlements := turns.filter(func(cue: Array) -> bool: return cue.size() < 5)
-	var legacy_sites := settlements.filter(func(cue: Array) -> bool: return cue.size() < 4)
-	var captures := legacy_sites.filter(func(cue: Array) -> bool: return cue.size() == 3)
-	var shops := captures.filter(func(cue: Array) -> bool:
-		return director.state.object(int(cue[0])).get("type") in SHOP_CAPTURE_TYPES)
-	var checkpoint := {"world": document, "battle": relay.battle_id, "pickups": _guest_pickups,
-		"shop": visit, "captures": captures, "shop_captures": shops, "remote_shop": _remote_shops.get(player, []),
-		"recruit": _guest_recruit, "summons": _summon_cues}
-	if captures.size() != legacy_sites.size(): checkpoint.site_notices = legacy_sites
-	if legacy_sites.size() != settlements.size(): checkpoint.settlement_notices = settlements
-	if settlements.size() != turns.size(): checkpoint.turn_notices = turns
-	if turns.size() != _site_cues.size(): checkpoint.action_notices = _site_cues
-	if link.publish_snapshot(director.state.day, checkpoint):
-		_guest_pickups.clear()
-		_guest_recruit = -1
-		_summon_cues.clear()
-		_site_cues.clear()
-	else:
+	var outcome: String = document.world.outcome
+	var everyone := link.guest_players().all(func(guest: int): return targets.has(guest))
+	var own: Dictionary[int, Dictionary] = {}
+	for player: int in targets:
+		# The world is the host's; each commander looks at it as its own.
+		var view := {"current_player": player, "main_hero": -1, "outcome": outcome}
+		for actor: Dictionary in director.state.objects.values():
+			if actor.type == "hero" and actor.owner == player and actor.alive:
+				view.main_hero = actor.uid
+				break
+		if not outcome.is_empty(): view.outcome = "win" if ELFirstScenario.alive(director.state, player) else "lose"
+		var visit := _active_shop.slice(0, 2) if not _active_shop.is_empty() and _active_shop[2] == player else []
+		var pickups := _guest_pickups.filter(func(entry: Array): return entry[2] == player).map(func(entry: Array): return entry.slice(0, 2))
+		own[player] = {"view": view, "battle": relay.battle_id, "pickups": pickups,
+			"shop": visit, "notices": _site_cues_for(player), "remote_shop": _remote_shops.get(player, []),
+			"recruit": _guest_recruits.get(player, -1), "summons": _summon_cues if everyone else [], "computers": link.computers}
+	if not link.publish_snapshot(director.state.day, document, own):
 		link.abort("The strategic checkpoint could not be sent.")
+		return
+	for player: int in targets: _guest_recruits.erase(player)
+	if not everyone:
+		_guest_pickups.assign(_guest_pickups.filter(func(entry: Array): return not targets.has(entry[2])))
+		return
+	_guest_pickups.clear()
+	_summon_cues.clear()
+	_site_cues.clear()
 
 func _received_world(day: int, document: Dictionary) -> void:
 	if not document.get("world") is Dictionary or not ELLuaSave._integer(document.get("battle"), 0, 0x7fffffff):
 		link.abort("Invalid strategic checkpoint.")
 		return
+	var view: Variant = document.get("view")
+	if (not view is Dictionary or view.size() != 3 or not ELLuaSave._integer(view.get("current_player"), 1, 0x7fffffff)
+		or not ELLuaSave._integer(view.get("main_hero"), -1, 0x7fffffff) or view.get("outcome") not in ["", "win", "lose"] or not document.world.get("world") is Dictionary):
+		link.abort("Invalid strategic checkpoint.")
+		return
+	document.world.world.merge(view, true)
 	var summons: Variant = document.get("summons", [])
 	if not summons is Array or _summon_cues.size() + summons.size() > 32:
 		link.abort("Invalid strategic summon cues.")
@@ -595,11 +667,7 @@ func _received_world(day: int, document: Dictionary) -> void:
 		if not cue is Array or cue.size() != 2 or not ELLuaSave._integer(cue[0], 0, 0x7fffffff) or not ELGlobalSpells.SUMMONS.has(cue[1]):
 			link.abort("Invalid strategic summon cue.")
 			return
-	var sites: Variant = []
-	for key: String in ["action_notices", "turn_notices", "settlement_notices", "site_notices", "captures", "shop_captures"]:
-		if document.has(key):
-			sites = document[key]
-			break
+	var sites: Variant = document.get("notices", [])
 	if not sites is Array or _site_cues.size() + sites.size() > MAX_SITE_NOTICES:
 		link.abort("Invalid strategic site notices.")
 		return
@@ -707,7 +775,8 @@ func _open_snapshot() -> void:
 	# director is a network game's all the same (never free movement).
 	var seats: Array[int] = []
 	seats.assign(_setup.get("players", []))
-	if not restored.director.restore_network_seats(seats):
+	var computers := ELNetworkStrategy._seat_list(document.get("computers", []))
+	if not restored.director.restore_network_seats(seats, computers):
 		restored.state.close()
 		link.abort("The strategic checkpoint does not match this game's commanders.")
 		return
@@ -717,7 +786,7 @@ func _open_snapshot() -> void:
 	turn_committed = not director.strategy.is_empty() or (same_planning and turn_committed)
 	var id := int(document.battle)
 	if ((director.encounter != null) != (id > 0) or (id > 0 and not relay.attach(id, director.encounter.battle, false,
-		_side_of(link.remote_player), _side_of(link.local_player), int(_setup.combat_seconds)))):
+		_side_of(link.local_player), [] as Array[int], int(_setup.combat_seconds)))):
 		director.state.close()
 		director = null
 		link.abort("The strategic battle does not match its checkpoint.")
@@ -758,23 +827,37 @@ func _valid_shop_visit(next: ELAdventureDirector, visit: Variant, remote: bool) 
 		return false
 	return next.strategy_shop_trade(link.local_player, int(visit[0]), int(visit[1]), remote) != null
 
-func _received_battle(id: int, payload: Array) -> void:
-	if id != relay.battle_id or relay.duel == null:
+func _received_battle(player: int, id: int, payload: Array) -> void:
+	if link.is_host:
+		_received_guest_battle(player, id, payload)
+	elif id != relay.battle_id or relay.duel == null:
 		link.abort("A command arrived for a different strategic battle.")
-	elif link.is_host and payload.size() == 2 and payload[0] == "ready" and not _guest_battle_ready and payload[1] == relay.digest():
-		_guest_battle_ready = true
-		_start_battle_if_ready()
-	elif not link.is_host and payload == ["go"] and _own_battle_ready and not battle_started:
+	elif payload == ["go"] and _own_battle_ready and not battle_started:
 		_battle_began()
 	elif not battle_started or not relay.receive(id, payload):
 		link.abort("The strategic battle command was refused.")
 
+func _received_guest_battle(player: int, id: int, payload: Array) -> void:
+	# An order can be on its way when the battle ends without it.
+	if id < _battle_id or (id == _battle_id and relay.duel == null): return
+	var good := false
+	if id == relay.battle_id and payload.size() == 2 and payload[0] == "ready":
+		good = not _guests_in_battle.has(player) and payload[1] == _battle_digest
+		if good:
+			_guests_in_battle.append(player)
+			_start_battle_if_ready()
+	elif id == relay.battle_id and battle_started and _side_of(player) >= 0: good = relay.receive(id, payload, _side_of(player))
+	if not good: link.drop_player(player)
+
 func _start_battle_if_ready() -> void:
-	if battle_started or not (_own_battle_ready and _guest_battle_ready): return
-	if link.send_battle(relay.battle_id, ["go"]):
-		_battle_deadline = 0
-		_battle_began()
-	else: link.abort("The strategic battle could not start.")
+	if battle_started or not _own_battle_ready: return
+	for guest: int in link.guest_players():
+		if not _guests_in_battle.has(guest): return
+	if not link.local_authority and not link.send_battle(relay.battle_id, ["go"]):
+		link.abort("The strategic battle could not start.")
+		return
+	_battle_deadline = 0
+	_battle_began()
 
 func observes_battle() -> bool:
 	return relay.duel != null and relay.local_side < 0
@@ -789,8 +872,12 @@ func _battle_began() -> void:
 
 func _observer_text(key: String, fallback: String) -> String:
 	var state := director.state
-	var name := ELFirstScenario.player_name(state, link.remote_player).strip_edges()
-	return ELFirstScenario.text(state, key, fallback).strip_edges().replace("%s", name)
+	# The people in it; a commander the computer leads is not named.
+	var names: Array[String] = []
+	for uid: int in [director.encounter.hero_id, director.encounter.opponent_id] if director.encounter != null else []:
+		var owner := int(state.object(uid).get("owner", 0))
+		if link.players.has(owner) and not link.computers.has(owner): names.append(commander_title(owner))
+	return ELFirstScenario.text(state, key, fallback).strip_edges().replace("%s", " — ".join(names))
 
 func _tick_battle(delta: float) -> void:
 	relay.poll(_presentation_idle())
@@ -816,7 +903,7 @@ func _clear_battle() -> void:
 	relay.detach()
 	battle_started = false
 	_own_battle_ready = false
-	_guest_battle_ready = false
+	_guests_in_battle.clear()
 	_finished = false
 	_battle_deadline = 0
 	_observer_ai_clock = 0.0

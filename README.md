@@ -134,7 +134,7 @@ With Etherlords II installed, select **Autochess** on the main menu. Nine heroes
 
 ## Multiplayer
 
-Duels in both games, the Etherlords I strategic preview for two human commanders and online autochess can be played through an online room code (no ports to open, also in the browser) or, in native builds, over LAN and direct IP. A duel or autochess player whose connection drops can join again and take their seat back. See the [multiplayer guide](https://demiurges.wwworm.com/wiki/en/duel) for supported map actions and connection details.
+Duels in both games, Etherlords I strategic games for up to eight people and online autochess can be played through an online room code (no ports to open, also in the browser) or, in native builds, over LAN and direct IP. A duel or autochess player whose connection drops can join again and take their seat back. See the [multiplayer guide](https://demiurges.wwworm.com/wiki/en/duel) for supported map actions and connection details.
 
 ## Current limitations
 

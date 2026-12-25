@@ -79,9 +79,11 @@ var fight_neutral_monsters := false:
 		fight_neutral_monsters = value
 		_sync_guard_balance()
 var free_queue: Array = []
-var _strategic_ai := -1
-var _strategic_handoff_day := -1
+## Commanders the computer took over from a player who left, each with the day
+## whose night was already under way then (-1 when it was not).
+var _strategic_ais: Dictionary[int, int] = {}
 var _strategic_forfeits := {}
+var _strategic_forfeit_day := -1
 var _strategic_ready: Array[int] = []
 var interception := ELInterception.new()
 ## Second game: completed player rounds (Hook_EndOfTurn's argument; saved).
@@ -556,68 +558,78 @@ func cancel_order(id: int) -> bool:
 
 ## Bind human commanders before accepting orders. Single-player keeps its
 ## original local commander and still lets the AI plan at night.
-func bind_strategy_players(players: Array[int], local_authority := false) -> bool:
+## `computers`: the commanders of a saved match the computer leads from now on.
+func bind_strategy_players(players: Array[int], computers: Array[int] = []) -> bool:
 	if not _strategic_players.is_empty() or not ELFirstScenario.applies(state) or bool(state.scenario.get("campaign", false)): return false
 	if players.size() < 2 or not players.has(state.current_player) or not can_move() or not movement.is_empty(): return false
-	if local_authority and (players.size() != 2 or players[0] != state.current_player): return false
+	if computers.has(state.current_player): return false
 	var unique := {}
 	for player: int in players:
 		if unique.has(player) or not state.players.has(player): return false
-		if not ELFirstScenario.alive(state, player) and (not local_authority or player != players[1]): return false
+		if not ELFirstScenario.alive(state, player) and not computers.has(player): return false
 		unique[player] = true
+	for player: int in computers:
+		if not unique.has(player): return false
 	_strategic_players.assign(players)
+	for player: int in computers: _strategic_ais[player] = -1
 	_sync_guard_balance()
 	network_session = true
-	if local_authority: _strategic_ai = players[1]
 	return true
 
 ## A guest's director restored from the host's checkpoint: the seats of the
 ## network game, without bind_strategy_players' start-of-game conditions (a
 ## checkpoint may come mid-battle, at night or after an elimination). The
 ## guest only previews routes; the host decides every move.
-func restore_network_seats(players: Array[int]) -> bool:
+func restore_network_seats(players: Array[int], computers: Array[int] = []) -> bool:
 	if not ELFirstScenario.applies(state) or players.size() < 2: return false
 	var unique := {}
 	for player: int in players:
 		if unique.has(player) or not state.players.has(player): return false
 		unique[player] = true
 	_strategic_players.assign(players)
+	for player: int in computers: _strategic_ais[player] = -1
 	_sync_guard_balance()
 	network_session = true
 	return true
 
 func is_strategy_human(player: int) -> bool:
-	return player == state.current_player if _strategic_players.is_empty() else player != _strategic_ai and _strategic_players.has(player)
+	return player == state.current_player if _strategic_players.is_empty() else not _strategic_ais.has(player) and _strategic_players.has(player)
 
 ## Orders already committed for this night keep the departed player's rules.
 func is_human_strategy_order(player: int) -> bool:
-	return is_strategy_human(player) or (player == _strategic_ai and _strategic_handoff_day == state.day and not strategy.is_empty())
+	return is_strategy_human(player) or (_strategic_ais.get(player, -1) == state.day and not strategy.is_empty())
 
 func strategy_commanders() -> Array[int]:
-	var commanders := _strategic_players.duplicate()
-	commanders.erase(_strategic_ai)
+	var commanders: Array[int] = []
+	for player: int in _strategic_players:
+		if not _strategic_ais.has(player): commanders.append(player)
 	return commanders
 
 func strategy_seats() -> Array[int]:
 	return _strategic_players.duplicate()
 
 func replace_strategy_guest(player: int) -> void:
-	_strategic_ai = player
-	_strategic_handoff_day = state.day if not strategy.is_empty() else -1
+	var night := state.day if not strategy.is_empty() else -1
+	_strategic_ais[player] = night
+	# The others end the day again, now without this commander.
 	_strategic_ready.clear()
 	# Only battle records already queued at departure can be forfeited.
-	_strategic_forfeits.clear()
+	if _strategic_forfeit_day != night: _strategic_forfeits.clear()
+	_strategic_forfeit_day = night
 	var from := int(strategy.index) if strategy.get("phase") == "combat" else 0
 	for pair: Array in strategy.get("combats", []).slice(from):
 		var first := int(pair[0])
 		var second := int(pair[1])
 		var first_left: bool = state.object(first).get("owner") == player
 		var second_left: bool = state.object(second).get("owner") == player
-		if first_left != second_left:
-			_strategic_forfeits[Vector2i(mini(first, second), maxi(first, second))] = second if first_left else first
+		if first_left == second_left: continue
+		var key := Vector2i(mini(first, second), maxi(first, second))
+		# Both players are gone: two computer commanders fight it out.
+		if _strategic_forfeits.has(key): _strategic_forfeits.erase(key)
+		else: _strategic_forfeits[key] = second if first_left else first
 
 func strategic_forfeit_winner(first: int, second: int) -> int:
-	if _strategic_handoff_day != state.day or strategy.get("phase") != "combat": return -1
+	if _strategic_forfeit_day != state.day or strategy.get("phase") != "combat": return -1
 	return int(_strategic_forfeits.get(Vector2i(mini(first, second), maxi(first, second)), -1))
 
 func strategy_ready(player: int) -> bool:

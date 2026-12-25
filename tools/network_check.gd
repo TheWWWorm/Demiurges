@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless multiplayer check: a host and a guest in one process connect over
 ## ENet on 127.0.0.1 for online autochess (Etherlords II), network duels (both
-## editions), sealed duels (Etherlords II) and the strategic game (Etherlords I), then exchange a few
+## editions), sealed duels and a round table (Etherlords II) and the strategic
+## game (Etherlords I), then exchange a few
 ## messages and confirm both sides stay in sync. Folders default to the ones
 ## saved in the game's settings:
 ##
@@ -13,7 +14,11 @@ extends SceneTree
 ## the same rooms and routing as RelayRoom in worker.js), so the relay path
 ## is checked without the internet. Without --relay, the strategic game still
 ## plays once through the local stand-in, as it is the one that uses more
-## than one channel.
+## than one channel; so does the round table, which needs rooms.
+##
+## With --ladder=ws://127.0.0.1:8787/ladder the rated games are played too:
+## two accounts are made, matched and rated on that server. Never point it at
+## the live site.
 
 var failures: Array[String] = []
 var _local_relay: LocalRelay
@@ -55,6 +60,9 @@ func _wait(cond: Callable, polls: Array[Callable], seconds := 20.0) -> bool:
 		OS.delay_msec(5)
 	return false
 
+## --only=rules, table, leaves, rated, rated_first, rated_table, direct or relay runs that
+## part alone; only the two rated ones must not run at the same time as others
+## of their kind on one server.
 func _run() -> void:
 	var el1 := _profile("el1")
 	var el2 := _profile("el2")
@@ -69,8 +77,23 @@ func _run() -> void:
 		while _local_relay.start(port) != OK and port < 27400: port += 1
 		relay = "ws://127.0.0.1:%d/relay" % port
 	OS.set_environment("DEMIURGES_RELAY", relay)
-	if el2 != null: _sealed_rules(el2)
-	modes.append(relay)
+	if el2 != null:
+		var only := _arg("only", "")
+		var rated := _arg("ladder", "")
+		OS.set_environment("DEMIURGES_LADDER", rated)
+		if only in ["", "rules"]:
+			_sealed_rules(el2)
+			_table_rules(el2)
+		if only in ["", "table"]: await _table(el2)
+		if only in ["", "leaves"]: await _table_leaves(el2)
+		if not rated.is_empty() and only in ["", "rated"]: await _rated(el2, "separate")
+		if not rated.is_empty() and only in ["", "rated_first"] and el1 != null: await _rated(el1, "first_duel")
+		if not rated.is_empty() and only in ["", "rated_table"]: await _rated_table(el2)
+	match _arg("only", ""):
+		"": modes.append(relay)
+		"direct": pass
+		"relay": modes = [relay]
+		_: modes.clear()
 	for mode: String in modes:
 		print("#### %s" % ("relay " + mode if not mode.is_empty() else "direct (ENet)"))
 		var all := mode.is_empty() or not strategic_only
@@ -357,6 +380,245 @@ func _duel_rejoin(profile: ELProfile, port: int, tag: String, host: ELNetworkDue
 
 # --- Sealed duels (EL2) ----------------------------------------------------
 ## The deal and the deck rules, over many seeds.
+func _table_rules(profile: ELProfile) -> void:
+	print("== Round table rules (EL2) ==")
+	var draft := ELTableDraft.new()
+	check(not draft.begin(profile, 6, 1) and draft.begin(profile, 4, 1), "a table seats four or eight")
+	var spells := profile.table("CombatSpells")
+	var counts := {}
+	for entry in draft.pack(0):
+		var kind := "skill" if ELTableDraft.is_skill(entry) else String(spells[entry].Rarity)
+		counts[kind] = int(counts.get(kind, 0)) + 1
+	check(counts == {"Cantrip": 10, "Common": 21, "Rare": 21, "Unique": 20, "skill": 5}, "a pack has 72 cards and 5 skills")
+	var second := draft.pack(1)
+	check(draft.choose(0, 3) and draft.choose(0, 4) and not draft.ready() and not draft.choose(0, 77), "a choice can be changed until all have chosen")
+	var wanted := draft.pack(0)[4]
+	draft.advance()
+	check(draft.picks[0] == [wanted] and draft.pack(0).size() == 76 and draft.pack(0).all(func(entry: String) -> bool: return entry in second), "packs move on by a seat")
+	while not draft.finished(): draft.advance()
+	check(draft.picks.all(func(taken: Array) -> bool: return taken.size() == 77), "all packs are drafted to the end")
+	check(range(4).all(func(seat: int) -> bool: return not ELSealed.colours(profile, ELTableDraft.pool(draft.picks[seat])).is_empty()), "computer players draft a deck")
+	check(ELTableDraft.seconds(0) == 20 and ELTableDraft.seconds(76) == 8, "the time to choose shrinks from 20 to 8 seconds")
+	check(ELTableDraft.skills(["#HEAL0", "#HEAL2", "#PRVD0", "#MSTR1", "#REGN1", "#SUPR1", "#CONC0", "#CNLG2"]) == {"PRVD": 0, "CNLG": 2, "HEAL": 2, "MSTR": 1, "REGN": 1}, "a hero has the five best skills drafted")
+	var bracket := ELTableDraft.new_bracket([2, 0, 3, 1])
+	ELTableDraft.settle(bracket, 0, 0, 0)
+	ELTableDraft.settle(bracket, 0, 1, -1)
+	check(bracket == [[[2, 0, 0], [3, 1, -1]], [[0, -1, null]]] and ELTableDraft.pairing_of(bracket, 0) == [1, 0] and ELTableDraft.pairing_of(bracket, 2).is_empty(), "the knockout seats its winners")
+	check(ELTableDraft.checked_bracket(JSON.parse_string(JSON.stringify(bracket)), 4) == bracket and ELTableDraft.checked_bracket([[[0, 9, null]]], 2).is_empty(), "a bracket is checked when it arrives")
+
+## Drives a table to the end of its draft with quick choices.
+func _draft_through(tables: Array, polls: Array[Callable]) -> bool:
+	return await _wait(func() -> bool:
+		for one: ELRoundTable in tables:
+			if one.stage == ELRoundTable.Stage.DRAFT and one.choice < 0: one.pick(one.step % one.pack.size())
+		return tables.all(func(one: ELRoundTable) -> bool: return one.stage >= ELRoundTable.Stage.DUELS), polls, 60.0)
+
+## Plays the match two tables' players have against each other; side 0 loses
+## every round. Returns whether it went through.
+func _table_match(profile: ELProfile, one: ELRoundTable, two: ELRoundTable, polls: Array[Callable]) -> bool:
+	var first := one if one.pair.role == "host" else two
+	var second := two if first == one else one
+	var duels: Array[ELNetworkDuel] = []
+	for who: ELRoundTable in [first, second]:
+		var duel := ELNetworkDuel.new()
+		duel.relay_room = who.pair.room
+		duel.table = who.duel_table(300, null)
+		duel.closed.connect(func(reason: String): print("  closed: ", reason))
+		duels.append(duel)
+	if duels[0].host(profile, ELNetworkDuel.PORT, "", ELDuelMatch.arenas(profile)[0], 1, 1, false, 0, 0, ELSealed.TABLE) != OK: return false
+	await _hosted(duels[0])
+	duels[1].join(profile, "", ELNetworkDuel.PORT)
+	var all: Array[Callable] = polls.duplicate()
+	for duel in duels: all.append(func(): duel.poll(true))
+	if not await _wait(func(): return duels[0].building_sealed() and duels[1].building_sealed(), all, 6.0):
+		return false
+	check(duels[0].sealed_deck.pool == first.pools[first.seat] and duels[1].sealed_deck.pool == second.pools[second.seat] and duels[1].sealed_deck.skills == second.skills[second.seat], "both build from what they drafted")
+	for duel in duels: duel.confirm_sealed()
+	if not await _wait(func(): return duels[0].live and duels[1].live, all): return false
+	check(duels[0]._digest() == duels[1]._digest() and duels[0]._turn_seconds == 40 and duels[1]._turn_seconds == 40, "the duel starts in sync with 40-second turns")
+	for i in 2:
+		await _lose_round(duels[0], duels[1], all, 0)
+		if i == 0:
+			for duel in duels: duel.continue_round()
+			await _wait(func(): return duels[0]._round_index == 1 and duels[1]._round_index == 1, all)
+	var done := duels.all(func(duel: ELNetworkDuel) -> bool: return duel.match_state != null and duel.match_state.finished())
+	first.report(duels[0].match_state.result(0))
+	second.report(duels[1].match_state.result(1))
+	for duel in duels: duel.close()
+	return done
+
+func _table(profile: ELProfile) -> void:
+	print("== Round table (EL2) ==")
+	var host := ELRoundTable.new()
+	var guest := ELRoundTable.new()
+	var log := []
+	host.closed.connect(func(r): log.append("host closed: " + r))
+	guest.closed.connect(func(r): log.append("guest closed: " + r))
+	check(host.host(profile, "Demiurge") == OK, "a table opens")
+	await _hosted(host)
+	check(ELRoundTable.code_of("t-" + host.room.to_lower()) == host.room and ELRoundTable.code_of(host.room).is_empty(), "a table's code is told from a duel's")
+	# Both players of this process have one token; the guest needs its own.
+	check(guest.join(profile, host.room, "Demiurge") == OK, "a guest joins")
+	guest._token = "0123456789abcdef0123456789abcdef"
+	var polls: Array[Callable] = [host.poll, guest.poll]
+	check(await _wait(func(): return host.seats.size() == 2 and guest.seats.size() == 2, polls), "both see each other")
+	check(guest.seat == 1 and guest.seat_name(1) == "Demiurge 2", "the same name gets a number")
+	guest.rename("Vital")
+	host.set_size(4)
+	check(await _wait(func(): return host.seat_name(1) == "Vital" and guest.size == 4, polls), "names and seats can be changed before the start")
+	check(host.start(), "the draft starts")
+	check(await _wait(func(): return guest.stage == ELRoundTable.Stage.DRAFT, polls), "the guest gets a pack")
+	check(guest.pack == host._draft.pack(1) and guest.pack != host.pack and guest.seats.size() == 4 and not guest.human(3), "it is its own, and computers have the other seats")
+	host.pick(0)
+	check(await _wait(func(): return guest.decided == [true, false, true, true], polls), "everybody sees who has chosen")
+	guest.pick(5)
+	var wanted := guest.pack[5]
+	check(await _wait(func(): return guest.step == 1, polls) and guest.taken == [wanted] and guest.pack.size() == 76, "the packs move on when all have chosen")
+	# A guest drops and comes back to the pack in hand.
+	guest._peer.close()
+	check(await _wait(func(): return host.seats[1].peer == 0, polls), "the host sees a guest drop")
+	host.pick(0)
+	await _wait(func(): return host.step == 2, polls)
+	check(host._draft.picks[1].size() == 2, "the table chooses for an absent player")
+	guest._retry_at = 0
+	check(await _wait(func(): return guest.step == 2 and guest.taken.size() == 2 and guest._peer != null, polls), "the guest returns to the draft")
+	check(await _draft_through([host, guest], polls), "the draft runs to its end")
+	check(await _wait(func(): return not host.bracket.is_empty() and guest.bracket == host.bracket, polls), "both see the knockout")
+	check(host.pools == guest.pools and host.skills == guest.skills and host.pools.size() == 4, "everybody knows all pools")
+	var met := false
+	for turn in 4:
+		await _wait(func(): return host.stage == ELRoundTable.Stage.OVER or not host.pair.is_empty() or not guest.pair.is_empty(), polls)
+		if host.stage == ELRoundTable.Stage.OVER: break
+		if not host.pair.is_empty() and host.pair.role != "computer":
+			await _wait(func(): return not guest.pair.is_empty(), polls)
+			check(host.pair.room == guest.pair.room and host.pair.other == 1 and guest.pair.other == 0 and host.pair.role != guest.pair.role, "the two are sent to one room")
+			check(await _table_match(profile, host, guest, polls), "their match is played")
+			met = true
+		else:
+			for one: ELRoundTable in [host, guest]:
+				if not one.pair.is_empty() and one.pair.role == "computer": one.report(1)
+		await _wait(func(): return false, polls, 0.3)
+	check(met, "the two people met in the knockout")
+	check(await _wait(func(): return guest.stage == ELRoundTable.Stage.OVER and host.stage == ELRoundTable.Stage.OVER, polls) and ELTableDraft.champion(host.bracket) in [0, 1], "the table has a winner")
+	check(log.is_empty(), "the table ran without failures %s" % [log])
+	host.close()
+	guest.close()
+
+func _table_leaves(profile: ELProfile) -> void:
+	print("== Round table: leaving (EL2) ==")
+	var host := ELRoundTable.new()
+	var guest := ELRoundTable.new()
+	var reasons := []
+	guest.closed.connect(func(r): reasons.append(r))
+	host.host(profile, "Host")
+	await _hosted(host)
+	host.set_size(4)
+	guest.join(profile, host.room, "Guest")
+	var polls: Array[Callable] = [host.poll, guest.poll]
+	await _wait(func(): return host._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and guest._closed, polls, 5.0)
+	check(reasons == ["This player has already joined the tournament."], "one player cannot sit down twice")
+	guest = ELRoundTable.new()
+	guest.join(profile, host.room, "Guest")
+	guest._token = "0123456789abcdef0123456789abcdef"
+	polls = [host.poll, guest.poll]
+	await _wait(func(): return host.seats.size() == 2, polls)
+	host.start()
+	check(await _draft_through([host, guest], polls), "a second table drafts")
+	await _wait(func(): return not guest.bracket.is_empty(), polls)
+	# The stand-in relay loses a goodbye that arrives together with the end of
+	# the connection; the real one delivers it.
+	if _local_relay != null:
+		guest._send(1, ["leave"])
+		await _wait(func(): return ELTableDraft.pairing_of(host.bracket, 1).is_empty(), polls, 5.0)
+	guest.close()
+	host.report(-1, "9:9")
+	check(await _wait(func(): return ELTableDraft.pairing_of(host.bracket, 1).is_empty(), [host.poll], 5.0), "who leaves the knockout is out")
+	for turn in 3:
+		if not host.pair.is_empty(): host.report(1)
+		await _wait(func(): return host.stage == ELRoundTable.Stage.OVER, [host.poll], 1.0)
+	check(ELTableDraft.champion(host.bracket) == 0, "the table goes on without them")
+	host.close()
+
+func _account(name: String) -> ELLadder:
+	var ladder := ELLadder.new(Crypto.new().generate_random_bytes(32).hex_encode())
+	ladder.connect_up()
+	await _wait(func(): return ladder.state == ELLadder.State.NEW, [ladder.poll])
+	ladder.register(name + str(randi() % 1000000))
+	await _wait(func(): return ladder.state == ELLadder.State.IDLE, [ladder.poll])
+	return ladder
+
+func _rated(profile: ELProfile, mode: String) -> void:
+	print("== Rated duel (%s) ==" % profile.id.to_upper())
+	var kind: String = ELLadder.MODES[mode]
+	var one: ELLadder = await _account("One")
+	var two: ELLadder = await _account("Two")
+	check(one.account.ratings.duel.rating == 100 and two.account.level == 1, "two accounts are made")
+	var polls: Array[Callable] = [one.poll, two.poll]
+	var ready := {}
+	one.match_ready.connect(func(info): ready[one] = info)
+	two.match_ready.connect(func(info): ready[two] = info)
+	for ladder: ELLadder in [one, two]: ladder.find_opponent(mode, ELLadder.rules_of(profile))
+	check(await _wait(func(): return one.state == ELLadder.State.FOUND and two.state == ELLadder.State.FOUND, polls), "they find each other")
+	check(one.offer.name == two.account.name, "each sees who it is")
+	for ladder: ELLadder in [one, two]: ladder.answer(true)
+	check(await _wait(func(): return ready.size() == 2, polls) and ready[one].room == ready[two].room and ready[one].role != ready[two].role, "and are sent to one room")
+	one.report(ready[one]["match"], 1)
+	# The line is down when the game ends: the report is sent later.
+	two._socket.close(-1)
+	await _wait(func(): return two.state == ELLadder.State.OFFLINE, polls)
+	# This one's report is swallowed first, as if sent on a dead line.
+	two._unconfirmed[int(ready[two]["match"])] = -1
+	check(await _wait(func(): return one.account.ratings[kind].rating == 125, polls), "the winner's rating rises")
+	check(await _wait(func(): return two.state == ELLadder.State.IDLE and two.account.ratings[kind].losses == 1.0, polls), "the loser's is counted after a reconnection")
+	# A result lost on a dead line is sent again by the next connection.
+	check(one._unconfirmed.is_empty(), "a counted result is not sent again")
+	var ranking := []
+	one.ranking_received.connect(func(_kind, rows): ranking.assign(rows))
+	one.ask_ranking(kind, one.account.name)
+	check(await _wait(func(): return ranking.size() == 1, polls) and ranking[0][1] == one.account.name, "a player is found in the ranking")
+	for ladder: ELLadder in [one, two]:
+		ladder.forget()
+		check(await _wait(func(): return ladder.state == ELLadder.State.NEW, polls), "the account is deleted")
+		ladder.close()
+
+func _rated_table(profile: ELProfile) -> void:
+	print("== Rated round table (EL2) ==")
+	var ladders: Array[ELLadder] = []
+	for i in 4: ladders.append(await _account("Seat%d" % i))
+	var polls: Array[Callable] = []
+	for ladder in ladders: polls.append(ladder.poll)
+	var tables := {}
+	for ladder in ladders:
+		ladder.table_ready.connect(func(info: Dictionary):
+			var table := ELRoundTable.new()
+			tables[ladder] = table
+			table.sit(profile, info.room, int(info.seat), info.names)
+			table._token = "%032x" % (int(info.seat) + 1)
+			polls.append(table.poll))
+		ladder.table_moved.connect(func(info: Dictionary): tables[ladder].follow(info.bracket, info.pair))
+		ladder.find_opponent("table", ELLadder.rules_of(profile))
+	check(await _wait(func(): return tables.size() == 4, polls, 45.0), "four players get a table after half a minute")
+	if tables.size() < 4: return
+	var sat: Array = tables.values()
+	# A guest that came before the host's room was open tries again.
+	check(await _wait(func(): return sat.all(func(table: ELRoundTable) -> bool: return table.stage == ELRoundTable.Stage.DRAFT), polls, 45.0), "all four sit down and draft")
+	check(await _draft_through(sat, polls), "the rated draft runs to its end")
+	for turn in 2:
+		await _wait(func(): return sat.filter(func(table: ELRoundTable) -> bool: return not table.pair.is_empty()).size() == (4 if turn == 0 else 2), polls)
+		for ladder: ELLadder in tables:
+			var table: ELRoundTable = tables[ladder]
+			if table.pair.is_empty(): continue
+			ladder.report(table.pair["match"], 1 if table.seat < int(table.pair.other) else -1)
+			table.report(0)
+	check(await _wait(func(): return sat.all(func(table: ELRoundTable) -> bool: return table.stage == ELRoundTable.Stage.OVER), polls), "the server's knockout ends")
+	check(sat.all(func(table: ELRoundTable) -> bool: return ELTableDraft.champion(table.bracket) == 0), "all four see the same winner")
+	check(ladders.map(func(ladder: ELLadder) -> int: return int(ladder.account.ratings.table.rating)).max() == 175, "the winner takes three shares of the pot")
+	for table: ELRoundTable in sat: table.close()
+	for ladder in ladders:
+		ladder.forget()
+		await _wait(func(): return ladder.state == ELLadder.State.NEW, polls)
+		ladder.close()
+
 func _sealed_rules(profile: ELProfile) -> void:
 	print("== Sealed rules (EL2) ==")
 	var spells := profile.table("CombatSpells")
@@ -380,7 +642,7 @@ func _sealed_rules(profile: ELProfile) -> void:
 			for code: String in pool: counts[spells[code].Rarity] = int(counts.get(spells[code].Rarity, 0)) + int(pool[code])
 			if counts != expected: bad.rarity += 1
 			var open := ELSealed.colours(profile, pool)
-			if open.is_empty(): bad.race += 1
+			if open.size() != 4: bad.race += 1
 			for colour in open:
 				races[colour] = true
 				var hero := ELSealed.preset(profile, pool, skills, {"faction": colour, "specialization": "NONE", "cards": ELSealed.suggest(profile, pool, colour)})
@@ -578,30 +840,36 @@ func _strategic(profile: ELProfile) -> void:
 	var log := []
 	host.closed.connect(func(r): log.append("host closed: " + r))
 	guest.closed.connect(func(r): log.append("guest closed: " + r))
-	var players := Vector2i(entry.seats[0].id, entry.seats[1].id)
-	check(host.host(profile, entry.id, 27296, players, 1, 4242) == OK, "strategic host opens port")
+	var seats: Array[int] = [entry.seats[0].id, entry.seats[1].id]
+	check(host.host(profile, entry.id, 27296, seats, 1, 4242) == OK, "strategic host opens port")
 	await _hosted(host)
+	guest.player_name = "Guest"
 	check(guest.join(profile, "127.0.0.1", 27296) == OK, "strategic guest starts connecting")
 	var polls: Array[Callable] = [func(): host.poll(), func(): guest.poll()]
+	check(await _wait(func(): return guest.in_room() and host.name_of(seats[1]) == "Guest", polls, 30.0), "strategic guest is in the room")
+	check(not host.begin(), "strategic host cannot start before the guest agrees")
+	guest.agree(true)
+	check(await _wait(host.can_begin, polls, 5.0) and host.begin(), "strategic host starts the match")
 	check(await _wait(func(): return host.live and guest.live, polls, 30.0), "strategic both sides live")
 	if host.live and guest.live:
-		check(guest.local_player == players.y and host.local_player == players.x, "strategic seats assigned")
+		check(guest.local_player == seats[1] and host.local_player == seats[0] and guest.players == seats, "strategic seats assigned")
 		var got := [null]
 		guest.snapshot_received.connect(func(_d, doc): got[0] = doc)
-		check(host.publish_snapshot(host.current_day, {"probe": 1}), "strategic host publishes snapshot")
+		var own: Dictionary[int, Dictionary] = {seats[1]: {"probe": 1}}
+		check(host.publish_snapshot(host.current_day, {"world": {"shared": 2}}, own), "strategic host publishes snapshot")
 		await _wait(func(): return got[0] != null, polls, 5.0)
-		check(got[0] != null and int(got[0].probe) == 1, "strategic guest receives snapshot")
+		check(got[0] != null and int(got[0].probe) == 1 and int(got[0].world.world.shared) == 2, "strategic guest receives snapshot")
 		var plans := []
 		host.plan_received.connect(func(p, _d, plan): plans.append(p))
 		check(guest.submit_plan(guest.current_day, [[0, -1, -1, -1]]), "strategic guest submits plan")
 		await _wait(func(): return not plans.is_empty(), polls, 5.0)
-		check(plans == [players.y], "strategic host receives guest plan")
+		check(plans == [seats[1]], "strategic host receives guest plan")
 		# Battle frames travel on their own channel.
 		var battles := []
-		guest.battle_received.connect(func(id, payload): battles.append([id, payload]))
+		guest.battle_received.connect(func(from, id, payload): battles.append([from, id, payload]))
 		check(host.send_battle(3, ["probe", "seven"]), "strategic host sends a battle frame")
 		await _wait(func(): return not battles.is_empty(), polls, 5.0)
-		check(battles.size() == 1 and int(battles[0][0]) == 3 and battles[0][1] == ["probe", "seven"], "strategic guest receives the battle frame (%s)" % str(battles))
+		check(battles == [[seats[0], 3, ["probe", "seven"]]], "strategic guest receives the battle frame (%s)" % str(battles))
 	for l in log: print("  ", l)
 	check(log.is_empty(), "strategic no disconnects")
 	guest.close(); host.close()
@@ -642,7 +910,7 @@ class LocalRelay:
 			if state == WebSocketPeer.STATE_OPEN and not s.open:
 				s.open = true
 				_admit(s)
-			while ws.get_ready_state() == WebSocketPeer.STATE_OPEN and int(s.id) > 0 and ws.get_available_packet_count() > 0:
+			while int(s.id) > 0 and ws.get_available_packet_count() > 0:
 				var bytes := ws.get_packet()
 				if ws.was_string_packet(): _control(s, bytes.get_string_from_utf8())
 				else: _route(s, bytes)
