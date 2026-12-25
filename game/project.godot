@@ -1,7 +1,11 @@
 config_version=5
 
 [application]
-config/name="Etherlords Duel"
+config/name="Demiurges"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="godot/app_userdata/Etherlords Duel"
+config/custom_user_dir_name.windows="Godot/app_userdata/Etherlords Duel"
+config/custom_user_dir_name.macos="Godot/app_userdata/Etherlords Duel"
 config/version="0.49.2"
 config/icon="res://icon.png"
 config/windows_native_icon="res://assets/branding/icon.ico"

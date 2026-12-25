@@ -45,6 +45,32 @@ def zig_cc(zig, target, output, name, extra=()):
     run([zig, "cc", "-target", target, *FLAGS, *EXTRA.get(name, []), *extra, "-o", output, HERE / f"{name}.c"])
 
 
+def signature_room(data):
+    """Makes room for a code signature in a thin Mach-O file that has none.
+
+    Zig signs only arm64 and leaves no space after the load commands. Godot's
+    exporter then cannot sign the library, and Apple's codesign overwrites the
+    first instructions. The signature's load command takes 16 bytes, exactly
+    those of the informational LC_SOURCE_VERSION, which is dropped for it.
+    """
+    LC_CODE_SIGNATURE, LC_SOURCE_VERSION = 0x1D, 0x2A
+    count, size = struct.unpack_from("<II", data, 16)
+    at, end, source_version = 32, 32 + size, None
+    for _ in range(count):
+        command, length = struct.unpack_from("<II", data, at)
+        if command == LC_CODE_SIGNATURE:
+            return data
+        if command == LC_SOURCE_VERSION:
+            source_version = (at, length)
+        at += length
+    if source_version is None:
+        raise ValueError("no room for a code signature")
+    at, length = source_version
+    out = bytearray(data[:at] + data[at + length:end] + b"\0" * length + data[end:])
+    struct.pack_into("<II", out, 16, count - 1, size - length)
+    return bytes(out)
+
+
 def fat_macho(slices, output):
     """Joins thin Mach-O files into one universal file (what lipo -create does)."""
     align = 14
@@ -52,7 +78,7 @@ def fat_macho(slices, output):
     entries, blobs = b"", []
     offset = 1 << align
     for path in slices:
-        data = Path(path).read_bytes()
+        data = signature_room(Path(path).read_bytes())
         cputype, cpusubtype = struct.unpack("<ii", data[4:12])
         entries += struct.pack(">iiIII", cputype, cpusubtype, offset, len(data), align)
         blobs.append((offset, data))

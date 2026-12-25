@@ -65,7 +65,7 @@ Download the package for your system from the [Releases](https://github.com/TheW
 
 - **Windows (x86-64):** choose the **Windows launcher** link at the top of the latest release. Extract the entire ZIP into a folder, run `Demiurges Launcher.exe`, and choose **Install Demiurges**. There is one launcher ZIP for both fresh installations and automatic updates. Graphics are checked automatically after installation. The optional full Windows ZIP includes the game for offline installation. The launcher also offers startup graphics settings and a Compatibility recovery launch. Original Etherlords files are still required. Its EN/RU switch defaults to the system language and remembers your choice. It needs .NET Framework 4.8 or newer, included in recent Windows 10 and Windows 11 installations. The program is not signed, so Windows SmartScreen may warn about an unrecognised app; choose **More info → Run anyway**.
 - **Linux (x86-64):** extract the archive and run `Demiurges.x86_64`. If your file manager dropped the executable permission, run `chmod +x Demiurges.x86_64` first.
-- **macOS (Apple silicon and Intel, one universal app):** extract the ZIP and open `Demiurges.app`. The app is not signed or notarized, so macOS may refuse the first start: right-click (or Control-click) the app and choose **Open**, or allow it under **System Settings → Privacy & Security**. You can also run `xattr -dr com.apple.quarantine Demiurges.app` in Terminal.
+- **macOS (Apple silicon and Intel, one universal app):** extract the ZIP and open `Demiurges.app`. The app is not notarized by Apple, so macOS blocks the first start: close the message, open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. If macOS says the app **is damaged and can't be opened**, you have an older download: get the current ZIP, or type `xattr -dr com.apple.quarantine ` in Terminal with a space at the end, drag the app into the window, and press Return. Then open the app as usual. The same steps are in `README - macOS.txt` in the ZIP.
 - **Android 7+ (ARM64 / x86-64), preview:** install the APK; allow your browser or file manager to install apps when it asks. On first start, choose a game data pack (`.elpack`, see [Make a data pack](#make-a-data-pack-elpack)) or the GOG installer (`setup_etherlords*.exe`), which is unpacked without being run. Unpacking the installer takes longer on a phone than on a computer; a data pack is quicker still.
 - **Browser (WebGL 2):** nothing to download; [play the hosted version](https://demiurges.wwworm.com/), see above.
   To host the browser version yourself, use `…-web.zip`. It needs HTTPS (or `localhost`) and the `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` headers (included in its `_headers` file); see [hosting the browser version](docs/hosting.md).
@@ -219,6 +219,20 @@ The GOG installer is unpacked by a small compiled library in [`game/native`](gam
 The Godot export templates for 4.8 must be installed. See [the engine overview](docs/engine_overview.md) for how the code is organised.
 
 For the Windows launcher, install Node.js 26 and run `./tools/build_launcher.ps1 -Test`. Use `tools/export_windows.py` and `tools/package_windows.ps1` to produce a complete distribution and signed update packages. Publish releases with `tools/publish_release.ps1`, which automatically includes and verifies the launcher update feed. See [Windows launcher building, packaging and publication](docs/windows_launcher.md).
+
+### macOS package
+
+The macOS app can be exported on Windows, Linux or macOS. It must carry its own signature, or macOS tells players that the download is damaged:
+
+- Keep **Code Signing** in the macOS export preset on **Built-in (ad-hoc only)** (`codesign/codesign=1`).
+- Check the export log for `CodeSign` and `MachO` errors. Godot writes the ZIP even when signing fails.
+- Do not unpack or change the exported app. Make the package with `python3 tools/package_macos.py build/macos/Demiurges.zip Demiurges-<version>-macos-universal.zip`. It checks the export, keeps the signature and the executable permission, and adds the first-start readme (`docs/macos_first_start.txt`), licenses and import tools beside the app.
+- Build the native libraries with `game/native/build.py`, which leaves room for the signature. Do not run `codesign` on a library built any other way: without that room it damages the Intel code, and the verification below does not notice.
+- On a Mac, check the final package, then start the app once from a downloaded copy:
+
+```sh
+codesign --verify --deep --strict --all-architectures -v "Demiurges.app"
+```
 
 ### Local threaded PT on Windows
 
