@@ -1,7 +1,7 @@
 class_name ELNetworkLobby
 extends AcceptDialog
 ## LAN games can be picked from the session list or joined by address.
-signal requested(hosting: bool, address: String, port: int, deck: String, arena: String, resource_level: int, rounds: int, turn_seconds: int, deck_seconds: int)
+signal requested(hosting: bool, address: String, port: int, deck: String, arena: String, resource_level: int, rounds: int, turn_seconds: int, deck_seconds: int, sealed: int)
 signal preset_confirmed(deck: String)
 signal edit_requested(preset: Dictionary, cap: int)
 
@@ -15,6 +15,10 @@ var _address := LineEdit.new()
 var _port := SpinBox.new()
 var _decks := OptionButton.new()
 var _levels := OptionButton.new()
+## Second game: an ordinary duel or one of the sealed ones (ELSealed).
+var _modes: OptionButton
+## [level, rounds, turn limit, deck limit] to go back to from a sealed mode.
+var _own_rules: Array = []
 var _rounds := SpinBox.new()
 var _turn_limit: SpinBox
 var _deck_limit: SpinBox
@@ -95,6 +99,18 @@ func build(profile: ELProfile, lan := false) -> void:
 	fields.add_child(columns)
 	var setup := group(columns, profile.text("CtrlMuCreateHost" if lan_mode else "CtrlTCPCreate"))
 	var connection := group(columns, profile.text("CtrlMuJoin" if lan_mode else "CtrlTCPJoin"))
+	if profile.id == "el2":
+		_modes = OptionButton.new()
+		_modes.name = "DuelMode"
+		_modes.fit_to_longest_item = false
+		_modes.clip_text = true
+		var duel_text := profile.text("CtrlMM_MultDuel").strip_edges()
+		_modes.add_item(duel_text.capitalize() if duel_text != "CtrlMM_MultDuel" and not duel_text.is_empty() else ELRemakeText.t("Duel", profile), ELSealed.OFF)
+		for mode: int in [ELSealed.SAME, ELSealed.SEPARATE]:
+			_modes.add_item(ELSealed.title(profile, mode), mode)
+			_modes.set_item_tooltip(mode, ELSealed.description(profile, mode))
+		_modes.item_selected.connect(_choose_mode)
+		_field(setup, "Mode", _modes)
 	_field(setup, "Resource cap", _levels)
 	_field(setup, "Rounds", _rounds)
 	if profile.id == "el2":
@@ -157,6 +173,29 @@ func _field(fields: VBoxContainer, caption: String, input: Control) -> Label:
 	fields.add_child(row)
 	return label
 
+func _sealed() -> int:
+	return _modes.get_selected_id() if _modes != null else ELSealed.OFF
+
+## The sealed duels fix every rule but the arena, and bring their own heroes.
+func _choose_mode(_index: int) -> void:
+	var mode := _sealed()
+	if mode != ELSealed.OFF and _own_rules.is_empty():
+		_own_rules = [_levels.selected, _rounds.value, _turn_limit.value, _deck_limit.value]
+		_levels.select(_levels.get_item_index(ELDuelCosts.EL2_UNLIMITED_LEVEL))
+		_rounds.value = ELSealed.ROUNDS
+		_turn_limit.value = ELSealed.TURN_SECONDS
+		_deck_limit.value = ELSealed.DECK_SECONDS
+	elif mode == ELSealed.OFF and not _own_rules.is_empty():
+		_levels.select(_own_rules[0])
+		_rounds.value = _own_rules[1]
+		_turn_limit.value = _own_rules[2]
+		_deck_limit.value = _own_rules[3]
+		_own_rules = []
+	_filter_presets()
+	set_waiting(false)
+	if mode != ELSealed.OFF: _status.text = ELSealed.description(_profile, mode)
+	else: set_status("Host a duel, or enter the host’s room code to join." if relay_mode else "Host a duel, or enter the host’s address to join.")
+
 ## The address field doubles as the room code field.
 func _show_way() -> void:
 	if _address_label == null: return
@@ -189,14 +228,15 @@ func _request(action: StringName) -> void:
 		set_status("Enter the host’s address.")
 		_address.grab_focus()
 		return
-	var deck := String(_decks.get_selected_metadata()) if hosting else ""
+	# A sealed duel can be hosted without any hero preset.
+	var deck := String(_decks.get_selected_metadata()) if hosting and _decks.item_count > 0 else ""
 	var arena := String(_arenas.get_selected_metadata()) if hosting else ""
 	var seconds := int(_turn_limit.value) if hosting and _turn_limit != null else 0
 	var deck_seconds := int(_deck_limit.value) if hosting and _deck_limit != null else 0
 	if not ELNetworkDuel.valid_time_limit(_profile, seconds) or not ELNetworkDuel.valid_time_limit(_profile, deck_seconds):
 		set_status("Set each time limit to 0 or between 10 and 3600 seconds.")
 		return
-	requested.emit(hosting, address, int(_port.value), deck, arena, _levels.get_selected_id(), int(_rounds.value), seconds, deck_seconds)
+	requested.emit(hosting, address, int(_port.value), deck, arena, _levels.get_selected_id(), int(_rounds.value), seconds, deck_seconds, _sealed() if hosting else ELSealed.OFF)
 
 func set_status(message: String) -> void:
 	_status.text = ELRemakeText.t(message, _profile)
@@ -217,12 +257,14 @@ func set_waiting(waiting: bool) -> void:
 	_guest_selecting = false
 	_join.text = _join_caption
 	_update_buttons(waiting)
+	var fixed := waiting or _sealed() != ELSealed.OFF
+	if _modes != null: _modes.disabled = waiting
 	_decks.disabled = waiting
 	_update_editor_buttons()
-	_levels.disabled = waiting
-	_rounds.editable = not waiting
-	if _turn_limit != null: _turn_limit.editable = not waiting
-	if _deck_limit != null: _deck_limit.editable = not waiting
+	_levels.disabled = fixed
+	_rounds.editable = not fixed
+	if _turn_limit != null: _turn_limit.editable = not fixed
+	if _deck_limit != null: _deck_limit.editable = not fixed
 	_arenas.disabled = waiting
 	_address.editable = not waiting
 	_port.editable = not waiting
@@ -233,7 +275,7 @@ func set_waiting(waiting: bool) -> void:
 		_sessions.clear()
 		set_process(false)
 	else:
-		var listening := _discovery.browse(ELNetworkDuel.VERSION, _profile.id, ELDuelCosts.resource_levels(_profile).y) == OK
+		var listening := _discovery.browse(ELNetworkDuel.VERSION, _profile.id, ELNetworkDuel.lan_detail(_profile, ELSealed.SEPARATE if _profile.id == "el2" else ELSealed.OFF)) == OK
 		set_process(listening)
 		if not listening: set_status("LAN discovery unavailable. You can join by address.")
 
@@ -302,7 +344,7 @@ func _filter_presets(saved_id := "") -> void:
 	_update_editor_buttons()
 
 func _update_buttons(waiting: bool) -> void:
-	_host.disabled = waiting or _decks.item_count == 0 or _arenas.item_count == 0
+	_host.disabled = waiting or (_decks.item_count == 0 and _sealed() == ELSealed.OFF) or _arenas.item_count == 0
 	_join.disabled = waiting
 
 func _process(_delta: float) -> void:
@@ -313,7 +355,8 @@ func _process(_delta: float) -> void:
 	for id: String in _discovery.sessions:
 		var session: Dictionary = _discovery.sessions[id]
 		if not _arena_names.has(session.location): continue
-		_sessions.add_item("%s [%d]  —  %s:%d" % [_arena_names[session.location], session.detail, session.address, session.port])
+		var mode: int = maxi(0, session.detail - ELNetworkDuel.lan_detail(_profile, ELSealed.OFF))
+		_sessions.add_item("%s [%s]  —  %s:%d" % [_arena_names[session.location], str(session.detail) if mode == ELSealed.OFF else ELSealed.title(_profile, mode), session.address, session.port])
 		var index := _sessions.item_count - 1
 		_sessions.set_item_metadata(index, id)
 		if id == selection: _sessions.select(index)

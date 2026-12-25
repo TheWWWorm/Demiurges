@@ -1,6 +1,6 @@
 # Etherlords II online server: what the original files show
 
-Nival's [Silent Storm repository](https://github.com/nival/Silent-Storm/tree/main/bin) contains files from the **Etherlords II online service**, which went into the repo by accident alongside Silent Storm's tools. There is no source code, only compiled programs, one config file and one database dump. This page lists what can be read from them as text. Nothing in it comes from running the programs.
+Nival's [Silent Storm repository](https://github.com/nival/Silent-Storm/tree/main/bin) contains files from the **Etherlords II online service**, which went into the repo by accident alongside Silent Storm's tools. There is no source code, only compiled programs, one config file and one database dump. This page lists what can be read from them, and from the 1.03 game client. Nothing in it comes from running the server or watching a real match.
 
 Sources:
 
@@ -16,7 +16,7 @@ Sources:
 
 The repository's license covers Silent Storm, for non-commercial use only. Don't copy any of these files into Demiurges. This page only records rules and numbers.
 
-Labels used below: **[cfg]** means the value is stated in the config file. **[str]** means a string in the program shows it exists. **[inferred]** means it is my reading of names and isn't confirmed.
+Labels used below: **[cfg]** means the value is stated in the config file. **[str]** means a string in the program shows it exists. **[code]** means the rule was read from the server's or the 1.03 client's own logic. **[inferred]** means it is my reading of names and isn't confirmed.
 
 ## Overview
 
@@ -27,9 +27,13 @@ Labels used below: **[cfg]** means the value is stated in the config file. **[st
 - When a battle ends, **each client sends its own result report** and the server compares the two. Result codes: winner, draw, loser, surrender, timeout, opponent disconnected, desync (`DE_ER_A4SYNERR`). A player can be marked a cheater, which turns the result into a loss or an unrated game (`MR_REACTION_CH_L`, `MR_REACTION_CH_NORATE`). Each player has a `Cheats` counter. [str][inferred]
 - Server ports `0xDEAD` (57005) and `0xDEED` (57069). The config describes the second address and port as being for players behind NAT. The server accepts up to 500 players. [cfg]
 
+### Finding an opponent [code]
+
+The automatic modes pair players who wait for the same mode. The closest level is preferred, and the allowed gap in level grows by one for every 5 seconds of waiting (the first 5 seconds allow none). Players who have waited over 60 seconds are paired first, with whoever is closest.
+
 ## Game types
 
-The server's internal names are `TrainingDuel`, `RatingDuel5`, `Sealed` and `Draft8`. The server's status page also lists a "Blind New" room next to "Blind" (Sealed), which looks like a newer variant. [str]
+The server's internal names are `TrainingDuel`, `RatingDuel5`, `Sealed` and `Draft8`. The status page also lists a "Blind New" room next to "Blind": the two sealed modes, one with a shared pool and one with separate pools. [str][code]
 
 ### Training duel (`td`): unrated, custom rooms
 
@@ -46,27 +50,38 @@ Our network duel already works like this, with room codes instead of a room list
 - The "5" in `RatingDuel5` isn't explained anywhere. It could be a number of rounds or a matching bracket. [unknown]
 - The server collects reports from both players (`FIRST_GAME_REPORT`, `SECOND_GAME_REPORT`), with a timeout for each. A player who disconnects before reporting is handled as a separate case. [str]
 
-### Sealed ("Blind", `s`): build from a random pool
+### Sealed ("Blind" and "Blind New", `s`): build from a random pool
 
-- Each player receives a **77-spell pool** (`s.nSpellPackSize = 77`) and builds a deck from it. [cfg]
+- Two modes with the same rules and settings but for the deal [code]:
+  - **«Вслепую»** (Blind): both players get **the same** pool.
+  - **«Втемную»** (Blind New, added by patch 1.03): each player gets a pool of **their own**.
+- **Pool** [cfg][code]: `s.nSpellPackSize = 77` is **72 spells and 5 skills**. The spells are 10 cantrips, 21 common, 21 rare and 20 unique, each drawn at random from every spell of that rarity in use, with repeats. Artifacts and support spells are left out. White spells exist only among the uniques. The pool is dealt again until some colour, together with white, has at least 16 cards, counting at most 3 copies of each.
+- **Skills** [code]: both players have the same five. Resources is always one of them. The other four are drawn from the duel skills except the artifact skill, and each has a random rank from 1 to 3.
+- **Hero** [code]: level 10 for both, so 37 health, or 41, 44 or 48 with the health skill at rank 1, 2 or 3. The player chooses the race and the specialisation. There are no artifacts.
+- **Deck** [code]: exactly 16 spells of the pool, one colour and white, at most 4 copies of one. No resource limit applies.
+- **Match**: the first to win two rounds. Between rounds a player may change the deck, the specialisation and even the race, from the same pool.
 - Timers [cfg]: **inventory (deck building) 300 s**, **deck 120 s**, **turn 120 s**.
 - Flow [str]: title room → opponent found → both accept → inventory phase → connect → duel → both report → back to the title room. Players can surrender during deck building.
 - Admins can switch packs to a fixed seed (`random packs`, "Random spells switched off, seed=%i"). [str]
 
 ### Round table (Draft8, `d8`): 8-player booster draft
 
-- **8 seats.** Empty seats can be filled with **bots** (`PT_BOT`, `INV_ADD_BOT_OR_DEL`), and bots pick spells automatically (`FA_OUT_DR_BOT_AUTO_SELECT_SPELL`). [str]
+- **8 seats** (4 also possible since 1.03). Empty seats can be filled with **bots** (`PT_BOT`, `INV_ADD_BOT_OR_DEL`), and bots pick spells automatically (`FA_OUT_DR_BOT_AUTO_SELECT_SPELL`). [str]
 - **Pack makeup** [cfg]: **10 cantrips, 21 common, 21 rare, 20 unique, 5 skills**, 77 in all, the same as the sealed pool. The corrupted comment under these lines has the word lengths of "не должна быть больше 100", which would mean the total may not exceed 100. [inferred]
-- **Draft** [cfg][str]: the server deals packs (`NEW_PACK`). Each player selects one spell per step (`SELECT_SPELL`). A step ends when everyone has picked or the step timer runs out, and then the server announces `DRAFTING_STEP_PASSED`. The step timer starts at **20 s** (`d8.sDraftingStart`) and shrinks to **8 s** (`d8.sDraftingEnd`) as the draft goes on. The client logs each pick to `%s_Drafting.log`. Admins can turn draft randomization on or off. Whether packs pass around the table like a booster draft isn't confirmed. [inferred]
+- **Draft** [cfg][str]: the server deals packs (`NEW_PACK`). Each player selects one spell per step (`SELECT_SPELL`). A step ends when everyone has picked or the step timer runs out, and then the server announces `DRAFTING_STEP_PASSED`. The step timer starts at **20 s** (`d8.sDraftingStart`) and shrinks to **8 s** (`d8.sDraftingEnd`) as the draft goes on. The client logs each pick to `%s_Drafting.log`. Admins can turn draft randomization on or off. Packs go around the table: at step *n* the player in seat *s* picks from pack (*n* + *s*) mod the number of players. [code]
 - **Inventory** [cfg]: **300 s** to build the deck. **Deck 120 s**, **turn 40 s**. The short turn timer keeps an 8-player event moving.
-- **Duels** [str]: the server runs a "battle plan", meaning the pairings, then sends the duel start and the connection details. After each duel both players report. The draft has its own round-results screen, an "exchange" phase between duels (`FA_ND_DR_EXCHANGE`; what changes hands isn't known), the next duel, and final results. A player who leaves the match ends up in the staging room or the title room. There's a result code for a bad deck (`DF_BAD_DECK_TAKEN`). [inferred: the format of the pairings]
+- **Duels** [str]: the server runs a "battle plan", meaning the pairings of a knockout (8 players, then 4, then 2), then sends the duel start and the connection details. After each duel both players report. The draft has its own round-results screen, an "exchange" phase between duels (`FA_ND_DR_EXCHANGE`; what changes hands isn't known), the next duel, and final results. A player who leaves the match ends up in the staging room or the title room. There's a result code for a bad deck (`DF_BAD_DECK_TAKEN`).
+- The hero appears to be the same level 10 one as in the sealed modes. [inferred]
 - **Whole match limit: 2700 s (45 min)** (`d8.sMatchTout`). [cfg]
 
 ## Ratings and statistics (`statistics` table)
 
 - For each of **Duel, Draft and Sealed**, the server stores wins, losses, draws, a rating and a place, and it also keeps these **for each race** (Chaot, Kinet, Synthet, Vital, Pale). On top of that there are totals per race and an overall rating. Every rating starts at **100**. A race can be `ER_NOT_CHOSEN`. [str]
 - After a result, the player's rating changes and the places of everyone between the old and new rating move by one, using `UPDATE … SET place=place±1 WHERE rating BETWEEN …`. There is also a full "places global update". [str]
-- **The rating formula isn't visible in the strings.** Finding it would mean reading the compiled code. [unknown]
+- **Level** [code]: ⌊(√(200·R + 2500) − 50) / 100⌋ for a rating R, which is kept between 100 and 10,000,000.
+- **Rated duels** [code]: each player stakes R / (4 · level), at most twice the opponent's stake. The winner gains the loser's stake and the loser loses their own. In a draw each gets half of the pot back. A rating never falls below 100.
+- **Round table** [code]: everyone's ante is R / (4 · level), at most three times the lowest ante. A win in round *k* pays pot · 2^*k* / (N · log₂N / 2) for N players. When neither wins, each gets half.
+- **Overall rating** [code]: the highest of the Duel, Draft and Sealed ratings.
 - The server also records minutes played, the last match ID, and site-wide counters (users online, registered users, games running).
 - The `users` table holds ID, name, password (stored as plain text, up to 40 characters), a banned flag, the CD key and the last login time.
 
@@ -95,13 +110,11 @@ The first two have the shape of register and login (name up to 32, password up t
 | Peer-to-peer game connection, EthProxy as a fallback | All online games go through the WebSocket relay. LAN and direct connections are also available. |
 | Training duel: custom rooms, turn and deck 120 s | Network duel: host sets the arena, resource cap, rounds (1–99) and optional turn and deck timers. |
 | Rating duel: automatic matching, both accept, rated | No matching and no ratings. |
-| Sealed: 77-spell pool, 300 s to build | Not implemented. |
+| Sealed, both modes: 72 cards, 300 s to build, first to two wins | The same rules, over room codes, LAN or a direct address. Rounds are capped at three, so a draw counts as one. The player starts from a suggested deck, which is played if the time runs out. No ratings or matching. |
 | Round table: 8-seat draft with bots, timers shrinking 20 → 8 s, 45-minute match | Not implemented. Between rounds, players can swap cards from their reserve. |
 | Each side reports the result and the server compares them | Both sides play out the same ordered commands. The host is in charge of the timers. |
 
-If Demiurges adds draft or sealed, the numbers marked [cfg] above are the original defaults to start from. They are timers, pool sizes and the rarity split. Open questions, each needing either a look at the compiled code or someone who played on the service:
-- How packs move between the 8 drafters.
-- How the draft pairs players for its duels.
+The sealed modes are in `game/src/duel/sealed.gd`. If Demiurges adds the round table, the numbers above are the original defaults to start from. Still open, each needing someone who played on the service:
 - What the "exchange" phase between duels is.
-- The rating formula.
 - What `rd5` means.
+- How the original counted a drawn round of a sealed match.

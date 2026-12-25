@@ -10,6 +10,10 @@ extends Control
 ## the time left. A reserve spell and one of the deck change places: click one
 ## and then the other, or drag. The right button puts a carried spell back.
 ##
+## In a sealed duel (`link`: ELSealedDeck) the player also chooses the race and
+## the specialisation, and it opens before the first round too. Nobody has
+## artifacts there: the races stand in their place, on the panel without cells.
+##
 ## The replay player's Inventory button shows it read-only,
 ## with Close in place of OK and Surrender.
 ## Close (0x1420) keeps nothing and reports back to the player, which then
@@ -37,6 +41,9 @@ const WHITE := Color(1, 1, 1)
 const HEADERS := ["RED_HdrHero", "RED_HdrLife", "RED_HdrLevel", "RED_HdrSpec", "RED_HdrSkills", "RED_HdrArtifacts", "RED_HdrBag", "RED_HdrSpells", "RED_HdrDeck"]
 const BUTTONS := ["RED_CloseBtn", "RED_DropBtn", "RED_ScrollUp1", "RED_ScrollDown1"]
 const EDIT_BUTTONS := ["RED_OkBtn", "RED_Surrender", "RED_DropBtn", "RED_ScrollUp1", "RED_ScrollDown1"]
+const SPEC_LIST := "SpecPopUpDialog"
+const SPEC_BUTTONS := ["SpecPopupUp", "SpecPopupDown"]
+const RACE_CELL := Vector2(60, 42)
 ## Pointer travel (design pixels) that turns a press on a card into a drag.
 const DRAG_SLOP := 6.0
 const PICK_SOUND := "Buttons/Select3.wav"
@@ -57,6 +64,8 @@ var _controls: Dictionary = {}
 var _rows: Dictionary = {}
 var _pieces: Array[Dictionary] = []
 var _link: Object
+var _sealed: ELSealedDeck
+var _spec_list: ELArtDropList
 var _cursor: Control
 var _message: Label
 ## The carried card ([zone, index]), the pressed one and where it was pressed.
@@ -69,11 +78,33 @@ var _mouse := Vector2(-1000, -1000)
 ## The screen that changes `link`'s deck for the next round.
 func edit(source: ELProfile, link: Object, title: String, template := "") -> bool:
 	_link = link
+	_sealed = link as ELSealedDeck
 	var preset: Dictionary = link.round_preset()
 	if template.is_empty(): template = ELDuelPresets.hero_template(source, preset)
 	return build(source, {"template": template, "maximum": ELDuelPresets.health(source, preset, template), "level": preset.level,
 		"spec": preset.get("specialization", "NONE"), "skills": preset.get("skills", {}), "artifacts": preset.get("artifacts", []),
 		"deck": preset.cards}, preset.get("reserve", {}), title)
+
+## Shows a sealed hero again after another race or specialisation was chosen.
+func _show_sealed() -> void:
+	var preset := _sealed.round_preset()
+	var template := ELDuelPresets.hero_template(profile, preset)
+	hero = {"template": template, "maximum": ELDuelPresets.health(profile, preset, template), "level": preset.level,
+		"spec": preset.specialization, "skills": preset.skills, "artifacts": [], "deck": preset.cards}
+	deck.assign(preset.cards)
+	bag = _bag_of(preset.reserve)
+	labels.RED_HdrHeroName.text = preset.name
+	labels.RED_LifeText.text = str(hero.maximum)
+	labels.RED_ActiveSpec.text = spec_name(preset.specialization) if preset.specialization != "NONE" else profile.text(str(profile.table("HeroesSpecs").get("NONE", {}).get("Name", "")))
+	scroll_bag(-top_row)
+
+func _bag_of(reserve: Dictionary) -> Array[String]:
+	var result: Array[String] = []
+	var codes: Array = reserve.keys()
+	codes.sort()
+	for code: Variant in codes:
+		for copy in int(reserve[code]): result.append(str(code))
+	return result if _sealed == null else ELSealed.sorted(profile, result)
 
 ## Builds the screen for one hero. `reserve` is {code: count}; `title` the
 ## hero's name. Returns false when the original art is missing.
@@ -90,23 +121,20 @@ func build(source: ELProfile, shown: Dictionary, reserve: Dictionary, title: Str
 		var copy := row.duplicate()
 		copy.masks = masks if masks is Array else ([] if masks == null or str(masks) == "None" else [masks])
 		var control := str(row.get("Ctrl", ""))
-		if control == PANEL or control in button_names:
+		if control == PANEL or control in button_names or (_sealed != null and (control == "SpecPopupTexturesCtrl" or control in SPEC_BUTTONS)):
 			if not _rows.has(control): _rows[control] = []
 			_rows[control].append(copy)
 	if not _rows.has(PANEL) or not _controls.has(PANEL): return false
 	# Type1 tiles carry the artifact cells (Type2 is the same frame without them).
 	for row: Dictionary in _rows[PANEL]:
-		if row.masks.has("Type2"): continue
+		if row.masks.has("Type2" if _sealed == null else "Type1"): continue
 		var piece := cut(row, OFFSET)
 		if not piece.is_empty(): _pieces.append(piece)
 	var cards: Array = shown.get("deck", [])
 	for index in cards.size():
 		if index < DECK_SLOTS: deck.append(str(cards[index]))
 		else: bag.append(str(cards[index]))
-	var codes: Array = reserve.keys()
-	codes.sort()
-	for code: Variant in codes:
-		for copy in int(reserve[code]): bag.append(str(code))
+	bag.append_array(_bag_of(reserve))
 	name = "RoundEndDuelScreen"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -150,7 +178,8 @@ func build(source: ELProfile, shown: Dictionary, reserve: Dictionary, title: Str
 	if _link == null: buttons.RED_CloseBtn.pressed.connect(func(): closed.emit())
 	else: _build_editing()
 	# A preset has one specialisation: there is no other to choose.
-	buttons.RED_DropBtn.disabled = true
+	buttons.RED_DropBtn.disabled = _sealed == null
+	if _sealed != null: _build_sealed()
 	buttons.RED_ScrollUp1.pressed.connect(scroll_bag.bind(-1))
 	buttons.RED_ScrollDown1.pressed.connect(scroll_bag.bind(1))
 	var tips := ELCombatTooltip.new()
@@ -178,6 +207,49 @@ func _build_editing() -> void:
 	_cursor.draw.connect(_draw_cursor)
 	tree_exiting.connect(func(): ELCursorDriver.carry(profile, null))
 
+func _build_sealed() -> void:
+	labels.RED_HdrArtifacts.text = ELRemakeText.t("Race", profile)
+	_spec_list = ELArtDropList.new()
+	_spec_list.name = "SpecList"
+	canvas.add_child(_spec_list)
+	var pieces: Array = []
+	for row: Dictionary in _rows.get("SpecPopupTexturesCtrl", []): pieces.append(cut(row, OFFSET))
+	_spec_list.setup(pieces, ELArtDropList.row_font(), PieceButton.make(self, SPEC_BUTTONS[0]), PieceButton.make(self, SPEC_BUTTONS[1]))
+	_spec_list.thumb_texture = ELArtDropList.thumb_art(profile)
+	_spec_list.place(design(SPEC_LIST))
+	_spec_list.chosen.connect(func(index: int):
+		_spec_list.hide()
+		var codes := _sealed.specializations()
+		if index >= 0 and index < codes.size() and _sealed.set_specialization(codes[index]): _show_sealed())
+	_spec_list.hide()
+	buttons.RED_DropBtn.pressed.connect(_toggle_specs)
+	_show_sealed()
+
+func _toggle_specs() -> void:
+	_pick([])
+	if _spec_list.visible: return _spec_list.hide()
+	var codes := _sealed.specializations()
+	var names: Array = []
+	var tips: Array = []
+	for code in codes:
+		var row: Dictionary = profile.table("HeroesSpecs").get(code, {})
+		names.append(profile.text(str(row.get("Name", code))))
+		tips.append(profile.text(str(row.get("Desc", ""))))
+	_spec_list.fill(names, tips, codes.find(str(hero.spec)))
+	_spec_list.show()
+	_spec_list.move_to_front()
+
+func choose_race(colour: String) -> void:
+	if not _sealed.set_race(colour):
+		if colour != _sealed.faction: say("Too few cards for this race.")
+		return ELUiSounds.play(profile, "" if colour == _sealed.faction else ELUiSounds.ERROR)
+	say("")
+	ELUiSounds.play(profile, PICK_SOUND)
+	_show_sealed()
+
+func say(text: String) -> void:
+	_message.text = ELRemakeText.t(text, profile)
+
 func accept() -> void:
 	_pick([])
 	accepted.emit()
@@ -199,6 +271,7 @@ func _edit_input(event: InputEvent) -> void:
 		return
 	if not event is InputEventMouseButton: return
 	_mouse = event.position
+	if event.pressed and _spec_list != null and _spec_list.visible: return _spec_list.hide()
 	if event.button_index == MOUSE_BUTTON_LEFT:
 		var target := hit(_mouse)
 		if event.pressed:
@@ -219,6 +292,9 @@ func _edit_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: scroll_bag(1)
 
 func click(target: Array) -> void:
+	if target[0] == "race":
+		_pick([])
+		return choose_race(ELSealed.COLOURS[target[1]])
 	var card: bool = target[0] in ["bag", "deck"]
 	if _picked.is_empty() or (target[0] == "bag" and _picked[0] == "bag" and target != _picked):
 		if card: _pick(target)
@@ -323,6 +399,7 @@ func cell_rect(zone: String, index: int) -> Rect2:
 			return Rect2(design("RED_BagBounds").position + INSET + Vector2(index % BAG_COLUMNS, row) * CELL, ICON)
 		"deck": return Rect2(design("RED_ASpellsBounds1").position + INSET + Vector2(index % DECK_COLUMNS, index / DECK_COLUMNS) * CELL, ICON)
 		"artifact": return Rect2(design("RED_ArtifactsBounds1").position + INSET + Vector2(index % ARTIFACT_COLUMNS, index / ARTIFACT_COLUMNS) * CELL, ICON)
+		"race": return Rect2(design("RED_ArtifactsBounds1").position + Vector2(5 + index * (RACE_CELL.x + 5), 14), RACE_CELL)
 	return Rect2()
 
 ## [zone, index] under a canvas point; index -1 for an empty cell.
@@ -331,6 +408,9 @@ func hit(at: Vector2) -> Array:
 		var count: int = {"bag": bag.size(), "deck": deck.size(), "artifact": artifacts().size()}[zone]
 		for index in count:
 			if cell_rect(zone, index).has_point(at): return [zone, index]
+	if _sealed != null:
+		for index in ELSealed.COLOURS.size():
+			if cell_rect("race", index).has_point(at): return ["race", index]
 	return ["", -1]
 
 func artifacts() -> Array:
@@ -348,6 +428,7 @@ func draw_surface(target: Control) -> void:
 	for index in deck.size():
 		if _picked == ["deck", index]: continue
 		_draw_icon(target, profile.card_icon(deck[index]), cell_rect("deck", index))
+	if _sealed != null: _draw_races(target)
 	var items := artifacts()
 	for index in items.size(): _draw_icon(target, profile.card_icon(_artifact_spell(items[index])), cell_rect("artifact", index))
 
@@ -367,6 +448,21 @@ func _draw_portrait(target: Control) -> void:
 	# The hero bag's 75x53 crop from (14,8) of the 100x70 portrait cell.
 	target.draw_texture_rect_region(base.atlas, bounds, Rect2(base.region.position + Vector2(14, 8), bounds.size))
 
+## The four races with the cards of the pool each could use; one that cannot
+## fill a deck is dark.
+func _draw_races(target: Control) -> void:
+	var open := _sealed.races()
+	for index in ELSealed.COLOURS.size():
+		var colour := ELSealed.COLOURS[index]
+		var rect := cell_rect("race", index)
+		var ink := Color.WHITE if colour in open else Color(0.4, 0.4, 0.4)
+		var face := int(profile.table("HeroTemplates").get(ELDuelPresets.default_template(profile, colour), {}).get("Face", -1))
+		var picture := profile.portrait(face) as AtlasTexture if face >= 0 else null
+		if picture != null and picture.atlas != null:
+			target.draw_texture_rect_region(picture.atlas, rect, Rect2(picture.region.position + Vector2(14, 8), Vector2(75, 53)), ink)
+		target.draw_rect(rect.grow(1), TAN if colour == _sealed.faction else Color8(0x4a, 0x40, 0x30), false, 2.0)
+		target.draw_string(serif_bold, Vector2(rect.position.x, rect.end.y + 20), str(ELSealed.playable(profile, _sealed.pool, colour)), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 16, (WHITE if colour == _sealed.faction else TAN) * ink)
+
 func _draw_skills(target: Control) -> void:
 	var skills: Array = hero.get("skills", {}).keys()
 	var sheet := profile.texture("Interface/Skills/icon_1")
@@ -383,6 +479,9 @@ func tooltip_at(at: Vector2) -> String:
 	match target[0]:
 		"bag": return card_tooltip(bag[target[1]])
 		"deck": return card_tooltip(deck[target[1]])
+		"race":
+			var colour := ELSealed.COLOURS[target[1]]
+			return "%s\n%s" % [ELRemakeText.t(ELCatalog.faction_name(colour), profile), ELRemakeText.t("Cards of the pool this race can use: %d", profile) % ELSealed.playable(profile, _sealed.pool, colour)]
 		"artifact":
 			var item: Variant = artifacts()[target[1]]
 			if item is not Dictionary: return ELCombatRail.preset_artifact_tooltip(profile, str(item))
@@ -406,7 +505,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if visible and event.is_pressed() and (event as InputEventKey).keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]:
 		get_viewport().set_input_as_handled()
 		if _link == null: closed.emit()
-		elif event.keycode == KEY_ESCAPE: _pick([])
+		elif event.keycode == KEY_ESCAPE:
+			_pick([])
+			if _spec_list != null: _spec_list.hide()
 		else: accept()
 
 class Surface extends Control:

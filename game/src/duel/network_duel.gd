@@ -5,6 +5,10 @@ extends RefCounted
 signal message(text: String)
 signal offer_received(resource_level: int, arena: String, rounds: int, turn_seconds: int, deck_seconds: int)
 signal started(battle: ELDuel)
+## A sealed duel (ELSealed) has dealt its cards: `sealed_deck` is this player's
+## to change until confirm_sealed, which also happens when the time runs out.
+signal sealed_dealt()
+signal sealed_confirmed()
 signal round_ready()
 signal chat_opened()
 signal chat_posted(side: int, text: String)
@@ -13,7 +17,7 @@ signal closed(reason: String)
 signal connection_notice(text: String)
 
 const PORT := 27184
-const VERSION := 11
+const VERSION := 12
 const MAX_PACKET := 4096
 ## A rejoining guest receives the whole match in one message.
 const MAX_RESUME := 512 * 1024
@@ -27,6 +31,9 @@ const MAX_TURN_SECONDS := 3600
 ## The host ends a guest's timed-out phase itself this long after the
 ## deadline, when the guest has not ended it (a slow or modified client).
 const CLOCK_GRACE_MSEC := 3000
+## How long past the end of the other player's time to build a sealed deck
+## their choice may still take to arrive.
+const SEALED_GRACE_SECONDS := 20
 const CUSTOM_FIELDS := ["faction", "resource_level", "level", "specialization", "skills", "cards", "runes", "reserve", "artifacts"]
 const FIELDS := {
 	"cast": ["hand_index", "target", "grave", "power", "card"],
@@ -52,6 +59,15 @@ var _peer: MultiplayerPeer
 var relay_room := ""
 var _remote := 0
 var _selection: Variant
+## The sealed mode (ELSealed.OFF for an ordinary duel), the seed of its cards,
+## what was dealt, and this player's deck.
+var sealed := ELSealed.OFF
+var sealed_deck: ELSealedDeck
+var _sealed_seed := 0
+var _pools: Array[Dictionary] = []
+var _sealed_skills := {}
+## The guest's sealed choice, while the host is still building.
+var _guest_choice: Variant
 var _arena := ""
 var _resource_level := 0
 var _rounds := 1
@@ -105,15 +121,25 @@ static func player_token() -> String:
 		ELSafeFile.write_text(TOKEN_PATH, _token)
 	return _token
 
-func host(data: ELProfile, port: int, deck: String, arena: String, resource_level: int, rounds: int, advertise := false, turn_seconds := 0, deck_seconds := 0) -> Error:
+func host(data: ELProfile, port: int, deck: String, arena: String, resource_level: int, rounds: int, advertise := false, turn_seconds := 0, deck_seconds := 0, sealed_mode := ELSealed.OFF) -> Error:
 	if _peer != null: return ERR_ALREADY_IN_USE
 	if port < 1024 or port > 65535: return ERR_INVALID_PARAMETER
+	if not ELSealed.valid_mode(sealed_mode) or (sealed_mode != ELSealed.OFF and data.id != "el2"): return ERR_INVALID_PARAMETER
+	if sealed_mode != ELSealed.OFF:
+		# These duels have rules of their own, the same for everybody.
+		resource_level = ELDuelCosts.EL2_UNLIMITED_LEVEL
+		rounds = ELSealed.ROUNDS
+		turn_seconds = ELSealed.TURN_SECONDS
+		deck_seconds = ELSealed.DECK_SECONDS
 	if not ELDuelMatch.arenas(data).has(arena) or not _valid_level(data, resource_level): return ERR_INVALID_PARAMETER
 	if not ELLuaSave._integer(rounds, 1, ELDuelMatch.MAX_ROUNDS): return ERR_INVALID_PARAMETER
 	if not valid_time_limit(data, turn_seconds) or not valid_time_limit(data, deck_seconds): return ERR_INVALID_PARAMETER
-	var selection: Variant = _preset_selection(data, deck, resource_level)
-	if selection == null: return ERR_INVALID_PARAMETER
+	var selection: Variant = _preset_selection(data, deck, resource_level) if sealed_mode == ELSealed.OFF else null
+	if selection == null and sealed_mode == ELSealed.OFF: return ERR_INVALID_PARAMETER
 	_open(data, 0)
+	if sealed_mode != ELSealed.OFF and not _deal(sealed_mode, randi() & 0x7fffffff):
+		close()
+		return ERR_INVALID_DATA
 	_selection = selection
 	_arena = arena
 	_resource_level = resource_level
@@ -127,7 +153,7 @@ func host(data: ELProfile, port: int, deck: String, arena: String, resource_leve
 	var status := "Room code: %s. Waiting for a player." % relay_room if _peer is ELRelayPeer else "Waiting for a player on UDP port %d." % port
 	if advertise and _peer is not ELRelayPeer:
 		_discovery = ELNetworkDiscovery.new()
-		if _discovery.listen(VERSION, data.id, port, arena, resource_level) != OK:
+		if _discovery.listen(VERSION, data.id, port, arena, resource_level if sealed == ELSealed.OFF else lan_detail(data, sealed)) != OK:
 			_discovery = null
 			status += " LAN discovery unavailable. Players can join by address."
 	message.emit(status)
@@ -158,6 +184,40 @@ func confirm_preset(deck: String) -> Error:
 	_ready_deadline = Time.get_ticks_msec() + 15000
 	_send(["pick", _selection])
 	return OK
+
+## A sealed duel's place in the LAN list's number, above the resource levels.
+static func lan_detail(data: ELProfile, mode: int) -> int:
+	return ELDuelCosts.resource_levels(data).y + mode
+
+## Deals both players' cards. False when this game's data cannot.
+func _deal(mode: int, seed: int) -> bool:
+	_pools = ELSealed.pools(profile, seed, mode)
+	if _pools.size() != 2: return false
+	sealed = mode
+	_sealed_seed = seed
+	_sealed_skills = ELSealed.skills(profile, seed)
+	sealed_deck = ELSealedDeck.new(profile, _pools[local_side], _sealed_skills)
+	return true
+
+## Whether this player is choosing the deck for the first round.
+func building_sealed() -> bool:
+	return sealed_deck != null and _awaiting_pick and _selection == null
+
+func _begin_sealed() -> void:
+	sealed_deck.deadline = Time.get_ticks_msec() + ELSealed.BUILD_SECONDS * 1000
+	_ready_deadline = sealed_deck.deadline + SEALED_GRACE_SECONDS * 1000
+	sealed_dealt.emit()
+
+func confirm_sealed() -> bool:
+	if not building_sealed() or not _departure.is_empty(): return false
+	_selection = sealed_deck.choice()
+	sealed_deck.deadline = 0
+	if local_side == 1:
+		_awaiting_pick = false
+		_send(["pick", _selection])
+	sealed_confirmed.emit()
+	if local_side == 0 and _guest_choice != null: _set_up(_guest_choice)
+	return true
 
 static func _preset_selection(data: ELProfile, deck: String, resource_level: int) -> Variant:
 	var custom_deck := deck.begins_with("user:")
@@ -248,6 +308,7 @@ func poll(allow_action: bool, advance_phase := Callable()) -> void:
 	if _ready_deadline > 0 and Time.get_ticks_msec() > _ready_deadline:
 		if _rejoin_deadline > 0: _drop_rejoiner()
 		else: _failure = "The other player did not finish connecting."
+	if _failure.is_empty() and _departure.is_empty() and building_sealed() and sealed_deck.closed(): confirm_sealed()
 	if _rejoin_deadline > 0 and _failure.is_empty():
 		if _resume_due and _pending.is_empty(): _send_resume()
 		elif Time.get_ticks_msec() > _rejoin_deadline: _failure = "The other player did not rejoin."
@@ -291,7 +352,7 @@ func _receive(packet: Array) -> void:
 					_turning_away = true
 					_ready_deadline = Time.get_ticks_msec() + 1000
 				return
-			if duel != null or _awaiting_pick: return _invalid()
+			if duel != null or _awaiting_pick or _guest_choice != null: return _invalid()
 			if packet[1] != VERSION or packet[2] != rules_id():
 				_send(["reject", "version"])
 				_ready_deadline = Time.get_ticks_msec() + 1000
@@ -300,15 +361,17 @@ func _receive(packet: Array) -> void:
 			_guest_token = packet[3]
 			_awaiting_pick = true
 			_ready_deadline = 0
-			_send(["offer", _resource_level, _arena, _rounds, _turn_seconds, _deck_seconds])
-			message.emit("Waiting for the other player to choose a hero.")
+			_send(["offer", _resource_level, _arena, _rounds, _turn_seconds, _deck_seconds, sealed, _sealed_seed, _sealed_digest()])
+			message.emit("Waiting for the other player to choose a hero." if sealed == ELSealed.OFF else "Waiting for the other player to build a deck.")
 			_enable_chat()
+			if sealed != ELSealed.OFF: _begin_sealed()
 		"offer":
-			if local_side != 1 or _resource_level != 0 or packet.size() != 6 or not _valid_level(profile, packet[1]):
+			if local_side != 1 or _resource_level != 0 or packet.size() != 9 or not _valid_level(profile, packet[1]):
 				return _invalid()
 			if not packet[2] is String or not ELDuelMatch.arenas(profile).has(packet[2]): return _invalid()
 			if not ELLuaSave._integer(packet[3], 1, ELDuelMatch.MAX_ROUNDS): return _invalid()
 			if not valid_time_limit(profile, packet[4]) or not valid_time_limit(profile, packet[5]): return _invalid()
+			if not _valid_sealed(packet[6], packet[7]): return _invalid()
 			_resource_level = int(packet[1])
 			_arena = packet[2]
 			_rounds = int(packet[3])
@@ -317,6 +380,13 @@ func _receive(packet: Array) -> void:
 			_awaiting_pick = true
 			_resuming = false
 			_ready_deadline = 0
+			if int(packet[6]) != ELSealed.OFF:
+				if not _deal(int(packet[6]), int(packet[7])) or packet[8] != _sealed_digest():
+					_failure = "The installed game data differs from the host."
+					return
+				_enable_chat()
+				_begin_sealed()
+				return
 			offer_received.emit(_resource_level, _arena, _rounds, _turn_seconds, _deck_seconds)
 			_enable_chat()
 		"resume":
@@ -336,15 +406,13 @@ func _receive(packet: Array) -> void:
 			_enable_chat()
 			connection_notice.emit("The other player rejoined.")
 		"pick":
-			if local_side != 0 or not _awaiting_pick or packet.size() != 2: return _invalid()
-			_awaiting_pick = false
-			var seed := randi() & 0x7fffffff
-			if not _prepare(_selection, packet[1], seed):
-				_send(["reject", "preset"])
-				_ready_deadline = Time.get_ticks_msec() + 1000
-				return
-			_ready_deadline = Time.get_ticks_msec() + 15000
-			_send(["setup", _selection, seed, _digest()])
+			if local_side != 0 or not _awaiting_pick or _guest_choice != null or packet.size() != 2: return _invalid()
+			if building_sealed():
+				# The host still builds, and is on its own clock.
+				if packet[1] is not Dictionary: return _invalid()
+				_guest_choice = packet[1]
+				_ready_deadline = 0
+			else: _set_up(packet[1])
 		"setup":
 			if local_side != 1 or duel != null or _selection == null or packet.size() != 4: return _invalid()
 			if not ELLuaSave._integer(packet[2], 0, 0x7fffffff): return _invalid()
@@ -381,6 +449,23 @@ func _receive(packet: Array) -> void:
 		_:
 			_invalid()
 
+## The host has both choices: prepares the first round and sends it.
+func _set_up(guest_pick: Variant) -> void:
+	_awaiting_pick = false
+	var seed := randi() & 0x7fffffff
+	if not _prepare(_selection, guest_pick, seed):
+		_send(["reject", "preset"])
+		_ready_deadline = Time.get_ticks_msec() + 1000
+		return
+	_ready_deadline = Time.get_ticks_msec() + 15000
+	_send(["setup", _selection, seed, _digest()])
+
+func _sealed_digest() -> String:
+	return ELSealed.digest(profile, _sealed_seed, sealed) if sealed != ELSealed.OFF else ""
+
+func _valid_sealed(mode: Variant, seed: Variant) -> bool:
+	return ELSealed.valid_mode(mode) and (int(mode) == ELSealed.OFF or profile.id == "el2") and ELLuaSave._integer(seed, 0, 0x7fffffff)
+
 func _invalid() -> void:
 	_failure = "Invalid or out-of-order network message."
 
@@ -389,10 +474,10 @@ func _invalid() -> void:
 func _send_resume() -> void:
 	_resume_due = false
 	var next := []
-	for side in 2: next.append(_next_presets[side].get("cards"))
+	for side in 2: next.append(_next_choice(side))
 	_resume_digest = _digest()
 	var state := {"match": match_state.snapshot(), "duel": duel.snapshot(), "sequence": _sequence, "round_index": _round_index,
-		"first_attacker": _first_attacker, "settings": [_resource_level, _arena, _rounds, _turn_seconds, _deck_seconds],
+		"first_attacker": _first_attacker, "settings": [_resource_level, _arena, _rounds, _turn_seconds, _deck_seconds, sealed, _sealed_seed],
 		"ready": [_local_ready, _remote_ready], "next": next, "digest": _resume_digest, "clock": _clock_left()}
 	var bytes := JSON.stringify(["resume", state]).to_utf8_buffer()
 	if bytes.size() > MAX_RESUME:
@@ -405,8 +490,9 @@ func _restore(state: Dictionary) -> bool:
 	for key in ["match", "duel", "sequence", "round_index", "first_attacker", "settings", "ready", "next", "digest"]:
 		if not state.has(key): return false
 	var settings: Variant = state.settings
-	if not settings is Array or settings.size() != 5 or not _valid_level(profile, settings[0]) or not settings[1] is String or not ELDuelMatch.arenas(profile).has(settings[1]): return false
+	if not settings is Array or settings.size() != 7 or not _valid_level(profile, settings[0]) or not settings[1] is String or not ELDuelMatch.arenas(profile).has(settings[1]): return false
 	if not ELLuaSave._integer(settings[2], 1, ELDuelMatch.MAX_ROUNDS) or not valid_time_limit(profile, settings[3]) or not valid_time_limit(profile, settings[4]): return false
+	if not _valid_sealed(settings[5], settings[6]): return false
 	if not ELLuaSave._integer(state.sequence, 0, 0x7fffffff) or not ELLuaSave._integer(state.first_attacker, 0, 1) or not ELLuaSave._integer(state.round_index, 0, ELDuelMatch.MAX_ROUNDS): return false
 	if not state.ready is Array or state.ready.size() != 2 or not state.ready[0] is bool or not state.ready[1] is bool: return false
 	if not state.next is Array or state.next.size() != 2 or not state.match is Dictionary or not state.duel is Dictionary: return false
@@ -429,13 +515,20 @@ func _restore(state: Dictionary) -> bool:
 	_first_attacker = int(state.first_attacker)
 	_remote_ready = state.ready[0]
 	_local_ready = state.ready[1]
+	if int(settings[5]) != ELSealed.OFF:
+		if not _deal(int(settings[5]), int(settings[6])) or match_state.wins_needed != ELSealed.WINS: return false
+		for side in 2:
+			var played := ELSealed.preset(profile, _pools[side], _sealed_skills, ELSealed.choice_of(match_state.presets[side]))
+			if played.is_empty(): return false
+			match_state.presets[side] = played
+		sealed_deck.take(ELSealed.choice_of(match_state.presets[local_side]))
 	_next_presets.assign([{}, {}])
 	for side in 2:
 		if state.next[side] == null: continue
-		if not state.next[side] is Array: return false
-		var preset := ELDuelPresets.with_reserve_deck(match_state.presets[side], state.next[side])
+		var preset := _next_preset(side, state.next[side])
 		if preset.is_empty(): return false
 		_next_presets[side] = preset
+	if sealed_deck != null and not _next_presets[local_side].is_empty(): sealed_deck.take(ELSealed.choice_of(_next_presets[local_side]))
 	_clock_phase = Vector2i(-1, -1)
 	_clock_deadline = 0
 	_deck_deadline = 0
@@ -499,12 +592,13 @@ func _read_preset(selection: Variant, shipped: Array[Dictionary]) -> Dictionary:
 
 func _prepare(host_pick: Variant, guest_pick: Variant, seed: int) -> bool:
 	var shipped := ELDuelPresets.shipped(profile)
-	var host_preset := _read_preset(host_pick, shipped)
-	var guest_preset := _read_preset(guest_pick, shipped)
+	var host_preset := _read_preset(host_pick, shipped) if sealed == ELSealed.OFF else ELSealed.preset(profile, _pools[0], _sealed_skills, host_pick)
+	var guest_preset := _read_preset(guest_pick, shipped) if sealed == ELSealed.OFF else ELSealed.preset(profile, _pools[1], _sealed_skills, guest_pick)
 	if host_preset.is_empty() or guest_preset.is_empty(): return false
 	var next_match := ELDuelMatch.new()
 	if not next_match.begin(profile, shipped, [host_preset, guest_preset], _resource_level, _rounds, _arena, seed).is_empty():
 		return false
+	if sealed != ELSealed.OFF: next_match.wins_needed = ELSealed.WINS
 	match_state = next_match
 	_first_attacker = seed & 1
 	if profile.id == "el1" and host_preset.level != guest_preset.level:
@@ -612,6 +706,7 @@ func can_continue_round() -> bool:
 func begin_round_selection() -> void:
 	if can_continue_round() and not _local_ready and _deck_seconds > 0 and _deck_deadline == 0:
 		_deck_deadline = Time.get_ticks_msec() + _deck_seconds * 1000
+		if sealed_deck != null: sealed_deck.deadline = _deck_deadline
 
 func deck_time_remaining() -> int:
 	if _deck_deadline == 0: return -1
@@ -646,7 +741,10 @@ func continue_round() -> bool:
 	if not can_continue_round() or _local_ready or not _departure.is_empty(): return false
 	_local_ready = true
 	_deck_deadline = 0
-	_send(["next", match_state.played, _sequence, _digest(), _next_presets[local_side].get("cards")])
+	if sealed_deck != null:
+		_next_presets[local_side] = ELSealed.preset(profile, sealed_deck.pool, _sealed_skills, sealed_deck.choice())
+		sealed_deck.deadline = 0
+	_send(["next", match_state.played, _sequence, _digest(), _next_choice(local_side)])
 	round_ready.emit()
 	return true
 
@@ -654,12 +752,23 @@ func _receive_round_ready(packet: Array) -> void:
 	if not can_continue_round() or _remote_ready or packet[1] != match_state.played or packet[2] != _sequence or packet[3] != _digest():
 		return _invalid()
 	if packet[4] != null:
-		if profile.id != "el2" or packet[4] is not Array: return _invalid()
 		var remote_side := 1 - local_side
-		var preset := ELDuelPresets.with_reserve_deck(match_state.presets[remote_side], packet[4])
+		var preset := _next_preset(remote_side, packet[4])
 		if preset.is_empty(): return _invalid()
 		_next_presets[remote_side] = preset
 	_remote_ready = true
+
+## What a player takes to the next round, as it is sent: null for no change,
+## the deck, or in a sealed duel the whole choice.
+func _next_choice(side: int) -> Variant:
+	var preset := _next_presets[side]
+	if preset.is_empty(): return null
+	return Array(preset.cards) if sealed == ELSealed.OFF else ELSealed.choice_of(preset)
+
+func _next_preset(side: int, choice: Variant) -> Dictionary:
+	if sealed != ELSealed.OFF: return ELSealed.preset(profile, _pools[side], _sealed_skills, choice)
+	if profile.id != "el2" or choice is not Array: return {}
+	return ELDuelPresets.with_reserve_deck(match_state.presets[side], choice)
 
 func _start() -> void:
 	_ready_deadline = 0
@@ -760,6 +869,12 @@ func close(at_exit := false) -> void:
 	_chat_enabled = false
 	chat_history.clear()
 	_selection = null
+	sealed = ELSealed.OFF
+	sealed_deck = null
+	_sealed_seed = 0
+	_pools.clear()
+	_sealed_skills = {}
+	_guest_choice = null
 	_resource_level = 0
 	_rounds = 1
 	_turn_seconds = 0

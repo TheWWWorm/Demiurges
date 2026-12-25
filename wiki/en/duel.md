@@ -48,6 +48,19 @@ In Etherlords II, the host can set **Turn limit (s)** to 10–3600 seconds, or l
 
 Between Etherlords II rounds, select **Change deck** on the score screen if your hero has reserve spells. Select one spell in each column and swap them. The deck stays at 16 spells, with up to four copies of each spell. The host can set a separate **Deck change (s)** limit of 10–3600 seconds, or 0 for unlimited. When time runs out, your staged deck is confirmed for the next round.
 
+### Sealed duels
+
+Etherlords II's master server had two modes in which nobody brings a hero. Choose one under **Mode** when hosting. The guest joins as usual and needs no hero preset. The list shows the names of your copy of the game.
+
+- **Вслепую** (same pool): both players get the same 72 cards.
+- **Втемную** (separate pools): each player gets 72 cards of their own.
+
+The cards are 10 cantrips, 21 common, 21 rare and 20 unique spells drawn at random, so some repeat. Both heroes are level 10 and have the same five random skills. Resources is always one of them. There are no artifacts.
+
+You have five minutes to choose a race, a specialization and 16 cards. The game starts you with a suggested deck. Click a card in the reserve and then one in the deck to change them over, or drag it. The number under each race shows how many of your cards it can use. A deck holds cards of its race and white ones, with up to four copies of each. When time runs out, the deck on the screen is played.
+
+The first to win two rounds wins the match, and a drawn round counts as one of the three. Turns last two minutes. Between rounds you have two minutes to change anything, the race included.
+
 ## Strategic multiplayer preview
 
 In Etherlords, open **New Game › Multiplayer › Strategy**, then choose **Local Network** or **Internet**. The host chooses an original map and two distinct human seats. Additional seats play as AI. On a LAN, select a waiting match under **LAN games** to fill in the host’s address and port. You can also enter the address and UDP port (27186 by default) directly. In **Internet**, **Online room** under **Connection** works the same way as for duels: the host gets a room code and the guest enters it. Both players need the same Demiurges build and original map.

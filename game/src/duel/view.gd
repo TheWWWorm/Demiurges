@@ -1052,6 +1052,7 @@ func _process(delta: float) -> void:
 		if duel.phase == ELDuel.Phase.FINISHED and ending_over() and _strategic_presentation_idle():
 			_return_from_encounter()
 	if network_duel != null:
+		if _round_deck != null and network_duel.building_sealed(): _round_deck.show_time(network_duel.sealed_deck.deck_time_remaining())
 		network_duel.poll(not _melee_busy() and not _cast_busy() and _arrivals.is_empty() and _effect_cast.is_empty(), _expire_network_phase)
 		if network_duel != null and match_result_shown and front_menu.screen == "duel_round":
 			var deck_seconds := network_duel.deck_time_remaining()
@@ -11435,6 +11436,8 @@ func _show_front_menu() -> bool:
 		front_menu.autochess_requested.connect(_open_autochess)
 		front_menu.puzzles_requested.connect(_open_puzzles)
 		front_menu.network_requested.connect(_open_network_lobby)
+		var reserved := front_menu.console_captures
+		front_menu.console_captures = func(event: InputEvent) -> bool: return (network_duel != null and network_duel.building_sealed()) or (reserved.is_valid() and bool(reserved.call(event)))
 		front_menu.strategy_requested.connect(func(lan: bool): _open_strategic_lobby("", "", {}, lan))
 		front_menu.combat_tutorial_requested.connect(_begin_combat_tutorial)
 		front_menu.replay_requested.connect(_begin_replay)
@@ -11520,11 +11523,13 @@ func _return_from_network_editor(saved_id: String, previous_screen: String) -> v
 	_network_lobby.reload_presets(saved_id)
 	_network_lobby.popup_centered(_network_lobby.min_size)
 
-func _connect_network_duel(hosting: bool, address: String, port: int, deck: String, battlefield: String, resource_level: int, rounds: int, turn_seconds: int, deck_seconds: int) -> void:
+func _connect_network_duel(hosting: bool, address: String, port: int, deck: String, battlefield: String, resource_level: int, rounds: int, turn_seconds: int, deck_seconds: int, sealed: int) -> void:
 	if network_duel != null: return
 	network_duel = ELNetworkDuel.new()
 	network_duel.message.connect(_network_lobby.set_status)
 	network_duel.offer_received.connect(_network_lobby.show_offer)
+	network_duel.sealed_dealt.connect(_open_sealed_build)
+	network_duel.sealed_confirmed.connect(_close_sealed_build)
 	network_duel.chat_opened.connect(func(): _network_lobby.show_chat(network_duel))
 	network_duel.chat_posted.connect(_network_chat_posted)
 	network_duel.started.connect(_begin_network_duel)
@@ -11533,7 +11538,7 @@ func _connect_network_duel(hosting: bool, address: String, port: int, deck: Stri
 	network_duel.connection_notice.connect(func(text: String): _notice(ELRemakeText.t(text, network_duel.profile)))
 	var data := front_menu.profile
 	if _network_lobby.relay_mode: network_duel.relay_room = ELRelayPeer.new_code() if hosting else address
-	var result := network_duel.host(data, port, deck, battlefield, resource_level, rounds, _network_lobby.lan_mode, turn_seconds, deck_seconds) if hosting else network_duel.join(data, address, port)
+	var result := network_duel.host(data, port, deck, battlefield, resource_level, rounds, _network_lobby.lan_mode, turn_seconds, deck_seconds, sealed) if hosting else network_duel.join(data, address, port)
 	if result != OK:
 		_network_lobby.set_status("Could not open the connection. %s" % error_string(result))
 		network_duel = null
@@ -11550,6 +11555,41 @@ func _confirm_network_preset(deck: String) -> void:
 		return
 	_network_lobby.set_waiting(true)
 	_network_lobby.set_status("Checking the match setup…")
+
+## Both players of a sealed duel build their decks at once, over the menu.
+func _open_sealed_build() -> void:
+	if _network_lobby == null or front_menu == null: return
+	_close_round_deck()
+	var screen := ELRoundEndDuelView.new()
+	if not screen.edit(network_duel.profile, network_duel.sealed_deck, ""):
+		# Without the original art the suggested deck plays.
+		screen.free()
+		network_duel.confirm_sealed.call_deferred()
+		return
+	_network_editor_open = true
+	_network_lobby.hide()
+	front_layer.add_child(screen)
+	_round_deck = screen
+	screen.accepted.connect(func(): network_duel.confirm_sealed())
+	var leaving := [false]
+	screen.surrendered.connect(func():
+		# The first press only warns: there is no way back in.
+		if not leaving[0]:
+			leaving[0] = true
+			screen.say("Press again to leave the duel.")
+			return
+		_close_round_deck()
+		_close_network_lobby())
+
+func _close_sealed_build() -> void:
+	_close_round_deck()
+	_return_to_network_lobby()
+	if _network_lobby != null: _network_lobby.set_status("Waiting for the other player to build a deck.")
+
+func _return_to_network_lobby() -> void:
+	if _network_lobby == null or not _network_editor_open: return
+	_network_editor_open = false
+	_network_lobby.popup_centered(_network_lobby.min_size)
 
 func _close_network_lobby() -> void:
 	var lobby := _network_lobby
@@ -11654,6 +11694,7 @@ func _show_network_round() -> void:
 
 ## Whether the online player has a reserve spell to exchange.
 func _network_reserve() -> bool:
+	if network_duel.sealed_deck != null: return true
 	return profile.id == "el2" and network_duel.round_preset().reserve.values().any(func(count: int): return count > 0)
 
 func _close_round_deck() -> void:
@@ -11673,6 +11714,7 @@ func _network_closed(reason: String) -> void:
 	_close_round_deck()
 	network_duel = null
 	if _network_lobby != null:
+		_return_to_network_lobby()
 		_network_lobby.set_waiting(false)
 		_network_lobby.set_status(reason)
 	elif _show_front_menu():
@@ -12438,6 +12480,7 @@ func _open_round_deck(sides: Array[int]) -> void:
 	var played: ELDuelMatch = duel_match if network_duel == null else network_duel.match_state
 	if played == null: return
 	var link: Object = network_duel
+	if network_duel != null and network_duel.sealed_deck != null: link = network_duel.sealed_deck
 	if link == null: link = ELLocalRoundDeck.new(profile, duel, duel_match, side)
 	var title := str(played.names[side]) if played.hot_seat else str(played.presets[side].get("name", ""))
 	if title.is_empty(): title = _side_name(side)

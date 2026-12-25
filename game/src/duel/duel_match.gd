@@ -31,6 +31,8 @@ var rng_state := 0
 var hot_seat := false
 var names: Array = ["", ""]
 var hall_run := ""
+## Above zero, the match ends as soon as a side has won this many rounds.
+var wins_needed := 0
 
 ## At either new EL2 tier, include level 3 so stock opponents remain available.
 static func random_pool(pool: Array, level: int, edition := "") -> Array:
@@ -85,6 +87,7 @@ func begin(profile: ELProfile, pool: Array, picks: Array, level: int, round_coun
 	played = 0
 	wins = [0, 0]
 	draws = 0
+	wins_needed = 0
 	hall_run = ELHallOfFame.new_run() if edition == "el2" else ""
 	return ""
 
@@ -133,7 +136,7 @@ func start_round(profile: ELProfile, battle_seed := 212) -> ELDuel:
 	return duel
 
 func finished() -> bool:
-	return played >= rounds
+	return played >= rounds or (wins_needed > 0 and maxi(wins[0], wins[1]) >= wins_needed)
 
 ## Records a finished round: the winner's side, or -1 for a draw. Surrender
 ## concedes only the current round (record the opponent's win).
@@ -159,6 +162,7 @@ func snapshot() -> Dictionary:
 		"played": played, "wins": wins.duplicate(), "draws": draws, "rng_state": rng_state,
 		"hot_seat": hot_seat, "names": names.duplicate()}
 	if not hall_run.is_empty(): data.hall_run = hall_run
+	if wins_needed > 0: data.wins_needed = wins_needed
 	return data
 
 func restore(profile: ELProfile, data: Dictionary) -> bool:
@@ -173,6 +177,7 @@ func restore(profile: ELProfile, data: Dictionary) -> bool:
 	if not ELLuaSave._integer(w[0], 0, MAX_ROUNDS) or not ELLuaSave._integer(w[1], 0, MAX_ROUNDS): return false
 	var count := int(data.rounds)
 	if count < 1 or count > MAX_ROUNDS or int(data.played) > count or int(w[0]) + int(w[1]) + int(data.draws) != int(data.played): return false
+	if not ELLuaSave._integer(data.get("wins_needed", 0), 0, MAX_ROUNDS): return false
 	var arena_id := String(data.get("arena", RANDOM))
 	if arena_id != RANDOM and not ELAllodsArenas.known(profile, arena_id): return false
 	# Saves from before hot seat have neither key: a single-player match.
@@ -194,6 +199,7 @@ func restore(profile: ELProfile, data: Dictionary) -> bool:
 	wins = [int(w[0]), int(w[1])]
 	draws = int(data.draws)
 	rng_state = int(data.rng_state)
+	wins_needed = int(data.get("wins_needed", 0))
 	hot_seat = hot
 	names = [String(n[0]).left(64), String(n[1]).left(64)]
 	hall_run = str(data.get("hall_run", JSON.stringify(data).sha256_text().left(32))) if edition == "el2" else ""

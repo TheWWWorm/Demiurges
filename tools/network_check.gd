@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless multiplayer check: a host and a guest in one process connect over
 ## ENet on 127.0.0.1 for online autochess (Etherlords II), network duels (both
-## editions) and the strategic game (Etherlords I), then exchange a few
+## editions), sealed duels (Etherlords II) and the strategic game (Etherlords I), then exchange a few
 ## messages and confirm both sides stay in sync. Folders default to the ones
 ## saved in the game's settings:
 ##
@@ -69,6 +69,7 @@ func _run() -> void:
 		while _local_relay.start(port) != OK and port < 27400: port += 1
 		relay = "ws://127.0.0.1:%d/relay" % port
 	OS.set_environment("DEMIURGES_RELAY", relay)
+	if el2 != null: _sealed_rules(el2)
 	modes.append(relay)
 	for mode: String in modes:
 		print("#### %s" % ("relay " + mode if not mode.is_empty() else "direct (ENet)"))
@@ -82,6 +83,12 @@ func _run() -> void:
 		if el2 != null and all:
 			_room = ELRelayPeer.new_code() if not mode.is_empty() else ""
 			await _duel(el2, 27285)
+			for sealed: int in [ELSealed.SAME, ELSealed.SEPARATE]:
+				_room = ELRelayPeer.new_code() if not mode.is_empty() else ""
+				await _sealed_duel(el2, 27286 + sealed, sealed)
+				await _sealed_score(el2, 27281, [0, 1, -1], 0)
+				await _sealed_score(el2, 27282, [-1, -1, 1], -1)
+				await _sealed_score(el2, 27283, [-1, -1, -1], 0)
 		if el1 != null:
 			_room = ELRelayPeer.new_code() if not mode.is_empty() else ""
 			await _strategic(el1)
@@ -347,6 +354,214 @@ func _duel_rejoin(profile: ELProfile, port: int, tag: String, host: ELNetworkDue
 	back.close()
 	await _wait(func(): return not log.is_empty(), [func(): host.poll(true)], 5.0)
 	check(log == ["host closed: The other player left the duel."], "%s duel host told at once that the player left %s" % [tag, log])
+
+# --- Sealed duels (EL2) ----------------------------------------------------
+## The deal and the deck rules, over many seeds.
+func _sealed_rules(profile: ELProfile) -> void:
+	print("== Sealed rules (EL2) ==")
+	var spells := profile.table("CombatSpells")
+	var expected := {"Cantrip": 10, "Common": 21, "Rare": 21, "Unique": 20}
+	var bad := {"size": 0, "rarity": 0, "same": 0, "separate": 0, "skills": 0, "deck": 0, "race": 0}
+	var races := {}
+	var ranks := {}
+	for seed in 60:
+		var one := ELSealed.pools(profile, seed * 7919 + 1, ELSealed.SAME)
+		var two := ELSealed.pools(profile, seed * 7919 + 1, ELSealed.SEPARATE)
+		if one.size() != 2 or two.size() != 2:
+			bad.size += 1
+			continue
+		if one[0] != one[1]: bad.same += 1
+		if two[0] == two[1]: bad.separate += 1
+		var skills := ELSealed.skills(profile, seed * 7919 + 1)
+		if skills.size() != 5 or not skills.has("PRVD") or skills.has("ARTF"): bad.skills += 1
+		ranks[skills.get("PRVD")] = true
+		for pool: Dictionary in [one[0], two[0], two[1]]:
+			var counts := {}
+			for code: String in pool: counts[spells[code].Rarity] = int(counts.get(spells[code].Rarity, 0)) + int(pool[code])
+			if counts != expected: bad.rarity += 1
+			var open := ELSealed.colours(profile, pool)
+			if open.is_empty(): bad.race += 1
+			for colour in open:
+				races[colour] = true
+				var hero := ELSealed.preset(profile, pool, skills, {"faction": colour, "specialization": "NONE", "cards": ELSealed.suggest(profile, pool, colour)})
+				if hero.is_empty() or hero.level != 10 or ELDuelPresets.health(profile, hero) != [37, 41, 44, 48][int(skills.get("HEAL", -1)) + 1]: bad.deck += 1
+	check(bad.values().all(func(n: int) -> bool: return n == 0), "sealed deals follow the rules %s" % bad)
+	check(races.size() == 4 and ranks.size() == 3, "sealed deals reach every race and every rank of Resources")
+	var pool: Dictionary = ELSealed.pools(profile, 5, ELSealed.SAME)[0]
+	var skills := ELSealed.skills(profile, 5)
+	var colour := ELSealed.suggested_colour(profile, pool)
+	var good := {"faction": colour, "specialization": ELArenaRules.specializations(profile, colour)[0], "cards": Array(ELSealed.suggest(profile, pool, colour))}
+	var refused := func(change: Dictionary) -> bool: return ELSealed.preset(profile, pool, skills, good.merged(change, true)).is_empty()
+	check(not refused.call({}), "sealed accepts a legal hero")
+	var with := func(code: String) -> Array: return [code] + good.cards.slice(1)
+	var foreign := ""
+	var absent := ""
+	for code: String in ELArenaRules.pool(profile, colour, ELArenaRules.FACTION_RULES):
+		if not pool.has(code): absent = code
+	for code: String in pool:
+		if spells[code].Color not in [colour, "White"]: foreign = code
+	var single: Array = pool.keys().filter(func(code: String) -> bool: return pool[code] == 1 and spells[code].Color == colour)
+	check(refused.call({"cards": with.call(absent)}), "sealed refuses a card outside the pool (%s)" % absent)
+	check(refused.call({"cards": with.call(foreign)}), "sealed refuses another race's card (%s)" % foreign)
+	check(refused.call({"cards": [single[0], single[0]] + good.cards.filter(func(code: String) -> bool: return code != single[0]).slice(0, 14)}), "sealed refuses more copies than were dealt")
+	var five := pool.duplicate()
+	five[single[0]] = 9
+	var many: Array = good.cards.filter(func(code: String) -> bool: return code != single[0])
+	var stack := func(count: int) -> Dictionary:
+		var cards: Array = []
+		for i in count: cards.append(single[0])
+		return ELSealed.preset(profile, five, skills, good.merged({"cards": cards + many.slice(0, 16 - count)}, true))
+	check(not stack.call(4).is_empty() and stack.call(5).is_empty(), "sealed allows four copies and refuses five")
+	check(refused.call({"cards": good.cards.slice(1)}) and refused.call({"specialization": "NOPE"}) and refused.call({"faction": "White"}) and refused.call({"level": 13}), "sealed refuses a short deck, an unknown specialisation or race, and a level of one's own")
+	var wrong := "Red" if colour != "Red" else "Blue"
+	var other: Array = ELArenaRules.specializations(profile, wrong).filter(func(code: String) -> bool: return not ELArenaRules.specializations(profile, colour).has(code))
+	check(refused.call({"specialization": other[0]}), "sealed refuses another race's specialisation (%s)" % other[0])
+	var host := ELNetworkDuel.new()
+	var first := _profile("el1")
+	if first != null: check(host.host(first, 27289, "", ELDuelMatch.arenas(first)[0], 1, 1, false, 0, 0, ELSealed.SAME) != OK, "sealed is not offered in Etherlords")
+
+## A whole match: both build, a race change and a lost connection between
+## rounds, and the end after two wins.
+func _sealed_duel(profile: ELProfile, port: int, mode: int) -> void:
+	var tag := "sealed %d" % mode
+	print("== Sealed duel (EL2), %s ==" % ("one pool" if mode == ELSealed.SAME else "separate pools"))
+	var host := ELNetworkDuel.new()
+	host.relay_room = _room
+	var guest := ELNetworkDuel.new()
+	guest.relay_room = _room
+	var log := []
+	host.closed.connect(func(r): log.append("host closed: " + r))
+	guest.closed.connect(func(r): log.append("guest closed: " + r))
+	var confirmed := [0]
+	host.sealed_confirmed.connect(func(): confirmed[0] += 1)
+	check(host.host(profile, port, "", ELDuelMatch.arenas(profile)[0], 1, 9, false, 0, 0, mode) == OK, "%s host opens port" % tag)
+	await _hosted(host)
+	check(guest.join(profile, "127.0.0.1", port) == OK, "%s guest starts connecting" % tag)
+	var polls: Array[Callable] = [func(): host.poll(true), func(): guest.poll(true)]
+	check(await _wait(func(): return host.building_sealed() and guest.building_sealed(), polls), "%s both players get their cards" % tag)
+	if not guest.building_sealed():
+		for l in log: print("  ", l)
+		return
+	check((host.sealed_deck.pool == guest.sealed_deck.pool) == (mode == ELSealed.SAME) and host.sealed_deck.skills == guest.sealed_deck.skills, "%s pools are %s and the skills shared" % [tag, "the same" if mode == ELSealed.SAME else "different"])
+	check(guest.sealed_deck.deck_time_remaining() > 290, "%s five minutes to build" % tag)
+	var races := guest.sealed_deck.races()
+	if races.size() > 1: check(guest.sealed_deck.set_race(races[0] if races[0] != guest.sealed_deck.faction else races[1]), "%s guest changes the race" % tag)
+	var spec: String = guest.sealed_deck.specializations()[1]
+	check(guest.sealed_deck.set_specialization(spec), "%s guest chooses a specialisation" % tag)
+	var reserve: Dictionary = guest.sealed_deck.round_preset().reserve
+	var swapped := false
+	for code: String in reserve: swapped = swapped or guest.sealed_deck.swap_round_spell(0, code)
+	check(swapped or reserve.is_empty(), "%s guest changes a card" % tag)
+	var chosen := guest.sealed_deck.choice()
+	# The guest is ready first; the host's time runs out.
+	check(guest.confirm_sealed() and not guest.confirm_sealed(), "%s guest confirms once" % tag)
+	await _wait(func(): return host._guest_choice != null, polls, 5.0)
+	check(host.duel == null and host.building_sealed(), "%s host keeps building" % tag)
+	host.sealed_deck.deadline = Time.get_ticks_msec() - 1
+	check(await _wait(func(): return host.live and guest.live, polls), "%s both sides live after the host's time ran out" % tag)
+	if not host.live or not guest.live:
+		for l in log: print("  ", l)
+		return
+	check(confirmed[0] == 1 and host._digest() == guest._digest(), "%s initial states identical" % tag)
+	check(ELSealed.choice_of(host.match_state.presets[1]) == chosen and host.duel.heroes[1].spec == spec if host.duel.heroes[1].has("spec") else ELSealed.choice_of(host.match_state.presets[1]) == chosen, "%s host plays against the guest's own hero" % tag)
+	check(host.duel.heroes[0].level == 10 and host.duel.heroes[1].level == 10 and host._turn_seconds == 120 and guest._deck_seconds == 120, "%s level 10, two-minute turns and deck changes" % tag)
+	check(await _phases(host, guest, polls, 4) >= 3 and host._digest() == guest._digest(), "%s play stays in sync" % tag)
+	await _lose_round(host, guest, polls, 1)
+	check(host.match_state.wins == [1, 0] and guest.match_state.wins == [1, 0] and not host.match_state.finished(), "%s the first win does not end the match" % tag)
+	host.begin_round_selection()
+	guest.begin_round_selection()
+	check(guest.sealed_deck.deck_time_remaining() > 110, "%s two minutes between rounds" % tag)
+	var before := guest.sealed_deck.faction
+	for race in races:
+		if race != before and guest.sealed_deck.set_race(race): break
+	chosen = guest.sealed_deck.choice()
+	check(guest.continue_round() and not guest.sealed_deck.set_specialization("nope"), "%s guest ready for the next round" % tag)
+	await _wait(func(): return host._remote_ready, polls, 5.0)
+	# The guest drops while the host still changes its deck.
+	guest._remote = 0
+	guest.close()
+	await _wait(func(): return host._rejoin_deadline > 0, [func(): host.poll(true)], 10.0)
+	var back := ELNetworkDuel.new()
+	back.relay_room = _room
+	back.closed.connect(func(r): log.append("rejoined guest closed: " + r))
+	back.join(profile, "127.0.0.1", port)
+	polls = [func(): host.poll(true), func(): back.poll(true)]
+	check(await _wait(func(): return back.live and host._rejoin_deadline == 0, polls), "%s guest rejoins between rounds" % tag)
+	if back.live:
+		check(back.sealed == mode and back.sealed_deck.pool == host._pools[1] and back.sealed_deck.choice() == chosen, "%s returning guest has its pool and choice" % tag)
+		check(host.continue_round(), "%s host ready for the next round" % tag)
+		check(await _wait(func(): return host._round_index == 1 and back._round_index == 1, polls), "%s second round starts" % tag)
+		check(host._digest() == back._digest() and ELSealed.choice_of(host.match_state.presets[1]) == chosen and (races.size() < 2 or host.duel.heroes[1].faction != before), "%s second round is played with the new race (%s, before %s)" % [tag, host.duel.heroes[1].faction, before])
+		await _lose_round(host, back, polls, 1)
+		check(host.match_state.finished() and back.match_state.finished() and host.match_state.played == 2 and host.match_state.result(0) == 1, "%s two wins end the match" % tag)
+		check(host.recording.complete() and host.recording.rounds.size() == 2, "%s the match can be saved as a replay" % tag)
+		_replays(profile, host.recording, tag)
+	for l in log: print("  ", l)
+	check(log.is_empty(), "%s no failures" % tag)
+	back.close()
+	host.close()
+
+## The saved rounds load again and end as they were played.
+func _replays(profile: ELProfile, recording: ELDuelRecording, tag: String) -> void:
+	var name := "network_check_%d_%s" % [OS.get_process_id(), tag.replace(" ", "_")]
+	recording.save(name)
+	for file: String in recording.file_names(name):
+		var path := ELDuelRecording.directory(profile.id).path_join(file + ELDuelRecording.EXTENSION)
+		var player := ELDuelReplayPlayer.new()
+		var ok := player.load_file(profile, path) and player.begin(player.new_battle())
+		while ok and not player.done(): ok = player.step()
+		check(ok and player.verified == true, "%s replay %s plays to the same end %s" % [tag, file, player.error])
+		player.release()
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+
+## Matches that are not decided by two straight wins. `rounds` has each
+## round's winner, -1 for a draw; the last one must end the match.
+func _sealed_score(profile: ELProfile, port: int, rounds: Array, outcome: int) -> void:
+	var tag := "sealed score %s" % str(rounds)
+	var host := ELNetworkDuel.new()
+	host.relay_room = _room
+	var guest := ELNetworkDuel.new()
+	guest.relay_room = _room
+	var log := []
+	host.closed.connect(func(r): log.append("host closed: " + r))
+	guest.closed.connect(func(r): log.append("guest closed: " + r))
+	check(host.host(profile, port, "", ELDuelMatch.arenas(profile)[0], 1, 9, false, 0, 0, ELSealed.SAME) == OK, "%s host opens port" % tag)
+	await _hosted(host)
+	guest.join(profile, "127.0.0.1", port)
+	var polls: Array[Callable] = [func(): host.poll(true), func(): guest.poll(true)]
+	await _wait(func(): return host.building_sealed() and guest.building_sealed(), polls)
+	host.confirm_sealed()
+	guest.confirm_sealed()
+	for index in rounds.size():
+		if not await _wait(func(): return host.live and guest.live and host._round_index == index and guest._round_index == index, polls):
+			check(false, "%s round %d starts" % [tag, index + 1])
+			break
+		if rounds[index] == -1:
+			for side: ELNetworkDuel in [host, guest]:
+				for hero: Dictionary in side.duel.heroes: hero.health = 0
+				side.duel._check_winner()
+				side._record_round()
+		else: await _lose_round(host, guest, polls, 1 - int(rounds[index]))
+		await _wait(func(): return host.match_state.played == index + 1 and guest.match_state.played == index + 1, polls, 5.0)
+		var last := index == rounds.size() - 1
+		check(host.duel.winner == rounds[index] and host.match_state.finished() == last and guest.match_state.finished() == last, "%s after round %d the match %s" % [tag, index + 1, "is over" if last else "goes on"])
+		if last: break
+		for side: ELNetworkDuel in [host, guest]:
+			side.begin_round_selection()
+			side.continue_round()
+	check(host.match_state.result(0) == outcome and guest.match_state.result(1) == -outcome and host.match_state.wins == guest.match_state.wins and host.match_state.draws == guest.match_state.draws, "%s both sides see the result: %s, %d drawn" % [tag, host.match_state.wins, host.match_state.draws])
+	for l in log: print("  ", l)
+	check(log.is_empty(), "%s no failures" % tag)
+	guest.close()
+	host.close()
+
+## `loser` gives the round up as soon as it is its action.
+func _lose_round(host: ELNetworkDuel, guest: ELNetworkDuel, polls: Array[Callable], loser: int) -> void:
+	for i in 6:
+		if host.duel.active_side() == loser: break
+		await _phases(host, guest, polls, 1)
+	(guest if loser == 1 else host).surrender()
+	await _wait(func(): return host.duel.phase == ELDuel.Phase.FINISHED and guest.duel.phase == ELDuel.Phase.FINISHED, polls, 5.0)
 
 # --- Strategic (EL1) -------------------------------------------------------
 func _strategic(profile: ELProfile) -> void:
