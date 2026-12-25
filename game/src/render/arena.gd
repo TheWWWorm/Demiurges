@@ -488,7 +488,7 @@ func set_shadow_filter(soft: bool) -> void:
 	# Forward+ supports contact-hardening shadows. Use the traced sun's
 	# angular radius and let distance from the caster widen the penumbra.
 	var disc := soft and RenderingServer.get_current_rendering_method() == "forward_plus"
-	light.light_angular_distance = rad_to_deg(atan(ELPathTracing.SUN_RADIUS)) if disc else 0.0
+	light.light_angular_distance = rad_to_deg(atan(ELPathTracingSupport.SUN_RADIUS)) if disc else 0.0
 	light.shadow_blur = 2.0 if soft and not disc else 1.0
 
 ## Keeps the scenery's light limit in step with the ambient light, which

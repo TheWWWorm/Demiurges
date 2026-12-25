@@ -62,7 +62,7 @@ const SURFACE_THIN := 32768
 const SURFACE_NO_SUN_SHADOW := 65536
 const SURFACE_CLAMP_UV := 32
 ## Angular radius of the sun's disc (tangent), which sets shadow softness.
-const SUN_RADIUS := 0.02
+const SUN_RADIUS := ELPathTracingSupport.SUN_RADIUS
 ## Effect lights traced at once. Authored point lights have priority over glow.
 const LIGHT_LIMIT := 64
 ## Light given off per unit of summed particle colour, and its reach.

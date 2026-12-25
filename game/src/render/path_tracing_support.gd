@@ -7,6 +7,10 @@ extends RefCounted
 
 const TRACER := "res://src/render/path_tracing.gd"
 
+## The size of the sun's disc, by its distance: the traced and the ordinary
+## shadows soften alike.
+const SUN_RADIUS := 0.02
+
 ## The tracer's script, or null where the engine cannot compile it.
 static func script() -> GDScript:
 	return load(TRACER) as GDScript if ClassDB.class_exists(&"RenderingDevice") else null

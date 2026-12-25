@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
-## Unreleased
+## 0.50.0
 
 ### Evil Islands (beta, optional, desktop)
 
@@ -13,6 +13,7 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 ### Both games
 
+- Fixed the browser version, which could not start a game since 0.42.0.
 - French game versions are supported: their texts and fonts load, and the remake's own menus, messages and puzzles are in French (#483).
 - Fixed battles that never went on after some casts, such as a Pale Enchanter's Mystic (#484 may be the same fault).
 - Buttons added by the remake play the menus' button sounds.

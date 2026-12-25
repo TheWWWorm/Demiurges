@@ -12,6 +12,8 @@
 - export_mobile.write_service_worker hashes the finished files, so its
   manifest matches them (including after prepare_web_host splits a file),
   and verify_manifest reports a changed, missing or CRLF file;
+- no script the browser loads names the engine's RenderingDevice, which its
+  engine lacks, nor a script that does: neither would compile there;
 - the committed public/ folder matches its service worker manifest, read as
   git publishes it.
 """
@@ -95,6 +97,43 @@ def staging(temp):
     check(text and all(b'\r' not in p.read_bytes() for p in text), 'staging: the page files are staged with LF line endings')
 
 
+# These need the RenderingDevice; the game loads them by path, and only where
+# the engine has it (ELPathTracingSupport, the launcher's graphics check).
+DEVICE_ONLY = {'render/path_tracing.gd', 'render/path_trace_reconstruction.gd', 'render/path_trace_look.gd',
+               'content/launcher_probe.gd'}
+
+
+def device_scripts(sources):
+    """The scripts of `sources` ({path under src: text}) that do not compile
+    without the RenderingDevice: those naming it and those naming them."""
+    code, names, preloads = {}, {}, {}
+    for path, text in sources.items():
+        lines = [line for line in text.splitlines() if not line.lstrip().startswith('#')]
+        preloads[path] = set(re.findall(r'(?:preload\(|^extends )"res://src/([^"]+)"', '\n'.join(lines), re.M))
+        plain = '\n'.join(re.sub(r'"(?:[^"\\]|\\.)*"', '""', line).split('#')[0] for line in lines)
+        code[path] = set(re.findall(r'\w+', plain))
+        found = re.search(r'^class_name (\w+)', text, re.M)
+        if found:
+            names[path] = found[1]
+    bad = {path for path, words in code.items()
+           if 'get_rendering_device' in words or any(re.fullmatch(r'RenderingDevice|RD[A-Z]\w+', word) for word in words)}
+    while True:
+        classes = {names[path] for path in bad if path in names}
+        more = {path for path in code if path not in bad and (code[path] & classes or preloads[path] & bad)}
+        if not more:
+            return bad
+        bad |= more
+
+
+def browser_scripts():
+    src = HERE.parent / 'game/src'
+    sources = {path.relative_to(src).as_posix(): path.read_text(encoding='utf-8') for path in src.rglob('*.gd')}
+    found = device_scripts(sources)
+    check(found == DEVICE_ONLY, 'browser: only the path tracer and the graphics check need the RenderingDevice ' + ', '.join(sorted(found ^ DEVICE_ONLY)))
+    sources['render/arena.gd'] += '\nconst X := ELPathTracing.SUN_RADIUS\n'
+    check('render/arena.gd' in device_scripts(sources), 'browser: a script that names the path tracer is reported')
+
+
 def packs(temp):
     complete, partial = temp / 'complete.pck', temp / 'partial.pck'
     pack(complete, ['project.binary', 'puzzles/el1.json', 'puzzles/el2.json', 'src/main.gdc'])
@@ -149,6 +188,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='demiurges-web-check-') as temp:
         temp = pathlib.Path(temp)
         presets()
+        browser_scripts()
         staging(temp)
         packs(temp)
         manifests(temp)
