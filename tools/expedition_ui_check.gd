@@ -23,6 +23,31 @@ func check(ok: bool, message: String) -> void:
 func _frames(count := 6) -> void:
 	for index in count: await process_frame
 
+## The dialog fits its height to its text (#505, #506: with the text wrapping
+## differently beside the scroll bar, it was resized without end in one frame
+## and the game closed).
+func _dialogue_growth(screen: ELExpeditionScreen) -> void:
+	var filler := Control.new()
+	var others := screen._journal.get_children().filter(func(child: Node) -> bool: return child is Control and child.visible)
+	for other: Control in others: other.hide()
+	screen._journal.add_child(filler)
+	await _frames()
+	var width := screen._journal.size.x
+	check(not screen._scroll.get_v_scroll_bar().visible, "A short text needs no scroll bar")
+	filler.custom_minimum_size.y = 2000
+	await _frames()
+	check(screen._scroll.get_v_scroll_bar().visible and is_equal_approx(screen._journal.size.x, width), "The scroll bar takes no width from the text")
+	# A text that asks for another height each time the dialog is resized.
+	var resize := func(): filler.custom_minimum_size.y = 400 if filler.custom_minimum_size.y != 400 else 440
+	screen._journal_panel.resized.connect(resize)
+	resize.call()
+	await _frames()
+	check(screen._layouts <= ELExpeditionScreen.LAYOUTS_A_FRAME + 1, "A dialog that never settles still lets the frame end")
+	screen._journal_panel.resized.disconnect(resize)
+	filler.free()
+	for other: Control in others: other.show()
+	await _frames()
+
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	root.content_scale_size = Vector2i.ZERO
@@ -51,6 +76,7 @@ func _run() -> void:
 		var boon_button := _choice_button(screen, boon)
 		check(boon_button != null, language + ": starting boon is a visible text action")
 		if boon_button != null:
+			if language == "en": await _dialogue_growth(screen)
 			captured.clear()
 			boon_button.pressed.emit()
 			check(captured == [boon.id], language + ": boon action emits its exact choice once")

@@ -45,6 +45,7 @@ static func run(tree: SceneTree) -> void:
 			return
 		load("res://src/content/launcher_probe.gd").render.call_deferred(tree, path, preferences.values)
 		return
+	if action == "write": preferences.values.renderer_auto = false
 	if action == "write" and not preferences.save_file():
 		_finish(tree, path, {"ok": false, "error": "Could not save graphics settings."})
 		return
@@ -62,6 +63,7 @@ static func run(tree: SceneTree) -> void:
 		"settings": choices, "arguments": args,
 		"settings_format": ELSettings.SETTINGS_VERSION, "defaults": defaults,
 		"compiled": {"nvidia": ELGraphicsSDK.compiled(ELGraphicsSDK.NVIDIA), "amd": ELGraphicsSDK.compiled(ELGraphicsSDK.AMD)},
+		"renderer_unset": bool(preferences.values.renderer_auto),
 		"recovery": not ELCrashReport.early_vulkan_crash(OS.get_process_id()).is_empty()})
 
 static func apply_choices(preferences: ELSettings, choices: Variant) -> String:

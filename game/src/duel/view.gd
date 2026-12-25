@@ -385,7 +385,9 @@ func _ready() -> void:
 	if get_tree().current_scene == self:
 		# After a start that ended unexpectedly on Vulkan, Compatibility again
 		# (said once), and after one that ended in play, the effect extras off.
-		var stepped_back := ELCrashReport.renderer_fallback(settings.values)
+		# The launcher tests Vulkan, names the renderer itself and offers
+		# Compatibility after a failed start, so its choice stays.
+		var stepped_back := not OS.get_cmdline_user_args().has(ELRendererChoice.LAUNCHER_START_ARG) and ELCrashReport.renderer_fallback(settings.values)
 		stepped_back = ELCrashReport.effects_fallback(settings.values) or stepped_back
 		if stepped_back: settings.save_file()
 	ELEffectLook.use(settings.values)
@@ -577,6 +579,9 @@ func _watch_window(node: Node) -> void:
 	# A window inside a dialog is that dialog's business.
 	if node.get_parent() is Window: return
 	var window := node as Window
+	# A window whose parent moves to another place enters the tree again.
+	if window.has_meta("watched"): return
+	window.set_meta("watched", true)
 	window.visibility_changed.connect(_window_shown.bind(window))
 	window.tree_exiting.connect(func(): _forget_modal(window))
 
@@ -8633,6 +8638,7 @@ func _path_tracing_page(page: VBoxContainer) -> void:
 	_settings_row(debug, "Show light only", "A debugging view: draws the traced light without textures, to see what the path tracer does (Shift+F7). Not kept after a restart.", light_view)
 	renderer.item_selected.connect(func(index: int):
 		settings.values.renderer = index
+		settings.values.renderer_auto = false
 		restart.visible = index != running)
 	# Choosing DLSS or FSR on the Display page also chooses Forward+.
 	_on_page_shown(func():
@@ -9058,7 +9064,9 @@ func _upscaling_rows(box: VBoxContainer, smoothing: OptionButton) -> void:
 	var changed := func(before: Dictionary):
 		ELGraphicsSDK.normalize(values)
 		# The SDKs run only with Forward+ on Vulkan.
-		if not ELGraphicsSDK.wanted_owner(values).is_empty() and int(values.renderer) != 1: values.renderer = 1
+		if not ELGraphicsSDK.wanted_owner(values).is_empty() and int(values.renderer) != 1:
+			values.renderer = 1
+			values.renderer_auto = false
 		ELGraphicsSDK.write_owner_file(values)
 		_apply_display_options()
 		refresh.call()
@@ -11463,6 +11471,7 @@ func _show_front_menu() -> bool:
 	front_menu.show()
 	# Park the Arena checkpoint before unveiling a normal practice duel.
 	if duel != null and duel.setup.has("arena_run_id"): _start(edition, {}, null, -1, true)
+	ELCrashReport.where("menu")
 	_refresh()
 	_warm_battle_shaders(edition)
 	return true
@@ -12142,6 +12151,7 @@ func _expedition_choice(id: String) -> void:
 		_start_expedition_battle()
 
 func _show_expedition() -> void:
+	ELCrashReport.where("expedition")
 	_expedition_screen.show_run(expedition_run, _expedition_save_error)
 	_expedition_screen.show()
 	_pause_battle_audio(true)

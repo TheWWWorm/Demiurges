@@ -181,6 +181,10 @@ func build(data: ELProfile) -> void:
 	_journal_panel.add_child(journal_layout)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The bar keeps its place while hidden. Without that, a dialog sized to its
+	# text could show the bar, wrap the narrower text to one line more, grow,
+	# hide the bar and shrink again without end (#505, #506).
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_scroll.follow_focus = true
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	journal_layout.add_child(_scroll)
@@ -227,9 +231,20 @@ func _choice_pending() -> bool:
 ## Set while the dialog is being sized: resizing it lays out its lines
 ## again, which reports new minimum sizes that would size it once more.
 var _laying_out := false
+## Layouts done in one frame. They come as deferred calls, and one that asks
+## for the next would never let the frame end: the engine's queue of calls
+## fills up and the game closes.
+const LAYOUTS_A_FRAME := 16
+var _layout_frame := -1
+var _layouts := 0
 
 func _layout_dialogue() -> void:
 	if not _dialogue.visible or _laying_out: return
+	if _layout_frame != Engine.get_process_frames():
+		_layout_frame = Engine.get_process_frames()
+		_layouts = 0
+	_layouts += 1
+	if _layouts > LAYOUTS_A_FRAME: return
 	_laying_out = true
 	var margins := _journal_panel.get_theme_stylebox("panel").get_minimum_size()
 	var height := maxf(260.0, _journal.get_combined_minimum_size().y + margins.y)

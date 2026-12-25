@@ -128,6 +128,7 @@ func _poll_probe() -> void:
 	print("Hardware check: Vulkan ", "available on " + String(result.get("adapter", "")) if vulkan else "unavailable")
 	if vulkan and int(settings.values.renderer) == 0:
 		settings.values.renderer = 1
+		settings.values.renderer_auto = false
 		settings.values.hardware_check = 1
 		settings.save_file()
 		finished.emit(true)

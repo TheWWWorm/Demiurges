@@ -88,6 +88,16 @@ current-format graphics choices atomically merges only those keys, preserving
 other preferences and hotkeys. Old formats and crash recovery still use the
 game's migration/recovery code.
 
+`renderer_auto` in the settings tells a renderer nobody chose (a default, or
+the game's own step back to Compatibility after a failed start) from the
+player's choice. While it is true, or no renderer is saved, the reply says
+`renderer_unset` and the launcher picks Vulkan once its graphics check passes.
+Play, Save and the game's Options set it to false. Files saved before it
+existed have no such key: Compatibility in them counts as not chosen, so the
+launcher picks once more, and Vulkan counts as chosen. A launcher start
+never steps back by itself: after a failed one the launcher offers
+Compatibility mode.
+
 With NVIDIA DLSS, Play passes `--graphics-sdk-features=` so the engine loads
 only the DLSS features the settings use (Ray Reconstruction, Frame
 Generation); NVIDIA's NGX sets up every loaded feature before the game window

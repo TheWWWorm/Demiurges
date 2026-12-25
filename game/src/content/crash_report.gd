@@ -82,12 +82,17 @@ func _ready() -> void:
 	if not enabled: return
 	var sid := "%08x%04x" % [randi(), Time.get_ticks_usec() & 0xffff]
 	info = {"session": sid, "pid": OS.get_process_id(), "started": Time.get_datetime_string_from_system(false, true),
-		"started_unix": int(Time.get_unix_time_from_system()), "state": "foreground", "focus": "in", "where": "(start)", "last": ""}
+		"started_unix": int(Time.get_unix_time_from_system()), "state": "foreground", "focus": "in", "where": _first_place if not _first_place.is_empty() else "(start)", "last": "", "settled": false}
 	_collect()
 	trace("session %s: Demiurges %s, %s, %s, %s" % [sid, info.version, info.os, info.gpu, info.renderer])
 	previous = scan(OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_marker = DIR.path_join("%s%d.cfg" % [MARK_PREFIX, OS.get_process_id()])
+	_write()
+	get_tree().create_timer(SETTLED_S, true, false, true).timeout.connect(_settle)
+
+func _settle() -> void:
+	info.settled = true
 	_write()
 
 ## Version, system, graphics and options.
@@ -258,8 +263,14 @@ static func scan(own_pid: int, folder := DIR) -> Dictionary:
 			(" (system: %s)" % best.exit) if best.has("exit") else "", best.log])
 	return best
 
-## Seconds within which an unexpected end counts as a start-up crash.
+## Seconds within which an unexpected end of a battle or a map counts as a
+## start-up crash.
 const EARLY_CRASH_S := 60
+## Seconds after which a session has started: its marker then says "settled",
+## and an end outside a battle or a map is no start-up crash, however early
+## its marker was last written.
+const SETTLED_S := 10.0
+static var _first_place := ""
 ## The renderer a start-up crash happened on when renderer_fallback() moved
 ## the choice back to Compatibility ("" = no fallback); the crash box says so.
 static var renderer_fell_back := ""
@@ -285,17 +296,24 @@ static func newest_ended(own_pid: int, folder := DIR) -> Dictionary:
 		if best.is_empty() or updated > String(best.updated):
 			best = {"updated": updated, "renderer": String(config.get_value("session", "renderer", "")),
 				"where": String(config.get_value("session", "where", "")), "uptime": int(config.get_value("session", "uptime_s", 0)),
-				"effects": String(config.get_value("session", "effects", "?"))}
+				"effects": String(config.get_value("session", "effects", "?")), "settled": config.get_value("session", "settled") if config.has_section_key("session", "settled") else null}
 	return best
 
 ## The rendering method ("forward_plus", "mobile") of the newest session that
-## ended unexpectedly while starting (still at its start, or in its first
-## minute) on a Vulkan renderer; "" when there is none. Unlike scan(), the
-## markers stay for the report.
+## ended unexpectedly while starting (before it had settled, or in a battle or
+## a map in its first minute) on a Vulkan renderer; "" when there is none.
+## Unlike scan(), the markers stay for the report.
 static func early_vulkan_crash(own_pid: int, folder := DIR) -> String:
 	var best := newest_ended(own_pid, folder)
 	if best.is_empty(): return ""
-	if not (best.where == "(start)" or int(best.uptime) < EARLY_CRASH_S): return ""
+	var early := int(best.uptime) < EARLY_CRASH_S
+	if best.settled is bool:
+		# Not settled: still starting, however long the start took.
+		if not best.settled: early = true
+		elif not (best.where.begins_with("battle") or best.where.begins_with("map")): early = false
+	# A marker of an older version: its first menu was still "(start)".
+	elif best.where == "(start)": early = true
+	if not early: return ""
 	var method := String(best.renderer).get_slice(" / ", 0).strip_edges()
 	return "" if method in ["", "gl_compatibility"] else method
 
@@ -311,6 +329,9 @@ static func renderer_fallback(values: Dictionary, own_pid := OS.get_process_id()
 	var method := early_vulkan_crash(own_pid, folder)
 	if method.is_empty(): return false
 	values.renderer = 0
+	# Not the player's choice: the launcher may pick Vulkan again once its
+	# graphics check passes.
+	values.renderer_auto = true
 	values.path_tracing = false
 	values.upscaler = 0
 	values.frame_generation = false
@@ -437,7 +458,11 @@ static func note(what: String) -> void:
 
 ## Where the player is (menu, battle, map …), kept in the marker.
 static func where(place: String) -> void:
-	if instance == null or not enabled: return
+	if not enabled: return
+	if instance == null:
+		# The first menu opens before the report joins the tree.
+		_first_place = place
+		return
 	if instance.info.get("where", "") == place: return
 	instance.info.where = place
 	trace("now in " + place)

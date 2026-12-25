@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+- Fixed the Expedition closing the game, for example on "Back to choices" at a camp. Where the text of a dialog only just fitted, its scroll bar came and went without end (#505 and #506 may be the same fault).
+- Launcher: the renderer no longer goes back to Compatibility (OpenGL) by itself after the game was closed abruptly in the main menu. Where a start without the launcher does step back after a failed start, the launcher picks Vulkan again once its graphics check passes. A start from the launcher keeps the renderer chosen there; after a failed one the launcher offers Compatibility mode. If Compatibility is saved from an earlier version, the launcher picks Vulkan once where the check passes; Compatibility chosen after that stays.
+- The hardware check of a start without the launcher runs once again instead of at every start, so it no longer switches effects back on that you turned off.
+
 ## 0.50.0
 
 ### Evil Islands (beta, optional, desktop)

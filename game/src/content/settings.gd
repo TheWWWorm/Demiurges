@@ -105,7 +105,7 @@ const WORLD_AI_LEVELS := [
 	["Original", "Computer players on the map act as in the original game."],
 	["Smarter", "Computer heroes choose skills, buy spells and runes, and cast global spells."],
 	["Living world", "Smarter, and idle computer heroes patrol their lands, raid weakly held sites, escort a weaker hero to a siege and go back for runes; each computer player keeps its own temperament."]]
-const SHARED := {"ambience": 0.55, "shadows": true, "soft_shadows": false, "contact_shading": false, "weather": true, "helper_overlay": false, "antialiasing": -1, "sharpening": 0, "terrain_detail": false, "enhanced_water": false, "bloom": false, "soft_particles": false, "spell_light": true, "discord_activity": true, "renderer": 0, "path_tracing": false, "sky_light": 1.0, "light_bounces": 2, "show_fps": false, "hardware_check": 0, "free_movement": true, "duel_ai": 2, "world_ai": 1, "battle_estimate": false, "cast_icons": true, "first_battle_dome": true, "first_battle_start_still": false, "first_shore_objects": true, "second_balance": false,
+const SHARED := {"ambience": 0.55, "shadows": true, "soft_shadows": false, "contact_shading": false, "weather": true, "helper_overlay": false, "antialiasing": -1, "sharpening": 0, "terrain_detail": false, "enhanced_water": false, "bloom": false, "soft_particles": false, "spell_light": true, "discord_activity": true, "renderer": 0, "renderer_auto": true, "path_tracing": false, "sky_light": 1.0, "light_bounces": 2, "show_fps": false, "hardware_check": 0, "free_movement": true, "duel_ai": 2, "world_ai": 1, "battle_estimate": false, "cast_icons": true, "first_battle_dome": true, "first_battle_start_still": false, "first_shore_objects": true, "second_balance": false,
 	"astronomical_events": true, "astronomical_events_on": true, "research_rules": false,
 	"day_night_cycle": true, "day_night_preview": 0, "day_night_length": 2,
 	"window_mode": 1, "window_width": 0, "window_height": 0, "frame_rate": 0,
@@ -123,7 +123,7 @@ const EDITION_DEFAULTS := {"el1": {}, "el2": {"auto_camera_dynamics": 96, "visua
 ## Value ranges: [min, max] for numbers; bools are checked by type.
 const RANGES := {"music": [0.0, 1.0], "effects": [0.0, 1.0], "ambience": [0.0, 1.0], "mouse_rotation": [0.0, 2.0],
 	"keyboard_rotation": [0.0, 2.0], "mouse_scroll": [0.0, 2.0], "keyboard_scroll": [0.0, 2.0], "gamma": [-1.0, 1.0],
-	"auto_camera_dynamics": [0, 100], "auto_camera_view": [0, 3], "movies": [0, 2], "antialiasing": [-1, 2], "sharpening": [0, 2], "renderer": [0, 1], "hardware_check": [0, 2],
+	"auto_camera_dynamics": [0, 100], "auto_camera_view": [0, 3], "movies": [0, 2], "antialiasing": [-1, 2], "sharpening": [0, 2], "renderer": [0, 1], "hardware_check": [0, 3],
 	"sky_light": [0.0, 2.0], "light_bounces": [1, 4], "day_night_preview": [0, 4], "day_night_length": [0, 3],
 	"window_mode": [0, 2], "window_width": [0, 16384], "window_height": [0, 16384], "frame_rate": [-1, 1000], "upscale_quality": [0, 3],
 	"battle_interface": [0, 4], "battle_gap": [0, 5], "battle_gap_2": [0, 5], "battle_gap_3": [0, 5], "duel_ai": [0, 2], "world_ai": [0, 2]}
@@ -375,6 +375,9 @@ func load_file(path := "user://settings.json") -> void:
 	if (version is int or version is float) and version < SETTINGS_VERSION: shared = migrate_upscaling(shared, int(version))
 	for key: String in SHARED: values[key] = _clean(key, shared.get(key), values[key])
 	if not shared.has("astronomical_events_on"): values.astronomical_events = true
+	# Saved before this was recorded: Compatibility may have been the game's own
+	# step back, so the launcher picks once more; Vulkan was chosen.
+	if shared.has("renderer") and not shared.has("renderer_auto"): values.renderer_auto = int(values.renderer) == 0
 	# Before the AI choices: a "smarter computer players" switch and a
 	# "living world" switch.
 	if not shared.has("duel_ai") and shared.get("smart_ai") is bool: values.duel_ai = 2 if shared.smart_ai else 1

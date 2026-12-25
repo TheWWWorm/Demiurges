@@ -30,12 +30,13 @@ func _clear() -> void:
 	for file in DirAccess.get_files_at(FOLDER): DirAccess.remove_absolute(FOLDER.path_join(file))
 
 ## A marker as a killed session leaves it.
-func _marker(pid: int, renderer: String, where: String, uptime: int, state := "foreground", focus := "in", effects := "?") -> void:
+func _marker(pid: int, renderer: String, where: String, uptime: int, state := "foreground", focus := "in", effects := "?", settled: Variant = null) -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	var config := ConfigFile.new()
 	for pair: Array in [["session", "%012x" % pid], ["pid", pid], ["renderer", renderer], ["where", where], ["uptime_s", uptime],
 			["state", state], ["focus", focus], ["updated", "2026-11-12T11:08:53"], ["effects", effects]]:
 		config.set_value("session", pair[0], pair[1])
+	if settled != null: config.set_value("session", "settled", settled)
 	config.save(FOLDER.path_join("%s%d.cfg" % [ELCrashReport.MARK_PREFIX, pid]))
 
 func _vulkan_choice() -> Dictionary:
@@ -52,6 +53,7 @@ func _run() -> void:
 	check(ELCrashReport.early_vulkan_crash(own, FOLDER) == "forward_plus", "a start-up end on Forward+ is found")
 	check(ELCrashReport.renderer_fallback(values, own, FOLDER), "the Vulkan choice falls back after it")
 	check(int(values.renderer) == 0 and values.path_tracing == false, "renderer back to Compatibility, path tracing off")
+	check(values.renderer_auto == true, "the step back is not recorded as the player's choice")
 	check(ELCrashReport.renderer_fell_back == "forward_plus", "the fallback is noted for the crash box")
 	check(FileAccess.file_exists(FOLDER.path_join("%s%d.cfg" % [ELCrashReport.MARK_PREFIX, dead])), "the marker stays for the report")
 	check(not ELCrashReport.renderer_fallback(values, own, FOLDER), "a second start does not fall back again (Compatibility already chosen)")
@@ -86,6 +88,28 @@ func _run() -> void:
 		values = _vulkan_choice()
 		check(not ELCrashReport.renderer_fallback(values, own, FOLDER) and int(values.renderer) == 1, "no fallback " + item[6])
 	ELCrashReport.handheld = OS.has_feature("mobile")
+	# A session that had settled in the menu: its marker may be from the first
+	# seconds however long it ran.
+	for item: Array in [["menu", 10, true, false], ["(start)", 10, true, false], ["menu", 4, false, true], ["(start)", 4, false, true], ["expedition", 30, true, false], ["(start)", 90, false, true],
+			["battle el2 duel", 30, true, true], ["battle el2 duel", 600, true, false]]:
+		_clear()
+		_marker(dead, "forward_plus / vulkan", item[0], item[1], "foreground", "in", "?", item[2])
+		values = _vulkan_choice()
+		check(ELCrashReport.renderer_fallback(values, own, FOLDER) == item[3], "%s after %d s, settled %s: %s" % [item[0], item[1], item[2], "falls back" if item[3] else "Vulkan stays"])
+	ELCrashReport.renderer_fell_back = ""
+	# Whose choice the saved renderer is.
+	var file := FOLDER.path_join("settings.json")
+	for item: Array in [['{"version":6,"shared":{"renderer":0}}', true, "Compatibility saved by an older version is picked once more"],
+			['{"version":6,"shared":{"renderer":1}}', false, "Vulkan saved by an older version is the player's choice"],
+			['{"version":6,"shared":{"renderer":0,"renderer_auto":false}}', false, "a recorded Compatibility choice stays"],
+			['{"version":6,"shared":{}}', true, "no saved renderer is nobody's choice"],
+			['{"version":6,"shared":{"renderer":0,"renderer_auto":true}}', true, "a step back stays nobody's choice"],
+			['{"version":6,"shared":{"renderer":1,"hardware_check":3}}', false, "a finished hardware check"]]:
+		ELSafeFile.write_text(file, item[0])
+		var saved := ELSettings.new()
+		saved.load_file(file)
+		check(saved.values.renderer_auto == item[1], item[2])
+		if item[0].contains("hardware_check"): check(int(saved.values.hardware_check) == ELHardwareCheck.DONE, "a finished hardware check is not run again")
 	_clear()
 	_marker(dead, "forward_plus / vulkan", "(start)", 5)
 	values = {"renderer": 0}

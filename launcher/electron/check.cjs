@@ -39,6 +39,8 @@ async function main() {
       let pending, language='en', updater, installAttempts=0, gpuChoice='auto';
       global.fixtureCalls=[];
       const fresh=!!process.env.LAUNCHER_TEST_FRESH;
+      let unset=process.env.LAUNCHER_TEST_COMPATIBILITY==='unset';
+      if(process.env.LAUNCHER_TEST_COMPATIBILITY)config.renderer=0;
       const state={game:fresh?null:'0.35.0',launcher:'1.0.0',installed:!fresh,canRollback:!fresh,running:false};
       const release=()=>({available:true,game:'0.36.0',launcher:'1.1.0',gameAvailable:true,launcherAvailable:true});
       app.whenReady().then(()=>{
@@ -46,10 +48,10 @@ async function main() {
         ipcMain.handle('launcher:run',async(e,action,settings)=>{
           global.fixtureCalls.push(action);
           if(action==='state')return state;
-          if(action==='initialize')return {state,preferences:state.installed?{settings:config,compiled:{nvidia:true,amd:true},recovery:false}:null,capabilities:null,gpus:{selected:gpuChoice,automatic:'NVIDIA GeForce RTX 4090 Laptop GPU',adapters:[{id:'1002:15bf:AMD Radeon 780M Graphics',name:'AMD Radeon 780M Graphics',discrete:false,integrated:true},{id:'10de:2717:NVIDIA GeForce RTX 4090 Laptop GPU',name:'NVIDIA GeForce RTX 4090 Laptop GPU',discrete:true,integrated:false}]}};
+          if(action==='initialize')return {state,preferences:state.installed?{renderer_unset:unset,settings:config,compiled:{nvidia:true,amd:true},recovery:false}:null,capabilities:null,gpus:{selected:gpuChoice,automatic:'NVIDIA GeForce RTX 4090 Laptop GPU',adapters:[{id:'1002:15bf:AMD Radeon 780M Graphics',name:'AMD Radeon 780M Graphics',discrete:false,integrated:true},{id:'10de:2717:NVIDIA GeForce RTX 4090 Laptop GPU',name:'NVIDIA GeForce RTX 4090 Laptop GPU',discrete:true,integrated:false}]}};
           if(action==='gpu'){gpuChoice=settings;return {gpus:{selected:gpuChoice,automatic:'NVIDIA GeForce RTX 4090 Laptop GPU',adapters:[{id:'1002:15bf:AMD Radeon 780M Graphics',name:'AMD Radeon 780M Graphics',discrete:false,integrated:true},{id:'10de:2717:NVIDIA GeForce RTX 4090 Laptop GPU',name:'NVIDIA GeForce RTX 4090 Laptop GPU',discrete:true,integrated:false}]},capabilities:null};}
           if(action==='read')return {renderer_unset:fresh,settings:fresh?{...config,renderer:0}:config,compiled:{nvidia:true,amd:true},recovery:false};
-          if(action==='save'){config=settings;return {settings:config};}
+          if(action==='save'){config=settings;unset=false;return {renderer_unset:unset,settings:config};}
           if(action==='probe')return new Promise((resolve,reject)=>{pending=()=>reject(Error('Operation cancelled.'));setTimeout(()=>{pending=null;resolve({supported:true,drawn:true,adapter:'NVIDIA GeForce RTX 3090 Ti',driver:'vulkan',api:'1.4',problems:[]});},500);});
           if(action==='check')return updater.refresh();
           if(action==='capabilities')return {adapter:'Fixture '+(process.env.LAUNCHER_TEST_GPU||'nvidia'),forward:true,path_tracing:true,vendors:{nvidia:{upscaling:!process.env.LAUNCHER_TEST_GPU,frame_generation:false,ray_reconstruction:!process.env.LAUNCHER_TEST_GPU,frame_generation_reason:'DLSS Frame Generation is not available: it needs a GeForce RTX 40 series or newer GPU, a current driver and Windows hardware-accelerated GPU scheduling.'},amd:{upscaling:true,frame_generation:process.env.LAUNCHER_TEST_GPU!=='intel',ray_reconstruction:false}}};
@@ -275,6 +277,21 @@ async function main() {
       check((await page.locator('#frame_generation').isEnabled())===(gpu==='amd'), gpu+': frame generation follows reported hardware support');
       await page.screenshot({scale:'css',path:path.join(evidence,'ui-'+gpu+'.png')});
     } finally {await simulated.close();}
+  }
+  // Compatibility nobody chose, or saved by an older version, becomes Vulkan once.
+  if (uiOnly) for (const [saved, picked] of [['unset', '1'], ['chosen', '0']]) {
+    const installed = await electron.launch({ executablePath, args, env: { ...env, LAUNCHER_TEST_COMPATIBILITY: saved }, timeout: 30000 });
+    try {
+      const page = await installed.firstWindow();
+      await page.waitForFunction(() => !document.getElementById('play').disabled && document.getElementById('graphics-message').textContent.includes('Graphics ready'));
+      check(await page.inputValue('#renderer') === picked, 'Installed game with ' + saved + ' Compatibility starts with renderer ' + picked);
+      check(await page.locator('#save').isEnabled() === (saved === 'unset'), 'Only the automatic selection waits to be saved: ' + saved);
+      if (saved === 'chosen') continue;
+      await page.locator('#renderer').selectOption('0');
+      await page.locator('#save').click();
+      await page.waitForFunction(() => document.getElementById('status').textContent.includes('saved'));
+      check(await page.inputValue('#renderer') === '0' && !await page.locator('#save').isEnabled(), 'Compatibility chosen after the automatic selection is kept');
+    } finally { await installed.close(); }
   }
   if (uiOnly) {
     const fresh = await electron.launch({ executablePath, args, env: { ...env, LAUNCHER_TEST_FRESH: '1' }, timeout: 30000 });

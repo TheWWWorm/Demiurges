@@ -87,11 +87,16 @@ namespace Demiurges.Launcher
             if (action == "write")
             {
                 foreach (var pair in values) shared[pair.Key] = pair.Value;
+                shared["renderer_auto"] = false;
                 Data.AtomicWrite(path, Data.Json(raw));
             }
+            // Files from before renderer_auto do not say whether Compatibility was
+            // chosen or the game's own step back: Vulkan is picked once more, and
+            // the first Play or Save records the choice.
+            bool unset = !shared.ContainsKey("renderer") || (shared.ContainsKey("renderer_auto") ? Data.Flag(shared, "renderer_auto") : Data.Number(values, "renderer") == 0);
             var compiled = Data.Object(Metadata["compiled"]);
             return new Dictionary<string, object> { { "protocol", 1 }, { "ok", true }, { "settings", values }, { "compiled", compiled },
-                { "version", Data.Text(Metadata, "version") }, { "renderer_unset", !shared.ContainsKey("renderer") }, { "recovery", false }, { "settings_route", "native" },
+                { "version", Data.Text(Metadata, "version") }, { "renderer_unset", unset }, { "recovery", false }, { "settings_route", "native" },
                 { "arguments", Arguments(values, Data.Flag(compiled, "nvidia") || Data.Flag(compiled, "amd"), action != "validate") } };
         }
     }

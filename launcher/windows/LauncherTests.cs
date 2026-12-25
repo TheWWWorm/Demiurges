@@ -85,6 +85,16 @@ namespace Demiurges.Launcher
             Check(Data.Flag(startup.TryRequest("read", null), "renderer_unset"), "A missing preference allows automatic Vulkan selection.");
             startup.TryRequest("write", defaults);
             Check(!Data.Flag(startup.TryRequest("read", null), "renderer_unset"), "Explicit Compatibility mode survives a successful graphics check.");
+            File.WriteAllText(preferences, "{\"version\":6,\"shared\":{\"renderer\":0}}");
+            Check(Data.Flag(startup.TryRequest("read", null), "renderer_unset"), "Compatibility saved by an older version allows one automatic Vulkan selection.");
+            startup.TryRequest("write", defaults);
+            Check(!Data.Flag(startup.TryRequest("read", null), "renderer_unset"), "Compatibility chosen after that stays.");
+            File.WriteAllText(preferences, "{\"version\":6,\"shared\":{\"renderer\":1}}");
+            Check(!Data.Flag(startup.TryRequest("read", null), "renderer_unset"), "Vulkan saved by an older version counts as chosen.");
+            File.WriteAllText(preferences, "{\"version\":6,\"shared\":{\"renderer\":0,\"renderer_auto\":true}}");
+            Check(Data.Flag(startup.TryRequest("read", null), "renderer_unset"), "A Compatibility fallback or default the player never chose allows automatic Vulkan selection.");
+            startup.TryRequest("write", defaults);
+            Check(!Data.Flag(startup.TryRequest("read", null), "renderer_unset"), "Playing or saving in the launcher records the renderer as chosen.");
             File.WriteAllText(preferences, "{\"version\":6,\"edition\":\"el2\",\"shared\":{\"ambience\":0.33,\"renderer\":1},\"el1\":{\"hotkeys\":{\"end_day\":65}},\"custom\":\"keep\"}");
             var selected = new Dictionary<string, object>(defaults); selected["renderer"] = 1; selected["upscaler"] = 2; selected["path_tracing"] = true; selected["ray_reconstruction"] = true;
             var nativeResult = startup.TryRequest("write", selected);
