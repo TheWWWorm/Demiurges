@@ -230,8 +230,15 @@ func _add_campaign(host: ELProfile) -> bool:
 	_add_specializations(host)
 	return true
 
+## Figures a released map names -> the ones shown for them. Lambda-100C stands on
+## her maps as BlackMale-3 but is a woman. A map cannot change once it is
+## released (saves hold its checksum), and so she is put right in saves as well.
+const RECAST := {"BlackMale-3": "BlackFemale-4"}
+
 func _add_shapes(host: ELProfile) -> void:
 	tables.Shapes = host.table("Shapes").duplicate()
+	for shape: String in RECAST:
+		if tables.Shapes.has(RECAST[shape]): tables.Shapes[shape] = tables.Shapes[RECAST[shape]]
 	for leader: String in leaders:
 		var row: Dictionary = tables.HeroTemplates[leader].duplicate()
 		row.HeroTemplate = leader

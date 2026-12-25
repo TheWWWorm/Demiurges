@@ -288,9 +288,10 @@ func audio() -> void:
 			want(path+" RIFF",p.read("sfx",path).slice(0,4).get_string_from_ascii(),"RIFF")
 	want("silent fallback",quiet.voice_path("island_ic01","hit",rng),"")
 
-func fresh(book:="D00") -> ELAllodsDuel:
+## `runes` for both sides instead of the book's own.
+func fresh(book:="D00", runes: Variant=null) -> ELAllodsDuel:
 	var d:=ELAllodsDuel.new()
-	var start:=d.start(p,123,{"players":[p.choice(book,5),p.choice(book,5)],"card_ids":true})
+	var start:=d.start(p,123,{"players":[p.choice(book,5,[],runes),p.choice(book,5,[],runes)],"card_ids":true})
 	if not start: push_error(d.error)
 	for h: Dictionary in d.heroes:
 		while h.hand.size()>0: d._take_card(h.id,0)
@@ -344,8 +345,10 @@ func ready_decks() -> void:
 	for preset: Dictionary in p.presets():
 		want(preset.id+" is a legal deck",ELDuelCosts.errors(p,preset),[])
 		var stones:=ELAllodsProfile.stones(preset.artifacts).size()
-		want("%s has 5 to 10 runes, not %d"%[preset.id,stones],stones>=5 and stones<=10)
-		want(preset.id+" has a card with several",preset.artifacts.any(func(code: String) -> bool: return Runes.kinds(code).size()>1))
+		# The starter teaches them with two (rune_copies).
+		if preset.id!="allods:D00":
+			want("%s has 5 to 10 runes, not %d"%[preset.id,stones],stones>=5 and stones<=10)
+			want(preset.id+" has a card with several",preset.artifacts.any(func(code: String) -> bool: return Runes.kinds(code).size()>1))
 		for code: String in preset.artifacts: want(code+" of "+preset.id+" can be paid for",int(p.table("CombatSpells")[code].Cost)<=9)
 	if p.id!="el2": return
 	var random:=RandomNumberGenerator.new()
@@ -369,11 +372,10 @@ func ready_decks() -> void:
 ## A rune belongs to one card: of three Fireworks with two runes exactly two are
 ## enhanced in every round through the book, wherever the cards have been.
 func rune_copies() -> void:
-	var d:=fresh("D00")
-	var runes: Array=ELAllodsProfile.fitting(p.books.D00.recipes,d.heroes[0].deck)
-	runes.sort()
+	want("the starter carries two runes, on two spells",[p.books.D00.recipes,ELAllodsProfile.fitting(p.books.D00.recipes,p.deck_slots("D00")).size()],[["IS01+EF","IS02+AR"],2])
+	var d:=fresh("D00",["IS01+EF+TG","IS02+AR","IS02+DU","IC07+EN","IC30+RA","IC01+RA"])
+	var runes:=["IC01+RA","IC07+EN","IC30+RA","IS01+EF+TG","IS02+AR","IS02+DU"]
 	for h: Dictionary in d.heroes: h.drawn.clear()
-	want("the starter's runes",runes,["IC01+RA","IC07+EN","IC30+RA"]+([] if p.id=="el1" else ["IS01+EF"])+["IS01+EF+TG","IS02+AR","IS02+DU"])
 	for turn in 2:
 		var got: Array=[]
 		for i in d.heroes[0].deck.size(): d._draw(0)

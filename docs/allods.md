@@ -9,14 +9,14 @@ An optional local duel mode for desktop Demiurges. Use your installation of Evil
 
 The [playtest notes](allods-playtest.md) cover matchups, weaknesses, sample games and battlefield scale.
 
-Zak has a starter book and an advanced book. The starter already carries eight runes of six kinds on seven cards: one Fire Arrow has two. A rune belongs to one card, and all runes of a card together give that copy one enhanced version beside the usual one. The card count excludes those alternatives.
+Zak has a starter book and an advanced book. The starter carries two runes, one on a Fire Arrow and one on Fireworks. A rune belongs to one card, and all runes of a card together give that copy one enhanced version beside the usual one. The card count excludes those alternatives.
 
 ## Start a duel
 
 1. Set up Etherlords I or II in Demiurges. Choose **Evil Islands (beta)** («Проклятые Земли (бета)») at the main menu’s top left.
 2. An installed Evil Islands is found by itself, and so are the files an installed Cursed Lands uses, in its Godot or its Unreal version. The button opens the settings, where you can also switch Evil Islands off. For Evil Islands choose the installed **folder**, or under **Installer…** the GOG installer (`setup_evil_islands*.exe`) or a Cursed Lands data pack (`.eipack`). For Lost in Astral choose the installed folder, or under **Discs…** the ISO image of the first disc or a data pack. A disc in the drive, or a copy of its files, is chosen as a folder. **Use Lost in Astral** switches the expansion off and on.
 3. Open **Duel** in the main menu as usual. The ready-made Allods books stand in the deck list with a purple rune tile, beside the decks of the other four races. Either side can take one, against any race, in single player and hot seat.
-4. **Edit** or **New** opens the game's own deck editor. The race arrows include the Allods, budgets and copy limits are the usual ones, and saved decks go next to your others. Runes take the place of artifacts: a deck holds up to 24, and one card up to eight of them. The ready-made books have seven to nine, with two on some cards, and random decks eight to fourteen. They are on the **Special runes** tab in Etherlords and on the **Misc** tab in Etherlords II. Cards that can take one carry a small rune stone.
+4. **Edit** or **New** opens the game's own deck editor. The race arrows include the Allods, budgets and copy limits are the usual ones, and saved decks go next to your others. Runes take the place of artifacts: a deck holds up to 24, and one card up to eight of them. The starter has two, the other ready-made books seven to nine, with two on some cards, and random decks eight to fourteen. They are on the **Special runes** tab in Etherlords and on the **Misc** tab in Etherlords II. Cards that can take one carry a small rune stone.
 
 Take **First steps on Gipath**, Zak's starter book, for a first game. When two Allods decks meet, the second player receives one extra ether on each of their first two turns in both editions. Matches against another race keep the host game's opening.
 
@@ -30,7 +30,7 @@ In E2, a Vital opponent with Channel can spend health on an early summon. Watch 
 
 | Book | Try this |
 | --- | --- |
-| Zak · First steps on Gipath | Let the small ones fall: a Lookout draws a spell, a Wisp leaves a Fire Arrow and the Hyena grows with every death. Rest the guard with Fireworks, then attack. The cards with runes give a choice: for 3 ether the Arrow deals 4 damage, Fireworks rest every weak guard or the Hyena attacks at once; for 4 an Arrow hits a second enemy as well. |
+| Zak · First steps on Gipath | Let the small ones fall: a Lookout draws a spell, a Wisp leaves a Fire Arrow and the Hyena grows with every death. Rest the guard with Fireworks, then attack. Two of the spells carry a rune and give a choice: for 3 ether the Arrow deals 4 damage or Fireworks rest every weak guard. |
 | Zak · The road home | Put Teleportation on the Red Harpy. If she dies, cast her again for another shot. |
 | Eila · One strong arm | Strengthen a single attacker with the Orc Shaman. If you run out of spells, send Utundry into combat to draw two on death. |
 | Babur · Orders for the Golem | The Golem can guard without orders. Fit Shell Bones to let it attack and stay ready. In E2, save White Flower to free it from Big Shell. |
@@ -75,7 +75,7 @@ With Etherlords II and Evil Islands installed, **Single player › Campaign** sh
 | 4. The Vacancy | The Remote Mountains | 11–13 |
 | Epilogue: Four Victories | Five places, one bill | — |
 
-- Zak starts with the sixteen spells of his starter book and its eight runes. A short note shows them after the first scene. Deck, level, skills, runes and goods carry over from mission to mission. Shops sell Allods spells, and people you help give you more.
+- Zak starts with the sixteen spells of his starter book and its two runes. A short note shows them after the first scene. Deck, level, skills, runes and goods carry over from mission to mission. Shops sell Allods spells, and people you help give you more.
 - Runes come from chests, from beaten casters and commanders and from people you help, about a dozen in each mission; all seven kinds can be found by the end of the second. Every shop also sells four of each kind you have found, new ones at every visit, for about the price of a cheap card. A rune is yours for good: taking it off a card gives it back. There is no limit to how many you carry, and equal ones lie in one slot with their number.
 - A new rune goes on a card without one at once, if one is free that it fits. To move runes, open the hero's screen (**I**) and press **Edit runes**: click a rune, then one of the cards that stay lit, or drag it there. The others go dark and say why the rune cannot change them. Click a rune on a card to take it off, and compare the card without and with its runes.
 - Spells cost mostly herbs, and battles and piles bring mostly herbs too; gems and flames go into rare spells.

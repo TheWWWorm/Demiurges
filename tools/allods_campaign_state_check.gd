@@ -239,13 +239,7 @@ func _the_rune_screen(state: ELAdventureSession) -> void:
 	root.size = Vector2i(1920, 1080)
 	view._layout()
 	screen.layout()
-	var pixels := screen._sharp / screen._board.scale.x
-	_want("a small panel in the middle", [(screen._board.position + screen._board.size * screen._board.scale * 0.5).distance_to(view.canvas.size * 0.5) < 2.0, screen._board.scale.x < 1.0, is_equal_approx(screen._sharp, maxf(1.0, pixels / 2.0))], [true, true, true])
-	var fingers := ELTouchInput.enabled
-	ELTouchInput.enabled = true
-	screen.layout()
-	_want("the whole panel for a finger", [screen._board.scale, screen._board.position.distance_to(view._offset) < 1.0], [Vector2.ONE, true])
-	ELTouchInput.enabled = fingers
+	_want("as large as the hero's screen and in its place", [screen._board.scale, screen._board.size, screen._board.position.distance_to(view._offset) < 1.0], [Vector2.ONE, ELAllodsRuneScreen.PANEL, true])
 	root.size = window
 	view._layout()
 	screen.layout()
@@ -406,7 +400,7 @@ func _the_rune_in_the_book(state: ELAdventureSession, hero: Dictionary, shop: in
 	state.set_variable(Rules.RUNES_TOLD, null)
 	Rules.outfit(state)
 	_want("Zak's own runes", hero.recipes, ELAllodsProfile.stones(ELAllodsData.BOOKS.D00.recipes))
-	_want("eight of at least four kinds, two on one card", [hero.recipes.size(), hero.formulas.size() < 8, ELAllodsRunes.KINDS.keys().filter(hero.recipes.has).size() >= 4], [8, true, true])
+	_want("two of them, each on its own spell", [hero.recipes, hero.formulas], [["IREF", "IRAR"], ["IS01+EF", "IS02+AR"]])
 	hero.recipes = [codes[0]]
 	var boxes: Array = []
 	var hear := func(data: Dictionary) -> void:
@@ -442,6 +436,8 @@ func _the_rune_in_the_book(state: ELAdventureSession, hero: Dictionary, shop: in
 ## The original campaigns must not see any of this.
 func _the_original_campaigns() -> void:
 	_want("the game's own maps", host.file("Maps/%s.map" % Campaign.map_id(Campaign.chapters()[0])), "")
+	var lambda: Dictionary = profile.table("Shapes")["BlackMale-3"]
+	_want("Lambda-100C is a woman, as her voice is", [lambda, lambda.Face != host.table("Shapes")["BlackMale-3"].Face], [host.table("Shapes")["BlackFemale-4"], true])
 	_want("the game's own shapes", host.table("Shapes").has(Campaign.shape_of("D00")), false)
 	_want("a stock chapter is not the story's", Campaign.plays({"campaign": "Green"}), false)
 	_want("a stock chapter keeps its games", Campaign.profiles_for({"el2": host}, {"campaign": "Green"}).el2 == host)

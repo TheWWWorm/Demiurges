@@ -5,8 +5,14 @@ extends ELAllodsPanel
 signal chosen(command: Dictionary)
 signal cancelled
 const PAGE:=5
-## The two large cards of a choice between the plain spell and its runes.
-const VERSION:=Vector2(400,548)
+## The two small cards of a choice between the plain spell and its runes. They
+## leave the battlefield in sight, and grow only as far as a long text needs.
+const VERSION:=Vector2(204,262)
+const VERSION_PICTURE:=104.0
+## A unit of the sheet is at least this many pixels of the window for them, and
+## for fingers they are larger still.
+const VERSION_PIXELS:=1.3
+const VERSION_TOUCH:=1.5
 var actions: Array=[]
 var heading:=""
 var battle: ELAllodsDuel
@@ -16,6 +22,15 @@ var vision:=false
 var paired:=false
 var _tiles: Array[Button]=[]
 var _active: Button
+## Holds the two small cards, their heading and button; null for other offers.
+var _pair: Control
+
+func _fit() -> void:
+	super()
+	if is_instance_valid(_pair): _pair.scale=Vector2.ONE*pair_scale(sheet.scale.x,ELTouchInput.enabled)
+
+static func pair_scale(real: float, touch: bool) -> float:
+	return clampf(VERSION_PIXELS/maxf(real,0.01),VERSION_TOUCH if touch else 1.0,2.0)
 
 static func needed(d: ELAllodsDuel, index: int) -> bool:
 	var cards: Array=d.heroes[d.active_side()].hand
@@ -47,6 +62,7 @@ func _start(d: ELAllodsDuel, title: String, peek:=false) -> void:
 	actions.clear()
 	offset=0
 	shade.color=Color(0.018,0.008,0.002,0.57)
+	_pair=null
 	_margin=Vector2(-30,-44)
 	_fit()
 
@@ -56,6 +72,8 @@ func _versions(d: ELAllodsDuel, index: int, made: String) -> void:
 	var held: String=d.heroes[owner].hand[index]
 	_start(d,"Choose a spell")
 	paired=true
+	# Little of the field is covered, so it need not go dark.
+	shade.color.a=0.3
 	var legal:=d.island_commands(index)
 	for code: String in [held,made]:
 		var line:=read_card(d.catalogue(),code)
@@ -177,28 +195,34 @@ func _render() -> void:
 	clear(sheet)
 	_tiles.clear()
 	_active=null
+	var host:=sheet
+	_pair=null
+	if paired:
+		_pair=Control.new()
+		_pair.pivot_offset=SIZE*0.5
+		place(sheet,_pair,Rect2(Vector2.ZERO,SIZE))
+		host=_pair
+		_fit()
 	var n:=mini(PAGE,actions.size()-offset)
 	var w:=minf(338,floorf((1176.0-(n-1)*23)/maxi(1,n)))
 	var h:=maxf(428,w+156) if n>3 else w+164
 	if n==0: h=60
-	var edge:=0.0
 	if paired:
 		w=VERSION.x
 		h=VERSION.y
-		edge=w-150
-		for item: Dictionary in actions: edge=minf(edge,h-_version_room(item))
-	var gap:=34 if n<4 else 23
+		for item: Dictionary in actions: h=maxf(h,_version_room(item))
+	var gap:=18 if paired else (34 if n<4 else 23)
 	var left:=roundf((SIZE.x-n*w-(n-1)*gap)*0.5)
 	var top:=roundf((SIZE.y-h)/2)
 	if n==0: top=SIZE.y*0.5
-	var banner:=Rect2(320,top-83,640,56)
-	var title:=label(sheet,banner,heading,34,LIT,true,CENTER)
+	var banner:=Rect2(320,top-36,640,30) if paired else Rect2(320,top-83,640,56)
+	var title:=label(host,banner,heading,20 if paired else 34,LIT,true,CENTER)
 	title.add_theme_constant_override("outline_size",6)
 	title.add_theme_color_override("font_outline_color",Color("140901cc"))
 	for i in n:
 		var item: Dictionary=actions[i+offset]
 		var area:=Rect2(left+i*(w+gap),top,w,h)
-		var b:=hot(sheet,area,_choose.bind(item.move))
+		var b:=hot(host,area,_choose.bind(item.move))
 		_tiles.append(b)
 		var name_parts: Array=[item.title,_t(item.get("tag",""))]
 		if item.has("price"): name_parts.append(str(item.price)+" "+_t("ether"))
@@ -213,7 +237,7 @@ func _render() -> void:
 		b.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
 		b.name="Choice"+str(i)
 		b.pivot_offset=area.size*0.5
-		var card:=_version(b,Rect2(Vector2.ZERO,area.size),item,edge) if paired else face(b,Rect2(Vector2.ZERO,area.size),item)
+		var card:=_version(b,Rect2(Vector2.ZERO,area.size),item) if paired else face(b,Rect2(Vector2.ZERO,area.size),item)
 		if item.has("note"):
 			b.tooltip_text=item.note
 			for picture in card.get_children():
@@ -222,8 +246,9 @@ func _render() -> void:
 					break
 		if item.get("blocked",false):
 			card.modulate=Color(0.55,0.55,0.55)
-			panel(b,Rect2(18,h-26-REASON,w-36,REASON),"strip")
-			label(b,Rect2(28,h-26-REASON,w-56,REASON),item.hint,17,CORAL,false,CENTER,true)
+			var why:=Rect2(13,h-17-REASON,w-26,REASON)
+			panel(b,why,"strip")
+			label(b,why.grow_individual(-5,0,-5,0),item.hint,12,CORAL,false,CENTER,true)
 			b.disabled=true
 			b.focus_mode=Control.FOCUS_NONE
 			b.mouse_default_cursor_shape=Control.CURSOR_ARROW
@@ -231,7 +256,7 @@ func _render() -> void:
 		if rules.max_lines_visible>0: attached.insert(0,_t(item.text))
 		if not attached.is_empty(): b.tooltip_text="\n".join(attached)
 		if not vision:
-			var key_label:=label(b,Rect2(40,0,w-80,22),str(i+1),17,LIT,true,CENTER)
+			var key_label:=label(b,Rect2(40,1 if paired else 0,w-80,20 if paired else 22),str(i+1),14 if paired else 17,LIT,true,CENTER)
 			key_label.add_theme_constant_override("outline_size",4)
 		if not b.disabled: b.mouse_entered.connect(b.grab_focus)
 		b.focus_entered.connect(_light.bind(b,true))
@@ -250,7 +275,8 @@ func _render() -> void:
 		button(sheet,Rect2(331,y,175,43),"‹    Previous",_turn.bind(-PAGE)).disabled=offset==0
 		button(sheet,Rect2(774,y,175,43),"Next    ›",_turn.bind(PAGE)).disabled=offset+PAGE>=actions.size()
 		label(sheet,Rect2(955,y,82,43),page,19,LIT,true,CENTER)
-	button(sheet,Rect2(539,y,202,43),"Close" if vision else "Cancel   ·   Esc",cancel)
+	if paired: button(host,Rect2(568,top+h+12,144,31),"Cancel   ·   Esc",cancel,false,14)
+	else: button(sheet,Rect2(539,y,202,43),"Close" if vision else "Cancel   ·   Esc",cancel)
 	for tile in _tiles:
 		if tile.disabled: continue
 		tile.grab_focus()
@@ -261,51 +287,43 @@ func pick_code(item: Dictionary) -> String:
 	return ELAllodsRunes.make(ELAllodsProfile.base(item.code),item.runes)
 
 ## Room for the reason why a card cannot be cast now.
-const REASON:=42
+const REASON:=32
+const VERSION_INK:=13
 
 func _names_room(item: Dictionary) -> float:
-	return _text_height(body,item.tag,VERSION.x-48,16)+4
+	return _text_height(body,item.tag,VERSION.x-38,12)+2 if not item.runes.is_empty() else 20.0
 
-## What a version needs of the height besides its picture.
+## The height a version needs for its whole text.
 func _version_room(item: Dictionary) -> float:
-	var room:=29.0+7+41+26+_text_height(body,_t(item.text),VERSION.x-48,_version_ink(item))+12
-	room+=3+_names_room(item) if not item.runes.is_empty() else 30.0
-	if item.has("stats"): room+=26
+	var room:=26+VERSION_PICTURE+(18.0 if item.has("stats") else 6.0)+27+3+_names_room(item)
+	room+=_text_height(body,_t(item.text),VERSION.x-38,VERSION_INK)+8+18
 	return room+(REASON+2 if item.get("blocked",false) else 0)
 
-## Long texts take smaller letters before they take the picture's room.
-func _version_ink(item: Dictionary) -> int:
-	return 18 if _text_height(body,_t(item.text),VERSION.x-48,18)<150 else 16
-
-## One of the two versions of a card: its picture with the runes in a ring, their
-## names, its name and cost and the whole text.
-func _version(host: Control, area: Rect2, data: Dictionary, edge: float) -> Control:
+## One of the two versions of a card: its picture with the runes in a ring, its
+## cost and name, the names of the runes and the whole text.
+func _version(host: Control, area: Rect2, data: Dictionary) -> Control:
 	var w:=area.size.x
 	var node:=panel(host,area,"frame")
-	edge=floorf(edge)
-	var picture:=Rect2(roundf((w-edge)/2),29,edge,edge)
-	panel(node,picture.grow(4),"slot")
+	var picture:=Rect2(roundf((w-VERSION_PICTURE)/2),26,VERSION_PICTURE,VERSION_PICTURE)
+	panel(node,picture.grow(3),"slot")
 	if data.art: art(node,picture,data.art,TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 	if not data.runes.is_empty(): ELAllodsRuneBar.add_runes(node,battle.catalogue(),data.code,picture,0.0,true)
-	pip(node,picture.position.x-50,picture.position.y-4,int(data.price),true)
+	pip(node,picture.position.x-29,picture.position.y-1,int(data.price),22)
+	var top:=picture.end.y+6
 	if data.has("stats"):
-		var around:=Rect2(w*0.5-47,picture.end.y+2,94,29)
+		var around:=Rect2(w*0.5-31,picture.end.y-3,62,19)
 		panel(node,around,"strip")
-		stats(node,around.get_center(),data.stats,22)
-	var top:=picture.end.y+(33 if data.has("stats") else 7)
-	panel(node,Rect2(15,top,w-30,41),"plaque")
-	label(node,Rect2(23,top,w-46,41),str(data.title),23,LIT,true,CENTER)
-	top+=41
-	if data.runes.is_empty():
-		_ability_line(node,Rect2(17,top+3,w-34,24),data.tag,17,data.code)
-		top+=30
-	else:
-		top+=3
-		var names:=_names_room(data)
-		label(node,Rect2(24,top,w-48,names),data.tag,16,GOLD,false,CENTER,true)
-		top+=names
-	var base:=area.size.y-26-(REASON+2 if data.get("blocked",false) else 0)
-	var rules:=label(node,Rect2(24,top+2,w-48,base-top-4),_t(data.text),_version_ink(data),SUB,false,CENTER,true)
+		stats(node,around.get_center(),data.stats,15)
+		top+=12
+	panel(node,Rect2(13,top,w-26,27),"plaque")
+	label(node,Rect2(17,top,w-34,27),str(data.title),16,LIT,true,CENTER)
+	top+=27+3
+	var names:=_names_room(data)
+	if data.runes.is_empty(): _ability_line(node,Rect2(14,top,w-28,names),data.tag,12,data.code)
+	else: label(node,Rect2(19,top,w-38,names),data.tag,12,GOLD,false,CENTER,true)
+	top+=names
+	var base:=area.size.y-18-(REASON+2 if data.get("blocked",false) else 0)
+	var rules:=label(node,Rect2(19,top,w-38,base-top),_t(data.text),VERSION_INK,SUB,false,CENTER,true)
 	rules.name="Rules"
 	return node
 

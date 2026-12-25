@@ -238,13 +238,13 @@ func stats(host: Control, center: Vector2, pair: Vector2i, px: int, damaged:=fal
 		var tile:=region(_symbols,ELCombatSymbols.cell_rect(int(glyphs[i][0])))
 		art(host,Rect2(left+i*px,center.y-px*0.5,px,px),tile)
 
-func pip(host: Control, x: float, y: float, value: int, large:=false) -> void:
-	var a:=48 if large else 24
-	var extent:=Rect2(x,y,a,a)
+## The cost of a card in its ether sign, `side` wide.
+func pip(host: Control, x: float, y: float, value: int, side:=24) -> void:
+	var extent:=Rect2(x,y,side,side)
 	if _ether: art(host,extent,_ether)
-	var number:=label(host,extent,str(value),26 if large else 15,Color("ffffdf"),false,CENTER)
+	var number:=label(host,extent,str(value),roundi(side*0.6),Color("ffffdf"),false,CENTER)
 	number.add_theme_font_override("font",ELCombatTooltip.face())
-	number.add_theme_constant_override("outline_size",6 if large else 4)
+	number.add_theme_constant_override("outline_size",maxi(3,roundi(side/7.0)))
 	number.add_theme_color_override("font_outline_color",Color("130b04"))
 
 func cell(host: Control, pos: Vector2, width: int, code: String, on_press: Callable, active:=false, copies:=-1, hint:="") -> ELExpeditionCardCell:
@@ -317,7 +317,7 @@ func face(host: Control, area: Rect2, data: Dictionary, full:=true) -> Control:
 		rim.draw_center=false
 		for side in 4: rim.set_patch_margin(side,8)
 		place(node,rim,portrait.grow(3))
-	if data.get("price",-1)>=0: pip(node,x-9,y-9,int(data.price),true)
+	if data.get("price",-1)>=0: pip(node,x-7,y-7,int(data.price),32)
 	if stats_on:
 		var around:=Rect2(w*0.5-47,y+edge-24,94,29)
 		panel(node,around,"strip")

@@ -262,7 +262,7 @@ func launch() -> void:
 		printerr("Cannot open requested pack ",screen.problem)
 		quit(2)
 		return
-	rune_screen_size()
+	pair_size()
 	want("book count",screen.book.books.size(),15 if extra else 12)
 	for arg in args:
 		if arg.begins_with("--positions="):
@@ -423,14 +423,23 @@ func effect_started(cue: String, bindings: Dictionary) -> void:
 func warned(card: TextureButton) -> bool:
 	return card.tooltip_text.contains(ELAllodsText.say("Outside the five spells you keep after combat. Play a spell to make room.",d.catalogue().russian))
 
-## "Edit runes" is drawn at half its size where there is a mouse, but never at
-## less than one pixel of the window for one of its art. Fingers need it whole.
-func rune_screen_size() -> void:
-	for row: Array in [[3840,2160,1125,844],[2560,1440,800,600],[1920,1080,800,600],[1024,768,800,600],[800,600,625,469]]:
-		var real: float=int(row[1])/ELSecondAdventureHud.DESIGN_HEIGHT
-		var drawn: Vector2=(ELAllodsRuneScreen.PANEL*real*ELAllodsRuneScreen.shrink(real,false)).round()
-		want("rune screen at %dx%d"%[row[0],row[1]],drawn,Vector2(row[2],row[3]))
-		want("whole for a finger",ELAllodsRuneScreen.shrink(real,true),1.0)
+## The choice between a plain card and its runes is small in a large window, and
+## grows where its letters would get too small or a finger has to find it.
+func pair_size() -> void:
+	for row: Array in [[3840,2160,1.0,1.5],[2560,1440,1.0,1.5],[1920,1080,1.0,1.5],[1280,720,1.3,1.5],[640,480,2.0,2.0]]:
+		var bounds:=ELAllodsPanel.SIZE+Vector2(-30,-44)
+		var real:=minf(row[0]/bounds.x,row[1]/bounds.y)
+		want("choice of versions at %dx%d"%[row[0],row[1]],[snappedf(ELAllodsChoices.pair_scale(real,false),0.1),snappedf(ELAllodsChoices.pair_scale(real,true),0.1)],[snappedf(row[2],0.1),snappedf(row[3],0.1)])
+
+## Every text of a card with many runes is whole on the small cards.
+func versions_fit(tag: String) -> void:
+	for tile: Button in tray._tiles:
+		var rules:=tile.find_child("Rules",true,false) as Label
+		want(tag+" text is whole",[rules.get_theme_font_size("font_size"),tray._text_height(tray.body,rules.text,rules.size.x,ELAllodsChoices.VERSION_INK)<=rules.size.y],[ELAllodsChoices.VERSION_INK,true])
+	var whole:=Rect2(Vector2.ZERO,ELAllodsPanel.SIZE)
+	for tile: Button in tray._tiles:
+		var corner: Vector2=tray.sheet.get_global_transform().affine_inverse()*tile.get_global_rect().position
+		want(tag+" stays in the window",whole.has_point(corner))
 
 func check_overflow() -> void:
 	var h: Dictionary=d.heroes[0]
@@ -472,6 +481,7 @@ func rune_sets() -> void:
 		want(code+" full cost",tray.actions[1].price,d.cost(code))
 		want(code+" names its runes",[tray.actions[0].tag,tray.actions[1].tag],[tray._t("Without runes"),screen.book.rune_caption(code)])
 		want(code+" lit",tray._tiles.all(func(tile: Button) -> bool:return not tile.disabled))
+		versions_fit(code)
 		await snap("runes-%d"%runes.size())
 		tray.cancel()
 		await idle()
