@@ -14,7 +14,7 @@ Get the package for your system from the [releases page](https://github.com/TheW
 |---|---|
 | Windows (x86-64) | Extract the ZIP and run `Demiurges.exe`. SmartScreen may warn about an unrecognised app: choose **More info → Run anyway**. |
 | Linux (x86-64) | Extract the archive and run `Demiurges.x86_64`. If needed, run `chmod +x Demiurges.x86_64` first. |
-| macOS | Extract the ZIP and open `Demiurges.app`. The app is not signed: right-click it and choose **Open**, or allow it under **System Settings → Privacy & Security**. |
+| macOS | Extract the ZIP and open `Demiurges.app`. macOS blocks the first start, because the app is not notarized by Apple: close the message, then choose **Open Anyway** under **System Settings → Privacy & Security**. |
 | Android 7+ | Install the APK and allow your browser or file manager to install apps when asked. |
 
 ## Add a game
