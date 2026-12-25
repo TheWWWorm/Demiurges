@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.50.2
+
+### Evil Islands (beta)
+
+- The choice between a card with and without its runes takes about half the room in battle, so the field stays in view. On touch screens it is larger.
+- **Edit runes** fills the whole hero screen and is laid out anew: the chosen card with its text without runes and with them, larger runes with the number free, and long texts that scroll.
+- The cost on a card is a smaller number and covers less of the picture.
+- Zak starts with two runes, one on a Fire Arrow and one on Fireworks, instead of eight. The rest are found, won and bought on the way. Campaigns already begun keep theirs.
+- Lambda-100C in the prologue is a woman, as her voice is.
+
 ## 0.50.1
 
 - Fixed the Expedition closing the game, for example on "Back to choices" at a camp. Where the text of a dialog only just fitted, its scroll bar came and went without end (#505 and #506 may be the same fault).
