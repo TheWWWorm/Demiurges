@@ -12,19 +12,21 @@ victories, additional gold, or more spell reward options. All three kinds of
 run decisions—survival, spending, and deck construction—are available immediately.
 The four playable hero factions retain their existing starter selection.
 
-New runs use **rules version 15**. Versions 1–7 retain their existing six-room acts.
+New runs use **rules version 16**. Versions 1–7 retain their existing six-room acts.
 Version 8 retains the first expansion's eight-room routes and original prices,
 relic effects, and event selection. Resuming an older run does not silently
 upgrade its rules. Version 9 retains its previous study-free rewards, guardian
 relics, challenge-free elites, economy, and retry behavior. Version 10 keeps its
 previous event pool, single spell exchanges, merchant offers, and battle-resume
 randomness. Version 11 keeps its paid Haven exchange, camp-consuming reserve swap,
-reserve-only Library and original cartographer bargain. Version 12 keeps its
+reserve-only Market Place and original cartographer bargain. Version 12 keeps its
 four-item guardian reward pool and has no guardian combat powers. Version 13
 retains its guardian combat powers and previous offers, without opening-spell
 rehearsal. Version 14 retains its opening preparation, Spirit offers and
 eighteen-event pool, without the new artifact projects and recharging services.
-The version-15 gameplay changes leave versions 1–14 unchanged. Retry keeps the
+The version-15 gameplay changes leave versions 1–14 unchanged. Version 15
+retains its short opponent lists; version 16 changes only who stands in a duel
+room (see [Opponents](#opponents)). Retry keeps the
 finished run's rules version, seed, and difficulty.
 From version 10 onward, an active duel is a
 commitment: resume its saved state or surrender the run. Restarting an individual
@@ -43,28 +45,28 @@ take **The Open Road** for 10 extra starting gold and unrestricted offers.
 
 | Faction | Paths |
 | --- | --- |
-| Red | Ash Raiders; Cinder Circle; Night Hunters |
-| Green | Living Swarm; Living Grove; Venom Trail |
-| Blue | Sky Patrol; Mist Skirmishers; Spirit Covenant |
-| Black | Scrap Custodians; Workshop Vanguard; Toxin Foundry |
+| Red | Rats and Kobolds; Orcs and Walls; Bats and Wolves |
+| Green | Bees and Ticks; Treants; Snakes |
+| Blue | Aviaks and Halos; Gibberlings; Spirits |
+| Black | Mechos and Repair; Hoppers and Velos; Worms and Toxins |
 
 A path biases the third ordinary spell-reward slot toward its theme, and the
 fourth merchant slot. It does not give another card or change printed effects.
 The other slots keep their normal creature, non-creature, and rarity preferences.
 Focus candidates must be legal, implemented, within the four-copy limit, and
 cost at most **3 / 5 / 8 ether in Acts I / II / III**, with one version-14
-exception: **Spirit Covenant** can offer the four-ether **Warrior Spirit (WRSP)**
+exception: **Spirits** can offer the four-ether **Warrior Spirit (WRSP)**
 and **Shaman Spirit (SHSP)** in Act I. An eligible one of these is preferred in
 the focus slot until you own a Spirit in either the active book or reserve.
 Their printed prices and effects stay the same. Once you own a Spirit, the
 school resumes its broader themed selection. When no suitable candidate remains,
 the slot uses the normal pool. The Haven's missing anti-enchantment counter
 takes precedence over its focus slot. The printed Spirit cards and their
-Regeneration interactions are documented in the [lore sources](expedition_lore_sources.md#early-spirit-covenant-offers-in-version-14).
+Regeneration interactions are documented in the [lore sources](expedition_lore_sources.md#early-spirits-offers-in-version-14).
 
 Paths use existing tribal and mechanical relationships: for example, bees and
 ticks with swarm support, machines with repair, or direct damage behind walls.
-The Deck panel lists their supported spells. At the new **Crossroads Archive**,
+The Deck panel lists their supported spells. At the new **Kinet Archive**,
 pay 18 gold to change paths or return to the Open Road, or take 12 gold for travel
 notes and keep your current focus. Returning to the Open Road later does not
 repeat its starting-gold bonus. Near the end of Act III, the Archive checks the
@@ -168,7 +170,7 @@ and warns when no later camp can be reached.
 | Recharge at camp | The camp's main action | Restore one charge and leave camp. |
 | Assemble at the Last Haven | 28 gold before merchant modifiers | Complete the project with 2/2 charges; preparations remain open. |
 | Recharge at a merchant or the Haven | 20 gold before merchant modifiers, once per visit | Restore one charge; stock and other services remain available. |
-| Recharge at the Silent Reliquary | Three life per charge | Restore one or two missing charges, then complete the encounter. Enough life to survive is required. |
+| Recharge at the Abandoned Laboratory | Three life per charge | Restore one or two missing charges, then complete the encounter. Enough life to survive is required. |
 
 Assembly and recharge comparisons show the exact payment, resulting charges,
 and anything being discarded. **Back spends nothing.** Merchant's Seal and
@@ -176,7 +178,7 @@ Living Heart modify the gold prices through the normal combined multiplier
 and single rounding. A recharge cannot exceed the two-charge capacity.
 
 These are **finite journey charges**: using one in combat leaves it spent
-after the duel and after saving. They differ from the older Reliquary keepsake,
+after the duel and after saving. They differ from the older Laboratory keepsake,
 which still supplies one charge per duel. A depleted travel artifact stays
 visible at 0/2 and can be recharged later. The finished artifact uses one of
 the hero's five artifact slots; existing, borrowed and keepsake artifacts
@@ -221,7 +223,7 @@ mode rules. See [the bilingual source map](expedition_lore_sources.md#version-15
 
 ## Visible spellbinding recipes
 
-The Mirror and Runesmith's Forge now let you choose the outgoing common/cantrip
+The Magic Mirror and Chaot Forge now let you choose the outgoing common/cantrip
 page, then inspect up to two distinct rare/unique alternatives of the same spell
 class. One matching your study path is preferred when available, with a broader
 alternative when possible. Candidates cost at most **3 / 5 / 8 printed ether**
@@ -229,16 +231,16 @@ by act and obey the combined ownership cap.
 
 | Service | Pages consumed | Result | Payment |
 | --- | ---: | --- | --- |
-| Spellwright's Mirror | 1 active page | 1 rarer page of the same class | 3 life |
-| Runesmith's Forge | 1 active page | 1 rarer page of the same class | 32 gold |
-| Resonant Anvil | 2 identical active pages | 1 rarer page of the same class | 12 gold |
+| The Magic Mirror | 1 active page | 1 rarer page of the same class | 3 life |
+| The Chaot Forge | 1 active page | 1 rarer page of the same class | 32 gold |
+| Reality Convertor | 2 identical active pages | 1 rarer page of the same class | 12 gold |
 
 Recipes are fixed by room and source page. Backing out, changing the source
 selection, and reloading cannot reroll a source's offers. Payment and page changes
 happen together on confirmation, and the completed service consumes the event.
 The Mirror's copying/removal options and the Forge's training alternative remain.
 
-The Anvil reduces the active book by one page, losing that page's initial duel
+The Convertor reduces the active book by one page, losing that page's initial duel
 charges. It cannot reduce a book below eight pages or consume reserved pages.
 It offers 10 gold in salvaged metal instead when you prefer to keep your pages.
 Higher rarity alone does not guarantee a better spell for the current book.
@@ -468,24 +470,24 @@ the visit instead of resting, removing a spell, studying, or training.
 
 ## Nineteen encounter types
 
-The original Wayside Spring, Spellwright's Mirror, Totem of the Wilds, Silent
-Reliquary, and Bridge Warden remain. The reliquary and warden still unlock from
+The original Wayside Spring, Magic Mirror, Shrine of Nature, Abandoned
+Laboratory, and Bridge Warden remain. The laboratory and warden still unlock from
 Act II. New events are:
 
 | Encounter | Decision |
 | --- | --- |
 | Caravan in the Mist | Browse the merchant or take 12 gold for guiding the caravan. In version 14, you may return to the guiding choice until you buy something or use a merchant service. Cancelling a pending purchase keeps that option available. |
 | The Lost Courier | Invest 20 gold for 55 after two future victories, or take 10 gold immediately. One contract may be active; it survives act transitions but must finish before the Last Haven. Late contracts are disabled when no route has two remaining scheduled nonfinal wins. |
-| Runesmith's Forge | Pay 32 gold to exchange a chosen common/cantrip page for one of its affordable rarer recipes, or pay 38 for an available skill-training session. Choose one service. |
+| The Chaot Forge | Pay 32 gold to exchange a chosen common/cantrip page for one of its affordable rarer recipes, or pay 38 for an available skill-training session. Choose one service. |
 | The Wounded Cartographer | Carry him across for 24 / 28 / 32 gold at a cost of 4 / 5 / 6 life in Acts I / II / III, or pay 22 gold to recover 40% of maximum life. Versions 8–11 keep 4 life for 38 gold. |
 | The Veteran's Trial | Accept an optional elite duel for its relic/artifact choice and spell reward, with 30 extra gold for victory by round 6. A loss ends the run. |
 | The Sealed Vault | Claim the shown relic for 50 gold or 12 life. Both payment methods buy the same relic. Version 8 keeps 55 gold / 8 life. |
 | Feast of Wanderers | Recover 15% life for free, pay 25 gold for 60% recovery, or pay 16 for one extra hero level in the next duel only. Provisions do not stack. |
-| The Relic Broker | Inspect up to two unowned relics; exchange one of your own and 12 gold for the chosen passive. Select the incoming relic, then the outgoing one. Back cancels without paying. A Master's Seal supporting a third training session cannot be traded away. |
-| The Bounty Board | Pay a 10-gold bond. Within the next two victories, defeat an elite for 40 gold, or win by round 8 for 30 gold. Only one bounty can be active. Failed/expired bounties pay nothing; guardians do not fulfill the elite bounty. |
-| The Crossroads Archive | Pay 18 gold to change your study path, including a return to unrestricted offers, or take 12 gold for your notes and keep your current focus. Version 14 disables a late switch that cannot change any remaining offer. |
-| The Resonant Anvil | Pay 12 gold to bind two identical active common/cantrip pages into one affordable rarer page of the same class, or salvage metal for 10 gold. |
-| The Abandoned Library | Choose one of up to three affordable common/cantrip pages: add it to the active book, replace a page, or keep it in reserve. Alternatively, take 12 gold for the catalogue. Version 11 remains reserve-only. |
+| Gnome-Artificer | Inspect up to two unowned relics; exchange one of your own and 12 gold for the chosen passive. Select the incoming relic, then the outgoing one. Back cancels without paying. A Master's Seal supporting a third training session cannot be traded away. |
+| Border Outpost | Pay a 10-gold bond. Within the next two victories, defeat an elite for 40 gold, or win by round 8 for 30 gold. Only one bounty can be active. Failed/expired bounties pay nothing; guardians do not fulfill the elite bounty. |
+| The Kinet Archive | Pay 18 gold to change your study path, including a return to unrestricted offers, or take 12 gold for your notes and keep your current focus. Version 14 disables a late switch that cannot change any remaining offer. |
+| Reality Convertor | Pay 12 gold to bind two identical active common/cantrip pages into one affordable rarer page of the same class, or salvage metal for 10 gold. |
+| The Market Place | Choose one of up to three affordable common/cantrip pages: add it to the active book, replace a page, or keep it in reserve. Alternatively, take 12 gold for the catalogue. Version 11 remains reserve-only. |
 | Shrine of Knowledge | Rehearse an active spell for the normal opening hand at no gold cost, or earn 12 gold copying the scholar's notes. Choose one. Added in version 14. |
 | Artifact Constructor | Take one unfinished project from up to three fixed offers, or gain 12 gold sorting salvage. Assembly at a later camp or the final Haven replaces the carried travel artifact only when completed. Added in version 15. |
 
@@ -513,34 +515,123 @@ costs and effects. English and Russian use the same rules and outcomes.
 
 ## Reading and choosing
 
-Camp removal opens a separate card list, so the main choices are easy to find.
-Add and Reserve destinations appear before the replacement list. Confirmation
-buttons name the action, and comparisons show changed quantities rather than
-repeating the entire book summary. The Spellbook panel keeps the full curve,
-creature counts, copy limits and charge totals. Shops retain the scroll position
-after a purchase. Camp rest is unavailable at full health, and a pending spell
-cannot be wasted replacing an identical copy.
-Merchant removal previews have a working confirmation button, including when
-resuming a version-11 run. That interface fix does not change the saved rules.
+Every screen of a run follows the same three rules:
 
-Version 14 puts reachable rooms before the longer readiness summaries. Opening
-an opponent's details and returning restores the original Inspect button and
-scroll position. In the Spellbook panel, active spells and reserve now precede
-detailed skills and guardian powers. Camps list free rearrangement and power
-preparation, including the free opening-spell toggle, before the services that
-end the visit. The new ordering applies to
-version 14; the room-inspection return fix also helps resumed older runs.
+- **The left shows what is offered.** The map, a reward, a merchant or an event.
+  A click only picks something.
+- **The right explains it and acts.** The full rules, what would change, the
+  price, and one button that names the action. Nothing is spent before it.
+- **The bottom is yours.** Relics and gear, all 24 places of the book sorted by
+  ether, and the reserve. Any of them can be read at any time.
+
+Services that work on a page (removing, copying, rewriting, swapping, replacing,
+rehearsing) are done by picking that page in the book at the bottom. Between the
+card that comes and the card that goes stands a list of what the book gains and
+loses. A spell offer can also be dragged onto a page or an empty place; the
+button still has to confirm it.
+
+An elite's challenge gate shows the opponent once and compares the challenges by
+life, level and extra gold. Camps list free preparations first, then the
+services that end the visit. Bought and unaffordable stock stays in its place
+and says why it is closed. **Open the book** shows the spells as a cost curve,
+the relics and powers, and the state of the next duel. An opponent's book uses
+the same curve. **Journey** shows the road so far and explains the map's signs.
+
+Escape always goes one step back: out of a view, out of a service, or off a
+picked offer. It never leaves the run while a choice waits. In windows narrower
+than 3:2 the explanation moves under the offers. Older saves use the same
+screens with their own rules.
 
 The elite bounty explicitly distinguishes its objective from its deadline:
 a guardian win uses one of the two chances but does not complete an elite bounty.
 Late offers warn when only one further victory can pay before the Last Haven.
 
+## Opponents
+
+Rules version 16 draws opponents from 120 books of the Etherlords II campaign,
+led by 104 different figures, plus twelve guardians. Versions 1–15 had 21 and five.
+
+| | Act I | Act II | Act III |
+| --- | --- | --- | --- |
+| Ordinary duels | 27 (was 5) | 25 (was 4) | 25 (was 4) |
+| Elites | 14 (was 2) | 15 (was 3) | 16 (was 3) |
+| Guardians | 6 (was 2) | 5 (was 2) | the White Lord |
+
+All five factions take part. The Pale lead about one duel in ten in Act I, one in
+five in Act II and one in four in Act III.
+
+The whole run is cast from its seed at once. No figure stands in two rooms of a
+run, the duels of one floor belong to different factions, and neither the path
+taken nor the rooms inspected change who waits elsewhere. Level and life follow
+the curve of version 15. The first duel comes from a list of gentle books.
+
+**How the lists were made.** `tools/expedition_opponent_survey.gd` let every
+campaign opponent with a portrait, a usable book and no battle script fight eight
+fixed books, moving first and second, at the level and life of each act: 16
+computer-played duels for each opponent, act and kind. Elites that passed fought
+48 more with the faction plans below worked into their books, since nearly every
+elite has one; those decided. A newcomer had to land where the act's older
+opponents already were:
+
+- the reference player's margin (life left in won duels as a share of full life,
+  0 for a defeat, averaged) within the lowest and highest of the old list;
+- its wins within one duel in sixteen of the old lowest and highest, and not
+  unbeatable;
+- no spell that costs nothing only because the campaign never sells it. This
+  leaves out Konung, a 9/9 for 0 ether;
+- no guardian's figure.
+
+| List | Old margins | Old mean | New mean |
+| --- | --- | --- | --- |
+| Act I ordinary | 0.65–1.00 | 0.84 | 0.85 |
+| Act I elite | 0.35–0.79 | 0.57 | 0.57 |
+| Act II ordinary | 0.32–0.85 | 0.55 | 0.54 |
+| Act II elite | 0.12–0.40 | 0.24 | 0.24 |
+| Act III ordinary | 0.19–0.39 | 0.25 | 0.26 |
+| Act III elite | 0.00–0.23 | 0.10 | 0.11 |
+
+The same reference player then fought rooms of real runs, 120 seeds and four
+duels a room, for each act and kind (margin, share of duels won):
+
+| Room | Version 15 | Version 16 |
+| --- | --- | --- |
+| Act I ordinary | 0.82, 97% | 0.86, 95% |
+| Act I elite | 0.54, 74% | 0.54, 70% |
+| Act II ordinary | 0.60, 76% | 0.65, 79% |
+| Act II elite | 0.22, 25% | 0.27, 36% |
+| Act III ordinary | 0.31, 48% | 0.37, 51% |
+| Act III elite | 0.08, 11% | 0.11, 16% |
+
+The error of a margin is about 0.02–0.03. Version 16 is equal or slightly
+gentler, most in the elites of Act II.
+
+The new guardians have no battle scripts. Their level and life were set by 96
+duels each, against 96 for the older guardians of the act:
+
+| Guardian | Level, life | Wins of 96 | Margin |
+| --- | --- | --- | --- |
+| Worm Queen (old) | 3, 19 | 84 | 0.36 |
+| Mother Bee (old) | 4, 21 | 15 | 0.10 |
+| Ogre King | 2, 18 | 25 | 0.21 |
+| Black Dragon | 6, 28 | 33 | 0.32 |
+| Walking Horror | 3, 22 | 36 | 0.30 |
+| Gargantuan Fingus | 3, 26 | 43 | 0.35 |
+| Mother Tick (old) | 7, 30 | 6 | 0.02 |
+| Red Dragon (old) | 5, 32 | 15 | 0.12 |
+| Blue Dragon | 6, 36 | 10 | 0.09 |
+| Evil Eye Mother | 5, 34 | 13 | 0.10 |
+| Cyclop | 5, 28 | 15 | 0.11 |
+
+These numbers compare opponents with each other. They are not win rates of
+players: both sides are the computer with a small search budget, the books are
+fixed, and the relics and powers of a run are absent.
+
 ## Tactical encounter variety
 
 New runs can encounter thirteen faction plans: bee swarms, treant growth, venom,
 fungus sacrifice, raiders, direct damage, night hunters, aerial patrols, tempo,
-spirit recursion, repairs, machine augmentation, and toxins. Scouting names the
-plan and gives a counterplay hint alongside the actual opponent spellbook.
+spirit recursion, repairs, machine augmentation, and toxins. The Pale have none.
+Scouting names the plan by its creatures and gives a counterplay hint alongside the actual opponent spellbook.
 
 Each plan changes only a small part of the original book: up to 3–5 cards,
 depending on act and encounter type. It retains at least half the original book
@@ -565,10 +656,14 @@ godot --headless --path game --script ../tools/expedition_expansion_check.gd
 godot --headless --path game --script ../tools/expedition_v10_check.gd
 godot --headless --path game --script ../tools/expedition_v11_check.gd
 godot --headless --path game --script ../tools/expedition_v12_check.gd
+godot --headless --path game --script ../tools/expedition_v16_check.gd -- --el2=<Etherlords II folder>
 godot --headless --path game --script ../tools/expedition_save_failure_check.gd
 godot --headless --path game --script ../tools/expedition_v11_economy_check.gd -- --seeds=64
 godot --headless --path game --script ../tools/expedition_tactics_check.gd
 godot --headless --path game --script ../tools/expedition_ui_check.gd
+godot --headless --path game --script ../tools/expedition_power_ui_check.gd
+godot --headless --path game --script ../tools/expedition_opening_ui_check.gd
+godot --headless --path game --script ../tools/expedition_artifact_ui_check.gd
 godot --headless --path game --script ../tools/expedition_journey_stress.gd
 godot --headless --path game --script ../tools/expedition_economy_balance.gd -- --rules=12
 ```
@@ -576,7 +671,8 @@ godot --headless --path game --script ../tools/expedition_economy_balance.gd -- 
 Use the repository's supported **Godot 4.7**. The lifecycle checks cover seeded
 routes, full journeys and retry, all new event and relic effects, shop boundaries,
 real duel startup and checkpoint restore, malformed saves, and old route hashes.
-The UI suite checks real controls in English and Russian at 1280×720. Headless
+The UI suites check real controls in English and Russian at 1280×720, 1024×768,
+2560×1080 and 3840×2160. Headless
 UI checks verify sizing, visibility, and interactions, not a rendered screenshot
 of the original game's art.
 
@@ -668,7 +764,7 @@ godot --headless --path game --script ../tools/expedition_draft_audit.gd -- \
 
 The printed-card audit covers 3,072 faction/path/act/seed scenarios. Its 29,184
 source recipes all offered two distinct, legal, affordable alternatives, and
-20,160 eligible focused recipes all included a matching study card. Library
+20,160 eligible focused recipes all included a matching study card. Market Place
 offers preserve their first two ordinary slots while guiding the third where
 possible. Separate sparse-catalog, copy-cap, aliasing, and consumption cases are
 included in 182,834 assertions, with zero failures.
@@ -680,13 +776,13 @@ are not campaign encounter probabilities.
 
 A bounded new experiment played 40 actual native-AI duels: the same four
 recorded starter matchups and both starting sides across the original book,
-two Forge alternatives, and the corresponding two Anvil alternatives. All
+two Forge alternatives, and the corresponding two Convertor alternatives. All
 completed without runner failures. Each changed group won five of eight cases,
-versus four of eight for the baseline, but switching Anvil alternatives reversed
-four paired outcomes. The Anvil books began with 30 spell charges rather than
+versus four of eight for the baseline, but switching Convertor alternatives reversed
+four paired outcomes. The Convertor books began with 30 spell charges rather than
 32. Removing that extra source page sometimes lost a win and sometimes improved
 a matchup, reflecting both finite charges and changed draws/AI decisions.
-The Forge and Anvil gold payments are not priced by a single duel, and these
+The Forge and Convertor gold payments are not priced by a single duel, and these
 were not Mirror treatments: no three-life payment was applied.
 
 The independent economy audit checked 33,792 node/act/opportunity/inclusion
@@ -722,7 +818,7 @@ the acquisition cost and two-page limit while making preparation practical.
 It preserves total ownership, active size and charges, including Crest eligibility.
 The camp still permits only one main service, and combat still locks the book.
 
-The Library now permits active placement because finding a readable page should
+The Market Place now permits active placement because finding a readable page should
 not require another stop. Its reward still competes with 12 gold, grants only one
 page and uses the existing affordable common/cantrip pool. The four-copy limit
 includes reserve pages, and a full book must replace rather than add a page.
@@ -732,7 +828,7 @@ The new 24 / 28 / 32 gold for 4 / 5 / 6 life pays 6.0 / 5.6 / 5.33 gold per life
 The life cost remains about 17–19% of base maximum life, and the reward still
 exceeds safe 18-gold foraging by 6 / 10 / 14 gold. These are resource comparisons,
 not estimates of how often a player should take the bargain. Medicine stays
-22 gold for 40% recovery. Combat levels, printed spells, Forge and Anvil prices,
+22 gold for 40% recovery. Combat levels, printed spells, Forge and Convertor prices,
 reward healing and guardian scripts did not change in this pass.
 
 The v12 lifecycle suite exercises these transactions and save boundaries with
@@ -847,6 +943,9 @@ godot --headless --path game --script ../tools/expedition_v14_check.gd -- --base
 godot --headless --path game --script ../tools/expedition_opening_ui_check.gd
 godot --headless --path game --script ../tools/expedition_power_ui_check.gd
 godot --headless --path game --script ../tools/expedition_ui_check.gd
+godot --headless --path game --script ../tools/expedition_power_ui_check.gd
+godot --headless --path game --script ../tools/expedition_opening_ui_check.gd
+godot --headless --path game --script ../tools/expedition_artifact_ui_check.gd
 godot --headless --path game --script ../tools/expedition_v14_combat_balance.gd -- --fixture=/tmp/expedition-balance/fixture.json --nodes=12000 --think-ms=0 --limit=96 --output=/tmp/v14-combat.jsonl
 ```
 
@@ -883,4 +982,7 @@ godot --headless --path game --script ../tools/expedition_artifact_ui_check.gd -
 godot --headless --path game --script ../tools/expedition_opening_ui_check.gd
 godot --headless --path game --script ../tools/expedition_power_ui_check.gd
 godot --headless --path game --script ../tools/expedition_ui_check.gd
+godot --headless --path game --script ../tools/expedition_power_ui_check.gd
+godot --headless --path game --script ../tools/expedition_opening_ui_check.gd
+godot --headless --path game --script ../tools/expedition_artifact_ui_check.gd
 ```

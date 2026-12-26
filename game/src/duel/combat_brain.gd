@@ -937,6 +937,13 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 				state[spot] = packed - 0x100000000 if packed >= 0x80000000 else packed
 				state[spot + 1] = int(shaped[2])
 				state[spot + 2] = int(shaped[3])
+			_reshape(state, slot, shapes[card][0])
+	if not shapes.is_empty():
+		for side in 2:
+			for place in SLOTS:
+				var slot := hand + (side * SLOTS + place) * CARD_FIELDS
+				var kind := int(state[slot + 20]) - 1
+				if state[slot] >= 0 and kind >= 0 and kind < kinds.size() and shapes.has(kinds[kind]): _reshape(state, slot, shapes[kinds[kind]][side])
 	# What the heroes carry; a hero fought for without its spells uses none.
 	var arts := FIXED - SHAPES - ARTS
 	state[arts] = int(s.turn_serial)
@@ -1281,7 +1288,10 @@ static func prepare(duel: ELDuel) -> void:
 ## What the battle's scripts make of each creature card's creature as it is
 ## summoned (the one hook of theirs a lookahead runs): {card: for hero 0's
 ## and for hero 1's, [points of power given, of health, plain flags given,
-## plain flags taken]}. The model holds no more than that, taken where the
+## plain flags taken, 1 where it comes ready though its card must rest first
+## (-1 the other way round), cards more its blow makes a hero discard]}. The
+## last two are told in the card itself (`_reshape`). The model holds no more
+## than that, taken where the
 ## position stands: a script that does anything else there (to a hero, to
 ## another creature, to what else the new one can do), or makes the second
 ## creature of a kind something other than the first, is under the key ""
@@ -1293,6 +1303,7 @@ static func _shapes(s: ELDuel, kinds: Array) -> Dictionary:
 		var hooked := false
 		for layer: Dictionary in s.scripts.states:
 			if (layer.hooks as Dictionary).has("CHook_OnLogicSummon"): hooked = true
+			if ELCombatSearch.smart_visual and not s.smart_sides.is_empty() and (layer.hooks as Dictionary).has("CHook_OnVisualSummon"): hooked = true
 		if not hooked: return out
 	var beasts: Dictionary = s.profile.table("CombatCreatures")
 	var words := {}
@@ -1318,34 +1329,54 @@ static func _shapes(s: ELDuel, kinds: Array) -> Dictionary:
 			var has: Array = trial.creatures[first].flags
 			var had: Array = plain.creatures[first].flags
 			if trial.creatures[first + 1].get("base", printed) != made or trial.creatures[first + 1].flags != has \
-					or bool(trial.creatures[first].sick) != bool(plain.creatures[first].sick):
+					or bool(trial.creatures[first + 1].sick) != bool(trial.creatures[first].sick):
 				odd = true
 				break
 			var power := int(made[0]) - int(printed[0])
 			var health := int(made[1]) - int(printed[1])
 			var given := 0
 			var taken := 0
+			var wakes := int(bool(plain.creatures[first].sick)) - int(bool(trial.creatures[first].sick))
+			var robs := _robs(has) - _robs(had)
 			for flag: String in has:
-				if had.has(flag): continue
+				if had.has(flag) or flag == "NSS" or flag.begins_with("Discard("): continue
 				if not FLAGS.has(flag) or flag == "NoAffect": odd = true
 				else: given |= int(FLAGS[flag])
 			for flag: String in had:
-				if has.has(flag): continue
+				if has.has(flag) or flag == "NSS" or flag.begins_with("Discard("): continue
 				if not FLAGS.has(flag) or flag == "NoAffect": odd = true
 				else: taken |= int(FLAGS[flag])
 			if odd or absi(power) > 1000 or absi(health) > 1000:
 				odd = true
 				break
-			if not words.has(card): words[card] = [[0, 0, 0, 0], [0, 0, 0, 0]]
-			words[card][side] = [power, health, given, taken]
+			if not words.has(card): words[card] = [UNSHAPED, UNSHAPED]
+			words[card][side] = [power, health, given, taken, wakes, robs]
 		for hero in 2:
 			for key: String in ["health", "mana", "channels"]:
 				if int(trial.heroes[hero][key]) != int(plain.heroes[hero][key]): odd = true
 		if trial.scripts != null and trial.scripts.search_only: trial.scripts.close()
 		if odd: out[""] = 0
 	for card: String in words:
-		if words[card] != [[0, 0, 0, 0], [0, 0, 0, 0]]: out[card] = words[card]
+		if words[card] != [UNSHAPED, UNSHAPED]: out[card] = words[card]
+		# A kind is told once for both heroes: whether it comes ready.
+		if words[card][0].slice(4) != words[card][1].slice(4): out[""] = 0
 	return out
+
+const UNSHAPED := [0, 0, 0, 0, 0, 0]
+
+## The cards a creature with `flags` makes a hero discard as it strikes it.
+static func _robs(flags: Array) -> int:
+	var total := 0
+	for flag: String in flags:
+		if flag.begins_with("Discard("): total += int(flag.trim_prefix("Discard(").trim_suffix(")"))
+	return total
+
+## Tells in the creature card at `slot` what a script changes that the model
+## has no other place for (`_shapes`).
+static func _reshape(state: PackedInt32Array, slot: int, shaped: Array) -> void:
+	if int(shaped[4]) > 0: state[slot + 3] &= ~F_SICK
+	elif int(shaped[4]) < 0: state[slot + 3] |= F_SICK
+	if int(shaped[5]) != 0: state[slot + 19] = (state[slot + 19] & ~(7 << 12)) | (clampi(((state[slot + 19] >> 12) & 7) + int(shaped[5]), 0, 7) << 12)
 
 static func _card_extras(s: ELDuel, card: String, record: Array, kinds: Array, state: PackedInt32Array, slot: int, given: Dictionary = {}) -> void:
 	var rule := given if not given.is_empty() else ELCatalog.rule(s.profile, card)

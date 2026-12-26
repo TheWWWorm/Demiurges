@@ -363,9 +363,20 @@ static var smart_quiet_proof := true
 ## is sent without a proof of its own, which can take the whole think limit
 ## between two attackers and next to never finds a quieter win.
 static var smart_quiet_plans := false
+## The creatures a battle script is about to bring are read ahead with the
+## rest (`script_arrivals`).
+static var smart_arrivals := true
+## Its lookahead runs the scripts' visual summon hook (ELBattleScripts.search_layer).
+static var smart_visual := true
+## A Transformation that would leave its hero all but dead is left alone
+## while anything else keeps the duel open (`_ruinous`).
+static var smart_ruinous := true
 ## A duel read as lost holds its attackers back when that loses no sooner
 ## (`_hold_when_lost`).
 static var smart_hold_lost := true
+## A spell or ability in the chosen turn that nothing after it needs and that
+## leaves its own side no better off anywhere is left out of it (`_needful`).
+static var smart_needful := true
 ## The hero defending a puzzle kills the other hero whenever it can within
 ## its own turn (`_puzzle_kill`). A puzzle failed is all its objective tells
 ## the engine, and once the turns allowed are spent every line fails it: a
@@ -458,14 +469,14 @@ const BLOCK_PLANS := [[0x200, 0.999], [0x400, 0.995], [0x800, 0.997], [0x1000, 0
 const SPELL_SIDES := {
 	"el1": {"AILK": 1, "BLSS": 1, "BRRD": 10, "CLFR": 1, "CLIG": 10, "CLNP": 16, "DISM": 2, "DSIG": 2, "DWND": 2, "ENFL": 2,
 		"ERBN": 2, "ETAM": 1, "ETTD": 64, "EXIL": 2, "FAIL": 2, "FLIC": 16, "IRRT": 2, "LSST": 1, "MDNS": 2, "MGHT": 1,
-		"OVRL": 1, "PALN": 2, "PRFY": 16, "RDCL": 10, "RDIS": 10, "RDLG": 10, "RIFT": 10, "SCSK": 1, "SGHT": 1, "SHCL": 1,
+		"OVRL": 1, "PALN": 2, "PRFY": 16, "PSBR": 1, "RDCL": 10, "RDIS": 10, "RDLG": 10, "RIFT": 10, "SCSK": 1, "SGHT": 1, "SHCL": 1, "SHFR": 1,
 		"SHSK": 1, "SLRP": 1, "SPBA": 1, "SPBR": 16, "SPRG": 2, "SPWR": 1, "STAT": 1, "STRG": 1, "TGSK": 1, "THIF": 1,
 		"UPGD": 1, "WEAK": 2, "WHAS": 64, "WNBL": 1, "ZAPP": 10},
 	"el2": {"AILK": 1, "ALNS": 1, "BLSS": 1, "BNSH": 2, "BRRD": 10, "CLFR": 1, "CLIG": 10, "CLNP": 16, "DISM": 2, "DSIG": 2,
 		"DWND": 2, "ENBR": 5, "ENFL": 2, "ERBN": 2, "ETAM": 1, "ETTD": 64, "EXIL": 2, "FAIL": 2, "FLIC": 16, "IMMB": 2,
 		"IRRT": 2, "LFGR": 5, "LSST": 1, "MDNS": 2, "MGHT": 1, "MNBR": 1, "MNST": 1, "OBLS": 2, "OCLV": 2, "OCRP": 2, "ORFT": 2, "OVRL": 1,
-		"PALN": 2, "PRFY": 16, "PRGD": 1, "PRWR": 10, "RDCL": 10, "RDIS": 10, "RDLG": 10, "RIFT": 10, "SCSK": 1, "SGHT": 1,
-		"SHCL": 1, "SHSK": 1, "SLRP": 1, "SPBA": 1, "SPBR": 16, "SPRG": 2, "SPWR": 1, "STAT": 1, "STRG": 1, "STSK": 5,
+		"PALN": 2, "PRFY": 16, "PRGD": 1, "PRWR": 10, "PSBR": 1, "RDCL": 10, "RDIS": 10, "RDLG": 10, "RIFT": 10, "SCSK": 1, "SGHT": 1,
+		"SHCL": 1, "SHFR": 1, "SHSK": 1, "SLRP": 1, "SPBA": 1, "SPBR": 16, "SPRG": 2, "SPWR": 1, "STAT": 1, "STRG": 1, "STSK": 5,
 		"TGSK": 1, "THIF": 1, "UPGD": 1, "WEAK": 2, "WHAS": 64, "WNBL": 1, "ZAPP": 10},
 }
 
@@ -685,10 +696,78 @@ static func request(duel: ELDuel, restricted := false) -> Dictionary:
 	var asked := {"smart": smart, "engine": engine, "budget": engine_budget(), "ms": ms, "identity": duel.identity(), "restricted": restricted,
 		"follow": smart and smart_follow, "information": information, "cancel": Cancel.new()}
 	asked.policy = hash([smart, engine, asked.budget, ms, restricted, asked.follow, information, smart_engine_phases, smart_engine_steps, smart_engine_width, smart_engine_workers,
-		smart_engine_prove, smart_engine_prove_share, smart_engine_guard, smart_engine_reach, smart_engine_beyond, smart_engine_likely, smart_budget, smart_phases, smart_quiet_proof, smart_hold_lost, smart_puzzle_kill, smart_line_end, smart_quiet_plans])
+		smart_engine_prove, smart_engine_prove_share, smart_engine_guard, smart_engine_reach, smart_engine_beyond, smart_engine_likely, smart_budget, smart_phases, smart_quiet_proof, smart_hold_lost, smart_needful, smart_arrivals, smart_visual, smart_ruinous, smart_puzzle_kill, smart_line_end, smart_quiet_plans])
 	asked.deadline_usec = Time.get_ticks_usec() + ms * 1000 if ms > 0 else 0
 	asked.spent_usec = 0
+	if smart and smart_arrivals: asked.arrivals = script_arrivals(duel)
 	return asked
+
+## Creatures a battle script brings into play as the coming turns begin (Rat
+## Holes returns a dead rat to each hero, ready to attack): what the duel's
+## own scripts do at the next turn of each hero, played on a whole copy of it
+## with nothing else in play. The lookahead holds no such turns, so they are
+## put on the board it reads from the start (`_expecting`).
+static func script_arrivals(duel: ELDuel) -> Array:
+	if duel.searching or duel.scripts == null or duel.scripts.search_only or duel.phase == ELDuel.Phase.FINISHED or not duel.scripts.acts_on_turns(): return []
+	var came: Array = []
+	var state := duel.scripts.snapshot()
+	for scripted in 2:
+		var copy := duel.search_copy()
+		if copy.scripts != null: copy.scripts.close()
+		copy.scripts = null
+		# The same turns once more without them: what comes anyway is known.
+		if scripted == 0:
+			var whole := ELBattleScripts.new(copy)
+			if not whole.restore(state).is_empty(): return []
+			copy.scripts = whole
+		copy.creatures.clear()
+		copy.attacks.clear()
+		copy.blocks.clear()
+		copy.phase = ELDuel.Phase.ATTACK
+		for hero: Dictionary in copy.heroes: hero.health = 10000
+		for turn in 2:
+			var known := copy.creatures.keys()
+			var mover := copy.attacker
+			for step in 3:
+				if copy.phase == ELDuel.Phase.FINISHED or copy.attacker != mover: break
+				copy.end_phase()
+			if copy.attacker == mover: break
+			for id: int in copy.creatures:
+				var c: Dictionary = copy.creatures[id]
+				if known.has(id) or int(c.owner) != copy.attacker: continue
+				if scripted == 0: came.append(c.duplicate(true))
+				else:
+					for i in came.size():
+						if came[i].card == c.card and int(came[i].owner) == int(c.owner):
+							came.remove_at(i)
+							break
+		if copy.scripts != null: copy.scripts.close()
+	return came
+
+## How far above the duel's own the ids of creatures only expected are.
+const EXPECTED_IDS := 5000
+
+## `duel` with the creatures `arrivals` already on the board: resting, as
+## they can do nothing before their hero's turn begins, and out of reach of
+## every spell until then.
+static func _expecting(duel: ELDuel, arrivals: Array) -> ELDuel:
+	var seen := duel.search_copy()
+	for i in arrivals.size():
+		var c: Dictionary = arrivals[i].duplicate(true)
+		if seen.army(int(c.owner)).size() >= 10: continue
+		c.id = duel.next_id + EXPECTED_IDS + i
+		c.resting = true
+		c.sick = false
+		if not c.flags.has("NoAffect"): c.flags.append("NoAffect")
+		c.erase("granted")
+		seen.creatures[c.id] = c
+	return seen
+
+## Whether a command names a creature that is only expected (`_expecting`).
+static func _names_expected(duel: ELDuel, command: Dictionary) -> bool:
+	for key: String in ["id", "target", "blocker", "attacker", "source", "creature"]:
+		if command.get(key) is int and int(command[key]) >= duel.next_id + EXPECTED_IDS: return true
+	return false
 
 ## The request for thinking the decision `asked` over again, from `duel` as
 ## it now stands: the same decision, so the time already spent on it counts
@@ -760,10 +839,20 @@ static func think(duel: ELDuel, stats: Dictionary = {}, restricted := false, ask
 	# (plans, proofs) is still kept by the duel itself.
 	var seen := duel
 	if bool(asked.get("smart", false)) and info_policy(duel) == "fair": seen = fair_view(duel, duel.active_side())
+	var arrivals: Array = asked.get("arrivals", [])
+	if not arrivals.is_empty():
+		var plain := seen
+		seen = _expecting(plain, arrivals)
+		if plain != duel and plain.scripts != null and plain.scripts.search_only: plain.scripts.close()
 	var limited := bool(asked.get("restricted", restricted))
 	var command := burn_response(seen, limited, false)
 	if command.is_empty():
 		command = _think(duel, seen, stats, restricted, asked)
+		if not arrivals.is_empty() and _names_expected(duel, command):
+			forget(duel)
+			var here := duel.search_copy()
+			command = _think(duel, here, stats, restricted, asked)
+			if here.scripts != null and here.scripts.search_only: here.scripts.close()
 		if command.get("kind") == "end_phase":
 			var spend := burn_response(seen, limited, true)
 			if spend.is_empty() and not limited and seen is ELAllodsDuel:
@@ -952,10 +1041,12 @@ static func _think(real: ELDuel, duel: ELDuel, stats: Dictionary, restricted: bo
 	stats.fights = ctx.fights
 	stats.engine = "search" if smart else "original"
 	var best: Line = null
+	var ending: Line = null
 	# Root moves set aside: an ether spell whose line never uses the ether (a
 	# hand over five loses the card at the end of the turn anyway), and a
 	# spell that gains too little to be worth the card.
 	var rejected: Array[Line] = []
+	if smart and smart_ruinous: rejected = _ruinous_lines(ctx, duel)
 	for attempt in 3:
 		best = null
 		var leaf: Line = null
@@ -969,6 +1060,7 @@ static func _think(real: ELDuel, duel: ELDuel, stats: Dictionary, restricted: bo
 				leaf = line
 				best = first
 			elif best != first: runner = maxf(runner, line.value)
+		ending = leaf
 		if best == null: return {"kind": "end_phase"}
 		# With an oversized hand the rules search can spend its horizon
 		# declaring a whole group. If the defender can cover it and take
@@ -991,6 +1083,12 @@ static func _think(real: ELDuel, duel: ELDuel, stats: Dictionary, restricted: bo
 		break
 	if smart and smart_second > 0.0 and ELCombatBrain.available: best = _second_opinion(ctx, duel, best, rejected)
 	stats.value = best.value
+	if smart and smart_needful and best.steps.is_empty() and String(best.command.kind) in ["cast", "ability"]:
+		var turn := _turn_of(ending, best)
+		var lean := _needful(ctx, duel, turn)
+		if not lean.is_empty() and lean.size() < turn.size() and lean[0] != turn[0]:
+			stats.dropped = turn.size() - lean.size()
+			return lean[0]
 	if smart and bool(asked.get("follow", false)) and best.steps.size() > 1: _remember(real, best.steps, int(asked.get("policy", 0)))
 	return best.sent if not best.sent.is_empty() else best.command
 
@@ -1248,6 +1346,15 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 				won = spare
 				found.command = won[0]
 				stats.engine = "proof_quiet"
+		# Nor does the first winning line it reads leave out what the win
+		# has no use for: a channel given away for ether nothing spends.
+		if smart_needful:
+			var lean := _proven_without(ctx, duel, _needful(ctx, duel, won, _goes_on(found, won)), int(found.proven))
+			stats.positions = maxi(int(stats.positions), ctx.used)
+			if lean.size() < won.size():
+				stats.dropped = won.size() - lean.size()
+				won = lean
+				found.command = won[0]
 		if follow and won.size() > 1: _remember(real, won, int(asked.get("policy", 0)), true)
 		_engine_trace(ctx, duel, stats, found.command, float(found.value))
 		return found.command
@@ -1259,7 +1366,11 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 	# engine's model can value a buff on the other hero's creature or a curse
 	# on its own, but the original never casts one so (SPELL_SIDES).
 	stage_began = Time.get_ticks_usec()
-	if not found.is_empty() and _wrong_side(ctx, duel, found.command):
+	if smart_ruinous and not found.is_empty() and _ruinous(ctx, duel, found.command):
+		var instead := _right_side(ctx, duel, found, stats)
+		# Where all else loses the duel at once, it is the way out.
+		if float(instead.get("value", 0.0)) > -LOST_VALUE: found = instead
+	elif not found.is_empty() and _wrong_side(ctx, duel, found.command):
 		found = _right_side(ctx, duel, found, stats)
 		_stage(stats, "sides", stage_began)
 	# With the duel read as lost whatever it does, an attack is no better
@@ -1278,9 +1389,20 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 		var instead := _unneeded(duel, found, ctx.restricted)
 		if not instead.is_empty() and _holds(ctx, duel, instead.command): found = instead
 		if not instead.is_empty(): _stage(stats, "idle", stage_began)
+	# Neither is anything else played that only costs its own side: where no
+	# line saves the duel all are worth the same, and where the reading ran
+	# out of commands an idle one hides the worst of what comes after it.
+	stage_began = Time.get_ticks_usec()
+	if smart_needful and not smart_engine_rollouts and not found.is_empty() and found.get("line", []).size() > 0:
+		var lean := _needful(ctx, duel, found.line, _goes_on(found, found.line), float(found.get("value", 0.0)) <= -LOST_VALUE)
+		if lean != found.line:
+			stats.dropped = int(stats.get("dropped", 0)) + 1
+			found.line = lean
+			found.command = lean[0]
+			_stage(stats, "needful", stage_began)
 	stage_began = Time.get_ticks_usec()
 	var beyond := _beyond(ctx, duel, found) if smart_engine_beyond > 0 and not smart_engine_rollouts and not _late(ctx) else {}
-	if not beyond.is_empty() and _wrong_side(ctx, duel, beyond.command): beyond = {}
+	if not beyond.is_empty() and (_wrong_side(ctx, duel, beyond.command) or (smart_ruinous and _ruinous(ctx, duel, beyond.command))): beyond = {}
 	_stage(stats, "beyond", stage_began)
 	# Measuring aid: a class of the engine's decisions is handed back to
 	# the search, to see how much of the difference between them it holds.
@@ -2480,6 +2602,38 @@ static func _wrong_side(ctx: Context, duel: ELDuel, command: Dictionary) -> bool
 	var flags := int(SPELL_SIDES[ctx.edition].get(card, 0)) & 3
 	return flags != 0 and not _sides_ok(duel, ctx.ai, flags, target, -1, ctx.second)
 
+## Whether a command is a Transformation that trades most of its hero's health
+## for one creature. The caster's health becomes that creature's, and the
+## engine's reading, a few turns deep, does not see what a hero of five
+## health has coming: played out to the end, such casts lost more duels than
+## they won, while those that left eleven won more.
+static func _ruinous(ctx: Context, duel: ELDuel, command: Dictionary) -> bool:
+	if String(command.get("kind", "")) != "cast" or String(command.get("card", "")) != "PLMR": return false
+	var target := int(command.get("target", -1))
+	if not duel.creatures.has(target): return false
+	var left := int(duel.creatures[target].toughness) + (maxi(0, int(duel.creatures[target].power)) if duel.second_rules("PLMR") else 0)
+	var health := int(duel.heroes[ctx.ai].health)
+	return left <= RUINED_HEALTH and health - left > RUINED_HEALTH
+
+const RUINED_HEALTH := 7
+
+## The first moves of the search that are such a trade (`_ruinous`), unless
+## one wins the duel or every other loses it.
+static func _ruinous_lines(ctx: Context, duel: ELDuel) -> Array[Line]:
+	var out: Array[Line] = []
+	var settled := 50000.0 if ctx.second else 5000.0
+	var open := false
+	for line: Line in ctx.registered:
+		var first := line
+		while first.parent != null and first.parent.parent != null: first = first.parent
+		if not _ruinous(ctx, duel, first.command) and not first.steps.any(func(step: Dictionary) -> bool: return _ruinous(ctx, duel, step)):
+			if line.value > -settled: open = true
+			continue
+		if line.value >= settled: return []
+		if not out.has(first): out.append(first)
+	if not open: out.clear()
+	return out
+
 ## The best command the engine weighs that keeps to the spells' sides and
 ## the original's reckoning; with none, the phase ends.
 static func _right_side(ctx: Context, duel: ELDuel, found: Dictionary, stats: Dictionary) -> Dictionary:
@@ -2487,7 +2641,7 @@ static func _right_side(ctx: Context, duel: ELDuel, found: Dictionary, stats: Di
 	var better := {}
 	for item: Dictionary in ELCombatBrain.weigh(ctx, duel, smart_engine_phases, _share(ctx, ctx.budget), smart_engine_steps, smart_engine_width):
 		if item.command.is_empty() or not bool(item.get("complete", true)): continue
-		if _wrong_side(ctx, duel, item.command) or _unlikely(ctx, duel, item.command): continue
+		if _wrong_side(ctx, duel, item.command) or _unlikely(ctx, duel, item.command) or (smart_ruinous and _ruinous(ctx, duel, item.command)): continue
 		if better.is_empty() or float(item.value) > float(better.value): better = item
 	ctx.used += _share(ctx, ctx.budget) if ctx.budget > 0 else 0
 	var command: Dictionary = better.command if not better.is_empty() else {"kind": "end_phase"}
@@ -2696,6 +2850,249 @@ static func _unneeded(duel: ELDuel, found: Dictionary, restricted: bool) -> Dict
 			next = ELCombatBrain._command_of(duel, ids, kind, int(raw[at + 1]), int(raw[at + 2]), int(raw[at + 3]))
 			if String(next.get("kind", "end_phase")) == "end_phase": return {}
 	return {}
+
+## The commands of `line`, the turn of the hero to move, without the spells
+## and abilities it is no worse off without. Each is left out in turn and the
+## rest played by the duel's own rules: when all of it is still legal and the
+## hero stands at least as well in everything (`_no_worse`), the command only
+## cost it something. Nothing is judged here of what a card is worth, so a
+## command that gave up one thing for another stays. A line that breaks off
+## before the end of the phase keeps its only command, unless the duel is
+## `lost` whatever is done; one that `goes_on` in the reading past what the
+## game can follow keeps the last it was told. Chance is not looked into: a
+## command that rolls or draws stays.
+static func _needful(ctx: Context, duel: ELDuel, line: Array, goes_on := false, lost := false) -> Array:
+	if line.is_empty() or duel is ELAllodsDuel or duel.setup.get("puzzle_goal", {}): return line
+	if not line.any(func(step: Dictionary) -> bool: return String(step.get("kind", "")) in ["cast", "ability"]): return line
+	var closed: bool = line.back().kind == "end_phase"
+	var steps: Array = line.slice(0, -1) if closed else line.duplicate()
+	var used: Array[Vector3i] = []
+	var whole := _play_out(duel, steps, used)
+	if whole == null: return line
+	var i := steps.size() - 1
+	while i >= 0:
+		var kind := String(steps[i].kind)
+		# What the last command is for may lie in the part not told here.
+		if kind in ["cast", "ability"] and used[i].z == 0 and not (goes_on and i == steps.size() - 1):
+			var rest := _left_out(steps, i)
+			if closed or lost or not rest.is_empty():
+				var spent: Array[Vector3i] = []
+				var trial := _play_out(duel, rest, spent, i, used[i])
+				# The last command the reading had room for is judged as if the
+				# phase ended with it: if ether it gave has a use after all, the
+				# hero thinks again from there.
+				if trial != null and _no_worse(trial, whole, ctx.ai, closed or (not goes_on and i == steps.size() - 1)):
+					steps = rest
+					used = spent
+					var kept := whole
+					whole = trial
+					trial = kept
+				_let_go(trial)
+		i -= 1
+	_let_go(whole)
+	if closed or steps.is_empty(): steps.append({"kind": "end_phase"})
+	return steps if steps.size() < line.size() or steps[0] != line[0] else line
+
+## `line`, the turn that opens a win proved within `turns` of the hero's own,
+## without the spells and abilities that leave it worse off than it would be
+## (a creature of its own called back to the hand, health paid), when the win
+## is proved without them as soon.
+static func _proven_without(ctx: Context, duel: ELDuel, line: Array, turns: int) -> Array:
+	var attacking := duel.phase == ELDuel.Phase.ATTACK
+	if line.size() < 2 or line.back().kind != "end_phase" or (attacking and turns < 2) or duel is ELAllodsDuel or duel.setup.get("puzzle_goal", {}): return line
+	var steps: Array = line.slice(0, -1)
+	var used: Array[Vector3i] = []
+	var whole := _play_out(duel, steps, used)
+	if whole == null: return line
+	var i := steps.size() - 1
+	while i >= 0:
+		if String(steps[i].kind) in ["cast", "ability"] and used[i].z == 0:
+			var rest := _left_out(steps, i)
+			var spent: Array[Vector3i] = []
+			var trial := _play_out(duel, rest, spent, i, used[i])
+			if trial != null and _standing(ctx, trial) > _standing(ctx, whole) + 0.1:
+				steps = rest
+				used = spent
+				var kept := whole
+				whole = trial
+				trial = kept
+			_let_go(trial)
+		i -= 1
+	var holds := false
+	if steps.size() < line.size() - 1 and not _late(ctx):
+		var goal := turns - 1 if attacking else turns
+		var next := whole.search_copy(ctx.second)
+		if next.end_phase():
+			if next.phase == ELDuel.Phase.FINISHED: holds = next.winner == ctx.ai
+			else:
+				var proof := ELCombatBrain.prove(ctx, next, goal, _share(ctx, maxi(2000, ctx.budget / 10)))
+				ctx.used += int(proof.get("positions", 0))
+				holds = String(proof.get("status", "")) == "proven" and int(proof.get("turns", 0)) <= goal
+		_let_go(next)
+	_let_go(whole)
+	if not holds: return line
+	steps.append({"kind": "end_phase"})
+	return steps
+
+## How much better the hero deciding stands than the other.
+static func _standing(ctx: Context, duel: ELDuel) -> float:
+	return side_value(ctx, duel, ctx.ai) - side_value(ctx, duel, 1 - ctx.ai)
+
+## `steps` without the one at `i`. A card not played stays in the hand, below
+## those that came after it.
+static func _left_out(steps: Array, i: int) -> Array:
+	var rest: Array = steps.duplicate(true)
+	rest.remove_at(i)
+	if String(steps[i].kind) == "cast":
+		for k in range(i, rest.size()):
+			if String(rest[k].kind) == "cast" and int(rest[k].index) >= int(steps[i].index): rest[k].index = int(rest[k].index) + 1
+	return rest
+
+## Whether the reading's own line holds more than `line`, which stops short of
+## the end of the phase.
+static func _goes_on(found: Dictionary, line: Array) -> bool:
+	var raw: PackedInt32Array = found.get("raw", PackedInt32Array())
+	return line.back().kind != "end_phase" and (raw.size() < 9 or int(raw[8]) > line.size())
+
+## `steps` played from `duel` by its own rules, or null when one is refused or
+## ends the duel. `used` is filled with what each took: creature numbers,
+## enchantment numbers, and whether it drew on chance (1). The numbers `gap`
+## are passed over before step `at`, so that what comes after a command left
+## out is numbered as it was with it.
+static func _play_out(duel: ELDuel, steps: Array, used: Array[Vector3i], at := -1, gap := Vector3i.ZERO) -> ELDuel:
+	var copy := duel.search_copy()
+	for i in steps.size() + 1:
+		if i == at:
+			copy.next_id += gap.x
+			copy.next_enchantment += gap.y
+		if i == steps.size(): break
+		var ids := copy.next_id
+		var enchantments := copy.next_enchantment
+		var chance := copy.rng_state
+		if not apply(copy, steps[i]) or copy.phase != duel.phase:
+			_let_go(copy)
+			return null
+		used.append(Vector3i(copy.next_id - ids, copy.next_enchantment - enchantments, 0 if copy.rng_state == chance else 1))
+	return copy
+
+## Ends the script layer of a copy no longer read.
+static func _let_go(copy: ELDuel) -> void:
+	if copy != null and copy.scripts != null and copy.scripts.search_only: copy.scripts.close()
+
+## Whether `side` stands at least as well in `a` as in `b`, two ends of the
+## same phase of its own: nothing it has is less, nothing the other hero has
+## is more, and all that has no plain better or worse is the same.
+## `closed`: the phase ends here.
+static func _no_worse(a: ELDuel, b: ELDuel, side: int, closed: bool) -> bool:
+	if a.attacks != b.attacks or a.blocks != b.blocks or a.creatures.size() < b.creatures.size(): return false
+	for who in 2:
+		# `more` the one that should have more of everything.
+		var more: Dictionary = (a if who == side else b).heroes[who]
+		var less: Dictionary = (b if who == side else a).heroes[who]
+		for key: String in more:
+			if key in ["hand", "hand_slots", "hand_view", "hand_ids", "mana", "grave", "spell_uses", "health", "channels"]: continue
+			if hash(more[key]) != hash(less.get(key)): return false
+		if int(more.health) < int(less.health) or int(more.channels) < int(less.channels): return false
+		if who != side and int(more.mana) < int(less.mana): return false
+		var spare: Array = more.hand.duplicate()
+		for card: String in less.hand:
+			if not spare.has(card): return false
+			spare.erase(card)
+		# A hand over the limit loses a card at the end of the turn anyway.
+		if who == side and not spare.is_empty() and more.hand.size() > 5 and not less.hand.is_empty(): return false
+		if who != side and not spare.is_empty(): return false
+		for slot in more.spell_uses.size():
+			if int(more.spell_uses[slot]) < int(less.spell_uses[slot]): return false
+		if hash(more.grave) != hash(less.grave):
+			if who != side: return false
+			var buried: Array = less.grave.duplicate()
+			for card: String in more.grave: buried.erase(card)
+			var creature: bool = buried.any(func(card: String) -> bool: return a.profile.table("CombatCreatures").has(card))
+			if _wants_graves(a, side, creature) or _wants_graves(a, 1 - side, creature): return false
+	for id: int in a.creatures:
+		var c: Dictionary = a.creatures[id]
+		if not b.creatures.has(id):
+			if c.owner != side or _burden(a, c): return false
+			continue
+		var e: Dictionary = b.creatures[id]
+		var good: Dictionary = c if c.owner == side else e
+		var bad: Dictionary = e if c.owner == side else c
+		for key: String in good:
+			if key in ["damage", "resting", "ability_used", "power", "toughness"]: continue
+			if hash(good[key]) != hash(bad.get(key)): return false
+		if int(good.power) < int(bad.power) or int(good.toughness) - int(good.damage) < int(bad.toughness) - int(bad.damage) or int(good.toughness) < int(bad.toughness): return false
+		if good.resting and not bad.resting: return false
+		if c.owner == side:
+			var had: Dictionary = good.get("ability_used", {})
+			for key: String in had:
+				if had[key] and not bad.get("ability_used", {}).get(key, false): return false
+	for id: int in b.creatures:
+		if not a.creatures.has(id): return false
+	var left := int(a.heroes[side].mana)
+	var other := int(b.heroes[side].mana)
+	if left > other: return not _ether_hurts(a, side)
+	return left == other or not _ether_serves(a, side, left, closed)
+
+## Whether a creature may cost its own hero more than it is worth: one that
+## drains it, that must attack, that wears an enchantment of the other hero's
+## which does more than change its strength, or any at all while creatures
+## are paid for.
+static func _burden(duel: ELDuel, c: Dictionary) -> bool:
+	return ELCatalog.PARASITES.has(c.card) or duel.has_flag(c.id, "Berserk") or duel.global_enchantment_count("SPTR") > 0 \
+		or c.enchantments.any(func(e: Dictionary) -> bool: return int(e.get("owner", c.owner)) != int(c.owner) and not ELCatalog.rule(duel.profile, e.card).has("power"))
+
+## Whether ether kept to the end of its turn can be turned on the hero or
+## taken from it.
+static func _ether_hurts(duel: ELDuel, side: int) -> bool:
+	if duel.global_enchantment_count("MNBN") > 0: return true
+	for c: Dictionary in duel.army(1 - side):
+		if duel.abilities(c.id).any(func(ability: Dictionary) -> bool: return ability.key in ["siphon", "ether_plea"]): return true
+	return false
+
+## Whether more ether than `left` could still buy `side` something before its
+## channels fill it again. Ether left from its own turn pays for all it does
+## in the other hero's; what is left as it ends its defence pays for its
+## blockers' regeneration alone.
+static func _ether_serves(duel: ELDuel, side: int, left: int, closed: bool) -> bool:
+	if duel.global_enchantment_count("STSI") > 0: return true
+	# The fight that ends the defence hurts the creatures in it.
+	var ending := closed and duel.phase == ELDuel.Phase.DEFENCE
+	for c: Dictionary in duel.army(side):
+		if duel.regeneration_cost(c.id) > 0 and (not ending or duel.blocks.has(c.id)): return true
+	if ending: return false
+	var wanted := 0
+	var holders: Array = duel.army(side).map(func(c: Dictionary) -> int: return int(c.id))
+	holders.append(side)
+	for id: int in holders:
+		for ability: Dictionary in duel.abilities(id):
+			var price := int(ability.get("cost", 0))
+			# A price known only once it is used.
+			if price < 0 or ability.has("maximum") or ability.has("variable") or ability.get("key", "") in ["weave", "transpose"]: return true
+			wanted += price
+	for card: String in duel.heroes[side].hand:
+		if not duel.phase_allows(card, ELDuel.Phase.DEFENCE) and (closed or not duel.phase_allows(card)): continue
+		var rule := ELCatalog.rule(duel.profile, card)
+		if rule.has("variable") or rule.has("maximum"): return true
+		wanted += duel.cost(card)
+	return wanted > left
+
+## What works on a graveyard whatever card lies there; the rest wants a
+## creature's.
+const GRAVE_ANY := ["gnaw", "sinister", "grave_fire", "revive", "illusion"]
+
+## Whether anything `side` has in play or in hand has a use for one more card
+## in a graveyard, a `creature`'s or any other.
+static func _wants_graves(duel: ELDuel, side: int, creature: bool) -> bool:
+	var rules: Array[Dictionary] = duel.abilities(side)
+	for c: Dictionary in duel.army(side): rules.append_array(duel.abilities(c.id))
+	for card: String in duel.heroes[side].hand:
+		rules.append(ELCatalog.rule(duel.profile, card))
+		rules.append(ELCatalog.first_ability(duel.profile, card))
+		rules.append(ELCatalog.HERO_ABILITIES.get(card, {}))
+		if card == "WLIL" or String(duel.profile.table("CombatCreatures").get(card, {}).get("Race", "")) == "OutSamurai": return true
+	return rules.any(func(rule: Dictionary) -> bool:
+		if rule.get("key", "") in GRAVE_ANY or rule.get("effect", "") in GRAVE_ANY: return true
+		return creature and rule.get("target", "") == "grave")
 
 ## The class of a decision, as a bit: 1 summoning, 2 enchanting, 4 any other
 ## spell, 8 sending an attacker, 16 ending the attack, 32 anything in defence,
@@ -3104,7 +3501,7 @@ static func _recall(duel: ELDuel, policy: Variant = null, kept: Dictionary = {})
 		return {}
 	# Follow-up casts need the same target check as the first command.
 	if not planned.get("won", false) and planned.command.get("kind") == "cast" and planned.command.get("target", -1) >= 2 \
-			and _wrong_side(plain_context(duel, duel.active_side()), duel, planned.command):
+			and (_wrong_side(plain_context(duel, duel.active_side()), duel, planned.command) or (smart_ruinous and _ruinous(plain_context(duel, duel.active_side()), duel, planned.command))):
 		forget(duel)
 		if planned.get("final_cast", false) and _keep_drain_attack(duel):
 			return {"kind": "end_phase"}
@@ -3345,6 +3742,24 @@ static func _spent(before: ELDuel, after: ELDuel, line: Line) -> int:
 		if key in IDLE_KEYS: continue
 		if not now.has(key) or hash(now[key]) != hash(was[key]): return 0
 	return 2 if int(now.mana) > int(was.mana) else 1
+
+## The commands of the hero to move from the root move `top` to the end of its
+## phase, on the way to `leaf`; empty when the search did not read that far or
+## `leaf` does not come from `top`.
+static func _turn_of(leaf: Line, top: Line) -> Array:
+	var lines: Array[Line] = []
+	var at := leaf
+	while at != null and at != top:
+		lines.push_front(at)
+		at = at.parent
+	if at == null: return []
+	lines.push_front(top)
+	var turn := []
+	for line: Line in lines:
+		if line.steps.is_empty(): turn.append(line.sent if not line.sent.is_empty() else line.command)
+		else: turn.append_array(line.steps)
+		if turn.back().get("kind") == "end_phase": return turn
+	return []
 
 ## Remake option (`smart_idle`): whether the line ending in `leaf` goes on,
 ## after the ether spell `top`, to a play that the ether there was before the

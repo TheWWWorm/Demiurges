@@ -80,6 +80,9 @@ func load_all(entries: Array) -> void:
 ## one line read ahead must not count those of another. A copy's layer is
 ## only a record of the states until a hook first runs in it (`_wake`), so
 ## that the many copies in which nothing is summoned cost nothing to make.
+## The smarter player's copies run the visual summon hook as well: Rat Holes
+## and the Tick Swarm shape their creatures there, and a player who never ran
+## it took every rat to come for a plain one that must rest first.
 ## Hooks through which a script acts on a duel outside of a summon.
 const TURN_HOOKS := ["CHook_BeginMyTurn", "CHook_BeginEnemyTurn", "CHook_OnVisualCreatureDeath", "CHook_OnVisualPostSpellCast",
 	"CHook_OnVisualHeroDeath", "CHook_OnVisualSummon", "CHook_OnVisualRemoveEnchantment", "CHook_OnVisualStartMeleeDestroyFlag",
@@ -100,12 +103,14 @@ func search_layer(copy: ELDuel) -> ELBattleScripts:
 	if search_only:
 		var layer := ELBattleScripts.new(copy)
 		layer.search_only = true
+		layer.sees_visual = sees_visual
 		layer._seed = _seed if _resting else _record()
 		layer.in_combat = in_combat
 		return layer
 	var saved: Array = []
+	var visual := ELCombatSearch.smart_visual and not copy.smart_sides.is_empty()
 	for state: Dictionary in states:
-		if state.hooks.has("CHook_OnLogicSummon"): saved.append({"name": state.name, "side": state.side, "globals": ELLuaSave.new().encode(state.vm)})
+		if state.hooks.has("CHook_OnLogicSummon") or (visual and state.hooks.has("CHook_OnVisualSummon")): saved.append({"name": state.name, "side": state.side, "globals": ELLuaSave.new().encode(state.vm)})
 	if saved.is_empty(): return null
 	var d := duel()
 	var session: Variant = d.adventure_session() if d != null else null
@@ -116,6 +121,7 @@ func search_layer(copy: ELDuel) -> ELBattleScripts:
 	var seed := {"states": saved, "queue": [], "in_combat": in_combat, "difficulty": level, "variables": variables}
 	if not layer.restore(seed).is_empty(): return null
 	layer.search_only = true
+	layer.sees_visual = visual
 	layer._seed = seed
 	layer._resting = true
 	return layer
@@ -124,6 +130,8 @@ func search_layer(copy: ELDuel) -> ELBattleScripts:
 ## from while no hook has run in it, else its states as they stand. Shared
 ## between layers and never changed once made.
 var _seed: Dictionary = {}
+## Whether a lookahead layer runs the visual summon hook too (`search_layer`).
+var sees_visual := false
 ## Whether the loaded states still match `_seed` (false also while none are
 ## loaded: see `_wake`).
 var _resting := false
@@ -233,7 +241,7 @@ func _call(state: Dictionary, function: Variant, arguments: Array) -> void:
 	_running = previous
 
 func dispatch(hook: String, arguments: Array) -> void:
-	if search_only and hook != "CHook_OnLogicSummon": return
+	if search_only and hook != "CHook_OnLogicSummon" and not (sees_visual and hook == "CHook_OnVisualSummon"): return
 	for state: Dictionary in states.duplicate():
 		if state.hooks.has(hook): _call(state, state.hooks[hook], arguments)
 
@@ -255,7 +263,9 @@ func summoned(side: int, card: String, id: int) -> void:
 	var previous := new_creature
 	new_creature = id
 	dispatch("CHook_OnLogicSummon", [float(side), card, float(id)])
-	if not search_only: dispatch("CHook_OnVisualSummon", [float(side), card, float(id)])
+	if not search_only or sees_visual: dispatch("CHook_OnVisualSummon", [float(side), card, float(id)])
+	# What the hook would cast is not read ahead (see `search_layer`).
+	if search_only: queue.clear()
 	new_creature = previous
 
 ## Pops queued actions until none remain; actions may raise hooks that queue more.

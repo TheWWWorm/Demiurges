@@ -2,6 +2,25 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.53.0
+
+### Etherlords II
+
+- **Ether Expedition has a new interface.** What you can take is on the left, its full rules and the button that takes it are on the right, and your book, relics and reserve always lie at the bottom. A click only picks; nothing is spent before you confirm.
+  - Each act has its own road on a campaign map in the style of the first game's films, with the faces of the opponents you can reach. The road stays in view while you look up your journey.
+  - Events, camps and merchants show the game's own map objects: the Spring of Strength, the Artifact Recharger, the Trader's Wagon, the Shrine of Knowledge and others. New icons replace the plain drawn signs.
+  - Rewards, merchants and events show large cards with the creatures themselves. To replace, remove, copy or swap a spell, pick its page in the book below. You can also drag an offered spell onto a page.
+  - Removing, copying or rehearsing a spell shows the whole book by ether cost, large enough to pick from.
+  - An elite's challenges are compared by life, level and extra gold.
+  - Your spellbook and an opponent's open as a cost curve.
+  - Works with a mouse, touch or keyboard, and in windows from 4:3 to ultrawide. Saved expeditions continue as before.
+- **Expedition events, relics and study paths now keep to the world of Etherlords.** Places and things that were never in the games are gone or renamed: for example, the Silent Reliquary is an Abandoned Laboratory with an Artifact Recharger, the Bounty Board is a Vital Border Outpost, and study paths are named after their creatures. Costs and rewards are the same.
+- **Many more opponents in the Expedition.** New runs draw from about 120 opponents of the campaign instead of 21, and from 12 guardians instead of 5, chosen to match the difficulty of their act. The Pale now appear among them. Nobody stands twice in one run, and the battles of one floor are always against different factions. Expeditions already begun keep their opponents.
+- **The smarter computer opponent no longer wastes its own ether and spells on a turn already decided.** When it saw a win, or thought the duel lost, it could keep moves that did nothing for it, such as giving up an ether channel for ether it never spent. The Pale books showed it most. It now leaves such moves out.
+- The smarter computer opponent now sees what the **Rat Holes** and the **Tick Swarm** do to creatures. It took every rat still to come for a plain one that must rest first, although they arrive ready, strike first and rob the hand. It also expects the dead rat that comes back each turn.
+- The smarter computer opponent no longer casts **Transformation** at good health to be left with a handful, and no longer lays **Ether Might** or its like on your creatures.
+- Network duels and strategic games work with 0.52.0 and 0.52.1. An online autochess table needs the same version on every machine.
+
 ## 0.52.1
 
 ### Both games

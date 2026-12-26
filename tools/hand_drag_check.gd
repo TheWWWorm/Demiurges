@@ -11,7 +11,7 @@ extends SceneTree
 ## - plain item lists (ELListDrag: the quick battle spellbook editor, the
 ##   network deck change): an entry dragged onto the other list is dropped
 ##   there, one dropped on its own list is not;
-## - the Expedition board (second game): an offer dragged onto a spellbook
+## - the Expedition screen (second game): an offer dragged onto a spellbook
 ##   card is taken in its place, one dropped outside the spellbook is not
 ##   and the choice goes back to what it was;
 ## - autochess (second game): a shop offer dragged onto the reserves is
@@ -163,7 +163,7 @@ func _edition(edition: String) -> void:
 	await process_frame
 	await _lists(profile)
 	if edition == "el2":
-		await _expedition_board(profile)
+		await _expedition_drag(profile)
 		await _autochess(profile)
 
 func _autochess(profile: ELProfile) -> void:
@@ -247,51 +247,47 @@ func _lists(profile: ELProfile) -> void:
 	host.queue_free()
 	await process_frame
 
-## An Expedition reward board with two offers and a full spellbook.
-func _expedition_board(profile: ELProfile) -> void:
-	var kit := ELMenuKit.for_profile(profile)
-	if kit == null or kit.theme() == null or not kit.has_control(ELExpeditionBoard.PANEL):
-		print("SKIP: no spell shop art for the Expedition board")
+## An Expedition battle reward: a spell offer let go over nothing, then over a
+## page of the book.
+func _expedition_drag(profile: ELProfile) -> void:
+	var run := ELExpeditionRun.new()
+	var presets := ELExpeditionRun.starters(profile)
+	if presets.is_empty() or not run.create(profile, str(presets[0].id), 20261120):
+		print("SKIP: no Expedition can start with these files")
 		return
-	var board := ELExpeditionBoard.new()
-	board.kit = kit
-	board.profile = profile
-	board.phase = "reward"
-	board.max_deck = 3
-	board.deck.assign(["ZAPP", "ZAPP", "ZAPP"])
-	for id: String in ["reward:a", "reward:b"]:
-		board.offers.append({"id": id, "icon": profile.card_icon("ZAPP"), "name": id, "stats": "", "text": "", "needs": "room"})
-	board._build()
-	root.add_child(board)
-	await process_frame
+	while run.phase in ["boon", "discipline"]: run.choose(str(run.choices()[0].id))
+	for id: String in run.available():
+		if run.opponent_at(id).is_empty() or not run.choose_node(id): continue
+		break
+	var duel := run.build_battle() if run.phase == "battle" else null
+	if duel == null:
+		check(false, "Expedition: a first battle can be reached")
+		return
+	duel.phase = ELDuel.Phase.FINISHED
+	duel.winner = 0
+	duel.heroes[1].health = 0
+	check(run.resolve_battle(duel) and run.phase == "reward", "Expedition: a won battle offers spells")
+	var screen := ELExpeditionScreen.new()
+	root.add_child(screen)
+	screen.build(profile)
+	screen.show_run(run)
+	for frame in 4: await process_frame
 	var taken: Array = []
-	board.chosen.connect(func(ids: Array): taken.append(ids))
-	var surface: Control = board._surface
-	var from := board.cell_rect("shop", 1).get_center()
-	await _surface_drag(surface, from, Vector2(5, 5))
-	check(taken.is_empty() and board.picked == -1 and board.marked == -1 and not board._dragging, "Expedition: an offer dropped outside the spellbook is not taken and nothing stays chosen")
-	await _surface_drag(surface, from, board.cell_rect("bag", 2).get_center())
-	check(taken == [["reward:b", "replace:2"]], "Expedition: an offer dragged onto a spellbook card is taken in its place (%s)" % [taken])
-	board.queue_free()
-	await process_frame
-
-## Press, motion and release sent to a control in its own coordinates.
-func _surface_drag(target: Control, from: Vector2, to: Vector2) -> void:
-	var press := InputEventMouseButton.new()
-	press.button_index = MOUSE_BUTTON_LEFT
-	press.pressed = true
-	press.position = from
-	press.button_mask = MOUSE_BUTTON_MASK_LEFT
-	target._gui_input(press)
-	for step in 6:
-		var move := InputEventMouseMotion.new()
-		move.position = from.lerp(to, (step + 1) / 6.0)
-		move.button_mask = MOUSE_BUTTON_MASK_LEFT
-		target._gui_input(move)
-	var release := InputEventMouseButton.new()
-	release.button_index = MOUSE_BUTTON_LEFT
-	release.position = to
-	target._gui_input(release)
+	screen.choice_made.connect(func(id: String): taken.append(id))
+	var offer: ELExpeditionOffer = null
+	for id: String in screen._offers:
+		if id.begins_with("card:"): offer = screen._offers[id]
+	var page := screen.find_child("Page_2", true, false) as Control
+	await _viewport_drag(offer, offer.size * 0.5, screen._bar, Vector2(400, 20))
+	check(taken.is_empty() and run.pending_card.is_empty(), "Expedition: an offer dropped outside the spellbook is not taken")
+	await _viewport_drag(offer, offer.size * 0.5, page, page.size * 0.5)
+	for frame in 2: await process_frame
+	check(taken == [offer.cargo], "Expedition: an offer dragged onto a page is taken up (%s)" % [taken])
+	if not taken.is_empty() and run.choose(str(taken[0])):
+		screen.show_run(run)
+		for frame in 4: await process_frame
+		check(int(screen._selected.get("index", -1)) == 2 and not run.pending_card.is_empty(), "Expedition: the page it fell on is chosen for it and waits for the button")
+	screen.queue_free()
 	await process_frame
 
 ## A drag through the viewport from a point of one control to a point of another.

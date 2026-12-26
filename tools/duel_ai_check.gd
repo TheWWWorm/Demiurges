@@ -13,7 +13,8 @@ extends SceneTree
 ##              include_opening also checks the defender's next command
 ##              and min_army sets the minimum surviving army size
 ##     attack   it attacks and retains min_ether if specified
-##     spare    it keeps the named card this phase and attacks if requested
+##     spare    it keeps the named card this phase and attacks if requested;
+##              with "ability", uses that ability no more than "most" times (0)
 ##     keep     it does not lose a creature in a fight that hurts nobody.
 ##     hold     it ends the phase immediately, even if a creature will expire.
 ##              min_army includes creatures summoned before the fight.
@@ -474,6 +475,7 @@ func _play(duel: ELDuel, expect: Dictionary) -> String:
 	var turn := [duel.round_number, duel.attacker]
 	var phase := duel.phase
 	var attacked := false
+	var uses := 0
 	var army := duel.army(side).size()
 	var foes := duel.army(1 - side).size()
 	var health := int(duel.heroes[1 - side].health)
@@ -523,7 +525,10 @@ func _play(duel: ELDuel, expect: Dictionary) -> String:
 			if applied and command.get("kind", "") == "attack": attacked = true
 			if attacked and kind == "keep" and expect.get("hold_back", false):
 				return "committed to the attack: " + ", ".join(said)
-			if applied and kind == "spare" and command.get("kind", "") == "cast" and command.get("card", "") == expect.card: return "cast it: " + ", ".join(said)
+			if applied and kind == "spare" and command.get("kind", "") == "cast" and command.get("card", "") == expect.get("card", ""): return "cast it: " + ", ".join(said)
+			if applied and kind == "spare" and command.get("kind", "") == "ability" and command.get("key", "") == expect.get("ability", ""):
+				uses += 1
+				if uses > int(expect.get("most", 0)): return "used it: " + ", ".join(said)
 			if applied and kind == "use" and attacked and expect.get("before_attack", false): return "attacked first: " + ", ".join(said)
 			if applied and kind == "use" and command.get("kind", "") == "ability" and command.get("key", "") == expect.ability: return ""
 			if applied and kind == "cast" and command.get("kind", "") == "cast" and command.get("card", "") == expect.card: return ""

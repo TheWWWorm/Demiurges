@@ -23,31 +23,6 @@ func check(ok: bool, message: String) -> void:
 func _frames(count := 6) -> void:
 	for index in count: await process_frame
 
-## The dialog fits its height to its text (#505, #506: with the text wrapping
-## differently beside the scroll bar, it was resized without end in one frame
-## and the game closed).
-func _dialogue_growth(screen: ELExpeditionScreen) -> void:
-	var filler := Control.new()
-	var others := screen._journal.get_children().filter(func(child: Node) -> bool: return child is Control and child.visible)
-	for other: Control in others: other.hide()
-	screen._journal.add_child(filler)
-	await _frames()
-	var width := screen._journal.size.x
-	check(not screen._scroll.get_v_scroll_bar().visible, "A short text needs no scroll bar")
-	filler.custom_minimum_size.y = 2000
-	await _frames()
-	check(screen._scroll.get_v_scroll_bar().visible and is_equal_approx(screen._journal.size.x, width), "The scroll bar takes no width from the text")
-	# A text that asks for another height each time the dialog is resized.
-	var resize := func(): filler.custom_minimum_size.y = 400 if filler.custom_minimum_size.y != 400 else 440
-	screen._journal_panel.resized.connect(resize)
-	resize.call()
-	await _frames()
-	check(screen._layouts <= ELExpeditionScreen.LAYOUTS_A_FRAME + 1, "A dialog that never settles still lets the frame end")
-	screen._journal_panel.resized.disconnect(resize)
-	filler.free()
-	for other: Control in others: other.show()
-	await _frames()
-
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	root.content_scale_size = Vector2i.ZERO
@@ -56,7 +31,6 @@ func _run() -> void:
 	if profile == null:
 		_finish()
 		return
-	_board_empty_cell_checks(profile)
 	for language: String in ["en", "ru"]:
 		OS.set_environment("DEMIURGES_LANGUAGE", language)
 		ELRemakeText.use(profile)
@@ -64,63 +38,25 @@ func _run() -> void:
 		root.add_child(screen)
 		screen.build(profile)
 		screen.choice_made.connect(func(id: String): captured.append(id))
-		await _start_options(screen, language)
-		var run := _new(profile)
-		if run == null: break
-		screen.show_run(run)
-		await _frames()
-		check(run.phase == "boon" and screen._choice_pending() and screen._dialogue.visible, language + ": starting boon has a modal choice panel")
-		_check_dialogue(screen, language + ": boon")
-		await _capture("expedition-boon-" + language)
-		var boon := _first_enabled(run)
-		var boon_button := _choice_button(screen, boon)
-		check(boon_button != null, language + ": starting boon is a visible text action")
-		if boon_button != null:
-			if language == "en": await _dialogue_growth(screen)
-			captured.clear()
-			boon_button.pressed.emit()
-			check(captured == [boon.id], language + ": boon action emits its exact choice once")
-		check(run.choose(boon.id), language + ": starting boon can be taken")
-		screen.show_run(run)
-		await _frames()
-		check(screen._route.size() == 8 and not screen._dialogue.visible, language + ": all eight route floors are visible after the boon")
-		_check_map(screen, language + ": map at 720p")
-		await _capture("expedition-map-" + language)
-		run._prepared = true
-		run._contract_remaining = 2
-		screen.show_run(run)
-		await _frames()
-		for effect: String in run.journey_effects():
-			check(_has_text(screen._journal, effect), language + ": active journey effect is visible on the route")
-		screen._show_deck(true)
-		await _frames()
-		for relic: Dictionary in run.relic_details():
-			check(_has_text(screen._journal, relic.title) and _has_text(screen._journal, relic.description), language + ": collected relic has a readable name and effect")
-		for effect: String in run.journey_effects():
-			check(_has_text(screen._journal, effect), language + ": active journey effect is visible in Deck")
-		screen._show_deck(false)
-		await _frames()
-		var shop := _new(profile)
-		check(_enter_kind(shop, "shop"), language + ": a real merchant room is reachable")
-		if shop.phase == "shop": await _shop_checks(screen, shop, language)
-		for kind: String in ["treasure", "elite", "event"]:
-			var room := _new(profile)
-			check(_enter_kind(room, kind), language + ": " + kind + " room is reachable")
-			if kind == "elite": _win(room)
-			screen.show_run(room)
-			await _frames()
-			check(screen._dialogue.visible and screen._board == null, language + ": " + kind + " choices use the readable journal")
-			_check_dialogue(screen, language + ": " + kind)
-			check(not screen._journal.get_children().is_empty(), language + ": " + kind + " panel is populated")
+		screen.node_chosen.connect(func(id: String): captured.append("room:" + id))
+		await _start_checks(screen, language)
+		await _opening_checks(screen, profile, language)
+		await _shop_checks(screen, profile, language)
+		await _room_checks(screen, profile, language)
+		await _hands_checks(screen, profile, language)
 		await _v9_checks(screen, profile, language)
 		await _v10_checks(screen, profile, language)
 		await _v11_checks(screen, profile, language)
 		await _v12_checks(screen, profile, language)
+		await _view_checks(screen, profile, language)
+		await _drag_checks(screen, profile, language)
+		await _keyboard_checks(screen, profile, language)
+		await _shape_checks(screen, profile, language)
 		var legacy := ELExpeditionRun.new()
 		check(legacy.create(profile, "ExpeditionFixtureRed", 81, 7), language + ": legacy run creates")
-		screen.show_run(legacy)
-		await _frames()
-		check(screen._route.size() == 6 and not screen._choice_pending(), language + ": legacy route retains its six-floor map")
+		await _show(screen, legacy)
+		check(legacy.route().size() == 6 and screen._road.visible and not screen._choice_pending(), language + ": legacy route retains its six-floor map")
+		_check_map(screen, language + ": v7 route")
 		screen.queue_free()
 		await _frames()
 		languages_completed += 1
@@ -129,109 +65,404 @@ func _run() -> void:
 	Fixture.clean(FOLDER)
 	_finish()
 
-func _board_empty_cell_checks(profile: ELProfile) -> void:
-	var board := ELExpeditionBoard.new()
-	board.profile = profile
-	board.phase = "rest"
-	board.room_title = "Empty stock camp"
-	board.room_text = "Rest or remove a spell."
-	for area: String in ["shop", "bag", "deal"]:
-		board._hover = [area, -1]
-		check(str(board._subject().get("name", "")) == board.room_title, "Native board: an empty " + area + " cell safely keeps the room description")
-	board.offers.append({"id": "offer", "name": "Last offer", "text": "Offer description"})
-	board._hover = ["shop", -1]
-	check(str(board._subject().get("name", "")) == board.room_title, "Native board: empty stock space does not preview the last offer")
-	board.picked = 0
-	check(str(board._subject().get("name", "")) == "Last offer", "Native board: an empty cell preserves an intentionally selected offer")
-	board.free()
+# --- Reaching the screen ------------------------------------------------------
 
-func _start_options(screen: ELExpeditionScreen, language: String) -> void:
-	screen.show_run(null)
+func _show(screen: ELExpeditionScreen, run: ELExpeditionRun, frames := 6) -> void:
+	screen.show_run(run)
+	await _frames(frames)
+
+func _named(screen: ELExpeditionScreen, key: String) -> Control: return screen.find_child(key, true, false) as Control
+
+func _offer(screen: ELExpeditionScreen, option: Dictionary) -> ELExpeditionOffer:
+	return null if option.is_empty() else _named(screen, "Choice_" + str(option.id).replace(":", "_")) as ELExpeditionOffer
+
+## The page on the dock that stands for a page choice.
+func _dock_page(screen: ELExpeditionScreen, option: Dictionary) -> Button:
+	if option.is_empty(): return null
+	for index: int in screen._page_options():
+		if str(screen._page_options()[index].id) == str(option.id): return _named(screen, "Page_%d" % index) as Button
+	for slot: int in screen._reserve_options():
+		if str(screen._reserve_options()[slot].id) == str(option.id): return _named(screen, "Reserve_%d" % slot) as Button
+	return null
+
+func _commit(screen: ELExpeditionScreen) -> Button: return screen._commit_button()
+
+func _exit(screen: ELExpeditionScreen) -> Button: return _named(screen, "Exit") as Button
+
+func _escape(screen: ELExpeditionScreen) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_ESCAPE
+	event.pressed = true
+	screen._unhandled_key_input(event)
+
+## Selects a choice where the player finds it, checks that nothing happened
+## yet, and returns the button that would take it.
+func _select(screen: ELExpeditionScreen, run: ELExpeditionRun, option: Dictionary, label: String) -> Button:
+	var control: Button = _offer(screen, option)
+	if control == null: control = _dock_page(screen, option)
+	check(control != null, label + ": the choice can be picked")
+	if control == null: return null
+	var before := run.snapshot()
+	captured.clear()
+	control.pressed.emit()
 	await _frames()
-	var difficulty := screen._journal.get_node_or_null("ExpeditionDifficulty") as OptionButton
-	var starter := screen._journal.get_node_or_null("ExpeditionStarter") as OptionButton
-	var seed := screen._journal.get_node_or_null("ExpeditionSeed") as LineEdit
-	var start := screen._journal.get_node_or_null("BeginExpedition") as Button
-	check(difficulty != null and str(difficulty.get_selected_metadata()) == "standard", language + ": Standard is the default difficulty")
-	if difficulty == null or starter == null or seed == null or start == null: return
-	difficulty.select(1)
-	difficulty.item_selected.emit(1)
-	seed.text = "31415"
+	check(captured.is_empty() and run.snapshot() == before, label + ": picking it only explains it")
+	var button := _commit(screen)
+	check(button != null and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(button.get_global_rect()), label + ": its confirmation is on screen")
+	return button
+
+## Picks and confirms. The screen must ask for exactly that choice.
+func _take(screen: ELExpeditionScreen, run: ELExpeditionRun, option: Dictionary, label: String) -> void:
+	var button := await _select(screen, run, option, label)
+	if button == null: return
+	button.pressed.emit()
+	check(captured == [str(option.id)], label + ": confirming sends exactly this choice")
+
+func _first(run: ELExpeditionRun, prefix: String) -> Dictionary: return _v11_option_prefix(run, prefix)
+
+# --- Layout -------------------------------------------------------------------
+
+## A question must fit the screen, with its words and both answers in view.
+func _check_dialog(screen: ELExpeditionScreen, label: String) -> void:
+	var panel := screen._dialog.get_child(0) as Control
+	var view := screen._dialog.get_global_rect()
+	check(view.encloses(panel.get_global_rect()) and panel.size.y < view.size.y * 0.6, label + ": the question fits the screen (%s)" % panel.size)
+	for part: Control in panel.find_children("*", "Label", true, false) + panel.find_children("*", "Button", true, false):
+		if part.is_visible_in_tree(): check(view.encloses(part.get_global_rect()) and part.size.y > 0, label + ": every line and answer is in view")
+
+func _check_room(screen: ELExpeditionScreen, label: String) -> void:
+	var viewport := Rect2(Vector2.ZERO, Vector2(root.size))
+	for part: Control in [screen._stage, screen._info, screen._dock, screen._bar]:
+		check(viewport.grow(1.0).encloses(part.get_global_rect()), label + ": every part of the screen fits the window")
+	check(not screen._stage.get_global_rect().intersects(screen._info.get_global_rect().grow(-1.0)) and not screen._info.get_global_rect().intersects(screen._dock.get_global_rect().grow(-1.0)), label + ": stage, explanation and book do not overlap")
+	var offers: Array = screen._offers.values()
+	for i in offers.size():
+		for j in range(i + 1, offers.size()):
+			check(not offers[i].get_global_rect().grow(-1.0).intersects(offers[j].get_global_rect()), label + ": offers do not overlap")
+	for row: Node in screen.find_children("*", "ScrollContainer", true, false):
+		if row.is_visible_in_tree(): check(row.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, label + ": nothing scrolls sideways")
+
+func _check_map(screen: ELExpeditionScreen, label: String) -> void:
+	var viewport := Rect2(Vector2.ZERO, Vector2(root.size))
+	var medals := screen._road.get_children()
+	var inside := screen._road.is_visible_in_tree() and not medals.is_empty()
+	var overlap := false
+	for i in medals.size():
+		var rect: Rect2 = medals[i].get_global_rect()
+		inside = inside and viewport.encloses(rect) and not rect.intersects(screen._info.get_global_rect()) and not rect.intersects(screen._dock.get_global_rect())
+		for j in range(i + 1, medals.size()):
+			if medals[i].get_rect().intersects(medals[j].get_rect()): overlap = true
+	check(inside, label + ": every room stands clear on the map")
+	check(not overlap, label + ": rooms do not overlap")
+	for id: String in screen.run.available():
+		var medal := screen._road.medal_of(id)
+		check(medal != null and medal.focus_mode == Control.FOCUS_ALL, label + ": each reachable room can be picked by mouse and keyboard")
+
+# --- Beginning ----------------------------------------------------------------
+
+func _start_checks(screen: ELExpeditionScreen, language: String) -> void:
+	await _show(screen, null)
+	_check_room(screen, language + ": start")
+	check(not screen._starters.is_empty() and _named(screen, "Starter_" + str(screen._starters[0].id)) != null, language + ": each starting hero has a card")
+	check(screen._difficulty == "standard" and (_named(screen, "Difficulty_standard") as ELExpeditionOffer).picked, language + ": Standard is the default difficulty")
+	for index in screen._starters.size():
+		_named(screen, "Starter_" + str(screen._starters[index].id)).pressed.emit()
+		await _frames(2)
+		check(screen._starter == index and screen._dock.find_children("Page_*", "", true, false).size() == screen._starters[index].cards.size(), language + ": choosing a hero lays their whole starting book below")
+	var veteran := _named(screen, "Difficulty_veteran") as ELExpeditionOffer
+	veteran.pressed.emit()
 	await _frames()
-	check(_has_text(screen._journal.get_node("ExpeditionDifficultyDescription"), "15%"), language + ": Veteran explains its combat and reward changes")
-	# Exercise cancellation without creating or replacing the real checkpoint.
-	var prompt := screen._journal.get_node("ReplaceCheckpoint") as Control
-	prompt.show()
-	start.hide()
-	starter.disabled = true
-	difficulty.disabled = true
-	seed.editable = false
-	screen._journal.get_node("ReplaceCheckpoint/CancelReplacement").pressed.emit()
-	check(not difficulty.disabled and str(difficulty.get_selected_metadata()) == "veteran" and seed.text == "31415", language + ": cancelling replacement preserves difficulty and seed")
+	check(_has_text(_named(screen, "DifficultyDescription"), "15%") and veteran.picked, language + ": Veteran explains its combat and reward changes")
+	var field := _named(screen, "ExpeditionSeed") as LineEdit
+	field.text = "12x"
+	field.text_changed.emit(field.text)
+	check(_commit(screen).disabled and _named(screen, "SeedError") != null, language + ": a wrong seed is explained and cannot start")
+	field.text = "31415"
+	field.text_changed.emit(field.text)
+	check(not _commit(screen).disabled and _named(screen, "SeedError") == null, language + ": a whole number is accepted")
 	var starts: Array = []
-	var collect := func(preset: String, run_seed: int, challenge: String): starts.append([preset, run_seed, challenge])
+	var collect := func(preset: String, seed: int, challenge: String): starts.append([preset, seed, challenge])
 	screen.started.connect(collect)
-	start.pressed.emit()
-	if prompt.visible: screen._journal.get_node("ReplaceCheckpoint/ConfirmReplacement").pressed.emit()
-	check(starts.size() == 1 and starts[0][1] == 31415 and starts[0][2] == "veteran", language + ": start emits the chosen difficulty with its exact seed")
+	# The question before a save is replaced, without touching a real one.
+	screen._ask("Title", "Text", "Yes", "No", func(): starts.append("asked"))
+	var cancel := _named(screen, "DialogCancel") as Button
+	check(screen._dialog.visible and root.gui_get_focus_owner() == cancel, language + ": the safe answer has the focus")
+	_check_dialog(screen, language + ": replacing a saved expedition")
+	screen.message("Fixture save error")
+	check(_named(screen, "ReplacementError").visible and starts.is_empty(), language + ": a failed save is reported inside the question")
+	_escape(screen)
+	check(not screen._dialog.visible and starts.is_empty() and screen._seed == "31415" and screen._difficulty == "veteran", language + ": Escape keeps the saved game, the difficulty and the seed")
+	_commit(screen).pressed.emit()
+	if screen._dialog.visible: _named(screen, "DialogConfirm").pressed.emit()
+	check(starts.size() == 1 and starts[0][0] == str(screen._starters[screen._starter].id) and starts[0][1] == 31415 and starts[0][2] == "veteran", language + ": start sends the chosen hero, seed and difficulty once")
 	screen.started.disconnect(collect)
+	screen._dialog.hide()
+
+func _opening_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var run := _new(profile)
+	if run == null: return
+	await _show(screen, run)
+	check(run.phase == "boon" and screen._choice_pending() and not screen._road.visible, language + ": the starting relic is chosen before the map")
+	_check_room(screen, language + ": boon")
+	check(_commit(screen).disabled, language + ": nothing is chosen for the player")
+	await _capture("expedition-boon-" + language)
+	var boon := _first_enabled(run)
+	await _take(screen, run, boon, language + ": starting relic")
+	check(run.choose(boon.id), language + ": starting relic can be taken")
+	await _show(screen, run)
+	check(run.route().size() == 8 and screen._road.visible, language + ": all eight route floors are visible after the relic")
+	_check_map(screen, language + ": map at 720p")
+	await _capture("expedition-map-" + language)
+	var goal := str(run.available().back())
+	screen._road.medal_of(goal).pressed.emit()
+	await _frames()
+	captured.clear()
+	_commit(screen).pressed.emit()
+	check(captured == ["room:" + goal], language + ": the button enters the room picked on the map")
+	run._prepared = true
+	run._contract_remaining = 2
+	await _show(screen, run)
+	for effect: String in run.journey_effects(): check(screen.finding(effect), language + ": active journey effect is visible on the route")
+	screen._show_book(true, "gear")
+	await _frames()
+	for relic: Dictionary in run.relic_details(): check(screen.finding(relic.title) and screen.finding(relic.description), language + ": collected relic has a readable name and effect")
+	screen._show_book(true, "run")
+	await _frames()
+	for effect: String in run.journey_effects(): check(screen.finding(effect), language + ": active journey effect is visible in the book")
+	screen._show_book(false)
+	await _frames()
+	check(screen._road.visible, language + ": closing the book returns to the map")
+
+func _room_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	for kind: String in ["treasure", "elite", "event", "rest"]:
+		var room := _new(profile)
+		check(_enter_kind(room, kind), language + ": " + kind + " room is reachable")
+		if kind == "elite": _win(room)
+		await _show(screen, room)
+		_check_room(screen, language + ": " + kind)
+		check(not screen._road.visible, language + ": " + kind + " choices replace the map")
+		_check_all_offered(screen, room, language + ": " + kind)
+
+## Every choice of the run has its place: an offer, a page service or the exit.
+func _check_all_offered(screen: ELExpeditionScreen, run: ELExpeditionRun, label: String) -> void:
+	for option: Dictionary in run.choices():
+		var id := str(option.id)
+		var prefix := id.get_slice(":", 0)
+		if id in ["back", "skip", "leave", "enter_guardian"]: check(_exit(screen) != null and str(screen._exit().id) == id, label + ": " + id + " has its fixed button")
+		elif prefix in ELExpeditionScreen.PAGE_CHOICES: check(_named(screen, "Group_" + prefix) != null or not screen._groups().is_empty(), label + ": " + prefix + " is offered as one service")
+		else:
+			var offer := _offer(screen, option)
+			check(offer != null and offer.closed == bool(option.get("disabled", false)), label + ": " + id + " is offered and shows whether it is open")
+
+## While a reward or a merchant waits, the road ahead and the opponents on it
+## can be read, and reading them changes nothing.
+func _road_ahead_checks(screen: ELExpeditionScreen, run: ELExpeditionRun, language: String) -> void:
+	var before := run.snapshot()
+	captured.clear()
+	screen._show_journey(true)
+	await _frames()
+	check(screen._road.visible and not run.upcoming().is_empty(), language + ": the road ahead is shown while a choice waits")
+	for id: String in run.upcoming():
+		var medal := screen._road.medal_of(id)
+		check(medal != null and medal.reachable and medal.focus_mode == Control.FOCUS_ALL, language + ": the next room can be read before choosing")
+		medal.pressed.emit()
+		await _frames(2)
+		check(_commit(screen) != null and _commit(screen).disabled, language + ": reading the road does not enter a room")
+		var foe := run.opponent_at(id)
+		if foe.is_empty(): continue
+		check(screen.finding(str(foe.title)), language + ": the opponent ahead is named")
+		(_named(screen, "InspectRoom") as Button).pressed.emit()
+		await _frames(2)
+		check(screen._view in ["opponent", "guardian"], language + ": the opponent's book opens from the road")
+		_escape(screen)
+		await _frames(2)
+		check(screen._view == "journey", language + ": closing the book returns to the road")
+	_escape(screen)
+	await _frames()
+	check(screen._view.is_empty() and not screen._offers.is_empty() and run.snapshot() == before and captured.is_empty(), language + ": the waiting choice is untouched")
+
+func _tap(code: int) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await _frames(2)
+
+func _focused() -> String:
+	var control := root.gui_get_focus_owner()
+	return "" if control == null else str(control.name)
+
+func _double_click(at: Vector2) -> void:
+	for step: Array in [[true, false], [false, false], [true, true], [false, false]]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = step[0]
+		event.double_click = step[1]
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if step[0] else 0
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+
+## Enter picks, Enter again commits; a double click never does; a dialog and
+## the save warning keep the keyboard to themselves.
+func _hands_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var run := _new(profile)
+	await _show(screen, run)
+	var first := str(_first_enabled(run).id)
+	var offer: Button = screen._offers[first]
+	captured.clear()
+	_double_click(offer.get_global_rect().get_center())
+	await _frames(3)
+	check(captured.is_empty() and str(screen._selected.get("id", "")) == first, language + ": a double click only picks")
+	await _show(screen, run)
+	await _tap(KEY_SHIFT)
+	screen._offers[first].grab_focus()
+	captured.clear()
+	await _tap(KEY_ENTER)
+	check(captured.is_empty() and _focused() == "Commit", language + ": Enter picks and moves on to the button")
+	await _tap(KEY_ENTER)
+	check(captured == [first], language + ": the next Enter takes it")
+	await _show(screen, run)
+	var page: Button = screen._dock.find_children("Page_*", "", true, false)[0]
+	page.grab_focus()
+	await _tap(KEY_ENTER)
+	check(_focused() == str(page.name) if is_instance_valid(page) else _focused().begins_with("Page_"), language + ": reading a page keeps the focus on it")
+	screen._ask("Title", "Text", "Yes", "No", func(): captured.append("yes"))
+	await _frames()
+	for turn in 5:
+		await _tap(KEY_TAB)
+		check(_focused() in ["DialogCancel", "DialogConfirm"], language + ": Tab stays inside the question")
+	screen._dialog.hide()
+	screen.show_run(run, "The save failed")
+	await _frames()
+	check(_focused() == "RetrySave", language + ": a failed save puts Retry first")
+	await _show(screen, run)
+
+# --- Merchant -----------------------------------------------------------------
+
+func _shop_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var run := _new(profile)
+	check(_enter_kind(run, "shop"), language + ": a real merchant room is reachable")
+	if run.phase != "shop": return
+	run.gold = 0
+	await _show(screen, run)
+	_check_room(screen, language + ": merchant")
+	_check_all_offered(screen, run, language + ": merchant")
+	var priced := 0
+	for option: Dictionary in run.choices():
+		var offer := _offer(screen, option)
+		if offer == null or int(option.get("cost", 0)) <= 0: continue
+		priced += 1
+		check(offer.closed and int(offer.spec.gold) == int(option.cost), language + ": stock that costs too much keeps its price and is shown closed")
+		captured.clear()
+		offer.pressed.emit()
+		await _frames(1)
+		check(_commit(screen).disabled and screen.finding(str(option.get("reason", option.get("disabled_reason", "")))), language + ": closed stock can be read and says why it is closed")
+		_commit(screen).pressed.emit()
+		screen._commit()
+		check(captured.is_empty(), language + ": closed stock cannot be bought")
+	check(priced > 0, language + ": merchant shows unaffordable stock instead of hiding it")
+	var service := _named(screen, "Group_shop_remove") as ELExpeditionOffer
+	check(service != null and service.closed, language + ": unaffordable removal is one clearly closed service")
+	if service != null: service.pressed.emit()
+	check(screen._group.is_empty(), language + ": a closed service does not open")
+	await _capture("expedition-merchant-" + language)
+	run.relics.append("purifier_stone")
+	var removal := {}
+	for option: Dictionary in run.choices():
+		if str(option.id).begins_with("shop_remove:"): removal = option
+	run.gold = int(removal.cost)
+	await _show(screen, run)
+	service = _named(screen, "Group_shop_remove") as ELExpeditionOffer
+	check(service != null and not service.closed and int(service.spec.gold) == run.gold, language + ": Purifier removal shows its actual price and accepts exact funds")
+	service.pressed.emit()
+	await _frames()
+	check(screen._group == "shop_remove" and _exit(screen) != null, language + ": removal opens over the merchant with a way back")
+	_check_room(screen, language + ": removal service")
+	check(not screen._page_options().is_empty() and _commit(screen).disabled, language + ": the pages to remove are picked in the book below")
+	_exit(screen).pressed.emit()
+	await _frames()
+	check(screen._group.is_empty() and _named(screen, "Group_shop_remove") != null and run.phase == "shop", language + ": Back returns to the stock without spending")
+	_named(screen, "Group_shop_remove").pressed.emit()
+	await _frames()
+	removal = _first(run, "shop_remove:")
+	var size := run.deck.size()
+	await _take(screen, run, removal, language + ": merchant removal")
+	check(screen.finding(screen._text("Gold %d → %d", "Золото %d → %d") % [run.gold, 0]), language + ": removal shows what will be left of the gold")
+	check(run.choose(removal.id) and run.deck.size() == size - 1 and run.gold == 0, language + ": discounted removal pays the shown price")
+	await _show(screen, run)
+	service = _named(screen, "Group_shop_remove") as ELExpeditionOffer
+	check(service != null and service.closed and screen._group.is_empty(), language + ": a used removal stays visible and closed")
+	run.gold = 999
+	await _show(screen, run)
+	var bought := _first(run, "buy_card:")
+	await _take(screen, run, bought, language + ": merchant spell")
+	check(run.choose(bought.id), language + ": merchant spell opens a placement choice")
+	await _show(screen, run)
+	check(screen._groups() == ["replace"] and screen._page_options().size() == run.deck.size() - run.deck.count(bought.card), language + ": every different page of the book can make room for it")
+	var replacement := _first(run, "replace:")
+	await _take(screen, run, replacement, language + ": spell replacement")
+	check(_named(screen, "BookChangePreview") != null and _named(screen, "BookLedger") != null and screen.finding(screen._text("Gold %d → %d", "Золото %d → %d") % [run.gold, run.gold - int(replacement.cost)]), language + ": replacement shows the change and the payment")
+	await _capture("expedition-replacement-" + language)
+	var gold := run.gold
+	check(run.choose(replacement.id) and run.gold == gold - int(replacement.cost), language + ": confirmed replacement pays the shown price")
+	await _show(screen, run)
+	var sold := _offer(screen, bought)
+	check(sold != null and sold.closed, language + ": purchased stock stays visible and cannot be bought again")
+	captured.clear()
+	_exit(screen).pressed.emit()
+	check(captured == ["leave"], language + ": leaving the merchant has one fixed button")
+
+# --- Versions 8 to 10 ---------------------------------------------------------
+
+func _level_line(screen: ELExpeditionScreen, run: ELExpeditionRun) -> String:
+	return screen._text("Next duel · hero level %d", "Следующий бой · уровень героя %d") % int(run.battle_preview().level)
 
 func _v9_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	var veteran := _new(profile, 9020, 9, "veteran")
 	veteran.choose(_first_enabled(veteran).id)
 	veteran.relics.append_array(["aether_prism", "duelists_crest"])
 	veteran._prepared = true
-	screen.show_run(veteran)
+	await _show(screen, veteran)
+	check(screen.finding(screen._difficulty_name("veteran")), language + ": the running expedition identifies Veteran difficulty")
+	screen._show_book(true, "gear")
 	await _frames()
-	check(screen._subtitle.text.contains(screen._difficulty_name("veteran")), language + ": the running expedition identifies Veteran difficulty")
-	var level_line := screen._text("Next duel · Hero level %d", "Следующий бой · Уровень героя %d") % int(veteran.battle_preview().level)
-	check(_has_text(screen._journal, level_line), language + ": route readiness shows actual relic and provision level")
-	screen._show_deck(true)
-	await _frames()
-	check(_has_text(screen._journal, veteran.relic_status("duelists_crest")), language + ": Deck explains the inactive Crest requirement")
-	for bonus: String in veteran.battle_preview().bonus_lines:
-		check(_has_text(screen._journal, bonus), language + ": Deck explains each active combat-level bonus")
+	check(screen.finding(_level_line(screen, veteran)), language + ": readiness shows actual relic and provision level")
+	check(screen.finding(veteran.relic_status("duelists_crest")), language + ": the book explains the inactive Crest requirement")
+	for bonus: String in veteran.battle_preview().bonus_lines: check(screen.finding(bonus), language + ": the book explains each active combat-level bonus")
 	veteran.deck.resize(12)
-	screen.show_run(veteran)
-	screen._show_deck(true)
+	await _show(screen, veteran)
+	screen._show_book(true, "gear")
 	await _frames()
-	check(_has_text(screen._journal, veteran.relic_status("duelists_crest")), language + ": the Crest status updates after the deck reaches its condition")
-	screen._show_deck(false)
-	screen._show_scout(ELExpeditionRun.ACTS)
+	check(screen.finding(veteran.relic_status("duelists_crest")), language + ": the Crest status updates after the deck reaches its condition")
+	screen._show_book(false)
+	screen._show_guardian(ELExpeditionRun.ACTS)
 	await _frames()
-	var final_guardian := veteran.guardian_at(ELExpeditionRun.ACTS)
-	var enemy_line := screen._text("%d life · Level %d", "%d здоровья · Уровень %d") % [final_guardian.health, final_guardian.level]
-	check(_has_text(screen._journal, enemy_line), language + ": future guardian scouting uses the actual Veteran opponent")
+	var last := veteran.guardian_at(ELExpeditionRun.ACTS)
+	check(screen.finding(screen._text("%d life · level %d", "%d здоровья · ур. %d") % [last.health, last.level]) and screen.finding(str(last.title)), language + ": future guardian scouting uses the actual Veteran opponent")
 	var reward := _new(profile)
 	check(_enter_kind(reward, "fight") and _win(reward), language + ": a real battle reaches the new reward screen")
 	reward.gold = 100
-	screen.show_run(reward)
-	await _frames()
-	check(screen._board == null and screen._journal.get_node_or_null("RewardReceipt") != null, language + ": reward receipt is visible separately from spell inspection")
-	check(_has_text(screen._journal, reward.room_summary().receipt), language + ": receipt shows the actual settled gold and recovery")
-	var redraw := _option(reward, "reroll_reward")
-	var redraw_button := _choice_button(screen, redraw)
-	check(redraw_button != null and not redraw_button.disabled, language + ": redraw is an explicit priced action")
-	if redraw_button != null:
-		captured.clear()
-		redraw_button.pressed.emit()
-		check(captured == ["reroll_reward"], language + ": redraw sends the intended action")
-		check(reward.choose("reroll_reward"), language + ": actual reward redraw succeeds")
-		screen.show_run(reward)
-		await _frames()
-		redraw_button = _choice_button(screen, _option(reward, "reroll_reward"))
-		check(redraw_button != null and redraw_button.disabled and screen._board == null, language + ": spent redraw remains visible and keeps the same reward layout")
+	await _show(screen, reward)
+	check(_has_text(_named(screen, "RewardReceipt"), reward.room_summary().receipt), language + ": the receipt shows the actual settled gold and recovery")
+	_check_all_offered(screen, reward, language + ": reward")
+	await _take(screen, reward, _option(reward, "reroll_reward"), language + ": reward redraw")
+	check(reward.choose("reroll_reward"), language + ": actual reward redraw succeeds")
+	await _show(screen, reward)
+	var redraw := _offer(screen, _option(reward, "reroll_reward"))
+	check(redraw != null and redraw.closed, language + ": spent redraw remains visible in the same place")
 	await _haven_checks(screen, profile, language)
 	await _broker_checks(screen, profile, language)
 	var legacy := _new(profile, 81, 8)
 	check(_enter_kind(legacy, "shop"), language + ": v8 merchant is still reachable")
 	legacy.relics.append("purifier_stone")
 	legacy.gold = 0
-	screen.show_run(legacy)
-	await _frames()
-	var old_service := screen._journal.get_node_or_null("ShopRemoveChoice") as Button
-	check(old_service != null and not old_service.disabled and old_service.text.contains("0"), language + ": v8 retains free Purifier removal")
-	check(screen._journal.get_node_or_null("BattleReadiness") == null, language + ": v8 retains its prior presentation")
+	await _show(screen, legacy)
+	var service := _named(screen, "Group_shop_remove") as ELExpeditionOffer
+	check(service != null and not service.closed and int(service.spec.gold) == 0, language + ": v8 retains free Purifier removal")
 
 func _haven_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	var run := _new(profile)
@@ -241,38 +472,33 @@ func _haven_checks(screen: ELExpeditionScreen, profile: ELProfile, language: Str
 	check(_enter_kind(run, "boss") and run.phase == "haven", language + ": the final route room opens preparations")
 	if run.phase != "haven": return
 	run.gold = 999
-	screen.show_run(run)
-	await _frames()
-	_check_dialogue(screen, language + ": final preparations")
-	check(screen._merchant_footer.visible and screen._merchant_leave.text == screen._text("Face White Lord", "Бросить вызов Белому Лорду"), language + ": final preparations have an explicit final-battle action")
-	var inspect := screen._journal.get_node_or_null("InspectWarden") as Button
+	await _show(screen, run)
+	_check_room(screen, language + ": final preparations")
+	_check_all_offered(screen, run, language + ": final preparations")
+	var inspect := _named(screen, "InspectWarden") as Button
 	check(inspect != null, language + ": the final guardian can be inspected before spending")
 	if inspect != null:
 		inspect.pressed.emit()
 		await _frames()
-		screen._journal.get_node("RoomDetailBack").pressed.emit()
+		check(_named(screen, "OpponentBook") != null, language + ": the final guardian's book is open")
+		_escape(screen)
 		await _frames()
-		check(screen._merchant_footer.visible and run.phase == "haven", language + ": inspecting returns to preparations without starting combat")
-	var prepare := _option(run, "shop_prepare")
-	check(not prepare.is_empty() and not bool(prepare.get("disabled", false)) and run.choose("shop_prepare"), language + ": the final merchant sells one-duel provisions")
-	screen.show_run(run)
+		check(screen._view.is_empty() and run.phase == "haven" and _exit(screen) != null, language + ": Escape returns to preparations without starting combat")
+	await _take(screen, run, _option(run, "shop_prepare"), language + ": provisions")
+	check(run.choose("shop_prepare"), language + ": the final merchant sells one-duel provisions")
+	await _show(screen, run)
+	check(_offer(screen, _option(run, "shop_prepare")).closed, language + ": bought provisions visibly cannot stack")
+	screen._show_book(true, "run")
 	await _frames()
-	var prepare_button := _choice_button(screen, _option(run, "shop_prepare"))
-	check(prepare_button != null and prepare_button.disabled, language + ": bought provisions visibly cannot stack")
-	var expected := screen._text("Next duel · Hero level %d", "Следующий бой · Уровень героя %d") % int(run.battle_preview().level)
-	check(_has_text(screen._journal, expected), language + ": final-battle readiness immediately includes bought provisions")
-	var service := screen._journal.get_node_or_null("ShopRemoveChoice") as Button
-	if service != null and not service.disabled:
-		service.pressed.emit()
-		await _frames()
-		check(screen._merchant_back.visible and screen._merchant_leave.visible, language + ": final-battle footer stays available while refining the deck")
-		check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(screen._merchant_leave.get_global_rect()), language + ": long final-battle text fits its fixed footer")
-		screen._merchant_back.pressed.emit()
-		await _frames()
+	check(screen.finding(_level_line(screen, run)), language + ": final-battle readiness immediately includes bought provisions")
+	screen._show_book(false)
+	await _frames()
 	captured.clear()
-	screen._merchant_leave.pressed.emit()
-	check(captured == ["enter_guardian"], language + ": the haven footer sends the final-battle action rather than leaving a shop")
-	check(run.choose("enter_guardian") and run.phase == "battle", language + ": the footer's action starts the actual guardian encounter")
+	_exit(screen).pressed.emit()
+	await _frames()
+	check(captured.is_empty() and _commit(screen).text == screen._text("Face White Lord", "Бросить вызов Белому Лорду"), language + ": the last duel is asked for by name before it begins")
+	_commit(screen).pressed.emit()
+	check(captured == ["enter_guardian"] and run.choose("enter_guardian") and run.phase == "battle", language + ": the confirmed action starts the actual guardian encounter")
 
 func _broker_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	var run: ELExpeditionRun
@@ -284,117 +510,77 @@ func _broker_checks(screen: ELExpeditionScreen, profile: ELProfile, language: St
 	check(run != null and _enter_kind(run, "event", 12), language + ": a real Relic Broker event is reachable")
 	if run == null or run.phase != "event": return
 	run.gold = 999
-	var selected := {}
-	for option: Dictionary in run.choices():
-		if str(option.id).begins_with("broker_select:") and not bool(option.get("disabled", false)):
-			selected = option
-			break
-	check(not selected.is_empty() and run.choose(selected.id), language + ": the broker can prepare a relic exchange")
-	if selected.is_empty(): return
-	var old_gold := run.gold
-	screen.show_run(run)
-	await _frames()
-	_check_dialogue(screen, language + ": relic exchange")
+	await _show(screen, run)
+	var selected := _first(run, "broker_select:")
+	await _take(screen, run, selected, language + ": broker relic")
+	check(run.choose(selected.id), language + ": the broker can prepare a relic exchange")
+	var gold := run.gold
+	await _show(screen, run)
+	_check_room(screen, language + ": relic exchange")
 	var incoming := ELExpeditionContent.relic(profile, run.pending_relic, true)
-	check(screen._journal.get_node_or_null("IncomingRelic") != null and _has_text(screen._journal, incoming.description), language + ": pending broker exchange shows the incoming effect before commitment")
-	var escape := InputEventKey.new()
-	escape.keycode = KEY_ESCAPE
-	escape.pressed = true
+	check(_named(screen, "IncomingRelic") != null and screen.finding(incoming.description), language + ": pending exchange shows the incoming effect before commitment")
 	captured.clear()
-	screen._unhandled_key_input(escape)
-	check(captured == ["back"], language + ": Escape cancels a pending relic exchange")
-	check(run.choose("back") and run.pending_relic.is_empty() and run.gold == old_gold, language + ": broker cancellation keeps gold and clears the pending relic")
-
-func _option(run: ELExpeditionRun, id: String) -> Dictionary:
-	for option: Dictionary in run.choices():
-		if option.id == id: return option
-	return {}
+	_escape(screen)
+	check(captured == ["back"] and run.choose("back") and run.pending_relic.is_empty() and run.gold == gold, language + ": Escape cancels a pending relic exchange and keeps the gold")
 
 func _v10_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	var run := _new(profile, 1020, 10)
 	run.choose(_first_enabled(run).id)
-	screen.show_run(run)
-	await _frames()
+	await _show(screen, run)
 	await _capture("expedition-v10-study-" + language)
-	check(run.phase == "discipline" and screen._dialogue.visible, language + ": v10 opens the spell-study choice after the starting relic")
-	_check_dialogue(screen, language + ": study path")
-	for option: Dictionary in run.choices():
-		var button := _choice_button(screen, option)
-		check(button != null and _has_text(screen._journal, str(option.description)), language + ": study option explains its effect before choosing")
+	check(run.phase == "discipline", language + ": v10 opens the school choice after the starting relic")
+	_check_room(screen, language + ": school")
+	for option: Dictionary in run.choices(): check(_offer(screen, option) != null and screen.finding(str(option.description)), language + ": each school explains itself before it is chosen")
 	var study := _first_enabled(run)
-	check(run.choose(study.id) and run.phase == "map", language + ": choosing a study reaches the route")
-	screen.show_run(run)
-	await _frames()
-	await _capture("expedition-v10-map-" + language)
-	check(screen._journal.get_node_or_null("StudyIdentity") != null and _has_text(screen._journal, run.study_details().title), language + ": the selected study is visible on the route")
+	await _take(screen, run, study, language + ": school")
+	check(run.choose(study.id) and run.phase == "map", language + ": choosing a school reaches the route")
+	await _show(screen, run)
 	_check_map(screen, language + ": v10 route")
-	var key := screen._journal.get_node_or_null("MapKey") as Button
-	var entries := screen._journal.get_node_or_null("MapKeyEntries") as Control
-	check(key != null and entries != null and not entries.visible, language + ": the repeated map legend starts collapsed")
-	if key != null:
-		key.pressed.emit()
-		check(entries.visible, language + ": the map legend can be expanded")
-		key.pressed.emit()
-		check(not entries.visible, language + ": the map legend can be collapsed without changing the run")
+	await _capture("expedition-v10-map-" + language)
+	var gear := screen._dock.find_children("Gear_school_*", "", true, false)
+	check(gear.size() == 1, language + ": the chosen school stays among the hero's gear")
+	gear[0].pressed.emit()
+	await _frames()
+	check(screen.finding(run.study_details().title) and screen.finding(run.study_details().description), language + ": picking the school explains it")
+	screen._show_journey(true)
+	await _frames()
+	check(_named(screen, "MapKey") != null and _named(screen, "JourneyLog") != null, language + ": the signs of the road are explained beside the journey")
+	check(screen._road.visible, language + ": the journey shows the road itself")
+	_escape(screen)
+	await _frames()
 	for id: String in run.available():
 		var foe := run.opponent_at(id)
-		if not foe.is_empty():
-			check(_has_text(screen._journal, str(foe.title)), language + ": reachable combat identity is available without opening Scout")
-			check(screen._journal.find_child("RouteInspect_" + id, true, false) != null, language + ": reachable combat has a direct inspection action")
+		screen._road.medal_of(id).pressed.emit()
+		await _frames(2)
+		if foe.is_empty(): continue
+		check(screen.finding(str(foe.title)) and _named(screen, "InspectRoom") != null, language + ": a reachable opponent is named and can be inspected")
 	check(_enter_kind(run, "fight"), language + ": v10 reaches a normal battle")
 	run.health = maxi(1, run.max_health - 5)
 	check(_win(run), language + ": v10 victory reaches spell rewards")
-	screen.show_run(run)
-	await _frames()
+	await _show(screen, run)
 	await _capture("expedition-v10-reward-" + language)
-	check(screen._choice_footer.visible, language + ": reward utility actions have a fixed footer")
-	for id: String in ["recover_reward", "reroll_reward", "skip"]:
-		var offer := _option(run, id)
-		if offer.is_empty(): continue
-		var button := _choice_button(screen, offer)
-		check(button != null and screen._choice_footer.is_ancestor_of(button), language + ": " + id + " stays outside the spell list")
-	screen._scroll.scroll_vertical = 10000
-	await _frames()
-	check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(screen._choice_footer.get_global_rect()), language + ": reward utilities stay visible while scrolling")
-	var incoming := {}
-	for option: Dictionary in run.choices():
-		if str(option.id).begins_with("card:"):
-			incoming = option
-			break
-	check(not incoming.is_empty() and _has_text(screen._journal, screen._text("%d in spellbook", "В книге: %d") % run.deck.count(incoming.card)), language + ": reward cards show the current copy count")
-	if not incoming.is_empty():
-		run.choose(incoming.id)
-		screen.show_run(run)
-		await _frames()
-		var back := _choice_button(screen, _option(run, "back"))
-		check(back != null and screen._choice_footer.is_ancestor_of(back), language + ": pending spell cancellation is fixed outside the replacement list")
-		var replacement := {}
-		for option: Dictionary in run.choices():
-			if str(option.id).begins_with("replace:"):
-				replacement = option
-				break
-		var compare := _choice_button(screen, replacement)
-		if compare != null:
-			compare.pressed.emit()
-			await _frames()
-			await _capture("expedition-v10-replacement-" + language)
-			var confirm := screen._choice_footer.find_child("ConfirmReplacementChoice", true, false) as Button
-			var comparison_back := screen._choice_footer.find_child("ReplacementBack", true, false) as Button
-			check(confirm != null and comparison_back != null, language + ": replacement confirmation and Back remain visible")
-			if comparison_back != null: comparison_back.pressed.emit()
-			await _frames()
-			check(screen._replacement.is_empty() and not run.pending_card.is_empty(), language + ": comparison Back preserves the selected reward")
-		check(run.choose("back"), language + ": pending reward can still be cancelled")
+	_check_all_offered(screen, run, language + ": v10 reward")
+	await _road_ahead_checks(screen, run, language)
+	var incoming := _first(run, "card:")
+	await _take(screen, run, incoming, language + ": reward spell")
+	check(run.deck.count(incoming.card) == 0 or screen.finding(screen._owned_context(incoming.card)), language + ": reward spells show the copies already owned")
+	run.choose(incoming.id)
+	await _show(screen, run)
+	var replacement := _first(run, "replace:")
+	await _select(screen, run, replacement, language + ": reward replacement")
+	check(_named(screen, "BookChangePreview") != null, language + ": a picked page shows the exchange")
+	await _capture("expedition-v10-replacement-" + language)
+	captured.clear()
+	_exit(screen).pressed.emit()
+	check(captured == ["back"] and run.choose("back"), language + ": a pending reward can be cancelled by its fixed button")
 	run.keystones.append("prismatic_quill")
 	run.gold = 0
-	screen.show_run(run)
-	await _frames()
-	var redraw := _choice_button(screen, _option(run, "reroll_reward"))
-	check(redraw != null and not redraw.disabled and redraw.text.contains("0"), language + ": Prismatic Quill visibly makes the fixed redraw free")
+	await _show(screen, run)
+	var redraw := _offer(screen, _option(run, "reroll_reward"))
+	check(redraw != null and not redraw.closed and int(redraw.spec.gold) == 0, language + ": Prismatic Quill visibly makes the redraw free")
 	run.keystones.append("blood_crown")
-	screen.show_run(run)
-	await _frames()
-	check(_option(run, "recover_reward").is_empty() and screen._choice_footer.find_child("Choice_recover_reward", true, false) == null, language + ": Blood Crown removes spell-reward recovery without leaving a stale button")
+	await _show(screen, run)
+	check(_option(run, "recover_reward").is_empty() and _named(screen, "Choice_recover_reward") == null, language + ": Blood Crown removes recovery without leaving a stale offer")
 	await _elite_gate_checks(screen, profile, language)
 	await _keystone_route_checks(screen, profile, language)
 
@@ -402,44 +588,46 @@ func _elite_gate_checks(screen: ELExpeditionScreen, profile: ELProfile, language
 	var early := _new(profile, 1021, 10)
 	check(_enter_kind(early, "elite") and early.phase == "elite_gate", language + ": an Act I elite opens its challenge gate")
 	if early.phase != "elite_gate": return
-	screen.show_run(early)
-	await _frames()
+	await _show(screen, early)
+	_check_room(screen, language + ": challenge gate")
 	await _capture("expedition-v10-elite-gate-act1-" + language)
+	check(screen._stage.find_children("GateOpponent", "", true, false).size() == 1, language + ": the opponent is pictured once, not once per challenge")
 	var locked := _option(early, "elite:fortified")
-	var locked_button := _choice_button(screen, locked)
-	var locked_reason := str(locked.get("disabled_reason", locked.get("reason", "")))
-	check(locked_button != null and locked_button.disabled, language + ": Fortified is visibly locked in Act I")
-	check(not locked_reason.is_empty() and _has_text(screen._journal, locked_reason), language + ": the locked challenge explains when it unlocks")
-	check(screen._journal.get_node_or_null("InspectElite_fortified") == null, language + ": a locked challenge does not open an empty inspection")
-	if locked_button != null:
-		captured.clear()
-		locked_button.pressed.emit()
-		check(captured.is_empty(), language + ": a locked challenge cannot be accepted")
+	var offer := _offer(screen, locked)
+	var reason := str(locked.get("disabled_reason", locked.get("reason", "")))
+	check(offer != null and offer.closed and not offer.spec.has("table") and not reason.is_empty() and screen.finding(reason), language + ": Fortified is visibly locked in Act I and says when it unlocks")
+	offer.pressed.emit()
+	await _frames()
+	check(_named(screen, "InspectElite_fortified") == null and _commit(screen).disabled, language + ": a locked challenge opens no empty inspection and cannot be accepted")
 	var run := _new(profile, 1021, 10)
 	check(_enter_kind(run, "boss") and _win(run) and _settle_room(run) and run.act == 2, language + ": the first guardian leads to Act II before testing all challenge profiles")
 	check(_enter_kind(run, "elite") and run.phase == "elite_gate", language + ": an Act II elite opens all challenge profiles")
 	if run.phase != "elite_gate": return
-	var before := run.snapshot()
+	var usual := run.elite_preview(run.current, "standard")
 	for option: Dictionary in run.choices():
 		var description := str(option.get("description", ""))
 		check(not description.is_empty() and not description.contains("%d") and not description.contains("%%"), language + ": elite risk and reward copy is fully formatted")
 	for variant: String in ["standard", "overcharged", "fortified"]:
-		screen.show_run(run)
-		await _frames()
+		await _show(screen, run)
 		if variant == "standard": await _capture("expedition-v10-elite-gate-" + language)
-		var inspect := screen._journal.get_node_or_null("InspectElite_" + variant) as Button
+		var expected := run.elite_preview(run.current, variant)
+		var way := _offer(screen, _option(run, "elite:" + variant))
+		var table: Array = way.spec.get("table", [])
+		check(table.size() == 3 and table[0][1] == str(expected.health) and table[1][1] == str(expected.level) and table[0][2] == int(expected.health) - int(usual.health) and table[1][2] == int(expected.level) - int(usual.level), language + ": " + variant + " compares the exact life and level")
+		await _select(screen, run, _option(run, "elite:" + variant), language + ": " + variant + " challenge")
+		var before := run.snapshot()
+		var inspect := _named(screen, "InspectElite_" + variant) as Button
 		check(inspect != null, language + ": " + variant + " can be inspected before committing")
 		if inspect == null: continue
 		inspect.pressed.emit()
 		await _frames()
-		var expected := run.elite_preview(run.current, variant)
-		var line := screen._text("%d life · Level %d", "%d здоровья · Уровень %d") % [expected.health, expected.level]
-		check(_has_text(screen._journal, line), language + ": " + variant + " preview shows the exact opponent stats")
-		check(run.snapshot() == before, language + ": inspecting " + variant + " does not commit the challenge")
-		screen._journal.get_node("RoomDetailBack").pressed.emit()
+		check(screen.finding(screen._text("%d life · level %d", "%d здоровья · ур. %d") % [expected.health, expected.level]), language + ": " + variant + " preview shows the exact opponent")
+		_exit(screen).pressed.emit()
 		await _frames()
-		check(screen._scout_variant.is_empty() and run.phase == "elite_gate", language + ": challenge inspection returns to the gate")
+		check(run.snapshot() == before and screen._view_variant.is_empty() and str(screen._selected.get("id", "")) == "elite:" + variant, language + ": inspection returns to the same challenge without committing it")
 	var chosen := run.elite_preview(run.current, "overcharged")
+	await _show(screen, run)
+	await _take(screen, run, _option(run, "elite:overcharged"), language + ": overcharged challenge")
 	check(run.choose("elite:overcharged"), language + ": the inspected overcharged challenge can be accepted")
 	var duel := run.build_battle()
 	check(duel != null and duel.heroes[1].health == chosen.health and duel.heroes[1].level == chosen.level, language + ": accepted elite stats match the inspection")
@@ -448,268 +636,472 @@ func _keystone_route_checks(screen: ELExpeditionScreen, profile: ELProfile, lang
 	var run := _new(profile, 1022, 10)
 	check(_enter_kind(run, "boss") and _win(run) and run.phase == "keystone_reward", language + ": the first guardian opens its distinct keystone reward")
 	if run.phase != "keystone_reward": return
-	screen.show_run(run)
-	await _frames()
+	await _show(screen, run)
 	await _capture("expedition-v10-keystone-" + language)
-	_check_dialogue(screen, language + ": guardian legacy")
+	_check_room(screen, language + ": guardian legacy")
+	_check_all_offered(screen, run, language + ": guardian legacy")
 	var choice := _first_enabled(run)
-	check(_choice_button(screen, choice) != null and _has_text(screen._journal, str(choice.description)), language + ": guardian rewards expose their full effect before commitment")
+	await _take(screen, run, choice, language + ": guardian legacy")
+	check(screen.finding(str(choice.description)), language + ": guardian rewards expose their full effect before commitment")
 	check(run.choose(choice.id) and run.phase == "reward", language + ": a guardian legacy leads into the spell reward")
-	screen.show_run(run)
-	screen._show_deck(true)
+	await _show(screen, run)
+	screen._show_book(true, "gear")
 	await _frames()
-	for item: Dictionary in run.keystone_details():
-		check(_has_text(screen._journal, item.title) and _has_text(screen._journal, item.description), language + ": claimed guardian legacy is explained in Deck")
+	for item: Dictionary in run.keystone_details(): check(screen.finding(item.title) and screen.finding(item.description), language + ": claimed guardian legacy is explained in the book")
 	run.choose("skip")
 	if not run.keystones.has("wayfarer_compass"): run.keystones.append("wayfarer_compass")
 	check(run.choose_node(run.available()[0]) and _settle_room(run), language + ": Compass route reaches a real next-floor fork")
 	var detour := ""
 	for id: String in run.available():
-		if run.is_detour(id):
-			detour = id
-			break
+		if run.is_detour(id): detour = id
 	check(not detour.is_empty(), language + ": Compass exposes a disconnected next-floor choice")
 	if detour.is_empty(): return
-	screen.show_run(run)
-	await _frames()
+	await _show(screen, run)
 	await _capture("expedition-v10-compass-" + language)
-	var node: Button = screen._nodes[detour]
-	check(node.text.begins_with("↗") and node.tooltip_text.contains(screen._detour_hint()), language + ": Compass detour is marked on the map with its cost")
-	check(screen._journal.find_child("RouteEnter_" + detour, true, false) != null, language + ": Compass detour is included in reachable route choices")
-	check(run.choose_node(detour) and _settle_room(run), language + ": selecting the marked detour uses the real route action")
-	screen.show_run(run)
+	var medal := screen._road.medal_of(detour)
+	check(medal != null and medal.detour, language + ": Compass detour is marked on the map")
+	medal.pressed.emit()
 	await _frames()
-	for effect: String in run.journey_effects():
-		check(_has_text(screen._journal, effect), language + ": route effects include the settled Compass state")
+	check(screen.finding(screen._detour_hint()) and not _commit(screen).disabled, language + ": Compass detour shows its cost and can be taken")
+	check(run.choose_node(detour) and _settle_room(run), language + ": selecting the marked detour uses the real route action")
+	await _show(screen, run)
+	for effect: String in run.journey_effects(): check(screen.finding(effect), language + ": route effects include the settled Compass state")
+
+# --- Version 11: the reserve and the workshop ----------------------------------
 
 func _v11_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	var run := _new(profile, 1101, 11)
 	while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
 	run.deck.assign(["STRT", "STRT", "KBWR", "KBSH", "ORWR", "ZAPP", "FRWA", "FRST"])
 	run.reserve.assign(["ZAPP", "KBSH"])
-	screen.show_run(run)
-	await _frames()
+	await _show(screen, run)
+	_check_map(screen, language + ": v11 route")
 	var before := run.snapshot()
 	var metrics := screen._book_metrics(run.deck)
 	check(metrics.pages == 8 and metrics.creatures == 5 and metrics.sorceries == 3 and metrics.enchantments == 0, language + ": book guidance counts active copies by printed class")
 	check(metrics.cheap_creatures == 3 and metrics.curve == [3, 2, 2, 1] and is_equal_approx(float(metrics.average), 2.625), language + ": base-cost curve and low-cost creature count match the fixture pages")
 	check(metrics.charges == 16 and metrics.copies.STRT == 2 and run.snapshot() == before, language + ": reserve pages add no charges and inspecting composition is read-only")
-	check(screen._owned_context("ZAPP").contains("2 / 4") and not screen._study_context("STRT").is_empty(), language + ": card context distinguishes ownership and study membership")
+	check(screen._owned_context("ZAPP").contains("2 / 4") and not screen._study_context("STRT").is_empty(), language + ": card context distinguishes ownership and school membership")
 	run._training.PRVD = 1
 	check(screen._book_metrics(run.deck).charges == 32, language + ": displayed capacity follows the actual trained Providence charges")
 	run._training.clear()
+	check(screen._dock.find_children("Page_*", "", true, false).size() == run.deck.size() and screen._dock.find_children("Reserve_*", "", true, false).size() == run.reserve.size(), language + ": the whole book and the reserve lie under the map")
 	var old_tooltip: Variant = profile.tables.CombatSpells.STRT.get("ToolTip")
 	profile.tables.CombatSpells.STRT.ToolTip = "Fixture spell description for keyboard inspection."
-	screen._show_deck(true)
+	screen._show_book(true)
 	await _frames()
-	check(screen._journal.get_node_or_null("BookSummary") != null and screen._journal.find_child("BookCostCurve", true, false) != null, language + ": Deck includes factual cost and composition guidance")
-	check(screen._journal.get_node_or_null("ReservePanel") != null and _has_text(screen._journal, screen._text("Reserve · %d / 2 pages", "Резерв · Страниц: %d / 2") % 2), language + ": reserved pages have a separate visible panel")
-	var inspect := screen._journal.find_child("ActiveSpell_STRT", true, false) as Button
-	check(inspect != null and inspect.focus_mode != Control.FOCUS_NONE, language + ": spell descriptions can be opened without hover")
-	if inspect != null:
-		inspect.focus_entered.emit()
-		check(_has_text(screen._journal.get_node("ActiveBook"), "Fixture spell description for keyboard inspection."), language + ": the explicit spell description expands")
+	var curve := _named(screen, "BookCostCurve")
+	check(curve != null and _named(screen, "HeroDetails") != null, language + ": the book opens as its cost curve beside the hero")
+	var page := _named(screen, "BookPage_STRT") as Button
+	check(page != null and page.count == 2 and page.focus_mode == Control.FOCUS_ALL, language + ": copies are stacked, counted and open to the keyboard")
+	if page != null:
+		page.pressed.emit()
+		await _frames()
+		check(screen.finding("Fixture spell description for keyboard inspection."), language + ": picking a page reads its description")
+	var stored := _named(screen, "Reserve_0") as Button
+	stored.pressed.emit()
+	await _frames()
+	check(screen.finding(screen._text("In reserve", "В запасе")), language + ": a stored page says that it is not drawn in duels")
 	await _capture("expedition-v11-book-" + language)
-	screen._show_deck(false)
+	check(run.snapshot() == before, language + ": reading the book changes nothing")
+	screen._show_book(false)
 	await _frames()
 	if old_tooltip == null: profile.tables.CombatSpells.STRT.erase("ToolTip")
 	else: profile.tables.CombatSpells.STRT.ToolTip = old_tooltip
-	_check_map(screen, language + ": v11 route and reserve readout")
 	await _v11_reward_checks(screen, profile, language)
 	await _v11_reserve_checks(screen, profile, language)
 	await _v11_crafting_checks(screen, profile, language)
-	await _v11_library_checks(screen, profile, language)
+	await _library_checks(screen, _v11_event(profile, ELExpeditionRun.LIBRARY_EVENT), language)
 
 func _v11_reward_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	var run := _new(profile, 1102, 11)
 	check(_enter_kind(run, "fight") and _win(run), language + ": v11 reaches an actual spell reward")
-	screen.show_run(run)
+	await _show(screen, run)
+	var incoming := _first(run, "card:")
+	await _select(screen, run, incoming, language + ": v11 reward")
+	_offer(screen, incoming).grab_focus()
+	var before := run.snapshot()
+	screen._show_book(true)
 	await _frames()
-	_check_dialogue(screen, language + ": v11 reward guidance")
-	var incoming := _v11_option_prefix(run, "card:")
-	var button := _choice_button(screen, incoming)
-	check(button != null and screen._journal.get_node_or_null("BookSummary") != null, language + ": reward offers appear with the active-book summary")
-	if button == null: return
-	check(screen._scroll.get_global_rect().intersects(button.get_global_rect()), language + ": the first reward action is visible without scrolling past guidance")
-	button.grab_focus()
+	screen._show_book(false)
 	await _frames()
-	screen._scroll.scroll_vertical = 160
-	await _frames()
-	var old_scroll := screen._scroll.scroll_vertical
-	var old_focus := str(button.name)
-	var unchanged := run.snapshot()
-	screen._show_deck(true)
-	await _frames()
-	screen._show_deck(false)
-	await _frames(10)
-	var restored_focus := root.gui_get_focus_owner()
-	check(screen._scroll.scroll_vertical == old_scroll and restored_focus != null and str(restored_focus.name) == old_focus, language + ": inspecting Deck restores the exact offer scroll and keyboard focus")
-	check(run.snapshot() == unchanged, language + ": inspecting Deck does not change the pending reward")
+	var focused := root.gui_get_focus_owner()
+	check(str(screen._selected.get("id", "")) == str(incoming.id) and focused == _offer(screen, incoming) and run.snapshot() == before, language + ": reading the book keeps the chosen offer and its focus")
 	check(run.choose(incoming.id), language + ": a reward spell can be selected for active or reserve placement")
-	screen.show_run(run)
-	await _frames()
+	await _show(screen, run)
+	_check_room(screen, language + ": v11 placement")
 	var add := _option(run, "add")
 	var hold := _option(run, "reserve_add")
 	var added := screen._change_preview(add)
 	var stored := screen._change_preview(hold)
 	check(not added.is_empty() and added.active.size() == run.deck.size() + 1 and added.reserve == run.reserve, language + ": add preview increases only the active book")
 	check(not stored.is_empty() and stored.active == run.deck and stored.reserve == [run.pending_card], language + ": reserve placement preview leaves active capacity unchanged")
-	check(_has_text(screen._journal, screen._change_text(added, true)) and _has_text(screen._journal, screen._change_text(stored, true)), language + ": placement effects are visible before either action")
+	await _select(screen, run, add, language + ": add to book")
+	check(_has_text(_named(screen, "BookChangePreview"), screen._change_text(added, false)), language + ": adding shows its effect first")
+	var ledger := _named(screen, "BookLedger")
+	check(ledger != null and ledger.rows.any(func(row: Array) -> bool: return str(row[1]) == str(run.deck.size()) and str(row[2]) == str(run.deck.size() + 1)), language + ": the ledger between the cards counts the new page")
 	await _capture("expedition-v11-placement-" + language)
+	await _take(screen, run, hold, language + ": keep in reserve")
+	check(_has_text(_named(screen, "BookChangePreview"), screen._change_text(stored, false)), language + ": storing shows its effect first")
 	check(run.choose("reserve_add") and run.deck == stored.active and run.reserve == stored.reserve and run.phase == "map", language + ": actual reward storage matches the preview")
-	screen.show_run(run)
-	await _frames()
-	check(screen._journal.get_node_or_null("EncounterOutcome") != null and _has_text(screen._journal, run.outcome_details().description), language + ": the settled decision receipt shows the core's actual result")
+	await _show(screen, run)
+	check(_named(screen, "EncounterOutcome") != null and screen.finding(run.outcome_details().description), language + ": the map reports the core's actual result")
 
 func _v11_reserve_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	for haven: bool in [false, true]:
+		var place := "Haven" if haven else "camp"
 		var run := _new(profile, 1103 + int(haven), 11)
 		if haven:
 			while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
 			run._reset(profile, run.preset, run.seed_value, 3)
 			run.health = run.max_health
-		check(_enter_kind(run, "boss" if haven else "rest"), language + ": reserve exchange room is reachable")
-		var spare := ""
-		for code: String in run._eligible_spells():
-			if code not in run.deck:
-				spare = code
-				break
-		if spare.is_empty(): spare = run._eligible_spells()[0]
-		run.reserve.assign([spare])
+		check(_enter_kind(run, "boss" if haven else "rest"), language + ": reserve exchange reaches the " + place)
+		run.reserve.assign([_spare(run)])
 		run.gold = 999
-		screen.show_run(run)
-		await _frames()
-		var prepare := _v11_option_prefix(run, "swap_select:")
-		check(not prepare.is_empty() and _choice_button(screen, prepare) != null, language + ": a stored page can be selected for exchange")
-		if prepare.is_empty(): continue
+		await _show(screen, run)
+		var prepare := _first(run, "swap_select:")
+		await _take(screen, run, prepare, language + ": stored page at the " + place)
+		_named(screen, "Reserve_0").pressed.emit()
+		await _frames(2)
+		check(str(screen._selected.get("id", "")) == str(prepare.id), language + ": the stored page itself also starts the exchange")
 		var gold := run.gold
 		check(run.choose(prepare.id) and run.gold == gold, language + ": choosing a reserved page does not charge for the exchange")
-		screen.show_run(run)
-		await _frames()
-		check(_choice_button(screen, _option(run, "back")) != null and screen._choice_footer.visible and not screen._merchant_footer.visible, language + ": a pending exchange has fixed Back without a premature merchant exit")
-		var escape := InputEventKey.new()
-		escape.keycode = KEY_ESCAPE
-		escape.pressed = true
+		await _show(screen, run)
+		_check_room(screen, language + ": exchange")
 		captured.clear()
-		screen._unhandled_key_input(escape)
-		check(captured == ["back"], language + ": Escape cancels a pending reserve selection")
-		var exchange := _v11_option_prefix(run, "swap_with:")
+		_escape(screen)
+		check(captured == ["back"] and str(screen._exit().id) == "back", language + ": Escape and Back cancel a pending reserve selection")
+		var exchange := _first(run, "swap_with:")
 		var preview := screen._change_preview(exchange)
-		var comparison := _choice_button(screen, exchange)
-		check(comparison != null and preview.active.size() == run.deck.size() and preview.reserve.size() == 1, language + ": exchange preview keeps both inventory sizes")
-		if comparison == null: continue
-		comparison.pressed.emit()
-		await _frames()
-		check(screen._journal.get_node_or_null("BookChangePreview") != null and _has_text(screen._journal, screen._change_text(preview, false)), language + ": exchange comparison shows both active and reserve changes")
-		var confirm := screen._choice_footer.find_child("ConfirmReplacementChoice", true, false) as Button
-		captured.clear()
-		if confirm != null: confirm.pressed.emit()
-		check(confirm != null and captured == [exchange.id], language + ": exchange confirmation emits its exact core operation")
+		check(preview.active.size() == run.deck.size() and preview.reserve.size() == 1, language + ": exchange preview keeps both inventory sizes")
+		await _take(screen, run, exchange, language + ": reserve exchange")
+		check(_has_text(_named(screen, "BookChangePreview"), screen._change_text(preview, false)), language + ": the exchange shows both active and reserve changes")
 		check(run.choose(exchange.id) and run.deck == preview.active and run.reserve == preview.reserve and run.gold == gold - int(exchange.get("cost", 0)), language + ": actual exchange matches both books and the displayed price")
-		screen.show_run(run)
-		await _frames()
-		if haven:
-			var used := _option(run, "swap_select:0")
-			var used_button := _choice_button(screen, used)
-			check(run.phase == "haven" and used_button != null and used_button.disabled and screen._merchant_footer.visible, language + ": the paid Haven exchange stays visible as spent and restores the exit")
-			var purchase := _v11_option_prefix(run, "buy_card:")
-			var available_gold := run.gold
-			check(not purchase.is_empty() and run.choose(purchase.id), language + ": Haven stock can still be bought after the reserve exchange")
-			screen.show_run(run)
-			await _frames()
-			check(not _option(run, "add").is_empty() and not _v11_option_prefix(run, "replace:").is_empty() and _option(run, "reserve_add").is_empty() and _v11_option_prefix(run, "reserve_replace:").is_empty(), language + ": a Haven purchase offers active placement without unusable reserve storage")
-			check(_has_text(screen._journal, screen._text("Haven purchases go directly into your active book.", "Покупки на Последнем привале поступают прямо в активную книгу.")) and run.choose("back") and run.gold == available_gold, language + ": Haven placement explains its destination and can be cancelled without payment")
-		else:
-			check(run.phase == "map" and screen._journal.get_node_or_null("EncounterOutcome") != null, language + ": exchanging at camp consumes that visit and shows its result")
+		await _show(screen, run)
+		if not haven:
+			check(run.phase == "map" and _named(screen, "EncounterOutcome") != null, language + ": exchanging at a v11 camp consumes that visit and shows its result")
+			continue
+		var used := _offer(screen, _option(run, "swap_select:0"))
+		check(run.phase == "haven" and used != null and used.closed and str(screen._exit().id) == "enter_guardian", language + ": the paid Haven exchange stays visible as spent and restores the exit")
+		var purchase := _first(run, "buy_card:")
+		gold = run.gold
+		check(not purchase.is_empty() and run.choose(purchase.id), language + ": Haven stock can still be bought after the exchange")
+		await _show(screen, run)
+		check(not _option(run, "add").is_empty() and not _first(run, "replace:").is_empty() and _option(run, "reserve_add").is_empty() and screen._reserve_options().is_empty(), language + ": a Haven purchase offers active placement without unusable reserve storage")
+		check(run.choose("back") and run.gold == gold, language + ": Haven placement can be cancelled without payment")
 	var removal := _new(profile, 1105, 11)
 	check(_enter_kind(removal, "rest"), language + ": a camp removal can be reviewed")
-	screen.show_run(removal)
+	await _show(screen, removal)
+	_named(screen, "Group_remove").pressed.emit()
 	await _frames()
-	var offer := _v11_option_prefix(removal, "remove:")
-	check(not offer.is_empty(), language + ": a camp has an available active-page removal")
-	if offer.is_empty(): return
-	var remove_button := screen._journal_panel.find_child("Compare_" + str(offer.id).replace(":", "_"), true, false) as Button
-	var has_remove := remove_button != null
-	var before := removal.snapshot()
-	if remove_button != null: remove_button.pressed.emit()
-	await _frames()
-	check(has_remove and removal.snapshot() == before and screen._journal.get_node_or_null("BookChangePreview") != null, language + ": removal first shows lost active capacity without committing")
+	var offer := _first(removal, "remove:")
+	await _select(screen, removal, offer, language + ": v11 removal")
 	var expected := screen._change_preview(offer)
-	check(expected.active.size() == removal.deck.size() - 1 and screen._book_metrics(expected.active).charges == screen._book_metrics(removal.deck).charges - removal.charges_per_page(), language + ": removing one page previews the exact lost duel charges")
+	check(_named(screen, "BookChangePreview") != null and expected.active.size() == removal.deck.size() - 1 and screen._book_metrics(expected.active).charges == screen._book_metrics(removal.deck).charges - removal.charges_per_page(), language + ": removing one page previews the exact lost duel charges")
+
+func _spare(run: ELExpeditionRun) -> String:
+	for code: String in run._eligible_spells():
+		if code not in run.deck: return code
+	return run._eligible_spells()[0]
 
 func _v11_crafting_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
-	for event_index: int in [1, 7, ELExpeditionRun.ANVIL_EVENT]:
-		var run := _v11_event(profile, event_index)
-		check(run != null, language + ": a crafting event has a real seeded route")
-		if run == null: continue
-		run.gold = 999
-		run.health = run.max_health
-		screen.show_run(run)
-		await _frames()
-		var source := _v11_option_prefix(run, "craft_select:")
-		check(not source.is_empty() and _choice_button(screen, source) != null, language + ": crafting lets the player choose its source page")
-		if source.is_empty(): continue
-		var gold := run.gold
-		var life := run.health
-		var book := run.deck.duplicate()
-		check(run.choose(source.id) and run.deck == book and run.gold == gold and run.health == life, language + ": choosing a crafting source spends no page, gold, or life")
-		screen.show_run(run)
-		await _frames()
-		var recipe := _v11_option_prefix(run, "craft:")
-		var compare := _choice_button(screen, recipe)
-		check(compare != null and _choice_button(screen, _option(run, "back")) != null, language + ": visible crafting recipes have a fixed cancellation action")
-		if compare == null: continue
-		var preview := screen._change_preview(recipe)
-		compare.pressed.emit()
-		await _frames()
-		_check_dialogue(screen, language + ": crafting comparison")
-		check(screen._journal.get_node_or_null("BookChangePreview") != null and run.deck == book, language + ": the recipe comparison remains read-only")
-		var consume := 2 if event_index == ELExpeditionRun.ANVIL_EVENT else 1
-		check(preview.active.size() == book.size() - consume + 1 and preview.reserve == run.reserve, language + ": the recipe preview consumes the specified number of active pages")
-		if event_index == 1:
-			check(_has_text(screen._journal, screen._text("Life after confirming: %d → %d", "Здоровье после подтверждения: %d → %d") % [life, life - 3]), language + ": Mirror comparison shows its actual life payment")
-		if event_index == ELExpeditionRun.ANVIL_EVENT: await _capture("expedition-v11-anvil-" + language)
-		var back := screen._choice_footer.find_child("ReplacementBack", true, false) as Button
-		var has_back := back != null
-		if back != null: back.pressed.emit()
-		await _frames()
-		check(has_back and not run.pending_craft.is_empty() and screen._replacement.is_empty(), language + ": comparison Back returns to recipes without losing the selected source")
-		var escape := InputEventKey.new()
-		escape.keycode = KEY_ESCAPE
-		escape.pressed = true
-		captured.clear()
-		screen._unhandled_key_input(escape)
-		check(captured == ["back"], language + ": Escape can cancel the pending crafting source")
-		check(run.choose(recipe.id) and run.deck == preview.active and run.reserve == preview.reserve and run.gold == gold - int(recipe.get("cost", 0)) and run.health == life - int(recipe.get("life_cost", 0)), language + ": committed recipe matches the preview and its exact payment")
-		screen.show_run(run)
-		await _frames()
-		check(screen._journal.get_node_or_null("EncounterOutcome") != null and _has_text(screen._journal, run.outcome_details().description), language + ": completed crafting displays the settled outcome")
+	for event_index: int in [1, 7, ELExpeditionRun.ANVIL_EVENT]: await _craft_checks(screen, _v11_event(profile, event_index), event_index, language)
 
-func _v11_library_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
-	var run := _v11_event(profile, ELExpeditionRun.LIBRARY_EVENT)
+func _craft_checks(screen: ELExpeditionScreen, run: ELExpeditionRun, event_index: int, language: String) -> void:
+	check(run != null, language + ": a crafting event has a real seeded route")
+	if run == null: return
+	run.gold = 999
+	run.health = run.max_health
+	await _show(screen, run)
+	_check_room(screen, language + ": workshop")
+	_named(screen, "Group_craft_select").pressed.emit()
+	await _frames()
+	var source := _first(run, "craft_select:")
+	await _take(screen, run, source, language + ": crafting source")
+	var gold := run.gold
+	var life := run.health
+	var book := run.deck.duplicate()
+	check(run.choose(source.id) and run.deck == book and run.gold == gold and run.health == life, language + ": choosing a crafting source spends no page, gold, or life")
+	await _show(screen, run)
+	_check_room(screen, language + ": recipes")
+	check(_named(screen, "CraftSource") != null, language + ": the page given up stands beside what it can become")
+	var recipe := _first(run, "craft:")
+	var preview := screen._change_preview(recipe)
+	await _select(screen, run, recipe, language + ": recipe")
+	check(_has_text(_named(screen, "BookChangePreview"), screen._change_text(preview, false)) and run.deck == book, language + ": the recipe shows the change without making it")
+	var consume := 2 if event_index == ELExpeditionRun.ANVIL_EVENT else 1
+	check(preview.active.size() == book.size() - consume + 1 and preview.reserve == run.reserve, language + ": the recipe preview consumes the specified number of active pages")
+	check(_commit(screen).text == (screen._text("Combine two copies", "Объединить две копии") if consume > 1 else screen._text("Rewrite spell", "Переписать заклинание")), language + ": the button names the actual craft")
+	if event_index == 1: check(screen.finding(screen._text("Life %d → %d", "Здоровье %d → %d") % [life, life - 3]), language + ": Mirror shows its actual life payment")
+	if event_index == ELExpeditionRun.ANVIL_EVENT: await _capture("expedition-v11-anvil-" + language)
+	captured.clear()
+	_escape(screen)
+	check(captured == ["back"], language + ": Escape can cancel the pending crafting source")
+	check(run.choose(recipe.id) and run.deck == preview.active and run.reserve == preview.reserve and run.gold == gold - int(recipe.get("cost", 0)) and run.health == life - int(recipe.get("life_cost", 0)), language + ": committed recipe matches the preview and its exact payment")
+	await _show(screen, run)
+	check(_named(screen, "EncounterOutcome") != null and screen.finding(run.outcome_details().description), language + ": completed crafting reports the settled outcome")
+
+func _library_checks(screen: ELExpeditionScreen, run: ELExpeditionRun, language: String) -> void:
 	check(run != null, language + ": the Abandoned Library is reachable")
 	if run == null: return
-	var offered := _v11_option_prefix(run, "library_card:")
-	check(not offered.is_empty(), language + ": the Library offers a real page")
-	if offered.is_empty(): return
-	var alternatives: Array[String] = []
+	await _show(screen, run)
+	var offered := _first(run, "library_card:")
+	await _take(screen, run, offered, language + ": Library page")
+	var others: Array[String] = []
 	for code: String in run._eligible_spells():
-		if code != offered.card: alternatives.append(code)
-		if alternatives.size() == 2: break
-	run.reserve.assign(alternatives)
-	check(run.choose(offered.id), language + ": a Library page opens reserve-only placement")
-	screen.show_run(run)
-	await _frames()
-	check(_option(run, "add").is_empty() and _option(run, "reserve_add").is_empty(), language + ": a full Library reserve cannot silently add an active or third stored page")
-	var replace := _v11_option_prefix(run, "reserve_replace:")
-	var comparison := _choice_button(screen, replace)
+		if code != offered.card and others.size() < 2: others.append(code)
+	run.reserve.assign(others)
+	check(run.choose(offered.id), language + ": a Library page opens its placement")
+	await _show(screen, run)
+	check(_option(run, "reserve_add").is_empty() and screen._reserve_options().size() == 2, language + ": a full reserve can only trade one of its two pages")
+	var replace := _first(run, "reserve_replace:")
 	var preview := screen._change_preview(replace)
-	check(comparison != null and preview.active == run.deck and preview.reserve.size() == 2, language + ": reserve replacement previews the unchanged active book")
-	if comparison == null: return
-	comparison.pressed.emit()
+	check(preview.active == run.deck and preview.reserve.size() == 2, language + ": reserve replacement leaves the active book alone")
+	await _take(screen, run, replace, language + ": reserve replacement")
+	check(_has_text(_named(screen, "BookChangePreview"), screen._change_text(preview, false)), language + ": reserve replacement says what stays unchanged")
+	check(run.choose(replace.id) and run.deck == preview.active and run.reserve == preview.reserve, language + ": the actual reserve replacement matches its preview")
+
+# --- Version 12: camps, merchants and havens reopen -----------------------------
+
+func _v12_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var meal := _v12_event(profile, 11)
+	check(meal != null, language + ": v12 reaches a narrative encounter")
+	if meal != null:
+		await _show(screen, meal)
+		check(_named(screen, "Scene") != null and screen.finding(str(meal.room_summary().description)), language + ": an encounter without cards shows its scene and story")
+		_check_all_offered(screen, meal, language + ": encounter")
+	await _v12_camp_checks(screen, profile, language)
+	await _v12_merchant_checks(screen, profile, language)
+	for event_index: int in [1, ELExpeditionRun.ANVIL_EVENT]: await _craft_checks(screen, _v12_event(profile, event_index), event_index, language)
+	var library := _v12_event(profile, ELExpeditionRun.LIBRARY_EVENT)
+	check(library != null and library.choose(_first(library, "library_card:").id), language + ": v12 Library page opens normal placement")
+	await _show(screen, library)
+	var preview := screen._change_preview(_option(library, "add"))
+	await _take(screen, library, _option(library, "add"), language + ": Library page into the book")
+	check(library.choose("add") and library.deck == preview.active and library.phase == "map", language + ": a Library spell can be used immediately without a later swap")
+	await _v11_removal_regression(screen, profile, language)
+
+func _v12_camp_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var run := _new(profile, 1202, 12)
+	check(_enter_kind(run, "rest"), language + ": v12 camp is reachable")
+	run.reserve.assign([_spare(run)])
+	await _show(screen, run)
+	_check_room(screen, language + ": v12 camp")
+	check(_named(screen, "Group_remove") != null and screen._stage.find_children("Choice_remove_*", "", true, false).is_empty(), language + ": camp has one removal entry instead of its entire book")
+	var unchanged := run.snapshot()
+	_named(screen, "Group_remove").pressed.emit()
 	await _frames()
-	check(_has_text(screen._journal, screen._text("Active book and combat charges stay unchanged.", "Активная книга и боевые заряды не меняются.")), language + ": reserve comparison explicitly excludes active-book and charge changes")
-	check(run.choose(replace.id) and run.deck == preview.active and run.reserve == preview.reserve, language + ": the Library's actual reserve replacement matches its preview")
+	captured.clear()
+	_escape(screen)
+	await _frames()
+	check(screen._group.is_empty() and captured.is_empty() and run.snapshot() == unchanged and root.gui_get_focus_owner() == _named(screen, "Group_remove"), language + ": Escape leaves the removal without spending the visit and returns the focus")
+	for pass_index in 2:
+		var prepare := _first(run, "swap_select:")
+		var gold := run.gold
+		check(not prepare.is_empty() and run.choose(prepare.id), language + ": free camp swap can be selected repeatedly")
+		await _show(screen, run)
+		var swap := _first(run, "swap_with:")
+		var preview := screen._change_preview(swap)
+		check(not swap.has("cost"), language + ": v12 camp swap has no gold fee")
+		await _take(screen, run, swap, language + ": camp swap")
+		check(_commit(screen).text == screen._text("Swap spells", "Обменять заклинания") and _named(screen, "PriceLine") == null, language + ": swap confirmation names the action and no price")
+		check(run.choose(swap.id) and run.deck == preview.active and run.reserve == preview.reserve and run.gold == gold and run.phase == "rest", language + ": the free swap matches its preview and leaves the camp open")
+		await _show(screen, run)
+		check(_named(screen, "EncounterOutcome") != null and screen.finding(run.outcome_details().description), language + ": the unspent camp shows the completed swap")
+		check(_offer(screen, _option(run, "forage")) != null and _named(screen, "Group_remove") != null, language + ": a main camp service remains available after rearranging")
+	_named(screen, "Group_remove").pressed.emit()
+	await _frames()
+	var removal := _first(run, "remove:")
+	var preview := screen._change_preview(removal)
+	await _take(screen, run, removal, language + ": camp removal")
+	check(_commit(screen).text == screen._text("Remove spell", "Удалить заклинание"), language + ": removal keeps its specific confirmation")
+	var ledger := _named(screen, "BookLedger")
+	check(ledger != null and ledger.spoken().contains("%d → %d" % [run.deck.size() * run.charges_per_page(), preview.active.size() * run.charges_per_page()]), language + ": removal shows the lost duel charges")
+	check(run.choose(removal.id) and run.deck == preview.active and run.phase == "map", language + ": confirmed removal still consumes the main camp service")
+
+func _v12_merchant_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var run := _new(profile, 1203, 12)
+	check(_enter_kind(run, "shop"), language + ": v12 merchant is reachable")
+	run.gold = 999
+	run.health = maxi(1, run.max_health - 5)
+	await _show(screen, run)
+	var heal := _option(run, "shop_heal")
+	var place := _offer(screen, heal).get_global_rect()
+	await _take(screen, run, heal, language + ": merchant healing")
+	_offer(screen, heal).grab_focus()
+	check(run.choose("shop_heal"), language + ": healing is bought")
+	await _show(screen, run)
+	var bought := _offer(screen, _option(run, "shop_heal"))
+	check(bought != null and bought.closed and bought.get_global_rect().is_equal_approx(place), language + ": bought stock keeps its place on the stage")
+	check(root.gui_get_focus_owner() != null and screen.is_ancestor_of(root.gui_get_focus_owner()), language + ": buying keeps the keyboard focus on the screen")
+	var purchase := _first(run, "buy_card:")
+	_offer(screen, purchase).grab_focus()
+	var gold := run.gold
+	check(run.choose(purchase.id), language + ": merchant card opens its placement choice")
+	await _show(screen, run)
+	check(run.choose("back") and run.gold == gold, language + ": cancelling placement leaves gold unchanged")
+	await _show(screen, run)
+	check(_offer(screen, purchase) != null and not _offer(screen, purchase).closed, language + ": the cancelled purchase is still for sale")
+	_named(screen, "Group_shop_remove").pressed.emit()
+	await _frames()
+	var removal := _first(run, "shop_remove:")
+	await _take(screen, run, removal, language + ": merchant removal")
+	check(_has_text(_named(screen, "PriceLine"), str(run.gold - int(removal.cost))), language + ": merchant removal keeps its price in sight")
+	var haven := _new(profile, 1204, 12)
+	while haven.phase in ["boon", "discipline"]: haven.choose(_first_enabled(haven).id)
+	haven._reset(profile, haven.preset, haven.seed_value, 3)
+	haven.health = haven.max_health
+	check(_enter_kind(haven, "boss"), language + ": v12 Last Haven is reachable")
+	haven.reserve.assign(["STRT", "ZAPP"])
+	haven.gold = 0
+	for pass_index in 2:
+		var prepare := _first(haven, "swap_select:")
+		check(not prepare.is_empty() and haven.choose(prepare.id), language + ": even an empty purse allows another Haven reserve swap")
+		await _show(screen, haven)
+		var swap := _first(haven, "swap_with:")
+		await _take(screen, haven, swap, language + ": Haven swap")
+		check(not swap.has("cost") and haven.choose(swap.id) and haven.gold == 0 and haven.phase == "haven", language + ": repeated Haven swaps are free and preserve final preparations")
+		await _show(screen, haven)
+		check(str(screen._exit().id) == "enter_guardian", language + ": Haven restores its exit after a swap")
+
+## A version 11 save must keep its original, once-only paid removal.
+func _v11_removal_regression(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var source := _new(profile, 1205, 11)
+	check(_enter_kind(source, "shop"), language + ": legacy v11 merchant removal reaches a real shop")
+	source.gold = 999
+	var run := ELExpeditionRun.new()
+	check(run.restore_snapshot(profile, source.snapshot()), language + ": the v11 merchant snapshot resumes under current rules")
+	await _show(screen, run)
+	_named(screen, "Group_shop_remove").pressed.emit()
+	await _frames()
+	var removal := _first(run, "shop_remove:")
+	await _take(screen, run, removal, language + ": resumed v11 removal")
+	var gold := run.gold
+	var pages := run.deck.size()
+	check(run.choose(removal.id) and run.deck.size() == pages - 1 and run.gold == gold - int(removal.cost), language + ": the resumed removal performs its exact original transaction")
+	await _show(screen, run)
+	var service := _named(screen, "Group_shop_remove") as ELExpeditionOffer
+	check(run.phase == "shop" and service != null and service.closed, language + ": v11 merchant returns with its removal spent once")
+
+# --- Reading, dragging, keys and window shapes -----------------------------------
+
+func _view_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var run := _new(profile, 1301, 12)
+	while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+	await _show(screen, run)
+	var before := run.snapshot()
+	screen._show_guardian(run.act)
+	await _frames()
+	var foe := run.guardian_at(run.act)
+	var pages := screen._stage.find_children("FoePage_*", "", true, false)
+	var kinds := {}
+	for card: String in foe.cards: kinds[card] = true
+	check(pages.size() == kinds.size(), language + ": the guardian's whole book is laid out by price")
+	if not pages.is_empty():
+		pages[0].pressed.emit()
+		await _frames()
+		check(screen.finding(ELEncyclopaedia.name(profile, pages[0].card)), language + ": an opponent's spell can be read")
+	_named(screen, "SwitchGuardian").pressed.emit()
+	await _frames()
+	check(screen.finding(str(run.guardian_at(ELExpeditionRun.ACTS).title)), language + ": the final guardian can be scouted from the first act")
+	_escape(screen)
+	await _frames()
+	check(screen._view.is_empty() and screen._road.visible and run.snapshot() == before, language + ": scouting changes nothing")
+	for terminal: String in ["won", "lost"]:
+		run.phase = terminal
+		await _show(screen, run)
+		_check_room(screen, language + ": " + terminal)
+		check(_named(screen, "Verdict") != null and _named(screen, "JourneyLog") != null and _named(screen, "NewExpedition") != null and _named(screen, "RetryRoute") != null, language + ": the " + terminal + " screen shows the verdict, the road and what to do next")
+	var tries: Array = []
+	var count := func(): tries.append(1)
+	screen.retried.connect(count)
+	_named(screen, "RetryRoute").pressed.emit()
+	await _frames()
+	check(screen._dialog.visible and tries.is_empty(), language + ": repeating a seed asks first")
+	_check_dialog(screen, language + ": repeating a seed")
+	_named(screen, "DialogConfirm").pressed.emit()
+	check(tries.size() == 1, language + ": the confirmed retry is sent once")
+	screen.retried.disconnect(count)
+	run.phase = "map"
+	check(_enter_kind(run, "fight") and run.phase == "battle", language + ": a fight can be entered from the map")
+	await _show(screen, run)
+	check(screen._road.visible and screen.finding(str(run.opponent_at(run.current).title)) and _commit(screen).disabled, language + ": a fight under way shows its opponent and cannot be entered twice")
+	screen.show_run(run, "Fixture save error")
+	await _frames()
+	_check_room(screen, language + ": failed save")
+	captured.clear()
+	screen._commit()
+	check(captured.is_empty() and _named(screen, "RetrySave") != null and _named(screen, "SaveMenu") != null and _commit(screen) == null, language + ": nothing but saving again or leaving is possible while a save is pending")
+
+func _drag_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var run := _new(profile, 1302, 12)
+	check(_enter_kind(run, "fight") and _win(run), language + ": dragging starts from a real reward")
+	await _show(screen, run)
+	var incoming := _first(run, "card:")
+	var offer := _offer(screen, incoming)
+	check(offer.cargo == str(incoming.id), language + ": a spell offer can be dragged")
+	var target := _named(screen, "Page_2") as ELExpeditionDock.Page
+	var cargo := {"expedition_offer": offer.cargo}
+	check(target._can_drop_data(Vector2.ZERO, cargo) and not target._can_drop_data(Vector2.ZERO, "something else"), language + ": the book receives spells and nothing else")
+	var before := run.snapshot()
+	captured.clear()
+	target._drop_data(Vector2.ZERO, cargo)
+	await _frames(2)
+	check(captured == [str(incoming.id)] and run.snapshot() == before and run.choose(incoming.id), language + ": dropping it asks for that spell")
+	await _show(screen, run)
+	check(str(screen._selected.get("id", "")).begins_with("replace:") and int(screen._selected.get("index", -1)) == 2 and not _commit(screen).disabled and run.pending_card == str(incoming.card), language + ": the page it fell on is picked, and the button still decides")
+
+func _keyboard_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var run := _new(profile, 1303, 12)
+	var key := InputEventKey.new()
+	key.keycode = KEY_TAB
+	key.pressed = true
+	screen._input(key)
+	await _show(screen, run)
+	var focused := root.gui_get_focus_owner()
+	check(focused is ELExpeditionOffer and focused.has_focus(true), language + ": with the keyboard, the first offer has a visible focus")
+	var move := InputEventMouseMotion.new()
+	screen._input(move)
+	await _show(screen, run)
+	focused = root.gui_get_focus_owner()
+	check(focused != null and not focused.has_focus(true), language + ": with the mouse no offer looks chosen by itself")
+	var offer := _first_enabled(run)
+	_offer(screen, offer).pressed.emit()
+	captured.clear()
+	_escape(screen)
+	check(screen._selected.is_empty() and captured.is_empty() and run.phase == "boon", language + ": Escape puts a picked offer down")
+	var lefts: Array = []
+	var count := func(): lefts.append(1)
+	screen.left.connect(count)
+	_escape(screen)
+	check(lefts.is_empty(), language + ": Escape does not leave while a choice waits")
+	while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+	await _show(screen, run)
+	_escape(screen)
+	check(lefts.size() == 1, language + ": Escape on the map goes to the main menu")
+	screen.left.disconnect(count)
+
+## The same rooms in a narrow, a wide and a very large window.
+func _shape_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var reward := _new(profile, 1304, 12)
+	check(_enter_kind(reward, "fight") and _win(reward), language + ": window shapes use a real reward")
+	var road := _new(profile, 1305, 12)
+	while road.phase in ["boon", "discipline"]: road.choose(_first_enabled(road).id)
+	for shape: Vector2i in [Vector2i(1024, 768), Vector2i(2560, 1080), Vector2i(3840, 2160)]:
+		root.size = shape
+		await _frames()
+		for run: ELExpeditionRun in [null, reward, road]:
+			await _show(screen, run)
+			var label := "%s: %d×%d" % [language, shape.x, shape.y]
+			_check_room(screen, label)
+			if run == road: _check_map(screen, label)
+	root.size = Vector2i(1280, 720)
+	await _frames()
+
+func _option(run: ELExpeditionRun, id: String) -> Dictionary:
+	for option: Dictionary in run.choices():
+		if option.id == id: return option
+	return {}
 
 func _v11_option_prefix(run: ELExpeditionRun, prefix: String) -> Dictionary:
 	for option: Dictionary in run.choices():
@@ -722,246 +1114,11 @@ func _v11_event(profile: ELProfile, event_index: int) -> ELExpeditionRun:
 		if not _path_to_kind(run, "event", event_index).is_empty() and _enter_kind(run, "event", event_index): return run
 	return null
 
-func _v12_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
-	var meal := _v12_event(profile, 11)
-	check(meal != null, language + ": v12 reaches a narrative encounter")
-	if meal != null:
-		screen.show_run(meal)
-		await _frames()
-		check(screen._journal.get_node_or_null("BookSummary") == null and screen._journal.get_node_or_null("EncounterDeck") != null, language + ": narrative choices omit card statistics while keeping book inspection")
-	var reward := _new(profile, 1201, 12)
-	check(_enter_kind(reward, "fight") and _win(reward), language + ": v12 reaches a real reward")
-	screen.show_run(reward)
-	await _frames()
-	var strip := screen._journal.get_node_or_null("BookSummary") as Control
-	check(strip != null and strip.get_child(0).get_child_count() == 1 and strip.size.y < 90, language + ": card choices use a short single-row book strip")
-	check(screen._journal.get_node_or_null("EncounterDeck") == null, language + ": the compact strip avoids a duplicate book button")
-	var offer := _v11_option_prefix(reward, "card:")
-	check(not offer.is_empty() and reward.choose(offer.id), language + ": v12 selects a reward spell")
-	screen.show_run(reward)
-	await _frames()
-	var add := _choice_button(screen, _option(reward, "add"))
-	var reserve := _choice_button(screen, _option(reward, "reserve_add"))
-	var replacement := _choice_button(screen, _v11_option_prefix(reward, "replace:"))
-	check(add != null and reserve != null and replacement != null and _journal_index(screen, add) < _journal_index(screen, reserve) and _journal_index(screen, reserve) < _journal_index(screen, replacement), language + ": add and reserve placement appear before the replacement list")
-	check(reserve != null and screen._scroll.get_global_rect().intersects(reserve.get_global_rect()), language + ": reserve placement is reachable without scrolling past the spellbook")
-	check(replacement != null and not replacement.text.contains("×"), language + ": a replacement action does not imply that every owned copy will change")
-	screen._show_deck(true)
-	await _frames()
-	check(screen._journal.find_child("BookCostCurve", true, false) != null and _has_text(screen._journal, screen._text("Spells in your book", "Заклинания в боевой книге")), language + ": full Deck retains cost and class information")
-	check(_has_text(screen._journal.get_node("ReservePanel"), screen._text("for free", "бесплатно")) and _has_text(screen._journal.get_node("ReservePanel"), screen._text("as often as you like", "сколько угодно")), language + ": reserve rules explain free repeatable rearrangement")
-	screen._show_deck(false)
-	await _frames()
-	await _v12_camp_checks(screen, profile, language)
-	await _v12_merchant_checks(screen, profile, language)
-	await _v12_recipe_checks(screen, profile, language)
-	await _v12_library_checks(screen, profile, language)
-	await _v11_merchant_confirmation_regression(screen, profile, language)
-
-func _v12_camp_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
-	var run := _new(profile, 1202, 12)
-	check(_enter_kind(run, "rest"), language + ": v12 camp is reachable")
-	var spare := ""
-	for code: String in run._eligible_spells():
-		if code not in run.deck:
-			spare = code
-			break
-	if spare.is_empty(): spare = "ZAPP"
-	run.reserve.assign([spare])
-	screen.show_run(run)
-	await _frames()
-	var group := screen._journal.get_node_or_null("CampRemoveChoice") as Button
-	var removal := _v11_option_prefix(run, "remove:")
-	check(group != null and screen._journal.find_child("Compare_" + str(removal.id).replace(":", "_"), true, false) == null, language + ": camp has one removal entry instead of its entire book")
-	var unchanged := run.snapshot()
-	if group != null: group.pressed.emit()
-	await _frames()
-	check(screen._camp_removal_open and screen._choice_footer.find_child("CampRemovalBack", true, false) != null, language + ": camp removal has a fixed Back action")
-	_check_dialogue(screen, language + ": v12 grouped camp removal")
-	var escape := InputEventKey.new()
-	escape.keycode = KEY_ESCAPE
-	escape.pressed = true
-	captured.clear()
-	screen._unhandled_key_input(escape)
-	await _frames()
-	check(not screen._camp_removal_open and captured.is_empty() and run.snapshot() == unchanged, language + ": Escape leaves the camp subview without spending the visit")
-	for pass_index in 2:
-		var prepare := _v11_option_prefix(run, "swap_select:")
-		var gold := run.gold
-		check(not prepare.is_empty() and run.choose(prepare.id), language + ": free camp swap can be selected repeatedly")
-		screen.show_run(run)
-		await _frames()
-		var swap := _v11_option_prefix(run, "swap_with:")
-		var preview := screen._change_preview(swap)
-		var compare := _choice_button(screen, swap)
-		check(compare != null and not swap.has("cost"), language + ": v12 camp swap has no gold fee")
-		if compare == null: return
-		compare.pressed.emit()
-		await _frames()
-		var confirm := screen._choice_footer.find_child("ConfirmReplacementChoice", true, false) as Button
-		check(confirm != null and confirm.text == screen._text("Swap spells", "Обменять заклинания"), language + ": swap confirmation names the action")
-		check(run.choose(swap.id) and run.deck == preview.active and run.reserve == preview.reserve and run.gold == gold and run.phase == "rest", language + ": the free swap matches its preview and leaves the camp open")
-		screen.show_run(run)
-		await _frames()
-		check(screen._journal.get_node_or_null("EncounterOutcome") != null and _has_text(screen._journal, run.outcome_details().description), language + ": the unspent camp shows the completed swap result")
-		check(not _option(run, "forage").is_empty() and screen._journal.get_node_or_null("CampRemoveChoice") != null, language + ": a main camp service remains available after rearranging")
-	group = screen._journal.get_node_or_null("CampRemoveChoice") as Button
-	if group != null: group.pressed.emit()
-	await _frames()
-	removal = _v11_option_prefix(run, "remove:")
-	var remove_button := screen._journal.find_child("Compare_" + str(removal.id).replace(":", "_"), true, false) as Button
-	var had_remove := remove_button != null
-	var preview := screen._change_preview(removal)
-	if remove_button != null: remove_button.pressed.emit()
-	await _frames()
-	var confirm := screen._choice_footer.find_child("ConfirmReplacementChoice", true, false) as Button
-	check(had_remove and confirm != null and confirm.text == screen._text("Remove spell", "Удалить заклинание"), language + ": grouped removal retains a specific fixed confirmation")
-	var change_text := screen._change_text(preview, false)
-	check(change_text.contains("%d → %d" % [run.deck.size() * run.charges_per_page(), preview.active.size() * run.charges_per_page()]) and not change_text.contains("0 → 0"), language + ": removal shows lost charges without unchanged zero metrics")
-	check(run.choose(removal.id) and run.deck == preview.active and run.phase == "map", language + ": confirmed removal still consumes the main camp service")
-
-func _v12_merchant_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
-	var run := _new(profile, 1203, 12)
-	check(_enter_kind(run, "shop"), language + ": v12 merchant is reachable")
-	run.gold = 999
-	run.health = maxi(1, run.max_health - 5)
-	screen.show_run(run)
-	await _frames()
-	var heal := _choice_button(screen, _option(run, "shop_heal"))
-	check(heal != null and not heal.disabled, language + ": merchant healing can be bought")
-	if heal == null: return
-	heal.grab_focus()
-	await _frames()
-	screen._scroll.scroll_vertical = 10000
-	await _frames()
-	var old_anchor := heal.get_global_rect().position.y - screen._scroll.get_global_rect().position.y
-	check(screen._scroll.scroll_vertical > 0 and run.choose("shop_heal"), language + ": a purchase is made from the scrolled stock")
-	screen.show_run(run)
-	await _frames(10)
-	heal = _choice_button(screen, _option(run, "shop_heal"))
-	check(heal != null and heal.disabled and absf(heal.get_global_rect().position.y - screen._scroll.get_global_rect().position.y - old_anchor) < 3.0, language + ": bought stock retains its position despite the inserted result receipt")
-	var next_focus := root.gui_get_focus_owner() as Button
-	check(next_focus != null and not next_focus.disabled and screen._scroll.get_global_rect().intersects(next_focus.get_global_rect()), language + ": buying an offer keeps keyboard focus on a nearby usable action")
-	var purchase := _v11_option_prefix(run, "buy_card:")
-	var buy := _choice_button(screen, purchase)
-	if buy == null: return
-	buy.grab_focus()
-	await _frames()
-	screen._scroll.scroll_vertical = 140
-	await _frames()
-	var old_scroll := screen._scroll.scroll_vertical
-	var old_name := str(buy.name)
-	var gold := run.gold
-	check(run.choose(purchase.id), language + ": merchant card opens its placement choice")
-	screen.show_run(run)
-	await _frames()
-	check(run.choose("back") and run.gold == gold, language + ": cancelling placement leaves gold unchanged")
-	screen.show_run(run)
-	await _frames(10)
-	var focused := root.gui_get_focus_owner()
-	check(screen._scroll.scroll_vertical == old_scroll and focused != null and str(focused.name) == old_name, language + ": merchant Back restores stock scroll and keyboard focus")
-	var service := screen._journal.get_node_or_null("ShopRemoveChoice") as Button
-	if service != null: service.pressed.emit()
-	await _frames()
-	var removal := _v11_option_prefix(run, "shop_remove:")
-	var remove_button := screen._journal.find_child("Compare_" + str(removal.id).replace(":", "_"), true, false) as Button
-	if remove_button != null: remove_button.pressed.emit()
-	await _frames()
-	var confirm := screen._choice_footer.find_child("ConfirmReplacementChoice", true, false) as Button
-	check(confirm != null and confirm.text.contains(screen._text("Remove spell", "Удалить заклинание")) and confirm.text.contains(str(removal.cost)), language + ": merchant removal comparison keeps its fixed priced confirmation")
-	var haven := _new(profile, 1204, 12)
-	while haven.phase in ["boon", "discipline"]: haven.choose(_first_enabled(haven).id)
-	haven._reset(profile, haven.preset, haven.seed_value, 3)
-	haven.health = haven.max_health
-	check(_enter_kind(haven, "boss"), language + ": v12 Last Haven is reachable")
-	haven.reserve.assign(["STRT", "ZAPP"])
-	haven.gold = 0
-	for pass_index in 2:
-		var prepare := _v11_option_prefix(haven, "swap_select:")
-		check(not prepare.is_empty() and haven.choose(prepare.id), language + ": even an empty purse allows another Haven reserve swap")
-		screen.show_run(haven)
-		await _frames()
-		var swap := _v11_option_prefix(haven, "swap_with:")
-		check(not swap.is_empty() and not swap.has("cost") and haven.choose(swap.id) and haven.gold == 0 and haven.phase == "haven", language + ": repeated Haven swaps are free and preserve final preparations")
-		screen.show_run(haven)
-		await _frames()
-		check(screen._merchant_footer.visible and screen._journal.get_node_or_null("EncounterOutcome") != null, language + ": Haven restores its exit and swap result")
-
-func _v12_recipe_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
-	for event_index: int in [1, ELExpeditionRun.ANVIL_EVENT]:
-		var run := _v12_event(profile, event_index)
-		check(run != null, language + ": v12 crafting event is reachable")
-		if run == null: continue
-		run.gold = 999
-		run.health = run.max_health
-		var source := _v11_option_prefix(run, "craft_select:")
-		check(not source.is_empty() and run.choose(source.id), language + ": the recipe source remains explicit")
-		screen.show_run(run)
-		await _frames()
-		var recipe := _v11_option_prefix(run, "craft:")
-		var comparison := _choice_button(screen, recipe)
-		var expected := screen._change_preview(recipe)
-		if comparison == null: continue
-		comparison.pressed.emit()
-		await _frames()
-		var confirm := screen._choice_footer.find_child("ConfirmReplacementChoice", true, false) as Button
-		var verb := screen._text("Combine two copies", "Объединить две копии") if event_index == ELExpeditionRun.ANVIL_EVENT else screen._text("Rewrite spell", "Переписать заклинание")
-		check(confirm != null and confirm.text.begins_with(verb), language + ": the recipe confirmation specifies rewrite or two-copy combination")
-		if event_index == 1: check(confirm != null and confirm.text.contains(screen._text("3 life", "3 здоровья")), language + ": Mirror life cost is on its final action")
-		check(not _has_text(screen._journal, "page(s)") and not _has_text(screen._journal, screen._text("Review the change", "Проверьте изменение")), language + ": recipe comparison uses concrete language")
-		check(run.choose(recipe.id) and run.deck == expected.active and run.reserve == expected.reserve, language + ": the shorter recipe preview still matches the actual change")
-
-func _v12_library_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
-	var run := _v12_event(profile, ELExpeditionRun.LIBRARY_EVENT)
-	check(run != null, language + ": v12 Library is reachable")
-	if run == null: return
-	var offer := _v11_option_prefix(run, "library_card:")
-	check(not offer.is_empty() and run.choose(offer.id), language + ": v12 Library page opens normal placement")
-	screen.show_run(run)
-	await _frames()
-	var add := _choice_button(screen, _option(run, "add"))
-	var reserve := _choice_button(screen, _option(run, "reserve_add"))
-	var replace := _choice_button(screen, _v11_option_prefix(run, "replace:"))
-	check(add != null and reserve != null and replace != null and _journal_index(screen, reserve) < _journal_index(screen, replace), language + ": Library offers direct use and clearly placed reserve storage")
-	var preview := screen._change_preview(_option(run, "add"))
-	check(run.choose("add") and run.deck == preview.active and run.phase == "map", language + ": a Library spell can be used immediately without a later swap")
-
 func _v12_event(profile: ELProfile, event_index: int) -> ELExpeditionRun:
 	for seed in 96:
 		var run := _new(profile, 1210 + seed, 12)
 		if not _path_to_kind(run, "event", event_index).is_empty() and _enter_kind(run, "event", event_index): return run
 	return null
-
-func _v11_merchant_confirmation_regression(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
-	var source := _new(profile, 1205, 11)
-	check(_enter_kind(source, "shop"), language + ": legacy v11 merchant removal regression reaches a real shop")
-	source.gold = 999
-	var run := ELExpeditionRun.new()
-	check(run.restore_snapshot(profile, source.snapshot()), language + ": the v11 merchant snapshot resumes under current rules")
-	screen.show_run(run)
-	await _frames()
-	var service := screen._journal.get_node_or_null("ShopRemoveChoice") as Button
-	if service != null: service.pressed.emit()
-	await _frames()
-	var removal := _v11_option_prefix(run, "shop_remove:")
-	var remove_button := screen._journal.find_child("Compare_" + str(removal.id).replace(":", "_"), true, false) as Button
-	check(remove_button != null and screen._shop_removal_open, language + ": resumed v11 merchant has its selectable removal subview")
-	if remove_button == null: return
-	var unchanged := run.snapshot()
-	remove_button.pressed.emit()
-	await _frames()
-	var confirm := screen._choice_footer.find_child("ConfirmReplacementChoice", true, false) as Button
-	check(confirm != null and confirm.text.contains(screen._text("Confirm change", "Подтвердить изменение")) and confirm.text.contains(str(removal.cost)) and run.snapshot() == unchanged, language + ": resumed v11 removal comparison has an unchanged, priced confirmation")
-	check(screen._choice_footer.find_child("ReplacementBack", true, false) != null and not screen._merchant_footer.visible, language + ": v11 removal comparison has Back without a premature merchant exit")
-	captured.clear()
-	if confirm != null: confirm.pressed.emit()
-	var gold := run.gold
-	var pages := run.deck.size()
-	check(captured == [removal.id] and run.choose(removal.id) and run.deck.size() == pages - 1 and run.gold == gold - int(removal.cost), language + ": the recovered v11 confirmation performs its exact original transaction")
-	screen.show_run(run)
-	await _frames()
-	service = screen._journal.get_node_or_null("ShopRemoveChoice") as Button
-	check(run.phase == "shop" and service != null and service.disabled and screen._merchant_footer.visible, language + ": v11 merchant returns with its removal spent once")
 
 func _new(profile: ELProfile, seed := 20261120, version := 9, challenge := "standard") -> ELExpeditionRun:
 	var run := ELExpeditionRun.new()
@@ -1025,160 +1182,8 @@ func _settle_room(run: ELExpeditionRun) -> bool:
 		if selected.is_empty() or not run.choose(selected.id): return false
 	return run.phase == "map"
 
-func _shop_checks(screen: ELExpeditionScreen, run: ELExpeditionRun, language: String) -> void:
-	run.gold = 0
-	screen.show_run(run)
-	await _frames()
-	_check_dialogue(screen, language + ": merchant")
-	var disabled_count := 0
-	for option: Dictionary in run.choices():
-		if not option.has("cost") or int(option.cost) <= 0: continue
-		var button := _choice_button(screen, option)
-		if button == null: continue # Equivalent copies of a removable spell share one action.
-		disabled_count += 1
-		check(button.disabled and _caption(button).contains(str(option.cost)), language + ": unaffordable merchant offer retains its price and disabled button")
-		captured.clear()
-		button.pressed.emit()
-		check(captured.is_empty(), language + ": a disabled offer cannot emit a purchase")
-	check(disabled_count > 0, language + ": merchant shows unaffordable stock instead of hiding it")
-	var service := screen._journal.get_node_or_null("ShopRemoveChoice") as Button
-	check(service != null and service.disabled, language + ": unaffordable removal is one clearly disabled service")
-	check(screen._merchant_footer.visible and screen._merchant_leave.visible, language + ": Leave remains outside the scrolling merchant stock")
-	screen._scroll.scroll_vertical = 10000
-	await _frames()
-	check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(screen._merchant_leave.get_global_rect()), language + ": Leave stays on screen at the bottom of the stock list")
-	await _capture("expedition-merchant-" + language)
-	# The service must show the actual relic-adjusted price, including the
-	# retained zero price for old runs and the v9 discount.
-	run.relics.append("purifier_stone")
-	var removal_price := 0
-	for option: Dictionary in run.choices():
-		if str(option.id).begins_with("shop_remove:"):
-			removal_price = int(option.cost)
-			break
-	run.gold = removal_price
-	screen.show_run(run)
-	await _frames()
-	service = screen._journal.get_node_or_null("ShopRemoveChoice") as Button
-	check(service != null and not service.disabled and service.text.contains(str(removal_price)), language + ": Purifier removal shows its actual price and accepts exact funds")
-	if service != null:
-		service.pressed.emit()
-		await _frames()
-		check(screen._shop_removal_open and screen._merchant_back.visible and screen._merchant_leave.visible, language + ": removal has Back and persistent Leave")
-		_check_dialogue(screen, language + ": removal service")
-		screen._merchant_back.pressed.emit()
-		await _frames()
-		check(not screen._shop_removal_open and screen._journal.get_node_or_null("ShopRemoveChoice") != null, language + ": Back returns to merchant stock without spending")
-		service = screen._journal.get_node_or_null("ShopRemoveChoice") as Button
-		service.pressed.emit()
-		await _frames()
-		var removal := {}
-		for option: Dictionary in run.choices():
-			if str(option.id).begins_with("shop_remove:") and not bool(option.get("disabled", false)):
-				removal = option
-				break
-		var remove_button := _choice_button(screen, removal)
-		check(remove_button != null, language + ": removal subview lists actual selectable cards")
-		if remove_button != null:
-			captured.clear()
-			remove_button.pressed.emit()
-			check(captured == [removal.id], language + ": removal sends the exact selected card action")
-			var old_size := run.deck.size()
-			check(run.choose(removal.id) and run.deck.size() == old_size - 1 and run.gold == 0, language + ": discounted removal pays the shown price through the actual run")
-			screen.show_run(run)
-			await _frames()
-			service = screen._journal.get_node_or_null("ShopRemoveChoice") as Button
-			check(service != null and service.disabled, language + ": an already-used removal remains visible and unavailable")
-			captured.clear()
-			service.pressed.emit()
-			check(captured.is_empty() and not screen._shop_removal_open, language + ": a used service cannot reopen the removal subview")
-	run.gold = 999
-	var bought := {}
-	for option: Dictionary in run.choices():
-		if str(option.id).begins_with("buy_card:") and not bool(option.get("disabled", false)):
-			bought = option
-			break
-	check(not bought.is_empty(), language + ": merchant offers a purchasable spell")
-	if bought.is_empty(): return
-	check(run.choose(bought.id), language + ": merchant spell opens a placement choice")
-	screen.show_run(run)
-	await _frames()
-	var replacement := {}
-	for option: Dictionary in run.choices():
-		if str(option.id).begins_with("replace:"):
-			replacement = option
-			break
-	check(not replacement.is_empty() and replacement.has("cost"), language + ": placement choices retain the price")
-	if replacement.is_empty(): return
-	var compare := _choice_button(screen, replacement)
-	check(compare != null, language + ": spell replacement has a visible comparison action")
-	if compare == null: return
-	compare.pressed.emit()
-	await _frames()
-	var confirm := screen._journal_panel.find_child("ConfirmReplacementChoice", true, false) as Button
-	check(confirm != null and not confirm.disabled, language + ": replacement comparison has an enabled confirmation")
-	check(_has_text(screen._journal, str(replacement.cost)), language + ": replacement comparison displays payment information")
-	if confirm != null:
-		captured.clear()
-		confirm.pressed.emit()
-		check(captured == [replacement.id], language + ": replacement confirmation emits one exact transaction")
-	await _capture("expedition-replacement-" + language)
-	var old_gold := run.gold
-	check(run.choose(replacement.id) and run.gold == old_gold - int(replacement.cost), language + ": confirmed replacement pays the shown price")
-	screen.show_run(run)
-	await _frames()
-	var bought_button := _choice_button(screen, bought)
-	check(bought_button != null and bought_button.disabled, language + ": purchased stock stays visible and cannot be bought again")
-
-func _choice_button(screen: ELExpeditionScreen, option: Dictionary) -> Button:
-	if option.is_empty(): return null
-	var id := str(option.id)
-	var prefix := "Compare_" if id.begins_with("replace:") or option.has("incoming") else "Choice_"
-	return screen._journal_panel.find_child(prefix + id.replace(":", "_"), true, false) as Button
-
-func _check_dialogue(screen: ELExpeditionScreen, label: String) -> void:
-	var viewport := Rect2(Vector2.ZERO, Vector2(root.size))
-	check(viewport.encloses(screen._journal_panel.get_global_rect()), label + ": the modal panel fits the viewport")
-	check(screen._scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, label + ": choices wrap without horizontal scrolling")
-	check(screen._scroll.size.y > 100.0, label + ": a useful vertical choice area remains")
-
-func _check_map(screen: ELExpeditionScreen, label: String) -> void:
-	var buttons: Array = screen._nodes.values()
-	var bounds := Rect2(Vector2.ZERO, screen._map.size)
-	var viewport := Rect2(Vector2.ZERO, Vector2(root.size))
-	check(viewport.encloses(screen._map.get_global_rect()), label + ": the route itself fits the viewport")
-	check(viewport.encloses(screen._vitals.get_global_rect()) and viewport.encloses(screen._return.get_global_rect()), label + ": gold, life and navigation fit the header")
-	var all_inside := true
-	var overlap := false
-	for i in buttons.size():
-		var rect: Rect2 = buttons[i].get_rect()
-		all_inside = all_inside and bounds.encloses(rect)
-		for j in range(i + 1, buttons.size()):
-			if rect.intersects(buttons[j].get_rect()): overlap = true
-	check(all_inside, label + ": every room button fits the map")
-	check(not overlap, label + ": room buttons do not overlap")
-
-## Everything a choice shows: its own text, its tile's lines and the cost
-## under a spellbook square.
-func _caption(button: Button) -> String:
-	var parts: PackedStringArray = [button.text]
-	var holders: Array[Node] = [button]
-	var square := button.get_parent()
-	if square != null and str(square.name).begins_with("Square_"): holders = [square]
-	for holder: Node in holders:
-		for label: Node in holder.find_children("*", "Label", true, false): parts.append(str(label.text))
-	return " ".join(parts)
-
-## Points at a spellbook square, so its lines show in the detail under it.
-func _reveal(button: Control) -> void:
-	if button != null: button.mouse_entered.emit()
-
-## The journal position of the entry that holds `node` (-1 outside it).
-func _journal_index(screen: ELExpeditionScreen, node: Node) -> int:
-	while node != null and node.get_parent() != screen._journal: node = node.get_parent()
-	return node.get_index() if node != null else -1
-
 func _has_text(node: Node, fragment: String) -> bool:
+	if node == null: return false
 	if (node is Label or node is Button) and str(node.text).contains(fragment): return true
 	for child: Node in node.get_children():
 		if _has_text(child, fragment): return true

@@ -1,7 +1,8 @@
 extends SceneTree
 ## Saves frames of the Expedition screens on the installed second game's art
 ## (ELMenuKit), for visual checks. Not headless: it renders. Battles are
-## settled as wins without playing them. No checkpoint is written.
+## settled as wins without playing them. Only the "resume" shot needs a
+## checkpoint: it writes one if there is none, and removes it again.
 ##
 ##   godot --path game --resolution 1280x720 --script ../tools/expedition_capture.gd -- --shots=<folder> [--el2=<folder>] [--language=en|ru]
 
@@ -27,7 +28,8 @@ func _profile() -> ELProfile:
 var _folder := ""
 
 func _shot(name: String) -> void:
-	for i in 6: await process_frame
+	# Live figures are framed over their first frames.
+	for i in 45: await process_frame
 	await RenderingServer.frame_post_draw
 	var path := _folder.path_join(name + ".png")
 	root.get_texture().get_image().save_png(path)
@@ -120,52 +122,154 @@ func _run() -> void:
 	root.add_child(screen)
 	screen.build(profile)
 	var preset: String = ELExpeditionRun.starters(profile)[0].id
+	var ready := func() -> ELExpeditionRun:
+		var run := _new(profile, preset, SHOT_SEED)
+		while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+		return run
+	var pick := func(id: String):
+		for option: Dictionary in screen.run.choices():
+			if str(option.id).begins_with(id):
+				screen._select({"kind": "choice", "id": str(option.id), "index": int(str(option.id).get_slice(":", 1)) if id == "replace:" else -1})
+				return
 	var shots := {
 		"start": func(): screen.show_run(null),
 		"boon": func(): screen.show_run(_new(profile, preset, SHOT_SEED)),
-		"map": func():
+		"school": func():
 			var run := _new(profile, preset, SHOT_SEED)
-			while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+			run.choose(_first_enabled(run).id)
 			screen.show_run(run),
-		"deck": func():
+		"map": func(): screen.show_run(ready.call()),
+		"map-later": func():
 			var run := _new(profile, preset, SHOT_SEED)
-			while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+			_enter_kind(run, "boss")
+			_win(run)
+			_settle_room(run)
+			for step in 3:
+				run.choose_node(run.available()[0])
+				_settle_room(run)
+			screen.show_run(run),
+		"book": func():
+			var run: ELExpeditionRun = ready.call()
 			run.field_artifact = "mndp"
 			run.field_charges = 1
 			run.artifact_project = "unsm"
+			run.relics.append_array(["aether_prism", "duelists_crest", "twin_seal", "silver_scale"])
+			run.keystones.append("power_burnout")
+			run.reserve.append("FRBL")
 			screen.show_run(run)
-			screen._show_deck(true),
+			screen._show_book(true),
+		"gear": func(): screen._show_book(true, "gear"),
 		"scout": func():
-			var run := _new(profile, preset, SHOT_SEED)
-			while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
-			screen.show_run(run)
-			screen._show_scout(1),
+			screen.show_run(ready.call())
+			screen._show_guardian(1),
 		"reward": func():
 			var run := _reach(profile, preset, "fight")
-			if run != null:
+			_win(run)
+			screen.show_run(run)
+			pick.call("card:"),
+		"place": func():
+			var run := _reach(profile, preset, "fight")
+			_win(run)
+			for option: Dictionary in run.choices():
+				if str(option.id).begins_with("card:"):
+					run.choose(option.id)
+					break
+			screen.show_run(run)
+			pick.call("replace:"),
+		"shop": func():
+			var run := _reach(profile, preset, "shop")
+			run.gold = 90
+			screen.show_run(run),
+		"remove": func():
+			var run := _reach(profile, preset, "shop")
+			run.gold = 90
+			screen.show_run(run)
+			screen._open_group("shop_remove"),
+		"camp": func():
+			var run := _reach(profile, preset, "rest")
+			run.health -= 6
+			run.reserve.append("FRBL")
+			run.keystones.append("power_burnout")
+			screen.show_run(run),
+		"haven": func():
+			var run := _reach(profile, preset, "boss")
+			for chapter in 2:
 				_win(run)
-				screen.show_run(run),
-		"shop": func(): screen.show_run(_reach(profile, preset, "shop")),
-		"camp": func(): screen.show_run(_reach(profile, preset, "rest")),
-		"elite": func():
+				_settle_room(run)
+				_enter_kind(run, "boss")
+			run.gold = 120
+			screen.show_run(run),
+		"relic": func():
 			var run := _reach(profile, preset, "elite")
-			if run != null:
-				_win(run)
-				screen.show_run(run),
+			run.choose(_first_enabled(run).id)
+			_win(run)
+			screen.show_run(run),
+		"elite": func(): screen.show_run(_reach(profile, preset, "elite")),
+		"legacy": func():
+			var run := _reach(profile, preset, "boss")
+			_win(run)
+			screen.show_run(run),
+		"mirror": func(): screen.show_run(_reach(profile, preset, "event", 1)),
+		"spring": func(): screen.show_run(_reach(profile, preset, "event", 0)),
+		"reliquary": func(): screen.show_run(_reach(profile, preset, "event", 3)),
+		"archive": func(): screen.show_run(_reach(profile, preset, "event", 14)),
 		"constructor": func():
 			var run := _reach(profile, preset, "event", 18)
-			if run != null:
-				run.field_artifact = "mndp"
-				run.field_charges = 1
-				screen.show_run(run),
-		"event": func(): screen.show_run(_reach(profile, preset, "event")),
+			run.field_artifact = "mndp"
+			run.field_charges = 1
+			screen.show_run(run),
+		"journey": func():
+			screen.show_run(_reach(profile, preset, "shop"))
+			screen._show_journey(true),
+		"lost": func():
+			var run := _reach(profile, preset, "elite")
+			run.choose(_first_enabled(run).id)
+			var duel := run.build_battle()
+			duel.phase = ELDuel.Phase.FINISHED
+			duel.winner = 1
+			duel.heroes[0].health = 0
+			run.resolve_battle(duel)
+			screen.show_run(run),
+		"resume": func():
+			# Only for this picture, and never over a real checkpoint.
+			var lent := not ELExpeditionRun.has_save()
+			if lent: (ready.call() as ELExpeditionRun).persist()
+			screen.show_run(null)
+			screen._begin()
+			if lent: DirAccess.remove_absolute(ELExpeditionRun.SAVE_PATH),
+		"rehearse": func():
+			var run := _reach(profile, preset, "rest")
+			run.choose("opening_select")
+			screen.show_run(run)
+			pick.call("opening_spell:"),
+		"craft": func():
+			var run := _reach(profile, preset, "event", 1)
+			for option: Dictionary in run.choices():
+				if str(option.id).begins_with("craft_select:"):
+					run.choose(option.id)
+					break
+			screen.show_run(run)
+			pick.call("craft:"),
+		"foe": func():
+			var run: ELExpeditionRun = ready.call()
+			screen.show_run(run)
+			screen._show_opponent(run.available()[0]),
+		"won": func():
+			var run := _reach(profile, preset, "boss")
+			for chapter in 3:
+				_win(run)
+				_settle_room(run)
+				if run.phase == "haven": run.choose("enter_guardian")
+				elif not run.finished(): _enter_kind(run, "boss")
+			if run.phase == "haven": run.choose("enter_guardian")
+			if not run.finished(): _win(run)
+			screen.show_run(run),
+		"save": func(): screen.show_run(ready.call(), "Could not save the expedition."),
 	}
 	for name: String in shots:
 		if not only.is_empty() and not name in only.split(","): continue
+		if name == "gear" and not only.is_empty() and not "book" in only.split(","): shots.book.call()
 		shots[name].call()
 		await _shot("expedition-" + name + "-" + language)
-		if name == "deck":
-			screen._scroll.scroll_vertical = 100000
-			await _shot("expedition-deck-end-" + language)
 	ELRemakeText.release()
 	quit(0)

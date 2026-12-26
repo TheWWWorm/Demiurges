@@ -105,7 +105,7 @@ func _bad_field_save(run: ELExpeditionRun, raw: Dictionary, label: String) -> vo
 
 func _fields_boundary(source: ELProfile) -> void:
 	var run := ELExpeditionRun.new()
-	check(run.create(source, "ExpeditionFixtureRed", 431) and run.implements_enabled() and int(run.snapshot().version) == V15, "Default creation selects rules 15")
+	check(run.create(source, "ExpeditionFixtureRed", 431, V15) and run.implements_enabled() and int(run.snapshot().version) == V15, "Creation at rules 15 keeps rules 15")
 	check(run.field_artifact.is_empty() and run.field_charges == 0 and run.artifact_project.is_empty() and run.field_artifact_details().is_empty() and run.artifact_project_details().is_empty(), "No free starting project or charged device")
 	for key: String in ["field_artifact", "field_charges", "artifact_project"]:
 		var raw := run.snapshot()

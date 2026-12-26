@@ -118,7 +118,7 @@ During a live match, **Load** and quick load are unavailable on the map. If a gu
 
 ## Ether Expedition
 
-Choose **Expedition** on the main menu with Etherlords II installed. Compare the starting spellbooks and hero stats before choosing a preset, then take it through three branching acts. The connections between rooms vary by run. Choose **Scout next rooms** to compare the opponents, life, and levels in reachable battles before choosing a room. Life carries between duels. At a battle reward, add or replace a spell or choose **Recover life instead**. Elite battles and the first two guardians offer extra choices, with priority given to rare and unique spells. Camps let you heal or remove a spell. From Act II, you can use a camp to replace one spell with a faction spell that removes enchantments. At the Wayside Spring, you can borrow a one-charge artifact for your next duel. It expires after that duel even if unused. The first two guardians can vary between runs. The route journal names the current guardian and gives a preparation tip. Choose **Scout guardians** to inspect the guardian's life, level, and starting spellbook. You can scout White Lord from the first act and draft spells for that fight. Defeating White Lord ends the run.
+Choose **Expedition** on the main menu with Etherlords II installed. Compare the starting spellbooks and hero stats before choosing a preset, then take it through three branching acts. The connections between rooms vary by run. Pick a room on the map to see its opponent, life and level on the right, and choose **Inspect their book** to read their spells before you fight. Life carries between duels. At a battle reward, pick a spell and then its place in the book at the bottom of the screen, or choose **Recover life instead**. You can also drag the spell there. Elite battles and the first two guardians offer extra choices, with priority given to rare and unique spells. Camps let you heal or remove a spell. From Act II, you can use a camp to replace one spell with a faction spell that removes enchantments. At the Wayside Spring, you can borrow a one-charge artifact for your next duel. It expires after that duel even if unused. The first two guardians can vary between runs. Pick the guardian at the end of the road to read a preparation tip, and choose **Inspect their book** for the life, level and starting spellbook. You can scout White Lord from the first act and draft spells for that fight. Defeating White Lord ends the run.
 
 Expedition opponents with a placement on an original campaign map use an arena from that terrain. The room seed keeps the arena choice consistent across reloads. White Lord awaits in the citadel.
 
@@ -128,23 +128,23 @@ You can scout the next rooms while choosing a reward, resolving an event, or res
 
 Battle rewards in new runs offer a creature, a sorcery or enchantment, and a third spell when eligible cards are available. The first two slots favor your faction. In the first two rooms, the creature slot prioritizes spells that cost at most three ether. Elite and guardian rewards still offer extra choices.
 
-The journal header shows the run seed. To replay a route, enter that number in **Run seed** on the Expedition start screen and choose the same starting spellbook. Leave the field empty for a random route.
+The top bar shows the run seed. To replay a route, enter that number in **Seed** on the Expedition start screen and choose the same starting spellbook. Leave the field empty for a random route.
 
 Open **Journey log** on the route or results screen to see which rooms you visited in each act. The log survives a checkpoint reload. Earlier acts in older checkpoints may lack room details.
 
 The results screen lets you inspect your last opponent and review the round and remaining enemy life when recorded. **Retry this seed** starts a fresh run with the same starter, seed, and route rules after you confirm. Your new choices still shape the run.
 
-Starting in Act II, you can spend a camp visit learning or improving a combat skill. Training lasts for the rest of the run. You can train twice per expedition and review the skills you earned in **Deck**. Each training choice shows the effect of its next rank.
+Starting in Act II, you can spend a camp visit learning or improving a combat skill. Training lasts for the rest of the run. You can train twice per expedition and review the skills you earned with **Open the book**. Each training choice shows the effect of its next rank.
 
 Guardian scouting shows the skills and specialization used in the fight. Select the specialization to read how it works in the in-game wiki.
 
 At the Spellwright’s Mirror, you can spend 3 life to exchange an offered common spell or cantrip for a rarer spell of the same type. Compare both spells and their ether costs before you confirm. The exchange replaces one copy and keeps your spellbook the same size.
 
-From Act II of a new run, the Silent Reliquary can offer a keepsake for 5 life. You can carry one keepsake at a time. It starts each duel with one charge, and the **Deck** panel shows which one you chose.
+From Act II of a new run, the Abandoned Laboratory can offer a keepsake for 5 life. You can carry one keepsake at a time. It starts each duel with one charge, and it lies with your gear at the bottom of the screen.
 
 From Act II, a new run can also encounter the **Bridge Warden**. Inspect the opponent's starting spellbook before accepting the duel. A win earns an elite reward, a loss ends the expedition, and walking away lets you continue the route.
 
-Open **Deck** to check spell counts, creature stats, and the average base ether cost. When replacing a spell, select the outgoing card to compare it with the reward before confirming.
+Choose **Open the book** to see your spells by ether cost, the number of copies, and the average base cost. When replacing a spell, pick the outgoing page in the book at the bottom to compare it with the reward before confirming.
 
 Press **Esc** to step back from the deck or spell comparison. From the list of spells to replace, **Esc** returns to the reward offers.
 
