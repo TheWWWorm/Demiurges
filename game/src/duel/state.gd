@@ -91,6 +91,12 @@ var scripts: ELBattleScripts
 ## On a lookahead copy that carries no scripts of its own: whether the duel
 ## it was made from had its scripts in combat (see scripts_in_combat).
 var scripts_began := false
+## What the battle scripts will do as each coming turn begins, as the smarter
+## player's lookahead expects it (script_turns.gd): played on its copies, which
+## carry no scripts that act on turns. Shared between copies, never changed.
+var script_turns := {}
+## On such a copy, the cards each hero held when a script last counted them.
+var script_kept := [0, 0]
 ## Whether battle scripts act on this duel at turns or after its events
 ## (scripted casts, cards, ether): set when a script with such hooks is in
 ## play beyond the artifact tracker (ELBattleScripts.acts_on_turns), and the
@@ -3842,8 +3848,53 @@ func _begin_attack(draw_card: bool) -> void:
 		if phase == Phase.FINISHED:
 			changed.emit()
 			return
+	if searching and not script_turns.is_empty():
+		_foreseen_turn()
+		if phase == Phase.FINISHED:
+			changed.emit()
+			return
 	_emit({"kind": "phase", "side": attacker, "phase": "attack", "round": round_number, "ether": hero.mana})
 	changed.emit()
+
+## On a lookahead copy: what the battle scripts are expected to do as this
+## turn begins (`script_turns`).
+func _foreseen_turn() -> void:
+	for i in int(script_turns.draws.get([attacker, int(heroes[attacker].turns)], 0)): _draw(attacker)
+	for event: Dictionary in script_turns.events:
+		if int(event.side) != attacker or int(event.turn) != int(heroes[attacker].turns): continue
+		if phase == Phase.FINISHED: return
+		var by := int(event.by)
+		var amount := int(event.amount)
+		match String(event.do):
+			"cast":
+				var target := int(event.target)
+				if target == 1000:
+					target = -1
+					for id: int in creatures:
+						if origin(id) == by and (target < 0 or id < target): target = id
+					if target < 0: continue
+				cast_free(by, event.card, ([target] if target >= 0 else []) + ([amount] if variable_power(event.card) else []), false)
+			"give": _give_card(by, event.card, -1, true)
+			"ether": heroes[by].mana = maxi(0, int(heroes[by].mana) + amount)
+			"links": script_channels(by, maxi(0, int(heroes[by].channels) + amount))
+			"even":
+				var most := maxi(int(heroes[0].channels), int(heroes[1].channels))
+				for side in 2: script_channels(side, most)
+			"hurt": script_damage(by, amount, int(event.target))
+			"holding": script_damage(by, int(script_kept[by]), 0)
+			"count": script_kept[by] = heroes[by].hand.size()
+			"forget":
+				if heroes[by].hand.size() > 1:
+					cast_free(by, "MDWP", [by], false)
+					cast_free(by, "DRCD", [by], false)
+			"raise":
+				if army(by).size() >= 10: continue
+				for place in heroes[by].grave.size():
+					if not heroes[by].grave[place] in ["WRSP", "SHSP", "CLSP", "WZSP"]: continue
+					cast_free(by, event.card, [by, place], false)
+					break
+		error = ""
+	_check_winner()
 
 ## Second game: each Gift on a creature the hero controls brings its ether
 ## disturbance two turns earlier.
@@ -4921,6 +4972,8 @@ func search_copy(expected_specs_on := false) -> ELDuel:
 		d.fair_specs = true
 		d.spec_credit = spec_credit.duplicate()
 	d.scripts_began = scripts_in_combat()
+	d.script_turns = script_turns
+	d.script_kept = script_kept.duplicate()
 	d.scripted_turns = scripted_turns or (scripts != null and not scripts.search_only and scripts.acts_on_turns())
 	if scripts != null: d.scripts = scripts.search_layer(d)
 	return d

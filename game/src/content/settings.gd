@@ -16,6 +16,9 @@ extends RefCounted
 ## hints and shortcut buttons over the original screens; off by default),
 ## "antialiasing" (-1 automatic: 2x multisampling unless the renderer is a
 ## software one; 0 off; 1 2x; 2 4x multisampling of the 3D scenes);
+## "render_scale" (30..100: the percentage of the window's width and height the
+## 3D scenes are drawn at, then enlarged to it; the interface is always drawn at
+## full size. An SDK upscaler sets its own and takes its place);
 ## "discord_activity" (the game and mode shown in the Discord desktop app);
 ## "renderer" (0 Compatibility, 1 Forward+ on Vulkan; applied at start) and
 ## "path_tracing" (traced lighting where the renderer and GPU allow it),
@@ -105,7 +108,7 @@ const WORLD_AI_LEVELS := [
 	["Original", "Computer players on the map act as in the original game."],
 	["Smarter", "Computer heroes choose skills, buy spells and runes, and cast global spells."],
 	["Living world", "Smarter, and idle computer heroes patrol their lands, raid weakly held sites, escort a weaker hero to a siege and go back for runes; each computer player keeps its own temperament."]]
-const SHARED := {"ambience": 0.55, "shadows": true, "soft_shadows": false, "contact_shading": false, "weather": true, "helper_overlay": false, "antialiasing": -1, "sharpening": 0, "terrain_detail": false, "enhanced_water": false, "bloom": false, "soft_particles": false, "spell_light": true, "discord_activity": true, "renderer": 0, "renderer_auto": true, "path_tracing": false, "sky_light": 1.0, "light_bounces": 2, "show_fps": false, "hardware_check": 0, "free_movement": true, "duel_ai": 2, "world_ai": 1, "battle_estimate": false, "cast_icons": true, "first_battle_dome": true, "first_battle_start_still": false, "first_shore_objects": true, "second_balance": false,
+const SHARED := {"ambience": 0.55, "shadows": true, "soft_shadows": false, "contact_shading": false, "weather": true, "helper_overlay": false, "antialiasing": -1, "render_scale": 100, "sharpening": 0, "terrain_detail": false, "enhanced_water": false, "bloom": false, "soft_particles": false, "spell_light": true, "discord_activity": true, "renderer": 0, "renderer_auto": true, "path_tracing": false, "sky_light": 1.0, "light_bounces": 2, "show_fps": false, "hardware_check": 0, "free_movement": true, "duel_ai": 2, "world_ai": 1, "battle_estimate": false, "cast_icons": true, "first_battle_dome": true, "first_battle_start_still": false, "first_shore_objects": true, "second_balance": false,
 	"astronomical_events": true, "astronomical_events_on": true, "research_rules": false,
 	"day_night_cycle": true, "day_night_preview": 0, "day_night_length": 2,
 	"window_mode": 1, "window_width": 0, "window_height": 0, "frame_rate": 0,
@@ -123,7 +126,7 @@ const EDITION_DEFAULTS := {"el1": {}, "el2": {"auto_camera_dynamics": 96, "visua
 ## Value ranges: [min, max] for numbers; bools are checked by type.
 const RANGES := {"music": [0.0, 1.0], "effects": [0.0, 1.0], "ambience": [0.0, 1.0], "mouse_rotation": [0.0, 2.0],
 	"keyboard_rotation": [0.0, 2.0], "mouse_scroll": [0.0, 2.0], "keyboard_scroll": [0.0, 2.0], "gamma": [-1.0, 1.0],
-	"auto_camera_dynamics": [0, 100], "auto_camera_view": [0, 3], "movies": [0, 2], "antialiasing": [-1, 2], "sharpening": [0, 2], "renderer": [0, 1], "hardware_check": [0, 3],
+	"auto_camera_dynamics": [0, 100], "auto_camera_view": [0, 3], "movies": [0, 2], "antialiasing": [-1, 2], "render_scale": [30, 100], "sharpening": [0, 2], "renderer": [0, 1], "hardware_check": [0, 3],
 	"sky_light": [0.0, 2.0], "light_bounces": [1, 4], "day_night_preview": [0, 4], "day_night_length": [0, 3],
 	"window_mode": [0, 2], "window_width": [0, 16384], "window_height": [0, 16384], "frame_rate": [-1, 1000], "upscale_quality": [0, 3],
 	"battle_interface": [0, 4], "battle_gap": [0, 5], "battle_gap_2": [0, 5], "battle_gap_3": [0, 5], "duel_ai": [0, 2], "world_ai": [0, 2]}
@@ -237,8 +240,25 @@ static func apply_display(viewport: Viewport, preferences: Dictionary) -> void:
 	# use the same 5-tap filter. Keep the project default when the option is off.
 	var shadow_quality := RenderingServer.SHADOW_QUALITY_SOFT_HIGH if preferences.get("soft_shadows", false) else int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW))
 	RenderingServer.directional_soft_shadow_filter_set_quality(shadow_quality)
+	apply_render_scale(viewport, int(preferences.get("render_scale", 100)))
 	# An SDK upscaler on the window replaces the smoothing (stock engines: none).
 	ELGraphicsSDK.apply_upscaling(viewport, preferences)
+
+## The 3D scene is drawn at `percent` of the window's width and height and
+## enlarged; the interface over it keeps the window's own pixels. Forward+
+## enlarges with FSR 1, which keeps edges crisper than plain filtering.
+static func apply_render_scale(viewport: Viewport, percent: int) -> void:
+	# While an SDK upscaler runs, the scale is its own; this one returns after it.
+	if viewport.has_meta(ELGraphicsSDK.SAVED_SCALING): viewport.set_meta(ELGraphicsSDK.SAVED_SCALING, [scaling_mode(percent), scale_of(percent)])
+	else:
+		viewport.scaling_3d_mode = scaling_mode(percent) as Viewport.Scaling3DMode
+		viewport.scaling_3d_scale = scale_of(percent)
+
+static func scale_of(percent: int) -> float:
+	return clampi(percent, RANGES.render_scale[0], RANGES.render_scale[1]) / 100.0
+
+static func scaling_mode(percent: int) -> int:
+	return Viewport.SCALING_3D_MODE_FSR if percent < 100 and RenderingServer.get_current_rendering_method() == "forward_plus" else Viewport.SCALING_3D_MODE_BILINEAR
 
 ## Window mode, window size and frame rate (the remake's Display page).
 static func apply_window(preferences: Dictionary) -> void:

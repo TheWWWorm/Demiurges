@@ -1627,6 +1627,8 @@ const TEXTS := {
 	"Go to next folder.": "Dossier suivant.",
 	"Go to parent folder.": "Dossier parent.",
 	"Toggle the visibility of hidden files.": "Afficher ou masquer les fichiers cachés.",
+	"Rendering resolution": "Résolution 3D",
+	"Draws the 3D map and battle scenes at this share of the screen's resolution and enlarges them. Lower is faster on older computers and softer; the interface stays sharp. FSR and DLSS set their own resolution instead.": "Dessine la carte et les combats en 3D à cette part de la résolution de l'écran, puis agrandit l'image. Plus bas : plus rapide sur les anciens ordinateurs, mais plus doux ; l'interface reste nette. FSR et DLSS fixent leur propre résolution.",
 	"Upscaling": "Mise à l'échelle",
 	"Frame generation": "Génération d'images",
 	"Quality": "Qualité",

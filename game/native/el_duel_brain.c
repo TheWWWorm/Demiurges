@@ -246,7 +246,22 @@ enum { HE_LSHE, HE_FRBL, HE_RNST, HE_ENRG, HE_RPST, HE_CMBN, HE_RBRT, HE_SCBR, H
 /* What the battle's scripts make of each hero's creature of a kind as it is
  * summoned: power | health << 16, flags given, flags taken. */
 #define SHAPES (2 * POOL * 3)
-#define FIXED (HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS) + HE_COUNT * HE_FIELDS + POOL * CARD_FIELDS + ARTS + SHAPES)
+/* What the battle's scripts do as each turn to come begins, once the turn's
+ * own rules are through: how many such events there are, what each hero held
+ * as the other's turn last began, the cards they cast, and the events in the
+ * order they come (see `scripted_turn`): whose turn, how many of that hero's
+ * turns from now, what happens (EV_*) and for whom in the first field; then
+ * the card (its place among those cards, or its kind), an amount, a target. */
+#define TURN_CARDS 8
+#define MAX_EVENTS 96
+#define EVENT_FIELDS 4
+#define TURNS (3 + TURN_CARDS * CARD_FIELDS + MAX_EVENTS * EVENT_FIELDS)
+#define TURN_BASE (ART_BASE + MAX_ART)
+enum { EV_NONE, EV_CAST, EV_GIVE, EV_ETHER, EV_LINKS, EV_EVEN, EV_HURT, EV_HOLDING, EV_COUNT, EV_FORGET, EV_RAISE };
+/* A target that is only known as the turn begins: the creature its hero
+ * summoned longest ago. */
+#define TARGET_OLDEST 1000
+#define FIXED (HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS) + HE_COUNT * HE_FIELDS + POOL * CARD_FIELDS + ARTS + SHAPES + TURNS)
 /* The heroes' specialisations, by the game's own names for them, in the
  * order the caller numbers them (from 1). Each is a rule of its own further
  * down, and works by chance: see spec_roll. */
@@ -768,6 +783,9 @@ typedef struct {
 	/* How often each card of a hand has been cast, for a hero whose
 	 * specialisation may keep a card in the hand it was cast from. */
 	uint8_t casts[2][SLOTS];
+	/* The cards each hero held as the other's last turn began, where a script
+	 * of the battle goes by it. */
+	int8_t kept[2];
 	/* The power of the attackers each hero sent into fights in the line read,
 	 * counted only where the engine's hero defends a puzzle (`pressing`).
 	 * Last, and outside the position's key (state_key): elsewhere they stay
@@ -925,6 +943,12 @@ typedef struct {
 	 * the flags it gains and loses. */
 	int16_t shape[2][POOL][2];
 	uint32_t shape_given[2][POOL], shape_taken[2][POOL];
+	/* What they do as turns begin, the cards they cast then, and the kinds of
+	 * creature one calls back out of a graveyard, a bit each. */
+	Card turn_card[TURN_CARDS];
+	struct { int8_t side, turn, what, caster, card; int16_t amount, target; } event[MAX_EVENTS];
+	int events;
+	uint64_t raised;
 	/* What a copy of the attack tax costs to remove, and what it is worth. */
 	int tax_price, tax_worth;
 	/* What each hero carries, as cards; the rounds each waits after a use,
@@ -3683,6 +3707,76 @@ static void end_callbacks(const Search *x, State *s) {
 	EACH_UNIT(s, i, s->n) if (!(s->u[i].flags & (F_DEAD | F_GONE)) && s->u[i].damage >= s->u[i].toughness) perish_unit(s, i);
 }
 
+static int cast_card(const Search *x, State *s, int side, int slot, int target, int power);
+
+/* Every creature that must attack is sent, unless attacking costs ether. */
+static void send_forced(State *s) {
+	if (s->tax != 0) return;
+	for (int pass = 0; pass < 2; pass++)
+		for (int i = 0; i < s->n; i++) {
+			Unit *u = &s->u[i];
+			if (u->owner != s->attacker || (u->flags & (F_DEAD | F_GONE | F_ATTACKING))) continue;
+			if (!(u->flags & F_BERSERK) || !can_declare(s, u)) continue;
+			/* A guard goes only beside another of its race already sent. */
+			if ((u->flags & F_TEAM) && !team_partner(s, i)) continue;
+			u->flags |= F_ATTACKING;
+			ranked(s, u);
+		}
+}
+
+/* What the battle's scripts do as this hero's turn begins, the last thing
+ * before it may act. Where a script looks at the position, it is looked at
+ * as it then is. */
+static void scripted_turn(const Search *x, State *s, int side) {
+	for (int i = 0; i < x->events; i++) {
+		if (x->event[i].side != side || x->event[i].turn != s->turns[side] - 1) continue;
+		if (hero_fallen(s, 0) || hero_fallen(s, 1)) return;
+		int who = x->event[i].caster, amount = x->event[i].amount, target = x->event[i].target, slot = TURN_BASE + x->event[i].card;
+		switch (x->event[i].what) {
+		case EV_CAST:
+			if (target == TARGET_OLDEST) {
+				target = -1;
+				EACH_UNIT(s, u, s->n)
+					if (target < 0 && !(s->u[u].flags & (F_DEAD | F_GONE)) && (s->u[u].home ? s->u[u].home - 1 : s->u[u].owner) == who) target = u;
+				if (target < 0) break;
+			}
+			/* A strength poured in is paid for; the casting itself is not. */
+			if (x->turn_card[x->event[i].card].variable) {
+				if (amount < 0 || s->ether[who] < amount) break;
+				pay(s, who, amount);
+			} else amount = 0;
+			/* What must attack was sent as the turn began, before a script
+			 * makes attacking cost ether. */
+			if (x->turn_card[x->event[i].card].effect == EFF_TAX) send_forced(s);
+			cast_card(x, s, who, slot, target, amount);
+			break;
+		case EV_GIVE: take_back(s, who, x->event[i].card); break;
+		case EV_ETHER: s->ether[who] = imax(0, s->ether[who] + amount); break;
+		case EV_LINKS: s->channels[who] = imax(0, s->channels[who] + amount); break;
+		case EV_EVEN: s->channels[0] = s->channels[1] = imax(s->channels[0], s->channels[1]); break;
+		case EV_HURT: hurt_hero_by(s, who, amount, -1, target & 3); break;
+		case EV_HOLDING: if (s->kept[who] > 0) hurt_hero_by(s, who, s->kept[who], -1, 0); break;
+		case EV_COUNT: s->kept[who] = (int8_t)imin(cards_held(s, who), 100); break;
+		case EV_FORGET:
+			if (cards_held(s, who) > 1) {
+				empty_hand(x, s, who, who);
+				deal(x, s, who, 1);
+			}
+			break;
+		case EV_RAISE:
+			/* The one buried longest ago of the kinds the script calls. */
+			for (int g = 0; g < s->known[who]; g++) {
+				int kind = s->graves[who][g];
+				if (kind <= 0 || !(x->raised >> (kind - 1) & 1)) continue;
+				cast_card(x, s, who, slot, -1 - who, g);
+				break;
+			}
+			break;
+		default: break;
+		}
+	}
+}
+
 static void end_turn(const Search *x, State *s) {
 	int next = 1 - s->attacker;
 	s->ranks = 0;
@@ -3893,6 +3987,10 @@ static void end_turn(const Search *x, State *s) {
 	 * creature it has, as far as its ether goes. */
 	for (int copy = s->he[0][HE_SPTR] + s->he[1][HE_SPTR]; copy > 0; copy--) pay(s, next, imin(army_size(s, next), s->ether[next]));
 	if (hero_fallen(s, 0) || hero_fallen(s, 1)) return;
+	if (x->events > 0) {
+		scripted_turn(x, s, next);
+		if (hero_fallen(s, 0) || hero_fallen(s, 1)) return;
+	}
 	develop(x, s, next);
 }
 
@@ -4610,6 +4708,8 @@ static void enchant_unit(const Search *x, State *s, int side, const Card *c, int
 /* The card at a place of a hero's hand: one it was dealt or will draw, or
  * past those one that came back to it. NULL where there is none to play. */
 static const Card *card_at(const Search *x, const State *s, int side, int slot) {
+	/* A script's own casting, which costs nobody anything. */
+	if (slot >= TURN_BASE) return slot < TURN_BASE + TURN_CARDS ? &x->turn_card[slot - TURN_BASE] : NULL;
 	if (slot >= ART_BASE) {
 		/* A thing the hero carries: with a use left, in its round and phase. */
 		int k = slot - ART_BASE;
@@ -4932,7 +5032,9 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		EACH_UNIT(s, i, s->n) army += s->u[i].owner == side && !(s->u[i].flags & (F_DEAD));
 		if (army >= ARMY || s->n >= MAX_UNITS) return 0;
 	}
-	if (slot >= ART_BASE) {
+	if (slot >= TURN_BASE) {
+		/* No card of a hand and nothing carried: nothing is used up. */
+	} else if (slot >= ART_BASE) {
 		/* One use the fewer, and it waits its rounds. */
 		int k = slot - ART_BASE;
 		/* An artificer's mastery may spare the use. */
@@ -7986,16 +8088,7 @@ static int apply_inner(const Search *x, State *s, const int32_t *cmd) {
 			/* Ending the attack sends every creature that must attack, unless
 			 * attacking costs ether. */
 			if (s->tax == 0)
-				for (int pass = 0; pass < 2; pass++)
-					for (int i = 0; i < s->n; i++) {
-						Unit *u = &s->u[i];
-						if (u->owner != s->attacker || (u->flags & (F_DEAD | F_GONE | F_ATTACKING))) continue;
-						if (!(u->flags & F_BERSERK) || !can_declare(s, u)) continue;
-						/* A guard goes only beside another of its race already sent. */
-						if ((u->flags & F_TEAM) && !team_partner(s, i)) continue;
-						u->flags |= F_ATTACKING;
-						ranked(s, u);
-					}
+				send_forced(s);
 			for (int i = 0; i < s->n; i++)
 				if ((s->u[i].flags & F_ATTACKING) && !(s->u[i].flags & (F_DEAD | F_GONE))) any = 1;
 			if (any) {
@@ -9561,7 +9654,7 @@ static void find_adjacent_copies(Search *x, const State *s) {
 }
 
 static int read_state(const int32_t *in, int64_t length, Search *x, State *s, int *phase, int *turns, int *develop_now) {
-	if (length < FIXED || in[0] != 13) return 0;
+	if (length < FIXED || in[0] != 14) return 0;
 	int n = in[11];
 	if (n < 0 || n > MAX_UNITS || length < FIXED + (int64_t)n * UNIT_FIELDS) return 0;
 	memset(s, 0, sizeof(*s));
@@ -9691,7 +9784,7 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 			x->disturbance[side][i] = imax(0, at[56 + i] & 0xfffff);
 			if (x->disturbance[side][i] > 0) x->wear_from[side] = imin(x->wear_from[side], i);
 			x->regen[side][i] = (int8_t)((at[56 + i] >> 20) & 1);
-			x->extra_draw[side][i] = (int8_t)((at[56 + i] >> 21) & 1);
+			x->extra_draw[side][i] = (int8_t)((at[56 + i] >> 21) & 7);
 		}
 		/* Its specialisation, by number (0 for none, or one that cannot
 		 * work); the chance a trial of it succeeds, a double in two words;
@@ -9797,6 +9890,25 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 			x->shape_given[side][k] = (uint32_t)at[1] & plain;
 			x->shape_taken[side][k] = (uint32_t)at[2] & plain;
 		}
+	/* What they do as turns begin. */
+	x->events = imax(0, imin(at[0], MAX_EVENTS));
+	for (int side = 0; side < 2; side++) s->kept[side] = (int8_t)imax(0, imin(at[1 + side], 100));
+	at += 3;
+	for (int k = 0; k < TURN_CARDS; k++, at += CARD_FIELDS) {
+		read_card(at, &x->turn_card[k]);
+		x->turn_card[k].free = 2;
+	}
+	for (int i = 0; i < MAX_EVENTS; i++, at += EVENT_FIELDS) {
+		if (i >= x->events) continue;
+		x->event[i].side = (int8_t)(at[0] & 1);
+		x->event[i].turn = (int8_t)((at[0] >> 1) & 127);
+		x->event[i].what = (int8_t)((at[0] >> 8) & 127);
+		x->event[i].caster = (int8_t)((at[0] >> 16) & 1);
+		x->event[i].card = (int8_t)imax(0, imin(at[1], x->event[i].what == EV_GIVE ? POOL : TURN_CARDS - 1));
+		x->event[i].amount = (int16_t)imax(-1000, imin(at[2], 1000));
+		x->event[i].target = (int16_t)imax(-1000, imin(at[3], TARGET_OLDEST));
+		if (x->event[i].what == EV_RAISE) x->raised = (uint64_t)(uint32_t)at[2] | (uint64_t)(uint32_t)at[3] << 32;
+	}
 	for (int klass = 1; klass < 4; klass++) {
 		x->wards[klass][0] = s->he[0][WARD_LESSER[klass]] + s->he[1][WARD_LESSER[klass]];
 		x->wards[klass][1] = s->he[0][WARD_GREATER[klass]] + s->he[1][WARD_GREATER[klass]];

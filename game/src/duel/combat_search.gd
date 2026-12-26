@@ -363,9 +363,10 @@ static var smart_quiet_proof := true
 ## is sent without a proof of its own, which can take the whole think limit
 ## between two attackers and next to never finds a quieter win.
 static var smart_quiet_plans := false
-## The creatures a battle script is about to bring are read ahead with the
-## rest (`script_arrivals`).
-static var smart_arrivals := true
+## What the battle's scripts will do as the coming turns begin is read ahead
+## with the rest (script_turns.gd).
+static var smart_turns := true
+const ScriptTurns := preload("res://src/duel/script_turns.gd")
 ## Its lookahead runs the scripts' visual summon hook (ELBattleScripts.search_layer).
 static var smart_visual := true
 ## A Transformation that would leave its hero all but dead is left alone
@@ -696,78 +697,11 @@ static func request(duel: ELDuel, restricted := false) -> Dictionary:
 	var asked := {"smart": smart, "engine": engine, "budget": engine_budget(), "ms": ms, "identity": duel.identity(), "restricted": restricted,
 		"follow": smart and smart_follow, "information": information, "cancel": Cancel.new()}
 	asked.policy = hash([smart, engine, asked.budget, ms, restricted, asked.follow, information, smart_engine_phases, smart_engine_steps, smart_engine_width, smart_engine_workers,
-		smart_engine_prove, smart_engine_prove_share, smart_engine_guard, smart_engine_reach, smart_engine_beyond, smart_engine_likely, smart_budget, smart_phases, smart_quiet_proof, smart_hold_lost, smart_needful, smart_arrivals, smart_visual, smart_ruinous, smart_puzzle_kill, smart_line_end, smart_quiet_plans])
+		smart_engine_prove, smart_engine_prove_share, smart_engine_guard, smart_engine_reach, smart_engine_beyond, smart_engine_likely, smart_budget, smart_phases, smart_quiet_proof, smart_hold_lost, smart_needful, smart_turns, smart_visual, smart_ruinous, smart_puzzle_kill, smart_line_end, smart_quiet_plans])
 	asked.deadline_usec = Time.get_ticks_usec() + ms * 1000 if ms > 0 else 0
 	asked.spent_usec = 0
-	if smart and smart_arrivals: asked.arrivals = script_arrivals(duel)
+	asked.turns = ScriptTurns.of(duel) if smart and smart_turns else {}
 	return asked
-
-## Creatures a battle script brings into play as the coming turns begin (Rat
-## Holes returns a dead rat to each hero, ready to attack): what the duel's
-## own scripts do at the next turn of each hero, played on a whole copy of it
-## with nothing else in play. The lookahead holds no such turns, so they are
-## put on the board it reads from the start (`_expecting`).
-static func script_arrivals(duel: ELDuel) -> Array:
-	if duel.searching or duel.scripts == null or duel.scripts.search_only or duel.phase == ELDuel.Phase.FINISHED or not duel.scripts.acts_on_turns(): return []
-	var came: Array = []
-	var state := duel.scripts.snapshot()
-	for scripted in 2:
-		var copy := duel.search_copy()
-		if copy.scripts != null: copy.scripts.close()
-		copy.scripts = null
-		# The same turns once more without them: what comes anyway is known.
-		if scripted == 0:
-			var whole := ELBattleScripts.new(copy)
-			if not whole.restore(state).is_empty(): return []
-			copy.scripts = whole
-		copy.creatures.clear()
-		copy.attacks.clear()
-		copy.blocks.clear()
-		copy.phase = ELDuel.Phase.ATTACK
-		for hero: Dictionary in copy.heroes: hero.health = 10000
-		for turn in 2:
-			var known := copy.creatures.keys()
-			var mover := copy.attacker
-			for step in 3:
-				if copy.phase == ELDuel.Phase.FINISHED or copy.attacker != mover: break
-				copy.end_phase()
-			if copy.attacker == mover: break
-			for id: int in copy.creatures:
-				var c: Dictionary = copy.creatures[id]
-				if known.has(id) or int(c.owner) != copy.attacker: continue
-				if scripted == 0: came.append(c.duplicate(true))
-				else:
-					for i in came.size():
-						if came[i].card == c.card and int(came[i].owner) == int(c.owner):
-							came.remove_at(i)
-							break
-		if copy.scripts != null: copy.scripts.close()
-	return came
-
-## How far above the duel's own the ids of creatures only expected are.
-const EXPECTED_IDS := 5000
-
-## `duel` with the creatures `arrivals` already on the board: resting, as
-## they can do nothing before their hero's turn begins, and out of reach of
-## every spell until then.
-static func _expecting(duel: ELDuel, arrivals: Array) -> ELDuel:
-	var seen := duel.search_copy()
-	for i in arrivals.size():
-		var c: Dictionary = arrivals[i].duplicate(true)
-		if seen.army(int(c.owner)).size() >= 10: continue
-		c.id = duel.next_id + EXPECTED_IDS + i
-		c.resting = true
-		c.sick = false
-		if not c.flags.has("NoAffect"): c.flags.append("NoAffect")
-		c.erase("granted")
-		seen.creatures[c.id] = c
-	return seen
-
-## Whether a command names a creature that is only expected (`_expecting`).
-static func _names_expected(duel: ELDuel, command: Dictionary) -> bool:
-	for key: String in ["id", "target", "blocker", "attacker", "source", "creature"]:
-		if command.get(key) is int and int(command[key]) >= duel.next_id + EXPECTED_IDS: return true
-	return false
 
 ## The request for thinking the decision `asked` over again, from `duel` as
 ## it now stands: the same decision, so the time already spent on it counts
@@ -837,22 +771,15 @@ static func think(duel: ELDuel, stats: Dictionary = {}, restricted := false, ask
 	# Under the "fair" information policy the smarter player reads ahead on
 	# the duel as its hero could know it; what it remembers between thinks
 	# (plans, proofs) is still kept by the duel itself.
+	if not duel.searching or asked.has("turns"):
+		duel.script_turns = asked.get("turns", {})
+		duel.script_kept = duel.script_turns.get("kept", [0, 0]).duplicate()
 	var seen := duel
 	if bool(asked.get("smart", false)) and info_policy(duel) == "fair": seen = fair_view(duel, duel.active_side())
-	var arrivals: Array = asked.get("arrivals", [])
-	if not arrivals.is_empty():
-		var plain := seen
-		seen = _expecting(plain, arrivals)
-		if plain != duel and plain.scripts != null and plain.scripts.search_only: plain.scripts.close()
 	var limited := bool(asked.get("restricted", restricted))
 	var command := burn_response(seen, limited, false)
 	if command.is_empty():
 		command = _think(duel, seen, stats, restricted, asked)
-		if not arrivals.is_empty() and _names_expected(duel, command):
-			forget(duel)
-			var here := duel.search_copy()
-			command = _think(duel, here, stats, restricted, asked)
-			if here.scripts != null and here.scripts.search_only: here.scripts.close()
 		if command.get("kind") == "end_phase":
 			var spend := burn_response(seen, limited, true)
 			if spend.is_empty() and not limited and seen is ELAllodsDuel:

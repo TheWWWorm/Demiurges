@@ -390,6 +390,8 @@ func _update_water_reflection() -> void:
 	if not _mirror_active: material.set_shader_parameter("water_reflection", _reflection.get_texture())
 	var dimensions := viewport.get_texture().get_size()
 	var scale_factor := minf(0.75, 1024.0 / maxf(dimensions.x, dimensions.y))
+	# A lowered rendering resolution lowers the mirror's with it.
+	if viewport.scaling_3d_mode in [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR]: scale_factor *= minf(1.0, viewport.scaling_3d_scale)
 	_reflection.size = Vector2i((dimensions * scale_factor).round()).max(Vector2i(2, 2))
 	# Respect AA off, and soften reflected silhouettes when the main view
 	# uses MSAA. The smaller reflection needs at most 2x, even with 4x/8x on

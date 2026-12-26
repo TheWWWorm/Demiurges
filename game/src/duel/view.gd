@@ -526,7 +526,7 @@ func _offer_crash_report() -> void:
 ## The player's options in a report: the remake settings that change drawing.
 func _options_summary() -> String:
 	var parts := PackedStringArray()
-	for key: String in ["renderer", "path_tracing", "antialiasing", "upscaler", "fsr_version", "upscale_quality", "frame_generation", "ray_reconstruction", "sharpening", "terrain_detail", "enhanced_water", "day_night_cycle", "day_night_preview", "day_night_length", "contact_shading", "bloom", "soft_particles", "spell_light", "shadows", "soft_shadows", "weather", "auto_camera", "helper_overlay"]:
+	for key: String in ["renderer", "path_tracing", "antialiasing", "render_scale", "upscaler", "fsr_version", "upscale_quality", "frame_generation", "ray_reconstruction", "sharpening", "terrain_detail", "enhanced_water", "day_night_cycle", "day_night_preview", "day_night_length", "contact_shading", "bloom", "soft_particles", "spell_light", "shadows", "soft_shadows", "weather", "auto_camera", "helper_overlay"]:
 		if settings.values.has(key): parts.append("%s=%s" % [key, settings.values[key]])
 	return " ".join(parts)
 
@@ -8255,7 +8255,8 @@ func _display_page(page: VBoxContainer) -> void:
 		settings.values.antialiasing = index - 1
 		ELSettings.apply_display(get_viewport(), settings.values)
 		if is_instance_valid(path_tracing): path_tracing.display_applied())
-	_upscaling_rows(picture, smoothing)
+	var scale_row := _render_scale_row(picture)
+	_upscaling_rows(picture, smoothing, scale_row)
 	_settings_row(picture, "Anti-aliasing", "Smooths the edges of the 3D map and battle scenes. Automatic uses 2x unless the graphics are rendered in software. Path tracing uses its own smoothing.", smoothing)
 	var sharpen := OptionButton.new()
 	sharpen.name = "Sharpening"
@@ -8271,6 +8272,28 @@ func _display_page(page: VBoxContainer) -> void:
 		settings.values.show_fps = enabled
 		_update_fps_counter())
 	_settings_row(window_box if window_box != null else picture, "Frame rate counter", "Shows frames per second in the top right corner.", fps_toggle)
+
+## Rendering resolution: how much of the window's resolution the 3D scenes are
+## drawn at. The interface keeps all of it.
+func _render_scale_row(box: VBoxContainer) -> HSlider:
+	var slider := HSlider.new()
+	slider.name = "RenderScale"
+	slider.custom_minimum_size.x = 160
+	slider.min_value = ELSettings.RANGES.render_scale[0]
+	slider.max_value = ELSettings.RANGES.render_scale[1]
+	slider.step = 5
+	slider.value = int(settings.values.render_scale)
+	var number := _label("%d%%" % slider.value, 15, ELMenuKit.BODY_INK if _settings_kit != null else INK)
+	number.custom_minimum_size.x = 44
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	slider.value_changed.connect(func(value: float):
+		settings.values.render_scale = int(value)
+		number.text = "%d%%" % value
+		_apply_display_options())
+	_settings_row(box, "Rendering resolution", RENDER_SCALE_HELP, slider, number)
+	return slider
+
+const RENDER_SCALE_HELP := "Draws the 3D map and battle scenes at this share of the screen's resolution and enlarges them. Lower is faster on older computers and softer; the interface stays sharp. FSR and DLSS set their own resolution instead."
 
 ## Sharper art switches, cache status, and preparation controls.
 func _sharper_art_rows(box: VBoxContainer) -> void:
@@ -9009,7 +9032,7 @@ func _ray_reconstruction_row(box: VBoxContainer) -> void:
 ## Anti-aliasing (ELGraphicsSDK). Only an engine with the vendors' SDKs shows
 ## them. Choices this computer cannot use are greyed out and a line under the
 ## row says why; a change that needs another vendor set up offers a restart.
-func _upscaling_rows(box: VBoxContainer, smoothing: OptionButton) -> void:
+func _upscaling_rows(box: VBoxContainer, smoothing: OptionButton, scale_slider: HSlider) -> void:
 	if not ELGraphicsSDK.engine_has_sdk(): return
 	var values: Dictionary = settings.values
 	var upscaler := OptionButton.new()
@@ -9065,6 +9088,7 @@ func _upscaling_rows(box: VBoxContainer, smoothing: OptionButton) -> void:
 		var uses := _t("With these settings: %s.") % _t(ELGraphicsSDK.generation_name(values))
 		_set_row_note(generation, generation_note, ELGraphicsSDK.FRAME_GENERATION_HELP, PackedStringArray([reason if not reason.is_empty() else uses]))
 		smoothing.disabled = ELGraphicsSDK.active_upscaler(values) != ELGraphicsSDK.OFF
+		scale_slider.editable = not smoothing.disabled
 		restart_row.visible = ELGraphicsSDK.needs_restart(values)
 		if restart_row.visible:
 			hint.text = _t(ELGraphicsSDK.NEED_RESTART) % ELGraphicsSDK.VENDOR_NAMES[ELGraphicsSDK.OWNER_NAMES.find(ELGraphicsSDK.wanted_owner(values))]

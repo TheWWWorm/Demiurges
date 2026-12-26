@@ -42,6 +42,7 @@ func _run() -> void:
 	await _autochess_preferences()
 	_trace_shadow_ownership()
 	_mask_layers()
+	_render_scale()
 	if OS.get_cmdline_user_args().has("--render"):
 		if DisplayServer.get_name() == "headless":
 			check(false, "map-water render probes require a real renderer, without --headless")
@@ -49,6 +50,23 @@ func _run() -> void:
 			await _map_water_render()
 	print("GRAPHICS INTEGRATION: %d checks, %d failures" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)
+
+## The rendering resolution scales only the 3D scenes of the window, stays in
+## its range, and leaves an SDK upscaler's own scale alone until it stops.
+func _render_scale() -> void:
+	check(int(ELSettings.new().values.render_scale) == 100, "the 3D scenes start at full resolution")
+	var before := root.scaling_3d_scale
+	var size := root.size
+	for told: Array in [[50, 0.5], [30, 0.3], [5, 0.3], [250, 1.0], [100, 1.0]]:
+		ELSettings.apply_display(root, {"render_scale": told[0]})
+		check(is_equal_approx(root.scaling_3d_scale, told[1]) and root.size == size, "%d%% draws the 3D scene at %.1f of the window" % told)
+	root.set_meta(ELGraphicsSDK.SAVED_SCALING, [Viewport.SCALING_3D_MODE_BILINEAR, 1.0])
+	root.scaling_3d_scale = 0.67
+	ELSettings.apply_render_scale(root, 40)
+	check(is_equal_approx(root.scaling_3d_scale, 0.67), "an SDK upscaler keeps its own scale")
+	ELGraphicsSDK.apply_upscaling(root, {})
+	check(is_equal_approx(root.scaling_3d_scale, 0.4) and not root.has_meta(ELGraphicsSDK.SAVED_SCALING), "the chosen resolution returns once the upscaler stops")
+	root.scaling_3d_scale = before
 
 func _ground_lookup() -> void:
 	var arena := ELArena.new()

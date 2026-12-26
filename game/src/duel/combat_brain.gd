@@ -24,7 +24,7 @@ const HEADER := 41 + MAX_HERO_ENCH * HERO_ENCH_FIELDS
 const ENCH_TOKEN := 32768
 const ENCH_STRIDE := 65536
 ## The layout of the state the library is handed: it answers no other.
-const VERSION := 13
+const VERSION := 14
 ## Enchantments a hero lays on itself that the engine has a rule for, in the
 ## engine's own order.
 const CHARMS := ["LSHE", "FRBL", "RNST", "ENRG", "RPST", "CMBN", "RBRT", "SCBR", "SPLK", "BROT", "SACR", "OEXC",
@@ -102,7 +102,16 @@ const ARTS := 2 + 2 * (2 + MAX_ART * ART_FIELDS)
 ## What the battle's scripts make of each hero's creature of a kind as it is
 ## summoned: [power | health << 16, flags given, flags taken].
 const SHAPES := 2 * POOL * 3
-const FIXED := HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS) + 73 * CHARM_FIELDS + POOL * CARD_FIELDS + ARTS + SHAPES
+## What the battle's scripts will do as turns begin (ELDuel.script_turns): how
+## many events, each hero's hand as it was last counted, the cards they cast,
+## and the events, each [whose turn | how many of that hero's turns from now
+## << 1 | what << 8 | by whom << 16, card, amount, target].
+const TURN_CARDS := 8
+const MAX_EVENTS := 96
+const EVENT_FIELDS := 4
+const TURNS := 3 + TURN_CARDS * CARD_FIELDS + MAX_EVENTS * EVENT_FIELDS
+const EVENTS := {"cast": 1, "give": 2, "ether": 3, "links": 4, "even": 5, "hurt": 6, "holding": 7, "count": 8, "forget": 9, "raise": 10}
+const FIXED := HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS) + 73 * CHARM_FIELDS + POOL * CARD_FIELDS + ARTS + SHAPES + TURNS
 const MAX_UNITS := 32
 ## The enchantments on creatures the engine is told one by one, and the
 ## fields of each.
@@ -430,6 +439,10 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 				laid_traps.append_array(holdings[side])
 			for n in JAMMERS.size():
 				if laid_traps.has(JAMMER_TRAPS[n]) and not kinds.has(JAMMERS[n]): kinds.append(JAMMERS[n])
+		# So is what the battle's scripts will bring into play or into a hand.
+		for event: Dictionary in s.script_turns.get("events", []):
+			var called := String(event.card)
+			if not called.is_empty() and not kinds.has(called) and (event.do == "give" or creatures_table.has(called)): kinds.append(called)
 		# So is what a thing a hero carries brings into play.
 		for side in 2:
 			for item: Dictionary in s.heroes[side].get("artifacts", []):
@@ -551,7 +564,8 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 		for turn in INCOME_TURNS:
 			var then := {"turns": int(hero.turns) + 1 + turn, "level": hero.level, "skills": hero.get("skills", {})}
 			state[at + 56 + turn] = mini(ELHeroEffects.disturbance(rules, then, s.heroes[1 - side], 0), 100000) \
-				| ((1 << 20) if ELHeroEffects.regenerates(then) else 0) | ((1 << 21) if ELHeroEffects.extra_draw(then) else 0)
+				| ((1 << 20) if ELHeroEffects.regenerates(then) else 0) \
+				| (mini(7, (1 if ELHeroEffects.extra_draw(then) else 0) + _script_draws(s, side, int(then.turns))) << 21)
 		# The second game: each ether storm this hero cast on a creature
 		# still in play is one more channel every turn.
 		# The turns the disturbance has run as the first turn told begins
@@ -874,7 +888,7 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 			elif not stands.has(kind) or int(stands[kind][1]) == 1: stands[kind] = [clampi(s.enchantment_price(e), 0, 1000), 0]
 	for k in CHARMS.size():
 		var card: String = CHARMS[k]
-		var slot := FIXED - SHAPES - ARTS - POOL * CARD_FIELDS - (CHARMS.size() - k) * CHARM_FIELDS
+		var slot := FIXED - TURNS - SHAPES - ARTS - POOL * CARD_FIELDS - (CHARMS.size() - k) * CHARM_FIELDS
 		var aura: Dictionary = ELCatalog.ARMY_AURAS.get(card, {})
 		var gas: Array = GASES.get(card, [0, 0])
 		var given := 0
@@ -912,7 +926,7 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 			state[slot + 8] = int(gift.get("cost", 0))
 			state[slot + 9] = int(gift.get("amount", 0))
 	# The creature cards by kind, each as it would be played from a hand.
-	var pool := FIXED - SHAPES - ARTS - POOL * CARD_FIELDS
+	var pool := FIXED - TURNS - SHAPES - ARTS - POOL * CARD_FIELDS
 	for i in POOL: state[pool + i * CARD_FIELDS] = -1
 	var shapes := _shapes(s, kinds)
 	for i in kinds.size():
@@ -933,7 +947,7 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 			for whose in 2:
 				var shaped: Array = shapes[card][whose]
 				var packed := (int(shaped[0]) & 0xffff) | ((int(shaped[1]) & 0xffff) << 16)
-				var spot := FIXED - SHAPES + (whose * POOL + i) * 3
+				var spot := FIXED - TURNS - SHAPES + (whose * POOL + i) * 3
 				state[spot] = packed - 0x100000000 if packed >= 0x80000000 else packed
 				state[spot + 1] = int(shaped[2])
 				state[spot + 2] = int(shaped[3])
@@ -944,8 +958,9 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 				var slot := hand + (side * SLOTS + place) * CARD_FIELDS
 				var kind := int(state[slot + 20]) - 1
 				if state[slot] >= 0 and kind >= 0 and kind < kinds.size() and shapes.has(kinds[kind]): _reshape(state, slot, shapes[kinds[kind]][side])
+	var turns_left_out := _tell_turns(ctx, s, state, kinds)
 	# What the heroes carry; a hero fought for without its spells uses none.
-	var arts := FIXED - SHAPES - ARTS
+	var arts := FIXED - TURNS - SHAPES - ARTS
 	state[arts] = int(s.turn_serial)
 	state[arts + 1] = int(ctx.income * 1000.0)
 	for side in 2:
@@ -981,7 +996,7 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 	if s.next_enchantment >= ENCH_TOKEN: crowding.append("enchantment_ids")
 	if worn_needed > MAX_WORN: crowding.append("enchantments")
 	if kinds_needed > POOL: crowding.append("kinds")
-	if shapes.has(""): crowding.append("scripts")
+	if shapes.has("") or turns_left_out: crowding.append("scripts")
 	# Battle scripts that act at turns or after the duel's events (scripted
 	# casts, cards, ether): the model has no such turns, so no proof may stand
 	# on a line through them.
@@ -1637,6 +1652,78 @@ static func _worn(ctx: ELCombatSearch.Context, s: ELDuel, c: Dictionary, unit: A
 static func _card_worth(ctx: ELCombatSearch.Context, worth: float) -> int:
 	return int((worth - ctx.w[4]) * ELCombatSearch.smart_brain_discount * 1000.0)
 
+## The cards a battle script deals this hero as that turn of its begins.
+static func _script_draws(s: ELDuel, side: int, turn: int) -> int:
+	return int(s.script_turns.draws.get([side, turn], 0)) if not s.script_turns.is_empty() else 0
+
+## Tells the engine what the battle's scripts will do as turns begin
+## (ELDuel.script_turns). Whether some of it had to be left out.
+static func _tell_turns(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt32Array, kinds: Array) -> bool:
+	if s.script_turns.is_empty(): return false
+	var base := FIXED - TURNS
+	var events := base + 3 + TURN_CARDS * CARD_FIELDS
+	for side in 2: state[base + 1 + side] = clampi(int(s.script_kept[side]), 0, 100)
+	for i in TURN_CARDS: state[base + 3 + i * CARD_FIELDS] = -1
+	var cards: Array = []
+	var ids: Array = s.creatures.keys()
+	var left_out := false
+	for event: Dictionary in s.script_turns.events:
+		var side := int(event.side)
+		var ahead := int(event.turn) - int(s.heroes[side].turns) - 1
+		if ahead < 0 or ahead >= INCOME_TURNS: continue
+		var card := String(event.card)
+		var amount := int(event.amount)
+		var target := int(event.target)
+		var place := 0
+		# What it takes from the hero whose turn it is comes with the ether
+		# disturbance, by which the engine also weighs the turns past its reading.
+		if event.do == "hurt" and int(event.by) == side:
+			var at := HEADER + side * HERO_FIELDS + 56 + ahead
+			state[at] = (state[at] & ~0xfffff) | mini((state[at] & 0xfffff) + amount, 100000)
+			continue
+		if event.do == "give":
+			place = kinds.find(card) + 1
+			if place == 0 or place > POOL:
+				left_out = true
+				continue
+		elif not card.is_empty():
+			if not cards.has(card):
+				var record := _card(ctx, s, card) if cards.size() < TURN_CARDS else []
+				if record.is_empty():
+					left_out = true
+					continue
+				var slot := base + 3 + cards.size() * CARD_FIELDS
+				state[slot] = 0
+				for i in record.size(): state[slot + 1 + i] = int(record[i])
+				state[slot + 20] = kinds.find(card) + 1
+				_card_extras(s, card, record, kinds, state, slot)
+				cards.append(card)
+			place = cards.find(card)
+			if target >= 0 and target != ScriptTurns.OLDEST:
+				if target < 2: target = -1 - target
+				else:
+					target = ids.find(target)
+					if target < 0: continue
+			if event.do == "raise":
+				var called := 0
+				for i in kinds.size():
+					if kinds[i] in ScriptTurns.SPIRITS: called |= 1 << i
+				amount = called & 0xffffffff
+				if amount >= 0x80000000: amount -= 0x100000000
+				target = called >> 32
+		if int(state[base]) >= MAX_EVENTS:
+			left_out = true
+			break
+		var row := events + int(state[base]) * EVENT_FIELDS
+		state[row] = side | (ahead << 1) | (int(EVENTS[event.do]) << 8) | (int(event.by) << 16)
+		state[row + 1] = place
+		state[row + 2] = amount
+		state[row + 3] = target
+		state[base] += 1
+	return left_out
+
+const ScriptTurns := preload("res://src/duel/script_turns.gd")
+
 ## The next deals along a line in which neither hero casts, soonest first
 ## for each side. Fill `pages` with the corresponding charged slots.
 ## A missing draw has an empty name. A free card has a name and slot -1.
@@ -1656,6 +1743,7 @@ static func foreseen(s: ELDuel, pages: Array = []) -> Array:
 		var hero: Dictionary = s.heroes[who]
 		turn[who] += 1
 		var more := 1 if ELHeroEffects.extra_draw({"turns": int(hero.turns) + int(turn[who]), "skills": hero.get("skills", {})}) else 0
+		more += _script_draws(s, who, int(hero.turns) + int(turn[who]))
 		var regular := each + more
 		var intuition: bool = hero.get("spec", "NONE") == "QIHN"
 		for copy in regular + int(intuition):

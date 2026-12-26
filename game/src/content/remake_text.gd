@@ -1851,6 +1851,8 @@ const RU := {
 	"Go to parent folder.": "Перейти в родительскую папку.",
 	"Toggle the visibility of hidden files.": "Показать или скрыть скрытые файлы.",
 	# Upscaling and frame generation (ELGraphicsSDK)
+	"Rendering resolution": "Разрешение 3D",
+	"Draws the 3D map and battle scenes at this share of the screen's resolution and enlarges them. Lower is faster on older computers and softer; the interface stays sharp. FSR and DLSS set their own resolution instead.": "Рисует карту и бой в 3D в этой доле разрешения экрана и увеличивает картинку. Чем меньше, тем быстрее на старых компьютерах, но мягче; интерфейс остаётся чётким. FSR и DLSS задают своё разрешение сами.",
 	"Upscaling": "Масштабирование",
 	"Frame generation": "Генерация кадров",
 	"Quality": "Качество",
