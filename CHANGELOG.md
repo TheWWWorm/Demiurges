@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.54.0
+
+### Both games
+
+- **Rendering resolution.** A new slider in Options, Display draws the 3D maps and battles at 30–100% of the screen's resolution and enlarges them, for more frames per second on older computers. The interface stays at full sharpness. It works on Windows, Linux, macOS, Android and in the browser. NVIDIA DLSS and AMD FSR upscaling set their own resolution instead.
+
+### Etherlords II
+
+- **The smarter computer opponent now foresees what a battleground does as a turn begins.** It plans for the Active Volcano's earthquakes and storms, the Data Flow's extra card, the Lightning Generator, the Toxic Wastes, the Disturbance Generator, the Wolves dens, the Monument of Peace, the Ether Stir, the Resonating Caves, the Source of Oblivion and the rest, up to six turns of each hero ahead. The browser version does too. The original computer opponent plays as before.
+- Network duels and strategic games work with 0.52.0, 0.52.1 and 0.53.0. An online autochess table needs the same version on every machine.
+
 ## 0.53.0
 
 ### Etherlords II
