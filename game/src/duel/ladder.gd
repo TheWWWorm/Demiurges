@@ -19,7 +19,9 @@ signal match_ready(info: Dictionary)
 signal table_ready(info: Dictionary)
 signal table_moved(info: Dictionary)
 signal table_closed(id: int)
-signal match_void
+## The match does not count; `played` is false when this player had said that
+## it never began.
+signal match_void(played: bool)
 signal ranking_received(kind: String, rows: Array)
 signal failed(text: String)
 
@@ -57,6 +59,8 @@ var _hello_sent := false
 var _retry_at := 0
 var _connect_until := 0
 var _queue_again := {}
+## Attempts in a row that did not reach the server.
+var failures := 0
 ## Reports not yet sent, as the line may be down when a game ends.
 var _owed: Array[Dictionary] = []
 ## Results the server has not confirmed, {match: result}. They are sent again
@@ -132,6 +136,7 @@ func _become(next: State) -> void:
 
 func _dropped() -> void:
 	if state == State.QUEUED: _queue_again = {"mode": mode, "rules": _queue_again.get("rules", "")}
+	if state in [State.OFFLINE, State.CONNECTING]: failures += 1
 	_socket = null
 	_retry_at = Time.get_ticks_msec() + RETRY_MSEC
 	_become(State.OFFLINE)
@@ -157,12 +162,14 @@ func poll() -> void:
 func _receive(packet: Dictionary) -> void:
 	match packet.get("t"):
 		"new":
+			failures = 0
 			account = {}
 			_become(State.NEW)
 			account_changed.emit()
 		"account":
 			if packet.get("name") is not String or packet.get("ratings") is not Dictionary: return
 			account = packet
+			failures = 0
 			if state in [State.CONNECTING, State.NEW]:
 				_become(State.IDLE)
 				for packet_owed: Dictionary in _owed: send(packet_owed)
@@ -171,6 +178,8 @@ func _receive(packet: Dictionary) -> void:
 				if not _queue_again.is_empty(): find_opponent(_queue_again.mode, _queue_again.rules)
 			account_changed.emit()
 		"queued":
+			# The search was given up before the server had answered.
+			if _queue_again.is_empty(): return
 			queued_at = Time.get_ticks_msec()
 			_become(State.QUEUED)
 		"found":
@@ -199,13 +208,18 @@ func _receive(packet: Dictionary) -> void:
 			_unconfirmed = {}
 			rating_changed.emit(str(packet.get("kind", "")), int(packet.get("before", 0)), int(packet.get("after", 0)))
 		"void":
+			var played: bool = _unconfirmed.get(int(packet.get("match", 0))) != 2
 			_unconfirmed = {}
-			match_void.emit()
+			match_void.emit(played)
 		"top":
 			if packet.get("rows") is Array: ranking_received.emit(str(packet.get("kind", "")), packet.rows)
 		"error":
 			var code := str(packet.get("code", ""))
 			if code in ["version", "elsewhere"]: close()
+			# Not queued after all.
+			elif code == "busy" and state == State.IDLE and searching():
+				_queue_again = {}
+				state_changed.emit()
 			failed.emit(ERRORS.get(code, "The server of rated games refused this."))
 
 func register(name: String) -> void:
@@ -225,11 +239,17 @@ func find_opponent(wanted: String, rules: String) -> void:
 	_queue_again = {"mode": wanted, "rules": rules}
 	send({"t": "queue", "mode": wanted, "rules": rules})
 
+## Whether an opponent is looked for, also while the line is down: the search
+## then goes on by itself once it is back.
+func searching() -> bool:
+	return state == State.QUEUED or (not _queue_again.is_empty() and state in [State.OFFLINE, State.CONNECTING, State.IDLE])
+
 func stop_looking() -> void:
+	if not searching(): return
 	_queue_again = {}
-	if state != State.QUEUED: return
-	send({"t": "leave"})
-	_become(State.IDLE)
+	if state in [State.IDLE, State.QUEUED]: send({"t": "leave"})
+	if state == State.QUEUED: _become(State.IDLE)
+	else: state_changed.emit()
 
 func answer(yes: bool) -> void:
 	if state != State.FOUND: return

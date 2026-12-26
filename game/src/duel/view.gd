@@ -12521,7 +12521,7 @@ func _show_round_result() -> void:
 func _local_deck_sides() -> Array[int]:
 	var sides: Array[int] = []
 	if duel_match == null: return sides
-	if duel_match == online.bot_match: return [0]
+	if duel_match == online.bot_match and online.bot_deck != null: return [0]
 	for side: int in ([0, 1] if duel_match.hot_seat else [0]):
 		if ELLocalRoundDeck.available(duel_match, side): sides.append(side)
 	return sides

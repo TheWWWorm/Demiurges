@@ -28,11 +28,20 @@ var draft_view: ELTableDraftView
 ## The arranged duel: {"mode", "room", "role", "match" (0 at a private table),
 ## "name", "until", "live", "over"}; {} for none.
 var meeting := {}
-## A match against a computer player of a table: the match and this player's deck.
+## A match against a computer player, of a table or chosen in the rated games'
+## window (`_practice`): the match, and this player's deck of dealt cards
+## (null with a hero preset).
 var bot_match: ELDuelMatch
 var bot_deck: ELSealedDeck
 var _bot := -1
 var _building := false
+var _practice := false
+## The computer player's cards, skills and both names.
+var _bot_pool := {}
+var _bot_skills := {}
+var _bot_names: Array = ["", ""]
+## The first press on leaving a duel that has begun only warns.
+var _leaving := false
 ## The pair a duel was opened for, as "round:slot".
 var _playing := ""
 var _retry_at := 0
@@ -65,6 +74,7 @@ func open_rated(from := "el2") -> void:
 	if not view.profiles.has(from): return
 	if busy():
 		if table != null: show_table()
+		elif active() and window != null: _show_rated()
 		return
 	if edition != from and window != null:
 		window.queue_free()
@@ -79,13 +89,22 @@ func open_rated(from := "el2") -> void:
 		window.look_for.connect(func(mode: String, deck: String):
 			_deck = deck
 			ladder.find_opponent(mode, ELLadder.rules_of(profile())))
+		window.computer_wanted.connect(play_computer)
+		window.leave_wanted.connect(leave_meeting)
 		window.canceled.connect(_close_rated)
 		window.confirmed.connect(_close_rated)
+	_show_rated()
+
+func _show_rated() -> void:
+	if window == null: return
 	window.refresh()
-	window.popup_centered(window.min_size)
+	if not window.visible: window.popup_centered(window.min_size)
 
 func connect_ladder(link: ELLadder) -> void:
 	ladder = link
+	# An offer that crossed with the end of the search.
+	ladder.state_changed.connect(func():
+		if ladder.state == ELLadder.State.FOUND and busy(): ladder.answer(false))
 	ladder.match_ready.connect(_match_ready)
 	ladder.table_ready.connect(_table_ready)
 	ladder.table_closed.connect(func(id: int):
@@ -96,12 +115,18 @@ func connect_ladder(link: ELLadder) -> void:
 		if table != null: table.follow(info.get("bracket"), info.get("pair")))
 
 func _close_rated() -> void:
+	if active() and table == null:
+		# Closing the window does not leave a duel waiting unseen.
+		leave_meeting()
+		_show_rated.call_deferred()
+		return
 	if ladder == null or busy(): return
 	ladder.stop_looking()
 	ladder.close()
 
 func _match_ready(info: Dictionary) -> void:
 	if window != null: window.hide()
+	_leaving = false
 	meeting = info.merged({"until": Time.get_ticks_msec() + MEET_MSEC, "live": false, "over": false})
 	_open_duel()
 
@@ -278,6 +303,31 @@ func _open_duel() -> void:
 		return _finish(2, "Could not open the connection. %s" % error_string(result))
 	_waiting("Waiting for %s…", meeting.name)
 
+## Whether the two players of the arranged duel have reached each other.
+func _met() -> bool:
+	if meeting.live or meeting.has("returning"): return true
+	var link: ELNetworkDuel = view.network_duel
+	return link != null and link._remote != 0 and not link._joining
+
+## From the rated games' window: this player waits no longer. Until the two
+## have met nothing was played and nothing counts. After that leaving is a
+## defeat, so it is asked twice.
+func leave_meeting() -> void:
+	if not active() or table != null: return
+	if _met():
+		if not _leaving:
+			_leaving = true
+			window.say(t("The duel has begun: leaving it is a defeat. Press again to leave."))
+			return
+		give_up()
+		back()
+		window.say(t("You left the duel."))
+		return
+	var link: ELNetworkDuel = view.network_duel
+	view.network_duel = null
+	if link != null: link.close()
+	_finish(2, "You left before the duel began. It does not count.")
+
 func _waiting(text: String, value := "") -> void:
 	var line := t(text) if value.is_empty() else t(text) % value
 	if table != null:
@@ -285,8 +335,8 @@ func _waiting(text: String, value := "") -> void:
 		if table_window != null: table_window.say(line)
 	elif window != null:
 		window.arranged = true
+		if not _leaving: window.say(line)
 		window.refresh()
-		window.say(line)
 		if not window.visible: window.popup_centered(window.min_size)
 
 func hide_windows() -> void:
@@ -359,38 +409,90 @@ func back() -> void:
 	if table != null:
 		show_table()
 		if not table.pair.is_empty(): _next_at = Time.get_ticks_msec() + 1000
-	elif window != null and ladder != null and not meeting.is_empty():
-		window.refresh()
-		window.popup_centered(window.min_size)
+	elif window != null and ladder != null and (not meeting.is_empty() or _practice): _show_rated()
+	_practice = false
 	if not active(): meeting = {}
 
-# --- Computer players of a private table --------------------------------------------
+# --- Computer players ---------------------------------------------------------------
+
+## From the rated games' window: the chosen mode against the computer. It is
+## played here alone, so it works without the server and changes no rating.
+func play_computer(mode: String, deck: String) -> void:
+	if busy(): return
+	if ladder != null: ladder.stop_looking()
+	# Computer players take the empty seats of a private table.
+	if mode == "table":
+		window.hide()
+		return host_table()
+	var data := profile()
+	var seed_value := randi() & 0x7fffffff
+	var own := str(ladder.account.get("name", "")) if ladder != null else ""
+	_bot_names = [own if not own.is_empty() else t("Player"), t("Computer")]
+	_practice = true
+	bot_deck = null
+	if ELRatedWindow._own_hero(mode):
+		var shipped := ELDuelPresets.shipped(data)
+		var hero := ELDuelPresets.find(ELDuelPresets.load_user(data) + shipped, deck)
+		if hero.is_empty():
+			_practice = false
+			return window.say(t("This hero preset is no longer available for this match."))
+		# The computer brings a hero as rich as the player's.
+		var level := int(hero.resource_level)
+		if ELDuelMatch.random_pool(shipped, level, data.id).is_empty(): level = ELRatedWindow.resource_level(data)
+		return _play_bot([hero, {}], shipped, level, seed_value)
+	var sealed: int = {"same": ELSealed.SAME, "separate": ELSealed.SEPARATE}[mode]
+	var pools := ELSealed.pools(data, seed_value, sealed)
+	if pools.size() != 2:
+		_practice = false
+		return window.say(t("The game data cannot deal these cards."))
+	var skills := ELSealed.skills(data, seed_value)
+	_bot_pool = pools[1]
+	_bot_skills = skills
+	window.hide()
+	_build_deck(pools[0], skills, 0, _leave_practice)
+
+## The deck screen was left before the match began.
+func _leave_practice() -> void:
+	_building = false
+	bot_deck = null
+	back()
 
 func _build_for_bot(index: int) -> void:
 	_bot = index
+	_bot_pool = table.pools[index]
+	_bot_skills = table.skills[index]
+	_bot_names = [table.seat_name(table.seat), table.seat_name(index)]
+	_build_deck(table.pools[table.seat], table.skills[table.seat], ELRoundTable.BUILD_SECONDS if _last_choice == null else ELRoundTable.BETWEEN_SECONDS, leave_table)
+
+func _build_deck(pool: Dictionary, skills: Dictionary, seconds: int, leave: Callable) -> void:
 	_building = true
-	bot_deck = ELSealedDeck.new(profile(), table.pools[table.seat], table.skills[table.seat])
-	if _last_choice != null: bot_deck.take(_last_choice)
-	bot_deck.deadline = Time.get_ticks_msec() + (ELRoundTable.BUILD_SECONDS if _last_choice == null else ELRoundTable.BETWEEN_SECONDS) * 1000
-	if not view._open_sealed_screen(bot_deck, _begin_bot, leave_table): _begin_bot()
+	bot_deck = ELSealedDeck.new(profile(), pool, skills)
+	if table != null and _last_choice != null: bot_deck.take(_last_choice)
+	bot_deck.deadline = Time.get_ticks_msec() + seconds * 1000 if seconds > 0 else 0
+	if not view._open_sealed_screen(bot_deck, _begin_bot, leave): _begin_bot()
 
 func _begin_bot() -> void:
-	if not _building or table == null: return
+	if not _building or (table == null and not _practice): return
 	_building = false
 	view._close_round_deck()
 	_last_choice = bot_deck.choice()
 	bot_deck.deadline = 0
-	var rival := ELSealedDeck.new(profile(), table.pools[_bot], table.skills[_bot])
+	var rival := ELSealedDeck.new(profile(), _bot_pool, _bot_skills)
 	var specs := rival.specializations()
 	rival.set_specialization(specs[randi() % specs.size()])
-	var heroes: Array = [bot_preset(), ELSealed.preset(profile(), rival.pool, rival.skills, rival.choice())]
+	_play_bot([bot_preset(), ELSealed.preset(profile(), rival.pool, rival.skills, rival.choice())], [], ELDuelCosts.EL2_UNLIMITED_LEVEL, randi() & 0x7fffffff)
+
+func _play_bot(heroes: Array, pool: Array, level: int, seed_value: int) -> void:
 	var game := ELDuelMatch.new()
-	var error := game.begin(profile(), [], heroes, ELDuelCosts.EL2_UNLIMITED_LEVEL, ELSealed.ROUNDS, ELDuelMatch.RANDOM, randi() & 0x7fffffff)
+	var error := game.begin(profile(), pool, heroes, level, ELSealed.ROUNDS, ELDuelMatch.RANDOM, seed_value)
 	if not error.is_empty():
-		table.report(-1)
-		return back()
+		bot_deck = null
+		if table != null: table.report(-1)
+		back()
+		if table == null and window != null: window.say(t(error))
+		return
 	game.wins_needed = ELSealed.WINS
-	game.names = [table.seat_name(table.seat), table.seat_name(_bot)]
+	game.names = _bot_names.duplicate()
 	bot_match = game
 	hide_windows()
 	view._begin_duel_match(game)
@@ -400,6 +502,7 @@ func bot_preset() -> Dictionary:
 
 ## From the view: a deck was changed between two rounds with a computer.
 func bot_round() -> void:
+	if bot_deck == null: return
 	_last_choice = bot_deck.choice()
 	bot_match.presets[0] = bot_preset()
 

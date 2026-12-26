@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.52.1
+
+### Both games
+
+- **Rated games against the computer.** The window of rated games has a new button, **Play the computer**. It starts the chosen mode (Duel, Blind, Random Blind or Round Table) by the same rules. It works without a connection, and your rating does not change.
+- **You can always back out.** **Stop looking** now also works while the connection is down or being restored. A found duel that still waits for the other player has a **Leave the duel** button, and nothing counts if you use it. Once the duel has begun, leaving is a defeat, so the game asks twice. If the server does not answer, the window says so.
+- The battle adviser counts the attack under way and who can stop it. Creatures in the Colourless Plane, at rest or just summoned block nobody, but the estimate read them as if they could: a hero about to die to an attack was still given a fair chance. Its verdicts on your moves count the opponent's coming attack too. The computer opponent plays as before.
+- Works with 0.52.0 in network games.
+
 ## 0.52.0
 
 ### Etherlords I

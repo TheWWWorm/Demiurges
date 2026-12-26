@@ -44,6 +44,10 @@ static var smart_threat := 0.0
 static var smart_lethal := 0.0
 const FALLBACK_THREAT := 0.5
 const FALLBACK_LETHAL := 300.0
+## The same for the battle adviser, fitted to who won 1195
+## computer-vs-computer duels (see `advised_chance`).
+const ADVISED_THREAT := 0.5
+const ADVISED_LETHAL := 80.0
 ## The compiled combat lookahead (ELCombatBrain), where the library is present.
 ## A line that ends a turn is scored by `smart_brain_turns` further turns of
 ## fighting (0 = off), within `smart_brain_budget` fights; the attackers and
@@ -4158,15 +4162,17 @@ static func _threat(ctx: Context, s: ELDuel) -> float:
 
 ## Damage the defending hero would take from an attack by every creature of
 ## the side to move, after the defender's ready creatures block to spare it.
-static func incoming(s: ELDuel) -> int:
+## With `declared`, from the attackers already sent (the defence phase).
+static func incoming(s: ELDuel, declared := false) -> int:
 	var foe := s.attacker
 	var attackers: Array[Dictionary] = []
 	for c: Dictionary in s.army(foe):
-		if int(c.power) > 0 and s.can_attack(c.id): attackers.append(c)
+		if int(c.power) > 0 and (s.attacks.has(c.id) if declared else s.can_attack(c.id)): attackers.append(c)
 	if attackers.is_empty(): return 0
 	attackers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.power) > int(b.power))
-	# An attack tax leaves only the attackers the hero's ether pays for.
-	var tax := s.attack_cost(int(attackers[0].id))
+	# An attack tax leaves only the attackers the hero's ether pays for (sent
+	# attackers have paid it).
+	var tax := 0 if declared else s.attack_cost(int(attackers[0].id))
 	if tax > 0: attackers.resize(mini(attackers.size(), s.available_mana(foe) / tax))
 	# Ground creatures block first, keeping flyers and walls for what only they stop.
 	var ground: Array[Dictionary] = []
@@ -4225,6 +4231,41 @@ static func _fitted_chance(edition: String, worth: float) -> float:
 	var odds: Array = ODDS.get(edition, ODDS.el1)
 	return 1.0 / (1.0 + exp(clampf(-float(odds[0]) * (worth - float(odds[1])), -30.0, 30.0)))
 
+## The battle adviser's estimate that `side` goes on to win: `win_chance`,
+## with the attack under way counted. The worth of a position adds up what
+## each side has and does not see that creatures in the Colourless Plane, at
+## rest or just summoned stop nobody: a hero on 7 health with such an army
+## and a 9/8 flyer coming at it was given one chance in seven. In 1195
+## computer-vs-computer duels a hero that no block could save won two times
+## in a hundred and was given one chance in five.
+static func advised_chance(s: ELDuel, side: int) -> float:
+	var ctx := advised_context(s, side)
+	return worth_chance(ctx.edition, side_value(ctx, s, side) - side_value(ctx, s, 1 - side) + (exposure(ctx, s) if s.attacker == side else -exposure(ctx, s)))
+
+## What the attack the defending hero faces takes off its worth: the damage
+## its best blocks let through, and more when that kills it.
+static func exposure(ctx: Context, s: ELDuel) -> float:
+	if s.phase != ELDuel.Phase.ATTACK and s.phase != ELDuel.Phase.DEFENCE: return 0.0
+	var through := incoming(s, s.phase == ELDuel.Phase.DEFENCE)
+	if through <= 0: return 0.0
+	var health := int(s.heroes[1 - s.attacker].health)
+	return float(mini(through, health)) * ctx.threat * ctx.w[2] + (ctx.lethal if through >= health else 0.0)
+
+## The context of the battle adviser's readings: the steady weights and what
+## the opponent's coming attack costs (`_threat`). The computer opponent does
+## not use it.
+static func advised_context(duel: ELDuel, side: int) -> Context:
+	var ctx := plain_context(duel, side)
+	ctx.threat = ADVISED_THREAT
+	ctx.lethal = ADVISED_LETHAL
+	return ctx
+
+## The worth of a position a move leaves, for the side that made it, as the
+## readings of `study` weigh the end of a line.
+static func advised_worth(s: ELDuel, side: int) -> float:
+	var ctx := advised_context(s, side)
+	return side_value(ctx, s, side) - side_value(ctx, s, 1 - side) - _threat(ctx, s)
+
 ## A context that reads positions for `side` with the steady weights and
 ## nothing else of the remake's options.
 static func plain_context(duel: ELDuel, side: int) -> Context:
@@ -4245,7 +4286,7 @@ static func plain_context(duel: ELDuel, side: int) -> Context:
 ## best move is the one worth most.
 static func study(position: ELDuel) -> Dictionary:
 	if position.phase == ELDuel.Phase.FINISHED: return {}
-	var ctx := plain_context(position, position.active_side())
+	var ctx := advised_context(position, position.active_side())
 	ctx.limit = 1 if position.phase == ELDuel.Phase.ATTACK else 0
 	ctx.tracing = true
 	var root := Line.new()

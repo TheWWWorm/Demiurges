@@ -5,11 +5,12 @@ extends RefCounted
 ## judgement reads it, and a verdict on the player's last move, in the manner
 ## of a chess site's game review.
 ##
-## The estimate is ELCombatSearch.win_chance of the position as it stands, a
-## curve fitted to computer-vs-computer duels: a rough guide to who stands
+## The estimate is ELCombatSearch.advised_chance of the position as it stands,
+## a curve fitted to computer-vs-computer duels: a rough guide to who stands
 ## better, not a measured chance for the player. It counts what both players
 ## can see (armies, health, ether channels, the number of cards in each hand,
-## enchantments), never which cards a hand holds.
+## enchantments, and the attack under way with the creatures able to stop it:
+## none in the Colourless Plane is), never which cards a hand holds.
 ##
 ## A move is judged against the other moves the player had: every position in
 ## which a local player is to act is read on a worker thread
@@ -127,7 +128,7 @@ func observe(duel: ELDuel, human: bool, side: int) -> void:
 		_duel = duel.get_instance_id()
 		_from = duel.accepted_serial
 		_side = duel.active_side()
-	chance = ELCombatSearch.win_chance(ELCombatSearch.plain_context(duel, side), duel, side)
+	chance = ELCombatSearch.advised_chance(duel, side)
 	var key := ELCombatSearch._position(duel)
 	var mark := [duel.phase, duel.attacker, duel.turn_serial, duel.round_number]
 	var own := _commands(duel)
@@ -305,8 +306,7 @@ static func _exact(position: ELDuel, side: int, result: Dictionary, command: Dic
 	return found
 
 func _standing(position: ELDuel, side: int) -> float:
-	var ctx := ELCombatSearch.plain_context(position, side)
-	return ELCombatSearch.side_value(ctx, position, side) - ELCombatSearch.side_value(ctx, position, 1 - side)
+	return ELCombatSearch.advised_worth(position, side)
 
 func _judge(study: Study, worth: float) -> void:
 	if study.serial <= _judged: return

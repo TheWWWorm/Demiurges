@@ -9,7 +9,7 @@ extends RefCounted
 ##    "heroes": [{health, mana, channels, hand: [cards], enchantments: [cards],
 ##                skills: {}, spec: "NONE", turns, maximum}, {...}],
 ##    "creatures": [{card, owner, power, toughness, flags: [...], resting,
-##                   damage, sick, enchantments: [...]}]}
+##                   damage, sick, plane, enchantments: [...]}]}
 ## Creatures are given ids from 2 on, in the order listed. Anything a hero or
 ## creature is not told keeps the value of the first packed puzzle of the
 ## game (game/puzzles/<game>.json), which supplies a valid hero template.
@@ -63,6 +63,8 @@ static func build(profile: ELProfile, spec: Dictionary) -> ELDuel:
 			"toughness": int(c.get("toughness", profile.table("CombatCreatures")[String(c.card)].Toughness))}
 		# "base": the strength a creature was made with, where its card has none.
 		if c.has("base"): row.base = c.base
+		# "plane": in the second game's Colourless Plane.
+		if c.get("plane", false): row.plane = true
 		creatures[str(id)] = row
 		id += 1
 	state.creatures = creatures

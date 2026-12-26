@@ -18,6 +18,11 @@ extends SceneTree
 ##   trial's probability, luck and suppression counted; the second game's own
 ##   expectation (the computer opponent's think) and the real rolls are as
 ##   they were;
+## - the estimate counts the attack under way and who can stop it: a hero on
+##   7 health whose whole army is in the Colourless Plane (second game), at
+##   rest or just summoned, attacked by a 9/8 flyer, has next to no chance
+##   left; the same army ready to block does; the two heroes' chances still
+##   come to one, and the computer opponent's own reading is as it was;
 ## - auto combat taken up halfway takes the side's choices back
 ##   (ELPracticeAI.release_assignments), leaving attackers that had to attack
 ##   or paid a tax.
@@ -62,6 +67,7 @@ func _run() -> void:
 		_release(profile)
 		_record(profile)
 		_assignment(profile)
+		_attack_under_way(profile)
 		_grave_choice(profile)
 	if ran == 0: failures.append("no game was checked")
 	print("%d failure(s)" % failures.size())
@@ -138,6 +144,52 @@ func _assignment(profile: ELProfile) -> void:
 	advisor.finish()
 	check(cast and not last.is_empty() and String(last.move.get("kind", "")) == "cast" and String(last.move.get("card", "")) == spell,
 		"%s: %s cast with a blocker chosen is judged as the cast (%s, %s)" % [game, spell, _grade(last), str(last.get("move", {}))])
+
+# --- 1b: the attack under way ---------------------------------------------------
+
+## A hero on 7 health with four 3/3 flyers and a 9/8 flyer coming at it;
+## `state` keeps the four from blocking. The cards are as printed: a position
+## with a creature in the plane restores to the printed strengths.
+func _flyer_fixture(profile: ELProfile, phase: String, state: Dictionary) -> ELDuel:
+	var creatures: Array = []
+	for i in 4:
+		var c := {"card": "WNMG", "owner": 0}
+		c.merge(state)
+		creatures.append(c)
+	creatures.append({"card": "RDDG", "owner": 1})
+	var position := {"attacker": 1, "phase": phase, "heroes": [{"health": 7, "maximum": 20, "mana": 0}, {"health": 20, "mana": 0}], "creatures": creatures}
+	if phase == "defence": position.attacks = [6]
+	return Fixtures.build(profile, position)
+
+func _estimate(duel: ELDuel, side: int) -> float:
+	var advisor := ELCombatAdvisor.new()
+	advisor.observe(duel, false, side)
+	advisor.finish()
+	return advisor.chance
+
+func _attack_under_way(profile: ELProfile) -> void:
+	var game := profile.id
+	var states := {"at rest": {"resting": true}, "just summoned": {"sick": true}}
+	if game == "el2": states["in the Colourless Plane"] = {"plane": true}
+	for phase: String in ["attack", "defence"]:
+		var ready := _flyer_fixture(profile, phase, {})
+		if ready == null:
+			check(false, "%s: the flyer's position restores" % game)
+			return
+		var open := _estimate(ready, 0)
+		for state: String in states:
+			var duel := _flyer_fixture(profile, phase, states[state])
+			var chance := _estimate(duel, 0)
+			check(chance < 0.05 and chance < open - 0.1, "%s, %s: with its army %s a hero about to die has little chance (%.3f, ready to block %.3f)" % [game, phase, state, chance, open])
+			check(absf(chance + _estimate(duel, 1) - 1.0) < 0.0001, "%s, %s: and the two chances come to one" % [game, phase])
+	# A blocker already chosen goes on counting as one.
+	var blocking := _flyer_fixture(profile, "defence", {})
+	var before := _estimate(blocking, 0)
+	var taken := blocking.assign_block(2, 6)
+	check(taken and _estimate(blocking, 0) >= before - 0.0001, "%s: choosing the block that saves the hero does not lower the estimate (%.3f, %.3f)" % [game, before, _estimate(blocking, 0)])
+	# The computer opponent reads positions without the adviser's terms.
+	var plain := ELCombatSearch.plain_context(_flyer_fixture(profile, "attack", {}), 0)
+	check(plain.threat == 0.0 and plain.lethal == 0.0, "%s: the computer opponent's reading is as it was" % game)
 
 # --- 2: the command's whole identity ------------------------------------------
 

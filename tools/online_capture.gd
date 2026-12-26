@@ -6,6 +6,9 @@ extends SceneTree
 ## Etherlords I), table (a private table of
 ## four with one guest and computers), rated_table (the server's table),
 ## return (a dropped connection), join (a table's code typed into the lobby),
+## computer (the modes of the rated games against the computer, without a
+## server; computer_first in Etherlords I), cancel (every way out of a search
+## and of a duel that waits),
 ## looks (a table of eight with computers; for pictures in each language).
 ##
 ## It needs a local server (`npx wrangler dev`), named by DEMIURGES_RELAY and
@@ -399,6 +402,166 @@ func _return() -> void:
 	online.ladder.forget()
 	await frames(30)
 
+## A button of the rated games' window by its text; null when it is not shown.
+func _shown(text: String) -> Button:
+	for button: Button in view.online.window.find_children("*", "Button", true, false):
+		if button.text == view.online.t(text) and button.is_visible_in_tree(): return button
+	return null
+
+func _status() -> String:
+	return view.online.window._status.text
+
+## The rated games' modes against the computer while no server answers.
+func _computer() -> void:
+	var online: ELOnlineGames = view.online
+	OS.set_environment("DEMIURGES_LADDER", "ws://127.0.0.1:9/ladder")
+	online.connect_ladder(ELLadder.new(Crypto.new().generate_random_bytes(32).hex_encode()))
+	await _press("MSGameSpy")
+	want(await until(func() -> bool: return online.ladder.failures > 1, 40.0), "no server answers")
+	await frames(3)
+	want(_status() == online.t("The server of rated games does not answer. Trying again…"), "and the window says so")
+	await shot("1-offline")
+	for mode in ELLadder.modes(view.profiles[edition]):
+		if mode == "table": continue
+		online.window._modes.select(ELLadder.modes(view.profiles[edition]).find(mode))
+		online.window._modes.item_selected.emit(online.window._modes.selected)
+		await shot("2-%s" % mode)
+		var button := _shown("Play the computer")
+		if not want(button != null and not button.disabled, "%s: the computer can be played" % mode): return
+		button.pressed.emit()
+		await frames(5)
+		if mode in ["same", "separate"]:
+			if not want(view._round_deck != null and not online.window.visible, "%s: the deck screen opens" % mode): return
+			# Left before it began, then begun again.
+			view._round_deck.surrendered.emit()
+			view._round_deck.surrendered.emit()
+			await frames(5)
+			want(online.window.visible and not online.busy(), "%s: the deck screen can be left" % mode)
+			_shown("Play the computer").pressed.emit()
+			await _computer_match()
+		else: await _own_hero_match()
+		# The summary of the match, then the rated games.
+		if view.front_menu.screen in ["duel_round", "duel_result"]: view.front_menu.duel_round_closed.emit(true)
+		if not want(await until(func() -> bool: return online.window.visible and not online.busy() and view.duel_match == null, 10.0), "%s: the rated window returns" % mode): return
+	# A match with an own hero after dealt cards has nothing of theirs left,
+	# and is left in the middle.
+	online.window._modes.select(0)
+	online.window._modes.item_selected.emit(0)
+	_shown("Play the computer").pressed.emit()
+	await frames(5)
+	want(online.bot_match != null and online.bot_deck == null and view._round_deck == null, "a match with an own hero follows without the dealt deck")
+	want(await until(func() -> bool: return view.duel_match != null and view.duel.phase != ELDuel.Phase.FINISHED and not view.front_menu.is_visible_in_tree()), "another match starts")
+	view._show_front_menu()
+	want(await until(func() -> bool: return online.window.visible and not online.busy(), 10.0), "and is left for the rated window")
+	await shot("3-left")
+
+func _own_hero_match() -> void:
+	var online: ELOnlineGames = view.online
+	for i in 2:
+		if not want(await until(func() -> bool: return online.bot_match != null and view.duel_match == online.bot_match and view.duel.phase != ELDuel.Phase.FINISHED), "round %d with an own hero starts" % (i + 1)): return
+		await frames(30)
+		if i == 0: await shot("hero-battle")
+		view.duel.heroes[1].health = 0
+		view.duel._check_winner()
+		if not want(await until(func() -> bool: return view.match_result_shown, 40.0), "round %d with an own hero ends" % (i + 1)): return
+		await shot("hero-round-%d" % (i + 1))
+		view.front_menu.duel_round_closed.emit(true)
+		await frames(5)
+		if i == 0 and view._round_deck != null: view._round_deck.accept()
+	want(await until(func() -> bool:
+		if view.front_menu.screen == "duel_result" and online.bot_match != null: view.front_menu.duel_round_closed.emit(true)
+		return online.bot_match == null), "the match with an own hero is over")
+
+## Every way out of a search and of a duel that waits.
+func _cancel() -> void:
+	await _own_account()
+	var online: ELOnlineGames = view.online
+	var ladder := online.ladder
+	var live := OS.get_environment("DEMIURGES_LADDER")
+	online.window._look()
+	want(await until(func() -> bool: return ladder.state == ELLadder.State.QUEUED), "the search begins")
+	# The line drops while an opponent is looked for.
+	OS.set_environment("DEMIURGES_LADDER", "ws://127.0.0.1:9/ladder")
+	ladder._socket.close()
+	want(await until(func() -> bool: return ladder.state == ELLadder.State.OFFLINE), "the line drops during the search")
+	await frames(3)
+	want(_status() == online.t("The connection was lost. The search goes on when it is back."), "the window tells that the search goes on")
+	await shot("cancel-1-dropped")
+	var stop := _shown("Stop looking")
+	if not want(stop != null and not stop.disabled, "the search can be stopped without a connection"): return
+	stop.pressed.emit()
+	OS.set_environment("DEMIURGES_LADDER", live)
+	want(await until(func() -> bool: return ladder.state == ELLadder.State.IDLE), "the line is back")
+	await frames(60)
+	want(ladder.state == ELLadder.State.IDLE and not ladder.searching(), "and the stopped search does not begin again")
+	# Stopped before the server has answered.
+	online.window._look()
+	online.window._look()
+	await frames(60)
+	want(ladder.state == ELLadder.State.IDLE, "a search stopped at once stays stopped")
+	# An arranged duel the other player has not reached yet.
+	var kind := ELLadder.modes(view.profiles[edition])[0]
+	var rules := ELLadder.rules_of(view.profiles[edition])
+	var other := await _account("Rival")
+	online.window._look()
+	other.find_opponent(kind, rules)
+	if not want(await until(func() -> bool: return ladder.state == ELLadder.State.FOUND and other.state == ELLadder.State.FOUND), "an opponent is found"): return
+	ladder.answer(true)
+	other.answer(true)
+	want(await until(func() -> bool: return online.active() and online.window.visible), "the duel is arranged")
+	var id := other_match(online)
+	# The line of the ladder has nothing to say about it.
+	ladder._socket.close()
+	await until(func() -> bool: return ladder.state == ELLadder.State.OFFLINE)
+	await frames(3)
+	want(_status().contains(str(online.meeting.get("name", "?"))), "the window goes on waiting for the opponent (%s)" % _status())
+	await shot("cancel-2-meeting")
+	want(await until(func() -> bool: return ladder.state == ELLadder.State.IDLE), "the ladder is back")
+	var leave := _shown("Leave the duel")
+	if not want(leave != null, "the waiting duel can be left"): return
+	leave.pressed.emit()
+	await frames(5)
+	want(not online.active() and view.network_duel == null and online.window.visible and _shown("Find an opponent") != null, "at once, as nothing was played")
+	await shot("cancel-3-left")
+	# This player is free again before the other one has given up.
+	online.window._look()
+	want(await until(func() -> bool: return ladder.state == ELLadder.State.QUEUED, 5.0), "and another opponent can be looked for")
+	online.window._look()
+	other.report(id, 2)
+	await frames(60)
+	want(int(ladder.account.ratings[kind].rating) == 100 and int(ladder.account.ratings[kind].losses) == 0, "no rating changes")
+	want(_status() == online.t("The duel was not played, so it does not count."), "the server agrees (%s)" % _status())
+	# The same with the window's own button.
+	online._match_ready({"match": 0, "mode": "same", "room": ELRelayPeer.new_code(), "role": "host", "name": "Rival"})
+	await frames(20)
+	online.window.get_ok_button().pressed.emit()
+	await frames(10)
+	want(not online.active() and online.window.visible, "closing the window leaves a waiting duel")
+	# Once both are there, leaving is a defeat and is asked twice.
+	var link := ELNetworkDuel.new()
+	link.relay_room = ELRelayPeer.new_code()
+	link.sealed_dealt.connect(func(): pass)
+	link.host(view.profiles.el2, ELNetworkDuel.PORT, "", ELDuelMatch.arenas(view.profiles.el2)[0], ELRatedWindow.resource_level(view.profiles.el2), ELSealed.ROUNDS, false, ELSealed.TURN_SECONDS, ELSealed.DECK_SECONDS, ELSealed.SAME)
+	polls.append(link.poll.bind(true))
+	await create_timer(1.5).timeout
+	online._match_ready({"match": 0, "mode": "same", "room": link.relay_room, "role": "guest", "name": "Rival"})
+	want(await until(func() -> bool: return view._round_deck != null, 30.0), "both players meet")
+	view._round_deck.accept()
+	await frames(10)
+	leave = _shown("Leave the duel")
+	if not want(leave != null, "the player waits for the other one's deck"): return
+	online.window.get_ok_button().pressed.emit()
+	await frames(10)
+	want(online.active() and online.window.visible and _status() == online.t("The duel has begun: leaving it is a defeat. Press again to leave."), "the first press warns")
+	await shot("cancel-4-warned")
+	leave.pressed.emit()
+	await frames(10)
+	want(not online.active() and online.window.visible and _status() == online.t("You left the duel."), "the second leaves")
+	want(await until(func() -> bool: return link._peer == null, 10.0) and link.ending == "left", "and the other player is told at once")
+	ladder.forget()
+	other.forget()
+	await frames(30)
+
 ## The client types a table's code into the lobby.
 func _join() -> void:
 	var online: ELOnlineGames = view.online
@@ -486,6 +649,8 @@ func _run() -> void:
 		"rated_table": await _rated_table()
 		"return": await _return()
 		"join": await _join()
+		"computer", "computer_first": await _computer()
+		"cancel": await _cancel()
 		"looks": await _looks()
 		_: await _table()
 	print("online capture: %d failures" % failures)

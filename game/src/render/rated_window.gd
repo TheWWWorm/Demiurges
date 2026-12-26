@@ -4,6 +4,10 @@ extends AcceptDialog
 ## and the table of ratings.
 
 signal look_for(mode: String, deck: String)
+## A match against the computer, which needs no server and is not rated.
+signal computer_wanted(mode: String, deck: String)
+## The player does not want to wait for the arranged duel any longer.
+signal leave_wanted
 
 
 var profile: ELProfile
@@ -19,7 +23,10 @@ var _found_text := Label.new()
 var _nickname := LineEdit.new()
 var _modes := OptionButton.new()
 var _decks := OptionButton.new()
+var _start: Control
 var _find := Button.new()
+var _computer := Button.new()
+var _leave: Control
 var _status := Label.new()
 var _kinds := OptionButton.new()
 var _search := LineEdit.new()
@@ -29,8 +36,12 @@ var _key := LineEdit.new()
 var _delete := Button.new()
 var _deleting := false
 var _said := false
-## Whether a found game is being set up or played.
-var arranged := false
+## Whether a found game is being set up or played, and what it waits for.
+var arranged := false:
+	set(value):
+		arranged = value
+		if not value: _waiting = ""
+var _waiting := ""
 
 func t(text: String) -> String:
 	return ELRemakeText.t(text, profile)
@@ -100,9 +111,19 @@ func build(source: ELProfile, link: ELLadder) -> void:
 	_decks.clip_text = true
 	_decks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_play.add_child(_decks)
+	_start = _row(fields)
+	_start.alignment = BoxContainer.ALIGNMENT_CENTER
 	_find.pressed.connect(_look)
-	_find.custom_minimum_size.x = 190
-	_play.add_child(_find)
+	_find.custom_minimum_size.x = 230
+	_start.add_child(_find)
+	_computer.text = t("Play the computer")
+	_computer.tooltip_text = t("A game against the computer by the same rules. Your rating does not change.")
+	_computer.pressed.connect(func(): computer_wanted.emit(_mode_list[_modes.selected], _own_deck()))
+	_computer.custom_minimum_size.x = 230
+	_start.add_child(_computer)
+	_leave = _row(fields)
+	_leave.alignment = BoxContainer.ALIGNMENT_CENTER
+	_leave.add_child(_button("Leave the duel", func(): leave_wanted.emit()))
 	_found = _row(fields)
 	_found_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_found.add_child(_found_text)
@@ -156,7 +177,7 @@ func build(source: ELProfile, link: ELLadder) -> void:
 			DisplayServer.window_request_attention())
 	ladder.account_changed.connect(refresh)
 	ladder.failed.connect(func(text: String): say(t(text)))
-	ladder.match_void.connect(func(): say(t("The two results did not agree, so the game does not count.")))
+	ladder.match_void.connect(func(played: bool): say(t("The two results did not agree, so the game does not count." if played else "The duel was not played, so it does not count.")))
 	ladder.rating_changed.connect(func(kind: String, before: int, after: int):
 		say(t("%s: your rating went from %d to %d.") % [kind_title(profile, kind), before, after])
 		ask())
@@ -212,9 +233,12 @@ static func _own_hero(mode: String) -> bool:
 	return mode in ["duel", "first_duel"]
 
 func _look() -> void:
-	if ladder.state == ELLadder.State.QUEUED: return ladder.stop_looking()
-	var mode := _mode_list[_modes.selected]
-	look_for.emit(mode, str(_decks.get_selected_metadata()) if _own_hero(mode) and _decks.item_count > 0 else "")
+	if ladder.searching(): return ladder.stop_looking()
+	look_for.emit(_mode_list[_modes.selected], _own_deck())
+
+## The hero preset chosen for a mode played with one.
+func _own_deck() -> String:
+	return str(_decks.get_selected_metadata()) if _own_hero(_mode_list[_modes.selected]) and _decks.item_count > 0 else ""
 
 func ask() -> void:
 	ladder.ask_ranking(_kind_list[_kinds.selected], _search.text.strip_edges())
@@ -234,6 +258,7 @@ func _show_ranking(kind: String, rows: Array) -> void:
 
 func say(text: String) -> void:
 	_said = true
+	if arranged: _waiting = text
 	_status.text = text
 
 func refresh() -> void:
@@ -248,23 +273,35 @@ func refresh() -> void:
 		_rows[kind].text = "%s\n%s" % [kind_title(profile, kind), t("%d, level %d") % [int(row.rating), int(row.level)]]
 		if int(row.place) > 0: _rows[kind].text += "\n" + t("Place %d") % int(row.place)
 	_new.visible = state == ELLadder.State.NEW
-	_play.visible = state in [ELLadder.State.IDLE, ELLadder.State.QUEUED] and not arranged
+	var free := not arranged and state not in [ELLadder.State.FOUND, ELLadder.State.ACCEPTED]
+	var searching := ladder.searching()
+	_play.visible = free
+	_start.visible = free
+	_leave.visible = arranged
 	_found.visible = state in [ELLadder.State.FOUND, ELLadder.State.ACCEPTED]
-	var queued := state == ELLadder.State.QUEUED
-	_find.text = t("Stop looking" if queued else "Find an opponent")
-	_modes.disabled = queued
+	_find.text = t("Stop looking" if searching else "Find an opponent")
+	_modes.disabled = searching
 	_decks.visible = _own_hero(_mode_list[_modes.selected])
-	_decks.disabled = queued
-	_find.disabled = not queued and _decks.visible and _decks.item_count == 0
-	_key_row.visible = state in [ELLadder.State.IDLE, ELLadder.State.NEW] and not arranged
+	_decks.disabled = searching
+	var heroless := _decks.visible and _decks.item_count == 0
+	_find.disabled = not searching and (heroless or state != ELLadder.State.IDLE)
+	_computer.disabled = heroless
+	_key_row.visible = state in [ELLadder.State.IDLE, ELLadder.State.NEW] and not arranged and not searching
 	_delete.visible = known
 	_delete.text = t("Delete for good" if _deleting else "Delete account")
 	tick()
 
 func tick() -> void:
+	# What the line to the server does is of no interest while a duel waits.
+	if arranged:
+		_status.text = _waiting
+		return
 	match ladder.state:
 		ELLadder.State.OFFLINE, ELLadder.State.CONNECTING:
-			if not _said: _status.text = t("Connecting to the server of rated games…")
+			if _said: return
+			if ladder.searching(): _status.text = t("The connection was lost. The search goes on when it is back.")
+			elif ladder.failures > 1: _status.text = t("The server of rated games does not answer. Trying again…")
+			else: _status.text = t("Connecting to the server of rated games…")
 		ELLadder.State.NEW:
 			if not _said: _status.text = t("Choose the nickname other players will see. No e-mail or password is needed.")
 		ELLadder.State.IDLE:

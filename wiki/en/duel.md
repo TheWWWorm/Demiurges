@@ -55,7 +55,9 @@ Between Etherlords II rounds, select **Change deck** on the score screen if your
 - **Duel** is played with a hero of your own, up to resource level 3 in Etherlords II and 5 in Etherlords, first to two wins, with 120 seconds for each phase. Etherlords II also has **Blind**, **Random Blind** and **Round Table** with the rules below.
 - Etherlords II has three ratings: for duels, for Blind and Random Blind together, and for the Round Table. Etherlords duels have a separate one. Each starts at 100. Your level comes from your rating, and the winner takes the loser's stake: 25 points at the start. A rating never falls below 100.
 - The search begins with players of your level and widens the longer you wait. A Round Table starts with eight players, or with four after half a minute.
-- Leaving a rated game counts as a loss. If your connection drops, the game tries to bring you back. If the two players' results contradict each other, the game does not count.
+- **Play the computer** starts the chosen mode against the computer, by the same rules and with a hero as rich as yours in **Duel**. It needs no connection and does not change your rating. For the Round Table it opens a table of your own, where computer players take the empty seats.
+- **Stop looking** ends the search at any time, also while the connection is down. While a found duel still waits for the other player, **Leave the duel** ends it and nothing counts.
+- Leaving a rated game that has begun counts as a loss. If your connection drops, the game tries to bring you back. If the two players' results contradict each other, the game does not count.
 - Only the first five rated games a day between the same two players count.
 - **Copy key** lets you use the same account on another device. Whoever has the key has the account. **Delete account** removes the nickname and its ratings for good.
 
