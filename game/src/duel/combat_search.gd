@@ -343,8 +343,10 @@ static var smart_engine_plans := 0
 ## How many phases ahead the engine may read a position small enough to be
 ## read that far within its budget; 0 keeps to `smart_engine_phases`. Reading
 ## every position six phases ahead instead costs three times the thinking
-## and wins less (57 in 100 against 62 in the first game).
-static var smart_engine_reach := 8
+## and wins less (57 in 100 against 62 in the first game). Past 8 a further
+## reading changes the choice only if the new command is worth more over the
+## last two readings together. 12 won no more duels than 8, and 10 no fewer.
+static var smart_engine_reach := 10
 ## Remake option: before its usual reading the engine looks for a win that
 ## no defence stops, within this many of its own turns (0 for never). Every
 ## command of both heroes is read there and nothing is weighed, so what it

@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 ### Both games
 
 - **No more crawling grain under spells with DLSS Ray Reconstruction.** With path tracing on, the ground lit by a spell or a summoning filled with flickering specks, most of all on snow at night and while the spell faded. It now stays clean, and bright flames keep their brightness as before.
+- The smarter computer opponent is smarter.
 
 ## 0.55.0
 

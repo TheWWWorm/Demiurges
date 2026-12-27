@@ -937,6 +937,11 @@ typedef struct {
 	const atomic_int *proof_status;
 	SearchActivity *activity;
 	int worker_limit, root_workers, follow_frame_limit;
+	/* The first commands read to their end in the pass under way: whether the
+	 * one tried first is among them, and the best of them with its worth. A
+	 * pass cut short still says that much. */
+	int whole_first, whole_first_value, whole_value, whole_found;
+	int32_t whole_best[4];
 	/* Steps left at the next node reached by a sequence of forced commands. */
 	int forced_steps;
 	const SearchGroup *group;
@@ -1216,6 +1221,7 @@ typedef struct { uint32_t mask; int score; } Set;
 static inline int imin(int a, int b) { return a < b ? a : b; }
 static inline int64_t imin64(int64_t a, int64_t b) { return a < b ? a : b; }
 static inline int imax(int a, int b) { return a > b ? a : b; }
+static inline int64_t imax64(int64_t a, int64_t b) { return a > b ? a : b; }
 
 /* The duel's own sequence of chance. */
 static inline int throw_next(State *s) {
@@ -9772,7 +9778,7 @@ static void read_root_choices(void *data) {
  * The caller consumes the same queue. Workers share the existing cache, the
  * incumbent score and the next move index. */
 static int parallel_root(Search *x, const State *s, Move *moves, Plan *plans, int count,
-		int phases, int steps, int side, int maximise, int compare_health, Move *best, Move *line, int *length, int *value) {
+		int phases, int steps, int side, int maximise, int compare_health, int root, Move *best, Move *line, int *length, int *value) {
 	int proof_running = x->proof_status && atomic_load(x->proof_status) == PROOF_RUNNING;
 	int limit = imin(imin(x->root_workers, allowed_workers(x)) - proof_running, count);
 	if (limit < 2 || count < 3 || steps < 3 || x->nodes < 512 || x->bans || x->goal.active
@@ -9834,8 +9840,20 @@ static int parallel_root(Search *x, const State *s, Move *moves, Plan *plans, in
 			if ((maximise ? a->value > b->value : a->value < b->value)
 					|| (a->value == b->value && a->health > b->health)) winner = i;
 		}
+		if (root) {
+			for (int i = 0; i < count; i++)
+				if (batch->choices[i].length && same_move(&moves[i], best)) {
+					x->whole_first = 1;
+					x->whole_first_value = batch->choices[i].value;
+				}
+			x->whole_found = winner >= 0;
+		}
 		if (winner >= 0) {
 			RootChoice *choice = &batch->choices[winner];
+			if (root) {
+				memcpy(x->whole_best, &choice->line[0], sizeof(Move));
+				x->whole_value = choice->value;
+			}
 			*best = choice->line[0];
 			*value = choice->value;
 			*length = choice->length;
@@ -10064,7 +10082,7 @@ static int search_moves(Search *x, State *s, int phases, int steps, int alpha, i
 	int compare_health = best != NULL && maximise && !x->proof && s->phase == 1;
 	Move reply = { 0 };
 	if (x->root_workers > 1 && (best || forced_reply) && parallel_root(x, s, moves, plans, count, phases, steps,
-			side, maximise, compare_health, best ? best : &reply, line, line_length, &value)) {
+			side, maximise, compare_health, best != NULL, best ? best : &reply, line, line_length, &value)) {
 		if (forced_reply) remember_search_choice(x, entry, key, &reply, phases, steps, value, low, high);
 		return value;
 	}
@@ -10120,6 +10138,17 @@ static int search_moves(Search *x, State *s, int phases, int steps, int alpha, i
 			v = search_moves(x, &t, next_phases, steps - 1, floor, ceiling, NULL, NULL, line ? below : NULL, line ? &below_length : NULL);
 		if (extend_forced) x->forced_steps = best ? 0 : steps;
 		v -= penalty;
+		if (best && !x->aborted && !x->timed) {
+			if (first && same_move(&moves[i], first)) {
+				x->whole_first = 1;
+				x->whole_first_value = v;
+			}
+			if (!x->whole_found || (maximise ? v > x->whole_value : v < x->whole_value)) {
+				x->whole_found = 1;
+				memcpy(x->whole_best, &moves[i], sizeof(Move));
+				x->whole_value = v;
+			}
+		}
 		/* A command whose reading the clock cut short is not held against
 		 * those read whole, unless it is the only one read at all. */
 		if (x->timed && played > 1) {
@@ -10982,6 +11011,34 @@ static int write_first_proof(const Search *x, const State *s, const FirstProof *
 	return 11 + p->length * 4;
 }
 
+/* A reading that ends after the engine's own turn flatters it, one that ends
+ * after the other hero's frightens it, and each further one swings the other
+ * way. So a further reading changes the choice only where the new command is
+ * worth more than the old one over that reading and the one before together:
+ * `before` is what the old one was worth then, and the new one is read again
+ * that far. Without time left for that the choice stands. The first two
+ * readings past the usual one, a turn of each hero, are simply followed. */
+static int change_holds(Search *x, const State *s, const Move *now, int before, int phases, int steps, double until) {
+	State t;
+	copy_position(&t, s);
+	if (now->kind >= 9 || !apply_command(x, &t, (const int32_t *)now)) return 1;
+	int spent = phases_spent(x, s, &t, now->kind);
+	int64_t budget = x->budget;
+	double deadline = x->deadline;
+	int timed = x->timed, aborted = x->aborted, gain = x->whole_value - x->whole_first_value;
+	x->aborted = 0;
+	x->budget = imax64(x->budget, x->nodes) + budget / 8;
+	if (deadline > 0) set_clock(x, until);
+	int v = search_moves(x, &t, imax(0, phases - spent), imax(1, steps - 1), -2 * WIN, 2 * WIN, NULL, NULL, NULL, NULL);
+	if (harms_own(x, s, x->ai, now)) v -= harm_margin(x);
+	int read = !x->aborted && !x->timed;
+	x->budget = budget;
+	x->deadline = deadline;
+	x->timed = timed;
+	x->aborted = aborted;
+	return read && (int64_t)gain + v > before;
+}
+
 static int run_search_group(const int32_t *in, int64_t length, int32_t *out, const SearchGroup *group) {
 	Search x;
 	State s;
@@ -11295,15 +11352,6 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 			for (int k = 0; k < kept_length; k++) kept[k] = line[k];
 			if (x.nodes >= x.budget) break;
 		}
-		x.root_workers = 0;
-		if (worker) {
-			x.proof_status = NULL;
-			finish_proof_worker(worker, &proof);
-			if (proof.won) {
-				free(x.table);
-				return write_first_proof(&x, &s, &proof, steps, x.nodes, out);
-			}
-		}
 		int settled = proof.settled, cut = proof.cut, unknown = proof.unknown;
 		proved = proof.nodes;
 		/* With most of the budget still unspent the position is a small one,
@@ -11318,7 +11366,8 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 		/* When one enemy can kill our hero on its next attack, an extension
 		 * ending after our own turn can reward spending the last blocker.
 		 * Compare the positions after both heroes have had their turn. */
-		int extension = 2;
+		int extension = 2, rethink = 0, read_steps = steps;
+		int mine = (s.phase == 0 ? s.attacker : 1 - s.attacker) == x.ai;
 		if (!x.goal.active && turns == 4 && s.phase == 0 && s.attacker == x.ai) {
 			for (int i = 0; i < s.n; i++) {
 				const Unit *foe = &s.u[i];
@@ -11344,9 +11393,23 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 				 * middle of a turn, and lines of unlike length are then weighed
 				 * at unlike moments. */
 				int further = imin(MAX_COMMANDS, steps * phases / imax(1, turns));
+				x.whole_first = x.whole_found = 0;
 				int v = search_moves(&x, &s, phases, further, -2 * WIN, 2 * WIN, &found, &best, line, &line_length);
 				if (x.aborted) {
 					x.aborted = 0;
+					/* The command chosen before is read first. Read whole this
+					 * far and beaten by another read as far, it is given up,
+					 * though the rest of the pass was not reached: only the
+					 * line past the new command is left to be thought over. */
+					if (!confirm_pass && mine && x.whole_first && x.whole_found && x.whole_value < WIN && x.whole_value > -WIN
+							&& !same_move((const Move *)x.whole_best, &best) && !gives_up_block(&x, &s, &best, (const Move *)x.whole_best)
+							&& change_holds(&x, &s, (const Move *)x.whole_best, value, x.far > 0 ? x.far : imax(1, turns), read_steps, until)) {
+						memcpy(&best, x.whole_best, sizeof(Move));
+						value = x.whole_value;
+						kept[0] = best;
+						kept_length = 1;
+						rethink = 1;
+					}
 					break;
 				}
 				/* Two extra phases see one more hero's turn. If passing now
@@ -11355,11 +11418,35 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 				confirm_pass = !x.goal.active && (phases - turns) % 4 == 2 && phases + 2 <= max_phases
 					&& v > -WIN && v < WIN && gives_up_block(&x, &s, &best, &found);
 				if (confirm_pass) continue;
+				if (!x.goal.active && mine && phases > imax(1, turns) + 4 && v < WIN && v > -WIN && x.whole_first && x.whole_first_value > -WIN && !same_move(&best, &found)
+						&& !change_holds(&x, &s, &found, value, x.far > 0 ? x.far : imax(1, turns), read_steps, until)) {
+					value = x.whole_first_value;
+					x.far = phases;
+					read_steps = further;
+					continue;
+				}
+				read_steps = further;
 				best = found;
 				value = v;
 				kept_length = imin(line_length, MAX_LINE);
 				for (int k = 0; k < kept_length; k++) kept[k] = line[k];
 				x.far = phases;
+			}
+			x.root_workers = 0;
+			/* The forced win is looked for on its own core while the
+			 * readings above go on; what it found is asked for here. */
+			if (worker) {
+				x.proof_status = NULL;
+				finish_proof_worker(worker, &proof);
+				worker = NULL;
+				if (proof.won) {
+					free(x.table);
+					return write_first_proof(&x, &s, &proof, steps, x.nodes, out);
+				}
+				settled = proof.settled;
+				cut = proof.cut;
+				unknown = proof.unknown;
+				proved = proof.nodes;
 			}
 			/* A win the usual reading foresees is no fact: it keeps to the
 			 * likeliest commands of a crowded board, and the other hero's way out
@@ -11407,7 +11494,7 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 		 * board and to so many commands a line, and a loss can hide past
 		 * either - or a way out of one, where that reading sees none: then
 		 * the command that holds out longest is the one given. */
-		int guarded = 0, rethink = 0;
+		int guarded = 0;
 		if (x.guard > 0 && value < WIN && best.kind < 9) {
 			Search g = x;
 			g.ai = 1 - x.ai;
@@ -11416,7 +11503,7 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 			g.guarding = 1;
 			int64_t part = imax(1000, (int)(x.budget * imax(1, x.guard_share) / 100));
 			int read_phases = x.far > 0 ? x.far : imax(1, turns);
-			int read_steps = x.far > 0 ? imin(MAX_COMMANDS, steps * x.far / imax(1, turns)) : imax(1, reached);
+			int guard_steps = x.far > 0 ? imin(MAX_COMMANDS, steps * x.far / imax(1, turns)) : imax(1, reached);
 			Move answer = { 0, 0, 0, 0 }, answers[MAX_LINE];
 			int answers_length = 0, whole = 0, ran_out = 0, lost = 0, unread = 0;
 			int64_t read = 0;
@@ -11461,7 +11548,7 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 						x.aborted = 0;
 						x.budget = x.nodes + part;
 						set_clock(&x, until);
-						int v = search_moves(&x, &s, read_phases, read_steps, -2 * WIN, 2 * WIN, &found, NULL, line, &line_length);
+						int v = search_moves(&x, &s, read_phases, guard_steps, -2 * WIN, 2 * WIN, &found, NULL, line, &line_length);
 						x.budget = allowed;
 						x.aborted = 0;
 						if (found.kind < 0) break;
@@ -11503,7 +11590,7 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 							x.budget = x.nodes + part;
 							set_clock(&x, until);
 							int spent = phases_spent(&x, &s, &u, escape.kind);
-						int v = search_moves(&x, &u, imax(0, read_phases - spent), imax(1, read_steps - 1), -2 * WIN, 2 * WIN, NULL, NULL, below, &below_length);
+						int v = search_moves(&x, &u, imax(0, read_phases - spent), imax(1, guard_steps - 1), -2 * WIN, 2 * WIN, NULL, NULL, below, &below_length);
 							x.budget = allowed;
 							x.aborted = 0;
 						if (!defending_loss || v > -WIN || health > defended_health) {
