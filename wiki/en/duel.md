@@ -32,7 +32,7 @@ In a duel against another player over the network, or against the **Smarter** co
 
 Press and hold on your opponent's portrait and choose **Mute** to stop seeing what they say, for all rounds of a network match. **Unmute** is in the same place. A short click on either portrait does what it always did.
 
-The computer now and then greets you, praises a strong turn and admits a bad one of its own. When it is far ahead and has just turned the duel, it may be drily polite. It only reacts to what both players can see, and never hints at its hand. The Easy and Original levels and wild creatures don't speak.
+The computer now and then greets you, praises a strong turn and admits a bad one of its own. When it is far ahead and has just turned the duel, it may be drily polite. It judges the battle as the **Smarter** computer reads it, by how much a turn changed the chance to win. The Easy and Original levels and wild creatures don't speak.
 
 In network play both players need 0.55.0 or later; on a shared strategic map its host does too. The option **Emotes** (Options, Interface) turns all of this off.
 
