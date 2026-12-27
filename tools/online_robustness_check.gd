@@ -43,6 +43,7 @@ func _run() -> void:
 		_silent_host(el2)
 		_replay_terminal(el2)
 	_persisted_token()
+	_relay_leave()
 	_relay_limits()
 	print("online robustness check: %d failures" % failures.size())
 	quit(1 if not failures.is_empty() else 0)
@@ -217,6 +218,48 @@ func _frame(from: int, channel: int, more: bool, size: int) -> PackedByteArray:
 	frame[5] = 1 if more else 0
 	return frame
 
+## A guest's goodbye reaches the host together with the news that the guest left
+## and half of another packet. The goodbye is still read; the next poll drops
+## the guest and the half.
+func _relay_leave() -> void:
+	print("== Leaving a relay room ==")
+	var server := TCPServer.new()
+	check(server.listen(0, "127.0.0.1") == OK, "a stand-in relay listens")
+	var held := OS.get_environment("DEMIURGES_RELAY")
+	OS.set_environment("DEMIURGES_RELAY", "ws://127.0.0.1:%d/relay" % server.get_local_port())
+	var relay := ELRelayPeer.new()
+	var left := []
+	relay.peer_disconnected.connect(func(id: int): left.append(id))
+	relay.host_room("ABCDEF", 2)
+	if held.is_empty(): OS.unset_environment("DEMIURGES_RELAY")
+	else: OS.set_environment("DEMIURGES_RELAY", held)
+	var far := WebSocketPeer.new()
+	var sent := false
+	var deadline := Time.get_ticks_msec() + 5000
+	while relay.get_available_packet_count() == 0 and Time.get_ticks_msec() < deadline:
+		if server.is_connection_available(): far.accept_stream(server.take_connection())
+		far.poll()
+		if not sent and far.get_ready_state() == WebSocketPeer.STATE_OPEN:
+			sent = true
+			for message: Dictionary in [{"t": "welcome", "id": 1}, {"t": "join", "id": 2}, {"t": "join", "id": 3}]: far.send_text(JSON.stringify(message))
+			far.put_packet(_frame(3, 0, true, 20))
+			far.put_packet(_frame(2, 1, true, 1000))
+			far.put_packet(_frame(2, 0, false, 7))
+			far.send_text(JSON.stringify({"t": "leave", "id": 2}))
+			far.poll()
+			# All of it is there before the host looks, so one poll reads it.
+			OS.delay_msec(100)
+		relay.poll()
+		OS.delay_msec(5)
+	check(left.is_empty() and relay.get_available_packet_count() == 1 and relay.get_packet_peer() == 2 and relay.get_packet().size() == 7, "a goodbye is read although its sender has left")
+	relay.poll()
+	check(left == [2] and relay._partial.keys() == [3 * 256] and relay.buffered_bytes() == 20, "an unfinished packet goes when its sender leaves, and nobody else's")
+	relay.poll()
+	check(left == [2] and relay.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED, "the room goes on, and a guest leaves it once")
+	relay.close()
+	far.close()
+	server.stop()
+
 func _relay_limits() -> void:
 	print("== Relay buffering limits ==")
 	var relay := ELRelayPeer.new()
@@ -225,9 +268,6 @@ func _relay_limits() -> void:
 	relay._peers = {2: true, 3: true, 4: true}
 	var left := []
 	relay.peer_disconnected.connect(func(id: int): left.append(id))
-	relay._frame(_frame(2, 0, true, 1000))
-	relay._control(JSON.stringify({"t": "leave", "id": 2}))
-	check(relay._partial.is_empty(), "an unfinished packet goes when its sender leaves")
 	relay._frame(_frame(4, 7, false, 10))
 	check(relay.get_available_packet_count() == 0, "a frame on a channel the games do not use is dropped")
 	# The strategic game's control and battle channels pass, each kept apart.
