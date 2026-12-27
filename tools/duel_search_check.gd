@@ -1107,8 +1107,8 @@ func _repeated_cards() -> void:
 	ELCombatSearch.smart_engine_ms = saved_ms
 	ELCombatSearch.reset_caches()
 
-## The native estimate discards from the front of the displayed hand.
-## The duel draws random victims, so the next move must be reconsidered.
+## The native estimate discards the very cards the duel's dice pick: a page
+## can still be cast afterwards only where the duel has kept it.
 func _curse_hand_order() -> void:
 	for edition: String in ["el1", "el2"]:
 		var profile := _profile(edition)
@@ -1126,10 +1126,10 @@ func _curse_hand_order() -> void:
 		var after := duel.search_copy()
 		check(after.cast(0, 0), "curse hand order: %s Curse resolves" % edition)
 		var ctx := Fixtures.context(profile, 0)
-		for slot in [12, 13, 14, 15]:
+		for slot in range(1, 16):
 			var model := ELCombatBrain.fight(ctx, duel, 4, [[3, 0, -1, 0], [3, slot, -99, 0]])
-			check(model.get("played", 0) == (2 if slot == 12 else 1),
-				"curse hand order: %s native estimate uses display rank for page %d" % [edition, slot])
+			check(model.get("played", 0) == (2 if after.heroes[0].hand_slots.has(slot) else 1),
+				"curse hand order: %s native estimate knows whether page %d is discarded" % [edition, slot])
 		var cast := {"kind": "cast", "index": 0, "card": "CURS", "target": 0, "grave": -1, "power": 0}
 		ELCombatSearch.reset_caches()
 		ELCombatSearch._remember(duel, [cast, {"kind": "end_phase"}])

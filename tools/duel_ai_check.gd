@@ -508,6 +508,9 @@ func _positions(only: String) -> void:
 		if document is not Dictionary or not document.has("expect"):
 			check(false, name + ": readable, with an expectation")
 			continue
+		if document.expect.has("retired") and only.is_empty():
+			print("NOTE: %s: %s" % [name.get_basename(), document.expect.retired])
+			continue
 		var profile := _profile(String(document.state.profile))
 		if profile == null: continue
 		var duel := ELDuel.new()
@@ -521,7 +524,16 @@ func _positions(only: String) -> void:
 		if document.expect.has("engine_budget"):
 			ELCombatSearch.smart_engine_budget = int(document.expect.engine_budget)
 			ELCombatSearch.smart_engine_ms = 0
+		# --budget=N puts every position to another depth than its own.
+		if not _arg("budget", "").is_empty():
+			ELCombatSearch.smart_engine_budget = int(_arg("budget", ""))
+			ELCombatSearch.smart_engine_ms = 0
+		# What was right without knowing the draws and rolls to come is asked
+		# of a player who doesn't: knowing them, another move may be as good.
+		var info := ELCombatSearch.smart_engine_info
+		if document.expect.get("fair", false) or _arg("fair", "") == "1": ELCombatSearch.smart_engine_info = "fair"
 		var result := _play(duel, document.expect)
+		ELCombatSearch.smart_engine_info = info
 		ELCombatSearch.smart_engine_budget = budget
 		ELCombatSearch.smart_engine_ms = time_cap
 		ELCombatSearch.smart_engine_workers = workers
