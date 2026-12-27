@@ -216,6 +216,7 @@ func _casting_and_retry() -> void:
 	_duel_match_retry(view)
 	_creature_ability_buttons(view)
 	_battle_notice_icons(view)
+	_artifact_history(view)
 	_jammer_marks(view)
 	_figure_tooltips(view)
 	_panel_art(view)
@@ -421,6 +422,25 @@ func _battle_notice_icons(view: Node) -> void:
 	view._skip_battle_presentation()
 	check(duel.active_side() == 0 and duel.phase == ELDuel.Phase.ATTACK and notices.icons.is_empty(),
 		"#227: the list is empty when the defender's attack starts")
+
+## A travel artifact made for the Expedition keeps its own picture in the
+## battle history; the games' own artifacts show their spell's.
+func _artifact_history(view: Node) -> void:
+	view._start("el2", {"first_side": 0}, null, 212)
+	var duel: ELDuel = view.duel
+	for own: bool in [true, false]:
+		duel.heroes[0].artifact_uses = 0
+		var item := ELExpeditionArtifacts.battle_entry(duel.profile, "mndp", 2) if own else _ready_artifact(duel, 0)
+		if own: duel.heroes[0].artifacts = [item]
+		check(not item.is_empty() and duel.use_artifact(0, 0), "%s artifact is used (%s)" % ["A travel" if own else "An original", duel.error])
+		view._skip_battle_presentation()
+		var plays: Array = view.battle_history.entries.filter(func(entry: Dictionary) -> bool: return entry.kind == "artifact")
+		var icon: Texture2D = plays[-1].icon if not plays.is_empty() else null
+		if own: check(icon != null and icon == ELExpeditionLook.item_icon("mndp"), "The battle history shows the travel artifact's own picture")
+		else: check(plays.size() == 2 and icon is AtlasTexture and _same_cell(icon, duel.profile.card_icon(item.spell)), "The battle history shows an original artifact as its spell's icon")
+
+func _same_cell(one: AtlasTexture, two: AtlasTexture) -> bool:
+	return one.atlas == two.atlas and one.region == two.region
 
 ## Gives `side` one ready untargeted artifact; {} when the game has none.
 func _ready_artifact(duel: ELDuel, side: int) -> Dictionary:

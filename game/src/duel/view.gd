@@ -4196,6 +4196,12 @@ func _specialisation_icon(side: int) -> Texture2D:
 func _rival_notice(side: int) -> bool:
 	return side != _displayed_side()
 
+## The picture of a used artifact in the battle history: a travel artifact of
+## the Expedition has its own, any other shows its spell's.
+func _history_artifact(name: String, card: String) -> Texture2D:
+	var own := ELExpeditionLook.item_icon(name.trim_prefix(ELExpeditionArtifacts.NAME_PREFIX)) if name.begins_with(ELExpeditionArtifacts.NAME_PREFIX) else null
+	return own if own != null else profile.card_icon(card)
+
 ## The opponent's artifact use joins the second game's battle icons as its
 ## spell: the spell's icon and the hand card's tooltip.
 func _artifact_notice(data: Dictionary) -> void:
@@ -7525,7 +7531,7 @@ func _note_history(data: Dictionary) -> void:
 		"artifact":
 			var card := String(data.get("card", ""))
 			var title := String(data.get("title", data.get("artifact", duel.card_name(card))))
-			battle_history.begin(int(data.get("side", -1)), "artifact", int(data.get("side", -1)), profile.card_icon(card), title, _history_text(card))
+			battle_history.begin(int(data.get("side", -1)), "artifact", int(data.get("side", -1)), _history_artifact(str(data.get("artifact", "")), card), title, _history_text(card))
 			_history_target(int(data.get("target", -1)), card)
 		"ability":
 			var source := int(data.get("source", -1))
