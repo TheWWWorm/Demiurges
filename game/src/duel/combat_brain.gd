@@ -437,7 +437,7 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 		state[26] |= (2 if live_limit else 0) | (ELCombatSearch.worker_limit(0 if live_limit else ctx.frame_worker_limit) << 8)
 	state[27] = int(ELCombatSearch.smart_engine_blend * 100.0) if mode == 5 or mode == 7 else 0
 	# How many phases ahead a small position may be read when the budget allows.
-	var phase_reach := ELCombatSearch.smart_engine_reach
+	var phase_reach := ELCombatSearch.smart_engine_reach if ctx.reach < 0 else ctx.reach
 	if mode == 5 and turns == 2 and ctx.ai == s.attacker and consider_sweep_in_combat(s, ctx.restricted):
 		phase_reach = mini(phase_reach, turns)
 	if mode == 5 and ctx.ai == s.attacker and _stationary_summon(s):

@@ -39,7 +39,7 @@ static func roll(d: ELDuel, side: int, code: String, trials := 1, announce := tr
 	# from the hero's sampled successes per hundred (`sample_expectation`); a
 	# success counts once the expectation reaches nine tenths. Five
 	# specialisations are never expected. This is the second game's own think
-	# (the computer opponent keeps it); the adviser's readings (`fair_specs`)
+	# (the computer opponent keeps it); readings with `fair_specs`
 	# keep each trial's probability instead (`_fair`).
 	if d.expected_specs:
 		if d.fair_specs: return _fair(d, side, code, trials, trial_chance(threshold, difference))

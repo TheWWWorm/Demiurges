@@ -5173,8 +5173,8 @@ var expected_specs := false
 ## set on a think's root copy; empty means the table chance.
 var spec_expect: Array[int] = []
 ## With `expected_specs`: the rolls keep each trial's probability instead of
-## the second game's think's rounding (ELSpecs.roll). For the adviser's reading;
-## the copies of a copy keep it.
+## the second game's think's rounding (ELSpecs.roll). For comparing
+## outcomes by their chances; the copies of a copy keep it.
 var fair_specs := false
 ## The expectation each hero's specialisation has built up but not yet spent
 ## on this line ("side:code" -> fraction), under `fair_specs`.

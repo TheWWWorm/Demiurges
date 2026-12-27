@@ -1196,7 +1196,7 @@ const TEXTS := {
 	"Your move: mistake": "Votre coup : erreur",
 	"Your move: blunder": "Votre coup : grosse erreur",
 	"of the estimate": "de l'estimation",
-	"An estimate of the position for you and the opponent,\nas the computer opponent judges what both players can see.\nA rough guide, not a measured chance to win.": "Estimation de la position pour vous et l'adversaire,\nd'après ce que les deux joueurs peuvent voir.\nUne indication, pas une probabilité mesurée de gagner.",
+	"The chance to win, yours and the opponent's,\nas the smarter computer opponent reads the battle.\nBoth sides are taken to play well from here.": "Chances de victoire, les vôtres et celles de l'adversaire,\nselon la lecture du combat par l'IA avancée.\nOn suppose que les deux camps jouent bien ensuite.",
 	"Your last move: %s (%s)": "Votre dernier coup : %s (%s)",
 	"It lowered the estimate by %d points against the best move.": "Il a baissé l'estimation de %d points par rapport au meilleur coup.",
 	"Charges left: %d": "Charges restantes : %d",

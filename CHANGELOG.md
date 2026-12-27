@@ -8,6 +8,7 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 - **No more crawling grain under spells with DLSS Ray Reconstruction.** With path tracing on, the ground lit by a spell or a summoning filled with flickering specks, most of all on snow at night and while the spell faded. It now stays clean, and bright flames keep their brightness as before.
 - The smarter computer opponent is smarter.
+- **One judge of the battle.** The battle adviser's advice, the chance to win it shows and the opponent's remarks now all come from the smarter computer opponent. The chance to win names the winner more often and means what it says: between players of like skill, about seven in ten battles given 70% are won.
 
 ## 0.55.0
 

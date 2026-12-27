@@ -1,8 +1,9 @@
 extends SceneTree
 ## Headless check of the heroes' remarks in duels (ELDuelEmotes,
 ## ELDuelEmoteView, option "emotes"): which turns are remarked on and by
-## whom, how seldom, that nothing hidden is read and nothing of the duel or
-## of the shared random numbers is touched, the texts in three languages,
+## whom, how seldom, that a turn is judged by the Smarter computer player's own
+## reading (the one the battle adviser shows), that nothing of the duel or of
+## the shared random numbers is touched, the texts in three languages,
 ## and in the real battle view the opponent's bubble, the choice of six,
 ## another player's emotes, silencing, the option and the Original computer.
 ##
@@ -39,6 +40,7 @@ func _run() -> void:
 		_pace(profile)
 		_taunts(profile)
 		_untouched(profile)
+		if edition == "el2": _battlegrounds(profile)
 		await _battle(edition)
 		await _map_battles(edition)
 	print("DUEL EMOTES: %d checks, %d failure(s)" % [checked, failures])
@@ -104,6 +106,7 @@ func _strongest(profile: ELProfile) -> String:
 		if price == 5 and ELCatalog.flags(profile.table("CombatCreatures")[card]).is_empty() and (best.is_empty() or card < best): best = card
 	return best
 
+## A turn's worth: the chance to win after it against the turn passed.
 func _swings(profile: ELProfile) -> void:
 	var name := profile.id
 	var duel := _duel(profile)
@@ -111,38 +114,50 @@ func _swings(profile: ELProfile) -> void:
 	var mover := duel.attacker
 	for side in 2:
 		for i in 3: duel._summon(side, card)
-	duel.heroes[mover].mana = 4
-	var before := ELDuelEmotes.measure(duel)
-	# What lies in either hand, book or beyond is not known to the measure.
-	var hidden: Array = duel.heroes[1 - mover].hand.duplicate()
-	for i in hidden.size(): duel.heroes[1 - mover].hand[i] = card
-	duel.heroes[1 - mover].deck.reverse()
-	check(ELDuelEmotes.measure(duel) == before, name + ": the cards in a hand are not looked at")
-	duel.heroes[1 - mover].hand.assign(hidden)
 	var foes: Array = duel.army(1 - mover).map(func(c: Dictionary) -> int: return int(c.id))
 	var own: Array = duel.army(mover).map(func(c: Dictionary) -> int: return int(c.id))
-	var after := func(gone: Array, spent := 4) -> Dictionary:
-		var kept := duel.creatures.duplicate()
-		for id: int in gone: duel.creatures.erase(id)
-		duel.heroes[mover].mana -= spent
-		var now := ELDuelEmotes.measure(duel)
-		now.turn += 1
-		duel.creatures = kept
-		duel.heroes[mover].mana += spent
-		return now
-	var quiet: Dictionary = after.call([])
-	check(ELDuelEmotes.remark(before, quiet, 0).is_empty() and ELDuelEmotes.remark(before, quiet, 1).is_empty(), name + ": a turn that changed little goes without a word")
-	var traded: Dictionary = after.call([foes[0], own[0]])
-	check(ELDuelEmotes.remark(before, traded, 0).is_empty() and ELDuelEmotes.remark(before, traded, 1).is_empty(), name + ": one creature for another as well")
-	var two: Dictionary = after.call(foes.slice(0, 2))
-	check(ELDuelEmotes.remark(before, two, 1 - mover) in ["well_played", "wow"], name + ": two creatures for nothing are praised (%.1f)" % ELDuelEmotes.swing(before, two))
-	check(ELDuelEmotes.remark(before, two, mover) == "threaten", name + ": and boasted of by the one who did it")
-	var all: Dictionary = after.call(foes)
-	check(ELDuelEmotes.remark(before, all, 1 - mover) == "wow", name + ": a cleared field is marvelled at (%.1f)" % ELDuelEmotes.swing(before, all))
-	var lost: Dictionary = after.call(own.slice(0, 2))
-	check(ELDuelEmotes.remark(before, lost, mover) == "oops" and ELDuelEmotes.remark(before, lost, 1 - mover) == "thanks", name + ": two own creatures thrown away (%.1f)" % ELDuelEmotes.swing(before, lost))
-	duel.heroes[1 - mover].health = maxi(1, int(duel.heroes[1 - mover].health) / 4)
-	check(ELDuelEmotes.remark(before, after.call([]), 1 - mover) in ["well_played", "wow"], name + ": most of a hero's health in one turn")
+	# The turn passed, but for the creatures that go in it.
+	var told := func(gone: Array) -> Dictionary:
+		var played := duel.search_copy()
+		played.searching = false
+		var before := ELDuelEmotes.note(played)
+		for id: int in gone: played.creatures.erase(id)
+		while played.attacker == mover and played.phase != ELDuel.Phase.FINISHED: played.end_phase()
+		return ELDuelEmotes.weigh(before, ELDuelEmotes.note(played))
+	var quiet: Dictionary = told.call([])
+	check(not quiet.is_empty() and absf(quiet.gain) < 0.0001, name + ": a turn passed is worth what a turn passed is (%s)" % quiet)
+	check(ELDuelEmotes.remark(quiet, 0).is_empty() and ELDuelEmotes.remark(quiet, 1).is_empty(), name + ": and goes without a word")
+	var all: Dictionary = told.call(foes)
+	check(ELDuelEmotes.remark(all, 1 - mover) in ["well_played", "wow"], name + ": a cleared field is praised (%.2f)" % all.gain)
+	check(ELDuelEmotes.remark(all, mover) == "threaten", name + ": and boasted of by the one who did it")
+	check(all.rout[1 - mover] and not all.rout[mover], name + ": it is a rout")
+	var lost: Dictionary = told.call(own)
+	check(ELDuelEmotes.remark(lost, mover) == "oops" and ELDuelEmotes.remark(lost, 1 - mover) == "thanks", name + ": the own army thrown away (%.2f)" % lost.gain)
+	# A turn weighed twice from the same notes, at once, comes out the same.
+	var passing := duel.search_copy()
+	passing.searching = false
+	var first := ELDuelEmotes.note(passing)
+	while passing.attacker == mover: passing.end_phase()
+	var second := ELDuelEmotes.note(passing)
+	var twice := [{}, {}]
+	var tasks := []
+	for i in 2: tasks.append(WorkerThreadPool.add_task(func() -> void: twice[i] = ELDuelEmotes.weigh(first, second), true))
+	for task: int in tasks: WorkerThreadPool.wait_for_task_completion(task)
+	check(not twice[0].is_empty() and is_equal_approx(twice[0].gain, twice[1].gain) and is_equal_approx(twice[0].chance, quiet.chance), name + ": two readings of the same turn do not disturb each other")
+	# The one source: the chance is the reading's, as the adviser shows it.
+	var after := duel.search_copy()
+	after.searching = false
+	while after.attacker == mover: after.end_phase()
+	var read := ELCombatSearch.read(ELCombatSearch.reading_of(after))
+	var advisor := ELCombatAdvisor.new()
+	advisor.observe(after, false, mover)
+	var began := Time.get_ticks_msec()
+	while not advisor.known and Time.get_ticks_msec() - began < 60000:
+		advisor.tick()
+		OS.delay_msec(5)
+	advisor.finish()
+	check(advisor.known and absf(advisor.chance - (1.0 - float(read.chance))) < 0.0001 and absf(advisor.chance - float(quiet.chance)) < 0.0001,
+		name + ": the adviser shows the chance the remark goes by (%.3f, %.3f, %.3f)" % [advisor.chance, 1.0 - float(read.chance), quiet.chance])
 
 func _pace(profile: ELProfile) -> void:
 	var name := profile.id
@@ -157,30 +172,30 @@ func _pace(profile: ELProfile) -> void:
 	# A duel in which every turn is a triumph for whoever has it.
 	talk.begin(duel, 1, true)
 	var turns: Array[int] = []
-	var measured := {"turn": 1, "mover": 0, "standing": [30.0, 30.0], "channels": [5, 5], "ether": [0, 0]}
-	talk._last = measured
 	var previous := ""
 	for turn in range(2, 80):
-		var next: Dictionary = measured.duplicate(true)
-		next.turn = turn
-		next.mover = 1 - int(measured.mover)
-		next.standing[int(measured.mover)] += 6.0
-		var id := talk.turned(next)
+		var id := talk.judged({"mover": turn % 2, "chance": 0.6, "gain": 0.45, "rout": [false, false]}, turn)
 		if not id.is_empty():
 			turns.append(turn)
 			var text := talk.words(id, "Red")
 			check(text != previous, name + ": the same words twice running: " + text)
 			previous = text
-		measured = next
 	check(turns.size() == ELDuelEmotes.DUEL_CAP, name + ": no more than %d remarks a duel (%d)" % [ELDuelEmotes.DUEL_CAP, turns.size()])
 	for i in range(1, turns.size()): check(turns[i] - turns[i - 1] >= ELDuelEmotes.TURN_GAP, name + ": turns between two remarks")
+	var note := ELDuelEmotes.note(duel)
+	var later: Dictionary = note.duplicate()
+	later.turn += 1
 	talk.begin(duel, 1, false)
-	var jumped: Dictionary = measured.duplicate(true)
-	check(talk.turned(jumped).is_empty(), name + ": the half turn after loading is not judged")
-	jumped = measured.duplicate(true)
-	jumped.turn += 3
-	jumped.standing[0] += 50.0
-	check(talk.turned(jumped).is_empty(), name + ": nor several turns at once")
+	talk.turned(later)
+	check(talk._weighing.is_empty(), name + ": the half turn after loading is not judged")
+	later = later.duplicate()
+	later.turn += 3
+	talk.turned(later)
+	check(talk._weighing.is_empty(), name + ": nor several turns at once")
+	later = later.duplicate()
+	later.turn += 1
+	talk.turned(later, true)
+	check(talk._weighing.is_empty(), name + ": nor a turn nobody is to speak of")
 	var heard := 0
 	for i in 20: heard += 1 if not talk.answer("greetings").is_empty() else 0
 	check(heard == ELDuelEmotes.ANSWER_CAP, name + ": %d answers a duel" % ELDuelEmotes.ANSWER_CAP)
@@ -196,49 +211,64 @@ func _pace(profile: ELProfile) -> void:
 func _taunts(profile: ELProfile) -> void:
 	var name := profile.id
 	var duel := _duel(profile)
-	var now := func(turn: int, mover: int, mine: float, theirs: float, army := 3) -> Dictionary:
-		return {"turn": turn, "mover": mover, "standing": [theirs, mine], "channels": [5, 5], "ether": [4, 4], "creatures": [army, 3]}
-	# The computer is side 1. Only a blow while far ahead counts.
+	var told := func(mover: int, mine: float, gain: float, army := false) -> Dictionary:
+		return {"mover": mover, "chance": mine if mover == 1 else 1.0 - mine, "gain": gain, "rout": [army, false]}
+	# The computer is side 1. Only a blow while all but winning counts.
 	var cases := [
-		["its own crushing turn", now.call(5, 1, 45.0, 32.0), now.call(6, 0, 52.0, 30.0), true],
-		["the player's failed turn", now.call(6, 0, 50.0, 35.0), now.call(7, 1, 50.0, 30.0), true],
-		["the player's army wiped out", now.call(5, 1, 48.0, 36.0), now.call(6, 0, 49.0, 34.0, 0), true],
-		["a great lead and nothing new", now.call(5, 1, 60.0, 30.0), now.call(6, 0, 61.0, 31.2), false],
-		["a crushing turn that only brings a small lead", now.call(5, 1, 38.0, 40.0), now.call(6, 0, 45.0, 38.0), false],
-		["a failed turn while slightly ahead", now.call(6, 0, 40.0, 40.0), now.call(7, 1, 40.0, 35.0), false],
-		["the player's own strong turn", now.call(6, 0, 60.0, 30.0), now.call(7, 1, 54.0, 36.0), false],
-		["the player's strong turn that cost an army", now.call(6, 0, 60.0, 30.0), now.call(7, 1, 50.0, 34.0, 0), false]]
+		["its own crushing turn", told.call(1, 0.92, 0.5), true],
+		["the player's failed turn", told.call(0, 0.92, -0.2), true],
+		["the player's army wiped out", told.call(1, 0.9, 0.1, true), true],
+		["a great lead and nothing new", told.call(1, 0.97, 0.02), false],
+		["a crushing turn that only brings a small lead", told.call(1, 0.6, 0.5), false],
+		["a failed turn while slightly ahead", told.call(0, 0.6, -0.2), false],
+		["the player's own strong turn", told.call(0, 0.88, 0.45), false],
+		["the player's strong turn that cost an army", told.call(0, 0.88, 0.45, true), false]]
 	var talk := ELDuelEmotes.new()
 	talk.dice.seed = 4
 	for row: Array in cases:
-		check(ELDuelEmotes.outplayed(row[1], row[2], 1) == row[3], "%s: %s %s" % [name, row[0], "earns a taunt" if row[3] else "does not"])
+		check(ELDuelEmotes.outplayed(row[1], 1) == row[2], "%s: %s %s" % [name, row[0], "earns a taunt" if row[2] else "does not"])
 		var taunts := 0
 		for i in 300:
-			talk.begin(duel, 1, true)
+			talk.begin(duel, 1, false)
 			talk._last_id = ""
-			talk._last = row[1]
-			taunts += 1 if talk.turned(row[2]) == ELDuelEmotes.TAUNT else 0
-		if row[3]: check(taunts > 60 and taunts < 200, "%s: %s: now and then, not always (%d of 300)" % [name, row[0], taunts])
+			taunts += 1 if talk.judged(row[1], 9) == ELDuelEmotes.TAUNT else 0
+		if row[2]: check(taunts > 60 and taunts < 200, "%s: %s: now and then, not always (%d of 300)" % [name, row[0], taunts])
 		else: check(taunts == 0, "%s: %s: never (%d)" % [name, row[0], taunts])
-	check(ELDuelEmotes.remark(cases[6][1], cases[6][2], 1) in ["", "well_played", "wow"], name + ": a strong turn gets an honest word at most")
+	check(ELDuelEmotes.remark(cases[6][1], 1) in ["", "well_played", "wow"], name + ": a strong turn gets an honest word at most")
 	# A rout that lasts the whole duel.
 	var most := 0
 	for i in 60:
-		talk.begin(duel, 1, true)
+		talk.begin(duel, 1, false)
 		talk._last_id = ""
-		talk._last = cases[0][1]
 		var count := 0
 		for turn in range(6, 90):
-			var before: Dictionary = talk._last
-			var next: Dictionary = before.duplicate(true)
-			next.turn = turn
-			next.mover = 1 - int(before.mover)
-			next.standing[int(before.mover)] += 9.0 if int(before.mover) == 1 else -6.0
-			var id := talk.turned(next)
+			var id := talk.judged(cases[turn % 2][1], turn)
 			if id == ELDuelEmotes.TAUNT: count += 1
 			if not id.is_empty(): talk.words(id, "Red")
 		most = maxi(most, count)
 	check(most >= 1 and most <= ELDuelEmotes.TAUNT_CAP, "%s: at most %d taunts a duel (%d)" % [name, ELDuelEmotes.TAUNT_CAP, most])
+
+## On a battleground that acts as turns begin, a turn passed is worth what a
+## turn passed is: what the ground did is nobody's doing. The notes are made
+## as in the battle view, while the rules begin the turn.
+func _battlegrounds(profile: ELProfile) -> void:
+	for script: String in ["VolcanicEruption", "ToxinDump", "DataFlow", "RatHoles", "PainLink"]:
+		var duel := _duel(profile, 12)
+		duel.scripts = ELBattleScripts.new(duel)
+		duel.scripts.load_all([{"name": script, "side": 0}, {"name": script, "side": 1}])
+		duel.scripts.in_combat = true
+		var notes := []
+		duel.event.connect(func(data: Dictionary) -> void:
+			if data.get("kind") == "phase" and data.get("phase") == "attack": notes.append(ELDuelEmotes.note(duel)))
+		for side in 2: duel._summon(side, _strongest(profile))
+		duel.scripts.drain()
+		while notes.size() < 5 and duel.phase != ELDuel.Phase.FINISHED: duel.end_phase()
+		var off := 0.0
+		for i in range(1, notes.size()):
+			var told := ELDuelEmotes.weigh(notes[i - 1], notes[i])
+			off = maxf(off, absf(told.gain) if not told.is_empty() else 1.0)
+		check(notes.size() > 2 and off < 0.001, "%s: turns passed on it are judged as passed (off by %.3f in %d turns)" % [script, off, notes.size()])
+		duel.scripts.close()
 
 ## The same duel with and without somebody remarking on it.
 func _untouched(profile: ELProfile) -> void:
@@ -255,8 +285,11 @@ func _untouched(profile: ELProfile) -> void:
 			if talking and duel.turn_serial != turn:
 				turn = duel.turn_serial
 				talk.words("wow", "Red")
-				talk.turned(ELDuelEmotes.measure(duel))
-		if talking: talk.finished(0)
+				talk.turned(ELDuelEmotes.note(duel))
+				talk.heard()
+		if talking:
+			talk.finished(0)
+			talk.finish()
 		# "before" names the position within one battle object, alike or not.
 		var commands: Array = duel.accepted.map(func(row: Dictionary) -> Dictionary:
 			var plain := row.duplicate()
@@ -312,7 +345,7 @@ func _triumph(view: Node, edition: String) -> String:
 	var last := [""]
 	duel.end_phase()
 	if duel.turn_serial == turn: duel.end_phase()
-	await _wait(view, 3.0, func() -> bool:
+	await _wait(view, 8.0, func() -> bool:
 		last[0] = view.emote_view.saying(1)
 		return not last[0].is_empty())
 	return last[0]
@@ -369,29 +402,27 @@ func _battle(edition: String) -> void:
 	check(portrait_window.is_equal_approx(bubbles.get_global_transform_with_canvas() * window), edition + ": the portrait is where the bubbles think")
 	# The dry word comes the same way, and the option silences it too.
 	bubbles.hush()
-	var ahead := {"turn": 5, "mover": 1, "standing": [32.0, 45.0], "channels": [5, 5], "ether": [4, 4], "creatures": [3, 3]}
-	var further := {"turn": 6, "mover": 0, "standing": [30.0, 53.0], "channels": [5, 5], "ether": [4, 4], "creatures": [0, 3]}
+	var crushing := {"mover": 1, "chance": 0.95, "gain": 0.5, "rout": [true, false]}
 	var dry := func() -> int:
 		var heard := 0
 		for i in 60:
 			bubbles.hush()
-			view.duel_emotes.begin(view.duel, 1, true)
+			view.duel_emotes.begin(view.duel, 1, false)
 			view.duel_emotes._last_id = ""
-			view.duel_emotes._last = ahead
-			view._emote_turn(further)
+			view._computer_says(view.duel_emotes.judged(crushing, 9))
 			if view.duel_emotes._taunts > 0 and bubbles.saying(1) in _known(view, [ELDuelEmotes.TAUNT]): heard += 1
 			elif view.duel_emotes._taunts == 0 and bubbles.saying(1) not in _known(view, ["threaten"]): heard += 1000
 		return heard
 	var heard: int = dry.call()
 	check(heard > 5 and heard < 55, edition + ": the opponent taunts a player it is crushing, now and then (%d of 60)" % heard)
 	view.settings.values.emotes = false
-	view._emote_turn(further)
+	view._emote_turn(ELDuelEmotes.note(view.duel))
+	check(view.duel_emotes._weighing.is_empty(), edition + ": and no turn is weighed with the option off")
 	var silent := func() -> bool:
 		for i in 40:
 			bubbles.hush()
-			view.duel_emotes.begin(view.duel, 1, true)
-			view.duel_emotes._last = ahead
-			view._emote_turn(further)
+			view.duel_emotes.begin(view.duel, 1, false)
+			view._computer_says(view.duel_emotes.judged(crushing, 9))
 			if not bubbles.saying(1).is_empty(): return false
 		return true
 	check(silent.call(), edition + ": no taunt with the option off")

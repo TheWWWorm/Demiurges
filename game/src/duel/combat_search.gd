@@ -44,10 +44,6 @@ static var smart_threat := 0.0
 static var smart_lethal := 0.0
 const FALLBACK_THREAT := 0.5
 const FALLBACK_LETHAL := 300.0
-## The same for the battle adviser, fitted to who won 1195
-## computer-vs-computer duels (see `advised_chance`).
-const ADVISED_THREAT := 0.5
-const ADVISED_LETHAL := 80.0
 ## The compiled combat lookahead (ELCombatBrain), where the library is present.
 ## A line that ends a turn is scored by `smart_brain_turns` further turns of
 ## fighting (0 = off), within `smart_brain_budget` fights; the attackers and
@@ -589,6 +585,9 @@ class Context:
 	var worths := {}
 	## For tools: the first moves tried, with their worth (see `think`).
 	var tracing := false
+	## How many phases ahead this reading may go on (`smart_engine_reach`);
+	## -1 the usual.
+	var reach := -1
 	var trace: Array = []
 	var offered := 0
 	var untried: Array = []
@@ -928,7 +927,7 @@ static func _think(real: ELDuel, duel: ELDuel, stats: Dictionary, restricted: bo
 	var root := Line.new()
 	# A caller may name the original's budget for its own decision (the puzzle
 	# generator's naive player) rather than share the duel opponent's setting.
-	root.budget = smart_budget if smart else int(asked.get("original_budget", original_budget))
+	root.budget = int(asked.get("rules_budget", smart_budget)) if smart else int(asked.get("original_budget", original_budget))
 	ctx.replies = smart and smart_replies
 	ctx.width = smart_width if smart else 0
 	if smart:
@@ -1234,7 +1233,7 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 		ctx.prove_from = 0
 		ctx.prove_share = 0
 		return {}
-	if smart_engine_prove > 0 and not smart_engine_rollouts and not found.is_empty() and int(found.get("proven", 0)) == 0:
+	if smart_engine_prove > 0 and not smart_engine_rollouts and not found.is_empty() and int(found.get("proven", 0)) == 0 and not asked.get("aside", false):
 		# Only readings the engine finished are facts about the position.
 		var whole := 0 if bool(found.get("unknown", false)) else int(found.get("settled", 0))
 		_plans_lock.lock()
@@ -4506,17 +4505,15 @@ static func _threat(ctx: Context, s: ELDuel) -> float:
 
 ## Damage the defending hero would take from an attack by every creature of
 ## the side to move, after the defender's ready creatures block to spare it.
-## With `declared`, from the attackers already sent (the defence phase).
-static func incoming(s: ELDuel, declared := false) -> int:
+static func incoming(s: ELDuel) -> int:
 	var foe := s.attacker
 	var attackers: Array[Dictionary] = []
 	for c: Dictionary in s.army(foe):
-		if int(c.power) > 0 and (s.attacks.has(c.id) if declared else s.can_attack(c.id)): attackers.append(c)
+		if int(c.power) > 0 and s.can_attack(c.id): attackers.append(c)
 	if attackers.is_empty(): return 0
 	attackers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.power) > int(b.power))
-	# An attack tax leaves only the attackers the hero's ether pays for (sent
-	# attackers have paid it).
-	var tax := 0 if declared else s.attack_cost(int(attackers[0].id))
+	# An attack tax leaves only the attackers the hero's ether pays for.
+	var tax := s.attack_cost(int(attackers[0].id))
 	if tax > 0: attackers.resize(mini(attackers.size(), s.available_mana(foe) / tax))
 	# Ground creatures block first, keeping flyers and walls for what only they stop.
 	var ground: Array[Dictionary] = []
@@ -4575,40 +4572,120 @@ static func _fitted_chance(edition: String, worth: float) -> float:
 	var odds: Array = ODDS.get(edition, ODDS.el1)
 	return 1.0 / (1.0 + exp(clampf(-float(odds[0]) * (worth - float(odds[1])), -30.0, 30.0)))
 
-## The battle adviser's estimate that `side` goes on to win: `win_chance`,
-## with the attack under way counted. The worth of a position adds up what
-## each side has and does not see that creatures in the Colourless Plane, at
-## rest or just summoned stop nobody: a hero on 7 health with such an army
-## and a 9/8 flyer coming at it was given one chance in seven. In 1195
-## computer-vs-computer duels a hero that no block could save won two times
-## in a hundred and was given one chance in five.
-static func advised_chance(s: ELDuel, side: int) -> float:
-	var ctx := advised_context(s, side)
-	return worth_chance(ctx.edition, side_value(ctx, s, side) - side_value(ctx, s, 1 - side) + (exposure(ctx, s) if s.attacker == side else -exposure(ctx, s)))
+# --- One reading for the adviser, the estimate and the heroes' remarks ------------
 
-## What the attack the defending hero faces takes off its worth: the damage
-## its best blocks let through, and more when that kills it.
-static func exposure(ctx: Context, s: ELDuel) -> float:
-	if s.phase != ELDuel.Phase.ATTACK and s.phase != ELDuel.Phase.DEFENCE: return 0.0
-	var through := incoming(s, s.phase == ELDuel.Phase.DEFENCE)
-	if through <= 0: return 0.0
-	var health := int(s.heroes[1 - s.attacker].health)
-	return float(mini(through, health)) * ctx.threat * ctx.w[2] + (ctx.lethal if through >= health else 0.0)
+## The chance to win of the side to act, from the worth the smarter player
+## gives its own decision there: 1 / (1 + e^-(k * d + b)) with d the worth
+## drawn in (`_drawn_in`), {edition: [k, b] of the attack phase, then of the
+## defence}. Fitted to the phases of duels it played against itself
+## (tools/duel_ai_odds.gd).
+const READING_ODDS := {"el1": [[0.88, -0.04], [0.85, -0.16]], "el2": [[1.50, -0.09], [1.54, -0.24]]}
+## A worth of this much is where the first points of a lead stop counting
+## most: past it each further one tells less of who wins.
+const READING_SCALE := 15.0
+## What part of a decision's positions a reading made on the side takes.
+const READING_SHARE := 16
+## The positions of a reading made without the compiled engine where there is
+## one thread for everything (the browser): the page stands still meanwhile.
+static var reading_rules_budget := 375
 
-## The context of the battle adviser's readings: the steady weights and what
-## the opponent's coming attack costs (`_threat`). The computer opponent does
-## not use it.
-static func advised_context(duel: ELDuel, side: int) -> Context:
-	var ctx := plain_context(duel, side)
-	ctx.threat = ADVISED_THREAT
-	ctx.lethal = ADVISED_LETHAL
-	return ctx
+static func _drawn_in(worth: float) -> float:
+	return signf(worth) * log(1.0 + absf(worth) / READING_SCALE)
 
-## The worth of a position a move leaves, for the side that made it, as the
-## readings of `study` weigh the end of a line.
-static func advised_worth(s: ELDuel, side: int) -> float:
-	var ctx := advised_context(s, side)
-	return side_value(ctx, s, side) - side_value(ctx, s, 1 - side) - _threat(ctx, s)
+## The chance of the side to act in `phase` that gives its decision `worth`.
+static func reading_chance(edition: String, phase: int, worth: float) -> float:
+	var odds: Array = READING_ODDS.get(edition, READING_ODDS.el1)[1 if phase == ELDuel.Phase.DEFENCE else 0]
+	return 1.0 / (1.0 + exp(-clampf(float(odds[0]) * _drawn_in(worth) + float(odds[1]), -30.0, 30.0)))
+
+## A copy of `duel` and the request for reading it as the smarter player
+## would play it for the side to act, whoever that is: {"position", "asked"}
+## for `read`. Made on the main thread. The reading is made on the side: on
+## one core, following and leaving no plan, and nothing of it is kept for the
+## computer opponent, which plays as if it had not been made.
+static func reading_of(duel: ELDuel) -> Dictionary:
+	var position := duel.search_copy()
+	var both: Array[int] = [0, 1]
+	position.smart_sides = both
+	position.search_identity = position.get_instance_id()
+	return {"position": position, "asked": aside(position, ScriptTurns.of(duel) if smart_turns and not duel.searching else null)}
+
+## The request for a reading made on the side, of a copy; `turns` what its
+## battle scripts will do (ScriptTurns), null when the copy has been told.
+static func aside(position: ELDuel, turns: Variant = null) -> Dictionary:
+	var asked := request(position)
+	asked.budget = maxi(1, engine_budget() / READING_SHARE)
+	asked.follow = false
+	asked.aside = true
+	if not OS.has_feature("threads"): asked.rules_budget = reading_rules_budget
+	asked.frame_worker_limit = 1
+	if turns == null: asked.erase("turns")
+	else: asked.turns = turns
+	return asked
+
+## What the smarter player would do in the position and what it makes of it:
+## {"side", "command", "value" (its worth to that side), "far" (the phases
+## read, 0 where the compiled engine did not), "chance" (that the side goes on
+## to win)}; {} when the reading was dropped.
+static func read(reading: Dictionary) -> Dictionary:
+	var position: ELDuel = reading.position
+	if position.phase == ELDuel.Phase.FINISHED: return {}
+	var side := position.active_side()
+	var stats := {"fresh": true}
+	# Its time begins when it is read, however long ago it was asked for.
+	var ms := int(reading.asked.ms)
+	reading.asked.deadline_usec = Time.get_ticks_usec() + ms * 1000 if ms > 0 else 0
+	var command := think(position, stats, false, reading.asked)
+	if command.is_empty() or stats.get("status", "") == "cancelled": return {}
+	if not stats.has("value") or stats.get("engine", "") in ["forced_pass", "burn_response"]:
+		# Nothing was weighed: the worth is that of what the command leaves.
+		var after := worth_after(position, [command], side, smart_engine_phases, reading.asked)
+		if is_nan(after): return {}
+		stats.value = after
+	return {"side": side, "command": command, "value": float(stats.value), "far": int(stats.get("far", 0)), "chance": reading_chance(position.profile.id, position.phase, float(stats.value))}
+
+## What the smarter player makes of the position for `side` after `commands`,
+## read on to `far` phases from where they are given, so that two moves of one
+## position are held against each other at the same moment. NAN when the rules
+## refuse one of them.
+static func worth_after(position: ELDuel, commands: Array, side: int, far: int, asked: Dictionary) -> float:
+	var x := position.search_copy()
+	var left := maxi(far, smart_engine_phases)
+	for command: Dictionary in commands:
+		var before := [x.phase, x.attacker]
+		if not apply(x, command): return NAN
+		if x.phase == ELDuel.Phase.FINISHED: break
+		if before == [x.phase, x.attacker]: left -= 1 if command.kind == "end_phase" else 0
+		else: left -= 2 if smart_engine_even and before[0] == ELDuel.Phase.ATTACK and x.phase == ELDuel.Phase.ATTACK else 1
+	if x.phase == ELDuel.Phase.FINISHED:
+		return 0.0 if x.winner < 0 else (1.0 if x.winner == side else -1.0) * (100000.0 if position.profile.id == "el2" else 10000.0)
+	var value := NAN
+	if bool(asked.engine) and ELCombatBrain.own_crowding(x, side).is_empty():
+		var ctx := Context.new()
+		ctx.ai = side
+		ctx.edition = x.profile.id
+		ctx.second = ctx.edition == "el2"
+		ctx.smart = true
+		for who in 2: ctx.health_anchor[who] = maxi(0, int(position.heroes[who].health) - HEALTH_ANCHOR)
+		ctx.budget = int(asked.budget)
+		ctx.w = chosen_weights(ctx.second)
+		ctx.remember = true
+		ctx.foe_health = smart_foe_health
+		ctx.income = smart_income if ctx.second else 0.0
+		ctx.brain_cards = smart_brain_cards
+		ctx.frame_worker_limit = 1
+		ctx.cancel = asked.get("cancel")
+		ctx.revise = false
+		ctx.reach = 0
+		var found := ELCombatBrain.choose(ctx, x, maxi(1, left), ctx.budget, maxi(smart_engine_steps, smart_engine_steps * left / smart_engine_phases), smart_engine_width)
+		if found.has("value"): value = float(found.value)
+	if is_nan(value):
+		# Without the engine the reading goes on from here as a decision.
+		var stats := {"fresh": true}
+		var mover := x.active_side()
+		think(x, stats, false, aside(x))
+		value = float(stats.get("value", 0.0)) * (1.0 if mover == side else -1.0)
+	if x.scripts != null and x.scripts.search_only: x.scripts.close()
+	return value
 
 ## A context that reads positions for `side` with the steady weights and
 ## nothing else of the remake's options.
@@ -4620,26 +4697,6 @@ static func plain_context(duel: ELDuel, side: int) -> Context:
 	ctx.w = steady_weights(ctx.second)
 	ctx.budget = engine_budget()
 	return ctx
-
-## The battle adviser's reading of `position` for the side to act: the
-## original lookahead with the steady weights, every first move it tried and
-## what each is worth. It sees what the player sees: the other side's lines
-## never cast, the compiled engine (which knows both hands and the cards to
-## come) is not asked, and no plan is kept for the computer to follow.
-## Returns {"side", "value", "moves": [{command, plan, prior, value}]}; the
-## best move is the one worth most.
-static func study(position: ELDuel) -> Dictionary:
-	if position.phase == ELDuel.Phase.FINISHED: return {}
-	var ctx := advised_context(position, position.active_side())
-	ctx.limit = 1 if position.phase == ELDuel.Phase.ATTACK else 0
-	ctx.tracing = true
-	var root := Line.new()
-	root.budget = BUDGET
-	var start := position.search_copy(ctx.second)
-	if ctx.second: start.spec_expect = ELSpecs.sample_expectation(position)
-	_search(ctx, root, start)
-	if start.scripts != null and start.scripts.search_only: start.scripts.close()
-	return {"side": ctx.ai, "value": root.value, "moves": ctx.trace}
 
 ## The smarter player weighs a hero of more health than this as if it had
 ## this much at the start of its think (and what the think's lines take from

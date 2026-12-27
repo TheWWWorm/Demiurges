@@ -22,9 +22,8 @@ extends Control
 ## - "book": the shown hero's spellbook, one icon per book slot with the
 ##   charges still to be drawn from it; a slot with none is veiled.
 ## - "advice": the battle adviser (ELCombatAdvisor): both heroes' portraits
-##   with the position estimate for each (out of 100, to the nearest
-##   ESTIMATE_STEP: an uncalibrated reading, not a measured chance to win)
-##   and a gauge between them, and
+##   with the chance to win of each (out of 100, to the nearest
+##   ESTIMATE_STEP) and a gauge between them, and
 ##   (it flashes green when the chance rises and red when it falls, whoever
 ##   moved, see FLASH_TIME); under them, in a caption box, the verdict on the player's last move
 ##   with the points of the estimate it gave away ("Your move: mistake, −14
@@ -232,7 +231,7 @@ func _name_arrows() -> void:
 ## spellbook slot with nothing left: its count is red), "free" (the research rules' free cast)}.
 func set_content(key: String, value: Variant) -> void:
 	if content.has(key) and content[key] == value: return
-	if key == "advice" and content.has(key) and content[key].get("available", false) and value.get("available", false):
+	if key == "advice" and content.has(key) and content[key].get("available", false) and value.get("available", false) and content[key].get("known", true):
 		var before := float(content[key].get("chance", 0.5))
 		if absf(float(value.get("chance", 0.5)) - before) >= FLASH_LEAST:
 			# A change during a flash starts from what the gauge showed first.
@@ -521,7 +520,7 @@ func _draw_advice(advice: Dictionary, room: Rect2) -> void:
 		if _pass == 1: _canvas.draw_rect(face.grow(-0.5), RIM, false, 1.0)
 		if i < names.size(): _spots.append({"rect": face, "tooltip": names[i]})
 	var middle := room.position.y + SMALL * 0.5
-	# An estimate, not a measured chance: shown to the nearest ESTIMATE_STEP.
+	# Shown to the nearest ESTIMATE_STEP: it is no surer than that.
 	var share := ESTIMATE_STEP * roundi(chance * 100.0 / ESTIMATE_STEP)
 	_text("≈%d" % share, Vector2(own.end.x + 18, middle), 13, INK, 0)
 	_text("≈%d" % (100 - share), Vector2(foe.position.x - 18, middle), 13, INK, 0)

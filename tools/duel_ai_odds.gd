@@ -5,6 +5,12 @@ extends SceneTree
 ##
 ##   ODDS <worth> <side> <round> <winner> <feature>...
 ##
+## and, for the start of every phase, what the reading behind the battle
+## adviser and the heroes' remarks makes of it (ELCombatSearch.read), whose
+## curve READING_ODDS is fitted to these lines:
+##
+##   READ <duel> <phase> <value> <chance> <won by the side to act>
+##
 ## The features are, for the side to move and then the other: creatures,
 ## their power in all, their health in all, the hero's health, its ether
 ## channels and the cards in its hand. Fitting a win chance to those says
@@ -97,6 +103,7 @@ func _play(books: Array, seed_value: int) -> void:
 		printerr("Cannot start: " + duel.error)
 		return
 	var marks: Array = []
+	var reads: Array = []
 	var commands := 0
 	var mark := [-1, -1, -1]
 	while duel.phase != ELDuel.Phase.FINISHED and duel.round_number <= ROUND_CAP:
@@ -105,6 +112,8 @@ func _play(books: Array, seed_value: int) -> void:
 		if here != mark:
 			mark = here
 			commands = 0
+			var read := ELCombatSearch.read(ELCombatSearch.reading_of(duel))
+			if not read.is_empty(): reads.append([duel.phase, read.value, read.chance, side])
 			if duel.phase == ELDuel.Phase.ATTACK: marks.append([_worth(duel, side), side, duel.round_number, _features(duel, side)])
 		commands += 1
 		var smart: Array[int] = [side]
@@ -112,6 +121,8 @@ func _play(books: Array, seed_value: int) -> void:
 		var command := ELCombatSearch.think(duel) if commands <= PHASE_CAP else {}
 		if command.is_empty() or not ELCombatSearch.apply(duel, command): duel.end_phase()
 	var winner := duel.winner if duel.phase == ELDuel.Phase.FINISHED else -1
+	if winner >= 0:
+		for item: Array in reads: print("READ %d %d %.4f %.4f %d" % [seed_value, item[0], item[1], item[2], 1 if winner == item[3] else 0])
 	for item: Array in marks:
 		var row: Array = item[3]
 		print("ODDS %.2f %d %d %d %s" % [item[0], item[1], item[2], winner, " ".join(row.map(func(v: int) -> String: return str(v)))])

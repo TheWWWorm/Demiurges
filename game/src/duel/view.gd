@@ -569,6 +569,7 @@ func _exit_tree() -> void:
 	ELMoviePlayer.shutdown()
 	ELPracticeAI.finish()
 	advisor.finish()
+	duel_emotes.finish()
 	if _sharper_check_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_sharper_check_task)
 		_sharper_check_task = -1
@@ -3042,7 +3043,7 @@ func _on_duel_event(data: Dictionary) -> void:
 	if duel != null:
 		data = data.duplicate()
 		# A turn's start: what the last one did, remarked on when this shows.
-		if data.get("kind") == "phase" and data.get("phase") == "attack": data.emote_measure = ELDuelEmotes.measure(duel)
+		if data.get("kind") == "phase" and data.get("phase") == "attack": data.emote_note = ELDuelEmotes.note(duel) if _computer_speaks() else {}
 		# A presentation cue (a combat power's effect, a camera request) shows
 		# no values of its own: what the rules change around it shows with
 		# the event that reports the change (a drain's heal after its effect).
@@ -3267,7 +3268,7 @@ func _event(data: Dictionary) -> void:
 	if data.has("shown") and is_instance_valid(notices):
 		notices.show_turn(int(data.shown.active), int(data.shown.turn))
 	_note_history(data)
-	if data.has("emote_measure"): _emote_turn(data.emote_measure)
+	if data.has("emote_note"): _emote_turn(data.emote_note)
 	if data.get("kind") in ["attack_resolved", "turn_cleanup", "combat_end"]: return
 	_log_battle_outcome(data)
 	if data.get("kind") in ELDuelPresentation.CAST_KINDS: presentation.cast_until = elapsed + _cast_seconds(data)
@@ -11106,7 +11107,7 @@ func _advice_refusal() -> String:
 func _show_advice() -> void:
 	if gap_panel == null or duel == null or profile == null: return
 	var refusal := _advice_refusal()
-	var lines := PackedStringArray([ELRemakeText.t("An estimate of the position for you and the opponent,\nas the computer opponent judges what both players can see.\nA rough guide, not a measured chance to win.", profile)])
+	var lines := PackedStringArray([ELRemakeText.t("The chance to win, yours and the opponent's,\nas the smarter computer opponent reads the battle.\nBoth sides are taken to play well from here.", profile)])
 	var last := advisor.last
 	if refusal.is_empty() and not last.is_empty():
 		lines.append(ELRemakeText.t("Your last move: %s (%s)", profile) % [_advice_words(last.move), ELRemakeText.t(ELCombatGapPanel.GRADE_NAMES[int(last.grade)], profile)])
@@ -11114,7 +11115,7 @@ func _show_advice() -> void:
 			if roundi(float(last.loss)) > 0: lines.append(ELRemakeText.t("It lowered the estimate by %d points against the best move.", profile) % roundi(float(last.loss)))
 			lines.append(ELRemakeText.t("The adviser preferred: %s", profile) % _advice_words(last.best))
 	var own := _displayed_side()
-	var advice := {"available": refusal.is_empty(), "faces": [portraits[own].texture, portraits[1 - own].texture], "names": [_side_name(own), _side_name(1 - own)], "reason": ELRemakeText.t(refusal, profile), "chance": advisor.chance,
+	var advice := {"available": refusal.is_empty(), "faces": [portraits[own].texture, portraits[1 - own].texture], "names": [_side_name(own), _side_name(1 - own)], "reason": ELRemakeText.t(refusal, profile), "chance": advisor.chance, "known": advisor.known,
 		"grade": int(last.get("grade", -1)) if refusal.is_empty() else -1, "loss": float(last.get("loss", 0.0)), "pending": advisor.pending, "tooltip": "\n".join(lines)}
 	for panel in gap_panels: panel.set_content("advice", advice)
 
@@ -11804,14 +11805,15 @@ func _computer_says(id: String) -> void:
 	var side := duel_emotes.speaker
 	emote_view.say(side, _t(duel_emotes.words(id, String(duel.heroes[side].get("faction", "")))))
 
-## A new turn shows, with what both players could see at its start.
-func _emote_turn(measured: Dictionary) -> void:
-	_computer_says(duel_emotes.turned(measured, not _computer_speaks()))
+## A new turn shows: the one before it is weighed, and spoken of when that is done.
+func _emote_turn(noted: Dictionary) -> void:
+	duel_emotes.turned(noted, not _computer_speaks())
 
 func _emote_ending(winner: int) -> void:
 	if emote_view == null: return
 	emote_view.close_choice()
 	_emote_due = {}
+	duel_emotes.drop()
 	_computer_says(duel_emotes.finished(winner))
 
 ## Another player's emote: only that it is one of the six is taken from it.
@@ -11860,6 +11862,7 @@ func _step_emotes() -> void:
 			talk = true
 	emote_view.set_speakers(own, talk, _emote_muted)
 	_step_portrait_hold()
+	_computer_says(duel_emotes.heard())
 	if not _emote_due.is_empty() and elapsed >= float(_emote_due.at):
 		var id: String = _emote_due.id
 		_emote_due = {}

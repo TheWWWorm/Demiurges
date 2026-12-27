@@ -1,52 +1,46 @@
 class_name ELCombatAdvisor
 extends RefCounted
 ## The battle adviser (a remake addition, shown in the battle panel's gap on
-## wide screens): an estimate of the position as the computer opponent's
-## judgement reads it, and a verdict on the player's last move, in the manner
-## of a chess site's game review.
+## wide screens): each hero's chance to win, and a verdict on the player's
+## last move, in the manner of a chess site's game review.
 ##
-## The estimate is ELCombatSearch.advised_chance of the position as it stands,
-## a curve fitted to computer-vs-computer duels: a rough guide to who stands
-## better, not a measured chance for the player. It counts what both players
-## can see (armies, health, ether channels, the number of cards in each hand,
-## enchantments, and the attack under way with the creatures able to stop it:
-## none in the Colourless Plane is), never which cards a hand holds.
+## Both are the Smarter computer opponent's (ELCombatSearch.read): every
+## position is thought over on a worker thread as that player would play it
+## for the side to act, and what it makes of its own choice is put on a curve
+## fitted to who went on to win (READING_ODDS). It knows what that player
+## knows: both hands, the cards to come and the rolls. The heroes' remarks
+## (ELDuelEmotes) are drawn from the same reading.
 ##
-## A move is judged against the other moves the player had: every position in
-## which a local player is to act is read on a worker thread
-## (ELCombatSearch.study, the original lookahead with steady weights), which
-## gives each first move a worth. The move itself is the command the rules
-## took, whole (ELDuel.accepted: every argument, and the position it was made
-## from), and it is looked up in the reading by all of its arguments; a move
-## the reading did not try, or tried more than once with different worths, is
-## played on a copy with the same arguments and read on from the position it
-## leaves. The worth of the move is compared with the best one's, both put on
-## the estimate's curve; the difference in points names the move (GRADES). A
-## move made before its position was read is judged when the reading arrives.
+## A move is judged against the one the reading would play: both are played on
+## copies of the position they were made from and read on to the same moment
+## (ELCombatSearch.worth_after), and the difference between the two chances in
+## points names the move (GRADES). The move is the command the rules took,
+## whole (ELDuel.accepted: every argument, and the position it was made from).
+## A move made before its position was read is judged when the reading arrives.
 ##
 ## Choosing attackers and blockers is one decision with the end of the phase:
 ## while the player sends or recalls creatures or assigns blockers, the
 ## reading of the position before the first choice is kept, and when the phase
-## is ended the whole assignment is played on a copy of that position, read,
-## and its end of the phase is judged against the moves of the position before
-## the choices. When a spell or an ability is used while an assignment is half
-## made, that cast (with the choices before it) is the move judged against the
-## position before the choices; the position the spell leaves starts a new
-## decision, with the creatures already chosen as its starting point.
+## is ended the whole assignment is judged from there. When a spell or an
+## ability is used while an assignment is half made, that cast (with the
+## choices before it) is the move judged; the position the spell leaves starts
+## a new decision, with the creatures already chosen as its starting point.
 ##
-## Nothing here changes the duel: readings use copies, keep no plans for the
-## computer opponent and do not advance the battle's random sequence; their
-## specialisation rolls keep each trial's probability (ELDuel.fair_specs).
+## Nothing here changes the duel or what the computer opponent plays: readings
+## use copies, keep no plans and do not advance the battle's random sequence.
 
-## Verdicts, best first, and the most points of the estimate a move of that
-## name gives away. Set from computer-vs-computer duels of both games (about
-## 500 positions with a choice in each): the runner-up move gives away under
-## 0.3 points in half the positions; ending the phase when something better
-## was to be done gives away 2 to 3 points in the mildest quarter of cases, 5
-## to 8 in the middle one, 12 to 14 at the third quartile and about 20 in the
-## worst tenth.
+## Verdicts, best first, and the most points of the chance to win a move of
+## that name gives away. In computer-vs-computer duels of both games the first
+## game's own player gives away under 0.3 points with two moves in three;
+## ending the attack phase when something better was to be done gives away 6 to
+## 8 points in the middle case, 12 to 15 at the third quartile and about 20 in
+## the worst tenth.
 enum Grade { BEST, EXCELLENT, GOOD, INACCURACY, MISTAKE, BLUNDER }
 const LOSS := [0.3, 1.0, 2.5, 6.0, 14.0]
+## The share of the difference between two readings that is really lost: of 518
+## pairs of moves played on to the end from the same position, the lesser one
+## won that much less often. The rest is what the readings do not see.
+const REAL_LOSS := 0.45
 ## Readings running at once; a position that comes while this many run is
 ## not read (its move goes unjudged).
 const MAX_RUNNING := 3
@@ -55,7 +49,8 @@ const TABLES := ["CombatSpells", "CombatCreatures", "HeroTemplates", "Artefacts"
 class Study:
 	var task := -1
 	var side := 0
-	var position: ELDuel
+	## The position and the request it is read by (ELCombatSearch.reading_of).
+	var reading := {}
 	## ELCombatSearch._position of the position read.
 	var key := 0
 	var result := {}
@@ -63,20 +58,19 @@ class Study:
 	## the rules took, choices of attackers or blockers first}), and its number.
 	var move := {}
 	var serial := 0
-	## The reading of a position the move leaves on the way, or after a move
-	## the first reading did not try.
-	var follow: Study
+	## The worth of the reading's own move and of the player's, once compared.
+	var compared := false
+	var worths := PackedFloat64Array()
+	## Whether the player's move loses the duel at once where the reading's
+	## own did not: a blunder, though the other loses later all the same.
+	var thrown := false
 	var dropped := false
-	## Where the judgement stands: the position, and its reading, that the
-	## commands still to look up (`rest`) are made from.
-	var started := false
-	var at_position: ELDuel
-	var at_key := 0
-	var at_result := {}
-	var rest: Array = []
 
 ## The estimate (0..1) for `side` of the last observed position.
 var chance := 0.5
+## Whether any position of the battle has been read yet (until then `chance`
+## says nothing).
+var known := false
 ## The last judged move: {"grade", "loss" (points of the estimate), "move" and
 ## "best" (what was played and what the reading liked best, see `_describe`)};
 ## empty before the first.
@@ -85,7 +79,11 @@ var last := {}
 var pending := false
 
 var _studies: Array[Study] = []
+## The decision under way that the player makes by hand, and the last position
+## begun to be read, whoever acts in it.
 var _current: Study
+var _latest: Study
+var _viewer := 0
 var _key := 0
 var _mark: Array = []
 var _duel := 0
@@ -98,8 +96,10 @@ var _from := 0
 
 ## Forgets the battle. Readings still running finish unseen.
 func reset() -> void:
-	for study: Study in _studies: study.dropped = true
+	for study: Study in _studies: _drop(study)
 	_current = null
+	_latest = null
+	known = false
 	_key = 0
 	_mark = []
 	_duel = 0
@@ -112,12 +112,17 @@ func reset() -> void:
 ## Waits for every reading (before the game exits: see ELPracticeAI.finish).
 func finish() -> void:
 	for study: Study in _studies:
-		for each: Study in [study, study.follow]:
-			if each != null and each.task >= 0:
-				WorkerThreadPool.wait_for_task_completion(each.task)
-				each.task = -1
+		if study.task < 0: continue
+		study.reading.asked.cancel.cancelled = true
+		WorkerThreadPool.wait_for_task_completion(study.task)
+		study.task = -1
 	_studies.clear()
 	_current = null
+	_latest = null
+
+func _drop(study: Study) -> void:
+	study.dropped = true
+	study.reading.asked.cancel.cancelled = true
 
 ## The duel after any change. `human` is whether a local player is to act
 ## here by hand (their move from this position will be judged); `side` is the
@@ -128,7 +133,10 @@ func observe(duel: ELDuel, human: bool, side: int) -> void:
 		_duel = duel.get_instance_id()
 		_from = duel.accepted_serial
 		_side = duel.active_side()
-	chance = ELCombatSearch.advised_chance(duel, side)
+		_viewer = side
+	if side != _viewer:
+		_viewer = side
+		chance = 1.0 - chance
 	var key := ELCombatSearch._position(duel)
 	var mark := [duel.phase, duel.attacker, duel.turn_serial, duel.round_number]
 	var own := _commands(duel)
@@ -145,10 +153,10 @@ func observe(duel: ELDuel, human: bool, side: int) -> void:
 		# The same decision, now played by hand or no longer (auto combat). A
 		# decision first seen with its choices half made is not judged: the
 		# position before them was not read.
-		if _current == null and human and own.is_empty(): _current = _begin(duel)
-		elif _current != null and not human:
-			_current.dropped = true
-			_current = null
+		if _current == null and human and own.is_empty():
+			if _latest == null or _latest.key != key: _begin(duel)
+			_current = _latest
+		elif _current != null and not human: _current = null
 		return
 	if _current != null:
 		var path: Array = []
@@ -157,8 +165,7 @@ func observe(duel: ELDuel, human: bool, side: int) -> void:
 			# The turn moved on without an end of the phase from the player.
 			path = own.duplicate()
 			path.append({"kind": "end_phase"})
-		if path.is_empty(): _current.dropped = true
-		else:
+		if not path.is_empty():
 			_serial += 1
 			_current.move = {"path": path}
 			_current.serial = _serial
@@ -168,7 +175,10 @@ func observe(duel: ELDuel, human: bool, side: int) -> void:
 	_mark = mark
 	_from = duel.accepted_serial
 	_side = duel.active_side()
-	if human: _current = _begin(duel)
+	# A position left behind unread is of use only if a move is judged by it.
+	if _latest != null and _latest.move.is_empty(): _drop(_latest)
+	_begin(duel)
+	if human: _current = _latest
 
 ## The commands the side of the decision under way has had taken since it
 ## began.
@@ -179,24 +189,24 @@ func _commands(duel: ELDuel) -> Array:
 	return result
 
 ## Collects finished readings and judges the moves they were waited for.
-## True when `last` or `pending` changed.
+## True when anything shown changed.
 func tick() -> bool:
-	var before := [last.hash(), pending]
+	var before := [last.hash(), pending, chance, known]
 	for study: Study in _studies.duplicate():
 		if not _done(study): continue
-		if study.dropped:
-			if study.follow == null or _done(study.follow): _studies.erase(study)
+		if study.dropped or study.result.is_empty():
+			_studies.erase(study)
 			continue
+		if study == _latest and not study.compared:
+			chance = float(study.result.chance) if study.side == _viewer else 1.0 - float(study.result.chance)
+			known = true
 		if study.move.is_empty(): continue
-		if study.follow != null:
-			if not _done(study.follow): continue
-			study.at_position = study.follow.position
-			study.at_key = study.follow.key
-			study.at_result = study.follow.result
-			study.follow = null
-		if _advance(study): _studies.erase(study)
+		if not study.compared: _compare(study)
+		if _done(study):
+			_judge(study)
+			_studies.erase(study)
 	pending = _studies.any(func(study: Study) -> bool: return not study.dropped and not study.move.is_empty())
-	return before != [last.hash(), pending]
+	return before != [last.hash(), pending, chance, known]
 
 func _done(study: Study) -> bool:
 	if study.task < 0: return true
@@ -205,72 +215,57 @@ func _done(study: Study) -> bool:
 	study.task = -1
 	return true
 
-func _begin(duel: ELDuel) -> Study:
-	if duel.phase == ELDuel.Phase.FINISHED: return null
+## Begins to read the duel's position (`_latest`; null when nothing is to be
+## read or too much is).
+func _begin(duel: ELDuel) -> void:
+	_latest = null
+	if duel.phase == ELDuel.Phase.FINISHED:
+		if duel.winner >= 0:
+			chance = 1.0 if duel.winner == _viewer else 0.0
+			known = true
+		return
 	var running := 0
 	for study: Study in _studies:
-		if study.task >= 0: running += 1
-	if running >= MAX_RUNNING: return null
+		if study.task >= 0 and not study.dropped: running += 1
+	if running >= MAX_RUNNING:
+		_key = 0
+		return
 	# Rule tables load on first use; load them here so the worker only reads.
 	for table: String in TABLES: duel.profile.table(table)
-	var position := duel.search_copy()
-	position.fair_specs = true
-	return _read(position)
-
-func _read(position: ELDuel) -> Study:
+	ELCombatBrain.prepare(duel)
 	var study := Study.new()
-	study.side = position.active_side()
-	study.position = position
-	study.key = ELCombatSearch._position(position)
-	study.task = WorkerThreadPool.add_task(func() -> void: study.result = ELCombatSearch.study(position), false, "Battle adviser")
+	study.side = duel.active_side()
+	study.reading = ELCombatSearch.reading_of(duel)
+	study.key = ELCombatSearch._position(duel)
+	# Not among the pool's few low-priority places, where the computer
+	# opponent thinks: on a small machine it would wait for this.
+	study.task = WorkerThreadPool.add_task(func() -> void: study.result = ELCombatSearch.read(study.reading), true, "Battle adviser")
 	_studies.append(study)
-	return study
+	_latest = study
 
-## Takes the judgement of a made move as far as the readings in hand allow.
-## True when it is over (judged, or left unjudged: a command the copy refuses,
-## or one not made from the position it is looked up in); false while a
-## reading it needs runs (`follow`).
-func _advance(study: Study) -> bool:
-	if not study.started:
-		study.started = true
-		study.at_position = study.position
-		study.at_key = study.key
-		study.at_result = study.result
-		study.rest = (study.move.path as Array).duplicate()
-	while true:
-		if study.rest.is_empty():
-			# The reading of the position the move left is its worth.
-			_judge(study, float(study.at_result.get("value", _standing(study.at_position, study.side))))
-			return true
-		if study.rest.size() > 1:
-			# The attackers or blockers chosen before the move, played out on a
-			# copy; the move is then looked up from the position they leave.
-			var chosen := study.at_position.search_copy()
-			for command: Dictionary in study.rest.slice(0, study.rest.size() - 1):
-				if not ELCombatSearch.apply(chosen, command): return true
-			study.rest = [study.rest.back()]
-			if ELCombatSearch._position(chosen) == study.at_key: continue
-			_follow(study, chosen)
-			return false
-		var move: Dictionary = study.rest[0]
-		if move.has("before") and int(move.before) != study.at_key: return true
-		var found := _exact(study.at_position, study.side, study.at_result, move)
-		if not found.is_empty():
-			_judge(study, float(found.value))
-			return true
-		var after := study.at_position.search_copy()
-		if not ELCombatSearch.apply(after, move): return true
-		study.rest = []
-		if after.phase == ELDuel.Phase.FINISHED or after.active_side() != study.side:
-			_judge(study, _standing(after, study.side))
-			return true
-		_follow(study, after)
-		return false
-	return true
+## Reads what the made move leaves, and what the reading's own would have.
+func _compare(study: Study) -> void:
+	study.compared = true
+	var path: Array = study.move.path
+	var first: Dictionary = path[0]
+	if first.has("before") and int(first.before) != study.key: return
+	var position: ELDuel = study.reading.position
+	if path.size() == 1 and _canonical(position, study.side, first) == _canonical(position, study.side, study.result.command):
+		study.worths = PackedFloat64Array([study.result.value, study.result.value])
+		return
+	study.task = WorkerThreadPool.add_task(func() -> void:
+		var asked: Dictionary = study.reading.asked
+		var far := int(study.result.far)
+		study.thrown = _loses(position, path, study.side) and not _loses(position, [study.result.command], study.side)
+		study.worths = PackedFloat64Array([ELCombatSearch.worth_after(position, [study.result.command], study.side, far, asked), ELCombatSearch.worth_after(position, path, study.side, far, asked)]), true, "Battle adviser")
 
-func _follow(study: Study, position: ELDuel) -> void:
-	study.follow = _read(position)
-	_studies.erase(study.follow)
+static func _loses(position: ELDuel, commands: Array, side: int) -> bool:
+	var left := position.search_copy()
+	for command: Dictionary in commands:
+		if left.phase != ELDuel.Phase.FINISHED and not ELCombatSearch.apply(left, command): break
+	var lost := left.phase == ELDuel.Phase.FINISHED and left.winner == 1 - side
+	if left.scripts != null and left.scripts.search_only: left.scripts.close()
+	return lost
 
 ## The command as the rules take it, in full: a spell's hand place, card,
 ## target (as the spell picks it itself, when it does), graveyard or
@@ -294,34 +289,18 @@ static func _canonical(position: ELDuel, side: int, command: Dictionary) -> Arra
 		"block": return [kind, int(command.get("id", -1)), int(command.get("target", -1))]
 	return [kind]
 
-## The reading's entry for exactly this command; {} when it has none, or has
-## entries for it that disagree (the move is then played on a copy instead).
-static func _exact(position: ELDuel, side: int, result: Dictionary, command: Dictionary) -> Dictionary:
-	var wanted := _canonical(position, side, command)
-	var found := {}
-	for entry: Dictionary in result.get("moves", []):
-		if _canonical(position, side, entry.command) != wanted: continue
-		if not found.is_empty() and float(entry.value) != float(found.value): return {}
-		found = entry
-	return found
-
-func _standing(position: ELDuel, side: int) -> float:
-	return ELCombatSearch.advised_worth(position, side)
-
-func _judge(study: Study, worth: float) -> void:
-	if study.serial <= _judged: return
-	var best := {}
-	for entry: Dictionary in study.result.get("moves", []):
-		if best.is_empty() or float(entry.value) > float(best.value): best = entry
-	if best.is_empty(): return
+func _judge(study: Study) -> void:
+	# A command the copy refuses, or one not made from the position it is
+	# looked up in, goes unjudged.
+	if study.serial <= _judged or study.worths.size() < 2 or is_nan(study.worths[0]) or is_nan(study.worths[1]): return
 	_judged = study.serial
-	var edition: String = study.position.profile.id
-	var top := maxf(float(best.value), worth)
-	var loss := (ELCombatSearch.worth_chance(edition, top) - ELCombatSearch.worth_chance(edition, worth)) * 100.0
+	var position: ELDuel = study.reading.position
+	var edition: String = position.profile.id
+	var loss := maxf(0.0, ELCombatSearch.reading_chance(edition, position.phase, study.worths[0]) - ELCombatSearch.reading_chance(edition, position.phase, study.worths[1])) * (100.0 if study.thrown else 100.0 * REAL_LOSS)
 	var path: Array = study.move.path
 	var grade := Grade.BLUNDER
-	if path.size() == 1 and _canonical(study.position, study.side, path[0]) == _canonical(study.position, study.side, best.command): grade = Grade.BEST
-	else:
+	if path.size() == 1 and _canonical(position, study.side, path[0]) == _canonical(position, study.side, study.result.command): grade = Grade.BEST
+	elif not study.thrown:
 		for i in LOSS.size():
 			if loss <= LOSS[i]:
 				grade = i as Grade
@@ -330,13 +309,13 @@ func _judge(study: Study, worth: float) -> void:
 	# choice.
 	var shown: Dictionary = path.back()
 	if String(shown.kind) == "end_phase" and path.size() > 1: shown = path[path.size() - 2]
-	last = {"grade": grade, "loss": loss, "move": _describe(study, shown), "best": _describe(study, best.command)}
+	last = {"grade": grade, "loss": loss, "move": _describe(study, shown), "best": _describe(study, study.result.command)}
 
 ## A command in words' worth of data: {"kind"} with the "card" cast (and
 ## "power"), or the "creature" (its card) or "hero" (its side) that uses the
 ## "ability", attacks or blocks.
 func _describe(study: Study, command: Dictionary) -> Dictionary:
-	var position := study.position
+	var position: ELDuel = study.reading.position
 	var about := {"kind": String(command.get("kind", ""))}
 	match about.kind:
 		"cast":

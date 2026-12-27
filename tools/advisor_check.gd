@@ -9,20 +9,22 @@ extends SceneTree
 ##   loss); blocking the 5/5 is the best move; a spell cast with a blocker
 ##   already chosen is judged as that cast, from the position before the
 ##   choice;
+## - the move it prefers and the chance it shows are the Smarter computer
+##   player's own (ELCombatSearch.read), and that player's choices are the same
+##   with the adviser reading beside it as without;
 ## - the duel keeps each command the rules took whole (ELDuel.accepted:
-##   every argument and the position it came from), and the adviser looks a
-##   move up by all of its arguments: a reanimation of the weaker of two
-##   graveyard creatures is not taken for the stronger one; entries that
-##   disagree are no match;
-## - specialisations in the adviser's lookahead (ELDuel.fair_specs) keep each
+##   every argument and the position it came from), and the adviser compares
+##   moves by all of their arguments: a reanimation of the weaker of two
+##   graveyard creatures is not taken for the stronger one;
+## - specialisations read by their chance (ELDuel.fair_specs) keep each
 ##   trial's probability, luck and suppression counted; the second game's own
-##   expectation (the computer opponent's think) and the real rolls are as
+##   expectation (the original computer's think) and the real rolls are as
 ##   they were;
 ## - the estimate counts the attack under way and who can stop it: a hero on
 ##   7 health whose whole army is in the Colourless Plane (second game), at
 ##   rest or just summoned, attacked by a 9/8 flyer, has next to no chance
 ##   left; the same army ready to block does; the two heroes' chances still
-##   come to one, and the computer opponent's own reading is as it was;
+##   come to one;
 ## - auto combat taken up halfway takes the side's choices back
 ##   (ELPracticeAI.release_assignments), leaving attackers that had to attack
 ##   or paid a tax.
@@ -68,6 +70,7 @@ func _run() -> void:
 		_record(profile)
 		_assignment(profile)
 		_attack_under_way(profile)
+		_one_source(profile)
 		_grave_choice(profile)
 	if ran == 0: failures.append("no game was checked")
 	print("%d failure(s)" % failures.size())
@@ -93,15 +96,17 @@ func _grade(last: Dictionary) -> String:
 
 # --- 1: assignments are one decision -----------------------------------------
 
-func _block_fixture(profile: ELProfile, mana := 0, hand: Array = []) -> ELDuel:
+func _block_fixture(profile: ELProfile, mana := 0, hand: Array = [], winning := false) -> ELDuel:
 	return Fixtures.build(profile, {"attacker": 1, "phase": "defence", "attacks": [3, 4],
 		"heroes": [{"health": 5, "maximum": 20, "mana": mana, "hand": hand}, {"health": 20, "mana": 0}],
-		"creatures": [_plain(1, 1, 0), _plain(5, 5, 1), _plain(1, 1, 1)]})
+		"creatures": [_plain(1, 1, 0), _plain(5, 5, 1), _plain(1, 1, 1)] + ([_plain(10, 10, 0).merged({"resting": true}), _plain(10, 10, 0).merged({"resting": true})] if winning else [])})
 
 func _assignment(profile: ELProfile) -> void:
 	var game := profile.id
-	for blocked: int in [4, 3]:
-		var duel := _block_fixture(profile)
+	# With two 10/10 creatures that rise next turn the hero wins, if it lives.
+	for row: Array in [[4, true], [3, true], [4, false]]:
+		var blocked: int = row[0]
+		var duel := _block_fixture(profile, 0, [], row[1])
 		if duel == null:
 			check(false, "%s: the blocking position restores" % game)
 			return
@@ -117,8 +122,8 @@ func _assignment(profile: ELProfile) -> void:
 			check(false, "%s: the blocks are taken (%s)" % [game, duel.error])
 			continue
 		if blocked == 4:
-			check(not last.is_empty() and int(last.grade) == ELCombatAdvisor.Grade.BLUNDER and float(last.loss) > 14.0,
-				"%s: blocking the 1/1 and dying to the 5/5 is a blunder from the position before the choice (%s)" % [game, _grade(last)])
+			check(not last.is_empty() and int(last.grade) == ELCombatAdvisor.Grade.BLUNDER and (float(last.loss) > 14.0 or not row[1]),
+				"%s: blocking the 1/1 and dying to the 5/5 is a blunder from the position before the choice%s (%s)" % [game, "" if row[1] else ", though the duel was lost anyway", _grade(last)])
 			check(not last.is_empty() and String(last.move.get("kind", "")) == "block" and String(last.best.get("kind", "")) == "block",
 				"%s: the verdict names the block and prefers a block (%s / %s)" % [game, str(last.get("move", {})), str(last.get("best", {}))])
 		else:
@@ -164,8 +169,12 @@ func _flyer_fixture(profile: ELProfile, phase: String, state: Dictionary) -> ELD
 func _estimate(duel: ELDuel, side: int) -> float:
 	var advisor := ELCombatAdvisor.new()
 	advisor.observe(duel, false, side)
+	var start := Time.get_ticks_msec()
+	while not advisor.known and Time.get_ticks_msec() - start < 60000:
+		advisor.tick()
+		OS.delay_msec(5)
 	advisor.finish()
-	return advisor.chance
+	return advisor.chance if advisor.known else -1.0
 
 func _attack_under_way(profile: ELProfile) -> void:
 	var game := profile.id
@@ -187,9 +196,50 @@ func _attack_under_way(profile: ELProfile) -> void:
 	var before := _estimate(blocking, 0)
 	var taken := blocking.assign_block(2, 6)
 	check(taken and _estimate(blocking, 0) >= before - 0.0001, "%s: choosing the block that saves the hero does not lower the estimate (%.3f, %.3f)" % [game, before, _estimate(blocking, 0)])
-	# The computer opponent reads positions without the adviser's terms.
-	var plain := ELCombatSearch.plain_context(_flyer_fixture(profile, "attack", {}), 0)
-	check(plain.threat == 0.0 and plain.lethal == 0.0, "%s: the computer opponent's reading is as it was" % game)
+
+## Three rounds of a duel between two computer players: the adviser's chance
+## and preferred move are the reading's, and the players play the same with it.
+func _one_source(profile: ELProfile) -> void:
+	var game := profile.id
+	var played := []
+	var workers := ELCombatSearch.smart_engine_workers
+	var ms := ELCombatSearch.smart_engine_ms
+	ELCombatSearch.smart_engine_workers = 1
+	ELCombatSearch.smart_engine_ms = 0
+	for advised in [false, true]:
+		ELCombatSearch.reset_caches()
+		var duel := ELDuel.new()
+		var players := []
+		for faction: String in ["Green", "Red"]: players.append({"faction": faction, "deck": ELCatalog.STARTERS[faction], "level": 6})
+		duel.start(profile, 31, {"players": players})
+		var both: Array[int] = [0, 1]
+		duel.smart_sides = both
+		var advisor := ELCombatAdvisor.new()
+		var commands := []
+		var alike := 0
+		var seen := 0
+		while duel.phase != ELDuel.Phase.FINISHED and duel.round_number <= 3 and commands.size() < 60:
+			if advised:
+				advisor.observe(duel, false, 0)
+				var study: ELCombatAdvisor.Study = advisor._latest
+				while study != null and study.task >= 0:
+					advisor.tick()
+					OS.delay_msec(2)
+				advisor.tick()
+				var read := ELCombatSearch.read(ELCombatSearch.reading_of(duel))
+				seen += 1
+				if study != null and study.result.command == read.command and is_equal_approx(study.result.value, read.value) and absf(advisor.chance - (read.chance if read.side == 0 else 1.0 - read.chance)) < 0.0001: alike += 1
+			var asked := ELCombatSearch.request(duel)
+			asked.budget = 200000
+			var command := ELCombatSearch.think(duel, {}, false, asked)
+			commands.append(command)
+			if command.is_empty() or not ELCombatSearch.apply(duel, command): duel.end_phase()
+		advisor.finish()
+		if advised: check(seen > 0 and alike == seen, "%s: the adviser shows the Smarter player's own choice and chance (%d of %d positions)" % [game, alike, seen])
+		played.append([commands, duel.rng_state])
+	ELCombatSearch.smart_engine_workers = workers
+	ELCombatSearch.smart_engine_ms = ms
+	check(not played[0][0].is_empty() and played[0] == played[1], "%s: the computer plays the same with the adviser reading as without (%d commands)" % [game, played[0][0].size()])
 
 # --- 2: the command's whole identity ------------------------------------------
 
@@ -205,20 +255,15 @@ func _record(profile: ELProfile) -> void:
 	copy.assign_block(2, 4)
 	check(duel.accepted.size() == 1 and copy.accepted.is_empty(), "%s: lookahead copies keep no commands" % game)
 	check(not duel.assign_block(2, 2) and duel.accepted.size() == 1, "%s: a refused command is not kept" % game)
-	# Entries the lookahead gave for a command are matched on every argument.
+	# Moves are compared by every argument.
 	var position := Fixtures.build(profile, {"heroes": [{"health": 20, "mana": 30, "hand": ["GROG", "GROG"]}, {"health": 20, "mana": 0}]})
-	var result := {"moves": [
-		{"command": {"kind": "cast", "index": 0, "card": "GROG", "target": 1, "grave": 0, "power": 0}, "value": 20.0},
-		{"command": {"kind": "cast", "index": 0, "card": "GROG", "target": 1, "grave": 1, "power": 0}, "value": -20.0},
-		{"command": {"kind": "ability", "id": 2, "key": "x", "target": 1, "choice": 5, "amount": 3}, "value": 4.0},
-		{"command": {"kind": "ability", "id": 2, "key": "x", "target": 1, "choice": 5, "amount": 2}, "value": 1.0},
-		{"command": {"kind": "end_phase"}, "value": 0.0}, {"command": {"kind": "end_phase"}, "value": 2.0}]}
-	var weak := ELCombatAdvisor._exact(position, 0, result, {"kind": "cast", "index": 0, "card": "GROG", "target": 1, "grave": 1, "power": 0})
-	check(float(weak.get("value", 99.0)) == -20.0, "%s: a graveyard choice is matched exactly, not by the best variant (%s)" % [game, str(weak)])
-	var paid := ELCombatAdvisor._exact(position, 0, result, {"kind": "ability", "id": 2, "key": "x", "target": 1, "choice": 5, "amount": 2})
-	check(float(paid.get("value", 99.0)) == 1.0, "%s: an ability's amount is matched exactly (%s)" % [game, str(paid)])
-	check(ELCombatAdvisor._exact(position, 0, result, {"kind": "cast", "index": 1, "card": "GROG", "target": 1, "grave": 0, "power": 0}).is_empty(), "%s: another hand place is no match" % game)
-	check(ELCombatAdvisor._exact(position, 0, result, {"kind": "end_phase"}).is_empty(), "%s: entries that disagree are no match" % game)
+	var cast := {"kind": "cast", "index": 0, "card": "GROG", "target": 1, "grave": 0, "power": 0}
+	var ability := {"kind": "ability", "id": 2, "key": "x", "target": 1, "choice": 5, "amount": 3}
+	check(ELCombatAdvisor._canonical(position, 0, cast) == ELCombatAdvisor._canonical(position, 0, cast.merged({"serial": 4})), "%s: a command is itself" % game)
+	for change: Dictionary in [{"index": 1}, {"grave": 1}]:
+		check(ELCombatAdvisor._canonical(position, 0, cast) != ELCombatAdvisor._canonical(position, 0, cast.merged(change, true)), "%s: a cast with another %s is another move" % [game, change.keys()[0]])
+	for change: Dictionary in [{"amount": 2}, {"choice": 4}, {"target": 0}, {"id": 3}]:
+		check(ELCombatAdvisor._canonical(position, 0, ability) != ELCombatAdvisor._canonical(position, 0, ability.merged(change, true)), "%s: an ability with another %s is another move" % [game, change.keys()[0]])
 
 ## A reanimation of the weaker of two graveyard creatures, judged against the
 ## stronger one.

@@ -7,10 +7,11 @@ extends RefCounted
 ##
 ## The opponent speaks up seldom: a greeting now and then, a word when a
 ## whole turn with its fight (either side's) turned the duel, now and then a
-## dry one to a player it is outplaying hard, and one at the end. A turn is judged by comparing the board before and after it, from
-## what both players can see: health, creatures in play, the number of cards
-## in hand, channels. It reads no hand, asks the computer player nothing,
-## draws nothing from the duel's random numbers and stores nothing on it.
+## dry one to a player it is outplaying hard, and one at the end. A turn is
+## judged by the reading the battle adviser shows (ELCombatSearch.read): the
+## chance to win its hero is left with, against the one it would have had
+## with the turn passed. The readings are made on a worker thread, on copies:
+## they draw nothing from the duel's random numbers and store nothing on it.
 
 const IDS := ["greetings", "well_played", "thanks", "wow", "oops", "threaten"]
 ## What the picker calls each emote.
@@ -112,91 +113,81 @@ static func line(id: String, faction := "", edition := "", pick := 0) -> String:
 
 # --- What a turn did -----------------------------------------------------------
 
-## Health is worth more the less of it is left.
-const HEALTH_WEIGHT := 12.0
-const HEALTH_SCALE := 8.0
-const CARD_WEIGHT := 1.2
-const CHANNEL_WEIGHT := 1.5
-## An ordinary turn turns its ether into about this much on the board.
-const ETHER_YIELD := 0.75
-## How far beyond an ordinary turn one must go to be remarked on, and to be
-## marvelled at; and how far below nothing a turn that went wrong. In about
-## the ether a card costs. In duels between computer players about one turn in
-## twenty is strong and one in fifty great; they hardly ever fail one.
-const STRONG := 4.0
-const GREAT := 8.0
-const FAILED := -2.5
-
-## What both players can see of the duel: each side's standing, its channels
-## and the ether it has for its turn. Whoever cast an enchantment has half
-## its price in it, wherever it lies.
-static func measure(duel: ELDuel) -> Dictionary:
-	var standing: Array[float] = [0.0, 0.0]
-	var channels: Array[int] = [0, 0]
-	var ether: Array[int] = [0, 0]
-	var creatures: Array[int] = [0, 0]
-	var prices: Dictionary = duel.profile.table("CombatSpells")
-	for side in 2:
-		var hero: Dictionary = duel.heroes[side]
-		standing[side] += HEALTH_WEIGHT * log(1.0 + maxf(0.0, float(hero.health)) / HEALTH_SCALE) / log(2.0) + CARD_WEIGHT * hero.hand.size()
-		channels[side] = int(hero.channels)
-		ether[side] = int(hero.mana)
-		_add_enchantments(standing, hero, prices)
-	for c: Dictionary in duel.creatures.values():
-		var body := maxf(0.0, float(c.power)) + maxf(0.0, float(c.toughness))
-		var worth := 0.5 * _price(prices, String(c.card), body * 0.5) + 0.25 * body
-		# One that cannot attack does half of a creature's work.
-		if c.flags.has("NoAttack") or c.get("granted", []).has("NoAttack"): worth *= 0.5
-		standing[int(c.owner)] += worth
-		creatures[int(c.owner)] += 1
-		_add_enchantments(standing, c, prices)
-	return {"turn": duel.turn_serial, "mover": duel.attacker, "standing": standing, "channels": channels, "ether": ether, "creatures": creatures}
-
-static func _price(prices: Dictionary, card: String, fallback: float) -> float:
-	return clampf(float(prices.get(card, {}).get("Cost", fallback)), 0.0, 15.0)
-
-static func _add_enchantments(standing: Array[float], holder: Dictionary, prices: Dictionary) -> void:
-	for e: Dictionary in holder.get("enchantments", []):
-		if int(e.get("owner", -1)) in [0, 1]: standing[int(e.owner)] += 0.5 * _price(prices, String(e.card), 0.0)
-
-## What the turn of `before`'s mover brought it beyond an ordinary one, from
-## the measures at its start and after it; a loss is below zero.
-static func swing(before: Dictionary, after: Dictionary) -> float:
-	var side := int(before.mover)
-	var gain: float = (after.standing[side] - after.standing[1 - side]) - (before.standing[side] - before.standing[1 - side])
-	# By then the next player has drawn a card and may have gained channels;
-	# only channels taken from it count.
-	gain += CARD_WEIGHT
-	gain += CHANNEL_WEIGHT * (after.channels[side] - before.channels[side] - minf(0.0, float(after.channels[1 - side] - before.channels[1 - side])))
-	# Ether left unspent makes a dull turn, not a failed one.
-	return maxf(0.0, gain - ETHER_YIELD * float(before.ether[side])) if gain > 0.0 else gain
-
-## The emote `speaker` has for that turn, or "".
-static func remark(before: Dictionary, after: Dictionary, speaker: int) -> String:
-	var value := swing(before, after)
-	if int(before.mover) == speaker:
-		if value >= STRONG: return "threaten"
-		return "oops" if value <= FAILED else ""
-	if value >= GREAT: return "wow"
-	if value >= STRONG: return "well_played"
-	return "thanks" if value <= FAILED else ""
-
-## How far ahead (as STRONG) one stands who is outplaying the other.
-const CRUSHING := 14.0
+## The least share of the chance to win a turn must bring its hero, over the
+## turn passed, to be remarked on and to be marvelled at, and what one that
+## went wrong throws away. In 163 duels between computer players one turn in
+## 24 was that strong, one in 48 that great and one in 40 failed so.
+const STRONG := 0.40
+const GREAT := 0.55
+const FAILED := -0.15
+## The chance to win of a hero that is outplaying the other.
+const CRUSHING := 0.85
 ## An army of this many creatures gone at once is a rout.
 const ROUT := 2
 
-## Whether `speaker` stands far ahead after that turn and the turn itself was a
-## blow to the other side: its own that failed, or one by `speaker` that
+## A turn's start, kept for judging it when the next one begins: what is read
+## then (ELCombatSearch.reading_of), whose turn it is and the armies. Made on
+## the main thread, as the rules begin the turn.
+static func note(duel: ELDuel) -> Dictionary:
+	for table: String in ELCombatAdvisor.TABLES: duel.profile.table(table)
+	ELCombatBrain.prepare(duel)
+	return {"turn": duel.turn_serial, "mover": duel.attacker, "creatures": [duel.army(0).size(), duel.army(1).size()], "reading": ELCombatSearch.reading_of(duel)}
+
+## What the turn that began with `before` and ended with `now` was worth to
+## its hero: {"mover", "chance" (to win, after it), "gain" (over the turn
+## passed), "rout" (the other army gone)}; {} when it cannot be told. Slow:
+## for a worker thread.
+static func weigh(before: Dictionary, now: Dictionary) -> Dictionary:
+	var mover := int(before.mover)
+	var after := ELCombatSearch.read(now.reading)
+	if after.is_empty(): return {}
+	var chance := float(after.chance) if int(after.side) == mover else 1.0 - float(after.chance)
+	var idle := _passed(before.reading, mover, now.reading.asked.cancel)
+	if idle < 0.0: return {}
+	return {"mover": mover, "chance": chance, "gain": chance - idle, "rout": [_routed(before, now, 0), _routed(before, now, 1)]}
+
+static func _routed(before: Dictionary, now: Dictionary, side: int) -> bool:
+	return int(before.creatures[side]) >= ROUT and int(now.creatures[side]) == 0
+
+## The chance of `mover` to win had it passed its turn; -1 unknown.
+static func _passed(reading: Dictionary, mover: int, cancel: Variant) -> float:
+	# On a copy: a reading nobody waits for any more may still be at this one.
+	var position: ELDuel = reading.position.search_copy()
+	var both: Array[int] = [0, 1]
+	position.smart_sides = both
+	position.search_identity = position.get_instance_id()
+	if reading.asked.has("turns"): position.expect_scripts(reading.asked.turns)
+	for phase in 3:
+		if position.phase == ELDuel.Phase.FINISHED or position.attacker != mover: break
+		position.end_phase()
+	if position.phase == ELDuel.Phase.FINISHED: return 1.0 if position.winner == mover else 0.0
+	var asked := ELCombatSearch.aside(position)
+	asked.cancel = cancel
+	var got := ELCombatSearch.read({"position": position, "asked": asked})
+	if got.is_empty(): return -1.0
+	return float(got.chance) if int(got.side) == mover else 1.0 - float(got.chance)
+
+## The emote `speaker` has for the turn `told` (see `weigh`), or "".
+static func remark(told: Dictionary, speaker: int) -> String:
+	var gain := float(told.gain)
+	if int(told.mover) == speaker:
+		if gain >= STRONG: return "threaten"
+		return "oops" if gain <= FAILED else ""
+	if gain >= GREAT: return "wow"
+	if gain >= STRONG: return "well_played"
+	return "thanks" if gain <= FAILED else ""
+
+## Whether `speaker` is all but winning after that turn and the turn itself was
+## a blow to the other side: its own that failed, or one by `speaker` that
 ## turned the duel, or an army lost. A lead alone is no reason, and a strong
 ## turn by the other side never is.
-static func outplayed(before: Dictionary, after: Dictionary, speaker: int) -> bool:
-	var other := 1 - speaker
-	if after.standing[speaker] - after.standing[other] < CRUSHING: return false
-	var value := swing(before, after)
-	var rout: bool = before.creatures[other] >= ROUT and after.creatures[other] == 0
-	if int(before.mover) == speaker: return value >= STRONG or rout
-	return value <= FAILED or (rout and value <= 0.0)
+static func outplayed(told: Dictionary, speaker: int) -> bool:
+	var own := int(told.mover) == speaker
+	if (float(told.chance) if own else 1.0 - float(told.chance)) < CRUSHING: return false
+	var gain := float(told.gain)
+	var rout: bool = told.rout[1 - speaker]
+	if own: return gain >= STRONG or rout
+	return gain <= FAILED or (rout and gain <= 0.0)
 
 # --- The computer opponent's remarks -------------------------------------------
 
@@ -219,6 +210,11 @@ var edition := ""
 ## The speaker's own dice: never the duel's, nor the engine's shared ones.
 var dice := RandomNumberGenerator.new()
 var _last: Dictionary = {}
+## The turn being weighed on a worker thread: its number, the task and what
+## it found.
+var _weighing := {}
+## Tasks nobody waits for any more, until they stop.
+var _stale: Array[int] = []
 var _spoken := 0
 var _spoken_turn := -1000
 var _answered := 0
@@ -248,27 +244,64 @@ func begin(duel: ELDuel, side: int, fresh: bool) -> String:
 	_answered = 0
 	_taunts = 0
 	# A turn half played cannot be judged.
-	_last = measure(duel) if fresh else {}
+	drop()
+	_last = note(duel) if fresh and side >= 0 else {}
 	if side < 0 or not fresh or dice.randf() >= GREETING_CHANCE: return ""
 	return "greetings"
 
-## A new turn begins with `now` (measure): what the speaker says of the one
-## before it, or "". `quiet`: that turn is not to be judged.
-func turned(now: Dictionary, quiet := false) -> String:
+## A new turn begins with `now` (`note`; {} when nobody is to speak of the one
+## it ends): the one before it is weighed, if it may be spoken of. What there is
+## to say comes from `heard`.
+func turned(now: Dictionary, quiet := false) -> void:
 	var before := _last
 	_last = now
-	if speaker < 0 or quiet or before.is_empty() or int(now.turn) != int(before.turn) + 1: return ""
-	if _spoken >= DUEL_CAP or int(now.turn) - _spoken_turn < TURN_GAP: return ""
+	drop()
+	if speaker < 0 or quiet or before.is_empty() or now.is_empty() or int(now.turn) != int(before.turn) + 1: return
+	if _spoken >= DUEL_CAP or int(now.turn) - _spoken_turn < TURN_GAP: return
+	var job := {"turn": int(now.turn), "told": {}, "cancel": now.reading.asked.cancel}
+	# Not among the few low-priority places, where the opponent thinks.
+	job.task = WorkerThreadPool.add_task(func() -> void: job.told = weigh(before, now), true, "Remarks")
+	_weighing = job
+
+## What the speaker says of the turn just weighed, or "": asked every frame.
+func heard() -> String:
+	for task: int in _stale.duplicate():
+		if WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+			_stale.erase(task)
+	if _weighing.is_empty() or not WorkerThreadPool.is_task_completed(_weighing.task): return ""
+	WorkerThreadPool.wait_for_task_completion(_weighing.task)
+	var told: Dictionary = _weighing.told
+	var turn := int(_weighing.turn)
+	_weighing = {}
+	return "" if told.is_empty() else judged(told, turn)
+
+## The remark on the turn `told`, the one before number `turn`, or "".
+func judged(told: Dictionary, turn: int) -> String:
+	if speaker < 0 or _spoken >= DUEL_CAP or turn - _spoken_turn < TURN_GAP: return ""
 	var id := ""
-	if _taunts < TAUNT_CAP and _last_id != TAUNT and outplayed(before, now, speaker) and dice.randf() < TAUNT_CHANCE: id = TAUNT
+	if _taunts < TAUNT_CAP and _last_id != TAUNT and outplayed(told, speaker) and dice.randf() < TAUNT_CHANCE: id = TAUNT
 	else:
-		id = remark(before, now, speaker)
+		id = remark(told, speaker)
 		if id == "thanks" and dice.randf() >= GIFT_CHANCE: return ""
 	if id.is_empty() or id == _last_id: return ""
 	if id == TAUNT: _taunts += 1
 	_spoken += 1
-	_spoken_turn = int(now.turn)
+	_spoken_turn = turn
 	return id
+
+## Leaves the turn being weighed unspoken of.
+func drop() -> void:
+	if _weighing.is_empty(): return
+	_weighing.cancel.cancelled = true
+	_stale.append(int(_weighing.task))
+	_weighing = {}
+
+## Waits for every reading (before the game exits: see ELPracticeAI.finish).
+func finish() -> void:
+	drop()
+	for task: int in _stale: WorkerThreadPool.wait_for_task_completion(task)
+	_stale.clear()
 
 ## The duel is over: the loser's or winner's last word, or "".
 func finished(winner: int) -> String:

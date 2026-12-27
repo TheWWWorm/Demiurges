@@ -1405,7 +1405,7 @@ const RU := {
 	"Your move: mistake": "Ваш ход: ошибка",
 	"Your move: blunder": "Ваш ход: зевок",
 	"of the estimate": "оценки",
-	"An estimate of the position for you and the opponent,\nas the computer opponent judges what both players can see.\nA rough guide, not a measured chance to win.": "Оценка позиции для вас и для противника\nпо мнению компьютерного противника: только то, что видят оба игрока.\nПримерный ориентир, а не измеренный шанс на победу.",
+	"The chance to win, yours and the opponent's,\nas the smarter computer opponent reads the battle.\nBoth sides are taken to play well from here.": "Шансы на победу, ваши и противника:\nтак оценивает бой умный компьютерный противник.\nСчитается, что дальше обе стороны играют хорошо.",
 	"Your last move: %s (%s)": "Ваш последний ход: %s (%s)",
 	"It lowered the estimate by %d points against the best move.": "Он снизил оценку на %d пунктов по сравнению с лучшим ходом.",
 	"Charges left: %d": "Осталось зарядов: %d",
