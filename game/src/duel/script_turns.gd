@@ -13,9 +13,9 @@ extends ELBattleScripts
 ## since nobody acts on that copy; what each does is written down here
 ## (`_answers`), and the lookahead does it where the event comes about.
 ##
-## Two scripts roll dice, Diamanda's and the White Lord's: what they roll for
-## and at what odds is written down here (`_dice`), and a roll comes out as
-## often over the turns ahead as its odds say, the likelier way first.
+## Two scripts roll dice, Diamanda's and the White Lord's: every throw they make
+## is written down here in its order (`_dice`), and made on the line read, from
+## the duel's own chance, where the script would make it.
 ##
 ## A forecast is {events, draws, kept, answers, marks, later}. `events` lists, in order, {side, turn
 ## (the number of that hero's turn), do, by (the caster), card, amount,
@@ -36,6 +36,12 @@ extends ELBattleScripts
 ##   upkeep  `by` casts `card` while fewer than `amount` of it stand on it
 ##   floor   `by` has no fewer than `amount` ether channels
 ##   lower   the mark the event names is taken away
+##   throw   dice are thrown (HOW_*): `base` for certain and one more where the
+##           throw comes out under `below`; what it comes to is kept as `reg`.
+##           One for a `card` is made only while fewer than `most` of it stand
+##           on `by`
+## An event with a `when` is done only if the throw it names (one more than its
+## `reg`) came to at least so much (<< 4), or to nothing where that is nought.
 ## An event with a `mark` is done only while that mark is set (but `lower`).
 ## The scripts all look at the position as the turn's own rules left it; what
 ## they cast, deal and give is done after that, in order.
@@ -48,17 +54,17 @@ extends ELBattleScripts
 ## true where it is cast with its effects shown: such a cast is held to the
 ## same targets as a hero's, a plain one is not]),
 ## hurts, whom}, and it may hold `foe` (only what the other hero does or has) and
-## `turns` (those of the hero whose script it is, by number, in which it is
-## done: a roll that comes out so). `marks` are the marks set now, and `later` the creatures each
+## `odds` (a throw that must come to something first, by the turn of the hero
+## whose script it is: see `odds_of`; `throw` is how it goes). `marks` are the marks set now, and `later` the creatures each
 ## hero has coming back to it.
 
-## A turn on which a boss rolls dice is told in so many ways, all alike in
-## their odds, of which the engine reads every one where it can; and in one
-## that stands for them all. An event's `ways` are those it belongs to, a bit
-## each (every one where it names none).
-const WAYS := 4
-const EXPECTED := 1 << WAYS
-const EVERY := (1 << (WAYS + 1)) - 1
+## How a boss throws its dice: on the easiest setting the higher of two throws of
+## ten thousand (0), as a rule one throw (1), on the hard one the lower of two
+## (2); beyond that none, which reads as a nought (3). A throw past the turns the
+## script counts to stands as it is, and nothing is thrown (4); one of two cards
+## is picked by an even throw (5).
+const HOW_FIXED := 4
+const HOW_COIN := 5
 
 ## How many turns of each hero are read ahead.
 const AHEAD := 6
@@ -107,10 +113,8 @@ var events: Array[Dictionary] = []
 var draws := {}
 ## Health lent to both heroes while what comes is read.
 const SPARE := 10000
-## What each roll has built up towards its next success.
-var _built := {}
-## How many turns of bosses that roll dice were read.
-var _diced := 0
+## How many throws of a boss were written down for the turn now read.
+var _thrown := 0
 ## The turn now beginning, [side, number]; empty between turn starts.
 var _turn: Array = []
 
@@ -120,7 +124,6 @@ static func of(duel: ELDuel) -> Dictionary:
 	copy.script_turns = {}
 	if copy.scripts != null: copy.scripts.close()
 	copy.scripts = null
-	copy.rng_state = hash([int(duel.turn_serial), "script turns"]) & 0xffffffff
 	# What comes is read past a blow that would fell a hero were nothing done.
 	for hero: Dictionary in copy.heroes: hero.health = int(hero.health) + SPARE
 	var reader: ELBattleScripts = load("res://src/duel/script_turns.gd").new(copy)
@@ -199,12 +202,8 @@ static func _answers(scripts: ELBattleScripts) -> Dictionary:
 				leading += 1
 			WHITE_LORD:
 				# Its creatures arrive guarded by a chance that wanes with the turns.
-				var guarded: Array[int] = []
-				var built := {}
-				var now := int(globals.get("gturn", 0))
-				for turn in range(now, now + AHEAD + 1):
-					if _come_out(built, "guard", _amount(globals, 1.0, 0.0, turn), globals) > 0: guarded.append(turn)
-				answers.append(_answer("summon", me, true, [], 0, [["LFGR", me, IT, true]], {"turns": guarded}))
+				answers.append(_answer("summon", me, true, [], 0, [["LFGR", me, IT, true]],
+					{"odds": [1.0, 0.0, int(globals.get("MAX_TURN", 1))], "throw": _how(globals)}))
 			DIAMANDA: answers.append(_answer("summon", me, true, [], 0, [["GIFT", me, IT, true]]))
 		# What the other hero does raises a boss's flags, for its next turn.
 		for earned: Array in EARNS.get(_name(state), []):
@@ -214,31 +213,25 @@ static func _answers(scripts: ELBattleScripts) -> Dictionary:
 			next += 1
 	return {"answers": answers, "marks": marks, "later": later, "flags": flags}
 
-## A boss's odds: how many of something, whole and a part, on that turn of its.
-static func _amount(globals: Dictionary, first: float, last: float, turn: int) -> float:
-	var most := int(globals.get("MAX_TURN", 1))
-	return last if turn > most else first + (last - first) * float(turn) / float(maxi(1, most))
+## How this duel's bosses throw, by how hard it is.
+static func _how(globals: Dictionary) -> int:
+	var level := int(globals.get("diflevel", 1))
+	return level if level >= 0 and level <= 2 else 3
 
-## How many a roll at those odds comes to: the whole ones, and one more as
-## often as the part says. `built` keeps what each roll has built up; one is
-## due from a half on. An easy duel takes the worse of two throws for the boss
-## and a hard one the better.
-static func _come_out(built: Dictionary, what: String, amount: float, globals: Dictionary) -> int:
+## A boss's throw on that turn of its, whose odds change from `first` to `last`
+## over its first `most` turns: what it comes to for certain, and below what a
+## throw of ten thousand brings one more (16383: nothing is thrown any more).
+static func odds_on(first: float, last: float, most: int, turn: int) -> Vector2i:
+	if turn > most: return Vector2i(ceili(last), 16383)
+	var amount := first + (last - first) * float(turn) / float(maxi(1, most))
 	var whole := floori(amount)
-	var part := amount - whole
-	part = _part(part, globals)
-	built[what] = float(built.get(what, 0.5)) + part
-	if built[what] < 1.0 - 1e-6: return whole
-	built[what] -= 1.0
-	return whole + 1
+	var part := amount - float(whole)
+	var below := clampi(floori(part * 10000.0) - 1, 0, 10001)
+	while below <= 10000 and float(below) / 10000.0 < part: below += 1
+	return Vector2i(whole, below)
 
-## The odds of one more, by how hard the duel is.
-static func _part(part: float, globals: Dictionary) -> float:
-	match int(globals.get("diflevel", 1)):
-		0: return part * part
-		1: return part
-		2: return 1.0 - (1.0 - part) * (1.0 - part)
-	return ceilf(part)
+static func odds_of(answer: Dictionary, turn: int) -> Vector2i:
+	return odds_on(answer.odds[0], answer.odds[1], answer.odds[2], turn)
 
 ## Whether a script's own flag is up: it may hold nothing or a zero.
 static func _raised(value: Variant) -> bool:
@@ -249,6 +242,7 @@ static func _name(state: Dictionary) -> String:
 
 func turn_start(side: int, turn: int) -> void:
 	_turn = [side, turn]
+	_thrown = 0
 	super(side, turn)
 	_turn = []
 
@@ -281,65 +275,56 @@ func _call(state: Dictionary, function: Variant, arguments: Array) -> void:
 
 ## What a boss that rolls dice does as its turn begins.
 func _dice(boss: String, globals: Dictionary, me: int, turn: int) -> void:
-	_diced += 1
 	if boss == WHITE_LORD:
-		var each := int(ELCatalog.rule(duel().profile, "DRCD").get("amount", 1))
-		var falls := _falls("cards", _amount(globals, 2.0, 0.0, turn), globals)
-		if falls[WAYS] > 0: draws[[me, turn]] = int(draws.get([me, turn], 0)) + falls[WAYS] * each
-		for count: int in range(1, falls.max() + 1): _note_ways(_where(falls, func(fell: int) -> bool: return fell == count), "draw", me, "", count * each)
+		var reg := _throw(globals, me, 2.0, 0.0, turn)
+		for count: int in [1, 2]:
+			_note("draw", me, "", int(ELCatalog.rule(duel().profile, "DRCD").get("amount", 1)))
+			events.back().when = reg + 1 | count << 4
 	for worn: Array in WEARS[boss]:
-		var falls := _falls(worn[0], _amount(globals, worn[3], worn[4], turn), globals)
 		# The script counts only those it laid itself.
-		var others: int = duel()._enchantment_count(me, worn[0]) - int(globals.get(worn[1], 0))
-		if _note_ways(_where(falls, func(fell: int) -> bool: return fell > 0), "upkeep", me, worn[0], int(globals.get(worn[2], 2)) + others, me if duel().target_kind(worn[0]) != "none" else NOBODY):
-			events.back().shown = true
+		var most: int = int(globals.get(worn[2], 2)) + duel()._enchantment_count(me, worn[0]) - int(globals.get(worn[1], 0))
+		var reg := _throw(globals, me, worn[3], worn[4], turn, worn[0], most)
+		_note("cast", me, worn[0], 0, me if duel().target_kind(worn[0]) != "none" else NOBODY)
+		events.back().when = reg + 1 | 1 << 4
+		events.back().shown = true
 	for earned: Array in EARNS[boss]:
 		var flag := "%d %s" % [me, earned[0]]
-		var given := _where(_falls(earned[0], _amount(globals, earned[3], earned[4], turn), globals), func(fell: int) -> bool: return fell > 0)
-		var first := EVERY
-		if given and not String(earned[6]).is_empty():
-			# Which of a ward's two is an even throw whatever the level.
-			var even: bool = earned[7] == earned[8]
-			var odds := 0.5 if even else _amount(globals, earned[7], earned[8], turn)
-			first = _where(_falls(earned[0] + "?", odds, {"diflevel": 1} if even else globals, bool(given & EXPECTED)), func(fell: int) -> bool: return fell > 0)
-		if _note_ways(given & first, "give", me, earned[5]): events.back().flag = flag
-		if _note_ways(given & ~first, "give", me, earned[6]): events.back().flag = flag
+		var reg := _throw(globals, me, earned[3], earned[4], turn)
+		events.back().flag = flag
+		var given := {"when": reg + 1 | 1 << 4}
+		var picked := reg
+		if not String(earned[6]).is_empty():
+			picked = _thrown
+			_note("throw", me)
+			events.back().merge({"reg": picked, "base": 0, "below": 0, "how": HOW_COIN, "most": 0, "flag": flag})
+			events.back().merge(given)
+			_thrown += 1
+			if earned[7] != earned[8]:
+				var odds := odds_on(earned[7], earned[8], int(globals.get("MAX_TURN", 1)), turn)
+				events.back().merge({"base": odds.x, "below": odds.y, "how": HOW_FIXED if odds.y == 16383 else _how(globals)}, true)
+		_note("give", me, earned[5])
+		events.back().merge({"flag": flag, "when": picked + 1 | 1 << 4})
+		if picked != reg:
+			_note("give", me, earned[6])
+			events.back().merge({"flag": flag, "when": picked + 1})
 		_note("lower", me)
 		events.back().flag = flag
 
-## How often a roll comes out in each of the WAYS a turn is told in, and last
-## in the one that stands for them all (`_come_out`; not `counted`: that one is
-## not asked). The ways share out the odds among them: a roll of one in four
-## comes out in one of the four. Only the next two turns are told in ways.
-func _falls(what: String, amount: float, globals: Dictionary, counted := true) -> Array[int]:
-	var usual := _come_out(_built, what, amount, globals) if counted else 0
-	var out: Array[int] = []
-	var whole := floori(amount)
-	var part := _part(amount - whole, globals)
-	var from := float(hash([int(duel().turn_serial), int(_turn[0]), _diced, what]) & 0xffff) / 65536.0
-	for way in WAYS: out.append(usual if _diced > 2 else whole + floori(from + (way + 1) * part + 1e-6) - floori(from + way * part + 1e-6))
-	out.append(usual)
-	return out
-
-static func _where(falls: Array[int], wanted: Callable) -> int:
-	var ways := 0
-	for way in falls.size(): if wanted.call(falls[way]): ways |= 1 << way
-	return ways
-
-## Notes an event of some of the ways a turn may go; whether there are any.
-func _note_ways(ways: int, what: String, by: int, card := "", amount := 0, target := NOBODY) -> bool:
-	if ways == 0: return false
-	_note(what, by, card, amount, target)
-	if ways != EVERY: events.back().ways = ways
-	return true
+## Writes a throw down; the number it is kept under.
+func _throw(globals: Dictionary, by: int, first: float, last: float, turn: int, card := "", most := 0) -> int:
+	var odds := odds_on(first, last, int(globals.get("MAX_TURN", 1)), turn)
+	_note("throw", by, card)
+	events.back().merge({"reg": _thrown, "base": odds.x, "below": odds.y, "how": HOW_FIXED if odds.y == 16383 else _how(globals), "most": most})
+	_thrown += 1
+	return _thrown - 1
 
 func _note(what: String, by: int, card := "", amount := 0, target := NOBODY) -> void:
 	events.append({"side": int(_turn[0]), "turn": int(_turn[1]), "do": what, "by": by, "card": card, "amount": amount, "target": target})
 
 func _native(args: Array, name: String) -> Array:
 	if not _turn.is_empty():
-		# The duel's own dice are not asked: what the two scripts that roll do
-		# is told by their odds (`_dice`).
+		# The duel's own dice are not thrown here: what the two scripts that
+		# roll do is written down throw by throw (`_dice`).
 		if name == "ExGetSyncRandom": return [float((_integer(args[0] if not args.is_empty() else 0) + _integer(args[1] if args.size() > 1 else 0)) / 2)]
 		_hear(args, name)
 		if name == "ExGetPlayerHealth": return super(args, name).map(func(told: Variant) -> Variant: return told - SPARE if told is float else told)

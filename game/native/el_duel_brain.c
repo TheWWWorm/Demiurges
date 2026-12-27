@@ -252,7 +252,7 @@ enum { HE_LSHE, HE_FRBL, HE_RNST, HE_ENRG, HE_RPST, HE_CMBN, HE_RBRT, HE_SCBR, H
  * turns from now, what happens (EV_*) and for whom in the first field; then
  * the card (its place among those cards, or its kind), an amount, a target. */
 #define TURN_CARDS 16
-#define MAX_EVENTS 96
+#define MAX_EVENTS 160
 #define EVENT_FIELDS 4
 /* And what they do as something happens in between: how many such answers
  * there are and which of their marks are set, the creatures each hero has
@@ -261,14 +261,16 @@ enum { HE_LSHE, HE_FRBL, HE_RNST, HE_ENRG, HE_RPST, HE_CMBN, HE_RBRT, HE_SCBR, H
  * two cards cast and the health taken. */
 #define LATER 6
 #define MAX_ANSWERS 32
-#define ANSWER_FIELDS 8
+#define ANSWER_FIELDS 12
 #define ANSWER_CARDS 4
 #define TURNS (3 + TURN_CARDS * CARD_FIELDS + MAX_EVENTS * EVENT_FIELDS + 2 + 2 * LATER + MAX_ANSWERS * ANSWER_FIELDS)
 #define TURN_BASE (ART_BASE + MAX_ART)
 /* Past the scripts' own cards, the creature cards told by kind: one a script
  * calls into play for nothing. */
 #define KIND_BASE (TURN_BASE + TURN_CARDS)
-enum { EV_NONE, EV_CAST, EV_GIVE, EV_ETHER, EV_LINKS, EV_EVEN, EV_HURT, EV_HOLDING, EV_COUNT, EV_FORGET, EV_RAISE, EV_DRAW, EV_RETURN, EV_UPKEEP, EV_FLOOR, EV_LOWER };
+enum { EV_NONE, EV_CAST, EV_GIVE, EV_ETHER, EV_LINKS, EV_EVEN, EV_HURT, EV_HOLDING, EV_COUNT, EV_FORGET, EV_RAISE, EV_DRAW, EV_RETURN, EV_UPKEEP, EV_FLOOR, EV_LOWER, EV_THROW };
+/* The throws a turn of a boss may hold. */
+#define THROWS 8
 enum { ON_NONE, ON_CAST, ON_DEATH, ON_SUMMON, ON_ABILITY };
 /* How an answer goes: only to a card a hero played itself; only while its
  * mark is not set, which it sets; it only takes the mark away; it takes a
@@ -292,7 +294,23 @@ enum { ON_NONE, ON_CAST, ON_DEATH, ON_SUMMON, ON_ABILITY };
 /* A target that is only known as the turn begins: the creature its hero
  * summoned longest ago. */
 #define TARGET_OLDEST 1000
-#define FIXED (HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS) + HE_COUNT * HE_FIELDS + POOL * CARD_FIELDS + ARTS + SHAPES + TURNS)
+/* The duel's own chance, and what it deals from: whether it is told and where
+ * its sequence stands; then for each hero its book - how many pages it has
+ * and how many cards are told in all, the pages dealt in this round of the
+ * book (two words), whether it is a monster's, the chance class of its
+ * specialisation (a double in two words) and how many more draws luck (or,
+ * below nothing, suppression) makes for a trial - and the cards: one for each
+ * page, then those the first game deals in place of a spent one. Each card is
+ * followed by the uses its page has left, where the cards that stand in for
+ * it begin, how many there are and the one it was bought over (one more, a
+ * byte each), and whether its cast is a free one (bit 0) and its card a
+ * creature's in the book, as whatever it is held (bit 1). */
+#define BOOK 64
+#define BOOK_FIELDS (CARD_FIELDS + 3)
+#define BOOK_SCALARS 8
+#define CHANCE_FIELDS (4 + 2 * (BOOK_SCALARS + BOOK * BOOK_FIELDS))
+#define CHANCE_AT (HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS))
+#define FIXED (HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS) + CHANCE_FIELDS + HE_COUNT * HE_FIELDS + POOL * CARD_FIELDS + ARTS + SHAPES + TURNS)
 /* The heroes' specialisations, by the game's own names for them, in the
  * order the caller numbers them (from 1). Each is a rule of its own further
  * down, and works by chance: see spec_roll. */
@@ -304,15 +322,9 @@ enum { SPEC_NONE, SPEC_RKBC, SPEC_UAVC, SPEC_ARTF, SPEC_GMTM, SPEC_RSFN, SPEC_ST
  * ways they may fall out together, before the proof gives the line up. */
 #define ROLLS 4
 #define CHANCES 12
-/* How many of the cards a hand may lose are told apart, and of the things a
- * week's event may strike. */
-#define LOSSES 6
-#define STRIKES (CHANCES - 1)
-/* The ways a turn of a boss that rolls dice is told in, and the one that
- * stands for them all. */
-#define DICE 4
-/* Etherlords' weekly events that strike by chance. */
-enum { WEEK_NONE, WEEK_CHANNEL, WEEK_DEATH, WEEK_RETURN, WEEK_DISPEL };
+/* Etherlords' weekly events that strike by chance; the last is the older rule
+ * of a creature struck once in ten turns. */
+enum { WEEK_NONE, WEEK_CHANNEL, WEEK_DEATH, WEEK_RETURN, WEEK_DISPEL, WEEK_STRIKE };
 #define ARMY 10
 #define MAX_UNITS 32
 #define MAX_SETS 96
@@ -823,12 +835,6 @@ typedef struct {
 	 * successes each was given (`want`) and the most it could have had; and
 	 * whether there were more of them than there is room for. */
 	uint8_t rolled, luck, want[ROLLS], most[ROLLS];
-	/* In a reading that weighs its lines the same rolls stand for the ways
-	 * chance may go (see chance_way), with the odds in a hundred of the
-	 * first of them (0: all are alike), how many commands of the line so far
-	 * were read for each of their ways, and whether the one being played is
-	 * to be (1; and 2, DAWN: a turn began by chance in it). */
-	uint8_t odds[ROLLS], branched, telling;
 	/* How often each hero has come back from a blow that would have ended
 	 * it: every time halves the health it may have. */
 	int8_t revived[2], fallen[2];
@@ -842,6 +848,16 @@ typedef struct {
 	 * kind) each hero has coming back to it, the first to come first. */
 	uint32_t marks;
 	int8_t later[2][LATER], laters[2];
+	/* The enchantments of a kind a script throws for that were laid on each
+	 * hero by a hand: the script counts only its own. By its turn card. */
+	int8_t laid[2][8];
+	/* Where the duel's chance stands on this line, while the line follows it
+	 * (`dice`); the card of its book each hero drew at each of its draws
+	 * (past BOOK a card of the pool); and the pages dealt in this round. */
+	uint32_t rng;
+	int8_t dice;
+	uint8_t dealt[2][DRAWS];
+	uint64_t seen[2];
 	/* The power of the attackers each hero sent into fights in the line read,
 	 * counted only where the engine's hero defends a puzzle (`pressing`).
 	 * Last, and outside the position's key (state_key): elsewhere they stay
@@ -1008,15 +1024,12 @@ typedef struct {
 	Card turn_card[TURN_CARDS];
 	int8_t turn_plain[TURN_CARDS];
 	int16_t turn_cost[TURN_CARDS]; /* what a hero would pay for it */
-	struct { int8_t side, turn, what, caster, card; uint8_t ways; int16_t amount, target; } event[MAX_EVENTS];
+	struct { int8_t side, turn, what, caster; uint8_t when; int32_t card, amount, target; } event[MAX_EVENTS];
 	int events;
 	/* The first game's event that may strike by chance as a turn begins
 	 * (WEEK_), and the odds in a hundred that it does. */
 	int week, week_odds;
-	/* How many commands of a line are read for every way their chance may
-	 * go; past them each goes the way that stands for all. */
-	int branches;
-	struct { int8_t on, me, own, how, mark; int16_t card[ANSWER_CARDS]; struct { int8_t card, by, at; } cast[2]; int8_t hurts, whom, foe; uint8_t when; } answer[MAX_ANSWERS];
+	struct { int8_t on, me, own, how, mark; int16_t card[ANSWER_CARDS]; struct { int8_t card, by, at; } cast[2]; int8_t hurts, whom, foe, thrown; uint16_t odds[7]; } answer[MAX_ANSWERS];
 	int answers;
 	uint64_t raised;
 	/* What a copy of the attack tax costs to remove, and what it is worth. */
@@ -1099,6 +1112,13 @@ typedef struct {
 	 * allows that once). */
 	int spec[2];
 	double spec_p[2];
+	/* What each hero draws from (see CHANCE_FIELDS), and a card that is none. */
+	Card book[2][BOOK], nothing;
+	int pages[2], bookcards[2], beast[2], luck[2];
+	double spec_below[2];
+	int16_t book_uses[2][BOOK];
+	uint8_t stand_from[2][BOOK], stand_count[2][BOOK], under[2][BOOK];
+	int8_t book_free[2][BOOK], book_beast[2][BOOK];
 	int8_t revived[2], fallen[2];
 	/* The card of the enfeeblement a shadow wall's mastery lays in the
 	 * second game, by kind (0 when the caller did not tell it). */
@@ -1197,8 +1217,20 @@ static inline int imin(int a, int b) { return a < b ? a : b; }
 static inline int64_t imin64(int64_t a, int64_t b) { return a < b ? a : b; }
 static inline int imax(int a, int b) { return a > b ? a : b; }
 
+/* The duel's own sequence of chance. */
+static inline int throw_next(State *s) {
+	s->rng = s->rng * 0x343fdu + 0x269ec3u;
+	return (int)(s->rng >> 16 & 0x7fff);
+}
+
+/* One of `count` things, as the duel's chance will have it. */
+static inline int throw_of(State *s, int count) {
+	return throw_next(s) % imax(1, count);
+}
+
 /* The successes a hero has out of `trials` trials of the specialisation
- * `code`: none for a hero that does not hold it. A reading that weighs its
+ * `code`: none for a hero that does not hold it. Where the duel's chance is
+ * told they are the ones it will have. Otherwise a reading that weighs its
  * lines takes what is to be expected without drawing, as the game's own
  * adviser does: the chance times the trials is added to what the hero's
  * specialisation has built up on this line, beginning at one half, and
@@ -1209,6 +1241,19 @@ static inline int imax(int a, int b) { return a > b ? a : b; }
 static int spec_roll(State *s, int side, int code, int trials) {
 	const Search *x = (const Search *)s->rules;
 	if (!x || x->spec[side] != code || trials <= 0) return 0;
+	if (s->dice) {
+		/* The very rolls the duel will make. */
+		int hits = 0, more = abs(x->luck[side]);
+		for (int trial = 0; trial < trials; trial++) {
+			int r = throw_next(s);
+			for (int k = 0; k < more; k++) {
+				int other = throw_next(s);
+				r = x->luck[side] > 0 ? imin(r, other) : imax(r, other);
+			}
+			hits += (double)r / 32767.0 < x->spec_below[side];
+		}
+		return hits;
+	}
 	double p = x->spec_p[side];
 	if (p >= 1.0) return trials;
 	if (x->proof && !x->guarding) {
@@ -1227,21 +1272,17 @@ static int spec_roll(State *s, int side, int code, int trials) {
 	return hits;
 }
 
-/* Which of `ways` ways chance goes, for a command whose every way is read
- * (see search_every_way): 0 first, then the others. -1 where they are not told
- * apart: in a proof, past the commands of a line that are, and where nothing
- * is searched. `first` is the odds in a hundred of the first way; the others
- * share the rest alike (0: all of them are alike). `dawn`: it falls as a turn
- * begins, and so in every line. */
-#define DAWN 2
-static int chance_way(State *s, int ways, int first, int dawn) {
-	const Search *x = (const Search *)s->rules;
-	if (!x || !s->telling || x->proof || ways < 2 || x->branches < 1 || (!dawn && s->branched >= x->branches) || s->rolled >= ROLLS) return -1;
-	if (dawn) s->telling |= DAWN;
-	int i = s->rolled++;
-	s->most[i] = (uint8_t)(ways - 1);
-	s->odds[i] = (uint8_t)first;
-	return imin(s->want[i], ways - 1);
+/* A spell whose harm grows with the ether poured into it. */
+static inline int scales(const Card *c) {
+	return c->effect == EFF_DAMAGE && c->cost >= 0 && c->variable && !c->own && (c->aim == AIM_ANY || c->aim == AIM_HERO);
+}
+
+/* The card at a place of a hero's hand: one it held as the search began, or
+ * the one it drew on this line. */
+static inline const Card *hand_card(const Search *x, const State *s, int side, int slot) {
+	if (slot < HAND || !s->dice) return &x->hand[side][slot];
+	int which = slot - HAND < s->drawn[side] ? s->dealt[side][slot - HAND] : 255;
+	return which < BOOK ? &x->book[side][which] : which < BOOK + POOL ? &x->pool[which - BOOK] : &x->nothing;
 }
 
 /* The most health a hero may have: what it began the duel with, halved for
@@ -1692,10 +1733,12 @@ static int held_burn(const Search *x, const State *s, int side) {
 		ether = channels * (1 + vortices(s, side)) + s->extra[side];
 	}
 	int remaining = s->health[foe], worth = 0;
-	for (int k = 0; k < x->scaling_count[side] && remaining > 0; k++) {
-		int slot = x->scaling_slots[side][k];
+	const int told = x->scaling_count[side];
+	for (int k = 0; k < told + (s->dice ? s->drawn[side] : 0) && remaining > 0; k++) {
+		int slot = k < told ? x->scaling_slots[side][k] : HAND + k - told;
 		if ((s->played[side] >> slot & 1) || (slot >= HAND && slot - HAND >= s->drawn[side])) continue;
-		const Card *card = &x->hand[side][slot];
+		const Card *card = hand_card(x, s, side, slot);
+		if (k >= told && !scales(card)) continue;
 		if (channels < card->channels) continue;
 		int damage = imin(remaining, imax(0, ether - card_cost(x,s,card) - 3*s->he[foe][HE_ENBR]));
 		int64_t harm = health_points(x, remaining - x->health_anchor[foe]) - health_points(x, remaining - damage - x->health_anchor[foe]);
@@ -2061,7 +2104,7 @@ static int book_room(const Search *x, const State *s, int side) {
 	int loose = 0;
 	for (int i = 0; i < SLOTS && i < HAND + s->drawn[side]; i++)
 		if ((i >= HAND || i < s->held[side]) && !(s->played[side] & (1u << i))
-			&& x->hand[side][i].cost >= 0 && x->hand[side][i].page == 0) loose++;
+			&& hand_card(x, s, side, i)->cost >= 0 && hand_card(x, s, side, i)->page == 0) loose++;
 	for (int i = 0; i < BACK; i++) if (s->back[side][i]) loose++;
 	return imax(0, x->deals[side][0] + x->deals[side][1] + loose - s->cast[side] - cards_held(s, side));
 }
@@ -2069,7 +2112,7 @@ static int book_room(const Search *x, const State *s, int side) {
 static void deal(const Search *x, State *s, int who, int count) {
 	/* A book that deals nothing deals nothing by any road. */
 	if (count <= 0 || x->no_draws) return;
-	if (x->blinds || x->fair) {
+	if (!s->dice && (x->blinds || x->fair)) {
 		s->more[who] += imin(count, book_room(x, s, who));
 		/* (A proof told only what a hero could know holds such a card as
 		 * one nobody can name or play, and goes on: see draw_cards.) */
@@ -2149,13 +2192,11 @@ static int hurt_hero_by(State *s, int side, int amount, int source, int passed) 
 	Unit *a = &s->u[source];
 	{
 		if (a->flags & F_LIFETAP) s->health[a->owner] += imin(landed, before);
-		/* A fighter's, a treant's or a bat's mastery heals its hero by the
-		 * blow an attacker of that race lands on the other hero. */
-		else if ((a->mastery == SPEC_BFGL || a->mastery == SPEC_GTRL || a->mastery == SPEC_RBTD) && (a->flags & F_ATTACKING)
-			&& spec_roll(s, a->owner, a->mastery, 1)) s->health[a->owner] += landed;
-		if (a->feeds) deal((const Search *)s->rules, s, a->owner, 1);
 	}
 	if (a->flags & F_STINGER) a->flags |= F_POISONED;
+	/* One the backlash of its own blow killed does no more of what it does
+	 * by it: it robs, envenoms and draws nothing. */
+	const int stands = !(a->flags & F_DEAD);
 	if (a->grows && !(a->flags & (F_DEAD | F_GONE))) {
 		Unit was = *a;
 		add_power(a, 1);
@@ -2168,15 +2209,21 @@ static int hurt_hero_by(State *s, int side, int amount, int source, int passed) 
 		if (grown) grown->fades = (int8_t)s->second;
 	}
 	/* A snake's blow leaves its venom in the hero. */
-	if (a->envenoms) lay_charm_from(x, s, side, HE_ESWS, a->owner);
-	/* A snake's mastery envenoms the hero its blow lands on. */
-	if (landed && a->mastery == SPEC_GSNV && spec_roll(s, a->owner, SPEC_GSNV, 1)) lay_charm_from(x, s, side, HE_ENVM, a->owner);
+	if (stands && a->envenoms) lay_charm_from(x, s, side, HE_ESWS, a->owner);
+	/* What follows goes in the order the duel has it, which its chance makes
+	 * felt: a snake's mastery envenoms the hero its blow lands on. */
+	if (stands && a->mastery == SPEC_GSNV && spec_roll(s, a->owner, SPEC_GSNV, 1)) lay_charm_from(x, s, side, HE_ENVM, a->owner);
 	/* A blow that robs takes cards out of the hand of the hero it reaches,
 	 * unless a creature took the blow for it; a lamia's or an orc's mastery
 	 * takes one more with a blow that lands. */
-	int robs = a->discards;
-	if (landed && (a->mastery == SPEC_UMTD || a->mastery == SPEC_RORT) && spec_roll(s, a->owner, a->mastery, 1)) robs++;
+	int robs = stands ? a->discards : 0;
+	if (stands && (a->mastery == SPEC_UMTD || a->mastery == SPEC_RORT) && spec_roll(s, a->owner, a->mastery, 1)) robs++;
 	if (robs > 0 && !turned) discard_cards(s, side, robs, 0, 1 - side);
+	if (stands && a->feeds) deal((const Search *)s->rules, s, a->owner, 1);
+	/* A fighter's, a treant's or a bat's mastery heals its hero by the blow an
+	 * attacker of that race lands on the other hero. */
+	if (!(a->flags & F_LIFETAP) && (a->mastery == SPEC_BFGL || a->mastery == SPEC_GTRL || a->mastery == SPEC_RBTD) && (a->flags & F_ATTACKING)
+		&& spec_roll(s, a->owner, a->mastery, 1)) s->health[a->owner] += landed;
 	/* A pteros' mastery strips the hero of what it laid on itself. */
 	if (a->mastery == SPEC_BPTD && spec_roll(s, a->owner, SPEC_BPTD, 1)) strip_hero_own(s, side, 1);
 	/* A stripping strike leaves the hero it reaches with nothing laid on it. */
@@ -2320,7 +2367,7 @@ static void left_play(State *s, int index, int how) {
 		for (int r = 0; r < s->enchs; r++) if (s->ench[r].unit == index && s->ench[r].id == id) { found = r; break; }
 		if (found >= 0) {
 			Ench e = s->ench[found];
-			if (how == 0) eternal(x, s, e.caster, e.price >= 999 ? 0 : e.code);
+			if (how == 0) eternal(x, s, e.caster, e.fixed || e.price >= 999 ? 0 : e.code);
 			unwear(s, found);
 			if (e.comes_back == 1 || (e.comes_back == 2 && how != 2)) take_back(s, e.caster, kind_of_code(x, e.code));
 			if (e.kind == EN_LOCK && dead->pale && dead->base_power > 0) hurt_hero(s, owner, dead->base_power, -1);
@@ -2390,13 +2437,31 @@ static int unbury(State *s, int side, int place) {
 
 /* A card comes into a hand from the board or a graveyard: one the engine
  * knows it may play again, while it has room to hold it apart. */
-static void take_back(State *s, int side, int kind) {
+static int as_held(const State *s, int kind) {
 	const Search *x = (const Search *)s->rules;
 	/* A jammer is held as the trap that lets it out. */
 	if (kind > 0 && x && s->second && x->pool[kind - 1].jams > 0)
 		for (int k = 0; k < POOL; k++)
-			if (x->pool[k].cost >= 0 && x->pool[k].effect == EFF_CHARM && x->pool[k].amount == HE_OST1 + x->pool[kind - 1].jams - 1) { kind = k + 1; break; }
-	if (kind > 0)
+			if (x->pool[k].cost >= 0 && x->pool[k].effect == EFF_CHARM && x->pool[k].amount == HE_OST1 + x->pool[kind - 1].jams - 1) return k + 1;
+	return kind;
+}
+
+static void take_back(State *s, int side, int kind) {
+	kind = as_held(s, kind);
+	if (kind > 0 && s->dice) {
+		/* It stands past every card that came back before it. */
+		if (s->back[side][BACK - 1]) {
+			int kept = 0;
+			for (int j = 0; j < BACK; j++) if (s->back[side][j]) s->back[side][kept++] = s->back[side][j];
+			for (; kept < BACK; kept++) s->back[side][kept] = 0;
+		}
+		int place = BACK;
+		while (place > 0 && !s->back[side][place - 1]) place--;
+		if (place < BACK) {
+			s->back[side][place] = (int8_t)kind;
+			return;
+		}
+	} else if (kind > 0)
 		for (int j = 0; j < BACK; j++)
 			if (!s->back[side][j]) {
 				s->back[side][j] = (int8_t)kind;
@@ -2406,6 +2471,14 @@ static void take_back(State *s, int side, int kind) {
 	 * longer be played: the model no longer follows that hand. */
 	s->more[side]++;
 	s->limit = 1;
+}
+
+/* The same, to the near end of the row, where a card drawn comes. */
+static void take_front(State *s, int side, int kind) {
+	kind = as_held(s, kind);
+	if (!s->dice) take_back(s, side, kind);
+	else if (kind > 0 && s->drawn[side] < DRAWS) s->dealt[side][s->drawn[side]++] = (uint8_t)(BOOK + kind - 1);
+	else { s->more[side]++; s->limit = 1; }
 }
 
 /* The hero a creature's control enchantments give it to: the caster of the
@@ -3130,9 +3203,88 @@ static int page_reserved(const Search *x, const State *s, int side, int draw) {
 	return 0;
 }
 
+/* A hero draws a card of its book as the duel's chance deals it. `reject`
+ * keeps no creature (1) or nothing but creatures (2). Whether it kept one. */
+static int draw_from_book(State *s, int side, int reject) {
+	const Search *x = (const Search *)s->rules;
+	const int pages = x->pages[side];
+	if (x->no_draws || pages <= 0) return 0;
+	int held[BOOK] = {0}, spent[BOOK] = {0}, left[BOOK], open[BOOK], n = 0, page = -1, card = -1;
+	for (int i = 0; i < SLOTS && i < HAND + s->drawn[side]; i++) {
+		if (i < HAND && i >= s->held[side]) continue;
+		int from = hand_card(x, s, side, i)->page - 1;
+		if (from < 0 || from >= pages) continue;
+		spent[from] += s->casts[side][i];
+		held[from] += !(s->played[side] >> i & 1);
+	}
+	for (int k = 0; k < pages; k++) left[k] = x->book_uses[side][k] > 0 ? imax(0, x->book_uses[side][k] - spent[k]) : x->book_uses[side][k];
+	if (x->edition || x->beast[side]) {
+		int total = 0;
+		for (int k = 0; k < pages; k++) total += open[k] = left[k] > 0 ? imax(0, left[k] - held[k]) : left[k];
+		if (total <= 0) return 0;
+		if (x->beast[side]) {
+			int pick = throw_of(s, total);
+			for (int k = 0; k < pages && page < 0; k++) if ((pick -= open[k]) < 0) page = k;
+			if (page < 0) return 0;
+		} else {
+			int from[BOOK];
+			for (int k = 0; k < pages; k++) if (open[k] > 0 && !(s->seen[side] >> k & 1)) from[n++] = k;
+			if (!n) {
+				s->seen[side] = 0;
+				for (int k = 0; k < pages; k++) if (open[k] > 0) from[n++] = k;
+			}
+			page = from[throw_of(s, n)];
+			s->seen[side] |= 1ull << page;
+		}
+		card = page;
+	} else {
+		const uint64_t whole = pages >= 64 ? ~0ull : (1ull << pages) - 1;
+		if ((s->seen[side] & whole) == whole) s->seen[side] = 0;
+		for (int k = 0; k < pages; k++) if (!(s->seen[side] >> k & 1)) open[n++] = k;
+		page = open[throw_of(s, n)];
+#define FREE_PAGE(k) (x->book_free[side][k] && spent[k] == 0)
+		/* A free copy of the same spell comes before a paid one. */
+		if (!FREE_PAGE(page) && left[page] > held[page])
+			for (int k = 0; k < n; k++)
+				if (FREE_PAGE(open[k]) && x->book[side][open[k]].code == x->book[side][page].code && left[open[k]] > 0 && !held[open[k]]) {
+					page = open[k];
+					break;
+				}
+#undef FREE_PAGE
+		s->seen[side] |= 1ull << page;
+		card = page;
+		/* A page that is spent gives way to a cantrip of its kind. */
+		if (x->book[side][page].page > 0 && left[page] <= held[page]) {
+			int many = x->stand_count[side][page];
+			if (x->under[side][page]) {
+				if (many > 0) throw_of(s, many);
+				card = x->under[side][page] - 1;
+			} else {
+				if (many <= 0) return 0;
+				card = x->stand_from[side][page] + throw_of(s, many);
+			}
+		}
+	}
+	const Card *c = &x->book[side][card];
+	if (reject && (x->book_beast[side][card] != 0) == (reject == 1)) return 0;
+	if (s->drawn[side] >= DRAWS) {
+		s->more[side]++;
+		s->limit = 1;
+		return 1;
+	}
+	/* A creature the engine has no number for would be lost to it later. */
+	if (c->klass == 1 && c->cost >= 0 && !c->kind) s->limit = 1;
+	s->dealt[side][s->drawn[side]++] = (uint8_t)card;
+	return 1;
+}
+
 static void draw_cards(State *s, int side, int count) {
 	const Search *x = (const Search *)s->rules;
 	if (x->no_draws) return;
+	if (s->dice) {
+		for (int i = 0; i < count; i++) draw_from_book(s, side, 0);
+		return;
+	}
 	/* Cards sampled out of the book are no knowledge of what will come. The
 	 * usual reading stops counting on the cards it was told from there. A
 	 * proof holds each card drawn as one nobody can name or play and goes
@@ -3198,11 +3350,11 @@ static int empty_hand_roll(const Search *x, State *s, int hero, int cause, int *
 	int count = cards_held(s, hero);
 	for (int i = 0; i < HAND + s->drawn[hero] && i < SLOTS; i++) {
 		/* A place that holds no card is not one given up. */
-		if ((s->played[hero] >> i & 1) || (i < HAND ? i >= s->held[hero] : x->hand[hero][i].none)) continue;
+		if ((s->played[hero] >> i & 1) || (i < HAND ? i >= s->held[hero] : hand_card(x, s, hero, i)->none)) continue;
 		s->played[hero] |= 1u << i;
 		/* What a card nobody was told answers with is not known. */
 		if (veiled(x, hero, i)) s->blind = 1;
-		else if (x->hand[hero][i].cost >= 0) discard_answer(x, s, hero, &x->hand[hero][i], cause);
+		else if (hand_card(x, s, hero, i)->cost >= 0) discard_answer(x, s, hero, hand_card(x, s, hero, i), cause);
 		if (hits) *hits += spec_roll(s, cause, SPEC_BMWM, 1);
 	}
 	for (int j = 0; j < BACK; j++) {
@@ -3215,16 +3367,70 @@ static int empty_hand_roll(const Search *x, State *s, int hero, int cause, int *
 	return count;
 }
 
-static int empty_hand(const Search *x, State *s, int hero, int cause) { return empty_hand_roll(x, s, hero, cause, NULL); }
+/* A hand as it stands in its row, from the near end: the cards drawn since,
+ * the latest first; those held as the search began; then those that came back
+ * to it. Places past SLOTS are of `back`. */
+static int hand_row(const Search *x, const State *s, int side, int *out) {
+	int n = 0;
+	uint32_t placed = 0;
+	for (int i = imin(SLOTS, HAND + s->drawn[side]) - 1; i >= HAND; i--)
+		if (!(s->played[side] >> i & 1)) out[n++] = i;
+	for (int k = HAND - 1; k >= 0; k--) {
+		int place = x->trim[side][k];
+		if (place >= HAND || place >= s->held[side] || (placed >> place & 1)) continue;
+		placed |= 1u << place;
+		if (!(s->played[side] >> place & 1)) out[n++] = place;
+	}
+	for (int j = 0; j < BACK; j++) if (s->back[side][j]) out[n++] = SLOTS + j;
+	return n;
+}
+
+/* A hero gives up cards chance picks one by one: any (0), any that is no
+ * creature (1), or creatures alone (2). */
+static void lose_cards(const Search *x, State *s, int side, int count, int only, int cause) {
+	for (int k = 0; k < count; k++) {
+		int row[SLOTS + BACK], n = hand_row(x, s, side, row), fit = 0;
+		for (int i = 0; i < n; i++) {
+			const Card *c = row[i] < SLOTS ? hand_card(x, s, side, row[i]) : &x->pool[s->back[side][row[i] - SLOTS] - 1];
+			if (!only || (c->klass == 1) == (only == 2)) row[fit++] = row[i];
+		}
+		int unnamed = only ? 0 : imax(0, s->more[side]);
+		if (fit + unnamed <= 0) return;
+		int pick = throw_of(s, fit + unnamed);
+		if (pick >= fit) {
+			s->more[side]--;
+			s->limit = 1;
+			continue;
+		}
+		const Card *c;
+		if (row[pick] < SLOTS) {
+			c = hand_card(x, s, side, row[pick]);
+			s->played[side] |= 1u << row[pick];
+		} else {
+			c = &x->pool[s->back[side][row[pick] - SLOTS] - 1];
+			s->back[side][row[pick] - SLOTS] = 0;
+		}
+		if (c->cost >= 0) discard_answer(x, s, side, c, cause);
+	}
+}
+
+static int empty_hand(const Search *x, State *s, int hero, int cause) {
+	if (s->dice) {
+		int count = cards_held(s, hero);
+		lose_cards(x, s, hero, count, 0, cause);
+		return count;
+	}
+	return empty_hand_roll(x, s, hero, cause, NULL);
+}
 
 static int discardable_spell(const Search *x, const State *s, int side, int slot) {
-	const Card *c = &x->hand[side][slot];
+	const Card *c = hand_card(x, s, side, slot);
 	if ((s->played[side] >> slot & 1) || c->none) return 0;
 	return c->cost < 0 ? slot < imin(s->held[side], HAND) : c->effect != EFF_SUMMON;
 }
 
 static int discardable_creature(const Search *x, const State *s, int side, int slot) {
-	const Card *c = &x->hand[side][slot];
+	const Card *c = hand_card(x, s, side, slot);
 	return !(s->played[side] >> slot & 1) && c->effect == EFF_SUMMON && c->cost >= 0;
 }
 
@@ -3237,26 +3443,12 @@ static inline int chance_blinds(const Search *x) {
 	return x && x->blinds && !x->no_draws && !(x->fair && x->proof);
 }
 
-/* Which of the cards held goes, as chance has it: `pick`, or one of a few
- * others that are not the same card (see chance_way). */
-static int card_lost(const Search *x, State *s, int side, int held, int pick) {
-	int code[SLOTS + BACK], n = 0, other[SLOTS + BACK], others = 0, same = 0;
-	for (int i = 0; i < imin(SLOTS, HAND + s->drawn[side]); i++)
-		if (!(s->played[side] >> i & 1) && x->hand[side][i].cost >= 0) code[n++] = x->hand[side][i].code;
-	/* The rest came back to the hand, or nobody knows them: one stands for all. */
-	int usual = pick < n ? code[pick] : -1;
-	for (int i = 0; i < imin(n + 1, held); i++) {
-		int kind = i < n ? code[i] : -1, met = kind == usual;
-		same += kind != usual ? 0 : i < n ? 1 : held - n;
-		for (int k = 0; k < others && !met; k++) met = other[k] < n ? code[other[k]] == kind : kind < 0;
-		if (!met) other[others++] = i;
-	}
-	int ways = imin(others, LOSSES - 1), way = chance_way(s, 1 + ways, imax(1, 100 * same / held), 0);
-	return way > 0 ? other[(way - 1) * others / ways] : pick;
-}
-
 static void discard_cards(State *s, int side, int count, int spells, int cause) {
 	const Search *x = (const Search *)s->rules;
+	if (s->dice) {
+		lose_cards(x, s, side, count, spells != 0, cause);
+		return;
+	}
 	if (spells) {
 		/* Only cards that are no creatures go, as many as there are of them:
 		 * a card the engine holds no rule for is never a creature. Where all
@@ -3269,14 +3461,9 @@ static void discard_cards(State *s, int side, int count, int spells, int cause) 
 			if (kind > 0 && kind <= POOL && x->pool[kind - 1].effect != EFF_SUMMON) open++;
 		}
 		int every = open <= count, gone = 0;
-		/* Which of them go is chance: from another place in their row on. */
-		int ways = every ? 1 : imin(open, LOSSES), way = chance_way(s, ways, 0, 0);
-		int from = way > 0 ? way * open / ways : 0, at = 0, wanted = count;
-#define SPARED (every ? 0 : (at++ - from + open) % open >= wanted)
 		for (int j = BACK - 1; x && j >= 0 && count > 0; j--) {
 			int kind = s->back[side][j];
 			if (kind <= 0 || kind > POOL || x->pool[kind - 1].effect == EFF_SUMMON) continue;
-			if (SPARED) continue;
 			s->back[side][j] = 0;
 			count--;
 			gone++;
@@ -3285,14 +3472,12 @@ static void discard_cards(State *s, int side, int count, int spells, int cause) 
 		for (int i = 0; x && i < imin(SLOTS, HAND + s->drawn[side]) && count > 0; i++) {
 			const Card *c = &x->hand[side][i];
 			if (!discardable_spell(x, s, side, i)) continue;
-			if (SPARED) continue;
 			s->played[side] |= 1u << i;
 			count--;
 			gone++;
 			if (veiled(x, side, i)) s->blind = 1;
 			else if (every && c->cost >= 0) discard_answer(x, s, side, c, cause);
 		}
-#undef SPARED
 		/* Chance is asked only where there is a card to take, and where all
 		 * of them went it chose nothing. */
 		if (x && x->blinds && gone > 0 && (!every || chance_blinds(x))) s->blind = 1;
@@ -3317,7 +3502,6 @@ static void discard_cards(State *s, int side, int count, int spells, int cause) 
 		mix *= 0x2C1B3C6Du;
 		mix ^= mix >> 12;
 		int pick = (int)(mix % (unsigned)held);
-		if (s->telling) pick = card_lost(x, s, side, held, pick);
 		int gone = -1;
 		for (int i = 0; x && i < imin(SLOTS, HAND + s->drawn[side]) && gone < 0; i++) {
 			if ((s->played[side] >> i & 1) || x->hand[side][i].cost < 0) continue;
@@ -3845,15 +4029,15 @@ static void develop(const Search *x, State *s, int side) {
 	for (;;) {
 		int best = -1;
 		for (int c = 0; c < SLOTS; c++) {
-			const Card *card = &x->hand[side][c];
+			const Card *card = hand_card(x, s, side, c);
 			if (card->cost < 0 || card->effect != EFF_SUMMON) continue;
 			if ((s->played[side] >> c & 1) || card_cost(x, s, card) > purse(s, side)) continue;
-			if (best < 0 || card->cost > x->hand[side][best].cost) best = c;
+			if (best < 0 || card->cost > hand_card(x, s, side, best)->cost) best = c;
 		}
 		if (best < 0) break;
 		s->played[side] |= 1 << best;
-		s->ether[side] -= card_cost(x, s, &x->hand[side][best]);
-		summon(x, s, side, &x->hand[side][best]);
+		s->ether[side] -= card_cost(x, s, hand_card(x, s, side, best));
+		summon(x, s, side, hand_card(x, s, side, best));
 	}
 	s->chance[side] += x->chance_step[side];
 	if (s->chance[side] >= 1000 && s->unknown[side] > 0) {
@@ -3981,7 +4165,7 @@ static void sync_attack(State *s);
 static void send_forced(State *s) {
 	if (s->tax != 0) return;
 	for (int pass = 0; pass < 2; pass++)
-		for (int i = 0; i < s->n; i++) {
+		EACH_UNIT(s, i, s->n) {
 			Unit *u = &s->u[i];
 			if (u->owner != s->attacker || (u->flags & (F_DEAD | F_GONE | F_ATTACKING))) continue;
 			if (!(u->flags & F_BERSERK) || !can_declare(s, u)) continue;
@@ -4013,6 +4197,25 @@ static int answers_to(const State *s, int card, int code, int klass, int on, int
 	return s->u[unit].base_toughness < 4 && (!x->smoke_fox || code != x->smoke_fox);
 }
 
+/* A boss's throw: `base` for certain, and one more where a throw of ten
+ * thousand comes out below `below`. An easy duel (0) takes the higher of two
+ * throws, a hard one (2) the lower; 3 throws nothing and reads a nought, 4
+ * stands as it is, and 5 is a throw of heads or tails. */
+static int throw_dice(State *s, int base, int below, int how) {
+	if (how == 4 || below == 16383) return base;
+	if (how == 5) return s->dice ? throw_of(s, 2) == 0 : 1;
+	int v = 0;
+	if (!s->dice) v = 5000;
+	else if (how != 3) {
+		v = throw_of(s, 10001);
+		if (how != 1) {
+			int other = throw_of(s, 10001);
+			v = how == 0 ? imax(v, other) : imin(v, other);
+		}
+	}
+	return base + (v < below);
+}
+
 /* What the battle's scripts make of something that just happened: a card
  * cast, a creature's death, its arrival or its ability used. `unit` is the
  * creature it happened to, `target` what the card or the ability was aimed at. */
@@ -4021,8 +4224,6 @@ static void script_answers(State *s, int on, int side, int code, int klass, int 
 	for (int i = 0; i < x->answers; i++) {
 		int me = x->answer[i].me;
 		if (x->answer[i].on != on || (x->answer[i].own && me != side) || (x->answer[i].foe && me == side)) continue;
-		/* A chance that comes out so on some of its hero's turns only. */
-		if (x->answer[i].when && (s->turns[me] > 6 || !(x->answer[i].when >> s->turns[me] & 1))) continue;
 		int how = x->answer[i].how;
 		uint32_t mark = x->answer[i].mark >= 0 ? 1u << x->answer[i].mark : 0;
 		if ((how & HOW_TURNS) && (s->marks & mark)) { s->marks &= ~mark; continue; }
@@ -4040,6 +4241,11 @@ static void script_answers(State *s, int on, int side, int code, int klass, int 
 			int back = u->home ? u->home - 1 : u->owner;
 			if (s->laters[back] < LATER) s->later[back][s->laters[back]++] = u->kind;
 			else s->limit = 1;
+		}
+		/* A throw that changes with its hero's turns stands before it. */
+		if (x->answer[i].thrown) {
+			int odds = x->answer[i].odds[imin(s->turns[me], 6)];
+			if (throw_dice(s, odds >> 14, odds & 16383, x->answer[i].thrown - 1) <= 0) continue;
 		}
 		if (x->answer[i].hurts > 0) hurt_hero_by(s, x->answer[i].whom, x->answer[i].hurts, -1, 0);
 		for (int k = 0; k < 2; k++) {
@@ -4067,7 +4273,7 @@ static void settle_scripts(const Search *x, State *s) {
 			} else if (!x->turn_card[card].choice) amount = 0;
 			cast_card(x, s, who, TURN_BASE + card, target, amount);
 			break;
-		case EV_GIVE: take_back(s, who, card); break;
+		case EV_GIVE: take_front(s, who, card); break;
 		case EV_ETHER: s->ether[who] = amount; break;
 		case EV_DRAW:
 			/* Each is a sorcery cast, which a spell trap or a data attraction
@@ -4105,18 +4311,30 @@ static void scripted_turn(const Search *x, State *s, int side) {
 	/* What must attack is sent as the turn begins, before a script makes
 	 * attacking cost ether. */
 	sync_attack(s);
-	/* A turn whose dice are told in several ways goes one of them. */
-	int way = -1;
-	for (int i = 0; i < x->events && way < 0; i++)
-		if (x->event[i].side == side && x->event[i].turn == s->turns[side] - 1 && x->event[i].ways != 31) {
-			way = chance_way(s, DICE, 0, 1);
-			break;
-		}
+	/* What each throw of the turn came to (-1: it was not made). */
+	int fell[THROWS];
+	for (int i = 0; i < THROWS; i++) fell[i] = -1;
 	for (int i = 0; i < x->events; i++) {
 		if (x->event[i].side != side || x->event[i].turn != s->turns[side] - 1) continue;
-		if (!(x->event[i].ways >> (way < 0 ? DICE : way) & 1)) continue;
+		/* Done only where a throw before it came to so much, or to nothing. */
+		if (x->event[i].when) {
+			int came = fell[((x->event[i].when & 15) - 1) & (THROWS - 1)], least = x->event[i].when >> 4;
+			if (least ? came < least : came != 0) continue;
+		}
 		int who = x->event[i].caster, card = x->event[i].card, amount = x->event[i].amount, target = x->event[i].target, what = x->event[i].what;
 		/* A card is given for a mark that is set, where one is named. */
+		if (what == EV_THROW) {
+			/* For a card, while fewer than so many of it stand; for a mark,
+			 * while it is set. */
+			if (card & 255) {
+				int standing = 0;
+				for (int r = 0; r < s->hero_enchs; r++) standing += s->hero_ench[r].holder == who && s->hero_ench[r].code == x->turn_card[((card & 255) - 1) & (TURN_CARDS - 1)].code;
+				if (standing - s->laid[who][((card & 255) - 1) & 7] >= amount >> 10) continue;
+			}
+			if (card >> 8 && !(s->marks >> (((card >> 8) - 1) & 31) & 1)) continue;
+			fell[amount >> 7 & 7] = throw_dice(s, amount & 15, target, amount >> 4 & 7);
+			continue;
+		}
 		if (what == EV_GIVE && target > 0 && target <= 32 && !(s->marks >> (target - 1) & 1)) continue;
 		if (what == EV_LOWER && target > 0 && target <= 32) s->marks &= ~(1u << (target - 1));
 		switch (what) {
@@ -4173,36 +4391,41 @@ static void scripted_turn(const Search *x, State *s, int side) {
 static int ench_price(const Search *x, const State *s, int holder, int what, int aimed);
 static void dispel_ench(const Search *x, State *s, int r);
 
-/* What a week's event may do to the hero whose turn begins, where a reading
- * tells the ways of chance apart: nothing, by far the likelier, or one of
- * the things it may strike. */
+/* What a week's event does to the hero whose turn begins: as a rule nothing;
+ * otherwise what the duel's chance picks of the things it may strike. */
 static void week_strikes(const Search *x, State *s, int side) {
 	int found[MAX_UNITS + MAX_HERO_ENCH + MAX_ENCH], count = 0;
+	if (!s->dice) return;
 	switch (x->week) {
 	case WEEK_CHANNEL: found[count++] = 0; break;
 	case WEEK_DEATH:
+	case WEEK_STRIKE:
 		EACH_UNIT(s, i, s->n) if (s->u[i].owner == side && !(s->u[i].flags & (F_DEAD | F_PLANE | F_GONE))) found[count++] = i;
 		break;
 	case WEEK_RETURN:
 		if (army_size(s, side) >= ARMY || s->n >= MAX_UNITS) break;
-		for (int g = 0; g < s->known[side]; g++) if (s->graves[side][g] > 0 && s->graves[side][g] <= POOL) found[count++] = g;
+		if (s->grave[side] > s->known[side]) s->limit = 1;
+		for (int g = 0; g < s->known[side]; g++) if (s->graves[side][g] > 0 && x->pool[s->graves[side][g] - 1].klass == 1) found[count++] = g;
 		break;
 	case WEEK_DISPEL:
-		for (int r = 0; r < s->hero_enchs; r++)
-			if (s->hero_ench[r].kind < HE_MOTHER && ench_price(x, s, -1 - s->hero_ench[r].holder, ENCH_TOKEN + s->hero_ench[r].id, 0) >= 0) found[count++] = r;
-		for (int r = 0; r < s->enchs; r++)
-			if (ench_price(x, s, s->ench[r].unit, ENCH_TOKEN + s->ench[r].id, 0) >= 0) found[count++] = MAX_HERO_ENCH + r;
+		for (int holder = 0; holder < 2; holder++)
+			for (int r = 0; r < s->hero_enchs; r++)
+				if (s->hero_ench[r].holder == holder && s->hero_ench[r].kind < HE_MOTHER && ench_price(x, s, -1 - holder, ENCH_TOKEN + s->hero_ench[r].id, 0) >= 0) found[count++] = r;
+		EACH_UNIT(s, i, s->n)
+			for (int r = 0; r < s->enchs; r++)
+				if (s->ench[r].unit == i && ench_price(x, s, i, ENCH_TOKEN + s->ench[r].id, 0) >= 0) found[count++] = MAX_HERO_ENCH + r;
 		break;
 	default: return;
 	}
 	if (count == 0) return;
-	int ways = imin(count, STRIKES), way = chance_way(s, 1 + ways, 100 - x->week_odds, 1);
-	if (way <= 0) return;
-	int hit = found[(way - 1) * count / ways];
+	if (x->week == WEEK_STRIKE ? throw_of(s, 10) != 5 : throw_of(s, 100) >= x->week_odds) return;
+	int hit = found[x->week == WEEK_CHANNEL ? 0 : throw_of(s, count)];
 	switch (x->week) {
 	case WEEK_CHANNEL: s->channels[side]++; break;
 	case WEEK_DEATH: destroy_unit(s, hit, 0); break;
+	case WEEK_STRIKE: spell_damage(s, hit, imax(0, s->u[hit].toughness - s->u[hit].damage)); break;
 	case WEEK_RETURN: {
+		if (hit < 0 || s->graves[side][hit] <= 0) { s->limit = 1; break; }
 		int before = s->n;
 		summon(x, s, side, &x->pool[unbury(s, side, hit) - 1]);
 		if (s->n > before) s->u[before].flags &= ~(uint32_t)F_SICK;
@@ -4217,6 +4440,10 @@ static void week_strikes(const Search *x, State *s, int side) {
 
 static void end_turn(const Search *x, State *s) {
 	int next = 1 - s->attacker;
+	/* Where a specialisation rolls for each creature as it rises, or an event
+	 * may first free one, they rise in their order and at the very moment the
+	 * duel has them. */
+	const int by_roll = s->dice && (x->spec[next] == SPEC_UFLP || x->spec[next] == SPEC_RSMP || x->week == WEEK_DISPEL);
 	s->ranks = 0;
 	/* A hand of more than five loses cards as the turn ends, from the far
 	 * end of the row: the cards it held to begin with in their order, then
@@ -4279,6 +4506,7 @@ static void end_turn(const Search *x, State *s) {
 		 * other hero moved (a creature given or thrown in) is ready as its
 		 * own hero's turn begins, unless held down. */
 		if (u->owner == s->attacker) u->flags &= ~(uint32_t)F_SICK;
+		if (by_roll && u->owner == next) continue;
 		if (!(u->flags & (F_PLANE | F_GONE)) && held_down(s, u)) {
 			/* The flood's mastery lets a creature it holds recover all the
 			 * same as its own hero's turn begins; thick air holds fast. */
@@ -4326,7 +4554,7 @@ static void end_turn(const Search *x, State *s) {
 			Unit *u = &s->u[i];
 			if (!returns_home(s, u, next)) continue;
 			manifest(x, s, i);
-			if ((u->flags & F_DEAD) || u->owner != next) continue;
+			if ((u->flags & F_DEAD) || u->owner != next || by_roll) continue;
 			int away = (u->flags & (F_PLANE | F_GONE)) != 0;
 			if (!away && held_down(s, u) && ((u->flags & F_FLY) || !spec_roll(s, next, SPEC_UFLP, 1))) continue;
 			rise_anew(s, u, away || (u->flags & F_NO_AFFECT));
@@ -4359,13 +4587,27 @@ static void end_turn(const Search *x, State *s) {
 	 * Which, where there is more than one, chance says: the newest stands
 	 * for it, and what the hero holds is no longer what the engine was told. */
 	if (s->grave[next] > 0 && spec_roll(s, next, SPEC_ETTI, 1)) {
-		if (s->grave[next] > 1) s->blind = 1;
-		take_back(s, next, unbury(s, next, s->known[next] - 1));
+		if (s->dice) {
+			/* It comes to the near end of the row, as a card drawn does. */
+			int at = throw_of(s, s->grave[next]) - (s->grave[next] - s->known[next]);
+			take_front(s, next, unbury(s, next, at));
+		} else {
+			if (s->grave[next] > 1) s->blind = 1;
+			take_back(s, next, unbury(s, next, s->known[next] - 1));
+		}
 	}
 	if (x->week) {
 		week_strikes(x, s, next);
 		if (hero_fallen(s, 0) || hero_fallen(s, 1)) return;
 	}
+	if (by_roll)
+		EACH_UNIT(s, i, s->n) {
+			Unit *u = &s->u[i];
+			if (u->owner != next || (u->flags & F_DEAD)) continue;
+			int away = (u->flags & (F_PLANE | F_GONE)) != 0;
+			if (!away && held_down(s, u) && ((u->flags & F_FLY) || !spec_roll(s, next, SPEC_UFLP, 1))) continue;
+			rise_anew(s, u, away || (u->flags & F_NO_AFFECT));
+		}
 	/* The hero to move opens its channels, which grow by its own table. A
 	 * stasis leaves its ether as it was, and in the second game its channels. */
 	int still = stasis(s);
@@ -5166,7 +5408,7 @@ static const Card *card_at(const Search *x, const State *s, int side, int slot) 
 	if (s->played[side] >> slot & 1) return NULL;
 	/* A card still to be drawn cannot be played yet. */
 	if (slot >= HAND && slot - HAND >= s->drawn[side]) return NULL;
-	return &x->hand[side][slot];
+	return hand_card(x, s, side, slot);
 }
 
 static void destroy_unit(State *s, int index, int no_regeneration);
@@ -5229,7 +5471,7 @@ static void dispel_ench(const Search *x, State *s, int r) {
 	Ench e = s->ench[r];
 	if (sentinel(x, s, e.caster)) return;
 	/* A mark that is no card (it costs what no card costs) is not one to hold. */
-	eternal(x, s, e.caster, e.price >= 999 ? 0 : e.code);
+	eternal(x, s, e.caster, e.fixed || e.price >= 999 ? 0 : e.code);
 	unwear(s, r);
 }
 
@@ -5241,7 +5483,7 @@ static void dispel(const Search *x, State *s, int holder, int what, int any) {
 		HeroEnch e = s->hero_ench[r];
 		if (!any && ench_price(x, s, holder, ENCH_TOKEN + e.id, 0) < 0) return;
 		if (any != 2 && sentinel(x, s, e.caster)) return;
-		if (any != 2) eternal(x, s, e.caster, e.price >= 999 ? 0 : e.code);
+		if (any != 2) eternal(x, s, e.caster, e.fixed || e.price >= 999 ? 0 : e.code);
 		if (e.kind < HE_COUNT) drop_charm_record(x, s, r);
 		else {
 			forget_hero_record(s, r);
@@ -5482,7 +5724,8 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 			if (!covered) {
 				int copies = 0, left = c->uses - 1;
 				for (int i = 0; i < SLOTS && i < HAND + s->drawn[side]; i++) {
-					if (x->hand[side][i].page != c->page || x->hand[side][i].cost < 0) continue;
+					const Card *o = hand_card(x, s, side, i);
+					if (o->page != c->page || (o->cost < 0 && !s->dice)) continue;
 					left -= s->casts[side][i];
 					if (!(s->played[side] >> i & 1) && (i >= HAND || i < s->held[side])) copies++;
 				}
@@ -5490,7 +5733,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 			}
 			if (covered) stays = spec_roll(s, side, SPEC_STHN, 1);
 		}
-		if (book && !spared && (x->spec[side] == SPEC_STHN || (x->forecast_charges[side] & (1u << slot)))
+		if (book && !spared && (s->dice || x->spec[side] == SPEC_STHN || (x->forecast_charges[side] & (1u << slot)))
 			&& s->casts[side][slot] < 250) s->casts[side][slot]++;
 		if (spec_roll(s, side, SPEC_MNCH, 1)) price -= card_cost(x, s, c);
 		if (slot >= SLOTS) {
@@ -5833,7 +6076,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 	case EFF_AMNESIA:
 		/* Every card goes, each taken by the duel's chance: the same chance
 		 * deals the cards to come, so none the engine was told of holds. */
-		if (empty_hand(x, s, 0, side) + empty_hand(x, s, 1, side) > 0 && chance_blinds(x)) s->blind = 1;
+		if (empty_hand(x, s, 0, side) + empty_hand(x, s, 1, side) > 0 && chance_blinds(x) && !s->dice) s->blind = 1;
 		if (s->second) deal(x, s, side, 1);
 		break;
 	case EFF_BAN:
@@ -6033,6 +6276,15 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		for (int victim = 0; victim < 2; victim++) {
 			if (c->scope != SCOPE_BOTH && victim != side) continue;
 			int count = empty_hand(x, s, victim, side);
+			if (s->dice) {
+				/* What the spell does not want is dealt and passed over, until
+				 * the hand is as long as it was or nothing comes of it. */
+				if (c->amount & 4) { draw_cards(s, victim, count); continue; }
+				for (int failures = 0; cards_held(s, victim) < count && failures < 31; )
+					if (draw_from_book(s, victim, c->amount & 1 ? 1 : c->amount & 2 ? 2 : 0)) failures = 0;
+					else failures++;
+				continue;
+			}
 			/* The cards go and come by the duel's chance, which deals the
 			 * cards to come as well: none the engine was told of holds after. */
 			if (count > 0 && x->blinds && !x->no_draws && !(x->fair && x->proof)) s->blind = 1;
@@ -6049,6 +6301,10 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		}
 		break;
 	case EFF_DISCARD_CREATURES: {
+		if (s->dice) {
+			lose_cards(x, s, -target - 1, amount, 2, side);
+			break;
+		}
 		/* Each selected card consumes random state, even when every creature
 		 * card goes. Its draw forecast is no longer exact afterwards. */
 		int eligible = 0;
@@ -6058,8 +6314,6 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		 * drawn since the position stood, the latest first; then the cards
 		 * it held, in the order of the row; then those that came back. */
 		int hero = -target - 1, left = amount, order[SLOTS], n = 0;
-		int ways = eligible > amount && amount > 0 ? imin(eligible, LOSSES) : 1, way = chance_way(s, ways, 0, 0);
-		int from = way > 0 ? way * eligible / ways : 0, met = 0;
 		uint32_t placed = 0;
 		for (int i = imin(SLOTS, HAND + s->drawn[hero]) - 1; i >= HAND; i--) order[n++] = i;
 		for (int k = 0; k < HAND; k++) {
@@ -6080,15 +6334,13 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		for (int at = 0; at < n && left > 0; at++) {
 			int i = order[at];
 			if (!discardable_creature(x, s, hero, i)) continue;
-			if (from && (met++ - from + eligible) % eligible >= amount) continue;
 			s->played[hero] |= 1u << i;
 			left--;
 			if (veiled(x, hero, i)) s->blind = 1;
-			else discard_answer(x, s, hero, &x->hand[hero][i], side);
+			else discard_answer(x, s, hero, hand_card(x, s, hero, i), side);
 		}
 		for (int j = 0; j < BACK && left > 0; j++)
 			if (s->back[hero][j] > 0 && s->back[hero][j] <= POOL && x->pool[s->back[hero][j] - 1].effect == EFF_SUMMON) {
-				if (from && (met++ - from + eligible) % eligible >= amount) continue;
 				int kind = s->back[hero][j];
 				s->back[hero][j] = 0;
 				left--;
@@ -6120,8 +6372,10 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 			e->code = c->code; e->price = c->printed; e->fixed = c->fixed;
 			if (k == HE_MNVR && holder == s->attacker) e->young = 1;
 		}
+		if (x->events && slot < TURN_BASE)
+			for (int i = 0; i < 8; i++) if (x->turn_card[i].code == c->code && s->laid[holder][i] < 100) s->laid[holder][i]++;
 		/* An enlightenment changes how many cards every turn deals. */
-		if (k == HE_ENLH && x->blinds) s->blind = 1;
+		if (k == HE_ENLH && x->blinds && !s->dice) s->blind = 1;
 		/* A fog and a rain of ash call every creature home, a blockade the caster's own. */
 		if (k == HE_FOGG || k == HE_BLKD || k == HE_ASST)
 			EACH_UNIT(s, i, s->n) {
@@ -6187,7 +6441,8 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 	}
 	case EFF_REVIVE:
 		/* The last creature to die returns to the hand, and the other hero takes one. */
-		take_back(s, side, unbury(s, side, s->known[side] - 1));
+		if (s->second) take_back(s, side, unbury(s, side, s->known[side] - 1));
+		else take_front(s, side, unbury(s, side, s->known[side] - 1));
 		hurt_hero(s, 1 - side, 1, -1);
 		break;
 	case EFF_FURY: {
@@ -6282,9 +6537,10 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 				drop_charm(x, s, owner, HE_OST1 + j, 1);
 			}
 	banners(s);
-	if (slot < ART_BASE) {
-		/* A card cast out of the hand: the velos' and the halos' masteries
-		 * bring a second creature of the card, and the elixir's a card. */
+	if (slot < ART_BASE || slot >= TURN_BASE) {
+		/* A card cast out of the hand or by a script, not by a thing carried:
+		 * the velos' and the halos' masteries bring a second creature of the
+		 * card, and the elixir's a card. */
 		if (c->effect == EFF_SUMMON && (c->mastery == SPEC_BVLD || c->mastery == SPEC_GHLD) && spec_roll(s, side, c->mastery, 1)) {
 			summon(x, s, side, c);
 			banners(s);
@@ -8179,7 +8435,7 @@ static int card_moves(const Search *x, const State *s, int side, Move *out, int 
 				if (!light && most > 3) powers[wide++] = most;
 				/* Just enough ether for a dearer card of the hand. */
 				for (int k = 0; !light && k < SLOTS && wide < 8; k++) {
-					const Card *o = &x->hand[side][k];
+					const Card *o = hand_card(x, s, side, k);
 					if (o == c || o->cost < 0 || (s->played[side] >> k & 1) || o->effect == EFF_NONE) continue;
 					int need = card_cost(x, s, o) - (s->ether[side] - card_cost(x, s, c));
 					if (need > 0 && need <= s->health[side] - 1 && !has_payment(powers, wide, need)) powers[wide++] = need;
@@ -8198,7 +8454,7 @@ static int card_moves(const Search *x, const State *s, int side, Move *out, int 
 				int foe = s->health[1 - side], room = -1;
 				if (!light && foe > 1 && foe < most && foe != most / 2) powers[wide++] = foe;
 				for (int k = 0; !light && k < SLOTS; k++) {
-					const Card *o = &x->hand[side][k];
+					const Card *o = hand_card(x, s, side, k);
 					if (o == c || o->cost < 0 || (s->played[side] >> k & 1) || o->effect == EFF_NONE) continue;
 					int left = most - card_cost(x, s, o);
 					if (left > 0 && left > room) room = left;
@@ -8510,7 +8766,7 @@ static void sync_attack(State *s) {
 	 * that makes it berserk finds its partner once the warrior goes (#166). */
 	for (int joined = 1; joined; ) {
 		joined = 0;
-		for (int i = 0; i < s->n; i++) {
+		EACH_UNIT(s, i, s->n) {
 			Unit *u = &s->u[i];
 			if (u->owner != s->attacker || (u->flags & (F_DEAD | F_GONE | F_ATTACKING)) || !(u->flags & F_BERSERK)) continue;
 			if (!can_declare(s, u) || ((u->flags & F_TEAM) && !team_partner(s, i))) continue;
@@ -8811,7 +9067,7 @@ static void pick_command(const Search *x, const State *s, uint32_t *seed, Move *
 			}
 		}
 		for (int h = 0; h < SLOTS; h++) {
-			const Card *c = &x->hand[side][h];
+			const Card *c = hand_card(x, s, side, h);
 			if (c->cost < 0 || c->effect == EFF_NONE || (s->played[side] >> h & 1)) continue;
 			if (h >= HAND && h - HAND >= s->drawn[side]) continue;
 			if (c->cost > purse(s, side)) continue;
@@ -9460,8 +9716,6 @@ typedef struct {
 	int rank;
 } RootWorker;
 
-static int search_every_way(Search *x, const State *s, const State *first, const Move *m, const Plan *plans, int phases, int steps);
-static int search_ways(Search *x, const State *s, State *t, const Move *m, const Plan *plans, int phases, int steps, int alpha, int beta);
 
 static void read_root_choices(void *data) {
 	RootWorker *worker = (RootWorker *)data;
@@ -9479,7 +9733,6 @@ static void read_root_choices(void *data) {
 		State child;
 		copy_position(&child, batch->board);
 		child.rules = x;
-		child.telling = !x->proof;
 		const Move *m = &batch->moves[i];
 		if (m->kind == 10) {
 			if (!block_whole(x, &child, &batch->plans[m->a])) continue;
@@ -9494,11 +9747,8 @@ static void read_root_choices(void *data) {
 		int high = batch->maximise ? 2 * WIN : bound + 1;
 		Move below[MAX_LINE];
 		int length = 0;
-		int value = (child.rolled && !(child.telling & DAWN)
-				? search_every_way(x, batch->board, &child, m, batch->plans, remaining, batch->steps - 1)
-			: child.rolled ? search_ways(x, batch->board, &child, m, batch->plans, remaining, batch->steps - 1, low + penalty, high + penalty)
-			: search_moves(x, &child, remaining, batch->steps - 1, low + penalty,
-				high + penalty, NULL, NULL, below, &length)) - penalty;
+		int value = search_moves(x, &child, remaining, batch->steps - 1, low + penalty,
+				high + penalty, NULL, NULL, below, &length) - penalty;
 		if (x->aborted || x->timed) {
 			atomic_store(&batch->stopped, 1);
 			break;
@@ -9622,136 +9872,10 @@ static void remember_search_choice(Search *x, Entry *entry, uint64_t key, const 
 }
 
 
-/* The odds of winning that a worth stands for, per point of it (`ODDS` of
- * ELCombatSearch, whose worths are a thousandth of these). */
-#define ODDS_FIRST 0.0000368
-#define ODDS_SECOND 0.0000404
-
-/* The odds of winning at such a lead, and the lead such odds stand for. */
-static double lead_odds(double lead) {
-	return lead > 700.0 ? 1.0 : lead < -700.0 ? 0.0 : 1.0 / (1.0 + exp(-lead));
-}
-
-static int odds_worth(double odds, double slope) {
-	if (odds <= 0.0) return -2 * WIN;
-	if (odds >= 1.0) return 2 * WIN;
-	return (int)(log(odds / (1.0 - odds)) / slope);
-}
-
-/* The next way chance may go, played from `s` into `t`; 0 past the last. */
-static int next_way(Search *x, const State *s, State *t, const Move *m, const Plan *plans, int rolled, uint8_t *want, const uint8_t *ways) {
-	int k = rolled - 1;
-	while (k >= 0 && want[k] >= ways[k]) k--;
-	if (k < 0) return 0;
-	want[k]++;
-	for (int j = k + 1; j < ROLLS; j++) want[j] = 0;
-	copy_position(t, s);
-	t->rules = x;
-	memcpy(t->want, want, ROLLS);
-	t->telling = 1;
-	if (!(m->kind == 10 ? block_whole(x, t, &plans[m->a]) : apply_command(x, t, (const int32_t *)m))) return 0;
-	x->nodes++;
-	return 1;
-}
-
-static double way_weight(const State *t) {
-	double weight = 1.0;
-	for (int k = 0; k < t->rolled; k++)
-		weight *= !t->odds[k] ? 1.0 / (1.0 + t->most[k]) : t->want[k] ? (100.0 - t->odds[k]) / (100.0 * t->most[k]) : t->odds[k] / 100.0;
-	return weight;
-}
-
-/* A command whose chance may go several ways, each read to the end: it is
- * worth the odds of winning they come to together. Worths themselves are not
- * averaged: a win outweighs whatever a board can be worth, and one chance in
- * ten of it would be taken before any sound move. */
-static int search_every_way(Search *x, const State *s, const State *first, const Move *m, const Plan *plans, int phases, int steps) {
-	const double slope = s->second ? ODDS_SECOND : ODDS_FIRST;
-	double wins = 0.0, losses = 0.0, sum = 0.0, weighed = 0.0;
-	int least = 2 * WIN, most = -2 * WIN;
-	State t;
-	copy_position(&t, first);
-	for (int tried = 0; tried < CHANCES; tried++) {
-		uint8_t want[ROLLS], ways[ROLLS];
-		int rolled = t.rolled;
-		double weight = way_weight(&t);
-		memcpy(want, t.want, ROLLS);
-		memcpy(ways, t.most, ROLLS);
-		t.branched = (uint8_t)(s->branched + 1);
-		int v = search_moves(x, &t, phases, steps, -2 * WIN, 2 * WIN, NULL, NULL, NULL, NULL);
-		/* One the budget cut short says less than those read before it. */
-		if (x->aborted && tried > 0) break;
-		wins += weight * lead_odds(slope * (double)v);
-		losses += weight * lead_odds(-slope * (double)v);
-		sum += weight * (double)v;
-		weighed += weight;
-		if (v < least) least = v;
-		if (v > most) most = v;
-		if (x->aborted || !next_way(x, s, &t, m, plans, rolled, want, ways)) break;
-	}
-	if (least == most) return least;
-	/* Won, or lost, whichever way it goes: how soon is what is left. */
-	if (least >= WIN || most <= -WIN) return (int)(sum / weighed);
-	return odds_worth(wins / (wins + losses), slope);
-}
-
-/* The same deeper in a line, where to read every way whole would cost the
- * reading its depth: the way that stands for all is read whole, and what the
- * others change is told by readings half as long, held against one of it.
- * What falls as a turn begins falls in every line, for either hero, and is
- * told by what the board is then worth. */
-static int search_ways(Search *x, const State *s, State *t, const Move *m, const Plan *plans, int phases, int steps, int alpha, int beta) {
-	const double slope = s->second ? ODDS_SECOND : ODDS_FIRST;
-	const int dawn = (t->telling & DAWN) != 0;
-	State usual, way;
-	copy_position(&usual, t);
-	copy_position(&way, t);
-	uint8_t want[ROLLS], ways[ROLLS];
-	int rolled = t->rolled, stood = 0;
-	double shift = 0.0;
-	for (int tried = 0; tried < CHANCES; tried++) {
-		double weight = way_weight(&way);
-		memcpy(want, way.want, ROLLS);
-		memcpy(ways, way.most, ROLLS);
-		rolled = way.rolled;
-		/* (Apart from the whole reading's own, which the table keeps.) */
-		way.branched = (uint8_t)(s->branched + 1 + ROLLS);
-		int v = dawn ? evaluate(x, &way, phases) : search_moves(x, &way, phases / 2, steps, -2 * WIN, 2 * WIN, NULL, NULL, NULL, NULL);
-		if (x->aborted) break;
-		if (tried == 0) stood = v;
-		else if (v != stood) shift += weight * (lead_odds(slope * (double)v) - lead_odds(slope * (double)stood));
-		if (!next_way(x, s, &way, m, plans, rolled, want, ways)) break;
-	}
-	copy_position(t, &usual);
-	t->branched = (uint8_t)(s->branched + !dawn);
-	if (x->aborted || shift == 0.0) return search_moves(x, t, phases, steps, alpha, beta, NULL, NULL, NULL, NULL);
-	/* The window moves by as much as the others change. */
-	int low = alpha <= -WIN ? alpha : imax(-2 * WIN, odds_worth(lead_odds(slope * (double)alpha) - shift, slope) - 2);
-	int high = beta >= WIN ? beta : imin(2 * WIN, odds_worth(lead_odds(slope * (double)beta) - shift, slope) + 2);
-	int v = search_moves(x, t, phases, steps, low, high, NULL, NULL, NULL, NULL);
-	if (x->aborted) return v;
-	/* Where the whole reading sees the end of the duel, the brief ones may
-	 * not have: every way is read as far. (Not what a turn's beginning may
-	 * bring: that is seldom, and in every line.) */
-	if (dawn && (v >= WIN || v <= -WIN)) return v;
-	if (v >= WIN || v <= -WIN) return search_every_way(x, s, &usual, m, plans, phases, steps);
-	double odds = lead_odds(slope * (double)v) + shift;
-	int worth = odds_worth(odds < 1e-9 ? 1e-9 : odds > 1.0 - 1e-9 ? 1.0 - 1e-9 : odds, slope);
-	return shift > 0.0 ? imax(v, worth) : imin(v, worth);
-}
-
 static int search_moves(Search *x, State *s, int phases, int steps, int alpha, int beta, Move *best, const Move *first, Move *line, int *line_length) {
 	Move below[MAX_LINE];
 	int below_length = 0;
 	if (line_length) *line_length = 0;
-	/* The rolls of the command that led here are none of this position's. */
-	s->telling = 0;
-	if (s->rolled && !x->proof) {
-		s->rolled = 0;
-		memset(s->want, 0, ROLLS);
-		memset(s->most, 0, ROLLS);
-		memset(s->odds, 0, ROLLS);
-	}
 	if (x->goal.active) {
 		/* A puzzle ends where its objective is met or failed, and nowhere else. */
 		int status = goal_status(x, s);
@@ -9956,7 +10080,6 @@ static int search_moves(Search *x, State *s, int phases, int steps, int alpha, i
 		}
 		State t;
 		copy_position(&t, s);
-		t.telling = !x->proof;
 		if (best && x->bans) {
 			int set_aside = 0;
 			for (int k = 0; k < x->bans && !set_aside; k++) set_aside = same_move(&moves[i], (const Move *)x->banned[k]);
@@ -9987,18 +10110,13 @@ static int search_moves(Search *x, State *s, int phases, int steps, int alpha, i
 		int scout = preferred_first && chosen >= 0 && !prefer_health && beta > alpha + 1;
 		int ceiling = beta + penalty;
 		int next_phases = imax(0, phases - spent);
-		int ways = !x->proof && t.rolled;
-		int extend_forced = count == 1 && x->root_workers > 1 && (best || forced_reply) && !penalty && !x->proof && !ways;
+		int extend_forced = count == 1 && x->root_workers > 1 && (best || forced_reply) && !penalty && !x->proof;
 		if (extend_forced) x->forced_steps = steps - 1;
 		int v = x->proof && (t.rolled || t.luck)
 			? search_chance(x, s, &t, &moves[i], plans, phases, steps, floor, ceiling, line ? below : NULL, line ? &below_length : NULL)
-			: ways && best && !(t.telling & DAWN) ? search_every_way(x, s, &t, &moves[i], plans, next_phases, steps - 1)
-			: ways ? search_ways(x, s, &t, &moves[i], plans, next_phases, steps - 1, floor, ceiling)
 			: search_moves(x, &t, next_phases, steps - 1, scout && !maximise ? ceiling - 1 : floor,
 				scout && maximise ? floor + 1 : ceiling, NULL, NULL, line ? below : NULL, line ? &below_length : NULL);
-		/* What follows waits for how chance falls. */
-		if (ways) below_length = 0;
-		else if (scout && !x->aborted && v > floor && v < ceiling)
+		if (scout && !x->aborted && v > floor && v < ceiling)
 			v = search_moves(x, &t, next_phases, steps - 1, floor, ceiling, NULL, NULL, line ? below : NULL, line ? &below_length : NULL);
 		if (extend_forced) x->forced_steps = best ? 0 : steps;
 		v -= penalty;
@@ -10269,7 +10387,7 @@ static void find_adjacent_copies(Search *x, const State *s) {
 }
 
 static int read_state(const int32_t *in, int64_t length, Search *x, State *s, int *phase, int *turns, int *develop_now) {
-	if (length < FIXED || in[0] != 18) return 0;
+	if (length < FIXED || in[0] != 19) return 0;
 	int n = in[11];
 	if (n < 0 || n > MAX_UNITS || length < FIXED + (int64_t)n * UNIT_FIELDS) return 0;
 	memset(s, 0, sizeof(*s));
@@ -10305,7 +10423,6 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 	x->even = (in[22] & 4) != 0;
 	x->ordered = (in[22] & 8) != 0;
 	x->revise = (in[22] & 16) != 0;
-	x->branches = (in[22] >> 5) & 3;
 	x->sets = (in[22] >> 8) & 15;
 	x->plans = (in[22] >> 12) & 15;
 	x->prove = (in[22] >> 16) & 15;
@@ -10412,7 +10529,8 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 		{
 			int32_t words[2] = { at[74], at[75] };
 			memcpy(&x->spec_p[side], words, sizeof(double));
-			if (!(x->spec_p[side] > 0.0)) x->spec[side] = 0;
+			/* (One the duel rolls for in vain moves its chance on all the same.) */
+			if (!(x->spec_p[side] > 0.0) && !(in[CHANCE_AT] & 1)) x->spec[side] = 0;
 		}
 		x->revived[side] = (int8_t)(at[77] & 1);
 		s->fallen[side] = (int8_t)((at[77] >> 1) & 1);
@@ -10455,6 +10573,37 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 		}
 		x->dry[side] = x->hand[side][SLOTS - 1].none;
 	}
+	x->nothing.cost = -1;
+	x->nothing.none = 1;
+	memset(s->dealt, 255, sizeof(s->dealt));
+	if (at[0] & 1) {
+		s->dice = 1;
+		s->rng = (uint32_t)at[1];
+		const int32_t *r = at + 4;
+		for (int side = 0; side < 2; side++) {
+			x->pages[side] = imax(0, imin(r[0], BOOK));
+			x->bookcards[side] = imax(x->pages[side], imin(r[1], BOOK));
+			s->seen[side] = (uint64_t)(uint32_t)r[2] | (uint64_t)(uint32_t)r[3] << 32;
+			x->beast[side] = r[4] & 1;
+			memcpy(&x->spec_below[side], r + 5, sizeof(double));
+			x->luck[side] = imax(-20, imin(r[7], 20));
+			x->dry[side] = x->pages[side] == 0;
+			r += BOOK_SCALARS;
+			for (int i = 0; i < BOOK; i++, r += BOOK_FIELDS) {
+				read_card(r, &x->book[side][i]);
+				const int32_t *more = r + CARD_FIELDS;
+				x->book_uses[side][i] = (int16_t)imax(-1, imin(more[0], 30000));
+				x->stand_from[side][i] = (uint8_t)imin(more[1] & 255, BOOK - 1);
+				x->stand_count[side][i] = (uint8_t)imin(more[1] >> 8 & 255, BOOK - x->stand_from[side][i]);
+				x->under[side][i] = (uint8_t)imin(more[1] >> 16 & 255, BOOK);
+				x->book_free[side][i] = (int8_t)(more[2] & 1);
+				x->book_beast[side][i] = (int8_t)(more[2] >> 1 & 1);
+			}
+			/* A hand longer than the engine holds cannot be followed. */
+			if (s->held[side] > HAND) s->limit = 1;
+		}
+	}
+	at += CHANCE_FIELDS;
 	for (int k = 0; k < HE_COUNT; k++, at += HE_FIELDS) {
 		Charm *c = &x->charm[k];
 		c->each = at[0];
@@ -10526,11 +10675,16 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 		x->event[i].turn = (int8_t)((at[0] >> 1) & 127);
 		x->event[i].what = (int8_t)((at[0] >> 8) & 127);
 		x->event[i].caster = (int8_t)((at[0] >> 16) & 1);
-		x->event[i].ways = (uint8_t)((at[0] >> 20) & 31);
-		if (!x->event[i].ways) x->event[i].ways = 31;
-		x->event[i].card = (int8_t)imax(0, imin(at[1], x->event[i].what == EV_GIVE ? POOL : TURN_CARDS - 1));
-		x->event[i].amount = (int16_t)imax(-1000, imin(at[2], 1000));
-		x->event[i].target = (int16_t)imax(-1000, imin(at[3], TARGET_OLDEST));
+		x->event[i].when = (uint8_t)((at[0] >> 20) & 63);
+		if (x->event[i].what == EV_THROW) {
+			x->event[i].card = at[1] & 0xffff;
+			x->event[i].amount = at[2] & 0x3fffff;
+			x->event[i].target = at[3] & 16383;
+			continue;
+		}
+		x->event[i].card = imax(0, imin(at[1], x->event[i].what == EV_GIVE ? POOL : TURN_CARDS - 1));
+		x->event[i].amount = imax(-1000, imin(at[2], 1000));
+		x->event[i].target = imax(-1000, imin(at[3], TARGET_OLDEST));
 		if (x->event[i].what == EV_RAISE) x->raised = (uint64_t)(uint32_t)at[2] | (uint64_t)(uint32_t)at[3] << 32;
 	}
 	/* And what they answer in between. */
@@ -10557,7 +10711,8 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 		x->answer[i].hurts = (int8_t)(at[7] & 127);
 		x->answer[i].whom = (int8_t)((at[7] >> 16) & 1);
 		x->answer[i].foe = (int8_t)((at[0] >> 18) & 1);
-		x->answer[i].when = (uint8_t)((at[7] >> 17) & 255);
+		x->answer[i].thrown = (int8_t)((at[7] >> 17) & 7);
+		for (int k = 0; k < 7; k++) x->answer[i].odds[k] = (uint16_t)((uint32_t)at[8 + k / 2] >> (16 * (k & 1)));
 	}
 	for (int klass = 1; klass < 4; klass++) {
 		x->wards[klass][0] = s->he[0][WARD_LESSER[klass]] + s->he[1][WARD_LESSER[klass]];
@@ -10744,8 +10899,7 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 			for (int slot = 0; slot < SLOTS; slot++) {
 				const Card *c = &x->hand[side][slot];
 				if (slot < HAND && slot >= s->held[side]) continue;
-				if (c->effect == EFF_DAMAGE && c->cost >= 0 && c->variable && !c->own
-						&& (c->aim == AIM_ANY || c->aim == AIM_HERO))
+				if (scales(c))
 					x->scaling_slots[side][x->scaling_count[side]++] = (uint8_t)slot;
 			}
 	}
@@ -11040,16 +11194,13 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 		for (int i = 0; i < count && said < 40; i++) {
 			if (until > 0 && now_ms() > until) break;
 			State t = s;
-			t.telling = 1;
 			if (!apply_command(&x, &t, (const int32_t *)&moves[i])) continue;
 			x.aborted = 0;
 			set_clock(&x, until);
 			x.budget = x.nodes + imax(1, (int)imin64((whole - x.nodes) / imax(1, playable - said), 2000000000));
 			int spent = phases_spent(&x, &s, &t, moves[i].kind);
 			int left = imax(0, imax(1, turns) - spent);
-			int v = t.rolled ? (!(t.telling & DAWN) ? search_every_way(&x, &s, &t, &moves[i], NULL, left, steps - 1)
-					: search_ways(&x, &s, &t, &moves[i], NULL, left, steps - 1, -2 * WIN, 2 * WIN))
-				: search_moves(&x, &t, left, steps - 1, -2 * WIN, 2 * WIN, NULL, NULL, NULL, NULL);
+			int v = search_moves(&x, &t, left, steps - 1, -2 * WIN, 2 * WIN, NULL, NULL, NULL, NULL);
 			out[1 + said * 6] = moves[i].kind;
 			out[1 + said * 6 + 1] = moves[i].a;
 			out[1 + said * 6 + 2] = moves[i].b;
@@ -11507,8 +11658,8 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 		for (int side = 0; side < 2; side++) {
 			int at = 9 + said++, named = 0;
 			for (int i = 0; i < imin(SLOTS, HAND + s.drawn[side]) && named < HAND + BACK; i++) {
-				if ((s.played[side] >> i & 1) || (i < HAND ? i >= s.held[side] : x.hand[side][i].none)) continue;
-				out[9 + said++] = x.hand[side][i].code;
+				if ((s.played[side] >> i & 1) || (i < HAND ? i >= s.held[side] : hand_card(&x, &s, side, i)->none)) continue;
+				out[9 + said++] = hand_card(&x, &s, side, i)->code;
 				named++;
 			}
 			for (int j = 0; j < BACK && named < HAND + BACK; j++)
@@ -11524,8 +11675,9 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 			for (int k = 0; k < HERO_ABILITIES; k++) out[9 + said++] = s.used[side][k];
 		/* And whether the model could follow the line to its end: something
 		 * went past what it has room for, or chance took or dealt a card. */
+		out[9 + said++] = (int32_t)s.rng;
 		out[9 + said++] = -3000000;
-		out[9 + said++] = s.limit;
+		out[9 + said++] = s.limit | s.dice << 8;
 		out[9 + said++] = s.blind;
 		return 9 + said;
 	}

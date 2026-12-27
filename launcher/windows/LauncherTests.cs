@@ -55,12 +55,14 @@ namespace Demiurges.Launcher
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request, Content = new ByteArrayContent(Files[path]) });
             }
         }
-        private static string Package(string scratch, string name, string version)
+        private static string Package(string scratch, string name, string version, int build = 0)
         {
-            string folder = Path.Combine(scratch, name + "-" + version); Directory.CreateDirectory(folder);
+            string folder = Path.Combine(scratch, name + "-" + version + (build == 0 ? "" : "-build" + build)); Directory.CreateDirectory(folder);
             string runtime = name == "launcher" ? Path.Combine(folder, "launcher", version) : folder;
             Directory.CreateDirectory(runtime);
-            File.WriteAllText(Path.Combine(runtime, "package.json"), Data.Json(new { protocol = 1, component = name, version = version }));
+            var receipt = new Dictionary<string, object> { { "protocol", 1 }, { "component", name }, { "version", version } };
+            if (build != 0) receipt["build"] = build;
+            File.WriteAllText(Path.Combine(runtime, "package.json"), Data.Json(receipt));
             File.WriteAllText(Path.Combine(runtime, name == "game" ? "Demiurges.exe" : "Launcher.exe"), "fixture executable");
             if (name == "game") File.WriteAllText(Path.Combine(folder, "Demiurges.pck"), "fixture pack");
             else {
@@ -265,6 +267,35 @@ namespace Demiurges.Launcher
                 Check(!fresh.HasGame && release.Newer(fresh, "game"), "An incomplete game must allow reinstalling the same published version.");
                 bool repairRestart = await Updates.Install(fresh, release, CancellationToken.None, new QuietProgress(), () => new HttpClient(new FakeDownload { Files = downloads, Fail = "launcher.zip" }));
                 Check(!repairRestart && fresh.HasGame && !fresh.State.ContainsKey("previous_game"), "Reinstall must fetch only the missing game and avoid an unusable rollback.");
+
+                // The same version published again: only its build number grows.
+                string buildUrl = "https://github.com/TheWWWorm/Demiurges/releases/download/v2.0.0/game-build2.zip";
+                string buildArchive = Package(scratch, "game", "2.0.0", 2);
+                downloads[new Uri(buildUrl).AbsolutePath] = File.ReadAllBytes(buildArchive);
+                Func<string, object, Release> published = (version, build) => {
+                    var asset = new Dictionary<string, object> { { "version", version }, { "url", buildUrl }, { "sha256", Data.Hash(buildArchive) }, { "size", new FileInfo(buildArchive).Length } };
+                    if (build != null) asset["build"] = build;
+                    return Release.Verify(Signed(new Dictionary<string, object> { { "schema", 1 }, { "game", asset }, { "launcher", manifest["launcher"] } }, rsa), rsa.ToXmlString(false));
+                };
+                Reject(() => published("2.0.0", 0), "A build below the first was accepted.");
+                string firstBuild = Data.Text(fresh.Component("game"), "path");
+                Check(fresh.GameBuild() == 1 && !published("2.0.0", null).Newer(fresh, "game") && !published("2.0.0", 1).Newer(fresh, "game"), "A missing build must count as the first on both sides.");
+                Check(!published("1.9.9", 5).Newer(fresh, "game") && published("2.0.1", null).Newer(fresh, "game"), "The version must decide before the build.");
+                var rebuilt = published("2.0.0", 2);
+                Check(rebuilt.Newer(fresh, "game") && !rebuilt.Newer(fresh, "launcher"), "A greater build of the installed version must be offered.");
+                bool mismatched = false;
+                try { await Updates.Install(fresh, published("2.0.0", 3), CancellationToken.None, new QuietProgress(), () => new HttpClient(new FakeDownload { Files = downloads })); }
+                catch (InvalidDataException) { mismatched = true; }
+                Check(mismatched && Data.Text(new Installation(freshRoot).Component("game"), "path") == firstBuild, "A package with another build than the signed metadata must be refused.");
+                bool rebuiltRestart = await Updates.Install(fresh, rebuilt, CancellationToken.None, new QuietProgress(), () => new HttpClient(new FakeDownload { Files = downloads, Fail = "launcher.zip" }));
+                fresh = new Installation(freshRoot);
+                Check(!rebuiltRestart && fresh.GameBuild() == 2 && Data.Text(fresh.Component("game"), "version") == "2.0.0" && Data.Text(fresh.Component("game"), "path") != firstBuild, "A greater build of the same version was not installed.");
+                Check(!rebuilt.Newer(fresh, "game") && !published("2.0.0", null).Newer(fresh, "game"), "An installed build must not be offered again, nor an older one.");
+                fresh.Rollback();
+                fresh = new Installation(freshRoot);
+                Check(Data.Text(fresh.Component("game"), "path") == firstBuild && fresh.GameBuild() == 1 && rebuilt.Newer(fresh, "game"), "Rollback must return to the earlier build of the same version.");
+                fresh.Rollback();
+                Check(new Installation(freshRoot).GameBuild() == 2 && !rebuilt.Newer(fresh, "game"), "Rolling forward must restore the greater build.");
             }
             using (var input = new MemoryStream(new byte[5]))
             using (var output = new MemoryStream())

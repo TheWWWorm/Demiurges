@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -11,6 +12,9 @@ namespace Demiurges.Launcher
 {
     internal static class ReleaseTool
     {
+        // Game versions published more than once. Installed launchers offer
+        // the higher build of the same version; every other version is build 1.
+        private static readonly Dictionary<string, int> GameBuilds = new Dictionary<string, int> { { "0.55.0", 2 } };
         private static int Main(string[] args)
         {
             try
@@ -26,12 +30,19 @@ namespace Demiurges.Launcher
                     }
                     Console.WriteLine("Created update signing key. Keep the private file outside the repository and back it up securely.");
                 }
-                else if (args.Length == 6 && args[0] == "pack") Pack(args[1], args[2], args[3], args[4], args[5]);
+                else if ((args.Length == 6 || args.Length == 7) && args[0] == "pack") Pack(args[1], args[2], args[3], args[4], args[5], GameBuild(args[4], args.Length == 7 ? args[6] : null));
                 else if (args.Length == 3 && args[0] == "verify") Verify(args[1], args[2]);
-                else throw new ArgumentException("Usage: ReleaseTool keygen PRIVATE.xml PUBLIC.xml | pack GAME_DIR LAUNCHER_BUILD OUTPUT GAME_VERSION PRIVATE.xml | verify OUTPUT PUBLIC.xml");
+                else throw new ArgumentException("Usage: ReleaseTool keygen PRIVATE.xml PUBLIC.xml | pack GAME_DIR LAUNCHER_BUILD OUTPUT GAME_VERSION PRIVATE.xml [GAME_BUILD] | verify OUTPUT PUBLIC.xml");
                 return 0;
             }
             catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+        }
+        private static int GameBuild(string version, string requested)
+        {
+            int build;
+            if (requested == null) return GameBuilds.TryGetValue(version, out build) ? build : 1;
+            if (!int.TryParse(requested, NumberStyles.None, CultureInfo.InvariantCulture, out build) || build < 1) throw new ArgumentException("The game build must be a whole number from 1.");
+            return build;
         }
         private static void CopyTree(string source, string destination)
         {
@@ -75,6 +86,11 @@ namespace Demiurges.Launcher
             return new Dictionary<string, object> { { "version", version }, { "size", new FileInfo(path).Length }, { "sha256", Data.Hash(path) },
                 { "url", "https://github.com/TheWWWorm/Demiurges/releases/download/v" + gameVersion + "/" + Path.GetFileName(path) } };
         }
+        private static int ReceiptBuild(string archive)
+        {
+            using (var zip = ZipFile.OpenRead(archive))
+            using (var reader = new StreamReader(zip.GetEntry("package.json").Open())) return Data.Build(Data.Parse(reader.ReadToEnd()));
+        }
         private static void Verify(string output, string publicKey)
         {
             var release = Release.Verify(File.ReadAllText(Path.Combine(output, "launcher-update.json")), File.ReadAllText(publicKey));
@@ -83,12 +99,13 @@ namespace Demiurges.Launcher
                 string file = Installation.Inside(output, Path.GetFileName(new Uri(Data.Text(asset, "url")).AbsolutePath));
                 if (new FileInfo(file).Length != Convert.ToInt64(asset["size"]) || Data.Hash(file) != Data.Text(asset, "sha256"))
                     throw new InvalidDataException("Release asset does not match signed metadata: " + name);
-                Console.WriteLine("Verified " + name + " " + Data.Text(asset, "version") + ": " + Path.GetFileName(file));
+                if (name == "game" && ReceiptBuild(file) != Data.Build(asset)) throw new InvalidDataException("The game package has a different build than the signed metadata.");
+                Console.WriteLine("Verified " + name + " " + Data.Text(asset, "version") + (name == "game" ? " build " + Data.Build(asset) : "") + ": " + Path.GetFileName(file));
             }
         }
-        private static void Pack(string source, string launcherBuild, string output, string gameVersion, string privateKey)
+        private static void Pack(string source, string launcherBuild, string output, string gameVersion, string privateKey, int gameBuild)
         {
-            const string launcherVersion = "1.0.10";
+            const string launcherVersion = "1.0.11";
             Data.Version(gameVersion);
             source = Path.GetFullPath(source); output = Path.GetFullPath(output); launcherBuild = Path.GetFullPath(launcherBuild);
             if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any()) throw new IOException("Release output must be empty.");
@@ -127,7 +144,7 @@ namespace Demiurges.Launcher
                 // Without it, a missing .NET Framework 4.8 gives no download prompt.
                 if (!File.Exists(Path.Combine(launcherBuild, "Demiurges Launcher.exe.config"))) throw new InvalidDataException("Build the launcher with its .NET Framework requirement first.");
                 File.Copy(Path.Combine(launcherBuild, "Demiurges Launcher.exe.config"), Path.Combine(distribution, "Demiurges Launcher.exe.config"));
-                File.WriteAllText(Path.Combine(game, "package.json"), Data.Json(new { protocol = 1, component = "game", version = gameVersion }));
+                File.WriteAllText(Path.Combine(game, "package.json"), Data.Json(new { protocol = 1, component = "game", version = gameVersion, build = gameBuild }));
                 File.WriteAllText(Path.Combine(launcher, "package.json"), Data.Json(new { protocol = 1, component = "launcher", version = launcherVersion }));
                 Data.AtomicWrite(Path.Combine(distribution, "current.json"), Data.Json(new Dictionary<string, object> {
                     { "schema", 1 }, { "game", new { version = gameVersion, path = "game/" + gameVersion } },
@@ -159,13 +176,15 @@ namespace Demiurges.Launcher
                     "После установки лаунчер автоматически проверит графику.\r\n" +
                     "Файлы оригинальных «Демиургов» не входят в пакет. Выберите их папку при первом запуске игры.\r\n", new UTF8Encoding(true));
                 ZipFile.CreateFromDirectory(standalone, launcherZip, CompressionLevel.Optimal, false);
+                var gameAsset = Asset(gameZip, gameVersion, gameVersion);
+                gameAsset["build"] = gameBuild;
                 byte[] payload = Encoding.UTF8.GetBytes(Data.Json(new Dictionary<string, object> {
-                    { "schema", 1 }, { "game", Asset(gameZip, gameVersion, gameVersion) }, { "launcher", Asset(launcherZip, launcherVersion, gameVersion) }
+                    { "schema", 1 }, { "game", gameAsset }, { "launcher", Asset(launcherZip, launcherVersion, gameVersion) }
                 }));
                 File.WriteAllText(Path.Combine(output, "launcher-update.json"), Data.Json(new {
                     payload = Convert.ToBase64String(payload), signature = Convert.ToBase64String(key.SignData(payload, CryptoConfig.MapNameToOID("SHA256")))
                 }));
-                Console.WriteLine("Packaged full distribution, universal launcher ZIP, game update and signed launcher-update.json in " + output);
+                Console.WriteLine("Packaged full distribution, universal launcher ZIP, game update (build " + gameBuild + ") and signed launcher-update.json in " + output);
             }
         }
     }

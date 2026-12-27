@@ -42,7 +42,9 @@ async function main() {
       let unset=process.env.LAUNCHER_TEST_COMPATIBILITY==='unset';
       if(process.env.LAUNCHER_TEST_COMPATIBILITY)config.renderer=0;
       const state={game:fresh?null:'0.35.0',launcher:'1.0.0',installed:!fresh,canRollback:!fresh,running:false};
-      const release=()=>({available:true,game:'0.36.0',launcher:'1.1.0',gameAvailable:true,launcherAvailable:true});
+      // The installed version published again with a greater build number.
+      const rebuild=!!process.env.LAUNCHER_TEST_REBUILD; let rebuilt=false;
+      const release=()=>rebuild?{available:!rebuilt,game:'0.35.0',launcher:'1.0.0',gameAvailable:!rebuilt,launcherAvailable:false}:{available:true,game:'0.36.0',launcher:'1.1.0',gameAvailable:true,launcherAvailable:true};
       app.whenReady().then(()=>{
         const w=new BrowserWindow({width:1120,height:800,frame:false,webPreferences:{preload:${JSON.stringify(path.join(__dirname, 'preload.cjs'))},sandbox:true,contextIsolation:true,nodeIntegration:false}});
         ipcMain.handle('launcher:run',async(e,action,settings)=>{
@@ -55,7 +57,7 @@ async function main() {
           if(action==='probe')return new Promise((resolve,reject)=>{pending=()=>reject(Error('Operation cancelled.'));setTimeout(()=>{pending=null;resolve({supported:true,drawn:true,adapter:'NVIDIA GeForce RTX 3090 Ti',driver:'vulkan',api:'1.4',problems:[]});},500);});
           if(action==='check')return updater.refresh();
           if(action==='capabilities')return {adapter:'Fixture '+(process.env.LAUNCHER_TEST_GPU||'nvidia'),forward:true,path_tracing:true,vendors:{nvidia:{upscaling:!process.env.LAUNCHER_TEST_GPU,frame_generation:false,ray_reconstruction:!process.env.LAUNCHER_TEST_GPU,frame_generation_reason:'DLSS Frame Generation is not available: it needs a GeForce RTX 40 series or newer GPU, a current driver and Windows hardware-accelerated GPU scheduling.'},amd:{upscaling:true,frame_generation:process.env.LAUNCHER_TEST_GPU!=='intel',ray_reconstruction:false}}};
-          if(action==='install')return new Promise((resolve,reject)=>{installAttempts++;setTimeout(()=>w.webContents.send('launcher:event',{type:'update-progress',data:45}),350);setTimeout(()=>{if(fresh&&installAttempts===1){reject(Error('The downloaded package failed its checksum. The installed version was kept.'));return;}state.game='0.36.0';state.installed=true;resolve({state,restart:false});},2000);});
+          if(action==='install')return new Promise((resolve,reject)=>{installAttempts++;setTimeout(()=>w.webContents.send('launcher:event',{type:'update-progress',data:45}),350);setTimeout(()=>{if(fresh&&installAttempts===1){reject(Error('The downloaded package failed its checksum. The installed version was kept.'));return;}state.game=release().game;rebuilt=true;state.installed=true;resolve({state,restart:false});},2000);});
           throw Error('Fixture action not implemented: '+action);
         });
         ipcMain.handle('launcher:cancel',()=>pending?.());
@@ -294,6 +296,21 @@ async function main() {
     } finally { await installed.close(); }
   }
   if (uiOnly) {
+    const rebuild = await electron.launch({ executablePath, args, env: { ...env, LAUNCHER_TEST_REBUILD: '1' }, timeout: 30000 });
+    try {
+      const page = await rebuild.firstWindow();
+      await page.locator('#quick-update').waitFor({ state: 'visible' });
+      await page.waitForFunction(() => !document.getElementById('quick-update').disabled);
+      check(await page.locator('#game-version').textContent() === '0.35.0' && await page.locator('#download-version').textContent() === '0.35.0' && await page.locator('#update-dot').isVisible(), 'A new build of the installed version is offered beside Play');
+      await page.locator('#tab-updates').click();
+      check(await page.locator('#install').isVisible() && await page.locator('#update-title').textContent() === 'A new release awaits', 'A new build of the installed version can be installed from Updates');
+      await page.screenshot({ scale: 'css', path: path.join(evidence, 'ui-same-version-update.png') });
+      await page.locator('#quick-update').click();
+      await page.waitForFunction(() => document.getElementById('status').textContent === 'Update installed.' && !document.getElementById('play').disabled);
+      await page.locator('#check').click();
+      await page.waitForFunction(() => document.getElementById('update-title').textContent === 'You’re up to date');
+      check(!await page.locator('#quick-update').isVisible() && !await page.locator('#install').isVisible(), 'The installed build is not offered again');
+    } finally { await rebuild.close(); }
     const fresh = await electron.launch({ executablePath, args, env: { ...env, LAUNCHER_TEST_FRESH: '1' }, timeout: 30000 });
     try {
       const page = await fresh.firstWindow();

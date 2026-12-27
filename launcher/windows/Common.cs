@@ -48,6 +48,14 @@ namespace Demiurges.Launcher
             if (!Regex.IsMatch(value, @"^\d{1,5}\.\d{1,5}\.\d{1,5}$")) throw new InvalidDataException("Invalid release version.");
             return new Version(value);
         }
+        // Tells packages published again under the same version apart. Older
+        // manifests and receipts have no build number and count as the first.
+        public static int Build(Dictionary<string, object> obj)
+        {
+            int build = obj.ContainsKey("build") ? Number(obj, "build") : 1;
+            if (build < 1) throw new InvalidDataException("Invalid release build.");
+            return build;
+        }
         public static void AtomicWrite(string path, string content)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
@@ -115,6 +123,13 @@ namespace Demiurges.Launcher
         public string Folder(string name) { return Inside(Root, Data.Text(Component(name), "path")); }
         public string Game { get { return Path.Combine(Folder("game"), "Demiurges.exe"); } }
         public bool HasGame { get { return State.ContainsKey("game") && File.Exists(Game) && File.Exists(Path.Combine(Folder("game"), "Demiurges.pck")); } }
+        // Read from the package's own receipt: launchers before 1.0.11 install
+        // newer packages too, but never record the build in current.json.
+        public int GameBuild()
+        {
+            try { return Data.Build(Data.Parse(File.ReadAllText(Path.Combine(Folder("game"), "package.json")))); }
+            catch (Exception) { return 1; }
+        }
         public void Save(Dictionary<string, object> state)
         {
             Data.AtomicWrite(Path.Combine(Root, "current.json"), Data.Json(state));
@@ -196,6 +211,7 @@ namespace Demiurges.Launcher
                 if (!Regex.IsMatch(Data.Text(part, "sha256"), "^[a-f0-9]{64}$") || Convert.ToInt64(part["size"]) <= 0 || Convert.ToInt64(part["size"]) > 4L * 1024 * 1024 * 1024)
                     throw new InvalidDataException("Invalid update size or checksum.");
             }
+            Data.Build(Data.Object(manifest["game"]));
             return new Release { Manifest = manifest };
         }
         public static string PublicKey()
@@ -206,7 +222,9 @@ namespace Demiurges.Launcher
         public bool Newer(Installation installation, string component)
         {
             if (component == "game" && !installation.HasGame) return true;
-            return Data.Version(Data.Text(Data.Object(Manifest[component]), "version")) > Data.Version(Data.Text(installation.Component(component), "version"));
+            var published = Data.Object(Manifest[component]);
+            int order = Data.Version(Data.Text(published, "version")).CompareTo(Data.Version(Data.Text(installation.Component(component), "version")));
+            return order > 0 || (order == 0 && component == "game" && Data.Build(published) > installation.GameBuild());
         }
     }
 
@@ -216,7 +234,7 @@ namespace Demiurges.Launcher
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             var client = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Demiurges-Launcher/1.0.10");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Demiurges-Launcher/1.0.11");
             return client;
         }
         public static async Task<Release> Check(CancellationToken token)
@@ -321,6 +339,9 @@ namespace Demiurges.Launcher
                 content = bundle.Folder("launcher");
             }
             Installation.ValidatePackage(content, component, version);
+            // A different build in the receipt would offer the same update forever.
+            if (component == "game" && Data.Build(Data.Parse(File.ReadAllText(Path.Combine(content, "package.json")))) != Data.Build(asset))
+                throw new InvalidDataException("Package does not match the release metadata.");
             string relative = component + "/" + version + "-" + Guid.NewGuid().ToString("N");
             string destination = Installation.Inside(installation.Root, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(destination));

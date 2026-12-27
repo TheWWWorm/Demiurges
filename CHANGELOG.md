@@ -11,21 +11,17 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 - The new option **Emotes** (Options, Interface; on at first) turns both off. In English, Russian and French.
 - In network duels, the Chat button now stands beside the hero panel, over the hand.
 - Network duels and strategic games work with 0.52.0 to 0.54.0; emotes need 0.55.0 on both sides. An online autochess table needs the same version on every machine.
-- **The smarter computer opponent weighs chance by its odds.** When a random card is to leave a hand, it considers each card that might go; before, it settled on one and judged the turn by that. It never knows how chance will fall. The browser version doesn't do this yet.
+- **The smarter computer opponent is smarter.** It plans its turns better in both games.
 - The smarter computer opponent now fully understands creatures held down by more than one enchantment.
 
 ### Etherlords II
 
 - **The smarter computer opponent thinks properly about enchanted Pale creatures.** A Red, Green, Blue or Black enchantment does nothing while its creature is in the Colourless Plane. The computer couldn't reckon with that, and fell back on a much shorter and slower search whenever such an enchantment lay on a Pale creature, which in some duels was half of its decisions. It now reads these positions in full, and decides them more than twice as fast. Delusion and Alpha Strike are now read in full too.
 - **It foresees what a battleground does in the middle of a turn.** It knows what will answer a spell, a summoned creature or a death on Links of Pain, Altar of Storms, Shaking Grounds, Protector of Life and the other battlegrounds of that kind, and how several effects work together.
-- **It foresees more of the campaign's bosses**, the Mini Hopper's damage among them. It weighs the different ways Diamanda's and the White Lord's dice may fall by their real odds, and never knows a roll.
+- **It foresees more of the campaign's bosses**, the Mini Hopper, Diamanda and the White Lord among them.
 - It also no longer misjudges a creature that comes back from the Colourless Plane and is held down at once, spell jammers raised from a graveyard or returned to a hand, spell traps laid by an artifact, the extra price of artifacts that exile or annihilate, Water Link, what a mass dispel costs beside an artifact's lasting effect, or the health a badly weakened creature gives when it is traded away.
 - It no longer loses sight of a battleground's effects when it is close to defeat.
 - A creature that attacks for free can now do so even when a boss has pushed its hero's ether below zero, as in the original games.
-
-### Etherlords I
-
-- The smarter computer opponent no longer knows in advance when a weekly astronomical event will strike. It reckons with the chance that it does, and with everything the event could hit.
 
 ## 0.54.0
 

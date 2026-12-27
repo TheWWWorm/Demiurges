@@ -425,36 +425,48 @@ func _end_worth(profile: ELProfile, spec: Dictionary, setup := {}) -> float:
 		if item.command.get("kind") == "end_phase": return float(item.value)
 	return NAN
 
-## What chance decides is weighed by its odds: the card a creature's blow takes
-## out of a hand is not one the engine settled on, so that the order the hand
-## is held in is nothing to it; and a week's event may strike, or not.
+## What chance decides is known beforehand: the card a creature's blow takes
+## out of a hand, whether a week's event strikes as a turn begins and what it
+## strikes. The engine ends up where the duel does, whatever the dice.
 func _chances() -> void:
 	if not ELCombatSearch.smart_engine or not ELCombatBrain.available: return
-	var profile := _profile("el1")
-	if profile == null: return
-	var usual := ELCombatSearch.smart_engine_rolls
-	var spread := [0.0, 0.0]
-	for told in 2:
-		ELCombatSearch.smart_engine_rolls = told
-		var worths: Array[float] = []
-		for turned in 3:
-			var hand := ["OREL", "ZAPP", "ZAPP"]
-			for k in turned: hand.push_back(hand.pop_front())
-			worths.append(_end_worth(profile, {"attacker": 1, "phase": "defence", "attacks": [2], "heroes": [
-				{"health": 20, "mana": 8, "channels": 8, "hand": hand}, {"health": 20, "mana": 0, "channels": 4}],
-				"creatures": [{"card": "GBGN", "owner": 1}, {"card": "ORSH", "owner": 0}]}))
-		check(not worths.any(is_nan), "chances: an unblocked thief is weighed (%s)" % [worths])
-		spread[told] = worths.max() - worths.min()
-	check(spread[0] > 1.0 and spread[1] < 0.2 * spread[0], "chances: what a thief may take does not depend on how the hand is held (%s)" % [spread])
-	var worth := {}
-	for week: String in ["", "ADMN", "CRDS", "CRRG", "ENDS"]:
-		worth[week] = _end_worth(profile, {"attacker": 1, "heroes": [
-			{"health": 20, "mana": 4, "channels": 4, "turns": 6, "grave": ["OREL"], "enchantments": ["LSDS"]}, {"health": 20, "mana": 0, "channels": 4}],
-			"creatures": [{"card": "OREL", "owner": 0}, {"card": "ORSH", "owner": 1, "resting": true}]},
-			{"astronomical_events": true, "combat_event": week})
-	check(worth.CRDS > worth[""] and worth.ENDS > worth[""] and worth.CRRG < worth[""] and worth.ADMN < worth[""],
-		"chances: a week's event weighs on the turn it may strike in (%s)" % [worth])
-	ELCombatSearch.smart_engine_rolls = usual
+	for game: String in ["el1", "el2"]:
+		var profile := _profile(game)
+		if profile == null: continue
+		var off: Array[String] = []
+		var taken := {}
+		for week: String in ["", "ADMN", "CRDS", "CRRG", "ENDS"] if game == "el1" else [""]:
+			for seed in 12:
+				var duel := Fixtures.build(profile, {"attacker": 1, "phase": "defence", "attacks": [2], "rng": 7 + seed * 4099, "heroes": [
+					{"health": 20, "mana": 0, "channels": 4, "turns": 6, "hand": ["OREL", "ZAPP", "GROG", "MGHT"], "grave": ["OREL", "GROG"], "enchantments": ["LSDS"]},
+					{"health": 20, "mana": 0, "channels": 4, "turns": 6}],
+					"creatures": [{"card": "GBGN", "owner": 1}, {"card": "ORSH", "owner": 0}, {"card": "GROG", "owner": 0}, {"card": "OREL", "owner": 1}]})
+				if duel == null: continue
+				for side in 2:
+					duel.heroes[side].deck = ["ZAPP", "MGHT", "GROG", "OREL", "LSDS", "ORSH"]
+					duel.heroes[side].spell_uses = [9, 9, 9, 9, 9, 9]
+				if not week.is_empty(): duel.setup.merge({"astronomical_events": true, "combat_event": week}, true)
+				var ctx := ELCombatSearch.Context.new()
+				ctx.smart = true
+				ctx.ai = duel.active_side()
+				ctx.edition = game
+				ctx.second = game == "el2"
+				ctx.w = ELCombatSearch.steady_weights(ctx.second)
+				var start := duel.search_copy()
+				var before := duel.history.size()
+				var commands: Array = []
+				for step in 7:
+					if duel.phase == ELDuel.Phase.FINISHED or not duel.end_phase(): break
+					commands.append([0, 0, 0, 0])
+				var told := ELCombatBrain.fight(ctx, start, 4, commands, 200000)
+				var events := duel.history.slice(before)
+				for e: Dictionary in events:
+					if e.kind == "discard": taken[e.card] = true
+				var real: Array = duel.heroes.map(func(h: Dictionary) -> Array: return [int(h.health), int(h.mana), int(h.channels), h.hand.size(), h.grave.size()])
+				var read: Array = [0, 1].map(func(side: int) -> Array: return [told.health[side], told.ether[side], told.channels[side], told.counts.hands[side], told.counts.graves[side]] if not told.is_empty() else [])
+				if real != read or not told.get("dice", false) or int(told.get("rng", -1)) != duel.rng_state: off.append("%s %d: %s, not %s" % [week, seed, read, real])
+		check(off.is_empty(), "chances, %s: the engine knows every roll (%s)" % [game, off.slice(0, 3)])
+		check(taken.size() > 1, "chances, %s: the dice take different cards (%s)" % [game, taken.keys()])
 
 func _discard_targets(profile: ELProfile, ctx: ELCombatSearch.Context) -> void:
 	for card: String in ["MALS", "CURS"]:

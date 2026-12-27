@@ -294,84 +294,47 @@ func _events(profile: ELProfile) -> void:
 			if x.scripts != null: x.scripts.close()
 		d.scripts.close()
 
-## Two bosses roll dice as their turn begins. What is expected of them has to
-## come at the rate their scripts really do it, and the engine and the copies
-## have to agree on what that comes to. The ways the engine reads the next two
-## of those turns in have to come to the same rate together.
+## Two bosses roll dice as their turn begins. The computer knows what those
+## rolls come to: its copies and its engine end up exactly where the duel does,
+## cards and all, turn after turn.
 func _dice(profile: ELProfile) -> void:
 	for boss: String in ["44cDiamanda", "54cWhiteLord"]:
-		var script := "maps\\e2mission%s.scp" % boss
 		for level in 3:
-			var real := {}
-			var told := {}
-			var near := {}
-			var ways := {}
-			const DUELS := 120
-			# How the ways share the odds among them differs from turn to turn.
-			const ASKED := 24
-			const FROM := 2
-			const TURNS := 4
-			for seed in DUELS:
-				var d := _boss(profile, script, level, FROM, seed)
+			var copies: Array[String] = []
+			var engine: Array[String] = []
+			var thrown := 0
+			for seed in 16:
+				var d := _boss(profile, "maps\\e2mission%s.scp" % boss, level, 1 + seed % 6, seed)
 				var globals: Dictionary = d.scripts.states[0].vm.globals
-				if seed < ASKED:
-					var serial := d.turn_serial
-					d.turn_serial += seed * 7
-					var found := ELCombatSearch.ScriptTurns.of(d)
-					d.turn_serial = serial
-					for event: Dictionary in found.get("events", []):
-						if int(event.turn) >= FROM + TURNS or event.do == "lower": continue
-						var card := "DRCD" if event.do == "draw" else String(event.card)
-						var falls := int(event.get("ways", ELCombatSearch.ScriptTurns.EVERY))
-						if int(event.turn) < FROM + 2:
-							for way in ELCombatSearch.ScriptTurns.WAYS:
-								if falls >> way & 1: ways[card] = float(ways.get(card, 0.0)) + (float(event.amount) if event.do == "draw" else 1.0) / (ELCombatSearch.ScriptTurns.WAYS * ASKED)
-						if seed > 0 or not falls & ELCombatSearch.ScriptTurns.EXPECTED: continue
-						told[card] = int(told.get(card, 0)) + (int(event.amount) if event.do == "draw" else 1)
-				for turn in range(FROM, FROM + TURNS):
-					# What it answers has been done, and nothing it wore still stands.
-					for flag: String in ["bEnchant", "bSorcery", "bSummon", "bPaleCaster", "bPaleFighter"]: globals[flag] = 1.0
-					for worn: String in ["active_sptr", "active_lfgr", "active_stsk", "active_enbr"]: globals[worn] = 0.0
-					d.heroes[0].enchantments.clear()
-					var before := d.history.size()
-					d.scripts.turn_start(0, turn)
-					d.scripts.drain()
-					for e: Dictionary in d.history.slice(before):
-						if e.kind == "script_cast" or e.kind == "script_card" or (e.kind == "cast" and e.get("script", false)):
-							real[e.card] = float(real.get(e.card, 0.0)) + 1.0 / DUELS
-							if turn < FROM + 2: near[e.card] = float(near.get(e.card, 0.0)) + 1.0 / DUELS
-					d.heroes[0].hand = d.heroes[0].hand.slice(0, 2)
-				d.scripts.close()
-			var off := []
-			for card: String in real.keys() + told.keys():
-				if absf(float(real.get(card, 0.0)) - float(told.get(card, 0))) > 0.95: off.append("%s %.2f, told %d" % [card, real.get(card, 0.0), told.get(card, 0)])
-			check(off.is_empty() and not told.is_empty(), "%s, level %d: what is expected comes as often as it does (%s)" % [boss, level, off])
-			off = []
-			for card: String in near.keys() + ways.keys():
-				if absf(float(near.get(card, 0.0)) - float(ways.get(card, 0.0))) > 0.25: off.append("%s %.2f, told %.2f" % [card, near.get(card, 0.0), ways.get(card, 0.0)])
-			check(off.is_empty() and not ways.is_empty(), "%s, level %d: the ways it is told in come as often together (%s)" % [boss, level, off])
-			var parted := []
-			for case in 12:
-				var d := _boss(profile, script, level, 1 + case, 500 + case)
-				for flag: String in ["bEnchant", "bSorcery", "bSummon", "bPaleCaster", "bPaleFighter"]: d.scripts.states[0].vm.globals[flag] = 1.0
+				for flag: String in ["bEnchant", "bSorcery", "bSummon", "bPaleCaster", "bPaleFighter"]:
+					if hash([seed, flag]) % 2 == 0: globals[flag] = 1.0
 				d.expect_scripts(ELCombatSearch.request(d).turns)
 				var start := d.search_copy()
 				var copy := d.search_copy()
-				var ctx := ELCombatSearch.Context.new()
-				ctx.ai = 0
-				ctx.edition = "el2"
-				ctx.second = true
-				ctx.w = ELCombatSearch.steady_weights(true)
-				ctx.remember = true
-				var ends := 0
-				for step in 12:
-					if copy.phase == ELDuel.Phase.FINISHED: break
-					if copy.end_phase(): ends += 1
-				if ELCombatSearch.smart_engine: parted.append_array(_engine_state(ctx, start, range(ends).map(func(_i: int) -> Array: return [0, 0, 0, 0]), copy))
+				var before := d.history.size()
+				var commands: Array = []
+				for step in 9:
+					if not d.end_phase(): break
+					copy.end_phase()
+					commands.append([0, 0, 0, 0])
+				thrown += d.history.slice(before).filter(func(e: Dictionary) -> bool: return e.kind == "script_card" or (e.kind == "cast" and e.get("script", false))).size()
+				if _state(d) != _state(copy) or d.rng_state != copy.rng_state: copies.append("%d: %s, not %s" % [seed, _state(copy), _state(d)])
+				if ELCombatSearch.smart_engine:
+					var ctx := ELCombatSearch.Context.new()
+					ctx.ai = 0
+					ctx.edition = "el2"
+					ctx.second = true
+					ctx.w = ELCombatSearch.steady_weights(true)
+					ctx.remember = true
+					var off := _engine_state(ctx, start, commands, d)
+					var told := ELCombatBrain.fight(ctx, start, 4, commands, 200000)
+					if not off.is_empty() or not told.get("dice", false) or int(told.get("rng", -1)) != d.rng_state: engine.append("%d: %s" % [seed, off])
 				for x: ELDuel in [copy, start]:
 					if x.scripts != null: x.scripts.close()
 				d.scripts.close()
-			check(parted.is_empty(), "%s, level %d: the engine and the copies agree (%s)" % [boss, level, parted.slice(0, 2)])
+			check(thrown > 0, "%s, level %d: the boss's dice bring something" % [boss, level])
+			check(copies.is_empty(), "%s, level %d: the lookahead's copy knows every roll (%s)" % [boss, level, copies.slice(0, 2)])
+			check(engine.is_empty(), "%s, level %d: the engine knows every roll (%s)" % [boss, level, engine.slice(0, 2)])
 
 func _boss(profile: ELProfile, script: String, level: int, turn: int, seed: int) -> ELDuel:
 	var d := Fixtures.build(profile, {"fixed": false, "attacker": 1, "rng": 31 + seed * 977, "heroes": [{"health": 60, "mana": 9, "channels": 5, "turns": turn - 1, "hand": []}, {"health": 60, "mana": 9, "channels": 5, "turns": turn, "hand": []}], "creatures": []})

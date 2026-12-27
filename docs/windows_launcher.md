@@ -189,6 +189,11 @@ game's response. Packaging executes the game protocol with isolated user data
 and refuses an older export without launcher support. Keep the engine, PCK,
 native DLLs, vendor runtimes and licences together in the input export.
 
+A release that has to be published again under the same version gets a build
+number: add it to `GameBuilds` in `ReleaseTool.cs` and raise the launcher
+version. The number goes into the package and the signed manifest, and a
+launcher from 1.0.11 on offers a build above the one installed as an update.
+
 The release publisher includes these four generated files in the matching
 `vVERSION` GitHub release:
 

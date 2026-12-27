@@ -101,6 +101,9 @@ var script_kept := [0, 0]
 ## the creatures each hero has coming back to it, and what the scripts asked
 ## for that is still to be done (as in ELBattleScripts.queue).
 var script_marks := 0
+## The enchantments laid on each hero by a hand since the scripts were read,
+## which a boss that counts its own does not count ([side, card] -> how many).
+var script_laid := {}
 var script_later: Array = [[], []]
 var script_owed: Array[Dictionary] = []
 var _paying_scripts := false
@@ -642,10 +645,18 @@ func _use_custom_artifact(side: int, item: Dictionary, target: int, choice: int)
 	var traps := _sorcery_traps()
 	_spend_artifact_use(side, item)
 	_emit({"kind": "artifact", "side": side, "artifact": item.name, "card": item.spell, "target": target, "charges": item.charges, "title": artifact_title(item)})
+	var stood: Array = [_enchantment_count(0, item.spell), _enchantment_count(1, item.spell)] if searching and not script_turns.is_empty() else []
 	_resolve_spell(side, item.spell, rule, target, choice, 0, traps, false)
+	if not stood.is_empty(): _note_laid(item.spell, stood)
 	_acting = -1
 	_finish_action()
 	return true
+
+## On a lookahead copy: what a hand just laid on the heroes (`script_laid`).
+func _note_laid(card: String, stood: Array) -> void:
+	for side in 2:
+		var more := _enchantment_count(side, card) - int(stood[side])
+		if more > 0: script_laid[[side, card]] = int(script_laid.get([side, card], 0)) + more
 
 func _spend_artifact_use(side: int, item: Dictionary) -> void:
 	if not setup.get("expert_artificer", true) or ELSpecs.roll(self, side, "ARTF") == 0:
@@ -1334,7 +1345,9 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 		cast_event.broken_reality_ether = int(heroes[target].mana)
 	_emit(cast_event)
 	_spell_paid = upfront_payment + power_price(card, extra_ether)
+	var stood: Array = [_enchantment_count(0, card), _enchantment_count(1, card)] if searching and not script_turns.is_empty() else []
 	_resolve_spell(side, card, rule, target, grave_index, extra_ether, traps, true, cast_target)
+	if not stood.is_empty(): _note_laid(card, stood)
 	_spell_paid = -1
 	if scripts != null: scripts.dispatch("CHook_OnVisualPostSpellCast", _post_cast_arguments(side, card, null, target, extra_ether))
 	if _answered(): _answer_scripts("cast", side, card, target, true)
@@ -3793,9 +3806,9 @@ func _begin_attack(draw_card: bool) -> void:
 		var eligible: Array[Dictionary] = army(attacker)
 		if not eligible.is_empty() and random_index(10) == 5:
 			var victim: int = int(eligible[random_index(eligible.size())].id)
-			if creatures.has(victim) and not searching:
+			if creatures.has(victim) and not fair_specs:
 				_damage(victim, maxi(0, int(creatures[victim].toughness) - int(creatures[victim].damage)))
-	if searching: _pass_over_event()
+	if fair_specs: _pass_over_event()
 	else: ELAstronomicalEvents.turn_start(self)
 	# Non-Pale creatures sent to the plane return at their original owner's turn.
 	for c: Dictionary in creatures.values():
@@ -3883,8 +3896,8 @@ func _begin_attack(draw_card: bool) -> void:
 	_emit({"kind": "phase", "side": attacker, "phase": "attack", "round": round_number, "ether": hero.mana})
 	changed.emit()
 
-## A look ahead knows nothing of the event that may strike as a turn begins: it
-## takes none to. The rolls are made all the same, since those that follow deal
+## The advice given to a player doesn't tell of an event that is to strike as a
+## turn begins: it takes none to. The rolls are made all the same, since those that follow deal
 ## the cards to come.
 func _pass_over_event() -> void:
 	if profile.id != "el1" or not setup.get("astronomical_events", false): return
@@ -3903,16 +3916,23 @@ func _pass_over_event() -> void:
 ## give waits until all of them have looked at the position (`_drain_scripts`).
 func _foreseen_turn() -> void:
 	var returned := false
+	# What each throw of a boss came to; nothing where it was not made.
+	var fell := {}
 	for event: Dictionary in script_turns.events:
 		if int(event.side) != attacker or int(event.turn) != int(heroes[attacker].turns): continue
 		if phase == Phase.FINISHED: return
-		# Of the ways a boss's dice may fall, the one that stands for all.
-		if event.has("ways") and not int(event.ways) & preload("res://src/duel/script_turns.gd").EXPECTED: continue
+		if event.has("when"):
+			var came := int(fell.get((int(event.when) & 15) - 1, -1))
+			var least := int(event.when) >> 4
+			if came < least if least > 0 else came != 0: continue
 		var by := int(event.by)
 		var amount := int(event.amount)
 		if event.do == "lower": script_marks &= ~(1 << int(event.mark))
 		elif event.has("mark") and not script_marks & (1 << int(event.mark)): continue
 		match String(event.do):
+			"throw":
+				if not String(event.card).is_empty() and _enchantment_count(by, event.card) - int(script_laid.get([by, String(event.card)], 0)) >= int(event.most): continue
+				fell[int(event.reg)] = _throw(int(event.base), int(event.below), int(event.how))
 			"cast":
 				var target := int(event.target)
 				if target == 1000:
@@ -3954,6 +3974,18 @@ func _foreseen_turn() -> void:
 	_check_winner()
 	_drain_scripts()
 
+## A boss's throw, as its script makes it (ScriptTurns, HOW_*).
+func _throw(base: int, below: int, how: int) -> int:
+	if how == 4: return base
+	if how == 5: return 1 if random_index(2) == 0 else 0
+	var thrown := 0
+	if fair_specs: thrown = 5000
+	elif how != 3:
+		thrown = random_index(10001)
+		if how == 0: thrown = maxi(thrown, random_index(10001))
+		elif how == 2: thrown = mini(thrown, random_index(10001))
+	return base + (1 if thrown < below else 0)
+
 func _owe_cast(side: int, card: String, targets: Array, shown := false) -> void:
 	script_owed.append({"op": "cast_fx" if shown else "cast", "side": side, "card": card, "targets": targets})
 
@@ -3963,6 +3995,7 @@ func expect_scripts(turns: Dictionary) -> void:
 	script_turns = turns
 	script_kept = turns.get("kept", [0, 0]).duplicate()
 	script_marks = int(turns.get("marks", 0))
+	script_laid = {}
 	script_later = turns.get("later", [[], []]).duplicate(true)
 
 ## Whether what happens on this copy is told to the scripts' expected answers.
@@ -3976,7 +4009,6 @@ func _answer_scripts(on: String, side: int, card: String, it := -1, played := fa
 	const HOW := preload("res://src/duel/script_turns.gd")
 	for answer: Dictionary in script_turns.answers:
 		if answer.on != on or (answer.own and int(answer.me) != side) or (answer.get("foe", false) and int(answer.me) == side): continue
-		if answer.has("turns") and not answer.turns.has(int(heroes[answer.me].turns)): continue
 		var how := int(answer.how)
 		var mark := 1 << int(answer.mark) if int(answer.mark) >= 0 else 0
 		if how & HOW.TURNS and script_marks & mark:
@@ -3992,6 +4024,10 @@ func _answer_scripts(on: String, side: int, card: String, it := -1, played := fa
 		if how & HOW.ONCE and script_marks & mark: continue
 		if how & (HOW.ONCE | HOW.TURNS): script_marks |= mark
 		if how & HOW.LATER and back >= 0: script_later[back].append(card)
+		# A throw that changes with its hero's turns stands before it.
+		if answer.has("odds"):
+			var odds := HOW.odds_of(answer, int(heroes[int(answer.me)].turns))
+			if _throw(odds.x, odds.y, HOW.HOW_FIXED if odds.y == 16383 else int(answer.throw)) <= 0: continue
 		if int(answer.hurts) > 0: script_damage(int(answer.whom), int(answer.hurts), 0)
 		for called: Array in answer.casts:
 			var target := int(called[2])
@@ -5105,6 +5141,7 @@ func search_copy(expected_specs_on := false) -> ELDuel:
 	d.script_turns = script_turns
 	d.script_kept = script_kept.duplicate()
 	d.script_marks = script_marks
+	d.script_laid = script_laid.duplicate()
 	d.script_later = [script_later[0].duplicate(), script_later[1].duplicate()]
 	d.scripted_turns = scripted_turns or (scripts != null and not scripts.search_only and scripts.acts_on_turns())
 	if scripts != null: d.scripts = scripts.search_layer(d)

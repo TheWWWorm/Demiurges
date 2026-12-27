@@ -200,11 +200,6 @@ static var smart_engine_blend := 0.0
 ## with it, 38 and 41 without), and with it the engine passes up the sound
 ## attack of the position `el2_attack_sawers`.
 static var smart_engine_answer := false
-## For how many commands of a line the engine reads every way chance may take
-## them (the card a discard hits, a boss's dice, a week's event striking as a
-## turn begins) and weighs them by their odds, 0 to 3; what comes later goes
-## the way that stands for all.
-static var smart_engine_rolls := 1
 ## Remake option: the weight of the compiled engine's opinion beside the
 ## search's own worth of a first move (see `_second_opinion`); 0 asks nothing.
 static var smart_second := 0.0
@@ -651,6 +646,12 @@ static func info_policy(duel: ELDuel) -> String:
 	if goal is Dictionary and not (goal as Dictionary).is_empty(): return "full"
 	return "fair" if smart_engine_info == "fair" else "full"
 
+## Whether a copy made to read `duel` ahead takes specialisations at their
+## average: only in the second game's puzzles, which promise the player no
+## roll. Everywhere else it makes the very rolls the duel will.
+static func _averages(duel: ELDuel) -> bool:
+	return duel.profile.id == "el2" and duel.setup.has("puzzle_goal")
+
 ## A lookahead copy of `duel` as the hero `viewer` could know it: the cards
 ## the other hero drew are replaced by cards sampled out of its book (those
 ## that came into its hand in the open stay), and the run of chance by one
@@ -957,8 +958,10 @@ static func _think(real: ELDuel, duel: ELDuel, stats: Dictionary, restricted: bo
 			stats.status = "cancelled"
 			return {}
 	var search_began := Time.get_ticks_usec()
-	var start := duel.search_copy(ctx.second)
-	if ctx.second: start.spec_expect = ELSpecs.sample_expectation(duel)
+	# The smarter player reads the rolls the duel will really make; the
+	# original of the second game an average of them.
+	var start := duel.search_copy(ctx.second and not smart)
+	if start.expected_specs: start.spec_expect = ELSpecs.sample_expectation(duel)
 	_search(ctx, root, start)
 	_stage(stats, "search", search_began)
 	if ctx.tracing:
@@ -2414,7 +2417,7 @@ static func _spare_proven_blockers(ctx: Context, duel: ELDuel, line: Array, turn
 ## hero's own turns (the proof after it counts from the other hero's move).
 static func _quiet_win(ctx: Context, duel: ELDuel, turns: int) -> bool:
 	if turns < 2 or duel.phase != ELDuel.Phase.ATTACK: return false
-	var copy := duel.search_copy(ctx.second)
+	var copy := duel.search_copy(_averages(duel))
 	if not copy.end_phase() or copy.phase == ELDuel.Phase.FINISHED: return copy.phase == ELDuel.Phase.FINISHED and copy.winner == ctx.ai
 	var quiet := ELCombatBrain.prove(ctx, copy, turns - 1, _share(ctx, ctx.budget))
 	if copy.scripts != null and copy.scripts.search_only: copy.scripts.close()
@@ -2596,7 +2599,7 @@ static func _summon_before_loss(ctx: Context, duel: ELDuel, pass_step: Dictionar
 ## `smart_engine_guard` of its turns whatever this one does (a proof reads
 ## every command of both).
 static func _holds(ctx: Context, duel: ELDuel, command: Dictionary, line: Array = [], turns := -1, accept_draw := false) -> bool:
-	var copy := duel.search_copy(ctx.second)
+	var copy := duel.search_copy(_averages(duel))
 	var ok := apply(copy, command)
 	for i in range(1, line.size()):
 		if not ok: break
@@ -2657,7 +2660,7 @@ static func _second_opinion(ctx: Context, duel: ELDuel, best: Line, rejected: Ar
 	var share := maxi(2000, ctx.budget / firsts.size())
 	for first: Line in firsts:
 		if _late(ctx): return best
-		var copy := duel.search_copy(ctx.second)
+		var copy := duel.search_copy(_averages(duel))
 		var steps: Array = first.steps if not first.steps.is_empty() else [first.sent if not first.sent.is_empty() else first.command]
 		var played := true
 		for step: Dictionary in steps:
@@ -2845,7 +2848,7 @@ static func _proven_without(ctx: Context, duel: ELDuel, line: Array, turns: int)
 	var holds := false
 	if steps.size() < line.size() - 1 and not _late(ctx):
 		var goal := turns - 1 if attacking else turns
-		var next := whole.search_copy(ctx.second)
+		var next := whole.search_copy(_averages(duel))
 		if next.end_phase():
 			if next.phase == ELDuel.Phase.FINISHED: holds = next.winner == ctx.ai
 			else:
@@ -3092,7 +3095,7 @@ static func _redraw_loses_combat(ctx: Context, duel: ELDuel, redrawn: ELDuel, mo
 		if unopposed: return false
 	var budget := _share(ctx, ctx.budget / 10) / 2
 	if budget < 2000 or _late(ctx): return false
-	var kept := duel.search_copy(ctx.second)
+	var kept := duel.search_copy(_averages(duel))
 	var loses := false
 	if apply(kept, planned) and kept.phase == redrawn.phase and kept.active_side() == ctx.ai:
 		var retained_value := _immediate_combat_value(ctx, kept, budget)
@@ -3163,7 +3166,7 @@ static func _beyond(ctx: Context, duel: ELDuel, found: Dictionary) -> Dictionary
 		# Each reading is fitted into the time the decision has left.
 		var budget := _share(ctx, share)
 		if _late(ctx) or budget < 2000: break
-		var copy := duel.search_copy(ctx.second)
+		var copy := duel.search_copy(_averages(duel))
 		var value := -1e9
 		var passing := false
 		# A spell that did nothing but spend its card is never worth it, and

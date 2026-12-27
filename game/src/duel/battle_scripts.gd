@@ -421,8 +421,8 @@ func _native(args: Array, name: String) -> Array:
 		"ExGetSyncRandom":
 			var low := _integer(first)
 			var high := _integer(args[1] if args.size() > 1 else low)
-			# A look ahead rolls nothing: what a roll would lead to is told by
-			# its odds (ELScriptTurns), and the duel's chances stay where they are.
+			# A look ahead does not run the script's own throw: ELScriptTurns has
+			# told what it leads to, and the copy makes that very throw there.
 			if search_only: return [float((low + high) / 2)]
 			# The duel's synchronised generator, so scripts share its stream.
 			return [float(low + d.random_index(high - low + 1))]

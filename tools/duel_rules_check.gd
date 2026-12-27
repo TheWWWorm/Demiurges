@@ -11,6 +11,9 @@ extends SceneTree
 ##       [--cards=<code>,...] [--turn] [--play] [--verbose] [--quiet]
 ##       [--balance=1]
 ##
+## --chance=1 (with --play=1): what chance has a hand in - books, monsters,
+## specialisations, a week's event - and --far=N plays N phases more.
+##
 ## --balance=1 plays the first game on the second game's card balance, and so
 ## by the second game's battle rules (needs the second game's files too).
 ##
@@ -95,6 +98,7 @@ var line_chance := 0
 ## random: which cards those were is the duel's chance, which the model
 ## does not follow card by card.
 var dealt_again := false
+var exact_lines := 0
 
 ## A name the game gives a thing a hero carries, by the spell it works.
 var artifact_names := {}
@@ -237,6 +241,7 @@ func _initialize() -> void:
 	# that came out differently.
 	for name: String in script_total: print("SCRIPT %s %d %d" % [name.get_file(), script_total[name], int(script_blame.get(name, 0))])
 	for card: String in cast_total: print("PLAYED %s %d %d" % [card, cast_total[card], int(cast_blame.get(card, 0))])
+	print("EXACT %d" % exact_lines)
 	print("TOTAL cases=%d fights=%d differed=%d" % [cases, fights, differed])
 	_finish(fights)
 
@@ -326,6 +331,9 @@ func _case(index: int, random: RandomNumberGenerator, pool: Array[String], army:
 		duel.smart_sides.assign([0, 1])
 		# A boss that rolls dice, on some turn of the battle and at any level,
 		# with some of what it answers already done.
+		for state: Dictionary in duel.scripts.states:
+			# A script counts its hero's turns from the battle's first.
+			if state.vm.globals.has("MAX_TURN"): state.vm.globals.gturn = float(duel.heroes[state.side].turns)
 		if _arg("expected", "") == "1":
 			for state: Dictionary in duel.scripts.states:
 				var globals: Dictionary = state.vm.globals
@@ -430,6 +438,7 @@ func _case(index: int, random: RandomNumberGenerator, pool: Array[String], army:
 				duel._refresh_armies()
 				for id: int in duel.creatures.keys():
 					if int(duel.creatures[id].damage) >= int(duel.creatures[id].toughness): duel.creatures[id].damage = 0
+		if _arg("chance", "") == "1": _leave_to_chance(duel, random, pool)
 		# What was laid just now may have taken an attack back.
 		duel._sync_attacks()
 		_play_case(index, duel, random, attacker)
@@ -858,6 +867,45 @@ func _card_names(codes: Array) -> String:
 		names.append(name)
 	return ",".join(names)
 
+## --chance=1: each hero draws from a book of its own, some of it spent or dealt
+## already, some of the hand out of it; some are monsters, most have a
+## specialisation of whatever strength; and in the first game a week's event is
+## on. With --far=N, what chance brings for turns to come is held to as well.
+func _leave_to_chance(duel: ELDuel, random: RandomNumberGenerator, pool: Array[String]) -> void:
+	var first := profile.id == "el1"
+	var known: Array = profile.table("Specializations").keys().filter(func(code: String) -> bool: return ELCombatBrain.SPECS.has(code))
+	if known.is_empty(): known = ELCombatBrain.SPECS
+	var dealt: Array = profile.table("CombatSpells").keys().filter(func(card: String) -> bool: return not ELCatalog.rule(profile, card).is_empty())
+	if first:
+		var week: String = ["", "ADMN", "CRDS", "CRRG", "ENDS"][random.randi() % 5]
+		duel.setup.combat_event = week
+		duel.setup.astronomical_events = week != "CRDS" or random.randi() % 2 == 0
+	for side in 2:
+		var hero: Dictionary = duel.heroes[side]
+		if random.randi() % 5 == 0: hero.kind = "monster"
+		hero.deck = []
+		hero.spell_uses = []
+		for i in random.randi_range(2, 15):
+			var card: String = hero.hand[random.randi() % hero.hand.size()] if not hero.hand.is_empty() and random.randi() % 3 == 0 else (String(dealt[random.randi() % dealt.size()]) if random.randi() % 2 == 0 else pool[random.randi() % pool.size()])
+			hero.deck.append(card)
+			hero.spell_uses.append(-1 if first and String(profile.table("CombatSpells")[card].get("Rarity", "")) == "Cantrip" else random.randi_range(0, 3))
+		hero.drawn.clear()
+		for page: int in hero.deck.size():
+			if random.randi() % 3 == 0: hero.drawn.append(page)
+		for place: int in hero.hand.size():
+			var page: int = hero.deck.find(hero.hand[place])
+			if page >= 0 and int(hero.spell_uses[page]) > hero.hand_slots.count(page): hero.hand_slots[place] = page
+		if first and random.randi() % 4 == 0:
+			hero.free_casts = []
+			for page: int in hero.deck.size(): hero.free_casts.append(int(hero.spell_uses[page]) > 0 and random.randi() % 2 == 0)
+		if random.randi() % 4 > 0:
+			hero.spec = String(known[random.randi() % known.size()])
+			hero.spec_level = random.randi_range(1, 20)
+			hero.luck = random.randi_range(0, 3)
+		hero.suppression = random.randi_range(0, 2)
+		# A few cards it buried, which some specialisations bring back.
+		for i in random.randi_range(0, 3): hero.grave.append(String(dealt[random.randi() % dealt.size()]))
+
 ## A short run of commands through both sets of rules. The model is handed the
 ## board as it stood, then the same commands, and must arrive where the game
 ## arrived.
@@ -872,6 +920,7 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 	var start := duel.search_copy()
 	var reader := duel.search_copy() if not scripts_now.is_empty() and _arg("expected", "") != "1" else null
 	var before := _board(duel)
+	before.events = duel.history.size()
 	# Where each card of a hand stood when the model was told the board.
 	var hands: Array = [[], []]
 	for side in 2:
@@ -880,9 +929,12 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 	var order: Array = duel.creatures.keys()
 	for i in order.size(): spots[int(order[i])] = i
 	var commands: Array = []
+	# Where the duel's chance stood after each of them.
+	var stamps: Array[int] = []
 	var said: Array[String] = []
 	var holds: Array = [duel.heroes[0].hand.size(), duel.heroes[1].hand.size()]
 	for step in random.randi_range(1, 5):
+		if stamps.size() < commands.size(): stamps.append(duel.rng_state)
 		if duel.phase == ELDuel.Phase.FINISHED: break
 		# A hand that lost or gained a card by anything but its own cast no
 		# longer lies as the model was told it.
@@ -1176,6 +1228,14 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 			# A new turn draws a card and shifts the hand, so the places the
 			# model was told would no longer be the game's.
 			if was == ELDuel.Phase.DEFENCE or duel.attacker != attacker: break
+	# --far=N: up to N phases more go by with nothing done in them, so that what
+	# chance brings the turns after is held to as well.
+	if stamps.size() < commands.size(): stamps.append(duel.rng_state)
+	for step in int(_arg("far", "0")):
+		if duel.phase == ELDuel.Phase.FINISHED or not duel.end_phase(): break
+		commands.append([0, 0, 0, 0])
+		stamps.append(duel.rng_state)
+		said.append("end the phase")
 	if commands.is_empty(): return
 	fights += 1
 	var ctx := _context(attacker)
@@ -1190,7 +1250,14 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 	# So is any card taken or dealt by the duel's chance, which the model says
 	# of its own line (it holds the cards by number from there, not by name).
 	if int(model.get("blind", 0)) != 0: dealt_again = true
+	# Told where the duel's chance stands, it is held to every roll of it.
+	var exact: bool = model.get("dice", false) and int(model.get("limit", 0)) == 0
+	if exact: dealt_again = false
+	exact_lines += int(exact)
+	if not exact and _arg("why", "") == "1": print("WHY dice %s limit %s fair %s books %s" % [model.get("dice"), model.get("limit"), start.expected_specs, [ELCombatBrain._book(start, 0).is_empty(), ELCombatBrain._book(start, 1).is_empty()]])
 	var trouble := _compare(duel, model, before, true)
+	if exact and duel.phase != ELDuel.Phase.FINISHED and int(model.rng) != duel.rng_state:
+		trouble.append("the dice: the game rolled %d times, the model %d" % [_rolls(start.rng_state, duel.rng_state), _rolls(start.rng_state, int(model.rng))])
 	dealt_again = false
 	if int(model.played) != commands.size():
 		# Which command the model turned down.
@@ -1206,7 +1273,7 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 	var answering := func(c: String) -> bool: return c in ELCatalog.DISCARD_SUMMONS or c in ELCatalog.DISCARD_RETORTS
 	var chanced: bool = duel.history.any(func(e: Dictionary) -> bool: return e.get("kind") == "discard_answer") \
 		or int(model.get("blind", 0)) != 0 and duel.second_battle() and (start.heroes[0].hand.any(answering) or start.heroes[1].hand.any(answering))
-	if chanced: trouble = trouble.filter(func(line: String) -> bool: return not ["cards in hand", " creatures, the", "cards buried"].any(func(part: String) -> bool: return line.contains(part)))
+	if chanced and not exact: trouble = trouble.filter(func(line: String) -> bool: return not ["cards in hand", " creatures, the", "cards buried"].any(func(part: String) -> bool: return line.contains(part)))
 	if reader != null:
 		var over := duel.phase == ELDuel.Phase.FINISHED
 		trouble = trouble.filter(func(line: String) -> bool: return not (over and not line.contains("health")))
@@ -1232,11 +1299,17 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 	if quiet: return
 	print("DIFF case %d (%s): %s" % [index, ", ".join(said), " | ".join(trouble)])
 	print("   " + before.text)
+	if _arg("chance", "") == "1":
+		print("   week %s, %s" % [str(start.setup.get("combat_event", "-")), " against ".join(start.heroes.map(func(h: Dictionary) -> String: return "%s %s%d luck %d (%s dealt)" % [h.get("kind", "hero"), h.get("spec", "NONE"), int(h.get("spec_level", 0)), int(h.get("luck", 0)), str(h.drawn.size())]))])
 	# --trace=1: the model's board after each command, to see where it parts.
 	if _arg("trace", "") == "1":
 		for i in range(1, commands.size() + 1):
 			var part := ELCombatBrain.fight(ctx, start, 4, commands.slice(0, i))
-			print("   after \"%s\" %s: health %s ether %s units %s resting %s" % [said[i - 1] if i - 1 < said.size() else "?", str(commands[i - 1]), str(part.get("health")), str(part.get("ether")), str(part.get("units")), str(part.get("resting"))])
+			if part.has("rng") and i <= stamps.size() and int(part.rng) != stamps[i - 1]: print("   (the dice part here: the game %d, the model %d)" % [_rolls(start.rng_state, stamps[i - 1]), _rolls(start.rng_state, int(part.rng))])
+			print("   after \"%s\" %s: health %s ether %s units %s resting %s hands %s | %s" % [said[i - 1] if i - 1 < said.size() else "?", str(commands[i - 1]), str(part.get("health")), str(part.get("ether")), str(part.get("units")), str(part.get("resting")), _card_names(part.get("named", [[], []])[0]), _card_names(part.get("named", [[], []])[1])])
+	if _arg("trace", "") == "1":
+		for side in 2: print("   book %d: %s uses %s dealt %s, hand pages %s" % [side, start.heroes[side].deck, start.heroes[side].spell_uses, start.heroes[side].drawn, start.heroes[side].hand_slots])
+		print("   the game: " + ", ".join(duel.history.slice(before.get("events", 0)).map(func(e: Dictionary) -> String: return "%s %s %s" % [e.get("side", "?"), e.kind, e.get("card", e.get("source", ""))])))
 	# What else stood in the position: the usual reason the model is wrong.
 	var standing: Array[String] = []
 	for side in 2:
@@ -1247,6 +1320,13 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 	for item: String in standing:
 		var card := item.get_slice(" ", item.get_slice_count(" ") - 1)
 		standing_blame[card] = int(standing_blame.get(card, 0)) + 1
+
+## How often chance was asked between two of its states.
+func _rolls(from: int, to: int) -> int:
+	for i in 400:
+		if from == to: return i
+		from = (from * 0x343fd + 0x269ec3) & 0xffffffff
+	return -1
 
 ## What a duel has come to, line by line: turn, heroes, creatures.
 func _state_of(duel: ELDuel) -> Array:

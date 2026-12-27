@@ -24,7 +24,7 @@ const HEADER := 41 + MAX_HERO_ENCH * HERO_ENCH_FIELDS
 const ENCH_TOKEN := 32768
 const ENCH_STRIDE := 65536
 ## The layout of the state the library is handed: it answers no other.
-const VERSION := 18
+const VERSION := 19
 ## Enchantments a hero lays on itself that the engine has a rule for, in the
 ## engine's own order.
 const CHARMS := ["LSHE", "FRBL", "RNST", "ENRG", "RPST", "CMBN", "RBRT", "SCBR", "SPLK", "BROT", "SACR", "OEXC",
@@ -107,24 +107,32 @@ const SHAPES := 2 * POOL * 3
 ## and the events, each [whose turn | how many of that hero's turns from now
 ## << 1 | what << 8 | by whom << 16, card, amount, target].
 const TURN_CARDS := 16
-const MAX_EVENTS := 96
+const MAX_EVENTS := 160
 const EVENT_FIELDS := 4
 ## And what they answer in between: how many answers, the marks set, the
 ## creatures coming back to each hero, and the answers, each [what is answered
 ## | whose script << 4 | only that hero's own << 5 | how << 6 | (mark + 1) << 12,
 ## up to four cards that call for it, two casts (the card's place + 1 | (who +
-## 1) << 8 | at what << 12), health taken | whose << 16 | the turns of its own
-## it is done in from now on, a bit each << 17 (none: in every one)].
+## 1) << 8 | at what << 12), health taken | whose << 16 | how a throw before it
+## goes, one more << 17 (none: no throw), and that throw in each of its next
+## seven turns, two to a field: what it comes to at least << 14 | below what a
+## throw of ten thousand brings one more].
 const LATER := 6
 const MAX_ANSWERS := 32
-const ANSWER_FIELDS := 8
+const ANSWER_FIELDS := 12
 const ANSWERED := {"cast": 1, "death": 2, "summon": 3, "ability": 4}
 const TURNS := 3 + TURN_CARDS * CARD_FIELDS + MAX_EVENTS * EVENT_FIELDS + 2 + 2 * LATER + MAX_ANSWERS * ANSWER_FIELDS
 const EVENTS := {"cast": 1, "give": 2, "ether": 3, "links": 4, "even": 5, "hurt": 6, "holding": 7, "count": 8, "forget": 9, "raise": 10,
-	"draw": 11, "return": 12, "upkeep": 13, "floor": 14, "lower": 15}
+	"draw": 11, "return": 12, "upkeep": 13, "floor": 14, "lower": 15, "throw": 16}
+## The duel's own chance and what it deals from: whether it is told, where its
+## sequence stands, then each hero's book (`_tell_chance`).
+const BOOK := 64
+const BOOK_FIELDS := CARD_FIELDS + 3
+const BOOK_SCALARS := 8
+const CHANCE := 4 + 2 * (BOOK_SCALARS + BOOK * BOOK_FIELDS)
 ## The kinds of card an answer may go by in place of a card.
 const ANSWERED_KINDS := {"sorcery": -2, "enchantment": -3, "creature": -4, "pale_caster": -5, "pale_fighter": -6}
-const FIXED := HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS) + 73 * CHARM_FIELDS + POOL * CARD_FIELDS + ARTS + SHAPES + TURNS
+const FIXED := HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS) + CHANCE + 73 * CHARM_FIELDS + POOL * CARD_FIELDS + ARTS + SHAPES + TURNS
 const MAX_UNITS := 32
 ## The enchantments on creatures the engine is told one by one, and the
 ## fields of each.
@@ -409,7 +417,7 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 	# bits each for the whole attacks and the whole defences it chooses from.
 	var blind: bool = ELCombatSearch.smart_engine_blind or (mode != 5 and mode != 9 and (mode != 4 or fight_blind))
 	state[22] = (1 if (ELCombatSearch.smart_engine_fights and mode == 8) or (ELCombatSearch.smart_engine_table and (mode == 5 or mode == 7)) else 0) 		| (2 if blind else 0) | (16 if _revises(ctx) else 0) \
-		| (clampi(ELCombatSearch.smart_engine_rolls, 0, 3) << 5 if (mode == 5 or mode == 7) and not s.setup.has("puzzle_goal") else 0) | (4 if ELCombatSearch.smart_engine_even else 0) | (8 if ELCombatSearch.smart_engine_ordered else 0) 		| (clampi(ELCombatSearch.smart_engine_sets, 0, 15) << 8) | (clampi(ELCombatSearch.smart_engine_plans, 0, 15) << 12) \
+		| (4 if ELCombatSearch.smart_engine_even else 0) | (8 if ELCombatSearch.smart_engine_ordered else 0) 		| (clampi(ELCombatSearch.smart_engine_sets, 0, 15) << 8) | (clampi(ELCombatSearch.smart_engine_plans, 0, 15) << 12) \
 		| (((clampi(ELCombatSearch.smart_engine_prove, 0, 15) << 16) | (clampi(ctx.prove_share if ctx.prove_share > 0 else ELCombatSearch.smart_engine_prove_share, 1, 100) << 20) \
 			| (clampi(ctx.prove_from, 0, 15) << 27)) if mode == 5 else 0)
 	# Compare the competing blocks and combat abilities through the next
@@ -456,6 +464,10 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 		holdings[1 - knower] = known_hand(s, 1 - knower, held_pages[1 - knower]).slice(0, HAND)
 	if (mode >= 2 or (ctx.brain_cards and ELCombatSearch.smart_brain_own)) and (ELCombatSearch.smart_engine_draws or (mode >= 2 and mode != 5)):
 		coming_cards = [sampled(s, 0, DRAWS, 1, coming_pages[0]), sampled(s, 1, DRAWS, 1, coming_pages[1])] if sample_cards else foreseen(s, coming_pages)
+	# The engine rolls the duel's own dice, and deals each hero's cards from
+	# its book by them.
+	var books: Array = [_book(s, 0), _book(s, 1)] if mode >= 2 and not fair and _rolls(s) else []
+	if books.any(func(book: Dictionary) -> bool: return book.is_empty()): books = []
 	if mode >= 2:
 		for c: Dictionary in s.creatures.values():
 			if not kinds.has(c.card): kinds.append(c.card)
@@ -497,12 +509,16 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 		for card: String in kinds.duplicate():
 			var laid := String(ELCatalog.first_ability(s.profile, card).get("summon", ""))
 			if not laid.is_empty() and not kinds.has(laid): kinds.append(laid)
+		# And what else either book may deal.
+		for book: Dictionary in books:
+			for card: String in book.cards:
+				if creatures_table.has(card) and not kinds.has(card): kinds.append(card)
 		kinds_needed = kinds.size()
 		kinds = kinds.slice(0, POOL)
 		# After the creatures, while there is room: the enchantment cards that
 		# may come into a hand as a line is played, which the engine then
 		# holds by name and can cast again.
-		for card: String in _returning(s, holdings, coming_cards):
+		for card: String in _returning(s, holdings, [books[0].cards, books[1].cards] if not books.is_empty() else coming_cards):
 			if kinds.size() < POOL and not kinds.has(card): kinds.append(card)
 		# A jammer comes into a hand as its trap.
 		if ctx.second:
@@ -685,12 +701,16 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 				var page := -1
 				if place >= HAND: page = int(coming_pages[side][place - HAND])
 				elif place < from_book.size(): page = int(from_book[place])
-				if bookless and page >= 0: continue
+				if bookless and page >= 0:
+					if not books.is_empty(): _tell_unplayable(s, state, hand + side * SLOTS * CARD_FIELDS + place * CARD_FIELDS, card, page + 1)
+					continue
 				var record: Variant = ctx.cards.get(card)
 				if record == null:
 					record = _card(ctx, s, card)
 					ctx.cards[card] = record
-				if record.is_empty(): continue
+				if record.is_empty():
+					if not books.is_empty(): _tell_unplayable(s, state, hand + side * SLOTS * CARD_FIELDS + place * CARD_FIELDS, card, page + 1)
+					continue
 				var slot := hand + side * SLOTS * CARD_FIELDS + place * CARD_FIELDS
 				state[slot] = s.cost(card)
 				for i in record.size(): state[slot + 1 + i] = int(record[i])
@@ -705,6 +725,7 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 					# Two pages in a large custom deck must keep distinct charges.
 					var page_id := int(page_ids.get_or_add(page, page_ids.size() + 1)) if large_book else page + 1
 					state[slot + 23] |= (page_id << 16) | ((0 if uses < 0 else mini(uses, 126) + 1) << 22)
+	if not books.is_empty(): _tell_chance(ctx, s, state, kinds, books)
 	# The order in which each hand gives up its cards when it holds too many:
 	# from the far end of the row, five bits a place, six places to a field
 	# (header 32-35).
@@ -990,6 +1011,10 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 				var slot := hand + (side * SLOTS + place) * CARD_FIELDS
 				var kind := int(state[slot + 20]) - 1
 				if state[slot] >= 0 and kind >= 0 and kind < kinds.size() and shapes.has(kinds[kind]): _reshape(state, slot, shapes[kinds[kind]][side])
+			for place in BOOK if not books.is_empty() else 0:
+				var slot := hand + 2 * SLOTS * CARD_FIELDS + 4 + side * (BOOK_SCALARS + BOOK * BOOK_FIELDS) + BOOK_SCALARS + place * BOOK_FIELDS
+				var kind := int(state[slot + 20]) - 1
+				if state[slot] >= 0 and kind >= 0 and kind < kinds.size() and shapes.has(kinds[kind]): _reshape(state, slot, shapes[kinds[kind]][side])
 	var turns_left_out := _tell_turns(ctx, s, state, kinds)
 	# What the heroes carry; a hero fought for without its spells uses none.
 	var arts := FIXED - TURNS - SHAPES - ARTS
@@ -1020,7 +1045,7 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 	# the cards to come are sampled; the position already holds more than the
 	# model has room for, so that no proof may stand on it; and the order of
 	# the graveyards matters to something that may be played.
-	var graves_matter := _graves_matter(ctx, s, holdings, coming_cards)
+	var graves_matter := _graves_matter(ctx, s, holdings, [books[0].cards, books[1].cards] if not books.is_empty() else coming_cards)
 	# What was left out, by name (`last_crowding`): a decision may not stand
 	# on a model that dropped any of it (see ELCombatSearch._engine).
 	var crowding: Array[String] = []
@@ -1032,10 +1057,12 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 	# Battle scripts that act at turns or after the duel's events (scripted
 	# casts, cards, ether): the model has no such turns, so no proof may stand
 	# on a line through them.
-	if s.scripted_turns or (s.scripts != null and not s.scripts.search_only and s.scripts.acts_on_turns()): crowding.append("turns")
+	# (Told what they do and where the duel's chance stands, it follows them.)
+	if (books.is_empty() or s.script_turns.is_empty()) and (s.scripted_turns or (s.scripts != null and not s.scripts.search_only and s.scripts.acts_on_turns())): crowding.append("turns")
 	# The first game's prepared battles may name an event that strikes a
-	# creature down by chance as a turn begins: the model has no such turn.
-	if String(s.setup.get("combat_event", "")) in ELDuel.EL1_TURN_EVENTS: crowding.append("event")
+	# creature down by chance as a turn begins: followed only where the model
+	# is told that chance.
+	if books.is_empty() and String(s.setup.get("combat_event", "")) in ELDuel.EL1_TURN_EVENTS: crowding.append("event")
 	for side in 2:
 		if s.heroes[side].hand.size() > HAND: crowding.append("hand%d" % side)
 		if s.heroes[side].get("artifacts", []).size() > MAX_ART: crowding.append("artifacts%d" % side)
@@ -1044,10 +1071,10 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 		if ctx.second and mode >= 2 and int(state[HEADER + side * HERO_FIELDS + 3]) == SPECS.find("BWIT") + 1 and not kinds.has("ENFL") and not crowding.has("kinds"):
 			crowding.append("kinds")
 	state[37] = kinds.find("ENFL") + 1
-	# And the week's event that may strike as a turn begins, with its odds.
+	# And the week's event that may strike as a turn begins, as the dice have it.
 	var week := String(s.setup.get("combat_event", "")) if s.profile.id == "el1" else ""
 	if WEEKS.has(week) and (week == "CRDS" or s.setup.get("astronomical_events", false)):
-		state[37] |= (int(WEEKS[week]) << 8) | ((ELAstronomicalEvents.TRIGGER_CHANCE if s.setup.get("astronomical_events", false) else 10) << 11)
+		state[37] |= (int(WEEKS[week] if s.setup.get("astronomical_events", false) else 5) << 8) | ((ELAstronomicalEvents.TRIGGER_CHANCE if s.setup.get("astronomical_events", false) else 10) << 11)
 	# The cards three specialisations go by, ten bits a number: the blessing,
 	# the lightning storm, the purification; and the mark the storm's mastery
 	# leaves, with what it costs to remove; and the smoke fox, which a boss's
@@ -1284,9 +1311,11 @@ static func known_hand(s: ELDuel, side: int, pages: Array = []) -> Array:
 ## Whether anything that may be played reads a graveyard card by card, so
 ## that losing the oldest of one changes what can be done.
 static func _graves_matter(ctx: ELCombatSearch.Context, s: ELDuel, holdings: Array, coming: Array) -> bool:
+	if s.profile.id == "el1" and String(s.setup.get("combat_event", "")) == "CRRG": return true
 	for side in 2:
 		for e: Dictionary in s.heroes[side].enchantments:
 			if String(e.card) in ["RPST", "RBRT", "SCBR"]: return true
+		if String(s.heroes[side].get("spec", "")) == "ETTI": return true
 		var cards: Array = holdings[side].duplicate()
 		if coming.size() > side: cards.append_array(coming[side])
 		for card: String in cards:
@@ -1740,7 +1769,12 @@ static func _tell_turns(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt
 			left_out = true
 			break
 		var row := events + int(state[base]) * EVENT_FIELDS
-		state[row] = side | (ahead << 1) | (int(EVENTS[event.do]) << 8) | (int(event.by) << 16) | (int(event.get("ways", ScriptTurns.EVERY)) << 20)
+		state[row] = side | (ahead << 1) | (int(EVENTS[event.do]) << 8) | (int(event.by) << 16) | (int(event.get("when", 0)) << 20)
+		if event.do == "throw":
+			# For a card, while fewer than `most` of it stand; for a mark, while set.
+			place = (place + 1 if not card.is_empty() else 0) | ((int(event.mark) + 1) << 8 if event.has("mark") else 0)
+			amount = int(event.base) | (int(event.how) << 4) | (int(event.reg) << 7) | (clampi(int(event.most) + int(s.script_laid.get([int(event.by), card], 0)), 0, 1000) << 10)
+			target = int(event.below)
 		state[row + 1] = place
 		state[row + 2] = amount
 		state[row + 3] = target
@@ -1764,12 +1798,13 @@ static func _tell_turns(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt
 				left_out = true
 				continue
 			state[row + 5 + i] = (place + 1) | ((int(called[1]) + 1) << 8) | ((1 if int(called[2]) == ScriptTurns.IT else (int(called[2]) + 2 if int(called[2]) >= 0 else 0)) << 12)
-		var when := 0
-		if answer.has("turns"):
-			when = 1 << 7
-			for turn: int in answer.turns:
-				if turn >= int(s.heroes[answer.me].turns) and turn < int(s.heroes[answer.me].turns) + 7: when |= 1 << (turn - int(s.heroes[answer.me].turns))
-		state[row + 7] = int(answer.hurts) | (int(answer.whom) << 16) | (when << 17)
+		state[row + 7] = int(answer.hurts) | (int(answer.whom) << 16)
+		if answer.has("odds"):
+			state[row + 7] |= (int(answer.throw) + 1) << 17
+			for ahead in 7:
+				var odds: Vector2i = ScriptTurns.odds_of(answer, int(s.heroes[answer.me].turns) + ahead)
+				var told: int = (odds.x << 14 | odds.y) << (16 * (ahead & 1)) | (int(state[row + 8 + ahead / 2]) & 0xffff if ahead & 1 else 0)
+				state[row + 8 + ahead / 2] = told - 0x100000000 if told >= 0x80000000 else told
 		state[at] += 1
 	return left_out
 
@@ -1830,6 +1865,116 @@ static func foreseen(s: ELDuel, pages: Array = []) -> Array:
 		pages[side].resize(DRAWS)
 	if ahead.scripts != null and ahead.scripts.search_only: ahead.scripts.close()
 	return coming
+
+## Whether the engine is told where the duel's chance stands. Not for a puzzle,
+## whose solution may not rest on it, nor for a reading that rolls no dice.
+static func _rolls(s: ELDuel) -> bool:
+	return not s.expected_specs and not s.setup.has("puzzle_goal") and not s is ELAllodsDuel and s.search_viewer < 0
+
+## What a hero draws from: its pages in order, then the cantrips the first game
+## deals in place of a spent one (ELSpellCharges.choose_el1). Empty for a book
+## of more cards than the engine has room for.
+static func _book(s: ELDuel, side: int) -> Dictionary:
+	var hero: Dictionary = s.heroes[side]
+	var deck: Array = hero.deck
+	if deck.size() > 63 or hero.spell_uses.size() != deck.size(): return {}
+	var cards: Array = deck.map(func(card: String) -> String: return s.hand_card(card))
+	var beast: bool = hero.get("kind", "hero") == "monster"
+	var pages: Array = range(1, deck.size() + 1)
+	var instead: Array = []
+	instead.resize(deck.size())
+	instead.fill([0, 0, 0])
+	if s.profile.id == "el1" and not beast:
+		var spells: Dictionary = s.profile.table("CombatSpells")
+		var begun := {}
+		var under: Variant = hero.get("rune_under", [])
+		for page in deck.size():
+			var spell: Dictionary = spells.get(deck[page], {})
+			if spell.get("Rarity") == "Cantrip":
+				pages[page] = 0
+				continue
+			var kind := "%s %s" % [spell.get("Color"), spell.get("Class")]
+			if not begun.has(kind):
+				var found := _cantrips(s.profile, spell)
+				begun[kind] = [cards.size(), found.size()]
+				cards.append_array(found)
+			var waiting := str(under[page]) if under is Array and page < under.size() else ""
+			var place := 0
+			if not waiting.is_empty() and spells.get(waiting, {}).get("Rarity") == "Cantrip":
+				place = cards.find(waiting, deck.size()) + 1
+				if place == 0:
+					cards.append(waiting)
+					place = cards.size()
+			instead[page] = [begun[kind][0], begun[kind][1], place]
+	if cards.size() > BOOK: return {}
+	return {"cards": cards, "pages": pages, "instead": instead, "beast": beast}
+
+static var _cantrips_of := {}
+## The cantrips of a spell's colour and class, in the order the game lists them.
+static func _cantrips(profile: ELProfile, spell: Dictionary) -> Array:
+	var key := "%d %s %s" % [profile.get_instance_id(), spell.get("Color"), spell.get("Class")]
+	if not _cantrips_of.has(key):
+		var found: Array = []
+		var spells: Dictionary = profile.table("CombatSpells")
+		for code: String in spells:
+			var other: Dictionary = spells[code]
+			if other.get("Rarity") == "Cantrip" and other.get("Color") == spell.get("Color") and other.get("Class") == spell.get("Class"): found.append(code)
+		_cantrips_of[key] = found
+	return _cantrips_of[key]
+
+## A card a hand holds that the engine cannot play: its class, and its page.
+static func _tell_unplayable(s: ELDuel, state: PackedInt32Array, slot: int, card: String, page: int) -> void:
+	state[slot] = -1
+	state[slot + 22] = int({"Creature": 1, "Sorcery": 2, "Enchantment": 3}.get(String(s.profile.table("CombatSpells").get(card, {}).get("Class", "")), 0)) << 9
+	state[slot + 23] = _code(s.profile, card) | (page << 16)
+
+## Tells the engine where the duel's chance stands and both books, so that every
+## roll and every card dealt on a line is the one the duel will have.
+static func _tell_chance(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt32Array, kinds: Array, books: Array) -> void:
+	var at := HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS)
+	state[at] = 1
+	state[at + 1] = s.rng_state - 0x100000000 if s.rng_state >= 0x80000000 else s.rng_state
+	var row := at + 4
+	for side in 2:
+		var hero: Dictionary = s.heroes[side]
+		var book: Dictionary = books[side]
+		state[row] = hero.deck.size()
+		state[row + 1] = book.cards.size()
+		for page: int in hero.drawn:
+			var bit := 1 << (page % 32)
+			state[row + 2 + page / 32] |= bit - 0x100000000 if bit >= 0x80000000 else bit
+		state[row + 4] = 1 if book.beast else 0
+		var odds := PackedFloat64Array([ELSpecs.chance(s.profile, String(hero.get("spec", "NONE")), int(hero.get("spec_level", hero.level)))]).to_byte_array()
+		state[row + 5] = odds.decode_s32(0)
+		state[row + 6] = odds.decode_s32(4)
+		state[row + 7] = int(hero.get("luck", 0)) - int(s.heroes[1 - side].get("suppression", 0))
+		var free: Array = hero.get("free_casts", [])
+		var bookless := ctx.restricted and side == ctx.ai
+		for place: int in book.cards.size():
+			var slot := row + BOOK_SCALARS + place * BOOK_FIELDS
+			var card: String = book.cards[place]
+			var page := int(book.pages[place]) if place < hero.deck.size() else 0
+			var record: Variant = ctx.cards.get(card)
+			if record == null:
+				record = _card(ctx, s, card)
+				ctx.cards[card] = record
+			if record.is_empty() or (bookless and page > 0): _tell_unplayable(s, state, slot, card, page)
+			else:
+				state[slot] = s.cost(card)
+				for i in record.size(): state[slot + 1 + i] = int(record[i])
+				state[slot + 20] = kinds.find(card) + 1
+				_card_extras(s, card, record, kinds, state, slot)
+				if page > 0:
+					var uses := int(hero.spell_uses[page - 1])
+					state[slot + 23] |= (page << 16) | ((0 if uses < 0 else mini(uses, 126) + 1) << 22)
+			var printed: String = hero.deck[place] if place < hero.deck.size() else card
+			state[slot + CARD_FIELDS + 2] = 2 if String(s.profile.table("CombatSpells").get(printed, {}).get("Class", "")) == "Creature" else 0
+			if place >= hero.deck.size(): continue
+			state[slot + CARD_FIELDS] = mini(int(hero.spell_uses[place]), 30000)
+			var instead: Array = book.instead[place]
+			state[slot + CARD_FIELDS + 1] = int(instead[0]) | (int(instead[1]) << 8) | (int(instead[2]) << 16)
+			state[slot + CARD_FIELDS + 2] |= 1 if free.size() == hero.deck.size() and free[place] else 0
+		row += BOOK_SCALARS + BOOK * BOOK_FIELDS
 
 ## A number for each race of the game's creatures, the same for a whole
 ## duel and no two alike: the engine tells races apart by it.
@@ -2742,7 +2887,9 @@ static func fight(ctx: ELCombatSearch.Context, s: ELDuel, mode := 2, commands: A
 		# Whether the model followed the line to its end: no more than it has
 		# room for (`limit`), and no card that chance took or dealt (`blind`).
 		# (The last three numbers of the answer.)
-		if raw.size() >= 3 and int(raw[raw.size() - 3]) == -3000000:
-			out.limit = int(raw[raw.size() - 2])
+		if raw.size() >= 4 and int(raw[raw.size() - 3]) == -3000000:
+			out.rng = int(raw[raw.size() - 4]) & 0xffffffff
+			out.limit = int(raw[raw.size() - 2]) & 255
+			out.dice = int(raw[raw.size() - 2]) >> 8 != 0
 			out.blind = int(raw[raw.size() - 1])
 	return out
