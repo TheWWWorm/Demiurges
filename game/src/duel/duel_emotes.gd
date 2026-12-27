@@ -1,9 +1,10 @@
 class_name ELDuelEmotes
 extends RefCounted
-## The remarks heroes exchange in a duel, shown as a speech bubble at the
+## The remarks heroes and creatures exchange in a duel, shown as a speech bubble at the
 ## speaker's portrait (ELDuelEmoteView, option "emotes"): the six emotes and
 ## their words, and, against the computer's Smarter level, what the opponent
-## remarks on.
+## remarks on. A creature that leads the other side has lines of its own
+## (ELCreatureLines) and says each once, then the words of its faction.
 ##
 ## The opponent speaks up seldom: a greeting now and then, a word when a
 ## whole turn with its fight (either side's) turned the duel, now and then a
@@ -222,6 +223,8 @@ var _taunts := 0
 ## The last emote and line said, kept from duel to duel.
 var _last_id := ""
 var _last_line := ""
+## The lines of its own a creature has said in this duel.
+var _own_said := {}
 
 func _init() -> void:
 	dice.randomize()
@@ -243,6 +246,7 @@ func begin(duel: ELDuel, side: int, fresh: bool) -> String:
 	_spoken_turn = -1000
 	_answered = 0
 	_taunts = 0
+	_own_said = {}
 	# A turn half played cannot be judged.
 	drop()
 	_last = note(duel) if fresh and side >= 0 else {}
@@ -314,8 +318,15 @@ func answer(id: String) -> String:
 	_answered += 1
 	return ANSWERS[id]
 
-## The words for `id` from a hero of `faction`, never the same twice running.
-func words(id: String, faction: String) -> String:
+## The words for `id` from a hero of `faction`, never the same twice running;
+## `creature` (ELCreatureLines.leader) first says what only it would.
+func words(id: String, faction: String, creature := "") -> String:
+	var own := ELCreatureLines.line(creature, id)
+	if not own.is_empty() and not _own_said.has(own):
+		_own_said[own] = true
+		_last_id = id
+		_last_line = own
+		return own
 	var known := lines(id, faction, edition)
 	known.erase(_last_line)
 	if known.is_empty(): return ""

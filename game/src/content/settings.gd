@@ -53,7 +53,7 @@ extends RefCounted
 ## "battle_interface": the battle panel's size (0 automatic, the sharpest
 ## size near the panel's former one; 1..4 one, one and a half, two or three
 ## screen pixels per original pixel; ELHudFrame.SIZES).
-## "emotes": heroes speak in bubbles at their portraits in battle (ELDuelEmotes):
+## "emotes": heroes and creatures speak in bubbles at their portraits in battle (ELDuelEmotes):
 ## the Smarter computer opponent's remarks and network players' emotes.
 ## "battle_gap", "battle_gap_2", "battle_gap_3": what the battle panel's
 ## readout panels show on a wide screen, first to third (each the slide of

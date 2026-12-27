@@ -8895,7 +8895,7 @@ func _gameplay_page(page: VBoxContainer) -> void:
 		panel.build(twitch, _t)
 		section.add_child(panel)
 
-const EMOTES_HELP := "Heroes may speak in battle, in a bubble at their portrait. The Smarter computer opponent greets you now and then and remarks on turns that swing the duel, yours and its own, sometimes dryly when it is far ahead; in a network duel you and your opponent choose from six emotes with a long press on your own portrait. A long press on the opponent's lets you mute them for that duel. Off: nobody speaks, and what a network opponent says is not shown."
+const EMOTES_HELP := "Heroes and creatures may speak in battle, in a bubble at their portrait. The Smarter computer opponent greets you now and then and remarks on turns that swing the duel, yours and its own, sometimes dryly when it is far ahead; in a network duel you and your opponent choose from six emotes with a long press on your own portrait. A long press on the opponent's lets you mute them for that duel. Off: nobody speaks, and what a network opponent says is not shown."
 
 const HISTORY_HELP := "In battle, a column at the left edge lists every play of the battle, the newest on top: spells, abilities, artifacts and attacks, framed blue for yours and red for the opponent's. Point at one (or tap it) to see the card and what it did to each character; the mouse wheel or a drag scrolls back. It replaces the icons of the turn's spells at the top left. Off: those icons, as in the original."
 
@@ -11793,8 +11793,7 @@ func _emote_context() -> Dictionary:
 	return {"option": bool(settings.values.get("emotes", true)), "level": _duel_ai_level(),
 		"watched": demo or mode_select.selected != 0, "auto": auto_combat, "replay": replay_player != null,
 		"tutorial": combat_tutorial != null or (game != null and game.tutorial and duel == _campaign_battle()),
-		"puzzle": _in_puzzle(), "network": network_duel != null or strategic_session != null, "hot_seat": _hot_seat(),
-		"beast": duel.heroes[1 - _history_side()].get("kind", "hero") == "monster"}
+		"puzzle": _in_puzzle(), "network": network_duel != null or strategic_session != null, "hot_seat": _hot_seat()}
 
 func _computer_speaks() -> bool:
 	return duel != null and emote_view != null and duel_emotes.speaker >= 0 and not _emote_muted and ELDuelEmotes.allowed(_emote_context())
@@ -11803,7 +11802,7 @@ func _computer_speaks() -> bool:
 func _computer_says(id: String) -> void:
 	if id.is_empty() or not _computer_speaks(): return
 	var side := duel_emotes.speaker
-	emote_view.say(side, _t(duel_emotes.words(id, String(duel.heroes[side].get("faction", "")))))
+	emote_view.say(side, _t(duel_emotes.words(id, String(duel.heroes[side].get("faction", "")), ELCreatureLines.leader(profile, duel.heroes[side]))))
 
 ## A new turn shows: the one before it is weighed, and spoken of when that is done.
 func _emote_turn(noted: Dictionary) -> void:

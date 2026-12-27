@@ -28,11 +28,13 @@ In Etherlords II, the remake records a duel win in the local **Hall of Fame** un
 
 ## Emotes
 
-In a duel against another player over the network, or against the **Smarter** computer, heroes can speak in a bubble at their portrait. To speak yourself, press and hold on your own portrait or press **T**, then choose **Greetings**, **Well played**, **Thanks**, **Wow!**, **Oops** or **Threaten** (keys **1** to **6**).
+In a duel against another player over the network, or against the **Smarter** computer, heroes and creatures can speak in a bubble at their portrait. To speak yourself, press and hold on your own portrait or press **T**, then choose **Greetings**, **Well played**, **Thanks**, **Wow!**, **Oops** or **Threaten** (keys **1** to **6**).
 
 Press and hold on your opponent's portrait and choose **Mute** to stop seeing what they say, for all rounds of a network match. **Unmute** is in the same place. A short click on either portrait does what it always did.
 
-The computer now and then greets you, praises a strong turn and admits a bad one of its own. When it is far ahead and has just turned the duel, it may be drily polite. It judges the battle as the **Smarter** computer reads it, by how much a turn changed the chance to win. The Easy and Original levels and wild creatures don't speak.
+The computer now and then greets you, praises a strong turn and admits a bad one of its own. When it is far ahead and has just turned the duel, it may be drily polite. It judges the battle as the **Smarter** computer reads it, by how much a turn changed the chance to win. The Easy and Original levels don't speak.
+
+The creatures you fight on the map speak at the **Smarter** level too, and you can speak to them. Each kind has four lines of its own. After those it borrows the words of its faction's heroes.
 
 In network play both players need 0.55.0 or later; on a shared strategic map its host does too. The option **Emotes** (Options, Interface) turns all of this off.
 

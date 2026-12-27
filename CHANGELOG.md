@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+### Both games
+
+- **Creatures talk back.** With the Smarter computer opponent, you can now speak to the creatures you fight on the map, and they answer. Every creature of both games and of the Allods campaign has its own lines: a hello, one for when it is winning, one for when it is hurt and a last word. In English, Russian and French.
+
 ## 0.56.0
 
 ### Both games

@@ -29,6 +29,7 @@ func _run() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--edition="): editions = [argument.substr(10)]
 	_texts()
+	_creature_texts()
 	_gate()
 	var paths: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://profiles.json")) if FileAccess.file_exists("user://profiles.json") else null
 	for edition: String in editions:
@@ -38,6 +39,7 @@ func _run() -> void:
 			continue
 		_swings(profile)
 		_pace(profile)
+		_creatures(profile)
 		_taunts(profile)
 		_untouched(profile)
 		if edition == "el2": _battlegrounds(profile)
@@ -77,8 +79,77 @@ func _texts() -> void:
 		if text.length() < 60:
 			for spoken: String in ELRemakeText.LANGUAGES: check(ELRemakeText.say(text, spoken).length() <= 40, "short enough in %s: %s" % [spoken, ELRemakeText.say(text, spoken)])
 
+## Four lines for each creature, in three languages, none of them used twice.
+func _creature_texts() -> void:
+	var latin := RegEx.create_from_string("[A-Za-z]")
+	var used := {"en": {}, "ru": {}, "fr": {}}
+	for code: String in ELCreatureLines.LINES:
+		var rows: Array = ELCreatureLines.LINES[code]
+		check(rows.size() == 4 and rows.all(func(row: Array) -> bool: return row.size() == 3), code + " has four lines in three languages")
+		for row: Array in rows:
+			check(latin.search(row[1]) == null, "%s: Russian: %s" % [code, row[1]])
+			for i in 3:
+				var spoken: String = ["en", "ru", "fr"][i]
+				check(not str(row[i]).is_empty() and str(row[i]).length() <= 40, "%s: fits its bubble: %s" % [code, row[i]])
+				check(not used[spoken].has(row[i]), "%s: nobody else says \"%s\"" % [code, row[i]])
+				used[spoken][row[i]] = true
+				check(ELRemakeText.say(row[0], spoken) == row[i], "%s: \"%s\" is shown in %s" % [code, row[0], spoken])
+	# The Allods campaign's own creatures lead battles on its maps.
+	var island: Dictionary = load("res://src/allods/data.gd").CARDS
+	for code: String in island:
+		if island[code].type == "Creature": check(ELCreatureLines.LINES.has(code), code + " of the Allods campaign has lines of its own")
+	for id: String in ELDuelEmotes.IDS + [ELDuelEmotes.FAREWELL, ELDuelEmotes.TAUNT]:
+		check(not ELCreatureLines.line("BATT", id).is_empty(), "a creature has a line for " + id)
+	check(ELCreatureLines.line("", "wow").is_empty() and ELCreatureLines.line("BATT", "nothing").is_empty(), "nobody else has one")
+
+## Every creature of the game that can lead a side is known by its code, says
+## its own lines once a duel, and then what its faction says.
+func _creatures(profile: ELProfile) -> void:
+	var name := profile.id
+	for code: String in profile.table("CombatCreatures"): check(ELCreatureLines.LINES.has(code), "%s: %s has lines of its own" % [name, code])
+	var leaders := 0
+	if name == "el1":
+		for row: Dictionary in profile.table("Monsters").values():
+			var code := ELCreatureLines.leader(profile, {"kind": "monster", "monster_name": row.Name, "monster_difficulty": int(row.get("DifficultyLevel", 0))})
+			check(ELCreatureLines.LINES.has(code), "%s: %s speaks as itself (%s)" % [name, row.Name, code])
+			leaders += 1
+	else:
+		for shape: String in profile.table("Shapes"):
+			# People (he* figures) speak like heroes.
+			if not String(profile.table("Shapes")[shape].get("Model", "")).begins_with("cr"): continue
+			var code := ELCreatureLines.leader(profile, {"kind": "monster", "shape": shape})
+			check(ELCreatureLines.LINES.has(code), "%s: %s speaks as itself (%s)" % [name, shape, code])
+			leaders += 1
+	check(leaders > 100, "%s: %d leaders looked at" % [name, leaders])
+	check(ELCreatureLines.leader(profile, {"kind": "hero", "shape": "DragonRed"}).is_empty(), name + ": a hero speaks as a hero")
+	var duel := _duel(profile)
+	var talk := ELDuelEmotes.new()
+	for i in 2:
+		talk.begin(duel, 1, false)
+		check(talk.words("threaten", "Red", "BATT") == ELCreatureLines.line("BATT", "threaten"), name + ": its own words first, in every duel")
+		check(talk.words("taunt", "Red", "BATT") in ELDuelEmotes.lines("taunt", "Red", name), name + ": then its faction's")
+		check(talk.words("wow", "Red", "BATT") == ELCreatureLines.line("BATT", "wow"), name + ": and its own again for something else")
+
+## A duel led by the creature met on a map: its turns can be weighed, and
+## nothing of the duel changes by that.
+func _weighs(duel: ELDuel, what: String) -> void:
+	var played := duel.search_copy()
+	played.searching = false
+	var state := var_to_str(played.snapshot())
+	var before := ELDuelEmotes.note(played)
+	check(var_to_str(played.snapshot()) == state, what + ": noting a turn changes nothing")
+	var turn := played.turn_serial
+	for i in 6:
+		if played.turn_serial != turn or played.phase == ELDuel.Phase.FINISHED: break
+		played.end_phase()
+	var now := ELDuelEmotes.note(played)
+	state = var_to_str(played.snapshot())
+	var told := ELDuelEmotes.weigh(before, now)
+	check(not told.is_empty() and absf(told.gain) < 0.05, what + ": a turn passed is weighed as one (%s)" % told)
+	check(var_to_str(played.snapshot()) == state, what + ": and weighing changes nothing")
+
 func _gate() -> void:
-	var open := {"option": true, "level": 2, "watched": false, "auto": false, "replay": false, "tutorial": false, "puzzle": false, "network": false, "hot_seat": false, "beast": false}
+	var open := {"option": true, "level": 2, "watched": false, "auto": false, "replay": false, "tutorial": false, "puzzle": false, "network": false, "hot_seat": false}
 	check(ELDuelEmotes.allowed(open), "the Smarter computer speaks")
 	for level in [0, 1]: check(not ELDuelEmotes.allowed(open.merged({"level": level}, true)), "duel AI level %d is silent" % level)
 	check(not ELDuelEmotes.allowed(open.merged({"option": false}, true)), "the option off silences it")
@@ -584,8 +655,8 @@ func _battle(edition: String) -> void:
 	await process_frame
 	await process_frame
 
-## Battles met on a campaign map: the opponent's hero speaks, from the side
-## it stands on, and a beast does not.
+## Battles met on a campaign map: the opponent speaks from the side it
+## stands on, a hero as a hero and a creature as itself, and can be spoken to.
 func _map_battles(edition: String) -> void:
 	var view: Node = load("res://scenes/duel.tscn").instantiate()
 	root.add_child(view)
@@ -623,15 +694,27 @@ func _map_battles(edition: String) -> void:
 				var what := "%s map, %s (player is side %d)" % [edition, key, own]
 				met[key] = own
 				check(view._duel_ai_level() == 2 and view.duel_emotes.speaker == 1 - own, what + ": the opponent's side is the speaker")
-				check(view._computer_speaks() == (foe.type == "hero"), what + (": speaks" if foe.type == "hero" else ": silent") + " %s" % str(view._emote_context()))
+				check(view._computer_speaks(), what + ": speaks %s" % str(view._emote_context()))
 				view.emote_view.hush()
 				view._computer_says("threaten")
-				check(view.emote_view.saying(1 - own).is_empty() == (foe.type != "hero") and view.emote_view.saying(own).is_empty(), what + ": the words are at the opponent's portrait")
-				if foe.type == "hero":
-					var spot: Dictionary = view.emote_view.speech_place(1 - own)
-					var portrait: Rect2 = view.portraits[1 - own].get_global_transform_with_canvas() * Rect2(Vector2.ZERO, view.portraits[1 - own].size)
-					var tip: Vector2 = view.emote_view.get_global_transform_with_canvas() * spot.tip
-					check(tip.x > portrait.position.x and tip.x < portrait.end.x, what + ": with the tail at its portrait")
+				var words: String = view.emote_view.saying(1 - own)
+				check(not words.is_empty() and view.emote_view.saying(own).is_empty(), what + ": the words are at the opponent's portrait")
+				var spot: Dictionary = view.emote_view.speech_place(1 - own)
+				var portrait: Rect2 = view.portraits[1 - own].get_global_transform_with_canvas() * Rect2(Vector2.ZERO, view.portraits[1 - own].size)
+				var tip: Vector2 = view.emote_view.get_global_transform_with_canvas() * spot.tip
+				check(tip.x > portrait.position.x and tip.x < portrait.end.x, what + ": with the tail at its portrait")
+				_weighs(encounter.battle, what)
+				if foe.type == "monster":
+					var code := ELCreatureLines.leader(view.profile, view.duel.heroes[1 - own])
+					check(words == view._t(ELCreatureLines.line(code, "threaten")), "%s: %s says its own line (\"%s\")" % [what, code, words])
+					view.emote_view.hush()
+					view.duel_emotes.begin(view.duel, 1 - own, false)
+					await process_frame
+					check(view.emote_view.open_to_talk and view.emote_view.own == own, what + ": the player can speak to it")
+					view._emote_chosen("greetings")
+					check(not view.emote_view.saying(own).is_empty(), what + ": and does")
+					await _wait(view, 4.0, func() -> bool: return not view.emote_view.saying(1 - own).is_empty())
+					check(view.emote_view.saying(1 - own) == view._t(ELCreatureLines.line(code, "greetings")), what + ": and it answers (\"%s\")" % view.emote_view.saying(1 - own))
 		if met.size() == 3: break
 	check(met.has("hero") and met.has("hero attacks") and met.has("monster"), "%s: a hero, a beast and an attacking hero were met: %s" % [edition, met])
 	view.queue_free()

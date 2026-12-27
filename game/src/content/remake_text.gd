@@ -123,6 +123,9 @@ static func _table(spoken: String) -> Dictionary:
 static func _translated(text: String, spoken: String, depth: int) -> String:
 	var table := _table(spoken)
 	if table.has(text): return table[text]
+	# What creatures say in duels is kept with its translations.
+	var creature := ELCreatureLines.translated(text, spoken) if depth == 0 else ""
+	if not creature.is_empty(): return creature
 	if depth > 6 or _latin.search(text) == null: return text
 	var stripped := text.strip_edges()
 	if stripped != text:
@@ -696,7 +699,7 @@ const RU := {
 	"Unmute": "Пусть говорит",
 	"Speak to the opponent": "Обратиться к противнику",
 	"Speak to the opponent (%s)": "Обратиться к противнику (%s)",
-	"Heroes may speak in battle, in a bubble at their portrait. The Smarter computer opponent greets you now and then and remarks on turns that swing the duel, yours and its own, sometimes dryly when it is far ahead; in a network duel you and your opponent choose from six emotes with a long press on your own portrait. A long press on the opponent's lets you mute them for that duel. Off: nobody speaks, and what a network opponent says is not shown.": "Герои могут говорить в бою: слова появляются в облачке у портрета. Противник уровня «Умнее» иногда здоровается и отзывается на ходы, переломившие дуэль, — ваши и свои, а намного опередив вас, порой иронизирует; в сетевой дуэли вы и противник выбираете одну из шести реплик долгим нажатием на свой портрет. Долгое нажатие на портрет противника позволяет заглушить его до конца дуэли. Выключено: никто не говорит, и реплики сетевого противника не показываются.",
+	"Heroes and creatures may speak in battle, in a bubble at their portrait. The Smarter computer opponent greets you now and then and remarks on turns that swing the duel, yours and its own, sometimes dryly when it is far ahead; in a network duel you and your opponent choose from six emotes with a long press on your own portrait. A long press on the opponent's lets you mute them for that duel. Off: nobody speaks, and what a network opponent says is not shown.": "Герои и существа могут говорить в бою: слова появляются в облачке у портрета. Противник уровня «Умнее» иногда здоровается и отзывается на ходы, переломившие дуэль, — ваши и свои, а намного опередив вас, порой иронизирует; в сетевой дуэли вы и противник выбираете одну из шести реплик долгим нажатием на свой портрет. Долгое нажатие на портрет противника позволяет заглушить его до конца дуэли. Выключено: никто не говорит, и реплики сетевого противника не показываются.",
 	"Message your opponent": "Сообщение противнику",
 	"New hero": "Новый герой",
 	"Edit hero": "Изменить героя",
