@@ -436,6 +436,12 @@ func _table_match(profile: ELProfile, one: ELRoundTable, two: ELRoundTable, poll
 	for duel in duels: duel.confirm_sealed()
 	if not await _wait(func(): return duels[0].live and duels[1].live, all): return false
 	check(duels[0]._digest() == duels[1]._digest() and duels[0]._turn_seconds == 40 and duels[1]._turn_seconds == 40, "the duel starts in sync with 40-second turns")
+	var remarks := []
+	for duel in duels: duel.emote_received.connect(func(side: int, id: String): remarks.append([side, id]))
+	await _wait(func(): return duels[0].can_emote() and duels[1].can_emote(), all, 2.0)
+	check(duels[0].send_emote("greetings") and duels[1].send_emote("thanks"), "its players greet each other")
+	await _wait(func(): return remarks.size() == 2, all, 3.0)
+	check(remarks.has([0, "greetings"]) and remarks.has([1, "thanks"]), "and see it (%s)" % str(remarks))
 	for i in 2:
 		await _lose_round(duels[0], duels[1], all, 0)
 		if i == 0:

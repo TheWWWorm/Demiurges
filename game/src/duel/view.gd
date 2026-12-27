@@ -48,6 +48,10 @@ var end_face: ELCutPartButton
 var attack_button: ELCutPartButton
 ## The battle tooltips in the original frame (ELCombatTooltip).
 var combat_tip: ELCombatTooltip
+## The heroes' remarks at their portraits (option "emotes"): what the
+## computer opponent remarks on, and the bubbles with the choice of six.
+var duel_emotes := ELDuelEmotes.new()
+var emote_view: ELDuelEmoteView
 var game_console: ELGameConsole
 var touch_input: ELTouchInput
 ## Auto combat: the computer plays the human side until stopped (CombatMenu3
@@ -1031,6 +1035,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 					elif entry.kind == "spec": _specialisation_notice(int(entry.side), String(entry.spec))
 		_opening_script_summons()
 		if edition == "el1" and not preview: _opening_global_spells()
+	_begin_emotes((restored == null or kind == "campaign") and duel.turn_serial <= 1)
 
 var _melee_shown := false
 var _tutorial_end_clock := 0.0
@@ -1065,6 +1070,7 @@ func _process(delta: float) -> void:
 			if _round_deck != null: _round_deck.show_time(deck_seconds)
 	_update_network_clock()
 	_update_network_chat()
+	_step_emotes()
 	_update_cursor()
 	# The phase oval and the shutters follow a fight starting and ending.
 	if duel != null and phase_label != null and _melee_busy() != _melee_shown:
@@ -1326,6 +1332,9 @@ func _input(event: InputEvent) -> void:
 				"reset_camera": _default_view()
 				"first_person": _toggle_free_look()
 				"combat_log": log_text.visible = not log_text.visible
+				"emotes":
+					if emote_view.choice_open(): emote_view.close_choice()
+					else: emote_view.open_choice(true)
 				"artifacts", "hand", "enchantments", "graveyard":
 					# As a click on the panel tab, its sound included.
 					if rail != null and rail.tabs.has(action.capitalize()): rail.tabs[action.capitalize()].pressed.emit()
@@ -1720,6 +1729,45 @@ static func hero_figure_scale(edition: String, model_name: String) -> float:
 func _facing(side: int) -> float:
 	# The imported characters face local +Z, toward the opposing side after rotation.
 	return PI / 2 if side == 0 else -PI / 2
+
+## A click on a hero's portrait. A long press opens that hero's choice of
+## emotes instead (option "emotes") and does nothing a click does.
+func _portrait_pressed(side: int) -> void:
+	if _portrait_spoke: return
+	_target(side)
+
+func _portrait_down(side: int) -> void:
+	_portrait_spoke = false
+	_portrait_held = side
+	_portrait_since = Time.get_ticks_msec()
+
+## How long a portrait is pressed before that is a long press.
+const PORTRAIT_HOLD_MSEC := 400
+## The portrait pressed now, or -1; since when; and whether that press has
+## already opened a choice.
+var _portrait_held := -1
+var _portrait_since := 0
+var _portrait_spoke := false
+## The portrait under a finger held down: its hero card shows meanwhile, the
+## choice opens as the finger lifts.
+var _finger_portrait := -1
+
+func _step_portrait_hold() -> void:
+	if ELTouchInput.enabled and touch_input != null:
+		if touch_input.holding():
+			_finger_portrait = -1
+			for side in hero_buttons.size():
+				if (hero_buttons[side].get_global_transform_with_canvas() * Rect2(Vector2.ZERO, hero_buttons[side].size)).has_point(touch_input.hold_position()): _finger_portrait = side
+		elif _finger_portrait >= 0:
+			if touch_input.fingers.is_empty() and emote_view.open_to_talk: emote_view.portrait_held(_finger_portrait)
+			_finger_portrait = -1
+	if _portrait_held < 0: return
+	var button := hero_buttons[_portrait_held]
+	if button.get_draw_mode() not in [BaseButton.DRAW_PRESSED, BaseButton.DRAW_HOVER_PRESSED] or not emote_view.open_to_talk: _portrait_held = -1
+	elif Time.get_ticks_msec() - _portrait_since >= PORTRAIT_HOLD_MSEC:
+		_portrait_spoke = true
+		emote_view.portrait_held(_portrait_held)
+		_portrait_held = -1
 
 func _target(id: int) -> void:
 	if not _human_turn():
@@ -2993,6 +3041,8 @@ func _on_duel_event(data: Dictionary) -> void:
 			_hide_power_panel()
 	if duel != null:
 		data = data.duplicate()
+		# A turn's start: what the last one did, remarked on when this shows.
+		if data.get("kind") == "phase" and data.get("phase") == "attack": data.emote_measure = ELDuelEmotes.measure(duel)
 		# A presentation cue (a combat power's effect, a camera request) shows
 		# no values of its own: what the rules change around it shows with
 		# the event that reports the change (a drain's heal after its effect).
@@ -3217,6 +3267,7 @@ func _event(data: Dictionary) -> void:
 	if data.has("shown") and is_instance_valid(notices):
 		notices.show_turn(int(data.shown.active), int(data.shown.turn))
 	_note_history(data)
+	if data.has("emote_measure"): _emote_turn(data.emote_measure)
 	if data.get("kind") in ["attack_resolved", "turn_cleanup", "combat_end"]: return
 	_log_battle_outcome(data)
 	if data.get("kind") in ELDuelPresentation.CAST_KINDS: presentation.cast_until = elapsed + _cast_seconds(data)
@@ -5565,6 +5616,7 @@ func _begin_ending(winner: int) -> void:
 	# The game-over sound waits for the end of the cry.
 	if _own_islander_fell(winner): length = maxf(length, battle_audio.cry_seconds)
 	ending = {"winner": winner, "stage": "dying", "clock": 0.0, "length": length}
+	_emote_ending(winner)
 	ELCrashReport.trace("battle over: %s, round %d" % ["side %d wins" % winner if winner >= 0 else "draw", duel.round_number if duel != null else -1])
 
 ## True once the end sequence has played (or none is running).
@@ -6702,6 +6754,9 @@ func _refresh() -> void:
 		var tips: Array[String] = []
 		for index: int in ([1, 3, 5] if side == displayed else [2, 4, 6]): tips.append(_control_tip("CombatTt%d" % index))
 		hero_buttons[side].tooltip_text = "\n".join(tips)
+		if emote_view != null and side == emote_view.own and emote_view.open_to_talk:
+			var key := _emote_key()
+			hero_buttons[side].tooltip_text += "\n" + (_t("Speak to the opponent (%s)") % key if not key.is_empty() else _t("Speak to the opponent"))
 		if helper_overlay():
 			var shown := shown_hero(side)
 			hero_buttons[side].tooltip_text += "\n%s\n%d / %d health · %d ether · %d channels\n%d cards in hand · %d creatures in the graveyard\nClick this portrait to target the hero." % [_side_name(side), shown.health, shown.maximum, shown.mana, shown.channels, shown.hand.size(), shown.grave.size()]
@@ -7765,7 +7820,8 @@ func _build_ui() -> void:
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud_root.add_child(portrait)
 		portraits.append(portrait)
-		var button := _button("", _target.bind(side))
+		var button := _button("", _portrait_pressed.bind(side))
+		button.button_down.connect(_portrait_down.bind(side))
 		# The original portraits show no hover or press highlight.
 		for style: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 			button.add_theme_stylebox_override(style, StyleBoxEmpty.new())
@@ -7882,6 +7938,12 @@ func _build_ui() -> void:
 	combat_tip.blocked = func() -> bool: return _overlay_open() or orbiting
 	combat_tip.touch = touch_input
 	hud_root.add_child(combat_tip)
+	emote_view = ELDuelEmoteView.new()
+	emote_view.chosen.connect(_emote_chosen)
+	emote_view.mute_toggled.connect(func():
+		_emote_muted = not _emote_muted
+		if _emote_muted: emote_view.hush(1 - emote_view.own))
+	ui.add_child(emote_view)
 	ui.resized.connect(_layout_hud)
 	# 4:3 windows share one stretched canvas size; the pixel floor follows the window.
 	get_window().size_changed.connect(_layout_hud)
@@ -8832,6 +8894,8 @@ func _gameplay_page(page: VBoxContainer) -> void:
 		panel.build(twitch, _t)
 		section.add_child(panel)
 
+const EMOTES_HELP := "Heroes may speak in battle, in a bubble at their portrait. The Smarter computer opponent greets you now and then and remarks on turns that swing the duel, yours and its own, sometimes dryly when it is far ahead; in a network duel you and your opponent choose from six emotes with a long press on your own portrait. A long press on the opponent's lets you mute them for that duel. Off: nobody speaks, and what a network opponent says is not shown."
+
 const HISTORY_HELP := "In battle, a column at the left edge lists every play of the battle, the newest on top: spells, abilities, artifacts and attacks, framed blue for yours and red for the opponent's. Point at one (or tap it) to see the card and what it did to each character; the mouse wheel or a drag scrolls back. It replaces the icons of the turn's spells at the top left. Off: those icons, as in the original."
 
 ## The battle screen's rows: the battle panel's size (setting
@@ -8869,6 +8933,13 @@ func _battle_interface_rows(box: Control) -> void:
 		if battle_history != null: battle_history.visible = enabled
 		if notices != null: notices.icons_hidden = enabled)
 	_settings_row(box, "Play history", HISTORY_HELP, history_toggle)
+	var emotes_toggle := CheckButton.new()
+	emotes_toggle.name = "Emotes"
+	emotes_toggle.button_pressed = bool(settings.values.get("emotes", true))
+	emotes_toggle.toggled.connect(func(enabled: bool):
+		settings.values.emotes = enabled
+		if not enabled and emote_view != null: emote_view.clear())
+	_settings_row(box, "Emotes", EMOTES_HELP, emotes_toggle)
 	_settings_row(box, "Battle panel readouts", "On a wide screen, the free width of the battle panel beside the spells shows readouts switched with its arrows: the spellbook, the battle adviser with the chances to win, both heroes' graveyards and enchantments, and the battle camera. Off: that width stays an empty strip.", readouts_toggle)
 	var icons_toggle := CheckButton.new()
 	icons_toggle.name = "CastIcons"
@@ -11200,6 +11271,15 @@ func _place_hero_boxes() -> void:
 		hero_values[side].size = Vector2(77, 20)
 		hero_names[side].position = Vector2(x - 5, h - 137)
 		hero_names[side].size = Vector2(90, 20)
+	_place_emotes()
+
+## Where the heroes' remarks point: the portrait windows, on the screen.
+func _place_emotes() -> void:
+	if emote_view == null or hud_root == null or portraits.size() < 2: return
+	var windows: Array[Rect2] = []
+	for side in 2: windows.append(Rect2(hud_root.position + portraits[side].position * hud_root.scale, portraits[side].size * hud_root.scale))
+	emote_view.place(windows[0], windows[1], hud_root.scale.x)
+	_place_network_chat()
 
 ## The side whose hero panel stands on the left now.
 var _placed_left := 0
@@ -11669,16 +11749,133 @@ func _begin_network_duel(battle: ELDuel) -> void:
 	_start(network_duel.profile.id, {}, battle)
 	if network_duel.can_chat() and _network_battle_chat == null: _build_network_chat()
 
+# --- Emotes --------------------------------------------------------------------
+
+## The opponent is muted for this duel (every round of a network match).
+var _emote_muted := false
+## The network duel or map battle whose emotes the view listens to.
+var _emote_link: Object = null
+## A remark of the computer opponent waiting for its moment: {id, at}.
+var _emote_due := {}
+var _emote_ready_ms := 0
+## Seconds before the opponent greets, and answers the player.
+const EMOTE_GREETING_DELAY := 1.6
+const EMOTE_ANSWER_DELAY := 1.1
+## Between the player's own emotes to the computer; a network duel keeps its own.
+const EMOTE_PAUSE_MSEC := 3000
+
+## A battle opens: `fresh` at its very start, false for one that goes on.
+func _begin_emotes(fresh: bool) -> void:
+	if emote_view == null: return
+	emote_view.profile = profile
+	emote_view.clear()
+	_emote_due = {}
+	_emote_ready_ms = 0
+	# The rounds of one network match stay muted, another duel does not.
+	if network_duel == null or network_duel != _emote_link: _emote_muted = false
+	_find_emote_link()
+	var greeting := duel_emotes.begin(duel, 1 - _history_side(), fresh)
+	if not greeting.is_empty(): _emote_due = {"id": greeting, "at": elapsed + EMOTE_GREETING_DELAY}
+
+## The network duel or shared map battle being shown carries its players' emotes.
+func _find_emote_link() -> void:
+	var link: Object = network_duel if network_duel != null else (strategic_session.relay if _strategic_battle() else null)
+	if link == _emote_link: return
+	_emote_link = link
+	if link != null and link.has_signal("emote_received") and not link.is_connected("emote_received", _emote_received):
+		link.connect("emote_received", _emote_received)
+
+## Why nobody speaks in this battle, or whether the computer does: see
+## ELDuelEmotes.allowed.
+func _emote_context() -> Dictionary:
+	var game := _ai_game()
+	return {"option": bool(settings.values.get("emotes", true)), "level": _duel_ai_level(),
+		"watched": demo or mode_select.selected != 0, "auto": auto_combat, "replay": replay_player != null,
+		"tutorial": combat_tutorial != null or (game != null and game.tutorial and duel == _campaign_battle()),
+		"puzzle": _in_puzzle(), "network": network_duel != null or strategic_session != null, "hot_seat": _hot_seat(),
+		"beast": duel.heroes[1 - _history_side()].get("kind", "hero") == "monster"}
+
+func _computer_speaks() -> bool:
+	return duel != null and emote_view != null and duel_emotes.speaker >= 0 and not _emote_muted and ELDuelEmotes.allowed(_emote_context())
+
+## The computer opponent says `id` (never waited for).
+func _computer_says(id: String) -> void:
+	if id.is_empty() or not _computer_speaks(): return
+	var side := duel_emotes.speaker
+	emote_view.say(side, _t(duel_emotes.words(id, String(duel.heroes[side].get("faction", "")))))
+
+## A new turn shows, with what both players could see at its start.
+func _emote_turn(measured: Dictionary) -> void:
+	_computer_says(duel_emotes.turned(measured, not _computer_speaks()))
+
+func _emote_ending(winner: int) -> void:
+	if emote_view == null: return
+	emote_view.close_choice()
+	_emote_due = {}
+	_computer_says(duel_emotes.finished(winner))
+
+## Another player's emote: only that it is one of the six is taken from it.
+func _emote_received(side: int, id: String) -> void:
+	if duel == null or emote_view == null or side not in [0, 1] or not ELDuelEmotes.valid(id): return
+	if not bool(settings.values.get("emotes", true)) or side == emote_view.own or _emote_muted: return
+	_hero_says(side, id)
+
+## A player's hero says `id`: the same line on every screen, in each one's language.
+func _hero_says(side: int, id: String) -> void:
+	emote_view.say(side, _t(ELDuelEmotes.line(id, String(duel.heroes[side].get("faction", "")), profile.id, hash("%d %s %d" % [side, id, duel.turn_serial]) % 1000)))
+
+func _emote_chosen(id: String) -> void:
+	if duel == null or not ELDuelEmotes.valid(id): return
+	var own := emote_view.own
+	if own < 0 or not bool(settings.values.get("emotes", true)): return
+	if _emote_link != null:
+		if not _emote_link.has_method("send_emote"): return
+		# Too soon after the last one: the choice stays open.
+		if not _emote_link.send_emote(id):
+			emote_view.open_choice()
+			return
+	else:
+		if not _computer_speaks() and not _emote_muted: return
+		if Time.get_ticks_msec() < _emote_ready_ms:
+			emote_view.open_choice()
+			return
+		_emote_ready_ms = Time.get_ticks_msec() + EMOTE_PAUSE_MSEC
+		var answer := duel_emotes.answer(id) if not _emote_muted else ""
+		if not answer.is_empty(): _emote_due = {"id": answer, "at": elapsed + EMOTE_ANSWER_DELAY}
+	ELUiSounds.play(profile, ELCombatStrip.SOUND)
+	_hero_says(own, id)
+
+## Whether a long press on a portrait (or the hotkey) lets the player speak now.
+func _step_emotes() -> void:
+	if emote_view == null: return
+	_find_emote_link()
+	var own := -1
+	var talk := false
+	if duel != null and duel.phase != ELDuel.Phase.FINISHED and bool(settings.values.get("emotes", true)) and not _overlay_open():
+		if _emote_link != null:
+			own = int(_emote_link.get("local_side"))
+			talk = own >= 0 and _emote_link.has_method("can_emote") and _emote_link.can_emote()
+		elif _computer_speaks() or (_emote_muted and ELDuelEmotes.allowed(_emote_context())):
+			own = _history_side()
+			talk = true
+	emote_view.set_speakers(own, talk, _emote_muted)
+	_step_portrait_hold()
+	if not _emote_due.is_empty() and elapsed >= float(_emote_due.at):
+		var id: String = _emote_due.id
+		_emote_due = {}
+		_computer_says(id)
+
+func _emote_key() -> String:
+	if ELTouchInput.enabled or profile == null: return ""
+	var code := int(settings.hotkey_overrides(profile.id).get("emotes", ELSettings.hotkey_defaults(profile.id, "emotes")[0]))
+	return "" if code == KEY_NONE else OS.get_keycode_string(code)
+
 func _build_network_chat() -> void:
 	_network_battle_chat = ELNetworkChat.new()
 	ui.add_child(_network_battle_chat)
 	_network_battle_chat.build(network_duel)
 	ELUiSounds.cover(_network_battle_chat, network_duel.profile)
 	_network_battle_chat.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_network_battle_chat.offset_left = 24
-	_network_battle_chat.offset_top = -336
-	_network_battle_chat.offset_right = 454
-	_network_battle_chat.offset_bottom = -182
 	_network_battle_chat.hide()
 	_network_chat_button = Button.new()
 	_network_chat_button.focus_mode = Control.FOCUS_NONE
@@ -11689,10 +11886,21 @@ func _build_network_chat() -> void:
 	ui.add_child(_network_chat_button)
 	ELUiSounds.bind(_network_chat_button, network_duel.profile)
 	_network_chat_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_network_chat_button.offset_left = 24
-	_network_chat_button.offset_top = -174
-	_network_chat_button.offset_right = 136
-	_network_chat_button.offset_bottom = -142
+	_place_network_chat()
+
+## The chat and its button stand over the hand, beside the hero panel: clear
+## of the portrait, of the control in its corner and of what the hero says,
+## at every battle interface size.
+func _place_network_chat() -> void:
+	if _network_battle_chat == null or _network_chat_button == null or hud_root == null: return
+	var left := 138.0 * hud_root.scale.x
+	var base := -68.0 * hud_root.scale.x
+	for row: Array in [[_network_chat_button, 0.0, 32.0, 112.0], [_network_battle_chat, 40.0, 154.0, 430.0]]:
+		var control: Control = row[0]
+		control.offset_left = left
+		control.offset_right = left + float(row[3])
+		control.offset_bottom = base - float(row[1])
+		control.offset_top = control.offset_bottom - float(row[2])
 
 func _network_chat_posted(side: int, line: String) -> void:
 	if network_duel.profile.id == "el1":

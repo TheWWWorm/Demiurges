@@ -53,6 +53,8 @@ extends RefCounted
 ## "battle_interface": the battle panel's size (0 automatic, the sharpest
 ## size near the panel's former one; 1..4 one, one and a half, two or three
 ## screen pixels per original pixel; ELHudFrame.SIZES).
+## "emotes": heroes speak in bubbles at their portraits in battle (ELDuelEmotes):
+## the Smarter computer opponent's remarks and network players' emotes.
 ## "battle_gap", "battle_gap_2", "battle_gap_3": what the battle panel's
 ## readout panels show on a wide screen, first to third (each the slide of
 ## ELCombatGapPanel.SLIDES last chosen with its arrows; at first the
@@ -112,7 +114,7 @@ const SHARED := {"ambience": 0.55, "shadows": true, "soft_shadows": false, "cont
 	"astronomical_events": true, "astronomical_events_on": true, "research_rules": false,
 	"day_night_cycle": true, "day_night_preview": 0, "day_night_length": 2,
 	"window_mode": 1, "window_width": 0, "window_height": 0, "frame_rate": 0,
-	"upscaler": 0, "upscale_quality": 1, "frame_generation": false, "ray_reconstruction": false, "battle_interface": 0, "battle_gap": 0, "battle_gap_2": 2, "battle_gap_3": 1, "battle_readouts": true, "battle_history": true, "camera_drag_lock": false, "edge_rotate": false,
+	"upscaler": 0, "upscale_quality": 1, "frame_generation": false, "ray_reconstruction": false, "battle_interface": 0, "battle_gap": 0, "battle_gap_2": 2, "battle_gap_3": 1, "battle_readouts": true, "battle_history": true, "emotes": true, "camera_drag_lock": false, "edge_rotate": false,
 	"sharper_icons": true, "sharper_interface": true, "sharper_textures": false, "sharper_declined": "", "sharper_startup_all": false}
 const EDITION := {"music": 0.55, "effects": 0.8, "movies": 2, "blood": true, "map_tooltips": true, "autosave": true,
 	"heroes_voices": true, "ambient_sounds": true, "adventure_fast": false, "animated_objects": true,
@@ -144,6 +146,7 @@ const HOTKEYS := {
 	"reset_camera": ["Battle", "Reset camera", [KEY_R], [KEY_R]],
 	"first_person": ["Battle", "First-person view (walk the field)", [KEY_F], [KEY_F]],
 	"combat_log": ["Battle", "Combat log", [KEY_L], [KEY_L]],
+	"emotes": ["Battle", "Speak to the opponent", [KEY_T], [KEY_T]],
 	"artifacts": ["Battle", "Show artifacts", [], [KEY_A]],
 	"hand": ["Battle", "Show spells in hand", [], [KEY_H]],
 	"enchantments": ["Battle", "Show enchantments", [], [KEY_E]],

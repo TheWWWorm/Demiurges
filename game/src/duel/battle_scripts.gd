@@ -288,13 +288,18 @@ func drain() -> bool:
 	return count > 0
 
 func _execute(action: Dictionary) -> void:
-	var d := duel()
+	var note := carry_out(duel(), action)
+	if not note.is_empty(): notes.append(note)
+
+## Does one queued action on a duel. Returns why it came to nothing, or "".
+static func carry_out(d: ELDuel, action: Dictionary) -> String:
 	var side := int(action.side)
 	match action.op:
 		"cast", "cast_fx":
 			if not d.cast_free(side, str(action.card), action.get("targets", []), action.op == "cast_fx"):
-				notes.append("Script %s by side %d dropped: %s" % [action.card, side, d.error])
+				var why := d.error
 				d.error = ""
+				return "Script %s by side %d dropped: %s" % [action.card, side, why]
 		"add_card":
 			# EL2 `` → `` queues ``, which runs ``:
 			# a DrawSpell, so the card enters the hand rail at the left.
@@ -304,6 +309,7 @@ func _execute(action: Dictionary) -> void:
 			var delta := int(action.value) - int(d.heroes[side].mana)
 			d.heroes[side].mana = int(action.value)
 			if delta != 0: d._emit({"kind": "ether", "side": side, "amount": delta, "script": true})
+	return ""
 
 func _player(value: Variant) -> int:
 	if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or int(value) not in [0, 1]:
@@ -415,6 +421,9 @@ func _native(args: Array, name: String) -> Array:
 		"ExGetSyncRandom":
 			var low := _integer(first)
 			var high := _integer(args[1] if args.size() > 1 else low)
+			# A look ahead rolls nothing: what a roll would lead to is told by
+			# its odds (ELScriptTurns), and the duel's chances stay where they are.
+			if search_only: return [float((low + high) / 2)]
 			# The duel's synchronised generator, so scripts share its stream.
 			return [float(low + d.random_index(high - low + 1))]
 	return []

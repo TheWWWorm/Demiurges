@@ -7,7 +7,7 @@ extends SceneTree
 ## They don't depend on each other and can run at the same time. With --relay
 ## the sessions meet by room code on that server instead of directly.
 
-const PARTS := ["room", "day", "battles", "leaves", "planning", "clock", "silent", "bad", "saves", "full", "defeat", "last", "night"]
+const PARTS := ["room", "day", "battles", "leaves", "planning", "clock", "silent", "bad", "saves", "full", "defeat", "last", "night", "emotes"]
 const MAP := "mmission07"
 const BIG_MAP := "mmission06"
 
@@ -625,6 +625,93 @@ func _part_night() -> void:
 	check(await _day(2), "the night goes on when the visitor leaves")
 	b.queue_free()
 	_same_worlds("after the night")
+	check(_nobody_closed(), "nobody else was dropped (%s)" % str(closed.values()))
+
+## Remarks in the battles: between two guests while the host watches, and
+## between the host and a guest who then leaves.
+func _part_emotes() -> void:
+	check(await _match(2), "a match of three starts")
+	if sessions.size() < 3: return
+	var host := sessions[0]
+	var a := sessions[1]
+	var b := sessions[2]
+	var heard := {}
+	for session: ELStrategicSession in sessions:
+		heard[session] = []
+		session.relay.emote_received.connect(func(side: int, id: String): heard[session].append([side, id]))
+	var fresh := func():
+		for session: ELStrategicSession in sessions:
+			heard[session].clear()
+			session.relay._emotes_sent = ELNetworkDuel.EmoteBudget.sending()
+			for side in 2: session.relay._emotes_heard[side] = ELNetworkDuel.EmoteBudget.hearing()
+	var states := func() -> Array:
+		return sessions.map(func(s): return [s.relay.digest(), s.relay.sequence, s.relay._queue.size(), s.relay._phase_deadline])
+	check(sessions.all(func(s): return not s.relay.can_emote() and not s.relay.send_emote("wow")), "nobody to greet outside a battle")
+	_make_enemies()
+	var spots := _pairs(2)
+	var order := _duel_order(a, b.link.local_player, spots[0])
+	await _republish()
+	# Nobody plays by itself: the battle stands still for the comparison.
+	_frozen.append_array([a, b])
+	check(_order(order) and _end_all(), "one guest attacks the other")
+	check(await _until(func(): return host.observes_battle() and sessions.all(func(s): return s.battle_started), 40.0), "the guests' battle starts")
+	var mine := a.relay.local_side
+	check(a.relay.can_emote() and b.relay.can_emote() and not host.relay.can_emote() and not host.relay.send_emote("wow"), "both can greet each other, and who watches cannot")
+	var before: Array = states.call()
+	fresh.call()
+	check(a.relay.send_emote("greetings") and b.relay.send_emote("threaten"), "both do")
+	await _until(func(): return heard[host].size() == 2 and not heard[a].is_empty() and not heard[b].is_empty(), 5.0)
+	check(heard[b] == [[mine, "greetings"]] and heard[a] == [[1 - mine, "threaten"]], "and hear each other (%s, %s)" % [heard[a], heard[b]])
+	check(heard[host].size() == 2 and heard[host].has([mine, "greetings"]) and heard[host].has([1 - mine, "threaten"]), "who watches hears both (%s)" % str(heard[host]))
+	fresh.call()
+	check(range(4).map(func(_i): return a.relay.send_emote("wow")) == [true, true, false, false] and not a.relay.send_emote("hello"), "a third remark at once is refused")
+	await _until(func(): return heard[b].size() == 2, 5.0)
+	# A modified game: too many, malformed and unknown ones, for other battles
+	# and for the other side.
+	fresh.call()
+	var id := host.relay.battle_id
+	for i in 90: a.link._send(["emote", id, "wow"])
+	await _until(func(): return false, 0.7)
+	check(heard[b].size() in [4, 5] and heard[host].size() == heard[b].size(), "of 90 remarks at once %d are passed on" % heard[b].size())
+	fresh.call()
+	for bad: Array in [["emote"], ["emote", id], ["emote", id, 5], ["emote", id, null], ["emote", id, ["wow"]], ["emote", id, "x".repeat(3000)], ["emote", id, "a_later_version"],
+		["emote", id + 1, "wow"], ["emote", -1, "wow"], ["emote", "wow", id], ["emote", id, 0, "wow"], ["say", ELNetworkStrategy.EMOTES]]: a.link._send(bad)
+	var guest := host.link._guest_at(b.link.local_player)
+	for bad: Array in [["emote"], ["emote", id, mine], ["emote", id, 7, "wow"], ["emote", id, mine, "a_later_version"], ["emote", id, mine, {}], ["emote", id + 1, mine, "wow"],
+		["emote", id, 1 - mine, "wow"]]: host.link._send_to(guest, bad)
+	await _until(func(): return false, 0.7)
+	check(heard.values().all(func(list: Array): return list.is_empty()), "malformed and unknown ones are left out (%s)" % str(heard.values()))
+	check(states.call() == before and _nobody_closed() and notices.is_empty(), "the battle is the same and nobody was dropped for them (%s)" % str(closed.values()))
+	# A guest with an earlier version is sent nothing, and the others know.
+	guest.emotes = false
+	host.link._hears_emotes(host.link._guest_at(a.link.local_player))
+	check(await _until(func(): return not a.relay.can_emote(), 5.0) and not a.relay.send_emote("wow"), "a player with an earlier version cannot be greeted")
+	host.link.send_emote(id, mine, "wow", a.link.local_player)
+	await _until(func(): return false, 0.3)
+	check(heard[b].is_empty(), "and is sent nothing")
+	b.link._send(["say", ELNetworkStrategy.EMOTES])
+	check(await _until(a.relay.can_emote, 5.0), "a version that knows them says so")
+	# The battle goes on, and the next day's is with the host.
+	_frozen.clear()
+	check(await _day(2), "the battle ends and the next day comes")
+	order = _duel_order(b, host.link.local_player, spots[1])
+	await _republish()
+	check(_order(order) and _end_all(), "a guest attacks the host")
+	check(await _until(func(): return sessions.all(func(s): return s.battle_started and s.relay.battle_id == id + 1), 60.0), "the next battle starts")
+	_frozen.append_array(sessions)
+	await _until(func(): return host.relay.can_emote() and b.relay.can_emote(), 5.0)
+	check(host.relay.can_emote() and b.relay.can_emote() and not a.relay.can_emote(), "the host and a guest can greet each other")
+	fresh.call()
+	check(host.relay.send_emote("oops") and b.relay.send_emote("thanks"), "both do")
+	await _until(func(): return heard[a].size() == 2 and not heard[host].is_empty() and not heard[b].is_empty(), 5.0)
+	check(heard[b] == [[host.relay.local_side, "oops"]] and heard[host] == [[b.relay.local_side, "thanks"]] and heard[a].size() == 2, "and are heard by all three (%s)" % str(heard.values()))
+	sessions.erase(b)
+	b.queue_free()
+	await _until(func(): return notices.has(host) and notices.has(a), 20.0)
+	check(not host.relay.can_emote() and not host.relay.send_emote("wow"), "nobody to greet when the other player has left")
+	_frozen.clear()
+	check(await _day(3), "the day after comes")
+	_same_worlds("after the battles")
 	check(_nobody_closed(), "nobody else was dropped (%s)" % str(closed.values()))
 
 ## Eight people on the largest map, and what a checkpoint costs there.

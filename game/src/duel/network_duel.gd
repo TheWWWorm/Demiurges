@@ -12,6 +12,9 @@ signal sealed_confirmed()
 signal round_ready()
 signal chat_opened()
 signal chat_posted(side: int, text: String)
+## The other player's hero makes a remark (an ELDuelEmotes id). `side` is that
+## player's; what this player sends with send_emote is not announced here.
+signal emote_received(side: int, id: String)
 signal closed(reason: String)
 ## Shown over a running duel: the guest dropped, or came back.
 signal connection_notice(text: String)
@@ -34,6 +37,9 @@ const CLOCK_GRACE_MSEC := 3000
 ## How long past the end of the other player's time to build a sealed deck
 ## their choice may still take to arrive.
 const SEALED_GRACE_SECONDS := 20
+## What this version can do beyond VERSION, told after the connection in a form
+## that games without it ignore (see _enable_chat).
+const EMOTES := "emotes"
 const CUSTOM_FIELDS := ["faction", "resource_level", "level", "specialization", "skills", "cards", "runes", "reserve", "artifacts"]
 const FIELDS := {
 	"cast": ["hand_index", "target", "grave", "power", "card"],
@@ -46,6 +52,34 @@ const FIELDS := {
 	"surrender": [],
 }
 
+## How often a player may make a remark: a few at once, then one at a time.
+class EmoteBudget:
+	var most: int
+	var refill_msec: int
+	var left: float
+	var at := Time.get_ticks_msec()
+
+	func _init(burst: int, refill: int) -> void:
+		most = burst
+		refill_msec = refill
+		left = burst
+
+	## The sender's own limit.
+	static func sending() -> EmoteBudget:
+		return EmoteBudget.new(2, 2500)
+
+	## The receiver's is looser, as a slow connection delivers in bunches.
+	static func hearing() -> EmoteBudget:
+		return EmoteBudget.new(4, 2000)
+
+	func take() -> bool:
+		var now := Time.get_ticks_msec()
+		left = minf(most, left + float(now - at) / refill_msec)
+		at = now
+		if left < 1.0: return false
+		left -= 1.0
+		return true
+
 var profile: ELProfile
 var duel: ELDuel
 var match_state: ELDuelMatch
@@ -54,6 +88,10 @@ var local_side := 0
 var live := false
 var chat_history: Array[Dictionary] = []
 var _chat_enabled := false
+## Whether the game at the other end of this connection knows emotes.
+var _remote_emotes := false
+var _emotes_sent := EmoteBudget.sending()
+var _emotes_heard := EmoteBudget.hearing()
 var _peer: MultiplayerPeer
 ## A room code: play through the online relay instead of a direct address.
 var relay_room := ""
@@ -288,6 +326,7 @@ func _settle_loss() -> void:
 	var id := _lost
 	_lost = 0
 	if id == 0 or id != _remote or not _departure.is_empty(): return
+	_remote_emotes = false
 	if local_side == 0 and _rejoin_deadline > 0:
 		# A rejoin attempt that dropped before finishing; keep waiting.
 		_remote = 0
@@ -465,8 +504,14 @@ func _receive(packet: Array) -> void:
 			if local_side != 1 or not live or packet.size() != 5 or _pending.size() >= MAX_PENDING: return _invalid()
 			_pending.append(packet)
 		"chat":
-			if can_chat() and packet.size() == 2 and packet[1] is String and packet[1].length() <= MAX_CHAT_LENGTH:
+			if can_chat() and packet.size() == 3 and packet[2] is Array: _remote_emotes = packet[2].has(EMOTES)
+			elif can_chat() and packet.size() == 2 and packet[1] is String and packet[1].length() <= MAX_CHAT_LENGTH:
 				_post_chat(1 - local_side, _clean_chat(packet[1]))
+		"emote":
+			# Only for show: whatever is wrong with one, it is left out and the
+			# duel goes on. Later versions may know more of them.
+			if can_emote() and packet.size() == 2 and ELDuelEmotes.valid(packet[1]) and _emotes_heard.take():
+				emote_received.emit(1 - local_side, packet[1])
 		"reject":
 			var code: Variant = packet[1] if packet.size() == 2 else ""
 			if code == "preset": _failure = "A hero preset does not meet the match rules."
@@ -582,8 +627,12 @@ func _drop_rejoiner() -> void:
 	_resume_due = false
 	_turning_away = false
 
+## Also tells the other game what this one can do. Games that don't know the
+## longer chat message skip it, and are sent nothing they would refuse.
 func _enable_chat() -> void:
 	_chat_enabled = true
+	_remote_emotes = false
+	_send(["chat", "", [EMOTES]])
 	chat_opened.emit()
 
 func can_chat() -> bool:
@@ -597,6 +646,20 @@ func send_chat(value: String) -> bool:
 	if not _failure.is_empty(): return false
 	_post_chat(local_side, line)
 	return true
+
+## Whether there is somebody to send emotes to: the duel is on, the other player
+## is connected and has a version that shows them. The short wait between two
+## emotes doesn't count here; send_emote refuses during it.
+func can_emote() -> bool:
+	return live and _remote_emotes and _remote != 0 and _rejoin_deadline == 0 and can_chat()
+
+## Sends a remark (an ELDuelEmotes id) to the other player. False when it was
+## not sent: too soon after the last ones, or see can_emote. Emotes are not
+## part of the duel: no command, no recording, no clock.
+func send_emote(id: String) -> bool:
+	if not can_emote() or not ELDuelEmotes.valid(id) or not _emotes_sent.take(): return false
+	_send(["emote", id])
+	return _failure.is_empty()
 
 static func _clean_chat(value: String) -> String:
 	var line := ""
@@ -899,6 +962,7 @@ func close(at_exit := false) -> void:
 		else: _peer.close()
 	_peer = null
 	_chat_enabled = false
+	_remote_emotes = false
 	chat_history.clear()
 	_selection = null
 	sealed = ELSealed.OFF

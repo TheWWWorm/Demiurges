@@ -84,6 +84,9 @@ func _ready() -> void:
 	link.battle_received.connect(_received_battle)
 	relay.outbound.connect(func(id: int, payload: Array):
 		if not link.local_authority and not link.send_battle(id, payload): relay.transport_failed())
+	relay.opponent_hears = _opponent_hears
+	relay.emote_sent.connect(func(id: int, emote: String): link.send_emote(id, relay.local_side, emote, link.local_player))
+	link.emote_received.connect(_received_emote)
 	relay.failed.connect(link.abort)
 	relay.refused.connect(_battle_refused)
 	relay.host_finished.connect(func(_id: int, _winner: int): _finished = true)
@@ -848,6 +851,18 @@ func _received_guest_battle(player: int, id: int, payload: Array) -> void:
 			_start_battle_if_ready()
 	elif id == relay.battle_id and battle_started and _side_of(player) >= 0: good = relay.receive(id, payload, _side_of(player))
 	if not good: link.drop_player(player)
+
+func _opponent_hears() -> bool:
+	if not battle_started or director == null or director.encounter == null: return false
+	var hero := director.encounter.opponent_id if relay.local_side == 0 else director.encounter.hero_id
+	return link.can_emote_to(int(director.state.object(hero).get("owner", 0)))
+
+## Shown here, and passed on by the host to the other guests. It may arrive
+## before the battle opens or after it ended, and is then left out.
+func _received_emote(player: int, id: int, side: int, emote: String) -> void:
+	if not battle_started or relay.duel == null: return
+	if link.is_host: side = _side_of(player)
+	if relay.receive_emote(id, side, emote) and link.is_host: link.send_emote(id, side, emote, player)
 
 func _start_battle_if_ready() -> void:
 	if battle_started or not _own_battle_ready: return

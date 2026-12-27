@@ -97,6 +97,13 @@ var scripts_began := false
 var script_turns := {}
 ## On such a copy, the cards each hero held when a script last counted them.
 var script_kept := [0, 0]
+## On such a copy, the marks of the scripts' expected answers that are set,
+## the creatures each hero has coming back to it, and what the scripts asked
+## for that is still to be done (as in ELBattleScripts.queue).
+var script_marks := 0
+var script_later: Array = [[], []]
+var script_owed: Array[Dictionary] = []
+var _paying_scripts := false
 ## Whether battle scripts act on this duel at turns or after its events
 ## (scripted casts, cards, ether): set when a script with such hooks is in
 ## play beyond the artifact tracker (ELBattleScripts.acts_on_turns), and the
@@ -365,7 +372,8 @@ func _opening_draw(side: int, index: int) -> bool:
 
 const GLOBAL_BATTLE_EFFECTS := ["LGWR", "RLWP", "FRGF", "HSTL"]
 const EL1_ARTIFACT_ROUND_EVENTS := {"ARUE": 1, "ARUL": -1}
-const EL1_TURN_EVENTS := ["CRDS"]
+## The events that may strike by chance as a turn begins.
+const EL1_TURN_EVENTS := ["CRDS", "ADMN", "CRRG", "ENDS"]
 
 ## EL1 applies the battle-opening event to each side's artifact
 ## usable-from round, clamped at zero. The binary's ARUE/ARUL signs
@@ -876,9 +884,16 @@ func targetable(id: int) -> bool:
 func in_plane(id: int) -> bool:
 	return creatures.has(id) and creatures[id].get("plane", false)
 
+## Creatures in the Colourless Plane looked at as if their coloured enchantments worked there:
+## the search tells its engine what each would give (ELCombatBrain.ask).
+var woken := {}
+## And creatures as they are before a delusion turns power and health about and an alpha strike
+## caps health: the engine has the last word on those itself.
+var plain_view := false
+
 ## Coloured enchantments stay attached but have no effect in the Colourless Plane.
 func _enchantment_active(holder: int, card: String) -> bool:
-	return holder < 2 or profile.id != "el2" or not in_plane(holder) or not coloured_enchantment(card)
+	return holder < 2 or woken.has(holder) or profile.id != "el2" or not in_plane(holder) or not coloured_enchantment(card)
 
 func coloured_enchantment(card: String) -> bool:
 	return profile.table("CombatSpells").get(card, {}).get("Color", "") in ["Red", "Green", "Blue", "Black"]
@@ -1322,6 +1337,7 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 	_resolve_spell(side, card, rule, target, grave_index, extra_ether, traps, true, cast_target)
 	_spell_paid = -1
 	if scripts != null: scripts.dispatch("CHook_OnVisualPostSpellCast", _post_cast_arguments(side, card, null, target, extra_ether))
+	if _answered(): _answer_scripts("cast", side, card, target, true)
 	_finish_action()
 	return true
 
@@ -1389,6 +1405,7 @@ func cast_free(side: int, card: String, args: Array, presented: bool) -> bool:
 	_spell_paid = -1
 	_acting = -1
 	if scripts != null: scripts.dispatch("CHook_OnVisualPostSpellCast", _post_cast_arguments(side, card, null if presented else 1.0, target, extra_ether))
+	if _answered(): _answer_scripts("cast", side, card, target)
 	_finish_action()
 	return true
 
@@ -2056,7 +2073,7 @@ func can_attack(id: int, declared := false) -> bool:
 		and global_enchantment_count("FOGG") + global_enchantment_count("WLDT") + global_enchantment_count("EWLD") == 0 and not _forest_holds(id, 1 - attacker)
 
 func can_declare_attack(id: int) -> bool:
-	return not attacks.has(id) and can_attack(id) and attack_cost(id) <= int(heroes[attacker].mana) \
+	return not attacks.has(id) and can_attack(id) and attack_cost(id) <= available_mana(attacker) \
 		and (not has_flag(id, "TeamAttack") or _team_partner(id))
 
 ## Dense, Dark and Ancient Forest: the highest power an opposing creature
@@ -2099,7 +2116,8 @@ func _toggle_attack_now(id: int) -> bool:
 	else:
 		if has_flag(id, "TeamAttack") and not _team_partner(id): return _fail("A guard can attack only together with a creature of its race.")
 		var tax := attack_cost(id)
-		if tax > heroes[attacker].mana: return _fail("Not enough ether to send this creature into attack.")
+		# A script can leave a hero owing ether; what is free needs none.
+		if tax > available_mana(attacker): return _fail("Not enough ether to send this creature into attack.")
 		_spend_ether(attacker, tax)
 		# A positive attack-assignment tax queues LoseMana at the declared
 		# attacker after the ether is spent (EL1 -, Target =
@@ -2540,11 +2558,18 @@ func _use_ability_hooked(id: int, ability: String, target := -1, enchantment_id 
 		for i in listed.size():
 			if listed[i].key == ability: index = i
 	var side := int(entity(id).get("owner", id)) if not entity(id).is_empty() else -1
+	var user := _answered_card(id)
+	var ability_first := false
+	if id >= 2 and _answered():
+		var offered := abilities(id)
+		ability_first = not offered.is_empty() and offered[0].key == ability
 	var previous := _log_source_card
 	if not searching: _log_source_card = String(entity(id).get("card", ""))
 	var ok := _use_ability(id, ability, target, enchantment_id, amount)
 	_log_source_card = previous
 	if not ok: return false
+	if ability_first and target >= 2: _answer_scripts("ability", side, user, target)
+	if ability_first: _drain_scripts()
 	if index >= 0:
 		var arguments: Array = [float(side), float(id), float(index)]
 		if target >= 0: arguments.append(float(target))
@@ -3204,6 +3229,7 @@ func creature_stats(c: Dictionary, additional_gas := 0) -> Vector2i:
 	var twisted := int(c.get("twisted", 0))
 	power -= twisted
 	lethal += twisted
+	if plain_view: return Vector2i(maxi(0, power), maxi(0, maxi(1, toughness) - lethal))
 	# Delusion swaps power and toughness last (an even number cancels); a
 	# swapped toughness has no minimum of one, so a 0-power creature dies.
 	# Ordinary creature stats clamp after all modifiers, not after each one.
@@ -3767,9 +3793,10 @@ func _begin_attack(draw_card: bool) -> void:
 		var eligible: Array[Dictionary] = army(attacker)
 		if not eligible.is_empty() and random_index(10) == 5:
 			var victim: int = int(eligible[random_index(eligible.size())].id)
-			if creatures.has(victim):
+			if creatures.has(victim) and not searching:
 				_damage(victim, maxi(0, int(creatures[victim].toughness) - int(creatures[victim].damage)))
-	ELAstronomicalEvents.turn_start(self)
+	if searching: _pass_over_event()
+	else: ELAstronomicalEvents.turn_start(self)
 	# Non-Pale creatures sent to the plane return at their original owner's turn.
 	for c: Dictionary in creatures.values():
 		if in_plane(c.id) and not pale(c.id) and origin(c.id) == attacker: plane_change(c.id, false)
@@ -3856,15 +3883,33 @@ func _begin_attack(draw_card: bool) -> void:
 	_emit({"kind": "phase", "side": attacker, "phase": "attack", "round": round_number, "ether": hero.mana})
 	changed.emit()
 
+## A look ahead knows nothing of the event that may strike as a turn begins: it
+## takes none to. The rolls are made all the same, since those that follow deal
+## the cards to come.
+func _pass_over_event() -> void:
+	if profile.id != "el1" or not setup.get("astronomical_events", false): return
+	var may := false
+	match str(setup.get("combat_event", "")):
+		"ADMN": may = true
+		"CRDS": may = army(attacker).any(func(c: Dictionary) -> bool: return not in_plane(int(c.id)))
+		"CRRG": may = army(attacker).size() < 10 and heroes[attacker].grave.any(func(card: String) -> bool: return profile.table("CombatCreatures").has(card))
+		"ENDS":
+			for holder: int in [0, 1] + creatures.keys():
+				for e: Dictionary in entity(holder).get("enchantments", []): may = may or dispellable(holder, e, true)
+	if may and random_index(100) < ELAstronomicalEvents.TRIGGER_CHANCE and setup.combat_event != "ADMN": random_index(1)
+
 ## On a lookahead copy: what the battle scripts are expected to do as this
-## turn begins (`script_turns`).
+## turn begins (`script_turns`). As in the scripts, what they cast, deal and
+## give waits until all of them have looked at the position (`_drain_scripts`).
 func _foreseen_turn() -> void:
-	for i in int(script_turns.draws.get([attacker, int(heroes[attacker].turns)], 0)): _draw(attacker)
+	var returned := false
 	for event: Dictionary in script_turns.events:
 		if int(event.side) != attacker or int(event.turn) != int(heroes[attacker].turns): continue
 		if phase == Phase.FINISHED: return
 		var by := int(event.by)
 		var amount := int(event.amount)
+		if event.do == "lower": script_marks &= ~(1 << int(event.mark))
+		elif event.has("mark") and not script_marks & (1 << int(event.mark)): continue
 		match String(event.do):
 			"cast":
 				var target := int(event.target)
@@ -3873,10 +3918,15 @@ func _foreseen_turn() -> void:
 					for id: int in creatures:
 						if origin(id) == by and (target < 0 or id < target): target = id
 					if target < 0: continue
-				cast_free(by, event.card, ([target] if target >= 0 else []) + ([amount] if variable_power(event.card) else []), false)
-			"give": _give_card(by, event.card, -1, true)
-			"ether": heroes[by].mana = maxi(0, int(heroes[by].mana) + amount)
+				_owe_cast(by, event.card, ([target] if target >= 0 else []) + ([amount] if variable_power(event.card) else []), event.get("shown", false))
+			"upkeep":
+				if _enchantment_count(by, event.card) < amount: _owe_cast(by, event.card, [int(event.target)] if int(event.target) >= 0 else [], event.get("shown", false))
+			"give": script_owed.append({"op": "add_card", "side": by, "card": event.card})
+			"draw":
+				for i in amount: _owe_cast(by, "DRCD", [by])
+			"ether": script_owed.append({"op": "set_mana", "side": by, "value": maxi(0, int(heroes[by].mana) + amount)})
 			"links": script_channels(by, maxi(0, int(heroes[by].channels) + amount))
+			"floor": script_channels(by, maxi(int(heroes[by].channels), amount))
 			"even":
 				var most := maxi(int(heroes[0].channels), int(heroes[1].channels))
 				for side in 2: script_channels(side, most)
@@ -3885,16 +3935,82 @@ func _foreseen_turn() -> void:
 			"count": script_kept[by] = heroes[by].hand.size()
 			"forget":
 				if heroes[by].hand.size() > 1:
-					cast_free(by, "MDWP", [by], false)
-					cast_free(by, "DRCD", [by], false)
+					_owe_cast(by, "MDWP", [by])
+					_owe_cast(by, "DRCD", [by])
 			"raise":
 				if army(by).size() >= 10: continue
 				for place in heroes[by].grave.size():
 					if not heroes[by].grave[place] in ["WRSP", "SHSP", "CLSP", "WZSP"]: continue
-					cast_free(by, event.card, [by, place], false)
+					_owe_cast(by, event.card, [by, place])
 					break
+			"return":
+				if script_later[by].is_empty(): continue
+				returned = true
+				_owe_cast(by, script_later[by][0], [])
 		error = ""
+	if returned: script_later[attacker].remove_at(0)
 	_check_winner()
+	_drain_scripts()
+
+func _owe_cast(side: int, card: String, targets: Array, shown := false) -> void:
+	script_owed.append({"op": "cast_fx" if shown else "cast", "side": side, "card": card, "targets": targets})
+
+## Takes up what the battle scripts are expected to do (ScriptTurns.of), for
+## the lookahead copies made of this duel.
+func expect_scripts(turns: Dictionary) -> void:
+	script_turns = turns
+	script_kept = turns.get("kept", [0, 0]).duplicate()
+	script_marks = int(turns.get("marks", 0))
+	script_later = turns.get("later", [[], []]).duplicate(true)
+
+## Whether what happens on this copy is told to the scripts' expected answers.
+func _answered() -> bool:
+	return searching and not script_turns.is_empty() and not script_turns.get("answers", []).is_empty()
+
+## On a lookahead copy: what the battle scripts make of a card cast, a
+## creature's death or arrival, or its ability used (ScriptTurns, `answers`).
+## `it` is the creature that arrived, or what the card or ability was aimed at.
+func _answer_scripts(on: String, side: int, card: String, it := -1, played := false, back := -1) -> void:
+	const HOW := preload("res://src/duel/script_turns.gd")
+	for answer: Dictionary in script_turns.answers:
+		if answer.on != on or (answer.own and int(answer.me) != side) or (answer.get("foe", false) and int(answer.me) == side): continue
+		if answer.has("turns") and not answer.turns.has(int(heroes[answer.me].turns)): continue
+		var how := int(answer.how)
+		var mark := 1 << int(answer.mark) if int(answer.mark) >= 0 else 0
+		if how & HOW.TURNS and script_marks & mark:
+			script_marks &= ~mark
+			continue
+		var cards: Array = answer.cards
+		if not (cards.is_empty() or cards.has(card) or _answered_kind(cards[0], on, card, it)): continue
+		if how & HOW.PLAYED and not played: continue
+		if how & HOW.PALE and (it < 2 or not pale_card(_answered_card(it))): continue
+		if how & HOW.CLEARS:
+			script_marks &= ~mark
+			continue
+		if how & HOW.ONCE and script_marks & mark: continue
+		if how & (HOW.ONCE | HOW.TURNS): script_marks |= mark
+		if how & HOW.LATER and back >= 0: script_later[back].append(card)
+		if int(answer.hurts) > 0: script_damage(int(answer.whom), int(answer.hurts), 0)
+		for called: Array in answer.casts:
+			var target := int(called[2])
+			if target == HOW.IT: target = it
+			_owe_cast(int(called[1]) if int(called[1]) >= 0 else side, called[0], [target] if target >= 0 else [], called.size() > 3)
+
+## Whether an answer that goes by a kind of card (ScriptTurns) is called for.
+func _answered_kind(kind: String, on: String, card: String, it: int) -> bool:
+	match kind:
+		"sorcery", "enchantment", "creature": return on == "cast" and String(profile.table("CombatSpells").get(card, {}).get("Class", "")).to_lower() == kind
+		"pale_caster", "pale_fighter":
+			if not creatures.has(it) or not pale_card(card): return false
+			var health := ELBattleScripts.base_stat(self, it, 1)
+			return health > 3 if kind == "pale_fighter" else health < 4 and card != "SMFX"
+	return false
+
+func _answered_card(id: int) -> String:
+	return String(creatures[id].card) if creatures.has(id) else ""
+
+func pale_card(card: String) -> bool:
+	return not card.is_empty() and ELCatalog.flags(profile.table("CombatCreatures")[card]).has("Outerplanar")
 
 ## Second game: each Gift on a creature the hero controls brings its ether
 ## disturbance two turns earlier.
@@ -4044,6 +4160,7 @@ func _summon(side: int, card: String, after_death := -1) -> void:
 		if scripts.search_only: scripts.bind(self)
 		scripts.summoned(side, card, int(creature.id))
 		if not creatures.has(creature.id): return
+	if _answered(): _answer_scripts("summon", side, card, int(creature.id))
 	_untold_arrivals[int(creature.id)] = after_death
 	if not ELCatalog.creature_aura(profile, card).is_empty() or global_enchantment_count("WRBN") > 0: _refresh_armies()
 	else: _refresh_stats(creature)
@@ -4699,6 +4816,7 @@ func _remove_creature(id: int, kind: String) -> void:
 				if e.card == "WTLK" and int(e.get("link", -1)) == id: visual_leaving.append(e)
 		for e: Dictionary in visual_leaving: scripts.dispatch("CHook_OnVisualRemoveEnchantment", [e.card, float(id)])
 		scripts.dispatch("CHook_OnVisualCreatureDeath", [dead.card, float(id), null if kind == "death" else 1.0, 1.0 if kind == "unsummon" else null, float(true_owner), float(dead.owner)])
+	if kind == "death" and _answered(): _answer_scripts("death", int(dead.owner), String(dead.card), -1, false, true_owner)
 	var pending := _lifecycle_entries(true, dead)
 	for entry: Dictionary in pending:
 		if entry.get("temporary", false):
@@ -4847,6 +4965,16 @@ func _apply_console_action(action: Dictionary) -> bool:
 
 ## Resolves queued script actions before anyone acts again.
 func _drain_scripts() -> void:
+	if not script_owed.is_empty() and not _paying_scripts:
+		_paying_scripts = true
+		var done := 0
+		while not script_owed.is_empty() and phase != Phase.FINISHED and done < ELBattleScripts.DRAIN_LIMIT:
+			ELBattleScripts.carry_out(self, script_owed.pop_front())
+			done += 1
+		script_owed.clear()
+		_paying_scripts = false
+		_sync_attacks()
+		_check_winner()
 	if scripts == null or scripts.draining or scripts.queue.is_empty(): return
 	if phase == Phase.FINISHED:
 		scripts.queue.clear()
@@ -4974,6 +5102,8 @@ func search_copy(expected_specs_on := false) -> ELDuel:
 	d.scripts_began = scripts_in_combat()
 	d.script_turns = script_turns
 	d.script_kept = script_kept.duplicate()
+	d.script_marks = script_marks
+	d.script_later = [script_later[0].duplicate(), script_later[1].duplicate()]
 	d.scripted_turns = scripted_turns or (scripts != null and not scripts.search_only and scripts.acts_on_turns())
 	if scripts != null: d.scripts = scripts.search_layer(d)
 	return d

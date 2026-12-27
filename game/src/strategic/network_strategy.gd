@@ -19,6 +19,8 @@ signal readiness_changed(player: int, day: int, ready: bool)
 signal clock_event(player: int, kind: String, day: int)
 signal snapshot_received(day: int, document: Dictionary)
 signal battle_received(player: int, battle_id: int, payload: Array)
+## A remark in a battle. At the host `side` is -1, as `player` says whose it is.
+signal emote_received(player: int, battle_id: int, side: int, id: String)
 signal closed(reason: String)
 ## `voluntary`: the guest left; otherwise the connection was lost.
 signal guest_departed(player: int, voluntary: bool)
@@ -53,6 +55,11 @@ const MAX_COMMAND_FIELDS := 32
 const MAX_COMMAND_KIND := 48
 const MAX_COMMAND_TEXT := 96
 const MAX_COMMAND_ERROR := 256
+## Said by a guest once the match runs, when nothing said is shown any more: its
+## version knows emotes. A host that knows them too answers with who else does;
+## nobody else is ever sent any, as other versions would refuse the message.
+## No player can type it: chat goes out without control characters.
+const EMOTES := "\u0001emotes"
 const VISIT_ORDERS := ["visit_buy_runes", "visit_buy_spells", "visit_close"]
 const REJECTIONS := {
 	"version": "Use the same Demiurges version and Etherlords I edition, with the same Etherlords II card balance option.",
@@ -85,6 +92,7 @@ class Guest:
 	var transport_until := 0
 	var departure := Departure.NONE
 	var connected := true
+	var emotes := false
 
 var is_host := false
 var live := false
@@ -120,6 +128,8 @@ var _request_sequence := 0
 var _pending_commands: Dictionary[int, int] = {}
 var _hello_sent := false
 var _early_battle: Array[Array] = []
+## Guest: the commanders whose players' versions know emotes.
+var _emoters: Array[int] = []
 var _deadline := 0
 var _startup_transport_until := 0
 var _failure := ""
@@ -330,6 +340,7 @@ func _start() -> void:
 	_state = State.LIVE
 	current_day = _setup.day
 	live = true
+	if not is_host: _send(["say", EMOTES])
 	started.emit(_setup.duplicate(true))
 	while live and _failure.is_empty() and not _early_battle.is_empty():
 		var packet: Array = _early_battle.pop_front()
@@ -489,6 +500,7 @@ func _receive_from_guest(guest: Guest, bytes: PackedByteArray, channel: int) -> 
 			"plan": good = _receive_plan(guest, packet)
 			"command": good = _receive_command(guest, packet)
 			"day_ready": good = _receive_guest_ready(guest, packet)
+			"emote": good = guest.stage == Stage.SEATED and _receive_guest_emote(guest, packet)
 			"clock_open": good = guest.stage == Stage.SEATED and _receive_clock(guest.seat, packet)
 	if not good: _drop(guest)
 
@@ -510,6 +522,10 @@ func _receive_from_host(bytes: PackedByteArray, channel: int) -> void:
 			"command_reply": good = _receive_command_reply(packet)
 			"day_ready": good = _receive_day_ready(packet)
 			"departed": good = _receive_departed(packet)
+			"emoters":
+				_emoters = _seat_list(packet[1]) if packet.size() > 1 else [] as Array[int]
+				good = true
+			"emote": good = _receive_emote(packet)
 			"clock_start", "clock_expire": good = _receive_clock(host_player, packet)
 			"reject":
 				good = not live and packet.size() == 2 and packet[1] is String and REJECTIONS.has(packet[1])
@@ -603,6 +619,7 @@ func _receive_agree(guest: Guest, packet: Array) -> bool:
 func _receive_say(guest: Guest, packet: Array) -> bool:
 	if guest.stage != Stage.SEATED or packet.size() != 2 or not packet[1] is String: return false
 	var text := clean_chat(packet[1])
+	if live and packet[1] == EMOTES and not guest.emotes: _hears_emotes(guest)
 	# The match may have started while it was on its way.
 	if not text.is_empty() and _state == State.ROOM: _tell(guest.seat, text)
 	return true
@@ -864,6 +881,42 @@ func _receive_battle(from: int, packet: Array) -> bool:
 	_early_battle.append(packet)
 	return true
 
+# --- Emotes ---------------------------------------------------------------
+func _hears_emotes(guest: Guest) -> void:
+	guest.emotes = true
+	var listeners := _seated().filter(func(other: Guest): return other.emotes)
+	var known: Array = [local_player]
+	known.append_array(listeners.map(func(other: Guest): return other.seat))
+	for other: Guest in listeners: _send_to(other, ["emoters", known])
+
+## Whether emotes reach the player of this commander.
+func can_emote_to(player: int) -> bool:
+	if not live or local_authority or player == local_player or computers.has(player): return false
+	if not is_host: return _emoters.has(player)
+	var guest := _guest_at(player)
+	return guest != null and guest.emotes and guest.departure == Departure.NONE
+
+## A guest tells the host; the host tells everybody who can show it, except
+## the player it came `from`.
+func send_emote(battle_id: int, side: int, id: String, from: int) -> void:
+	if not live or local_authority: return
+	if not is_host:
+		if _emoters.has(host_player): _send(["emote", battle_id, id])
+		return
+	for guest: Guest in _seated():
+		if guest.emotes and guest.seat != from: _send_to(guest, ["emote", battle_id, side, id])
+
+## Emotes are only for show: a bad one is left out and nobody leaves for it.
+func _receive_guest_emote(guest: Guest, packet: Array) -> bool:
+	if live and packet.size() == 3 and ELLuaSave._integer(packet[1], 1, MAX_DAY) and packet[2] is String:
+		emote_received.emit(guest.seat, int(packet[1]), -1, packet[2])
+	return true
+
+func _receive_emote(packet: Array) -> bool:
+	if live and packet.size() == 4 and ELLuaSave._integer(packet[1], 1, MAX_DAY) and ELLuaSave._integer(packet[2], 0, 1) and packet[3] is String:
+		emote_received.emit(host_player, int(packet[1]), int(packet[2]), packet[3])
+	return true
+
 # --- Sending --------------------------------------------------------------
 func _bytes(packet: Array) -> PackedByteArray:
 	return JSON.stringify(packet, "", true, true).to_utf8_buffer()
@@ -925,6 +978,7 @@ func close() -> void:
 	_host_gone = false
 	_hello_sent = false
 	_early_battle.clear()
+	_emoters.clear()
 	_setup.clear()
 	_bounds = Vector2i.ZERO
 	_ready.clear()

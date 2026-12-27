@@ -24,7 +24,7 @@ const HEADER := 41 + MAX_HERO_ENCH * HERO_ENCH_FIELDS
 const ENCH_TOKEN := 32768
 const ENCH_STRIDE := 65536
 ## The layout of the state the library is handed: it answers no other.
-const VERSION := 14
+const VERSION := 17
 ## Enchantments a hero lays on itself that the engine has a rule for, in the
 ## engine's own order.
 const CHARMS := ["LSHE", "FRBL", "RNST", "ENRG", "RPST", "CMBN", "RBRT", "SCBR", "SPLK", "BROT", "SACR", "OEXC",
@@ -106,11 +106,24 @@ const SHAPES := 2 * POOL * 3
 ## many events, each hero's hand as it was last counted, the cards they cast,
 ## and the events, each [whose turn | how many of that hero's turns from now
 ## << 1 | what << 8 | by whom << 16, card, amount, target].
-const TURN_CARDS := 8
+const TURN_CARDS := 16
 const MAX_EVENTS := 96
 const EVENT_FIELDS := 4
-const TURNS := 3 + TURN_CARDS * CARD_FIELDS + MAX_EVENTS * EVENT_FIELDS
-const EVENTS := {"cast": 1, "give": 2, "ether": 3, "links": 4, "even": 5, "hurt": 6, "holding": 7, "count": 8, "forget": 9, "raise": 10}
+## And what they answer in between: how many answers, the marks set, the
+## creatures coming back to each hero, and the answers, each [what is answered
+## | whose script << 4 | only that hero's own << 5 | how << 6 | (mark + 1) << 12,
+## up to four cards that call for it, two casts (the card's place + 1 | (who +
+## 1) << 8 | at what << 12), health taken | whose << 16 | the turns of its own
+## it is done in from now on, a bit each << 17 (none: in every one)].
+const LATER := 6
+const MAX_ANSWERS := 32
+const ANSWER_FIELDS := 8
+const ANSWERED := {"cast": 1, "death": 2, "summon": 3, "ability": 4}
+const TURNS := 3 + TURN_CARDS * CARD_FIELDS + MAX_EVENTS * EVENT_FIELDS + 2 + 2 * LATER + MAX_ANSWERS * ANSWER_FIELDS
+const EVENTS := {"cast": 1, "give": 2, "ether": 3, "links": 4, "even": 5, "hurt": 6, "holding": 7, "count": 8, "forget": 9, "raise": 10,
+	"draw": 11, "return": 12, "upkeep": 13, "floor": 14, "lower": 15}
+## The kinds of card an answer may go by in place of a card.
+const ANSWERED_KINDS := {"sorcery": -2, "enchantment": -3, "creature": -4, "pale_caster": -5, "pale_fighter": -6}
 const FIXED := HEADER + 2 * (HERO_FIELDS + COSTS * TYPICAL_FIELDS + SLOTS * CARD_FIELDS) + 73 * CHARM_FIELDS + POOL * CARD_FIELDS + ARTS + SHAPES + TURNS
 const MAX_UNITS := 32
 ## The enchantments on creatures the engine is told one by one, and the
@@ -214,8 +227,8 @@ const X_ABILITIES := ["plague", "lava_power", "hellfire_health"]
 const EFFECT_BANNER := 64
 const EFFECT_TAX := 36
 const EFFECT_FOREST := 37
-## Ether that breaks a creature's enfeeblement (ELDuel's "wake" ability).
-const WAKE_COST := 3
+## What raises a creature for the turn alone, for ether and health.
+const FREED_FOR_A_TURN := ["awaken", "unparalyze"]
 ## The lamia warlord: every lamia costs two less while one stands.
 const LAMIA_WARLORD := "LMWD"
 ## The heroes' specialisations, in the order the engine numbers them (from 1).
@@ -262,17 +275,39 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 		var reply := ask(ctx, seen, turns, budget, wide, mode, commands, steps, width)
 		if seen.scripts != null: seen.scripts.close()
 		return reply
-	# The compiled model packs the current modifier as a single value. If an
-	# aspect change can suppress or restore it, let the full duel search play
-	# the position. Diagnostic replay and move-list modes can still compare it.
-	if ctx.second and mode not in [2, 3, 4, 10, 11] and _plane_sensitive(ctx, s, mode): return {}
+	var stood := _look_plainly(s)
+	var answer := _ask(ctx, s, turns, budget, wide, mode, commands, steps, width, knower)
+	for id: int in stood: s.creatures[id] = stood[id]
+	s.woken = {}
+	s.plain_view = false
+	return answer
+
+## A coloured enchantment does nothing in the Colourless Plane, and wakes as its
+## creature leaves. The engine puts them to sleep itself: until it is told, the
+## creatures there stand as their enchantments would have them. A delusion and
+## an alpha strike come after every other change to a creature, and the engine
+## has their last word too: it is told what stands before them. Returns the
+## creatures as they were, by id.
+static func _look_plainly(s: ELDuel) -> Dictionary:
+	var stood := {}
+	for id: int in s.creatures.keys():
+		var c: Dictionary = s.creatures[id]
+		if c.enchantments.is_empty(): continue
+		var sleeps: bool = s.profile.id == "el2" and c.get("plane", false) and c.enchantments.any(func(e: Dictionary) -> bool: return s.coloured_enchantment(e.card))
+		if not sleeps and not c.enchantments.any(func(e: Dictionary) -> bool: return e.card in ["DELS", "ALST"]): continue
+		stood[id] = c
+		if sleeps: s.woken[id] = true
+	s.plain_view = not stood.is_empty()
+	for id: int in stood:
+		var seen: Dictionary = stood[id].duplicate()
+		s.creatures[id] = seen
+		s._refresh_stats(seen)
+	return stood
+
+static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int, wide: bool, mode: int, commands: Array, steps: int, width: int, knower: int) -> Dictionary:
 	var state := PackedInt32Array()
 	var worn_rows := 0
 	for c: Dictionary in s.creatures.values(): worn_rows += c.enchantments.size()
-	# And the water links, which their casters hold.
-	for side in 2:
-		for e: Dictionary in s.heroes[side].enchantments:
-			if String(e.card) == "WTLK" and s.creatures.has(int(e.get("link", -1))): worn_rows += 1
 	var worn_needed := worn_rows
 	worn_rows = mini(worn_rows, MAX_WORN)
 	state.resize(FIXED + s.creatures.size() * UNIT_FIELDS + worn_rows * WORN_FIELDS + commands.size() * 4)
@@ -281,7 +316,7 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 	for side in 2:
 		for e: Dictionary in s.heroes[side].enchantments:
 			var kind := _enchantment_kind(s, side, e)
-			if kind < 0 or kind == CHARMS.size() + 2: continue # Water links have creature rows.
+			if kind < 0: continue
 			if state[40] >= MAX_HERO_ENCH or int(e.id) < 0 or int(e.id) >= ENCH_TOKEN:
 				state[31] |= 1 << 30
 				continue
@@ -437,12 +472,19 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 			for side in 2:
 				for e: Dictionary in s.heroes[side].enchantments: laid_traps.append(String(e.card))
 				laid_traps.append_array(holdings[side])
+				for item: Dictionary in s.heroes[side].get("artifacts", []): laid_traps.append(String(item.get("spell", "")))
 			for n in JAMMERS.size():
 				if laid_traps.has(JAMMER_TRAPS[n]) and not kinds.has(JAMMERS[n]): kinds.append(JAMMERS[n])
 		# So is what the battle's scripts will bring into play or into a hand.
 		for event: Dictionary in s.script_turns.get("events", []):
 			var called := String(event.card)
 			if not called.is_empty() and not kinds.has(called) and (event.do == "give" or creatures_table.has(called)): kinds.append(called)
+		for answer: Dictionary in s.script_turns.get("answers", []):
+			for called: Array in answer.casts:
+				if creatures_table.has(called[0]) and not kinds.has(called[0]): kinds.append(called[0])
+		for side in 2:
+			for card: String in s.script_later[side]:
+				if not kinds.has(card): kinds.append(card)
 		# So is what a thing a hero carries brings into play.
 		for side in 2:
 			for item: Dictionary in s.heroes[side].get("artifacts", []):
@@ -459,6 +501,10 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 		# holds by name and can cast again.
 		for card: String in _returning(s, holdings, coming_cards):
 			if kinds.size() < POOL and not kinds.has(card): kinds.append(card)
+		# A jammer comes into a hand as its trap.
+		if ctx.second:
+			for n in JAMMERS.size():
+				if kinds.has(JAMMERS[n]) and kinds.size() < POOL and not kinds.has(JAMMER_TRAPS[n]): kinds.append(JAMMER_TRAPS[n])
 	# A forest on a hero holds the weak creatures of the other army.
 	var held := [-1, -1]
 	var auras := [0, 0]
@@ -565,7 +611,7 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 			var then := {"turns": int(hero.turns) + 1 + turn, "level": hero.level, "skills": hero.get("skills", {})}
 			state[at + 56 + turn] = mini(ELHeroEffects.disturbance(rules, then, s.heroes[1 - side], 0), 100000) \
 				| ((1 << 20) if ELHeroEffects.regenerates(then) else 0) \
-				| (mini(7, (1 if ELHeroEffects.extra_draw(then) else 0) + _script_draws(s, side, int(then.turns))) << 21)
+				| (mini(7, (1 if ELHeroEffects.extra_draw(then) else 0)) << 21)
 		# The second game: each ether storm this hero cast on a creature
 		# still in play is one more channel every turn.
 		# The turns the disturbance has run as the first turn told begins
@@ -749,21 +795,15 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 		state[at + 42] = s._enchantment_count(int(c.id), "PALN")
 		state[at + 16] = int(ELCatalog.PARASITES.get(c.card, 0))
 		state[at + 17] = 1 if s.has_flag(int(c.id), "NoTarget") else 0
-		# Breaking paralysis or immobility costs health as well as ether.
-		state[at + 18] = 1 if not s.enfeebled(int(c.id)) else 0
 		state[at + 19] = s.cost(String(c.card))
 		state[at + 20] = s._enchantment_count(int(c.id), "TWEN")
 		state[at + 21] = (1 if c.card == "WKHR" else 0) | ((2 if c.card == "BATT" else 0) | (4 if c.card == "GBAT" else 0) if rules else 0) \
 			| (8 if c.card in ENVENOMS else 0) | (16 if c.card == "BHMO" else 0) | (32 if s.race(int(c.id)) == "Beholder" else 0)
 		state[at + 62] = s._enchantment_count(int(c.id), "ENBR")
-		# Alpha strikes on it, and the health it would have without their cap.
+		# Alpha strikes on it, which cap its health.
 		var alphas := s._enchantment_count(int(c.id), "ALST")
 		if alphas > 0:
-			var all_worn: Array = c.enchantments
-			c.enchantments = all_worn.filter(func(e: Dictionary) -> bool: return String(e.card) != "ALST")
-			var free := s.creature_stats(c)
-			c.enchantments = all_worn
-			state[at + 63] = mini(alphas, 127) | (maxi(0, free.y) << 8)
+			state[at + 63] = mini(alphas, 100)
 		state[at + 27] = s._enchantment_count(int(c.id), "OVRL")
 		# When it was sent or set to block: the fight is played in that order.
 		var sent: int = s.attacks.find(int(c.id))
@@ -862,17 +902,6 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 			state[at + 22] = 0
 			state[at + 33] |= int(able[0]) << 16
 		at += UNIT_FIELDS
-	for side in 2:
-		for e: Dictionary in s.heroes[side].enchantments:
-			if String(e.card) != "WTLK" or not s.creatures.has(int(e.get("link", -1))) or worn_at >= worn_rows: continue
-			var slot := FIXED + s.creatures.size() * UNIT_FIELDS + worn_at * WORN_FIELDS
-			state[slot] = s.creatures.keys().find(int(e.link))
-			state[slot + 1] = side
-			state[slot + 2] = 15
-			state[slot + 3] = _code(s.profile, "WTLK")
-			state[slot + 4] = clampi(s.enchantment_price(e), 0, 1000)
-			state[slot + 13] = int(e.id)
-			worn_at += 1
 	at += worn_rows * WORN_FIELDS
 	for command: Array in commands:
 		for i in 4: state[at + i] = int(command[i])
@@ -1014,12 +1043,13 @@ static func ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int,
 	state[37] = kinds.find("ENFL") + 1
 	# The cards three specialisations go by, ten bits a number: the blessing,
 	# the lightning storm, the purification; and the mark the storm's mastery
-	# leaves, with what it costs to remove.
+	# leaves, with what it costs to remove; and the smoke fox, which a boss's
+	# script tells from other pale creatures.
 	var named := func(card: String) -> int:
 		var number := _code(s.profile, card)
 		return number if number < 1024 else 0
 	state[38] = int(named.call("BLSS")) | (int(named.call("LGST")) << 10) | (int(named.call("PRFY")) << 20)
-	state[39] = int(named.call(ELDuel.STORM_MARK)) | (clampi(s.enchantment_price(s.storm_mark_extra().merged({"card": ELDuel.STORM_MARK})), 0, 1000) << 10)
+	state[39] = int(named.call(ELDuel.STORM_MARK)) | (clampi(s.enchantment_price(s.storm_mark_extra().merged({"card": ELDuel.STORM_MARK})), 0, 1000) << 10) | (int(named.call("SMFX")) << 20)
 	# Sampled cards in the other hand are no knowledge of what it can do,
 	# and neither hero's coming cards are known: the engine is told whose
 	# hand is hidden, which places of it the sampled cards take, and the
@@ -1329,13 +1359,24 @@ static func _shapes(s: ELDuel, kinds: Array) -> Dictionary:
 		plain.scripts = null
 		var trial := s.search_copy()
 		if trial.scripts == null: return out
+		# What lies on the heroes (a hostile environment) may fell a newcomer
+		# before it can be looked at, and changes nothing the scripts do.
+		for copy: ELDuel in [plain, trial]:
+			for hero: Dictionary in copy.heroes: hero.enchantments.clear()
+			copy._refresh_armies()
+		var stood := plain.creatures.duplicate(true)
 		var odd := false
 		for card: String in kinds:
 			if not beasts.has(card): continue
+			# Each kind by itself: one that strikes as it comes would fell others.
+			plain.creatures = stood.duplicate(true)
+			trial.creatures = stood.duplicate(true)
 			var first := trial.next_id
 			for copy in 2:
 				plain._summon(side, card)
 				trial._summon(side, card)
+			# Felled by the armies themselves, with the scripts and without.
+			if not plain.creatures.has(first) and not plain.creatures.has(first + 1) and not trial.creatures.has(first) and not trial.creatures.has(first + 1): continue
 			if not trial.creatures.has(first) or not trial.creatures.has(first + 1) or not plain.creatures.has(first) or trial.creatures.size() != plain.creatures.size():
 				odd = true
 				break
@@ -1546,29 +1587,6 @@ static func _bound_only(s: ELDuel, c: Dictionary) -> bool:
 		if s._enchantment_count(int(holder.id), "ERBN") > 0 and s.race(int(holder.id)) == s.race(id): return true
 	return false
 
-static func _plane_sensitive(ctx: ELCombatSearch.Context, s: ELDuel, mode: int) -> bool:
-	var exchange_target := false
-	for c: Dictionary in s.creatures.values():
-		if c.enchantments.is_empty() or not c.enchantments.any(func(e: Dictionary) -> bool: return s.coloured_enchantment(e.card)): continue
-		var id := int(c.id)
-		if s.in_plane(id) or s.pale(id): return true
-		exchange_target = exchange_target or (s.targetable(id) and s.can_change_aspect(id, true))
-	if not exchange_target or not s.creatures.keys().any(func(id: int) -> bool: return s.in_plane(id) and not s.has_flag(id, "NoTarget")):
-		return false
-	# Dissipate names Pale creatures only. A regular creature can be sent to
-	# the plane by Transfer Aspects when there's another to bring back.
-	var side := s.active_side()
-	for e: Dictionary in s.heroes[side].enchantments:
-		if e.card == "OEXC" and s.can_use_ability(side, "recycle:%d" % int(e.id)): return true
-	# Keep a hidden enemy hand out of the decision to fall back.
-	var knower := ctx.viewer if ctx.viewer >= 0 else ctx.ai
-	if fair_info(ctx, s, mode) and side != knower: return false
-	if s.available_mana(side) < s.cost("OEXC") + int(ELCatalog.HERO_ABILITIES.OEXC.cost): return false
-	var hand: Array = s.heroes[side].hand
-	for i in hand.size():
-		if hand[i] == "OEXC" and s.can_cast_from_hand(i): return true
-	return false
-
 ## How the engine names an enchantment on `holder` (a hero, or a creature's
 ## id): the kind of a hero's, the attack tax and a forest coming after the
 ## kinds; the number of the card of a creature's. -1 for one it has no name for.
@@ -1581,7 +1599,6 @@ static func _enchantment_kind(s: ELDuel, holder: int, e: Dictionary) -> int:
 	if holder >= 2: return _code(s.profile, card)
 	if card == "LSDS": return CHARMS.size()
 	if s.forest_limit(card) >= 0: return CHARMS.size() + 1
-	if card == "WTLK": return CHARMS.size() + 2
 	if card == "WRBN": return CHARMS.size() + 3
 	return CHARMS.find(String(CHARM_TWINS.get(card, card)))
 
@@ -1644,7 +1661,10 @@ static func _worn(ctx: ELCombatSearch.Context, s: ELDuel, c: Dictionary, unit: A
 			lethal = -int(e.toughness)
 		rows.append([caster, kind, _code(s.profile, card), clampi(s.enchantment_price(e), 0, 1000), int(given[0]), int(given[1]), lethal, int(given[2]), int(given[3]), int(given[4]),
 			(1 if card in BRIEF else 0) | (4096 if card == "WNBL" else 0) | (_comes_back(s.profile, card) << 1) | (mini(ELCatalog.granted_discard(s.profile, card), 7) << 3)
-			| ((1 if e.get("fixed", false) else 0) << 6) | (int(given[6]) << 7) | ((1 if card in MUTING else 0) << 8) | (int(TICKS.get(card, 0)) << 9) | ((1 if card == "WTLK" else 0) << 11), int(given[5]), int(e.id)])
+			| ((1 if e.get("fixed", false) else 0) << 6) | (int(given[6]) << 7) | ((1 if card in MUTING else 0) << 8) | (int(TICKS.get(card, 0)) << 9)
+			| ((1 if s.second_battle() and s.coloured_enchantment(card) and card not in ELCatalog.CONTROL and card != "WTLK" else 0) << 13)
+			# What frees the creature it holds down, and whether for a turn and at a cost of health.
+			| ((1 if holds.has(card) and card != "ENFL" else 0) << 14) | (int(holds.get(card, 0)) << 15), int(given[5]), int(e.id)])
 	return rows
 
 ## A card's worth once summoned, in thousandths: a creature still to be played
@@ -1686,19 +1706,17 @@ static func _tell_turns(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt
 			if place == 0 or place > POOL:
 				left_out = true
 				continue
+			target = int(event.get("mark", -1)) + 1
+		elif event.do == "lower": target = int(event.mark) + 1
+		# A card dealt or a hand forgotten by a script is a sorcery cast (told
+		# in place of a target, 0 where it cannot be).
+		elif event.do == "draw": target = _tell_script_card(ctx, s, state, kinds, cards, "DRCD") + 1
+		elif event.do == "forget": target = (_tell_script_card(ctx, s, state, kinds, cards, "MDWP") + 1) | ((_tell_script_card(ctx, s, state, kinds, cards, "DRCD") + 1) << 5)
 		elif not card.is_empty():
-			if not cards.has(card):
-				var record := _card(ctx, s, card) if cards.size() < TURN_CARDS else []
-				if record.is_empty():
-					left_out = true
-					continue
-				var slot := base + 3 + cards.size() * CARD_FIELDS
-				state[slot] = 0
-				for i in record.size(): state[slot + 1 + i] = int(record[i])
-				state[slot + 20] = kinds.find(card) + 1
-				_card_extras(s, card, record, kinds, state, slot)
-				cards.append(card)
-			place = cards.find(card)
+			place = _tell_script_card(ctx, s, state, kinds, cards, card, event.get("shown", false))
+			if place < 0:
+				left_out = true
+				continue
 			if target >= 0 and target != ScriptTurns.OLDEST:
 				if target < 2: target = -1 - target
 				else:
@@ -1720,7 +1738,51 @@ static func _tell_turns(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt
 		state[row + 2] = amount
 		state[row + 3] = target
 		state[base] += 1
+	var at := events + MAX_EVENTS * EVENT_FIELDS
+	state[at + 1] = s.script_marks
+	for side in 2:
+		if s.script_later[side].size() > LATER: left_out = true
+		for i in mini(s.script_later[side].size(), LATER): state[at + 2 + side * LATER + i] = kinds.find(s.script_later[side][i]) + 1
+	for answer: Dictionary in s.script_turns.get("answers", []):
+		var row := at + 2 + 2 * LATER + int(state[at]) * ANSWER_FIELDS
+		if int(state[at]) >= MAX_ANSWERS:
+			left_out = true
+			break
+		state[row] = int(ANSWERED[answer.on]) | (int(answer.me) << 4) | (32 if answer.own else 0) | (int(answer.how) << 6) | ((int(answer.mark) + 1) << 12) | (int(answer.get("foe", false)) << 18)
+		for i in answer.cards.size(): state[row + 1 + i] = int(ANSWERED_KINDS[answer.cards[i]]) if ANSWERED_KINDS.has(answer.cards[i]) else _code(s.profile, answer.cards[i])
+		for i in answer.casts.size():
+			var called: Array = answer.casts[i]
+			var place := _tell_script_card(ctx, s, state, kinds, cards, called[0], called.size() > 3)
+			if place < 0:
+				left_out = true
+				continue
+			state[row + 5 + i] = (place + 1) | ((int(called[1]) + 1) << 8) | ((1 if int(called[2]) == ScriptTurns.IT else (int(called[2]) + 2 if int(called[2]) >= 0 else 0)) << 12)
+		var when := 0
+		if answer.has("turns"):
+			when = 1 << 7
+			for turn: int in answer.turns:
+				if turn >= int(s.heroes[answer.me].turns) and turn < int(s.heroes[answer.me].turns) + 7: when |= 1 << (turn - int(s.heroes[answer.me].turns))
+		state[row + 7] = int(answer.hurts) | (int(answer.whom) << 16) | (when << 17)
+		state[at] += 1
 	return left_out
+
+## The place of a card the battle's scripts cast among those the engine is
+## told, telling it if it is not there yet; -1 when it cannot be told. One cast
+## with its effects shown (`shown`) is held to a hero's targets, and is told
+## apart from a plain cast of the same card (by its first field: 1 and what
+## the card costs a hero now, which such a cast is charged, or 0).
+static func _tell_script_card(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt32Array, kinds: Array, cards: Array, card: String, shown := false) -> int:
+	var told := card + ("!" if shown else "")
+	if cards.has(told): return cards.find(told)
+	var record := _card(ctx, s, card) if cards.size() < TURN_CARDS else []
+	if record.is_empty(): return -1
+	var slot := FIXED - TURNS + 3 + cards.size() * CARD_FIELDS
+	state[slot] = 1 + _uncut_cost(s, card) if shown else 0
+	for i in record.size(): state[slot + 1 + i] = int(record[i])
+	state[slot + 20] = kinds.find(card) + 1
+	_card_extras(s, card, record, kinds, state, slot)
+	cards.append(told)
+	return cards.size() - 1
 
 const ScriptTurns := preload("res://src/duel/script_turns.gd")
 
@@ -1881,7 +1943,8 @@ static func ability_of(profile: ELProfile, card: String) -> Array:
 	return [kind, maxi(0, int(rule.get("cost", 0))), clampi(amount, 0, 127), traits]
 
 ## [flags, regeneration cost, stone skins, lifeguards, worth ready, worth
-## resting (thousandths), race number, wake cost] of one creature.
+## resting (thousandths), race number, enfeeblements that are no enchantment
+## (the first game's)] of one creature.
 static func _unit(ctx: ELCombatSearch.Context, s: ELDuel, c: Dictionary) -> Array:
 	var id := int(c.id)
 	var flags := 0
@@ -1905,24 +1968,22 @@ static func _unit(ctx: ELCombatSearch.Context, s: ELDuel, c: Dictionary) -> Arra
 	if c.resting: flags |= F_RESTING
 	if c.sick: flags |= F_SICK
 	if s.in_plane(id): flags |= F_PLANE
-	# What frees it from what holds it down: enfeeblement, or else a
-	# paralysis or immobility laid on it.
-	# Stacked enfeeblements are broken one at a time, each for its own price.
-	var wake := WAKE_COST * s.enfeeblements(id)
-	if wake == 0:
-		for held: String in ["WNPZ", "IMMB"]:
-			if s._enchantment_count(id, held) > 0:
-				wake = int((HOLDS_SECOND if s.second_battle() else HOLDS)[held])
-				break
 	# The search's own worth of the creature, ready and resting.
 	var probe := c.duplicate()
 	probe.resting = false
 	probe.sick = false
+	# It is worth what it shows.
+	if s.plain_view:
+		s.plain_view = false
+		var shown := s.creature_stats(probe)
+		s.plain_view = true
+		probe.power = shown.x
+		probe.toughness = shown.y
 	var ready_worth := ELCombatSearch.creature_value(ctx, s, probe)
 	probe.resting = true
 	var resting_worth := ELCombatSearch.creature_value(ctx, s, probe)
 	return [flags, s.regeneration_cost(id), s._enchantment_count(id, "STSK"), s._enchantment_count(id, "LFGR"),
-		int(ready_worth * 1000.0), int(resting_worth * 1000.0), _race_word(s.profile, race, String(c.card)), wake]
+		int(ready_worth * 1000.0), int(resting_worth * 1000.0), _race_word(s.profile, race, String(c.card)), int(c.get("enfeebled", 0))]
 
 ## What the enchantments on a creature have made of it, by `unit` (its own
 ## record): [how many they are, the power and the health they gave, the flags,
@@ -1934,7 +1995,7 @@ static func _unit(ctx: ELCombatSearch.Context, s: ELDuel, c: Dictionary) -> Arra
 static func _under(s: ELDuel, c: Dictionary) -> Vector2i:
 	if int(c.power) > 0 and int(c.toughness) > 1: return Vector2i.ZERO
 	# One whose power and health have changed places has no such floor to read.
-	if c.enchantments.filter(func(e: Dictionary) -> bool: return String(e.card) == "DELS").size() % 2 == 1: return Vector2i.ZERO
+	if not s.plain_view and c.enchantments.filter(func(e: Dictionary) -> bool: return String(e.card) == "DELS").size() % 2 == 1: return Vector2i.ZERO
 	var held: Variant = c.get("temporary")
 	var probe: Array = [] if held == null else (held as Array).duplicate()
 	probe.append({"power": 100, "toughness": 100})
@@ -1991,7 +2052,7 @@ static func _bare(ctx: ELCombatSearch.Context, s: ELDuel, c: Dictionary, unit: A
 	var without := _unit(ctx, s, c)
 	var under_without := _under(s, c)
 	var record := [worn.size() - kept.size(), (power - under.x) - (int(c.power) - under_without.x), (toughness - under.y) - (int(c.toughness) - under_without.y), int(unit[0]) & ~int(without[0]), int(without[1]),
-		(16 if s.has_flag(id, "NoTarget") else 0) | (int(without[7]) << 8), 0,
+		(16 if s.has_flag(id, "NoTarget") else 0), 0,
 		int(unit[4]) - int(without[4]), int(unit[5]) - int(without[5])]
 	c.enchantments = worn
 	c.power = power
@@ -2127,7 +2188,8 @@ static func _card(ctx: ELCombatSearch.Context, s: ELDuel, card: String, ruled: D
 		var robbing := mini(ELCatalog.granted_discard(s.profile, card), 7)
 		tail[2] = (1 if rule.get("lethal", false) else 0) | (2 if card == "TWEN" else 0) | (4 if card == "OVRL" else 0) | (8 if card == "PALN" else 0) \
 			| (16 if card in BRIEF else 0) | (32 if card == "SPWR" else 0) | (robbing << 8) \
-			| (64 if card in MUTING else 0) | (128 if card == "ETAM" else 0) | (mini(regrows, 15) << 11) | (int(TICKS.get(card, 0)) << 15)
+			| (64 if card in MUTING else 0) | (128 if card == "ETAM" else 0) | (mini(regrows, 15) << 11) | (int(TICKS.get(card, 0)) << 15) \
+			| ((1 if s.second_battle() and s.coloured_enchantment(card) else 0) << 17)
 		tail[4] = int(rule.get("power", 0))
 		tail[5] = int(rule.get("toughness", 0))
 		tail[6] = lends
@@ -2463,11 +2525,12 @@ static func _command_of(s: ELDuel, ids: Array, kind: int, a: int, b: int, c: int
 		1:
 			if a >= 0 and a < ids.size(): return {"kind": "attack", "id": int(ids[a])}
 		4:
-			# Whichever of the three the creature actually carries.
+			# An enfeeblement thrown off, or the cheaper of the ways to rise for the turn.
 			if a >= 0 and a < ids.size():
 				var id := int(ids[a])
 				for ability: Dictionary in s.abilities(id):
-					if String(ability.key) in ["wake", "awaken", "unparalyze"] and s.can_use_ability(id, String(ability.key)):
+					if String(ability.key) in (["wake"] if b == 0 else FREED_FOR_A_TURN) and s.can_use_ability(id, String(ability.key)):
+						if ability.key == "unparalyze" and s.can_use_ability(id, "awaken"): continue
 						return {"kind": "ability", "id": id, "key": String(ability.key), "target": -1, "choice": -1, "amount": -1}
 		2:
 			if a >= 0 and a < ids.size() and b >= 0 and b < ids.size():

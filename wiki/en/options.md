@@ -87,6 +87,7 @@ At the bottom of the Path tracing page.
 |---|---|
 | Remake helper overlay | The remake's readouts, hints and shortcut buttons over the original screens. Off at first. |
 | Battle interface size | The size of the battle panel at the bottom of the screen: **Automatic**, **Small (1×)**, **Medium (1.5×)**, **Large (2×)** or **Largest (3×)**. Smaller sizes show more spell slots across the screen; 1×, 2× and 3× keep the original art sharp. |
+| Emotes | Heroes speak in a bubble at their portrait: the **Smarter** computer opponent's remarks, and the [emotes](duel) of players in network duels. Off: nobody speaks, and what a network opponent says is not shown. On at first. |
 | Opponent's spells as icons | Etherlords battles: the opponent's spells show as icons at the top left, as in Etherlords II, instead of red messages, and your own spells are not listed. Point at an icon for the spell's description. On at first. |
 
 ## Gameplay

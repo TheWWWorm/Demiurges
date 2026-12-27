@@ -11,6 +11,14 @@ signal failed(reason: String)
 ## Host: the guest who plays `side` (-1: one who only watches) broke the rules
 ## of the battle and has to leave it.
 signal refused(from: int, reason: String)
+## A player's hero makes a remark (an ELDuelEmotes id). The same names as in
+## ELNetworkDuel, for the view: it finds this relay as strategic_session.relay,
+## one object for the whole match, so one connection serves all its battles.
+## Those who only watch a battle hear both sides. What this player sends is
+## not announced here.
+signal emote_received(side: int, id: String)
+## This player's own, for the strategic connection.
+signal emote_sent(battle_id: int, id: String)
 
 const MAX_PENDING := ELNetworkDuel.MAX_PENDING
 const MAX_ID := 0x7fffffff
@@ -32,6 +40,11 @@ var _phase_seconds := 0
 var _phase_clock := Vector2i(-1, -1)
 var _phase_deadline := 0
 var _departure_winner := -1
+## func() -> bool, from ELStrategicSession: the other side of the current battle
+## is led by a connected player whose version shows emotes.
+var opponent_hears := Callable()
+var _emotes_sent := ELNetworkDuel.EmoteBudget.sending()
+var _emotes_heard: Array[ELNetworkDuel.EmoteBudget] = [ELNetworkDuel.EmoteBudget.hearing(), ELNetworkDuel.EmoteBudget.hearing()]
 
 ## `own_side` is the side played here, or -1.
 func attach(id: int, battle: ELDuel, hosting: bool, own_side: int, guest_sides: Array[int] = [], phase_seconds := 0) -> bool:
@@ -75,6 +88,25 @@ func forfeit(side: int) -> void:
 	# When both have left, the first to go lost.
 	if duel.phase != ELDuel.Phase.FINISHED and _departure_winner < 0: _departure_winner = 1 - side
 	_phase_deadline = 0
+
+## Not against the computer, and not for those who only watch. The short wait
+## between two emotes doesn't count here; send_emote refuses during it.
+func can_emote() -> bool:
+	return duel != null and local_side >= 0 and _departure_winner < 0 and error.is_empty() and opponent_hears.is_valid() and opponent_hears.call()
+
+## False when it was not sent. Emotes stay outside the ordered commands.
+func send_emote(id: String) -> bool:
+	if not can_emote() or not ELDuelEmotes.valid(id) or not _emotes_sent.take(): return false
+	emote_sent.emit(battle_id, id)
+	return true
+
+## One that arrived. Whatever is wrong with it, it is only left out; true when
+## it was shown (the host then passes it on).
+func receive_emote(id: int, side: int, emote: String) -> bool:
+	if duel == null or id != battle_id or side not in [0, 1] or side == local_side: return false
+	if not ELDuelEmotes.valid(emote) or not _emotes_heard[side].take(): return false
+	emote_received.emit(side, emote)
+	return true
 
 ## Compare after both sides have restored the same authoritative checkpoint.
 func digest() -> String:

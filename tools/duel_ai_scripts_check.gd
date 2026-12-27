@@ -10,7 +10,12 @@ extends SceneTree
 ##   storms, toxins, wolves, cards drawn or lost, channels, risen spirits,
 ##   returned rats...) leaves the lookahead's copies and the compiled engine
 ##   where it leaves the duel itself, turn after turn; and the original
-##   computer opponent is told nothing of it;
+##   computer opponent is told nothing of it; so do several of them at once,
+##   and the bosses that act in a fixed way;
+## - what the two bosses that roll dice may do, at the odds they do it;
+## - what a battleground or a boss does as something happens during a turn (a
+##   card cast, a creature's arrival, death or ability) is foreseen the same
+##   way;
 ## - Ether Might is not laid on the other hero's creature;
 ## - Transformation is not cast at full health for a creature that leaves the
 ##   hero all but dead, and is still cast where it is worth it.
@@ -45,6 +50,8 @@ func _go() -> void:
 	ELCombatSearch.smart_engine = "--engine=false" not in OS.get_cmdline_user_args()
 	_shapes(profile)
 	_turns(profile)
+	_events(profile)
+	_dice(profile)
 	_rats(profile)
 	_spells(profile)
 	print("DUEL AI SCRIPTS: %d checks, %d failure(s)" % [checks, failures])
@@ -103,10 +110,8 @@ func _state(d: ELDuel) -> Dictionary:
 	for c: Dictionary in d.creatures.values(): seen["#%d" % c.id] = [c.card, c.owner, int(c.damage), bool(c.resting), int(c.power), int(c.toughness)]
 	return seen
 
-## Where the engine's own replay of `ends` ended phases differs from `d`.
-func _engine_state(ctx: ELCombatSearch.Context, start: ELDuel, ends: int, d: ELDuel) -> Array:
-	var commands := []
-	for i in ends: commands.append([0, 0, 0, 0])
+## Where the engine's own replay of the commands differs from `d`.
+func _engine_state(ctx: ELCombatSearch.Context, start: ELDuel, commands: Array, d: ELDuel) -> Array:
 	var told := ELCombatBrain.fight(ctx, start, 4, commands, 200000)
 	if told.is_empty(): return ["no answer"]
 	var off := []
@@ -132,8 +137,13 @@ func _turns(profile: ELProfile) -> void:
 	for key: String in table:
 		if str(table[key].get("Class", "")).begins_with("Combat"): names[str(table[key].get("Script", ""))] = true
 	var rng := RandomNumberGenerator.new()
-	for script: String in names:
-		if script.is_empty(): continue
+	# One at a time, and then the mixes in which the order they act in tells.
+	var sets: Array = names.keys().filter(func(n: String) -> bool: return not n.is_empty()).map(func(n: String) -> Array: return [n])
+	sets.append_array([["Insanity", "AncestralTomb"], ["Wolves", "Insanity", "MonumentOfPeace"], ["SourceOfOblivion", "DataFlow"], ["SourceOfOblivion", "LightningGen"],
+		["SourceOfOblivion", "SourceOfOblivion"], ["WormDecomposition", "NatureRevolt", "RatHoles"], ["PainLink", "RatHoles"], ["LifeProtector", "LightningGen"], ["EtherStir", "Insanity", "DataFlow"]])
+	for boss: String in ["12cMiniHopper", "13cBlueBoss", "13cDragonBoss", "42VHero1", "43cPteros", "44cWall", "41cWormQueen"]: sets.append(["maps\\e2mission%s.scp" % boss])
+	for scripts: Array in sets:
+		var script := " + ".join(scripts.map(func(n: String) -> String: return n.get_file()))
 		rng.seed = hash(script)
 		var copies: Array[String] = []
 		var engine: Array[String] = []
@@ -151,7 +161,10 @@ func _turns(profile: ELProfile) -> void:
 				d.heroes[side].grave = ["GROG", "WRSP", "KBWR", "SHSP"].slice(0, rng.randi_range(0, 4))
 			d.smart_sides.assign([0, 1])
 			d.scripts = ELBattleScripts.new(d)
-			d.scripts.load_all([{"name": script, "side": 0}, {"name": script, "side": 1}])
+			var entries: Array = []
+			for name: String in scripts:
+				for side in ([case / 2 % 2] if name.contains(".scp") else [0, 1]): entries.append({"name": name, "side": side})
+			d.scripts.load_all(entries)
 			if d.scripts.states.is_empty(): break
 			d.scripts.in_combat = true
 			for i in rng.randi_range(0, 4): d._summon(i % 2, POOL[rng.randi() % POOL.size()])
@@ -161,8 +174,7 @@ func _turns(profile: ELProfile) -> void:
 			d.smart_sides.clear()
 			check(ELCombatSearch.request(d).turns.is_empty(), "%s: the original opponent is not told what comes" % script)
 			d.smart_sides.assign([0, 1])
-			d.script_turns = asked.turns
-			d.script_kept = asked.turns.get("kept", [0, 0]).duplicate()
+			d.expect_scripts(asked.turns)
 			var copy := d.search_copy()
 			var start := d.search_copy()
 			var ctx := ELCombatSearch.Context.new()
@@ -182,9 +194,11 @@ func _turns(profile: ELProfile) -> void:
 					copy.end_phase()
 				d.scripts.drain()
 				if d.phase == ELDuel.Phase.FINISHED: break
+				# A card robbed by chance may answer, which nobody can foresee.
+				if d.history.any(func(e: Dictionary) -> bool: return e.kind == "discard_answer"): break
 				if _state(d) != _state(copy): copies.append("case %d turn %d: %s not %s" % [case, turn, _state(copy), _state(d)])
 				if ELCombatSearch.smart_engine:
-					var off := _engine_state(ctx, start, ends, d)
+					var off := _engine_state(ctx, start, range(ends).map(func(_i: int) -> Array: return [0, 0, 0, 0]), d)
 					if not off.is_empty(): engine.append("case %d turn %d: %s" % [case, turn, off])
 			for x: ELDuel in [copy, start]:
 				if x.scripts != null: x.scripts.close()
@@ -193,9 +207,171 @@ func _turns(profile: ELProfile) -> void:
 		check(engine.is_empty(), "%s: the engine ends up where the duel does (%d times not; %s)" % [script, engine.size(), engine.slice(0, 1)])
 		if script in ["DataFlow", "VolcanicEruption", "LightningGen", "ToxinDump", "Wolves", "Insanity"]: check(foreseen, "%s: something is foreseen" % script)
 
+## Moments in a turn that a script answers: the script and whose it is (-1 for
+## both heroes), hero 0's hand, the creatures in play (numbered from 2), what
+## hero 0 does, and the cards the script is then to have cast, as the duel tells.
+const EVENTS := [
+	["WormDecomposition", 1, ["ZAPP"], [["MCWU", 1]], [["cast", 0, 2]], ["MCWO"]],
+	["WormDecomposition", 0, ["ZAPP"], [["MCWY", 1]], [["cast", 0, 2]], ["MCWO", "MCWO"]],
+	["LifeProtector", 1, ["ZAPP"], [["STRT", 1], ["GROG", 0], ["BATT", 0]], [["cast", 0, 2]], ["GLDT"]],
+	["LifeProtector", 1, ["ZAPP", "ZAPP"], [["STRT", 1], ["STRT", 1], ["GROG", 0]], [["cast", 0, 2], ["cast", 0, 3]], ["GLDT", "GLDT"]],
+	["CrackOfEarth", 0, ["ZAPP"], [["STRT", 1], ["GROG", 0]], [["cast", 0, 1]], ["NOIS", "TREM"]],
+	["ThunderSky", 1, ["ZAPP"], [["GROG", 1]], [["cast", 0, 1]], ["ZAPP"]],
+	["ThunderSky", -1, ["LGST"], [["ORSH", 1], ["GROG", 0]], [["cast", 0, -1]], ["LGST", "LGST"]],
+	["PainLink", 0, ["GROG"], [], [["cast", 0, -1], ["end"]], ["PALN"]],
+	["FingusMalady", 1, [], [["SPFG", 0], ["GROG", 1]], [["use", 2, 3]], ["ELKS"]],
+	["TickSwarm", 1, ["TIWR"], [], [["cast", 0, -1]], ["TIWR"]],
+	["RatHoles", -1, ["ZAPP"], [["DRAT", 1]], [["cast", 0, 2], ["end"]], ["DRAT"]],
+	["maps\\e2mission12cMiniHopper.scp", 0, ["GROG"], [], [["cast", 0, -1]], ["DELS", "TWEN"]],
+	["maps\\e2mission13cDragonBoss.scp", 0, ["GROG"], [], [["cast", 0, -1]], ["ETAM"]],
+]
+
+func _events(profile: ELProfile) -> void:
+	for told: Array in EVENTS:
+		var name := "%s, %s" % [String(told[0]).get_file(), told[4]]
+		var hero := {"health": 30, "mana": 15, "channels": 6, "turns": 4}
+		# The other hero has no ether to save a creature with.
+		var d := Fixtures.build(profile, {"fixed": false, "attacker": 0, "rng": 5, "heroes": [hero.merged({"hand": told[2]}), hero.merged({"hand": [], "mana": 0}, true)], "creatures": []})
+		for side in 2:
+			d.heroes[side].deck = ["ZAPP", "MGHT", "LASN", "ZAPP", "MGHT", "LASN", "ZAPP", "MGHT"]
+			d.heroes[side].spell_uses = [9, 9, 9, 9, 9, 9, 9, 9]
+		d.scripts = ELBattleScripts.new(d)
+		d.scripts.load_all(([0, 1] if int(told[1]) < 0 else [told[1]]).map(func(side: int) -> Dictionary: return {"name": told[0], "side": side}))
+		# What a boss brings along as the battle begins has come.
+		if String(told[0]).contains("Dragon"): d.scripts.states[0].vm.globals["drturn"] = 1.0
+		d.scripts.in_combat = true
+		d.smart_sides.assign([0, 1])
+		# Summoned under the script's eyes, and one blow from death where a
+		# lightning is to strike it.
+		for c: Array in told[3]: d._summon(c[1], c[0])
+		d.scripts.drain()
+		for c: Dictionary in d.creatures.values():
+			c.sick = false
+			c.resting = false
+			if c.owner == 1 and "ZAPP" in told[2]: c.damage = int(c.toughness) - 1
+		var first: int = d.creatures.keys().min() if not d.creatures.is_empty() else 2
+		d.expect_scripts(ELCombatSearch.request(d).turns)
+		var start := d.search_copy()
+		var copy := d.search_copy()
+		var ids: Array = d.creatures.keys()
+		var before := d.history.size()
+		var commands: Array = []
+		var held: Array = range(told[2].size())
+		var played := true
+		for told_act: Array in told[4]:
+			var act := told_act.duplicate()
+			# The creatures are numbered from 2 in the list, whatever they are here.
+			if act.size() > 2 and int(act[2]) >= 2: act[2] = int(act[2]) - 2 + first
+			if act[0] == "use": act[1] = int(act[1]) - 2 + first
+			for x: ELDuel in [d, copy]:
+				match String(act[0]):
+					"cast": played = x.cast(act[1], act[2]) and played
+					"use": played = x.use_ability(act[1], String(x.abilities(act[1])[0].key), act[2]) and played
+					"end":
+						var mover := x.attacker
+						for step in 3:
+							if x.attacker != mover: break
+							if x.end_phase() and x == d: commands.append([0, 0, 0, 0])
+			if act[0] == "end": continue
+			var aim := int(act[2])
+			commands.append([3 if act[0] == "cast" else 7, held.pop_at(act[1]) if act[0] == "cast" else ids.find(act[1]), -99 if aim < 0 else (-1 - aim if aim < 2 else ids.find(aim)), 0])
+		check(played, "%s: the duel takes the commands (%s)" % [name, d.error])
+		var called: Array = d.history.slice(before).filter(func(e: Dictionary) -> bool: return e.kind == "script_cast" or (e.kind == "cast" and e.get("script", false))).map(func(e: Dictionary) -> String: return e.card)
+		for card: String in told[5]:
+			check(called.has(card), "%s: the script casts %s (it cast %s)" % [name, told[5], called])
+			called.erase(card)
+		check(_state(d) == _state(copy), "%s: the lookahead's copy ends up where the duel does (%s, not %s)" % [name, _state(copy), _state(d)])
+		if ELCombatSearch.smart_engine:
+			var ctx := ELCombatSearch.Context.new()
+			ctx.ai = 0
+			ctx.edition = "el2"
+			ctx.second = true
+			ctx.w = ELCombatSearch.steady_weights(true)
+			ctx.remember = true
+			var off := _engine_state(ctx, start, commands, d)
+			check(off.is_empty(), "%s: the engine ends up where the duel does (%s)" % [name, off])
+		for x: ELDuel in [copy, start]:
+			if x.scripts != null: x.scripts.close()
+		d.scripts.close()
+
+## Two bosses roll dice as their turn begins. What is expected of them has to
+## come at the rate their scripts really do it, and the engine and the copies
+## have to agree on what that comes to.
+func _dice(profile: ELProfile) -> void:
+	for boss: String in ["44cDiamanda", "54cWhiteLord"]:
+		var script := "maps\\e2mission%s.scp" % boss
+		for level in 3:
+			var real := {}
+			var told := {}
+			const DUELS := 120
+			const FROM := 2
+			const TURNS := 4
+			for seed in DUELS:
+				var d := _boss(profile, script, level, FROM, seed)
+				var globals: Dictionary = d.scripts.states[0].vm.globals
+				if seed == 0:
+					var found := ELCombatSearch.ScriptTurns.of(d)
+					for event: Dictionary in found.get("events", []):
+						if int(event.turn) >= FROM + TURNS or event.do == "lower": continue
+						var card := "DRCD" if event.do == "draw" else String(event.card)
+						told[card] = int(told.get(card, 0)) + (int(event.amount) if event.do == "draw" else 1)
+				for turn in range(FROM, FROM + TURNS):
+					# What it answers has been done, and nothing it wore still stands.
+					for flag: String in ["bEnchant", "bSorcery", "bSummon", "bPaleCaster", "bPaleFighter"]: globals[flag] = 1.0
+					for worn: String in ["active_sptr", "active_lfgr", "active_stsk", "active_enbr"]: globals[worn] = 0.0
+					d.heroes[0].enchantments.clear()
+					var before := d.history.size()
+					d.scripts.turn_start(0, turn)
+					d.scripts.drain()
+					for e: Dictionary in d.history.slice(before):
+						if e.kind == "script_cast" or e.kind == "script_card" or (e.kind == "cast" and e.get("script", false)): real[e.card] = float(real.get(e.card, 0.0)) + 1.0 / DUELS
+					d.heroes[0].hand = d.heroes[0].hand.slice(0, 2)
+				d.scripts.close()
+			var off := []
+			for card: String in real.keys() + told.keys():
+				if absf(float(real.get(card, 0.0)) - float(told.get(card, 0))) > 0.95: off.append("%s %.2f, told %d" % [card, real.get(card, 0.0), told.get(card, 0)])
+			check(off.is_empty() and not told.is_empty(), "%s, level %d: what is expected comes as often as it does (%s)" % [boss, level, off])
+			var parted := []
+			for case in 12:
+				var d := _boss(profile, script, level, 1 + case, 500 + case)
+				for flag: String in ["bEnchant", "bSorcery", "bSummon", "bPaleCaster", "bPaleFighter"]: d.scripts.states[0].vm.globals[flag] = 1.0
+				d.expect_scripts(ELCombatSearch.request(d).turns)
+				var start := d.search_copy()
+				var copy := d.search_copy()
+				var ctx := ELCombatSearch.Context.new()
+				ctx.ai = 0
+				ctx.edition = "el2"
+				ctx.second = true
+				ctx.w = ELCombatSearch.steady_weights(true)
+				ctx.remember = true
+				var ends := 0
+				for step in 12:
+					if copy.phase == ELDuel.Phase.FINISHED: break
+					if copy.end_phase(): ends += 1
+				if ELCombatSearch.smart_engine: parted.append_array(_engine_state(ctx, start, range(ends).map(func(_i: int) -> Array: return [0, 0, 0, 0]), copy))
+				for x: ELDuel in [copy, start]:
+					if x.scripts != null: x.scripts.close()
+				d.scripts.close()
+			check(parted.is_empty(), "%s, level %d: the engine and the copies agree (%s)" % [boss, level, parted.slice(0, 2)])
+
+func _boss(profile: ELProfile, script: String, level: int, turn: int, seed: int) -> ELDuel:
+	var d := Fixtures.build(profile, {"fixed": false, "attacker": 1, "rng": 31 + seed * 977, "heroes": [{"health": 60, "mana": 9, "channels": 5, "turns": turn - 1, "hand": []}, {"health": 60, "mana": 9, "channels": 5, "turns": turn, "hand": []}], "creatures": []})
+	for side in 2:
+		d.heroes[side].deck = ["ZAPP", "MGHT", "LASN", "ZAPP", "MGHT", "LASN", "ZAPP", "MGHT"]
+		d.heroes[side].spell_uses = [99, 99, 99, 99, 99, 99, 99, 99]
+	d.smart_sides.assign([0, 1])
+	d.scripts = ELBattleScripts.new(d)
+	d.scripts.load_all([{"name": script, "side": 0}])
+	d.scripts.in_combat = true
+	d.scripts.states[0].vm.globals["diflevel"] = float(level)
+	d.scripts.states[0].vm.globals["gturn"] = float(turn - 1)
+	return d
+
 ## The heroes to whom a rat is expected back, in the order they come.
 func _arrivals(d: ELDuel) -> Array:
-	return ELCombatSearch.ScriptTurns.of(d).get("events", []).filter(func(e: Dictionary) -> bool: return e.card == "DRAT").map(func(e: Dictionary) -> int: return e.by).slice(0, 2)
+	return ELCombatSearch.ScriptTurns.of(d).get("events", []).filter(func(e: Dictionary) -> bool: return e.do == "return" and not _waiting(d)[e.by].is_empty()).map(func(e: Dictionary) -> int: return e.by).slice(0, 2)
+
+func _waiting(d: ELDuel) -> Array: return ELCombatSearch.ScriptTurns.of(d).later
 
 func _rats(profile: ELProfile) -> void:
 	var d := _duel(profile, [{"health": 20, "mana": 1, "hand": ["STRT"]}, {"health": 20, "mana": 1, "hand": ["STRT"]}], [], "RatHoles")

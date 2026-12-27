@@ -180,7 +180,7 @@ func _forecast() -> void:
 # --- The compiled lookahead ------------------------------------------------------
 
 ## One call of the library. heroes: [health, ether, channels] per side; units:
-## [id, owner, power, toughness, flags, attacker it blocks or -1, wake cost,
+## [id, owner, power, toughness, flags, attacker it blocks or -1, enfeeblements,
 ## damage taken];
 ## hand: the computer's creature cards as [cost, power, toughness].
 func _ask(ai: int, attacker: int, phase: int, turns: int, heroes: Array, units: Array, cards := false, hand: Array = []) -> Dictionary:
@@ -258,9 +258,9 @@ func _lookahead() -> void:
 	# the three can kill an attacker together, so none is sent to die first.
 	a = _ask(0, 0, 0, 2, [[25], [33]], [[3, 0, 5, 3, FLY | FIRST], [5, 0, 3, 3, FLY], [7, 0, 6, 7, FLY | SICK], [4, 1, 9, 8, FLY | RESTING], [6, 1, 8, 9, FLY]])
 	check(a.choice == [], "lookahead: a third blocker is not thrown away so that the other two can block together")
-	a = _ask(0, 0, 0, 3, [[4, 3, 3], [12, 3, 3]], [[2, 0, 3, 3, 0], [3, 1, 4, 4, RESTING | NO_UNTAP, -1, 3]])
+	a = _ask(0, 0, 0, 3, [[4, 3, 3], [12, 3, 3]], [[2, 0, 3, 3, 0], [3, 1, 4, 4, RESTING | NO_UNTAP, -1, 1]])
 	check(a.choice == [2], "lookahead: armies only, it attacks past an enfeebled 4/4")
-	a = _ask(0, 0, 0, 3, [[4, 3, 3], [12, 3, 3]], [[2, 0, 3, 3, 0], [3, 1, 4, 4, RESTING | NO_UNTAP, -1, 3]], true)
+	a = _ask(0, 0, 0, 3, [[4, 3, 3], [12, 3, 3]], [[2, 0, 3, 3, 0], [3, 1, 4, 4, RESTING | NO_UNTAP, -1, 1]], true)
 	check(a.choice == [], "lookahead: with cards, the enemy can wake its 4/4, so the blocker stays")
 	a = _ask(0, 0, 0, 3, [[3, 2, 2], [10, 0, 0]], [[2, 0, 2, 2, 0], [3, 1, 3, 3, RESTING]], true, [[2, 2, 2]])
 	check(a.choice == [2], "lookahead: with cards, a 2/2 in hand will block, so the 2/2 in play attacks")

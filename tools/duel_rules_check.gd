@@ -14,6 +14,15 @@ extends SceneTree
 ## --balance=1 plays the first game on the second game's card balance, and so
 ## by the second game's battle rules (needs the second game's files too).
 ##
+## --scripts=1 (with --play=1, second game): one to three of the second game's
+## battlegrounds and bosses have a hand in each case, their scripts running as
+## in a duel, and the model is told what the opponent expects of them; or
+## --scripts=A,B for those alone, all in every case. The lookahead's own copies
+## of the duel, which the browser version thinks on, are held to it as well.
+## With --expected=1 the case is not played by the scripts but by what is
+## expected of them, on such a copy: the only way to hold the model to the two
+## bosses that roll dice (maps\\e2mission44cdiamanda.scp, 54cwhitelord.scp).
+##
 ## With --turn the turn's end is held up instead of a fight, and with
 ## --play a short run of commands (cards cast, creatures sent, phases
 ## ended) is played through both sets of rules instead.
@@ -58,8 +67,23 @@ var turn := false
 var play := false
 var differed := 0
 var fights := 0
+## Lines the model gave no answer to at all: nothing was compared there.
+var unanswered := 0
 
 var spells: Array[String] = []
+## The battle scripts to choose from, whether all of them go into every case,
+## those of the case at hand, and how often each was in one that came out
+## differently.
+var scripts: Array[String] = []
+var scripts_fixed := false
+var scripts_now: Array = []
+var script_total := {}
+var script_blame := {}
+const BOSSES := ["maps\\e2mission12cMiniHopper.scp", "maps\\e2mission13cBlueBoss.scp", "maps\\e2mission13cDragonBoss.scp", "maps\\e2mission42VHero1.scp",
+	"Maps\\e2mission43cPteros.scp"]
+## Cards the scripts answer, which chance alone would seldom put together.
+const ANSWERED := ["MCWU", "MCWY", "STRT", "DRAT", "PRAT", "DMRT", "TIWK", "TIWR", "TIQN", "MOTI", "SPFG", "CAFG", "GIFG", "GRFG", "BATT", "WRSP", "SHSP"]
+const ANSWERED_SPELLS := ["ZAPP", "CLIG", "LGST", "PRFY", "ZAPP", "GLDT", "SPTR"]
 var cast_total := {}
 var standing_blame := {}
 var cast_blame := {}
@@ -145,6 +169,16 @@ func _initialize() -> void:
 			if effect == "summon" or not ELCombatBrain.EFFECTS.has(effect): continue
 			if ELCombatBrain._card(_context(0), probe, card).is_empty(): continue
 			spells.append(card)
+	var staged := _arg("scripts", "")
+	if not staged.is_empty():
+		scripts_fixed = staged != "1"
+		if scripts_fixed: scripts.assign(staged.split(","))
+		else:
+			var table: Dictionary = profile.table("AdditionalBuildings")
+			for key: String in table:
+				var script := str(table[key].get("Script", ""))
+				if str(table[key].get("Class", "")).begins_with("Combat") and not script.is_empty() and not scripts.has(script): scripts.append(script)
+			scripts.append_array(BOSSES)
 	# --artifacts=1 (with --play=1): the heroes carry things too, of every
 	# kind the game has; or --artifacts=A,B for those spells alone.
 	var carried := _arg("artifacts", "")
@@ -201,6 +235,7 @@ func _initialize() -> void:
 	for card: String in names: print("BLAME %s %d" % [card, blamed[card]])
 	# With --play=1: how often each card was played, and how often in a run
 	# that came out differently.
+	for name: String in script_total: print("SCRIPT %s %d %d" % [name.get_file(), script_total[name], int(script_blame.get(name, 0))])
 	for card: String in cast_total: print("PLAYED %s %d %d" % [card, cast_total[card], int(cast_blame.get(card, 0))])
 	print("TOTAL cases=%d fights=%d differed=%d" % [cases, fights, differed])
 	_finish(fights)
@@ -226,8 +261,10 @@ func _load_checked_in_cards(game: String, path: String) -> bool:
 ## Exits 1 when any case differed, or when nothing was compared at all (a run
 ## that held nothing against anything shows nothing).
 func _finish(compared: int) -> void:
-	if compared == 0: print("INCOMPLETE: no case was compared")
-	quit(1 if differed > 0 or compared == 0 else 0)
+	compared -= unanswered
+	if unanswered > 0: print("UNANSWERED %d" % unanswered)
+	if compared <= 0: print("INCOMPLETE: no case was compared")
+	quit(1 if differed > 0 or compared <= 0 else 0)
 
 ## --real=1: positions out of duels the opponents actually play, with the
 ## enchantments, abilities and hero skills that stand in them, instead of
@@ -276,9 +313,32 @@ func _case(index: int, random: RandomNumberGenerator, pool: Array[String], army:
 	var attacker := int(random.randi() & 1)
 	duel.attacker = attacker
 	duel.phase = ELDuel.Phase.ATTACK
+	scripts_now = []
+	if not scripts.is_empty():
+		for i in (scripts.size() if scripts_fixed else random.randi_range(1, 3)): scripts_now.append(scripts[i] if scripts_fixed else scripts[random.randi() % scripts.size()])
+		var entries: Array = []
+		for name: String in scripts_now:
+			# A boss brings its script on its own side, a battleground on both.
+			for side in ([random.randi() & 1] if name.contains(".scp") else [0, 1]): entries.append({"name": name, "side": side})
+		duel.scripts = ELBattleScripts.new(duel)
+		duel.scripts.load_all(entries)
+		duel.scripts.in_combat = true
+		duel.smart_sides.assign([0, 1])
+		# A boss that rolls dice, on some turn of the battle and at any level,
+		# with some of what it answers already done.
+		if _arg("expected", "") == "1":
+			for state: Dictionary in duel.scripts.states:
+				var globals: Dictionary = state.vm.globals
+				if not globals.has("MAX_TURN"): continue
+				duel.heroes[state.side].turns = random.randi_range(1, 12)
+				globals.gturn = float(duel.heroes[state.side].turns)
+				globals.diflevel = float(random.randi() % 3)
+				for flag: String in ["bEnchant", "bSorcery", "bSummon", "bPaleCaster", "bPaleFighter"]: globals[flag] = 1.0 if random.randi() % 3 == 0 else null
 	for side in 2:
 		for i in random.randi_range(1, army):
 			var card: String = pool[random.randi() % pool.size()]
+			if not scripts.is_empty() and random.randi() & 1: card = ANSWERED[random.randi() % ANSWERED.size()]
+			if duel.army(side).size() >= 6: continue
 			var known := duel.creatures.keys()
 			duel._summon(side, card)
 			for id: int in duel.creatures:
@@ -299,6 +359,10 @@ func _case(index: int, random: RandomNumberGenerator, pool: Array[String], army:
 				hero.hand_slots.clear()
 				if hero.has("hand_ids"): hero.hand_ids.clear()
 				for i in 6: duel._give_card(dealt, spells[random.randi() % spells.size()] if random.randi() % 2 > 0 else pool[random.randi() % pool.size()])
+				if not scripts.is_empty():
+					for i in 3:
+						if duel.heroes[dealt].hand.size() > i: duel._take_card(dealt, 0)
+						duel._give_card(dealt, _answered_card(random))
 		# --artifacts=1: each hero carries a few things, some used up and
 		# some still waiting, and may use more than one of them.
 		if not artifact_names.is_empty():
@@ -338,10 +402,16 @@ func _case(index: int, random: RandomNumberGenerator, pool: Array[String], army:
 						if String(standing_rule.get("effect", "")) != "enchant" or String(standing_rule.get("target", "")) != "none" or not standing_rule.get("self", false): continue
 						duel._enchant(standing_card, side, side, standing_rule)
 				duel._refresh_armies()
-			# --worn=1: so do some of the enchantments laid on creatures.
+			# --worn=1: so do some of the enchantments laid on creatures;
+			# --wear=DELS,ALST: more of them, half of them these cards, which the hands hold too.
 			if _arg("worn", "") == "1":
-				for i in random.randi_range(0, 3):
-					var worn_card: String = spells[random.randi() % spells.size()]
+				var named := _arg("wear", "").split(",", false)
+				if not named.is_empty():
+					for side in 2:
+						duel._take_card(side, 0)
+						duel._give_card(side, named[random.randi() % named.size()])
+				for i in random.randi_range(0, 3) if named.is_empty() else random.randi_range(3, 9):
+					var worn_card: String = spells[random.randi() % spells.size()] if named.is_empty() or random.randi() % 2 == 0 else String(named[random.randi() % named.size()])
 					var worn_rule := ELCatalog.rule(profile, worn_card)
 					if String(worn_rule.get("effect", "")) != "enchant" or not String(worn_rule.get("target", "")) in ["creature", "any"]: continue
 					if ELCombatBrain._card(_context(attacker), duel, worn_card).is_empty() or duel.creatures.is_empty(): continue
@@ -350,6 +420,18 @@ func _case(index: int, random: RandomNumberGenerator, pool: Array[String], army:
 					if worn_card in ELCatalog.CONTROL and (layer == int(duel.creatures[wearer].owner) or duel.army(layer).size() >= 10): continue
 					duel._enchant(worn_card, layer, wearer, worn_rule)
 				duel._refresh_armies()
+			# --plane=1 (with --spells): some creatures already stand in the Colourless Plane,
+			# where the coloured ones of those enchantments sleep.
+			if _arg("plane", "") == "1":
+				for c: Dictionary in duel.creatures.values():
+					if random.randi() % 3 > 0 or duel._enchantment_count(int(c.id), "PRBN") > 0: continue
+					c.plane = true
+					duel._settle_control(int(c.id))
+				duel._refresh_armies()
+				for id: int in duel.creatures.keys():
+					if int(duel.creatures[id].damage) >= int(duel.creatures[id].toughness): duel.creatures[id].damage = 0
+		# What was laid just now may have taken an attack back.
+		duel._sync_attacks()
 		_play_case(index, duel, random, attacker)
 		return
 	if not turn:
@@ -778,7 +860,15 @@ func _card_names(codes: Array) -> String:
 ## board as it stood, then the same commands, and must arrive where the game
 ## arrived.
 func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacker: int) -> void:
+	if duel.scripts != null and not scripts_now.is_empty():
+		duel._drain_scripts()
+		if duel.phase == ELDuel.Phase.FINISHED: return
+		duel.expect_scripts(ELCombatSearch.request(duel).turns)
+		duel.accepted.clear()
+		if _arg("expected", "") == "1": duel = duel.search_copy()
+		for name: String in scripts_now: script_total[name] = int(script_total.get(name, 0)) + 1
 	var start := duel.search_copy()
+	var reader := duel.search_copy() if not scripts_now.is_empty() and _arg("expected", "") != "1" else null
 	var before := _board(duel)
 	# Where each card of a hand stood when the model was told the board.
 	var hands: Array = [[], []]
@@ -857,11 +947,13 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 			var held: Array = []
 			for c: Dictionary in duel.army(duel.active_side()):
 				for freeing: String in ["wake", "awaken", "unparalyze"]:
+					# (Of two ways to rise for the turn only the cheaper is told.)
+					if freeing == "unparalyze" and duel._enchantment_count(int(c.id), "IMMB") > 0: continue
 					if spots.has(int(c.id)) and duel.can_use_ability(int(c.id), freeing): held.append([int(c.id), freeing])
 			if not held.is_empty() and random.randi() % 2 == 0:
 				var freed: Array = held[random.randi() % held.size()]
 				if not duel.use_ability(int(freed[0]), String(freed[1])): continue
-				commands.append([4, int(spots[int(freed[0])]), 0, 0])
+				commands.append([4, int(spots[int(freed[0])]), int(freed[1] != "wake"), 0])
 				said.append("free #%d" % int(freed[0]))
 				continue
 			# A pale creature of the second game does one of the things it may.
@@ -1055,7 +1147,7 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 				if what < 0: continue
 				second = ELCombatBrain.enchantment_named(duel, holder, what)
 				if second < 0: continue
-				told = what if choosing == 4 else (holder if holder < 2 else int(spots[holder]) + 2) * 4096 + what
+				told = what if choosing == 4 else (holder if holder < 2 else int(spots[holder]) + 2) * ELCombatBrain.ENCH_STRIDE + what
 			var holding: int = duel.heroes[caster].hand.size()
 			if not duel.cast(at, target, second, power): continue
 			commands.append([3, places[at], named, told])
@@ -1086,7 +1178,9 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 	fights += 1
 	var ctx := _context(attacker)
 	var model := ELCombatBrain.fight(ctx, start, 4, commands)
-	if model.is_empty(): return
+	if model.is_empty():
+		unanswered += 1
+		return
 	dealt_again = false
 	for line: String in said:
 		if line.begins_with("cast "): cast_total[line.substr(5)] = int(cast_total.get(line.substr(5), 0)) + 1
@@ -1105,9 +1199,31 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 				refused = i - 1
 				break
 		trouble.append("the model turned down \"%s\"" % (said[refused] if refused < said.size() else "?"))
+	# A card thrown away by chance may answer with more thrown away; and once a
+	# hero has fallen, what else the scripts would have done is of no matter.
+	var answering := func(c: String) -> bool: return c in ELCatalog.DISCARD_SUMMONS or c in ELCatalog.DISCARD_RETORTS
+	var chanced: bool = duel.history.any(func(e: Dictionary) -> bool: return e.get("kind") == "discard_answer") \
+		or int(model.get("blind", 0)) != 0 and duel.second_battle() and (start.heroes[0].hand.any(answering) or start.heroes[1].hand.any(answering))
+	if chanced: trouble = trouble.filter(func(line: String) -> bool: return not ["cards in hand", " creatures, the", "cards buried"].any(func(part: String) -> bool: return line.contains(part)))
+	if reader != null:
+		var over := duel.phase == ELDuel.Phase.FINISHED
+		trouble = trouble.filter(func(line: String) -> bool: return not (over and not line.contains("health")))
+	# What the lookahead's own copy makes of the same commands.
+	if reader != null:
+		for command: Dictionary in duel.accepted:
+			if not ELCombatSearch.apply(reader, command):
+				trouble.append("COPY turned down %s: %s" % [command.get("kind"), reader.error])
+				break
+		var ours := _state_of(duel)
+		var theirs := _state_of(reader)
+		for i in ours.size():
+			if ours[i] != theirs[i] and not duel.phase == ELDuel.Phase.FINISHED: trouble.append("COPY: the game says %s, the copy %s" % [ours[i], theirs[i]])
+		if not trouble.is_empty(): print("   scripts %s" % " ".join(scripts_now.map(func(n: String) -> String: return n.get_file())))
 	if trouble.is_empty():
 		if verbose: print("SAME case %d: %s" % [index, ", ".join(said)])
 		return
+	if reader != null:
+		for name: String in scripts_now: script_blame[name] = int(script_blame.get(name, 0)) + 1
 	differed += 1
 	for line: String in said:
 		if line.begins_with("cast "): cast_blame[line.substr(5)] = int(cast_blame.get(line.substr(5), 0)) + 1
@@ -1129,6 +1245,18 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 	for item: String in standing:
 		var card := item.get_slice(" ", item.get_slice_count(" ") - 1)
 		standing_blame[card] = int(standing_blame.get(card, 0)) + 1
+
+## What a duel has come to, line by line: turn, heroes, creatures.
+func _state_of(duel: ELDuel) -> Array:
+	var out: Array = ["turn %d" % duel.attacker]
+	for h: Dictionary in duel.heroes:
+		var worn: Array = h.enchantments.map(func(e: Dictionary) -> String: return e.card)
+		out.append("%d health %d ether %d channels, %d cards, %d buried, wears %s" % [h.health, h.mana, h.channels, h.hand.size(), h.grave.size(), worn])
+	for side in 2:
+		var line := ""
+		for c: Dictionary in duel.army(side): line += "%s %d/%d-%d%s%s " % [c.card, c.power, c.toughness, c.get("damage", 0), "r" if c.resting else "", c.enchantments.map(func(e: Dictionary) -> String: return e.card)]
+		out.append(line)
+	return out
 
 func _context(side: int) -> ELCombatSearch.Context:
 	var ctx := ELCombatSearch.Context.new()
@@ -1310,12 +1438,18 @@ func _parity() -> void:
 			"creatures": [{"card": "STRT", "owner": 1}, {"card": "STRT", "owner": 1}]},
 			[["cast", 0, 2], ["cast", 1, 2], ["back", 0, 0, 3]],
 			func(d: ELDuel) -> bool: return not d.creatures.has(2) and d.creatures.has(3) and d._enchantment_count(3, "RIOT") == 1 and d.heroes[0].hand.is_empty())
-	# A water link an older position keeps on the creature itself works as
-	# one its caster holds: the dead rat heals its hero and comes back.
+	# A water link lies on its creature: the dead rat heals the hero that laid
+	# it and comes back.
 	if spells.has("WTLK") and spells.has("CLIG"):
-		_fixture("water link kept on the creature", {"heroes": [{"health": 10, "mana": 10, "hand": ["CLIG"]}, {"health": 20, "mana": 0}],
+		_fixture("water link on a creature", {"heroes": [{"health": 10, "mana": 10, "hand": ["CLIG"]}, {"health": 20, "mana": 0}],
 			"creatures": [{"card": "STRT", "owner": 0, "enchantments": ["WTLK"]}]},
 			[["cast", 0, 2]], func(d: ELDuel) -> bool: return d.army(0).size() == 1 and int(d.heroes[0].health) > 10 and d.heroes[0].grave.is_empty())
+	# One laid just now lies there too, and is taken off there.
+	if spells.has("WTLK") and spells.has("FLIC"):
+		_fixture("water link laid and taken off its creature", {"heroes": [{"health": 10, "mana": 20, "hand": ["FLIC", "WTLK"]}, {"health": 20, "mana": 0}],
+			"creatures": [{"card": "STRT", "owner": 0}]},
+			[["cast", 1, 2], ["do", {"kind": "cast", "card": "FLIC", "target": 2, "grave": 1}]],
+			func(d: ELDuel) -> bool: return d.creatures[2].enchantments.is_empty())
 	# EL2 Lifeguard absorbs the whole strike, including its destroying mark.
 	# EL1 retains its separate mark behavior. Printed stats stay valid after
 	# Lifeguard removal refreshes its bearer.
@@ -2028,6 +2162,21 @@ func _puzzles() -> void:
 		for line: Array in lines: _puzzle_line(at, entry, String(line[0]), line[1], onward, tally)
 	print("PUZZLES actions=%d missing plain=%d proof=%d" % [int(tally.actions), int(tally.plain), int(tally.proof)])
 
+## Whether the game, given this cast, changes nothing but the card and the
+## ether it takes from its caster.
+func _only_spends(duel: ELDuel, command: Dictionary) -> bool:
+	if String(command.kind) != "cast": return false
+	var side := duel.active_side()
+	var played := duel.search_copy()
+	if not ELCombatSearch.apply(played, command): return false
+	var boards: Array[String] = []
+	for d: ELDuel in [duel, played]:
+		var seen: Dictionary = d.snapshot().duplicate(true)
+		var caster: Dictionary = seen.heroes[side]
+		for own: String in ["mana", "hand", "hand_slots", "hand_ids", "hand_view", "spell_uses", "grave"]: caster.erase(own)
+		boards.append(var_to_str([seen.heroes, seen.creatures, seen.attacks, seen.blocks, seen.phase, seen.attacker, seen.winner]))
+	return boards[0] == boards[1]
+
 ## One authored line of a puzzle and `onward` commands of the engine's after
 ## it. Only the authored commands must be in the engine's lists; every
 ## command, the engine's too, must leave the same position in both rules.
@@ -2067,8 +2216,12 @@ func _puzzle_line(at: int, entry: Dictionary, label: String, solution: Array, on
 					break
 			# The plain reading leaves out casts that only spend their card;
 			# a refutation may play one, so it must be in the proof's list,
-			# and the solutions' commands in both.
-			if hit.is_empty() and authored and (proof == 1 or label == "solution" or label.begins_with("(")):
+			# and the solutions' commands in both: but for a cast the game's own
+			# rules show to change nothing.
+			if hit.is_empty() and proof == 0 and authored and _only_spends(duel, command):
+				tally.idle = int(tally.get("idle", 0)) + 1
+				print("IDLE %s: it only spends its card, and the plain list leaves it out" % said)
+			elif hit.is_empty() and authored and (proof == 1 or label == "solution" or label.begins_with("(")):
 				tally[("proof" if proof == 1 else "plain")] += 1
 				_missing("%s: the engine's %s list does not hold it" % [said, "proof" if proof == 1 else "plain"])
 			elif found.is_empty(): found = hit
@@ -2096,7 +2249,7 @@ func _puzzle_line(at: int, entry: Dictionary, label: String, solution: Array, on
 			continue
 		differed += 1
 		print("DIFF puzzle %s: %s" % [said, " | ".join(trouble)])
-		if verbose: print("   %s\n   the model played %s and leaves blocks %s, units %s, stats %s" % [before.text, str(found), str(model.blocks), str(model.units), str(model.get("stats", {}))])
+		if verbose: print("   %s\n   the model played %s and leaves blocks %s, units %s, stats %s\n   the game leaves %s" % [before.text, str(found), str(model.blocks), str(model.units), str(model.get("stats", {})), _board(duel).text])
 		# What follows a parting is the parting's own doing.
 		break
 	return duel
@@ -2525,3 +2678,8 @@ func _same_command(duel: ELDuel, ours: Dictionary, wanted: Dictionary) -> bool:
 			if int(ours.amount) != int(wanted.amount) and (int(ours.amount) >= 0 or int(wanted.amount) >= 0): return false
 			return true
 	return false
+
+## A card some battleground answers when it is cast or dies.
+func _answered_card(random: RandomNumberGenerator) -> String:
+	var from: Array = ANSWERED_SPELLS if random.randi() & 1 else ANSWERED
+	return from[random.randi() % from.size()]

@@ -772,8 +772,7 @@ static func think(duel: ELDuel, stats: Dictionary = {}, restricted := false, ask
 	# the duel as its hero could know it; what it remembers between thinks
 	# (plans, proofs) is still kept by the duel itself.
 	if not duel.searching or asked.has("turns"):
-		duel.script_turns = asked.get("turns", {})
-		duel.script_kept = duel.script_turns.get("kept", [0, 0]).duplicate()
+		duel.expect_scripts(asked.get("turns", {}))
 	var seen := duel
 	if bool(asked.get("smart", false)) and info_policy(duel) == "fair": seen = fair_view(duel, duel.active_side())
 	var limited := bool(asked.get("restricted", restricted))
@@ -1168,13 +1167,6 @@ static func _engine(ctx: Context, duel: ELDuel, stats: Dictionary, asked: Dictio
 		stats.status = "unsupported"
 		stats.unsupported = left_out
 		stats.crowding = [left_out]
-		return {}
-	# A coloured enchantment on a creature in the Colourless Plane (or one a
-	# Transfer Aspects can send there) is beyond the engine's model: the
-	# search below, on the duel's own rules, decides.
-	if ctx.second and ELCombatBrain._plane_sensitive(ctx, duel, 5):
-		stats.status = "unsupported"
-		stats.unsupported = "plane"
 		return {}
 	var follow := bool(asked.get("follow", false))
 	var proof_key := _proof_key(ctx, real, asked)
