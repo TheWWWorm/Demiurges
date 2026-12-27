@@ -32,7 +32,9 @@ var _rd: RenderingDevice
 var _shader := RID()
 var _pipeline := RID()
 var _state := 0   # 0 untried, 1 ready, -1 failed
+## The four guides, then the picture before transparency.
 var _images: Array[RID] = []
+const OPAQUE_IMAGE := 4
 var _size := Vector2i.ZERO
 var _nearest := RID()
 var _was := false
@@ -44,47 +46,100 @@ var _pending_color := RID()
 ## The opaque guides still describe the floor when a transparent spell
 ## crosses it. RR then carries dark ground into the moving flame at night.
 ## After transparency, fade those guides toward the unlit background values
-## where Godot's reactive mask (scene alpha) and a bright patch coincide.
-## Average the brightness over 3x3 pixels so isolated noisy rays do not
-## punch holes in the guides. Leave the actual HDR colour and bloom alone.
+## where Godot's reactive mask (scene alpha) and a bright effect coincide.
+## The effect is what transparency added to the picture before it (OPAQUE):
+## judged by the whole colour, snow lit by a spell under a faint card counted
+## as flame, lost its normals and albedo, and its rays' noise came through as
+## crawling grain, most of all while the spell faded over still bright ground.
+## It must also outweigh the surface behind it, whose light still needs them.
+## Average over 3x3 pixels so isolated noisy rays do not punch holes in the
+## guides. Leave the actual HDR colour and bloom alone.
 const HIGHLIGHTS := """
 #version 460
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0, rgba16f) uniform readonly image2D color;
 layout(set = 0, binding = 1, rgba16f) uniform image2D diffuse;
 layout(set = 0, binding = 2, rgba16f) uniform image2D normals;
+layout(set = 0, binding = 3, rgba16f) uniform readonly image2D opaque;
 void main() {
 	ivec2 p = ivec2(gl_GlobalInvocationID.xy);
 	if (any(greaterThanEqual(p, imageSize(color)))) return;
 	vec4 c = imageLoad(color, p);
 	if (c.a < 0.15) return;
-	vec3 rgb = c.rgb;
+	vec3 shown = vec3(0.0), added = vec3(0.0);
 	for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
-		if (x != 0 || y != 0) rgb += imageLoad(color, clamp(p + ivec2(x, y), ivec2(0), imageSize(color) - 1)).rgb;
+		ivec2 q = clamp(p + ivec2(x, y), ivec2(0), imageSize(color) - 1);
+		vec3 rgb = imageLoad(color, q).rgb;
+		shown += rgb;
+		added += max(rgb - imageLoad(opaque, q).rgb, vec3(0.0));
 	}
-	float weight = smoothstep(0.15, 0.65, c.a) * smoothstep(0.45, 1.25, max(rgb.r, max(rgb.g, rgb.b)) / 9.0);
+	float effect = max(added.r, max(added.g, added.b));
+	float share = effect / max(max(shown.r, max(shown.g, shown.b)), 1e-4);
+	float weight = smoothstep(0.15, 0.65, c.a) * smoothstep(0.45, 1.25, effect / 9.0) * smoothstep(0.5, 0.8, share);
 	if (weight <= 0.0) return;
 	imageStore(diffuse, p, mix(imageLoad(diffuse, p), vec4(1.0), weight));
 	imageStore(normals, p, mix(imageLoad(normals, p), vec4(0.0, 0.0, 0.0, 1.0), weight));
 }
 """
 
+## The relit picture before transparency, for HIGHLIGHTS.
+const OPAQUE := """
+#version 460
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0, rgba16f) uniform readonly image2D color;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D opaque;
+void main() {
+	ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+	if (all(lessThan(p, imageSize(color)))) imageStore(opaque, p, imageLoad(color, p));
+}
+"""
+
+## Runs OPAQUE just before transparency: a compositor effect has one place in
+## the frame, so this one stands beside its owner on the camera's compositor.
+class OpaqueCopy extends CompositorEffect:
+	var copy: Callable
+	func _init(run: Callable) -> void:
+		effect_callback_type = EFFECT_CALLBACK_TYPE_PRE_TRANSPARENT
+		copy = run
+	func _render_callback(_type: int, data: RenderData) -> void: copy.call(data)
+
+var _opaque_copy: OpaqueCopy
+var _opaque_shader := RID()
+var _opaque_pipeline := RID()
+var _opaque_ready := false
+
 func _init() -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
+	_opaque_copy = OpaqueCopy.new(_copy_opaque)
+
+## The effects to stand on the camera's compositor.
+func passes() -> Array[CompositorEffect]: return [_opaque_copy, self]
+
+func _copy_opaque(data: RenderData) -> void:
+	_opaque_ready = false
+	if not _pending_color.is_valid() or not _opaque_pipeline.is_valid(): return
+	var buffers := data.get_render_scene_buffers() as RenderSceneBuffersRD
+	if buffers == null or buffers.get_color_layer(0) != _pending_color: return
+	_dispatch(_opaque_shader, _opaque_pipeline, [_image(0, _pending_color), _image(1, _images[OPAQUE_IMAGE])])
+	_opaque_ready = true
+
+func _dispatch(shader: RID, pipeline: RID, bindings: Array[RDUniform]) -> void:
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, pipeline)
+	_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(shader, 0, bindings), 0)
+	_rd.compute_list_dispatch(list, (_size.x + 7) / 8, (_size.y + 7) / 8, 1)
+	_rd.compute_list_end()
 
 func _render_callback(_type: int, data: RenderData) -> void:
 	# Only touch guides accepted for this view in the opaque pass.
 	var color := _pending_color
+	var ready := _opaque_ready
 	_pending_color = RID()
-	if not color.is_valid() or not _highlight_pipeline.is_valid(): return
+	_opaque_ready = false
+	if not ready or not color.is_valid() or not _highlight_pipeline.is_valid(): return
 	var buffers := data.get_render_scene_buffers() as RenderSceneBuffersRD
 	if buffers == null or buffers.get_color_layer(0) != color: return
-	var bindings: Array[RDUniform] = [_image(0, color), _image(1, _images[0]), _image(2, _images[2])]
-	var list := _rd.compute_list_begin()
-	_rd.compute_list_bind_compute_pipeline(list, _highlight_pipeline)
-	_rd.compute_list_bind_uniform_set(list, UniformSetCacheRD.get_cache(_highlight_shader, 0, bindings), 0)
-	_rd.compute_list_dispatch(list, (_size.x + 7) / 8, (_size.y + 7) / 8, 1)
-	_rd.compute_list_end()
+	_dispatch(_highlight_shader, _highlight_pipeline, [_image(0, color), _image(1, _images[0]), _image(2, _images[2]), _image(3, _images[OPAQUE_IMAGE])])
 
 const GUIDES := """
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -200,7 +255,7 @@ func denoise(effect: Effect, buffers: RenderSceneBuffersRD, _scene: RenderSceneD
 	_unsmoothed_was = raw and taken
 	return false
 
-## The program and the four guides at `size` (render thread).
+## The programs, the four guides and the opaque copy at `size` (render thread).
 func _prepare(size: Vector2i) -> bool:
 	if _state == 0:
 		_state = -1
@@ -219,6 +274,12 @@ func _prepare(size: Vector2i) -> bool:
 				_highlight_shader = _rd.shader_create_from_spirv(spirv, "Reconstruction highlights")
 				if _highlight_shader.is_valid(): _highlight_pipeline = _rd.compute_pipeline_create(_highlight_shader)
 			else: push_error("Ray Reconstruction highlights: " + spirv.compile_error_compute)
+			program.source_compute = OPAQUE
+			spirv = _rd.shader_compile_spirv_from_source(program)
+			if spirv.compile_error_compute.is_empty():
+				_opaque_shader = _rd.shader_create_from_spirv(spirv, "Reconstruction opaque copy")
+				if _opaque_shader.is_valid(): _opaque_pipeline = _rd.compute_pipeline_create(_opaque_shader)
+			else: push_error("Ray Reconstruction opaque copy: " + spirv.compile_error_compute)
 			var sampler := RDSamplerState.new()
 			_nearest = _rd.sampler_create(sampler)
 		if _pipeline.is_valid(): _state = 1
@@ -229,7 +290,7 @@ func _prepare(size: Vector2i) -> bool:
 	if _state < 0: return false
 	if size != _size:
 		_free_images()
-		for i in 4:
+		for i in 5:
 			var format := RDTextureFormat.new()
 			format.width = size.x
 			format.height = size.y
@@ -252,10 +313,13 @@ func _free_images() -> void:
 func release() -> void:
 	if _rd == null: return
 	_free_images()
-	for rid: RID in [_pipeline, _shader, _nearest, _highlight_pipeline, _highlight_shader]:
+	for rid: RID in [_pipeline, _shader, _nearest, _highlight_pipeline, _highlight_shader, _opaque_pipeline, _opaque_shader]:
 		if rid.is_valid(): _rd.free_rid(rid)
 	_highlight_pipeline = RID()
 	_highlight_shader = RID()
+	_opaque_pipeline = RID()
+	_opaque_shader = RID()
+	_opaque_ready = false
 	_pending_color = RID()
 	_pipeline = RID()
 	_shader = RID()

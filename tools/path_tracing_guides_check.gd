@@ -70,11 +70,19 @@ func _check_highlights(rd: RenderingDevice) -> bool:
 		push_error(spirv.compile_error_compute)
 		return false
 	# Non-multiple of eight. Each stripe is a full 3x3 neighbourhood.
-	var color := Image.create_empty(12, 3, false, Image.FORMAT_RGBAH)
+	var color := Image.create_empty(21, 3, false, Image.FORMAT_RGBAH)
+	var opaque := Image.create_empty(21, 3, false, Image.FORMAT_RGBAH) # Before transparency
 	color.fill_rect(Rect2i(0, 0, 3, 3), Color(2, 1, 0, 1)) # Flame
 	color.fill_rect(Rect2i(3, 0, 3, 3), Color(2, 1, 0, 0)) # Bright opaque
 	color.fill_rect(Rect2i(6, 0, 6, 3), Color(0, 0, 0, 1)) # Dark smoke
 	color.set_pixel(10, 1, Color(2, 1, 0, 1)) # One noisy sample
+	opaque.fill_rect(Rect2i(3, 0, 3, 3), Color(2, 1, 0, 0))
+	color.fill_rect(Rect2i(12, 0, 3, 3), Color(6.2, 6.1, 6, 1)) # Faint card over snow a spell lights
+	opaque.fill_rect(Rect2i(12, 0, 3, 3), Color(6, 6, 6, 1))
+	color.fill_rect(Rect2i(15, 0, 3, 3), Color(8, 7, 6, 1)) # Bright card, but the snow outshines it
+	opaque.fill_rect(Rect2i(15, 0, 3, 3), Color(6, 6, 6, 1))
+	color.fill_rect(Rect2i(18, 0, 3, 3), Color(8, 4, 0.5, 1)) # Flame over dimly lit ground
+	opaque.fill_rect(Rect2i(18, 0, 3, 3), Color(0.5, 0.5, 0.5, 1))
 	var format := RDTextureFormat.new()
 	format.width = color.get_width()
 	format.height = color.get_height()
@@ -83,9 +91,10 @@ func _check_highlights(rd: RenderingDevice) -> bool:
 	var images: Array[RID] = []
 	var bindings: Array[RDUniform] = []
 	var pixels := color.duplicate() as Image
-	for i in 3:
+	for i in 4:
 		if i == 1: pixels.fill(Color.BLACK)
 		if i == 2: pixels.fill(Color.GREEN)
+		if i == 3: pixels = opaque
 		images.append(rd.texture_create(format, RDTextureView.new(), [pixels.get_data()]))
 		bindings.append(Reconstruction._image(i, images[i]))
 	var shader := rd.shader_create_from_spirv(spirv)
@@ -94,17 +103,18 @@ func _check_highlights(rd: RenderingDevice) -> bool:
 	var commands := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(commands, pipeline)
 	rd.compute_list_bind_uniform_set(commands, uniforms, 0)
-	rd.compute_list_dispatch(commands, 2, 1, 1)
+	rd.compute_list_dispatch(commands, 3, 1, 1)
 	rd.compute_list_end()
 	rd.submit()
 	rd.sync()
 	var passed := rd.texture_get_data(images[0], 0) == color.get_data()
 	for i in [1, 2]:
-		pixels.set_data(12, 3, false, Image.FORMAT_RGBAH, rd.texture_get_data(images[i], 0))
-		passed = passed and pixels.get_pixel(1, 1) == (Color.WHITE if i == 1 else Color.BLACK)
-		for x in [4, 7, 10]:
+		pixels.set_data(21, 3, false, Image.FORMAT_RGBAH, rd.texture_get_data(images[i], 0))
+		for x in [1, 19]:
+			passed = passed and pixels.get_pixel(x, 1) == (Color.WHITE if i == 1 else Color.BLACK)
+		for x in [4, 7, 10, 13, 16]:
 			passed = passed and pixels.get_pixel(x, 1) == (Color.BLACK if i == 1 else Color.GREEN)
 	for rid: RID in [uniforms, pipeline, shader]: rd.free_rid(rid)
 	for rid in images: rd.free_rid(rid)
-	print("Only bright transparent patches change the guides, HDR color preserved: ", passed)
+	print("Only bright transparent effects change the guides, not lit ground under them, HDR color preserved: ", passed)
 	return passed

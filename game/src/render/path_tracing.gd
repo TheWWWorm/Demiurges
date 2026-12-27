@@ -508,7 +508,7 @@ func _commit() -> void:
 	if _reconstruction != null and _reconstruction_compositor == null:
 		_reconstruction_compositor = _camera.compositor
 		var effects := _reconstruction_compositor.compositor_effects
-		effects.append(_reconstruction)
+		effects.append_array(_reconstruction.passes())
 		_reconstruction_compositor.compositor_effects = effects
 	if _committed: return
 	_committed = true
@@ -560,7 +560,7 @@ func _give_up() -> void:
 func _detach_reconstruction() -> void:
 	if _reconstruction_compositor == null: return
 	var effects := _reconstruction_compositor.compositor_effects
-	effects.erase(_reconstruction)
+	for item: CompositorEffect in _reconstruction.passes(): effects.erase(item)
 	_reconstruction_compositor.compositor_effects = effects
 	_reconstruction_compositor = null
 
