@@ -756,6 +756,8 @@ func _line_case(index: int, duel: ELDuel, raw: PackedInt32Array) -> void:
 ## Where the two boards disagree, in words.
 func _compare(duel: ELDuel, model: Dictionary, before: Dictionary, whole_turn: bool) -> Array[String]:
 	var said: Array[String] = []
+	# (Once a hero has fallen in both, what either had left to spend is nothing.)
+	var over := range(2).any(func(side: int) -> bool: return int(duel.heroes[side].health) <= 0 and int(model.health[side]) <= 0)
 	for id: int in before.units:
 		var card: String = before.units[id].card
 		var theirs: int = int(model.units.get(id, -2))
@@ -768,7 +770,7 @@ func _compare(duel: ELDuel, model: Dictionary, before: Dictionary, whole_turn: b
 			blamed[card] = int(blamed.get(card, 0)) + 1
 	if whole_turn:
 		for side in 2:
-			if int(duel.heroes[side].channels) != int(model.channels[side]):
+			if not over and int(duel.heroes[side].channels) != int(model.channels[side]):
 				said.append("hero %d: the game leaves %d channels, the model %d" % [side, int(duel.heroes[side].channels), int(model.channels[side])])
 		if duel.attacker != int(model.attacker):
 			said.append("the game gives the turn to side %d, the model to %d" % [duel.attacker, int(model.attacker)])
@@ -785,7 +787,7 @@ func _compare(duel: ELDuel, model: Dictionary, before: Dictionary, whole_turn: b
 	for side in 2:
 		if int(duel.heroes[side].health) != int(model.health[side]):
 			said.append("hero %d: the game leaves %d health, the model %d" % [side, int(duel.heroes[side].health), int(model.health[side])])
-		if int(duel.heroes[side].mana) != int(model.ether[side]):
+		if not over and int(duel.heroes[side].mana) != int(model.ether[side]):
 			said.append("hero %d: the game leaves %d ether, the model %d" % [side, int(duel.heroes[side].mana), int(model.ether[side])])
 	if model.has("stats") and duel.phase != ELDuel.Phase.FINISHED: said.append_array(_compare_rest(duel, model, before, whole_turn))
 	return said

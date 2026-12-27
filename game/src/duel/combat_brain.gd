@@ -24,7 +24,7 @@ const HEADER := 41 + MAX_HERO_ENCH * HERO_ENCH_FIELDS
 const ENCH_TOKEN := 32768
 const ENCH_STRIDE := 65536
 ## The layout of the state the library is handed: it answers no other.
-const VERSION := 17
+const VERSION := 18
 ## Enchantments a hero lays on itself that the engine has a rule for, in the
 ## engine's own order.
 const CHARMS := ["LSHE", "FRBL", "RNST", "ENRG", "RPST", "CMBN", "RBRT", "SCBR", "SPLK", "BROT", "SACR", "OEXC",
@@ -145,6 +145,8 @@ const MARK_PRICES := {"WLDT": [0, 10], "ESWS": [0, 1]}
 const MUTING := ["IRRT", "MDNS", "RDIS"]
 ## Own turns whose channel income and ether disturbance the model is told.
 const INCOME_TURNS := 16
+## The first game's events that may strike as a turn begins, by the engine's numbers.
+const WEEKS := {"ADMN": 1, "CRDS": 2, "CRRG": 3, "ENDS": 4}
 
 ## Creature flags the model knows, by the rules' names.
 const FLAGS := {"Fly": 1, "FS": 2, "Trample": 4, "UB": 8, "Elusive": 16, "NoAttack": 64, "Restless": 128, "NoUntap": 256,
@@ -406,7 +408,8 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 	# already set may be gone back on at the first command; then four
 	# bits each for the whole attacks and the whole defences it chooses from.
 	var blind: bool = ELCombatSearch.smart_engine_blind or (mode != 5 and mode != 9 and (mode != 4 or fight_blind))
-	state[22] = (1 if (ELCombatSearch.smart_engine_fights and mode == 8) or (ELCombatSearch.smart_engine_table and (mode == 5 or mode == 7)) else 0) 		| (2 if blind else 0) | (16 if _revises(ctx) else 0) | (4 if ELCombatSearch.smart_engine_even else 0) | (8 if ELCombatSearch.smart_engine_ordered else 0) 		| (clampi(ELCombatSearch.smart_engine_sets, 0, 15) << 8) | (clampi(ELCombatSearch.smart_engine_plans, 0, 15) << 12) \
+	state[22] = (1 if (ELCombatSearch.smart_engine_fights and mode == 8) or (ELCombatSearch.smart_engine_table and (mode == 5 or mode == 7)) else 0) 		| (2 if blind else 0) | (16 if _revises(ctx) else 0) \
+		| (clampi(ELCombatSearch.smart_engine_rolls, 0, 3) << 5 if (mode == 5 or mode == 7) and not s.setup.has("puzzle_goal") else 0) | (4 if ELCombatSearch.smart_engine_even else 0) | (8 if ELCombatSearch.smart_engine_ordered else 0) 		| (clampi(ELCombatSearch.smart_engine_sets, 0, 15) << 8) | (clampi(ELCombatSearch.smart_engine_plans, 0, 15) << 12) \
 		| (((clampi(ELCombatSearch.smart_engine_prove, 0, 15) << 16) | (clampi(ctx.prove_share if ctx.prove_share > 0 else ELCombatSearch.smart_engine_prove_share, 1, 100) << 20) \
 			| (clampi(ctx.prove_from, 0, 15) << 27)) if mode == 5 else 0)
 	# Compare the competing blocks and combat abilities through the next
@@ -527,7 +530,7 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 				"DNFR", "DRFR", "ANFR": held[side] = maxi(held[side], s.forest_limit(e.card))
 		auras[side] = cards.hash()
 		state[at] = int(hero.health)
-		state[at + 1] = s.available_mana(side)
+		state[at + 1] = int(hero.mana)
 		state[at + 2] = int(hero.channels)
 		# The specialisation that doubles a race's blows, and its chance; one
 		# of any other kind is told only as being there.
@@ -1041,6 +1044,10 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 		if ctx.second and mode >= 2 and int(state[HEADER + side * HERO_FIELDS + 3]) == SPECS.find("BWIT") + 1 and not kinds.has("ENFL") and not crowding.has("kinds"):
 			crowding.append("kinds")
 	state[37] = kinds.find("ENFL") + 1
+	# And the week's event that may strike as a turn begins, with its odds.
+	var week := String(s.setup.get("combat_event", "")) if s.profile.id == "el1" else ""
+	if WEEKS.has(week) and (week == "CRDS" or s.setup.get("astronomical_events", false)):
+		state[37] |= (int(WEEKS[week]) << 8) | ((ELAstronomicalEvents.TRIGGER_CHANCE if s.setup.get("astronomical_events", false) else 10) << 11)
 	# The cards three specialisations go by, ten bits a number: the blessing,
 	# the lightning storm, the purification; and the mark the storm's mastery
 	# leaves, with what it costs to remove; and the smoke fox, which a boss's
@@ -1733,7 +1740,7 @@ static func _tell_turns(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt
 			left_out = true
 			break
 		var row := events + int(state[base]) * EVENT_FIELDS
-		state[row] = side | (ahead << 1) | (int(EVENTS[event.do]) << 8) | (int(event.by) << 16)
+		state[row] = side | (ahead << 1) | (int(EVENTS[event.do]) << 8) | (int(event.by) << 16) | (int(event.get("ways", ScriptTurns.EVERY)) << 20)
 		state[row + 1] = place
 		state[row + 2] = amount
 		state[row + 3] = target

@@ -78,6 +78,7 @@ func _initialize() -> void:
 	if only.is_empty() or "forecast".contains(only): _forecast()
 	if only.is_empty() or "leaf_cache".contains(only): _leaf_cache()
 	if only.is_empty() or "aftershock".contains(only): _aftershock()
+	if only.is_empty() or "chances".contains(only): _chances()
 	if only.is_empty() or "defensive_trade".contains(only): _defensive_trade()
 	_positions(only)
 	print("%d failures" % failures.size())
@@ -408,6 +409,52 @@ func _aftershock() -> void:
 		ELPracticeAI.step(duel)
 	check(duel.phase == ELDuel.Phase.ATTACK and duel.attacker == 1 and int(duel.heroes[1].health) == 11,
 		"Aftershock: the defender keeps the Fingus block and takes only 7 damage")
+
+## What a turn's end is worth to the hero giving it, as chance may have it.
+func _end_worth(profile: ELProfile, spec: Dictionary, setup := {}) -> float:
+	var duel := Fixtures.build(profile, spec)
+	if duel == null: return NAN
+	duel.setup.merge(setup, true)
+	var ctx := ELCombatSearch.Context.new()
+	ctx.smart = true
+	ctx.ai = duel.active_side()
+	ctx.edition = profile.id
+	ctx.second = profile.id == "el2"
+	ctx.w = ELCombatSearch.steady_weights(ctx.second)
+	for item: Dictionary in ELCombatBrain.weigh(ctx, duel, 2, 400000, 6):
+		if item.command.get("kind") == "end_phase": return float(item.value)
+	return NAN
+
+## What chance decides is weighed by its odds: the card a creature's blow takes
+## out of a hand is not one the engine settled on, so that the order the hand
+## is held in is nothing to it; and a week's event may strike, or not.
+func _chances() -> void:
+	if not ELCombatSearch.smart_engine or not ELCombatBrain.available: return
+	var profile := _profile("el1")
+	if profile == null: return
+	var usual := ELCombatSearch.smart_engine_rolls
+	var spread := [0.0, 0.0]
+	for told in 2:
+		ELCombatSearch.smart_engine_rolls = told
+		var worths: Array[float] = []
+		for turned in 3:
+			var hand := ["OREL", "ZAPP", "ZAPP"]
+			for k in turned: hand.push_back(hand.pop_front())
+			worths.append(_end_worth(profile, {"attacker": 1, "phase": "defence", "attacks": [2], "heroes": [
+				{"health": 20, "mana": 8, "channels": 8, "hand": hand}, {"health": 20, "mana": 0, "channels": 4}],
+				"creatures": [{"card": "GBGN", "owner": 1}, {"card": "ORSH", "owner": 0}]}))
+		check(not worths.any(is_nan), "chances: an unblocked thief is weighed (%s)" % [worths])
+		spread[told] = worths.max() - worths.min()
+	check(spread[0] > 1.0 and spread[1] < 0.2 * spread[0], "chances: what a thief may take does not depend on how the hand is held (%s)" % [spread])
+	var worth := {}
+	for week: String in ["", "ADMN", "CRDS", "CRRG", "ENDS"]:
+		worth[week] = _end_worth(profile, {"attacker": 1, "heroes": [
+			{"health": 20, "mana": 4, "channels": 4, "turns": 6, "grave": ["OREL"], "enchantments": ["LSDS"]}, {"health": 20, "mana": 0, "channels": 4}],
+			"creatures": [{"card": "OREL", "owner": 0}, {"card": "ORSH", "owner": 1, "resting": true}]},
+			{"astronomical_events": true, "combat_event": week})
+	check(worth.CRDS > worth[""] and worth.ENDS > worth[""] and worth.CRRG < worth[""] and worth.ADMN < worth[""],
+		"chances: a week's event weighs on the turn it may strike in (%s)" % [worth])
+	ELCombatSearch.smart_engine_rolls = usual
 
 func _discard_targets(profile: ELProfile, ctx: ELCombatSearch.Context) -> void:
 	for card: String in ["MALS", "CURS"]:

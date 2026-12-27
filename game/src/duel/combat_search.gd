@@ -200,6 +200,11 @@ static var smart_engine_blend := 0.0
 ## with it, 38 and 41 without), and with it the engine passes up the sound
 ## attack of the position `el2_attack_sawers`.
 static var smart_engine_answer := false
+## For how many commands of a line the engine reads every way chance may take
+## them (the card a discard hits, a boss's dice, a week's event striking as a
+## turn begins) and weighs them by their odds, 0 to 3; what comes later goes
+## the way that stands for all.
+static var smart_engine_rolls := 1
 ## Remake option: the weight of the compiled engine's opinion beside the
 ## search's own worth of a first move (see `_second_opinion`); 0 asks nothing.
 static var smart_second := 0.0

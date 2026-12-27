@@ -52,6 +52,14 @@ extends ELBattleScripts
 ## done: a roll that comes out so). `marks` are the marks set now, and `later` the creatures each
 ## hero has coming back to it.
 
+## A turn on which a boss rolls dice is told in so many ways, all alike in
+## their odds, of which the engine reads every one where it can; and in one
+## that stands for them all. An event's `ways` are those it belongs to, a bit
+## each (every one where it names none).
+const WAYS := 4
+const EXPECTED := 1 << WAYS
+const EVERY := (1 << (WAYS + 1)) - 1
+
 ## How many turns of each hero are read ahead.
 const AHEAD := 6
 const OLDEST := 1000
@@ -101,6 +109,8 @@ var draws := {}
 const SPARE := 10000
 ## What each roll has built up towards its next success.
 var _built := {}
+## How many turns of bosses that roll dice were read.
+var _diced := 0
 ## The turn now beginning, [side, number]; empty between turn starts.
 var _turn: Array = []
 
@@ -216,15 +226,19 @@ static func _amount(globals: Dictionary, first: float, last: float, turn: int) -
 static func _come_out(built: Dictionary, what: String, amount: float, globals: Dictionary) -> int:
 	var whole := floori(amount)
 	var part := amount - whole
-	match int(globals.get("diflevel", 1)):
-		0: part *= part
-		1: pass
-		2: part = 1.0 - (1.0 - part) * (1.0 - part)
-		_: part = ceilf(part)
+	part = _part(part, globals)
 	built[what] = float(built.get(what, 0.5)) + part
 	if built[what] < 1.0 - 1e-6: return whole
 	built[what] -= 1.0
 	return whole + 1
+
+## The odds of one more, by how hard the duel is.
+static func _part(part: float, globals: Dictionary) -> float:
+	match int(globals.get("diflevel", 1)):
+		0: return part * part
+		1: return part
+		2: return 1.0 - (1.0 - part) * (1.0 - part)
+	return ceilf(part)
 
 ## Whether a script's own flag is up: it may hold nothing or a zero.
 static func _raised(value: Variant) -> bool:
@@ -267,29 +281,57 @@ func _call(state: Dictionary, function: Variant, arguments: Array) -> void:
 
 ## What a boss that rolls dice does as its turn begins.
 func _dice(boss: String, globals: Dictionary, me: int, turn: int) -> void:
+	_diced += 1
 	if boss == WHITE_LORD:
-		var dealt := _come_out(_built, "cards", _amount(globals, 2.0, 0.0, turn), globals) * int(ELCatalog.rule(duel().profile, "DRCD").get("amount", 1))
-		if dealt > 0:
-			draws[[me, turn]] = int(draws.get([me, turn], 0)) + dealt
-			_note("draw", me, "", dealt)
+		var each := int(ELCatalog.rule(duel().profile, "DRCD").get("amount", 1))
+		var falls := _falls("cards", _amount(globals, 2.0, 0.0, turn), globals)
+		if falls[WAYS] > 0: draws[[me, turn]] = int(draws.get([me, turn], 0)) + falls[WAYS] * each
+		for count: int in range(1, falls.max() + 1): _note_ways(_where(falls, func(fell: int) -> bool: return fell == count), "draw", me, "", count * each)
 	for worn: Array in WEARS[boss]:
-		if _come_out(_built, worn[0], _amount(globals, worn[3], worn[4], turn), globals) <= 0: continue
+		var falls := _falls(worn[0], _amount(globals, worn[3], worn[4], turn), globals)
 		# The script counts only those it laid itself.
 		var others: int = duel()._enchantment_count(me, worn[0]) - int(globals.get(worn[1], 0))
-		_note("upkeep", me, worn[0], int(globals.get(worn[2], 2)) + others, me if duel().target_kind(worn[0]) != "none" else NOBODY)
-		events.back().shown = true
+		if _note_ways(_where(falls, func(fell: int) -> bool: return fell > 0), "upkeep", me, worn[0], int(globals.get(worn[2], 2)) + others, me if duel().target_kind(worn[0]) != "none" else NOBODY):
+			events.back().shown = true
 	for earned: Array in EARNS[boss]:
 		var flag := "%d %s" % [me, earned[0]]
-		if _come_out(_built, earned[0], _amount(globals, earned[3], earned[4], turn), globals) > 0:
-			var card: String = earned[5]
-			if not String(earned[6]).is_empty():
-				# Which of a ward's two is an even throw whatever the level.
-				var even: bool = earned[7] == earned[8]
-				if _come_out(_built, earned[0] + "?", 0.5 if even else _amount(globals, earned[7], earned[8], turn), {"diflevel": 1} if even else globals) <= 0: card = earned[6]
-			_note("give", me, card)
-			events.back().flag = flag
+		var given := _where(_falls(earned[0], _amount(globals, earned[3], earned[4], turn), globals), func(fell: int) -> bool: return fell > 0)
+		var first := EVERY
+		if given and not String(earned[6]).is_empty():
+			# Which of a ward's two is an even throw whatever the level.
+			var even: bool = earned[7] == earned[8]
+			var odds := 0.5 if even else _amount(globals, earned[7], earned[8], turn)
+			first = _where(_falls(earned[0] + "?", odds, {"diflevel": 1} if even else globals, bool(given & EXPECTED)), func(fell: int) -> bool: return fell > 0)
+		if _note_ways(given & first, "give", me, earned[5]): events.back().flag = flag
+		if _note_ways(given & ~first, "give", me, earned[6]): events.back().flag = flag
 		_note("lower", me)
 		events.back().flag = flag
+
+## How often a roll comes out in each of the WAYS a turn is told in, and last
+## in the one that stands for them all (`_come_out`; not `counted`: that one is
+## not asked). The ways share out the odds among them: a roll of one in four
+## comes out in one of the four. Only the next two turns are told in ways.
+func _falls(what: String, amount: float, globals: Dictionary, counted := true) -> Array[int]:
+	var usual := _come_out(_built, what, amount, globals) if counted else 0
+	var out: Array[int] = []
+	var whole := floori(amount)
+	var part := _part(amount - whole, globals)
+	var from := float(hash([int(duel().turn_serial), int(_turn[0]), _diced, what]) & 0xffff) / 65536.0
+	for way in WAYS: out.append(usual if _diced > 2 else whole + floori(from + (way + 1) * part + 1e-6) - floori(from + way * part + 1e-6))
+	out.append(usual)
+	return out
+
+static func _where(falls: Array[int], wanted: Callable) -> int:
+	var ways := 0
+	for way in falls.size(): if wanted.call(falls[way]): ways |= 1 << way
+	return ways
+
+## Notes an event of some of the ways a turn may go; whether there are any.
+func _note_ways(ways: int, what: String, by: int, card := "", amount := 0, target := NOBODY) -> bool:
+	if ways == 0: return false
+	_note(what, by, card, amount, target)
+	if ways != EVERY: events.back().ways = ways
+	return true
 
 func _note(what: String, by: int, card := "", amount := 0, target := NOBODY) -> void:
 	events.append({"side": int(_turn[0]), "turn": int(_turn[1]), "do": what, "by": by, "card": card, "amount": amount, "target": target})

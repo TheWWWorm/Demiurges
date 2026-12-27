@@ -3906,6 +3906,8 @@ func _foreseen_turn() -> void:
 	for event: Dictionary in script_turns.events:
 		if int(event.side) != attacker or int(event.turn) != int(heroes[attacker].turns): continue
 		if phase == Phase.FINISHED: return
+		# Of the ways a boss's dice may fall, the one that stands for all.
+		if event.has("ways") and not int(event.ways) & preload("res://src/duel/script_turns.gd").EXPECTED: continue
 		var by := int(event.by)
 		var amount := int(event.amount)
 		if event.do == "lower": script_marks &= ~(1 << int(event.mark))

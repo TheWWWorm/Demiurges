@@ -296,24 +296,37 @@ func _events(profile: ELProfile) -> void:
 
 ## Two bosses roll dice as their turn begins. What is expected of them has to
 ## come at the rate their scripts really do it, and the engine and the copies
-## have to agree on what that comes to.
+## have to agree on what that comes to. The ways the engine reads the next two
+## of those turns in have to come to the same rate together.
 func _dice(profile: ELProfile) -> void:
 	for boss: String in ["44cDiamanda", "54cWhiteLord"]:
 		var script := "maps\\e2mission%s.scp" % boss
 		for level in 3:
 			var real := {}
 			var told := {}
+			var near := {}
+			var ways := {}
 			const DUELS := 120
+			# How the ways share the odds among them differs from turn to turn.
+			const ASKED := 24
 			const FROM := 2
 			const TURNS := 4
 			for seed in DUELS:
 				var d := _boss(profile, script, level, FROM, seed)
 				var globals: Dictionary = d.scripts.states[0].vm.globals
-				if seed == 0:
+				if seed < ASKED:
+					var serial := d.turn_serial
+					d.turn_serial += seed * 7
 					var found := ELCombatSearch.ScriptTurns.of(d)
+					d.turn_serial = serial
 					for event: Dictionary in found.get("events", []):
 						if int(event.turn) >= FROM + TURNS or event.do == "lower": continue
 						var card := "DRCD" if event.do == "draw" else String(event.card)
+						var falls := int(event.get("ways", ELCombatSearch.ScriptTurns.EVERY))
+						if int(event.turn) < FROM + 2:
+							for way in ELCombatSearch.ScriptTurns.WAYS:
+								if falls >> way & 1: ways[card] = float(ways.get(card, 0.0)) + (float(event.amount) if event.do == "draw" else 1.0) / (ELCombatSearch.ScriptTurns.WAYS * ASKED)
+						if seed > 0 or not falls & ELCombatSearch.ScriptTurns.EXPECTED: continue
 						told[card] = int(told.get(card, 0)) + (int(event.amount) if event.do == "draw" else 1)
 				for turn in range(FROM, FROM + TURNS):
 					# What it answers has been done, and nothing it wore still stands.
@@ -324,13 +337,19 @@ func _dice(profile: ELProfile) -> void:
 					d.scripts.turn_start(0, turn)
 					d.scripts.drain()
 					for e: Dictionary in d.history.slice(before):
-						if e.kind == "script_cast" or e.kind == "script_card" or (e.kind == "cast" and e.get("script", false)): real[e.card] = float(real.get(e.card, 0.0)) + 1.0 / DUELS
+						if e.kind == "script_cast" or e.kind == "script_card" or (e.kind == "cast" and e.get("script", false)):
+							real[e.card] = float(real.get(e.card, 0.0)) + 1.0 / DUELS
+							if turn < FROM + 2: near[e.card] = float(near.get(e.card, 0.0)) + 1.0 / DUELS
 					d.heroes[0].hand = d.heroes[0].hand.slice(0, 2)
 				d.scripts.close()
 			var off := []
 			for card: String in real.keys() + told.keys():
 				if absf(float(real.get(card, 0.0)) - float(told.get(card, 0))) > 0.95: off.append("%s %.2f, told %d" % [card, real.get(card, 0.0), told.get(card, 0)])
 			check(off.is_empty() and not told.is_empty(), "%s, level %d: what is expected comes as often as it does (%s)" % [boss, level, off])
+			off = []
+			for card: String in near.keys() + ways.keys():
+				if absf(float(near.get(card, 0.0)) - float(ways.get(card, 0.0))) > 0.25: off.append("%s %.2f, told %.2f" % [card, near.get(card, 0.0), ways.get(card, 0.0)])
+			check(off.is_empty() and not ways.is_empty(), "%s, level %d: the ways it is told in come as often together (%s)" % [boss, level, off])
 			var parted := []
 			for case in 12:
 				var d := _boss(profile, script, level, 1 + case, 500 + case)
