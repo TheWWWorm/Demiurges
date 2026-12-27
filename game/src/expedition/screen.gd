@@ -629,10 +629,10 @@ func _gear_rows() -> Array:
 	if run == null: return rows
 	if run.expanded():
 		for relic: Dictionary in run.relic_details():
-			rows.append({"kind": "relic", "id": relic.id, "title": relic.title, "icon": ELExpeditionLook.relic_icon(profile, str(relic.id)), "sign": "relic", "ink": Color("c9a2ea")})
+			rows.append({"kind": "relic", "id": relic.id, "title": relic.title, "icon": ELExpeditionLook.item_icon(str(relic.id)), "sign": "relic", "ink": Color("c9a2ea")})
 	if run.evolved():
 		for legacy: Dictionary in run.keystone_details():
-			rows.append({"kind": "legacy", "id": legacy.id, "title": legacy.title, "icon": ELExpeditionLook.relic_icon(profile, str(legacy.id)), "sign": "relic", "ink": Color("f3bd5e")})
+			rows.append({"kind": "legacy", "id": legacy.id, "title": legacy.title, "icon": ELExpeditionLook.item_icon(str(legacy.id)), "sign": "relic", "ink": Color("f3bd5e")})
 	for power: Dictionary in run.ability_details():
 		rows.append({"kind": "power", "id": power.id, "title": power.title, "icon": _power_icon(power), "sign": "level", "ink": Color("f3bd5e"), "off": not bool(power.prepared)})
 	var study := run.study_details()
@@ -640,9 +640,9 @@ func _gear_rows() -> Array:
 		var cards: Array = study.get("cards", [])
 		rows.append({"kind": "school", "id": study.id, "title": study.title, "icon": _spell_icon(str(cards[0])) if not cards.is_empty() else null, "sign": "book", "ink": Color("86bccb")})
 	var artifact := run.field_artifact_details()
-	if not artifact.is_empty(): rows.append({"kind": "artifact", "id": artifact.id, "title": artifact.title, "icon": _spell_icon(str(artifact.card)), "badge": "%d/%d" % [int(artifact.charges), int(artifact.capacity)], "ink": Color("8fd3ff")})
+	if not artifact.is_empty(): rows.append({"kind": "artifact", "id": artifact.id, "title": artifact.title, "icon": ELExpeditionLook.item_icon(str(artifact.id)), "badge": "%d/%d" % [int(artifact.charges), int(artifact.capacity)], "ink": Color("8fd3ff")})
 	var project := run.artifact_project_details()
-	if not project.is_empty(): rows.append({"kind": "project", "id": project.id, "title": project.title, "icon": _spell_icon(str(project.card)), "off": true, "badge": "…", "ink": Color("8fd3ff")})
+	if not project.is_empty(): rows.append({"kind": "project", "id": project.id, "title": project.title, "icon": ELExpeditionLook.item_icon(str(project.id)), "off": true, "badge": "…", "ink": Color("8fd3ff")})
 	for name: String in [run.keepsake_artifact, run.borrowed_artifact]:
 		if name.is_empty(): continue
 		var spell := str(profile.table("Artefacts").get(name, {}).get("SpellType", ""))
@@ -747,26 +747,26 @@ func _spec(option: Dictionary) -> Dictionary:
 			if run.owned_copies(card) > 0: spec.notes.append([_owned_context(card), ELExpeditionLook.MUTED])
 			if run.evolved() and not _study_context(card).is_empty(): spec.notes.append([_study_context(card), Color("86bccb")])
 	if option.has("relic"):
-		spec.icon = ELExpeditionLook.relic_icon(profile, str(option.relic))
+		spec.icon = ELExpeditionLook.item_icon(str(option.relic))
 		spec.ink = Color("c9a2ea")
 		spec.sign = "relic"
 	elif option.has("keystone"):
 		spec.ink = Color("f3bd5e")
 		spec.sign = "relic"
-		spec.icon = ELExpeditionLook.relic_icon(profile, str(option.keystone))
+		spec.icon = ELExpeditionLook.item_icon(str(option.keystone))
 		if option.has("ability"):
 			spec.icon = _power_icon(ELExpeditionAttunements.find(profile, str(option.ability)))
 			spec.tag = _text("Power", "Сила")
 		else: spec.tag = _text("Legacy", "Наследие")
 	elif prefix == "broker_exchange":
-		spec.icon = ELExpeditionLook.relic_icon(profile, id.get_slice(":", 1))
+		spec.icon = ELExpeditionLook.item_icon(id.get_slice(":", 1))
 		spec.ink = Color("c9a2ea")
 		spec.sign = "relic"
 	elif option.has("ability"):
 		spec.icon = _power_icon(ELExpeditionAttunements.find(profile, str(option.ability)))
 		spec.ink = Color("f3bd5e")
 	elif option.has("field_recipe"):
-		spec.icon = _spell_icon(str(ELExpeditionArtifacts.find(profile, str(option.field_recipe)).get("card", "")))
+		spec.icon = ELExpeditionLook.item_icon(str(option.field_recipe))
 		spec.ink = Color("8fd3ff")
 		# When it is ready; the rules all artifacts share are in the inspector.
 		if not context.is_empty(): spec.notes = [[context.get_slice(". ", 0).trim_suffix(".") + ".", ELExpeditionLook.GOLD]]
@@ -1426,13 +1426,13 @@ func _book_gear(area: Rect2) -> void:
 	var relics := _text_panel(Rect2(area.position, Vector2(half, area.size.y)), "RelicPanel")
 	relics.add_child(ELExpeditionLook.heading(_text("Relics", "Реликвии"), 19))
 	var owned := run.relic_details() if run.expanded() else []
-	for relic: Dictionary in owned: _entry(relics, ELExpeditionLook.relic_icon(profile, str(relic.id)), str(relic.title), Color("c9a2ea"), [[relic.description, ELExpeditionLook.INK], [relic.get("context", ""), ELExpeditionLook.GOLD]])
+	for relic: Dictionary in owned: _entry(relics, ELExpeditionLook.item_icon(str(relic.id)), str(relic.title), Color("c9a2ea"), [[relic.description, ELExpeditionLook.INK], [relic.get("context", ""), ELExpeditionLook.GOLD]])
 	if owned.is_empty(): relics.add_child(ELExpeditionLook.label(_text("No relics collected yet.", "Реликвий пока нет."), 15, ELExpeditionLook.MUTED))
 	var other := _text_panel(Rect2(area.position + Vector2(half + 12, 0), Vector2(half, area.size.y)), "PowerPanel")
 	other.add_child(ELExpeditionLook.heading(_text("Powers, school and gear", "Силы, школа и снаряжение"), 19))
 	var count := other.get_child_count()
 	if run.evolved():
-		for legacy: Dictionary in run.keystone_details(): _entry(other, ELExpeditionLook.relic_icon(profile, str(legacy.id)), str(legacy.title), Color("f3bd5e"), [[legacy.description, ELExpeditionLook.INK], [legacy.get("context", ""), ELExpeditionLook.GOLD]])
+		for legacy: Dictionary in run.keystone_details(): _entry(other, ELExpeditionLook.item_icon(str(legacy.id)), str(legacy.title), Color("f3bd5e"), [[legacy.description, ELExpeditionLook.INK], [legacy.get("context", ""), ELExpeditionLook.GOLD]])
 	for power: Dictionary in run.ability_details():
 		_entry(other, _power_icon(power), str(power.title), Color("f3bd5e"), [[power.status, ELExpeditionLook.GOOD if bool(power.prepared) else ELExpeditionLook.MUTED], [power.description, ELExpeditionLook.INK], [power.get("context", ""), ELExpeditionLook.MUTED]], "PowerDetail_" + str(power.id))
 	var study := run.study_details()
@@ -1443,7 +1443,7 @@ func _book_gear(area: Rect2) -> void:
 	for held: Array in [[run.field_artifact_details(), "FieldArtifactDetails"], [run.artifact_project_details(), "ArtifactProjectDetails"]]:
 		var artifact: Dictionary = held[0]
 		if artifact.is_empty(): continue
-		_entry(other, _spell_icon(str(artifact.card)), str(artifact.title), Color("8fd3ff"), [[_charge_text(artifact, int(artifact.get("charges", -1))), ELExpeditionLook.GOLD], [artifact.description, ELExpeditionLook.INK], [artifact.get("completion", ""), ELExpeditionLook.MUTED]], held[1])
+		_entry(other, ELExpeditionLook.item_icon(str(artifact.id)), str(artifact.title), Color("8fd3ff"), [[_charge_text(artifact, int(artifact.get("charges", -1))), ELExpeditionLook.GOLD], [artifact.description, ELExpeditionLook.INK], [artifact.get("completion", ""), ELExpeditionLook.MUTED]], held[1])
 	for name: String in [run.keepsake_artifact, run.borrowed_artifact]:
 		if not name.is_empty(): _entry(other, _spell_icon(str(profile.table("Artefacts").get(name, {}).get("SpellType", ""))), ELMapPickups.artifact_title(profile, name), Color("8fd3ff"), [[_charm_text(name), ELExpeditionLook.INK]])
 	if other.get_child_count() == count: other.add_child(ELExpeditionLook.label(_text("Guardians teach powers. Win their duels to learn one.", "Силам учат стражи. Победите их, чтобы получить одну."), 15, ELExpeditionLook.MUTED))
@@ -1750,7 +1750,7 @@ func _info_gear(kind: String, id: String) -> void:
 		"relic", "legacy":
 			for item: Dictionary in (run.relic_details() if kind == "relic" else run.keystone_details()):
 				if str(item.id) != id: continue
-				_title(str(item.title), Color("c9a2ea") if kind == "relic" else Color("f3bd5e"), ELExpeditionLook.relic_icon(profile, id), _text("Relic", "Реликвия") if kind == "relic" else _text("Guardian's legacy", "Наследие стража"))
+				_title(str(item.title), Color("c9a2ea") if kind == "relic" else Color("f3bd5e"), ELExpeditionLook.item_icon(id), _text("Relic", "Реликвия") if kind == "relic" else _text("Guardian's legacy", "Наследие стража"))
 				_say(str(item.description))
 				_say(str(item.get("context", "")), 14, ELExpeditionLook.GOLD)
 		"power":
@@ -1776,7 +1776,7 @@ func _info_gear(kind: String, id: String) -> void:
 
 func _artifact_lines(item: Dictionary, charges: int) -> void:
 	if item.is_empty(): return
-	_title(str(item.title), Color("8fd3ff"), _spell_icon(str(item.card)), _charge_text(item, charges))
+	_title(str(item.title), Color("8fd3ff"), ELExpeditionLook.item_icon(str(item.id)), _charge_text(item, charges))
 	_say(str(item.description))
 	_say(str(item.get("context", "")), 14, ELExpeditionLook.MUTED)
 	_say(str(item.get("completion", "")), 14, ELExpeditionLook.GOLD)
@@ -1882,7 +1882,7 @@ func _info_idle() -> void:
 	if not placing and foe.is_empty() and not _compact: _say(_text("Select an offer to read it in full. Nothing is taken until you confirm it here.", "Выберите предложение, чтобы прочитать его целиком. Оно вступит в силу только после подтверждения здесь."), 14, ELExpeditionLook.MUTED)
 	if not run.pending_relic.is_empty():
 		var incoming := ELExpeditionContent.relic(profile, run.pending_relic, run.balanced())
-		_title(str(incoming.get("title", "")), Color("c9a2ea"), ELExpeditionLook.relic_icon(profile, run.pending_relic), _text("You will receive", "Вы получите"))
+		_title(str(incoming.get("title", "")), Color("c9a2ea"), ELExpeditionLook.item_icon(run.pending_relic), _text("You will receive", "Вы получите"))
 		_say(str(incoming.get("description", "")), 15, ELExpeditionLook.INK, "IncomingRelic")
 		_say(run.relic_status(run.pending_relic), 14, ELExpeditionLook.GOLD)
 	if not foe.is_empty():

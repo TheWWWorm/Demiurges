@@ -153,6 +153,8 @@ func _run() -> void:
 			run.field_artifact = "mndp"
 			run.field_charges = 1
 			run.artifact_project = "unsm"
+			# An artifact of the game itself beside them.
+			run.keepsake_artifact = "RingOfHealing"
 			run.relics.append_array(["aether_prism", "duelists_crest", "twin_seal", "silver_scale"])
 			run.keystones.append("power_burnout")
 			run.reserve.append("FRBL")

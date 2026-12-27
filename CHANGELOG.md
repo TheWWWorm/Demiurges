@@ -8,6 +8,10 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 - **Creatures talk back.** With the Smarter computer opponent, you can now speak to the creatures you fight on the map, and they answer. Every creature of both games and of the Allods campaign has its own lines: a hello, one for when it is winning, one for when it is hurt and a last word. In English, Russian and French.
 
+### Etherlords II
+
+- **Ether Expedition: every item made for it has its own picture.** The six travel artifacts, the twelve relics and the four guardians' legacies used to borrow the icons of spells and of the game's own artifacts, and the two compasses looked the same. Each now shows the thing it is named after, on a dark teal ground that tells it from the original artifacts. The pictures appear in offers, in the hero's gear, for unfinished projects and in the duel's artifact list.
+
 ## 0.56.0
 
 ### Both games

@@ -393,8 +393,10 @@ func specialisation_icon() -> Texture2D:
 	icon.filter_clip = true
 	return icon
 
-## A cell of the original spell icon sheets by its global icon index.
+## A cell of the original spell icon sheets by its global icon index, or one
+## of the Expedition's own item pictures.
 func icon_at(index: int) -> Texture2D:
+	if index >= ELExpeditionLook.ICON_BASE: return ELExpeditionLook.item_at(index)
 	var atlas := AtlasTexture.new()
 	atlas.atlas = texture("Interface/Spells/icon_%02d" % (index / 25 + 1))
 	# Original sheets store their 5 x 5 cells in column-major order.

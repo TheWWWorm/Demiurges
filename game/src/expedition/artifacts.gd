@@ -58,7 +58,7 @@ static func battle_entry(profile: ELProfile, id: String, charges: Variant) -> Di
 	var text_key: String = profile.table("CombatSpells")[row.card].Name
 	return {"name": NAME_PREFIX + id, "spell": row.card, "charges": int(charges), "ready_round": int(row.first),
 		"custom": {"elk_name": text_key, "spell": row.card, "first": int(row.first), "gap": COOLDOWN,
-			"max": CAPACITY, "icon": -1, "r_count": 0, "r_duration": 0}}
+			"max": CAPACITY, "icon": ELExpeditionLook.item_index(id), "r_count": 0, "r_duration": 0}}
 
 ## Validate one finished/saved duel's field item before the run writes back
 ## its real charges. Ordinary carried artifacts are left alone. Missing,
@@ -83,6 +83,8 @@ static func remaining_charges(profile: ELProfile, id: String, starting_charges: 
 		if custom is not Dictionary or custom.size() != expected.custom.size(): return -1
 		for key: String in expected.custom:
 			var value: Variant = expected.custom[key]
+			# Battles saved up to 0.56.0 name no picture of the artifact's own.
+			if key == "icon" and _integer(custom.get(key), -1, -1): continue
 			if value is String:
 				if custom.get(key) is not String or custom[key] != value: return -1
 			elif not _integer(custom.get(key), int(value), int(value)): return -1

@@ -524,6 +524,10 @@ Every screen of a run follows the same three rules:
 - **The bottom is yours.** Relics and gear, all 24 places of the book sorted by
   ether, and the reserve. Any of them can be read at any time.
 
+Travel artifacts, relics and legacies each have a picture of their own on a dark
+teal ground (`ELExpeditionLook.ITEMS`). The game's own artifacts, kept or
+borrowed, keep their original icons.
+
 Services that work on a page (removing, copying, rewriting, swapping, replacing,
 rehearsing) are done by picking that page in the book at the bottom. Between the
 card that comes and the card that goes stands a list of what the book gains and
@@ -664,6 +668,7 @@ godot --headless --path game --script ../tools/expedition_ui_check.gd
 godot --headless --path game --script ../tools/expedition_power_ui_check.gd
 godot --headless --path game --script ../tools/expedition_opening_ui_check.gd
 godot --headless --path game --script ../tools/expedition_artifact_ui_check.gd
+godot --headless --path game --script ../tools/expedition_item_icons_check.gd
 godot --headless --path game --script ../tools/expedition_journey_stress.gd
 godot --headless --path game --script ../tools/expedition_economy_balance.gd -- --rules=12
 ```

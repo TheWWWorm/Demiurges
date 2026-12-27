@@ -18,13 +18,18 @@ const ROOM := {
 	"rest": Color("9fcb8c"), "boss": Color("f3bd5e"), "shop": Color("ead06f"), "treasure": Color("c9a2ea"),
 }
 const FACTION := {"Red": Color("ed8b74"), "Blue": Color("8fc0ee"), "Green": Color("a5d99a"), "Black": Color("c2a7e6"), "White": Color("efe8da")}
-## Relics and legacies wear the original artifacts' icons (a spell code each).
-const RELIC_ART := {
-	"amber_seed": "RDHL", "silver_scale": "RDCM", "glass_compass": "ETAM", "hunters_badge": "EMAG",
-	"merchant_seal": "WNPZ", "travel_rations": "GIFT", "pilgrims_flask": "WNHR", "aether_prism": "BLNK",
-	"duelists_crest": "STSK", "ember_purse": "SPRG", "purifier_stone": "ORPL", "twin_seal": "WNBL",
-	"blood_crown": "SPBR", "living_heart": "WRBN", "prismatic_quill": "WNMG", "wayfarer_compass": "ETAM",
-}
+## The Expedition's own items, each with its own picture: travel artifacts,
+## relics, then guardians' legacies. A saved battle keeps an artifact's place
+## in this list, so add at the end and never reorder.
+const ITEMS: Array[String] = [
+	"mndp", "unsm", "repr", "prfy", "enlh", "aslt",
+	"amber_seed", "silver_scale", "glass_compass", "hunters_badge", "merchant_seal", "travel_rations",
+	"pilgrims_flask", "aether_prism", "duelists_crest", "ember_purse", "purifier_stone", "twin_seal",
+	"blood_crown", "living_heart", "prismatic_quill", "wayfarer_compass",
+]
+## ELProfile.icon_at gives these pictures from here on, above every sheet cell
+## of the games (and the runes of ELAllodsProfile).
+const ICON_BASE := 90000
 
 static var _serif: Font
 
@@ -75,10 +80,18 @@ static func image(texture: Texture2D, side: Vector2, cover := false) -> TextureR
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return result
 
-static func relic_icon(profile: ELProfile, id: String) -> Texture2D:
-	var code := str(RELIC_ART.get(id, ""))
-	if code.is_empty() or not profile.table("CombatSpells").has(code): return null
-	return profile.card_icon(code)
+static func item_path(id: String) -> String:
+	return "res://assets/expedition/item-%s.webp" % id.replace("_", "-")
+
+## The picture of a travel artifact, a relic or a legacy, or null for others.
+static func item_icon(id: String) -> Texture2D:
+	return load(item_path(id)) if id in ITEMS else null
+
+static func item_index(id: String) -> int:
+	return ICON_BASE + ITEMS.find(id) if id in ITEMS else -1
+
+static func item_at(index: int) -> Texture2D:
+	return item_icon(ITEMS[index - ICON_BASE]) if index >= ICON_BASE and index < ICON_BASE + ITEMS.size() else null
 
 ## The opponent's face from the original portraits, or null.
 static func foe_face(profile: ELProfile, foe: Dictionary) -> Texture2D:

@@ -138,6 +138,10 @@ Opening enchantments use the normal duel effects and can be dispelled. Attaching
 
 The Crystal Ball translation is intentionally not literal: the Russian game calls this same card Огненный Кулак. Likewise, Concentration is Медитация, and the original English Transfer Aspects terminology remains pale/bright aspects rather than renaming the lore's Outer Plane.
 
+## Item pictures
+
+Each travel artifact, relic and legacy has a picture made for this mode. A relic or legacy shows the object its name and setting line describe; an eye on the Pilgrim's Flask stands for the Chaos Eye, and a snowflake on the Duelist's Crest for the Snowflake Maze. The six travel artifacts have only a spell's name to go by, so their objects are invented and claim no source: a drop of ether, an open gauntlet, a hammer, a bell, a lantern and a war drum. None copies an original artifact or the spell card's own picture.
+
 ## Version 15 artifact projects
 
 The original Etherlords II system supports blank artifacts, constructed artifacts, and charges that persist after a battle. The Artifact Recipe map object supplies construction instructions; the Artifact Recharger restores charges. The new Constructor encounter adapts those ideas into a journey decision. Its English title does not identify a previously documented campaign building, and its Russian title, **Мастерская артефактов**, describes the new workshop. Original object names remain **Artifact Recipe / Рецепт артефакта** and **Artifact Recharger / Реконструктор Артефактов**. Sources: [map objects, EN](../wiki/en/map-objects.md) / [RU](../wiki/ru/map-objects.md); [runes and artifacts, EN](../wiki/en/runes-artifacts.md) / [RU](../wiki/ru/runes-artifacts.md).
