@@ -508,8 +508,8 @@ func _positions(only: String) -> void:
 		if document is not Dictionary or not document.has("expect"):
 			check(false, name + ": readable, with an expectation")
 			continue
-		if document.expect.has("retired") and only.is_empty():
-			print("NOTE: %s: %s" % [name.get_basename(), document.expect.retired])
+		if document.expect.has("open") and only.is_empty():
+			print("NOTE: %s: %s" % [name.get_basename(), document.expect.open])
 			continue
 		var profile := _profile(String(document.state.profile))
 		if profile == null: continue
