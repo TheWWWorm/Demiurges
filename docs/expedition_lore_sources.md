@@ -68,7 +68,7 @@ The twelve names and effects remain the existing Expedition items. Their new sec
 | ID / displayed item | Setting detail | Exact sources |
 | --- | --- | --- |
 | `amber_seed` · Amber Seed | A gift from Vital hermits, after Rulana the Hermit (`M11_S06`). | [EN](../wiki/en/vitals.md) / [RU](../wiki/ru/vitals.md) |
-| `silver_scale` · Silver Scale | A dragon's scale from Kinet lands. | [EN](../wiki/en/kinets.md) / [RU](../wiki/ru/kinets.md) |
+| `silver_scale` · Silver Scales | Scales of a dragon from Kinet lands. | [EN](../wiki/en/kinets.md) / [RU](../wiki/ru/kinets.md) |
 | `glass_compass` · Glass Compass | Kinet sailors and their charts (`M31_S13`). | [EN](../wiki/en/kinets.md) / [RU](../wiki/ru/kinets.md) |
 | `hunters_badge` · Hunter's Badge | Handlers of fighting monsters at the Main Arena (mission 2-3). | [EN](../wiki/en/chaots.md) / [RU](../wiki/ru/chaots.md) |
 | `merchant_seal` · Merchant's Seal | The Market Place / Торговый Район of the City of Eight Gates. | [EN](../wiki/en/places.md) / [RU](../wiki/ru/places.md) |

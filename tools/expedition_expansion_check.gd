@@ -467,7 +467,7 @@ func _relic_effects(source: ELProfile) -> void:
 		check(false, "Starting-relic effect fixtures finish")
 		return
 	check(amber.healed == 2 and plain.healed == 0, "Amber Seed heals exactly two life after a victory")
-	check(silver.gold == plain.gold + 6, "Silver Scale pays six additional gold after a victory")
+	check(silver.gold == plain.gold + 6, "Silver Scales pay six additional gold after a victory")
 	check(plain.cards == amber.cards + 1, "Glass Compass increases reward variety without adding another pick")
 	var restored := _roundtrip(amber.run)
 	check(restored != null and restored.snapshot() == amber.run.snapshot(), "Reloading a rewarded run cannot repeat its healing or gold payout")

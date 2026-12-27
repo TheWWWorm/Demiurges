@@ -10,7 +10,7 @@ const RELIC_SHOP_PRICES := {"amber_seed": 65, "silver_scale": 45, "glass_compass
 const RELICS := {
 	"amber_seed": ["Amber Seed", "Янтарное семя",
 		"Recover 2 life after every victory.", "Восстанавливает 2 ед. здоровья после каждой победы."],
-	"silver_scale": ["Silver Scale", "Серебряная чешуйка",
+	"silver_scale": ["Silver Scales", "Серебряная чешуя",
 		"Earn 6 extra gold after every victory.", "Приносит ещё 6 золотых после каждой победы."],
 	"glass_compass": ["Glass Compass", "Стеклянный компас",
 		"Spell rewards offer one extra spell to choose from. You still take one reward.", "В награде за бой на одно заклинание больше. Взять можно только одну награду."],
@@ -38,7 +38,7 @@ const RELICS := {
 # catalog. The setting references are documented in expedition_lore_sources.md.
 const RELIC_LORE := {
 	"amber_seed": ["Vital hermits give these to wounded heroes.", "Отшельники Виталов дают такие раненым героям."],
-	"silver_scale": ["A dragon's scale from the lands of the Kinets.", "Чешуйка дракона из земель Кинетов."],
+	"silver_scale": ["Scales of a dragon from the lands of the Kinets.", "Чешуя дракона из земель Кинетов."],
 	"glass_compass": ["Kinet sailors keep one beside their charts.", "Кинетские мореходы держат такой рядом с лоцией."],
 	"hunters_badge": ["Worn by monster handlers in the Chaots' Main Arena.", "Знак погонщика монстров с Главной Арены Хаотов."],
 	"merchant_seal": ["A trader's seal from the Market Place, City of Eight Gates.", "Печать Торгового Района Города Восьми Ворот."],

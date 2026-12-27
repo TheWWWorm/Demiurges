@@ -447,7 +447,7 @@ are shown in the Deck panel and when offered.
 | Relic | Merchant price before discounts | Effect |
 | --- | ---: | --- |
 | Amber Seed | 65 | Recover 2 life after each victory. |
-| Silver Scale | 45 | Earn 6 extra gold after each victory. |
+| Silver Scales | 45 | Earn 6 extra gold after each victory. |
 | Glass Compass | 65 | One additional spell option in battle rewards; still choose one. |
 | Hunter's Badge | 60 | Earn 20 extra gold after elite and guardian victories, including event duels. |
 | Merchant's Seal | 35 | Merchant prices are reduced by 20%, rounded up. Event bargains are unchanged. |
