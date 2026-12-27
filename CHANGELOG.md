@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
-## Unreleased
+## 0.57.0
 
 ### Both games
 
@@ -10,7 +10,7 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 ### Etherlords II
 
-- **Ether Expedition: every item made for it has its own picture.** The six travel artifacts, the twelve relics and the four guardians' legacies used to borrow the icons of spells and of the game's own artifacts, and the two compasses looked the same. Each now shows the thing it is named after, on a dark teal ground that tells it from the original artifacts. The pictures appear in offers, in the hero's gear, for unfinished projects and in the duel's artifact list. The relic Silver Scale is now called Silver Scales.
+- **Ether Expedition: every item made for it has its own picture.** The six travel artifacts, the twelve relics and the four guardians' legacies used to borrow the icons of spells and of the game's own artifacts, and the two compasses looked the same. Each now shows the thing it is named after, on a dark teal ground that tells it from the original artifacts. The pictures appear in offers, in the hero's gear, for unfinished projects, in the duel's artifact list and in its battle history. The relic Silver Scale is now called Silver Scales.
 
 ## 0.56.0
 
