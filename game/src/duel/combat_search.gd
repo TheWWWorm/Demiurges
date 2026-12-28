@@ -3137,10 +3137,7 @@ static func _beyond(ctx: Context, duel: ELDuel, found: Dictionary) -> Dictionary
 			var index := int(child.command.get("index", -1))
 			if index < 0 or index >= hand.size(): continue
 			var card := String(hand[index])
-			var record: Variant = ctx.cards.get(card)
-			if record == null:
-				record = ELCombatBrain._card(ctx, duel, card)
-				ctx.cards[card] = record
+			var record := ELCombatBrain.held_card(ctx, duel, ctx.ai, card)
 			# For a redraw the native search may know only the replacement card count.
 			# Resolve the new hand on the same information view and search its replies.
 			if not record.is_empty() and int(record[7]) != int(ELCombatBrain.EFFECTS.redraw): continue
@@ -4120,7 +4117,7 @@ static func _spell_prior(ctx: Context, s: ELDuel, side: int, card: String, targe
 		"HEAL":
 			if not ctx.second: return 0.0 if x == 0 else 0.5
 		"ZAPP", "DSIG":
-			var amount := 1000000 if card == "DSIG" else s.effect_amount(ELCatalog.rule(s.profile, card))
+			var amount := 1000000 if card == "DSIG" else s.effect_amount(ELBattleBoons.rule(s, side, card))
 			if target < 2:
 				if target == side or target < 0: return 0.0
 				return 1.0 if amount >= int(s.heroes[target].health) else 0.5

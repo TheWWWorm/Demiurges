@@ -165,6 +165,42 @@ Camp assembly and recharging consume the camp's main action. Haven assembly cost
 
 Implementation anchors: [recipe catalog](../game/src/expedition/artifacts.gd), [run ownership and services](../game/src/expedition/run.gd), [scenes and endings](../game/src/expedition/content.gd), [artifact comparison and readiness UI](../game/src/expedition/screen.gd), [original custom-artifact support](../game/src/content/second_artifacts.gd), and [duel activation rules](../game/src/duel/state.gd).
 
+## Version 17 inscriptions, champion and relics
+
+Two new scenes use established trades. **The Page Engraver / Гравёр страниц** is a Synthet engineer; the Synthets write on metal and stamp model codes on what they build. **The Beast Handler / Погонщик монстров** is a Chaot of the Main Arena, where fighting monsters are trained (mission 2-3). Neither person appears in the original campaign, and inscribing a page is an Expedition rule.
+
+**The Motley Cart / Пёстрая повозка** is a trader who buys torn spellbooks in all four lands and sews their pages into folios. The trader is new and unnamed; pages of another race's magic in one book are an Expedition rule. The folio and theme names describe printed spells and are not terms of the original games.
+
+*Cast* and *Death* are the idea of effects on arrival and on death. No creature of another game was added, and the originals' own cards keep their printed text. Every inscription that casts something uses an original Etherlords II spell or creature.
+
+**The last gate.** White Lord fights with his campaign spellbook and battle script. Konnar, Mirabell, Alpha-100F "Steel" and Eileen are the heroes of the four original campaigns; their books here follow the original duel decks of their races. That one of them reaches the Temple of Time before the player is an Expedition rule, and no words are put in their mouths.
+
+**The Portal and its keeper.** White Lord opened the Portal to the Outer Plane and let in the Pale, and Diamanda's sacrifice is to keep it open ([EN](../wiki/en/diamanda.md) / [RU](../wiki/ru/diamanda.md), [EN](../wiki/en/white-lord.md) / [RU](../wiki/ru/white-lord.md)). The three shards and the short road behind the Portal are new.
+
+**The returning enemy and the fallen hero** are mode fiction. The fallen hero is named only by their people and book.
+
+The seventeen relics are new Expedition items. Their setting lines point at these pages:
+
+| ID / displayed item | Setting detail | Exact sources |
+| --- | --- | --- |
+| `harmony_fork` · Fork of Harmony | Kinet priests and the Harmony of the Spheres. | [EN](../wiki/en/kinets.md) / [RU](../wiki/ru/kinets.md) |
+| `burning_lens` · Burning Lens | Chaot shamans who read the flame. | [EN](../wiki/en/chaots.md) / [RU](../wiki/ru/chaots.md) |
+| `inkwell` · Calligrapher's Inkwell | Kinet writing. | [EN](../wiki/en/kinets.md) / [RU](../wiki/ru/kinets.md) |
+| `clan_banner` · Clan Banner | The Rowan clan / клан Рябины. | [EN](../wiki/en/vitals.md) / [RU](../wiki/ru/vitals.md) |
+| `elder_mask` · Elder's Mask | Vital elders and the Forest. | [EN](../wiki/en/vitals.md) / [RU](../wiki/ru/vitals.md) |
+| `handlers_whistle` · Handler's Whistle | Rats and kobolds of the Main Arena. | [EN](../wiki/en/chaots.md) / [RU](../wiki/ru/chaots.md) |
+| `war_drum` · War Drum | The council at Jingling Rock / Звенящая скала. | [EN](../wiki/en/chaots.md) / [RU](../wiki/ru/chaots.md) |
+| `ogre_belt` · Ogre's Belt | Ogres in Chaot lands. | [EN](../wiki/en/chaots.md) / [RU](../wiki/ru/chaots.md) |
+| `book_clasp` · Heavy Clasp | Synthet foundries. | [EN](../wiki/en/synthets.md) / [RU](../wiki/ru/synthets.md) |
+| `restless_hourglass` · Restless Hourglass | Synthet experiments with time. | [EN](../wiki/en/synthets.md) / [RU](../wiki/ru/synthets.md) |
+| `echoing_bell` · Echoing Bell | The Temple of Order. | [EN](../wiki/en/kinets.md) / [RU](../wiki/ru/kinets.md) |
+| `tomb_lantern` · Tomb Lantern | Kinet tombs whose fallen come to help. | [EN](../wiki/en/kinets.md) / [RU](../wiki/ru/kinets.md) |
+| `burin` · Engraver's Burin | Model codes of Synthet machines. | [EN](../wiki/en/synthets.md) / [RU](../wiki/ru/synthets.md) |
+| `motley_cover` · Motley Binding | The four races. | [EN](../wiki/en/story-peoples.md) / [RU](../wiki/ru/story-peoples.md) |
+| `ether_pump` · Ether Pump | Synthet machinery at ether nodes. | [EN](../wiki/en/synthets.md) / [RU](../wiki/ru/synthets.md) |
+| `spiked_gauntlet` · Spiked Gauntlet | Chaot temper. | [EN](../wiki/en/chaots.md) / [RU](../wiki/ru/chaots.md) |
+| `beast_collar` · Champion's Collar | Monster duels of the Main Arena. | [EN](../wiki/en/chaots.md) / [RU](../wiki/ru/chaots.md) |
+
 ## Run and UI framing
 
 | Text group | Grounding and limit | Exact sources |

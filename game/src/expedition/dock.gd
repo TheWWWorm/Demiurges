@@ -59,6 +59,7 @@ func show_state(state: Dictionary) -> void:
 		page.name = "Page_%d" % index
 		page.chosen = int(state.get("picked", -1)) == index
 		page.marked = card == str(state.get("opening", ""))
+		page.marks = (state.get("marks", {}) as Dictionary).get(card, [])
 		page.closed = choosing != null and not (choosing as Dictionary).has(index)
 		page.inviting = choosing != null and not page.closed
 		page.pressed.connect(func(): page_picked.emit(index, card))
@@ -78,6 +79,7 @@ func show_state(state: Dictionary) -> void:
 			page.closed = choosing != null and (open_reserve == null or not (open_reserve as Dictionary).has(slot))
 			page.inviting = open_reserve != null and not page.closed and (open_reserve as Dictionary).has(slot)
 			page.marked = card == str(state.get("opening", ""))
+			page.marks = (state.get("marks", {}) as Dictionary).get(card, [])
 			page.pressed.connect(func(): reserve_picked.emit(slot, card))
 	if bool(state.get("spells", true)):
 		var button := Opener.new()
@@ -179,6 +181,8 @@ class Page extends Button:
 	var closed := false
 	var inviting := false
 	var marked := false
+	## Gems along the foot: what the run has added to this spell.
+	var marks: Array = []
 	## How many copies one picture stands for.
 	var count := 1
 	## Takes an offer dropped here, where the book may take one.
@@ -215,6 +219,10 @@ class Page extends Button:
 			draw_rect(Rect2(size.x - wide - 8, size.y - 20, wide + 6, 18), Color("000000d8"))
 			draw_string(get_theme_font("font", "Label"), Vector2(size.x - wide - 5, size.y - 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fff0c8"))
 		if marked: draw_colored_polygon(PackedVector2Array([Vector2(size.x - 10, 3), Vector2(size.x - 3, 10), Vector2(size.x - 10, 17), Vector2(size.x - 17, 10)]), ELExpeditionLook.GOOD)
+		for index in marks.size():
+			var gem := Vector2(9 + index * 11, size.y - 9)
+			for part: Array in [[6.5, Color.BLACK], [4.5, marks[index]]]:
+				draw_colored_polygon(PackedVector2Array([gem - Vector2(0, part[0]), gem + Vector2(part[0], 0), gem + Vector2(0, part[0]), gem - Vector2(part[0], 0)]), part[1])
 		if (is_hovered() or has_focus(true)) and not closed: draw_rect(frame.grow(1), Color("fff4d6"), false, 2.0)
 		if chosen: draw_rect(frame.grow(1), Color("ffcf6b"), false, 3.0)
 

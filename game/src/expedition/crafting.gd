@@ -20,7 +20,7 @@ static func recipes(profile: ELProfile, faction: String, deck: Array[String], ow
 		var rarity: String = str(spells[code].get("Rarity", ""))
 		if rarity in BASIC_RARITIES and code in deck and deck.count(code) >= consume_count:
 			sources.append(code)
-		elif rarity in CRAFTED_RARITIES and ELEncyclopaedia.cost(profile, code) <= CEILINGS[act - 1]:
+		elif rarity in CRAFTED_RARITIES and ELEncyclopaedia.cost(profile, code) <= CEILINGS[mini(act, 3) - 1]:
 			# The max also protects a caller that accidentally omitted active
 			# pages from `owned`; a known active copy cannot become invisible.
 			if maxi(owned.count(code), deck.count(code)) < ELDuelCosts.EL2_COPIES: pool.append(code)
@@ -59,7 +59,7 @@ static func library_offers(profile: ELProfile, faction: String, owned: Array[Str
 	var pool: Array[String] = []
 	for code: String in spells:
 		if not _supported(profile, faction, code) or owned.count(code) >= ELDuelCosts.EL2_COPIES: continue
-		if spells[code].get("Rarity", "") in BASIC_RARITIES and ELEncyclopaedia.cost(profile, code) <= CEILINGS[act - 1]: pool.append(code)
+		if spells[code].get("Rarity", "") in BASIC_RARITIES and ELEncyclopaedia.cost(profile, code) <= CEILINGS[mini(act, 3) - 1]: pool.append(code)
 	pool.sort()
 	var focus := _focus(profile, faction, study_path, pool, act)
 	var random := RandomNumberGenerator.new()

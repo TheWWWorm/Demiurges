@@ -246,7 +246,7 @@ func _is_synthetic(profile: ELProfile) -> bool:
 func _saves(profile: ELProfile, preset: String) -> void:
 	var label := "synthetic: " if _is_synthetic(profile) else "installed: "
 	var run := ELExpeditionRun.new()
-	check(run.create(profile, preset, 90210) and run.wide_rosters() and int(run.snapshot().version) == V16, label + "a new run has rules 16")
+	check(run.create(profile, preset, 90210, V16) and run.wide_rosters() and int(run.snapshot().version) == V16, label + "a run of rules 16 keeps them")
 	var relic := str(run.choices()[0].id)
 	check(run.choose(relic), "  " + label + "the first relic is taken")
 	if run.phase == "discipline": run.choose("study:none")

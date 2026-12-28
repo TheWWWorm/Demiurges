@@ -5,7 +5,7 @@ extends RefCounted
 
 const SAVE_PATH := "user://expedition-el2.json"
 const SAVE_FORMAT := "etherlords-el2-expedition"
-const SAVE_VERSION := 16
+const SAVE_VERSION := 17
 const MAX_SAVE_BYTES := 2 * 1024 * 1024
 const ACTS := 3
 const FLOORS := 6
@@ -36,6 +36,26 @@ const LIBRARY_EVENT := 16
 const SCHOLAR_EVENT := 17
 const OPENING_COST := 24
 const CONSTRUCTOR_EVENT := 18
+const ENGRAVER_EVENT := 19
+const HANDLER_EVENT := 20
+## Rules 17: chances in a hundred, and prices.
+const MARK_CHANCE := {"fight": 65, "elite": 100, "boss": 100}
+const RARE_CHANCE := {"relic_reward": 30, "treasure": 50}
+const MARKED_PAGE_COST := 15
+const ENGRAVING_COST := 36
+const ERRAND_GOLD := 14
+const CART_EVENT := 21
+## Chance, in percent, that a page of another hero's magic lies among the
+## spells after an ordinary battle; elites, guardians and merchants always
+## have one.
+const PASSING_CHANCE := 35
+## Chance that an offer meant for the study follows the book's theme instead,
+## and that a passing page does.
+const TRAIL_CHANCE := 60
+const FOLIO_COST := 24
+const FOLIO_REFUSED := 10
+const FOREIGN_PRICE := 1.25
+const HANDLER_DRILL := 2
 const FIELD_RECHARGE_COST := 20
 const PROJECT_FINISH_COST := 28
 const ANVIL_COST := 12
@@ -65,6 +85,14 @@ const ROOM_ROWS := [
 	["elite", "rest"],
 	["boss"],
 ]
+## Rules 17, beyond the last gate: open only to a hero with all three shards.
+const PORTAL_ROWS := [["rest", "shop"], ["elite", "elite"], ["boss"]]
+const SHARDS: Array[String] = ["camp", "vault", "elite"]
+## The opponent who guards a shard: one level and a quarter more life.
+const SHARD_LIFE := 1.25
+## What an opponent from beyond the gate keeps on the ordinary road.
+const OUTER_LEVEL := 7
+const OUTER_LIFE := 0.6
 const ROOM_TITLES := {
 	"fight": "Battle", "elite": "Elite battle", "event": "Encounter",
 	"rest": "Rest site", "boss": "Act boss", "shop": "Merchant", "treasure": "Treasure",
@@ -112,6 +140,26 @@ var _removals := 0
 var _contract_remaining := 0
 var _prepared := false
 var _last_reward := {}
+## Rules 17. The shards of the Portal gathered so far.
+var shards: Array[String] = []
+## The opponent who ended the last journey ({id, act, floor, kind, foe, hero}),
+## and whether the fallen hero's book has been seen to.
+var nemesis := {}
+var nemesis_done := false
+## Earlier selves who hold gates of this road, {act as text: ELExpeditionPastSelf.make},
+## and the one the guardian just beaten leaves behind, until it is on file.
+var selves := {}
+var left_behind := {}
+## Every step taken, for ELExpeditionWitness: "n:" a room, "c:" a choice, "w:"
+## a duel won with its rounds and the artifact charges left.
+var journal: Array[String] = []
+const UNTOLD := "-"
+## The date of a daily road and its rules (ELExpeditionDaily).
+var daily := ""
+var twists: Array[String] = []
+## When the journey began, in seconds; tells one from another in the chronicle.
+var begun := 0
+var _plain_opponents := {}
 var difficulty := "standard"
 var pending_relic := ""
 var _reroll_used_acts: Array[int] = []
@@ -133,9 +181,29 @@ var opening_suppressed := false
 var field_artifact := ""
 var field_charges := 0
 var artifact_project := ""
+## Rules 17 (ELExpeditionBuilds): {card, power, toughness, flags} and the
+## inscriptions of each spell; then what is being chosen for them.
+var champion := {}
+var engravings := {}
+var pending_engraving := ""
+var champion_selecting := false
+## The theme the player told the traders to look for, or "".
+var sought := ""
+var _shop_mark := {}
+var _shop_engraving := ""
 
 func implements_enabled() -> bool:
 	return _version >= 15
+
+## Rules 17: trials instead of two difficulties, inscriptions, a champion and
+## the relics to build a book around.
+func building() -> bool:
+	return _version >= 17
+
+## How many trials are laid on the run (ELExpeditionTrials): each adds one rule
+## to those before it.
+func trial() -> int:
+	return ELExpeditionTrials.level(difficulty) if building() else 0
 
 ## Rules 16 draw opponents from the wide rosters and never repeat one in a run.
 func wide_rosters() -> bool:
@@ -301,9 +369,9 @@ func _field_recharge_choice(amount := 1, life_payment := false) -> Dictionary:
 	var offer := _field_choice(id, field_artifact, "recharge", _tr("Recharge %s · +%d charge(s)", "Зарядить: %s · +%d заряд(а)") % [str(detail.title), amount])
 	offer.charges_after = field_charges + amount
 	if life_payment:
-		offer.life_cost = 3 * amount
-		offer.context += "\n" + _tr("Spend %d life. This ends the visit to the recharger.", "Потратить %d ед. здоровья. После этого посещение реконструктора завершится.") % int(offer.life_cost)
-		if health <= int(offer.life_cost): _unavailable(offer, _tr("You need more than %d life.", "Нужно больше %d ед. здоровья.") % int(offer.life_cost))
+		offer.life_cost = _life_price(3 * amount)
+		offer.context += "\n" + _pay_text(int(offer.life_cost)) + " " + _tr("This ends the visit to the recharger.", "После этого посещение реконструктора завершится.")
+		_refuse_life(offer, int(offer.life_cost))
 	elif shopping():
 		_price(offer, _merchant_price(FIELD_RECHARGE_COST))
 		offer.context += "\n" + _tr("One charge per merchant visit. Unused charges remain for later duels.", "Один заряд за посещение торговца. Неиспользованные заряды сохраняются для следующих боёв.")
@@ -353,7 +421,7 @@ func _choose_field_artifact(id: String, selected: Dictionary) -> bool:
 	elif id == "recharge_artifact" or id.begins_with("recharge_artifact:"):
 		field_charges = int(selected.charges_after)
 		if selected.has("life_cost"):
-			health -= int(selected.life_cost)
+			_change_life(-int(selected.life_cost))
 			_complete_room()
 		elif shopping():
 			gold -= int(selected.cost)
@@ -406,7 +474,11 @@ func opening_details_for(book: Array[String], stored: Array[String]) -> Dictiona
 		"description": _tr("Start each duel with this spell among your five opening cards. It keeps its normal casting cost, charges and discard rules.", "Каждый бой это заклинание будет среди пяти карт стартовой руки. Его цена, заряды и правила сброса остаются обычными."), "reason": reason}
 
 func _opening_slots() -> Array[int]:
-	return [deck.find(opening_spell) if not opening_spell.is_empty() and not opening_suppressed else -1, -1]
+	var theirs := -1
+	if building():
+		var foe := opponent_at(current)
+		if not str(foe.get("opening", "")).is_empty(): theirs = foe.cards.find(foe.opening)
+	return [deck.find(opening_spell) if not opening_spell.is_empty() and not opening_suppressed else -1, theirs]
 
 func _opening_toggle_choices() -> Array[Dictionary]:
 	if not practiced() or opening_spell.is_empty() or phase not in ["rest", "haven"]: return []
@@ -466,9 +538,9 @@ func outcome_details() -> Dictionary:
 		for code: String in _last_outcome[entry[0]]: names.append(_card_title(code))
 		if not names.is_empty(): lines.append("%s: %s" % [entry[1], ", ".join(names)])
 	for id: String in _last_outcome.relics_added:
-		lines.append(_tr("Relic gained: ", "Получена реликвия: ") + String(ELExpeditionContent.relic(profile, id, balanced()).title))
+		lines.append(_tr("Relic gained: ", "Получена реликвия: ") + String(ELExpeditionContent.relic(profile, id, balanced(), building()).title))
 	for id: String in _last_outcome.relics_removed:
-		lines.append(_tr("Relic surrendered: ", "Отдана реликвия: ") + String(ELExpeditionContent.relic(profile, id, balanced()).title))
+		lines.append(_tr("Relic surrendered: ", "Отдана реликвия: ") + String(ELExpeditionContent.relic(profile, id, balanced(), building()).title))
 	if int(_last_outcome.training) > 0: lines.append(_tr("Combat skill trained.", "Боевой навык улучшен."))
 	if bool(_last_outcome.prepared): lines.append(_tr("Provisions packed for the next duel.", "Припасы подготовлены к следующему бою."))
 	if practiced() and _last_outcome.get("opening_before", "") != _last_outcome.get("opening_after", ""):
@@ -487,6 +559,7 @@ func outcome_details() -> Dictionary:
 		if after_project != before_project and not after_project.is_empty():
 			lines.append(_tr("Packed an unfinished %s. It must be assembled before use.", "Взята заготовка: %s. Перед использованием её нужно собрать.") % str(ELExpeditionArtifacts.find(profile, after_project).title))
 			if not before_project.is_empty(): lines.append(_tr("Previous project left behind: %s.", "Предыдущая заготовка оставлена: %s.") % str(ELExpeditionArtifacts.find(profile, before_project).title))
+	if building(): lines.append_array(_build_outcome(_last_outcome))
 	var story := str(_last_outcome.get("story", ""))
 	if rebalanced() and not story.is_empty():
 		var scene := ELExpeditionContent.event(profile, int(story.get_slice(":", 0)), true)
@@ -502,6 +575,9 @@ func _outcome_state() -> Dictionary:
 		state.field_artifact = field_artifact
 		state.field_charges = field_charges
 		state.artifact_project = artifact_project
+	if building():
+		state.champion = _champion_text()
+		state.engravings = _engravings_text()
 	return state
 
 func _page_difference(after: Array, before: Array) -> Array[String]:
@@ -513,7 +589,7 @@ func _page_difference(after: Array, before: Array) -> Array[String]:
 	return result
 
 func _record_outcome(before: Dictionary, action := "") -> void:
-	var change := {"gold": gold - int(before.gold), "life": health - int(before.life), "maximum": max_health - int(before.maximum),
+	var change := {"gold": gold - int(before.gold), "life": 0 if building() else health - int(before.life), "maximum": max_health - int(before.maximum),
 		"book_added": _page_difference(deck, before.book), "book_removed": _page_difference(before.book, deck),
 		"reserve_added": _page_difference(reserve, before.reserve), "reserve_removed": _page_difference(before.reserve, reserve),
 		"relics_added": _page_difference(relics, before.relics), "relics_removed": _page_difference(before.relics, relics),
@@ -527,10 +603,16 @@ func _record_outcome(before: Dictionary, action := "") -> void:
 			change[key + "_before"] = before[key]
 			change[key + "_after"] = get(key)
 			artifact_changed = artifact_changed or before[key] != get(key)
+	var built := false
+	if building():
+		change.champion = _champion_text() if _champion_text() != before.champion else ""
+		change.engraved = _new_engraving(before.engravings)
+		built = not change.champion.is_empty() or not change.engraved.is_empty()
 	if rebalanced() and int(before.event) >= 0 and phase == "map":
 		var story := "%d:%s" % [int(before.event), action.get_slice(":", 0)]
+		if story == "2:oath" and building(): story = "2:offering"
 		if not ELExpeditionContent.outcome(profile, story).is_empty(): change.story = story
-	if gold != int(before.gold) or health != int(before.life) or max_health != int(before.maximum) or deck != before.book or reserve != before.reserve or relics != before.relics or int(change.training) > 0 or bool(change.prepared) or artifact_changed or (practiced() and str(before.get("opening", "")) != opening_spell):
+	if gold != int(before.gold) or health != int(before.life) or max_health != int(before.maximum) or deck != before.book or reserve != before.reserve or relics != before.relics or int(change.training) > 0 or bool(change.prepared) or artifact_changed or built or (practiced() and str(before.get("opening", "")) != opening_spell):
 		_last_outcome = change
 	elif change.has("story"):
 		_last_outcome = change
@@ -551,7 +633,7 @@ func keystone_details() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id: String in keystones:
 		if attuned() and ELExpeditionAttunements.is_power(id): continue
-		var detail := ELExpeditionContent.keystone(profile, id)
+		var detail := ELExpeditionContent.keystone(profile, id, building())
 		detail.context = _keystone_context(id)
 		result.append(detail)
 	return result
@@ -594,7 +676,7 @@ func _keystone_context(id: String) -> String:
 	if attuned() and ELExpeditionAttunements.is_power(id):
 		return str(ELExpeditionAttunements.find(profile, id).get("context", ""))
 	match id:
-		"blood_crown": return _tr("Camp, event, merchant, relic, and act-transition recovery remain available.", "Лечение на привалах, в событиях, у торговцев, от реликвий и между актами остаётся доступным.")
+		"blood_crown": return (_tr("Camps, events, merchants and relics can still raise your maximum life.", "Привалы, события, торговцы и реликвии по-прежнему могут увеличить максимум здоровья.") if building() else _tr("Camp, event, merchant, relic, and act-transition recovery remain available.", "Лечение на привалах, в событиях, у торговцев, от реликвий и между актами остаётся доступным."))
 		"living_heart": return _tr("Current maximum life: %d. Merchant prices show the final cost.", "Сейчас максимум здоровья: %d. У торговцев указаны итоговые цены.") % max_health
 		"prismatic_quill": return _tr("This act's redraw has already been used.", "Обновление награды в этом акте уже использовано.") if act in _reroll_used_acts else _tr("A free reward redraw remains in this act.", "В этом акте осталось бесплатное обновление награды.")
 		"wayfarer_compass":
@@ -630,8 +712,12 @@ func battle_preview() -> Dictionary:
 		lines.append(_tr("Provisions: +1 level for this duel.", "Припасы: +1 уровень на этот бой."))
 	if _has_keystone("blood_crown"):
 		bonus += 1
-		lines.append(_tr("Blood Crown: +1 level; spell rewards cannot heal.", "Кровавая корона: +1 уровень; награды заклинаниями не лечат."))
+		lines.append(_tr("Blood Crown: +1 level; spell rewards cannot heal.", "Кровавая корона: +1 уровень; награды заклинаниями не лечат.") if not building() else _tr("Blood Crown: +1 level; no life instead of a spell reward.", "Кровавая корона: +1 уровень; здоровье вместо заклинания взять нельзя."))
+	if _has_relic("motley_cover") and ELExpeditionBuilds.all_different(deck):
+		bonus += 1
+		lines.append(_tr("Motley Binding: +1 level.", "Пёстрый переплёт: +1 уровень."))
 	var preview := {"level": mini(20, base + bonus), "base_level": base, "bonus_lines": lines}
+	if building(): preview.build_lines = build_lines()
 	if attuned():
 		var powers: Array[String] = []
 		for detail: Dictionary in ability_details():
@@ -663,7 +749,10 @@ func hero_details() -> Dictionary:
 		hero.artifacts = artifacts
 	hero.skills = _starting_skills()
 	hero.skills.merge(trained_skills(), true)
-	return ELExpeditionAttunements.prepare_hero(hero, active_powers()) if attuned() else hero
+	if attuned(): hero = ELExpeditionAttunements.prepare_hero(hero, active_powers())
+	# A thin book comes round more often: Meditation, one more card now and then.
+	if ELExpeditionBuilds.clasped(deck, relics) or ELExpeditionBuilds.tiny(deck, relics): hero.skills["CONC"] = maxi(2, int(hero.skills.get("CONC", 0)))
+	return hero
 
 func relic_status(id: String) -> String:
 	match id:
@@ -677,11 +766,29 @@ func relic_status(id: String) -> String:
 		"purifier_stone":
 			return _tr("Next merchant removal with this relic: %d gold.", "Следующее удаление у торговца с этой реликвией: %d золотых.") % _removal_price(true)
 		"merchant_seal":
-			return _tr("Applies to spells, relics, healing, provisions, and removal. Event deals are unchanged.", "Действует на заклинания, реликвии, лечение, припасы и удаление. Сделки в событиях не меняются.")
+			return (_tr("Applies to everything merchants sell. Event deals are unchanged.", "Действует на всё, что продают торговцы. Сделки в событиях не меняются.") if building() else _tr("Applies to spells, relics, healing, provisions, and removal. Event deals are unchanged.", "Действует на заклинания, реликвии, лечение, припасы и удаление. Сделки в событиях не меняются."))
 		"amber_seed", "travel_rations", "pilgrims_flask":
+			if building(): return _tr("Maximum life now: %d.", "Максимум здоровья сейчас: %d.") % max_health
 			return _tr("Missing life now: %d. Recovery cannot exceed maximum life.", "Сейчас не хватает %d ед. здоровья. Лечение не превышает максимум.") % maxi(0, max_health - health)
 		"glass_compass":
 			return _tr("One more option, not one more card. Reward redraw is a separate choice.", "Ещё один вариант на выбор, а не ещё одна карта. Обновление награды доступно отдельно.")
+		"book_clasp": return _book_need(ELExpeditionBuilds.SMALL_BOOK)
+		"restless_hourglass": return _book_need(ELExpeditionBuilds.TINY_BOOK)
+		"clan_banner", "elder_mask":
+			var race := ELExpeditionBuilds.leading_race(profile, deck)
+			return "" if race.is_empty() else _tr("Leading race of your book: %s.", "Главная раса вашей книги: %s.") % ELExpeditionBuilds.race_title(profile, race)
+		"harmony_fork", "burning_lens":
+			return _tr("Spell potency now: +%d.", "Сила заклинаний сейчас: +%d.") % ELExpeditionBuilds.potency(profile, deck, relics)
+		"inkwell":
+			return _tr("Different non-creature spells in your book: %d. Spell potency now: +%d.", "Разных заклинаний, кроме созданий, в книге: %d. Сила заклинаний сейчас: +%d.") % [ELExpeditionBuilds.different_spells(profile, deck), ELExpeditionBuilds.potency(profile, deck, relics)]
+		"motley_cover":
+			return _tr("No two pages alike: active.", "Одинаковых страниц нет: эффект действует.") if ELExpeditionBuilds.all_different(deck) else _tr("Your book holds copies: inactive.", "В книге есть копии: эффект не действует.")
+		"echoing_bell", "tomb_lantern":
+			var wanted := "cast" if id == "echoing_bell" else "death"
+			var held := 0
+			for card: String in engravings: held += card_engravings(card).filter(func(key: String) -> bool: return ELExpeditionBuilds.timing(key) == wanted).size()
+			return _tr("Inscriptions it repeats: %d.", "Повторяемых надписей: %d.") % held
+		"beast_collar": return champion_line() if _has_champion() else _tr("You have no champion yet.", "Чемпиона пока нет.")
 	return ""
 
 func _training_sessions() -> int:
@@ -698,7 +805,7 @@ func floors_per_act() -> int:
 func relic_details() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id: String in relics:
-		var detail := ELExpeditionContent.relic(profile, id, balanced())
+		var detail := ELExpeditionContent.relic(profile, id, balanced(), building())
 		if balanced(): detail.context = relic_status(id)
 		result.append(detail)
 	return result
@@ -707,9 +814,10 @@ func journey_effects() -> Array[String]:
 	var result: Array[String] = []
 	if evolved():
 		for id: String in ["wayfarer_compass", "prismatic_quill"]:
-			if _has_keystone(id): result.append(str(ELExpeditionContent.keystone(profile, id).title) + ": " + _keystone_context(id))
+			if _has_keystone(id): result.append(str(ELExpeditionContent.keystone(profile, id, building()).title) + ": " + _keystone_context(id))
 	if _contract_remaining > 0:
 		result.append(_tr("Courier contract: %d more victories for 55 gold.", "Договор курьера: ещё %d побед до выплаты 55 золотых.") % _contract_remaining)
+	for twist: String in twists: result.append(ELExpeditionDaily.title(profile, twist) + ": " + ELExpeditionDaily.rule(profile, twist))
 	if _prepared: result.append(_tr("Provisions: +1 hero level in your next duel.", "Припасы: +1 уровень героя в следующем бою."))
 	if not _bounty.is_empty():
 		var goal := _tr("defeat an elite", "победить элиту") if _bounty.kind == "elite" else _tr("win by round 8", "победить не позднее 8-го раунда")
@@ -725,28 +833,59 @@ func _has_relic(id: String) -> bool:
 func _training_limit() -> int:
 	return TRAINING_LIMIT + int(_has_relic("twin_seal"))
 
+func _camp_life() -> int:
+	if not building(): return _heal_amount(_camp_healing())
+	var gain := 4 + 2 * int(_has_relic("pilgrims_flask")) - int(trial() >= ELExpeditionTrials.SHORT_RESTS)
+	if "embers" in twists: gain = ceili(gain / 2.0)
+	return mini(gain, ROAD_LIFE_LIMIT - life_bonus)
+
+## Rules 16 and before: the share of life a rest gives back.
 func _camp_healing() -> float:
 	return 0.45 if _has_relic("pilgrims_flask") else 0.3
 
 func _gain_gold(amount: int) -> void:
 	gold = clampi(gold + amount, 0, MAX_GOLD)
 
-static func starters(source: ELProfile) -> Array[Dictionary]:
+static func starters(source: ELProfile, rules_version := SAVE_VERSION) -> Array[Dictionary]:
 	if source == null or source.id != "el2": return []
 	var result: Array[Dictionary] = []
 	for row: Dictionary in ELDuelPresets.shipped(source):
 		if row.resource_level != 1 or row.cards.size() != ELDuelCosts.EL2_DECK: continue
 		if not row.cards.all(func(card: String): return _valid_card(source, card, row.faction)): continue
-		result.append(row)
+		result.append(_revised_starter(source, row) if rules_version >= 17 else row)
+	return result
+
+## Every book a run may begin with: the four starters, then what each hero can open.
+static func books(source: ELProfile, rules_version := SAVE_VERSION) -> Array[Dictionary]:
+	var result := starters(source, rules_version)
+	if rules_version >= 17:
+		for row: Dictionary in result.duplicate(): result.append_array(ELExpeditionBooks.of(source, row))
+	return result
+
+## A shipped book as rules 17 begin with it (ELExpeditionBuilds.STARTERS).
+static func _revised_starter(source: ELProfile, row: Dictionary) -> Dictionary:
+	var change: Dictionary = ELExpeditionBuilds.STARTERS.get(str(row.id), {})
+	if change.is_empty(): return row
+	var result := row.duplicate(true)
+	for pair: Array in change.swaps:
+		var at: int = result.cards.find(pair[0])
+		if at < 0 or not _valid_card(source, pair[1], row.faction): return row
+		result.cards[at] = pair[1]
+	for code: String in change.skills:
+		if not ELHeroSkills.definition(source, code, change.skills[code]).is_empty(): result.skills[code] = maxi(change.skills[code], int(result.skills.get(code, -1)))
 	return result
 
 static func _valid_card(source: ELProfile, card: String, faction: String) -> bool:
 	return ELDuelCosts.spell_allowed(source, card, faction) and not ELCatalog.rule(source, card).is_empty()
 
-func create(source: ELProfile, preset_id: String, run_seed: int, rules_version := SAVE_VERSION, challenge := "standard") -> bool:
+## Whether this journey's book may hold `card`: rules 17 take any hero's.
+func _may_hold(card: String) -> bool:
+	return ELExpeditionThemes.usable(profile, card) if building() else _valid_card(profile, card, preset.faction)
+
+func create(source: ELProfile, preset_id: String, run_seed: int, rules_version := SAVE_VERSION, challenge := "standard", extra := {}) -> bool:
 	if rules_version < 1 or rules_version > SAVE_VERSION: return _fail("The expedition checkpoint has an unknown format.")
-	if challenge not in DIFFICULTIES or (rules_version < 9 and challenge != "standard"): return _fail("Unknown expedition difficulty.")
-	var chosen := ELDuelPresets.find(starters(source), preset_id)
+	if challenge not in (ELExpeditionTrials.LEVELS if rules_version >= 17 else DIFFICULTIES) or (rules_version < 9 and challenge != "standard"): return _fail("Unknown expedition difficulty.")
+	var chosen := ELDuelPresets.find(books(source, rules_version), preset_id)
 	if chosen.is_empty(): return _fail("Choose an Etherlords II starter preset.")
 	life_bonus = 0
 	borrowed_artifact = ""
@@ -775,20 +914,48 @@ func create(source: ELProfile, preset_id: String, run_seed: int, rules_version :
 	field_artifact = ""
 	field_charges = 0
 	artifact_project = ""
+	champion.clear()
+	sought = ""
+	engravings.clear()
 	_last_outcome.clear()
+	shards.clear()
+	nemesis = extra.get("nemesis", {}).duplicate(true) if rules_version >= 17 else {}
+	nemesis_done = false
+	selves = {}
+	left_behind = {}
+	journal.clear()
+	if rules_version >= 17 and not extra.has("daily"):
+		for gate in range(1, ACTS + 1):
+			var who: Dictionary = extra.get(ELExpeditionPastSelf.comer(run_seed & 0xffffffff, gate), {}).get(str(gate), {})
+			if not who.is_empty(): selves[str(gate)] = who.duplicate(true)
+	daily = str(extra.get("daily", "")) if rules_version >= 17 else ""
+	twists.clear()
+	if rules_version >= 17: twists.assign(extra.get("twists", []))
+	begun = int(Time.get_unix_time_from_system())
 	_reset(source, chosen, run_seed & 0xffffffff, 1)
 	deck.assign(preset.cards)
+	engravings = _starting_marks()
 	health = max_health
 	if expanded(): phase = "boon"
 	return true
 
+## The inscriptions the chosen book begins with.
+func _starting_marks() -> Dictionary:
+	var result := {}
+	for card: String in preset.get("marks", {}):
+		var borne: Array[String] = []
+		borne.assign(preset.marks[card])
+		result[card] = borne
+	return result
+
 func finished() -> bool:
 	return phase in ["won", "lost"]
 
-func retry() -> ELExpeditionRun:
+func retry(waiting := {}) -> ELExpeditionRun:
 	if not finished(): return null
+	if not daily.is_empty(): return ELExpeditionDaily.create(profile, daily)
 	var next := ELExpeditionRun.new()
-	return next if next.create(profile, preset.id, seed_value, _version, difficulty) else null
+	return next if next.create(profile, preset.id, seed_value, _version, difficulty, waiting) else null
 
 func final_battle() -> Dictionary:
 	return _final_battle.duplicate()
@@ -804,6 +971,7 @@ func _reset(source: ELProfile, chosen: Dictionary, run_seed: int, next_act: int)
 	pending_card = ""
 	_battle_checkpoint = {}
 	_opponents.clear()
+	_plain_opponents.clear()
 	_clear_room_state()
 	phase = "map"
 	error = ""
@@ -820,7 +988,7 @@ func _build_route() -> void:
 	# Connections have their own stream so they never reroll room content.
 	var links := RandomNumberGenerator.new()
 	links.seed = seed_value ^ (104729 * act) ^ 0x3dc4f129
-	var rows: Array = EXPANDED_ROOM_ROWS if expanded() else ROOM_ROWS
+	var rows: Array = PORTAL_ROWS if act > ACTS else (EXPANDED_ROOM_ROWS if expanded() else ROOM_ROWS)
 	for floor_index in rows.size():
 		var kinds: Array = rows[floor_index].duplicate()
 		for index in range(kinds.size() - 1, 0, -1):
@@ -849,6 +1017,7 @@ func _build_route() -> void:
 		if refined(): events.append_array([ANVIL_EVENT, LIBRARY_EVENT])
 		if practiced(): events.append(SCHOLAR_EVENT)
 		if implements_enabled(): events.append(CONSTRUCTOR_EVENT)
+		if building(): events.append_array([ENGRAVER_EVENT, HANDLER_EVENT, CART_EVENT])
 		if act >= 2: events.append_array([RELIQUARY_EVENT, WARDEN_EVENT])
 		var event_rng := RandomNumberGenerator.new()
 		event_rng.seed = seed_value ^ (act * 32771) ^ 0x197eab3d
@@ -863,6 +1032,21 @@ func _build_route() -> void:
 				if room.kind == "event":
 					room.event = events[event_index % events.size()]
 					event_index += 1
+		if building(): _place_builders(event_rng)
+
+## The engraver and the beast handler are both met in the first act; in every
+## other one of them and the motley cart, so a book can always grow in some way.
+func _place_builders(random: RandomNumberGenerator) -> void:
+	var rooms: Array[Dictionary] = []
+	for row: Array in _route:
+		for room: Dictionary in row:
+			if room.kind == "event": rooms.append(room)
+	var wanted: Array[int] = [ENGRAVER_EVENT, HANDLER_EVENT]
+	if act > 1: wanted[random.randi_range(0, 1)] = CART_EVENT
+	for event: int in wanted:
+		var free := rooms.filter(func(room: Dictionary) -> bool: return int(room.event) not in [ENGRAVER_EVENT, HANDLER_EVENT, CART_EVENT])
+		if free.is_empty() or rooms.any(func(room: Dictionary) -> bool: return int(room.event) == event): continue
+		free[random.randi_range(0, free.size() - 1)].event = event
 
 func _link_rows(previous: Array, row: Array[Dictionary], links: RandomNumberGenerator) -> void:
 	if _version < 3 or row.size() != previous.size():
@@ -917,7 +1101,7 @@ func is_detour(id: String) -> bool:
 		and not current.is_empty() and id not in _nodes[current].next and id in _next_floor_ids())
 
 func upcoming() -> Array[String]:
-	if phase not in ["map", "reward", "rest", "event", "shop", "haven", "treasure", "relic_reward", "keystone_reward", "elite_gate"] or _route.is_empty(): return []
+	if phase not in ["map", "reward", "rest", "event", "shop", "haven", "treasure", "relic_reward", "keystone_reward", "elite_gate", "fallen"] or _route.is_empty(): return []
 	if not current.is_empty():
 		var following: Array[String] = _nodes[current].next.duplicate()
 		for id: String in _next_floor_ids():
@@ -945,23 +1129,30 @@ func choose_node(id: String) -> bool:
 	if evolved() and kind == "elite" and not _base_opponent_at(id).is_empty() and not _base_opponent_at(id).has("scripts"): phase = "elite_gate"
 	if balanced() and kind == "boss" and act == ACTS: phase = "haven"
 	if expanded():
-		if (kind not in COMBAT_ROOMS or phase == "haven") and _has_relic("travel_rations"): health = mini(max_health, health + 2)
+		if (kind not in COMBAT_ROOMS or phase == "haven") and _has_relic("travel_rations"): _change_life(_small_mend())
 		if phase == "haven":
 			# Contracts must pay before the final spending opportunity.
 			_contract_remaining = 0
 			_bounty.clear()
 		if kind == "shop" or phase == "haven": _prepare_shop()
+	# The last gate leads nowhere on the road, so what lies before it is found
+	# before the duel.
+	if phase == "haven" and returns_at(id) and not nemesis_done: _enter_fallen()
+	_note_step("n:" + id)
 	return true
 
 func guardian() -> Dictionary:
 	return {} if _route.is_empty() else opponent_at(_route.back()[0].id)
 
 func guardian_at(chapter: int) -> Dictionary:
-	if chapter < 1 or chapter > ACTS: return {}
+	if chapter < 1 or chapter > (ACTS + 1 if gate_open() else ACTS): return {}
 	if chapter == act: return guardian()
 	var probe := ELExpeditionRun.new()
 	probe._version = _version
 	probe.difficulty = difficulty
+	probe.nemesis = nemesis
+	probe.selves = selves
+	probe.twists = twists
 	probe._reset(profile, preset, seed_value, chapter)
 	return probe.guardian()
 
@@ -985,13 +1176,105 @@ func _base_opponent_at(id: String) -> Dictionary:
 				if _combat_kind(previous) != kind: continue
 				var foe := opponent_at(earlier)
 				if not foe.is_empty(): met.append(foe.id)
-		var opponent := ELExpeditionEncounters.build(profile, kind, floor_number, room.seed, _version >= 2, met, expanded(), floors_per_act(), [seed_value, _duel_number(id, kind)] if wide_rosters() else [])
+		var opponent := _builder_opponent(id, kind, int(room.seed))
+		if opponent.is_empty(): opponent = ELExpeditionEncounters.build(profile, kind, floor_number, room.seed, _version >= 2, met, expanded(), floors_per_act(), ([seed_value, _duel_number(id, kind), true] if building() else [seed_value, _duel_number(id, kind)]) if wide_rosters() else [])
 		if opponent.is_empty(): return {}
 		if balanced() and difficulty == "veteran":
 			opponent.health = ceili(int(opponent.health) * 1.15)
 			if kind != "boss" and not opponent.has("scripts"): opponent.level = mini(20, int(opponent.level) + 1)
+		if building():
+			_plain_opponents[id] = opponent.duplicate(true)
+			ELExpeditionTrials.harden(opponent, kind, trial(), act)
+			if "sturdy" in twists: opponent.health = ceili(int(opponent.health) * 1.2)
+			ELExpeditionBuilds.arm(profile, opponent, kind, act, int(room.seed), int("armed" in twists))
 		_opponents[id] = opponent
 	return _opponents[id]
+
+## Rules 17: the opponents no roster of the act names, or {}.
+func _builder_opponent(id: String, kind: String, room_seed: int) -> Dictionary:
+	if not building(): return {}
+	if returns_at(id): return ELExpeditionPastSelf.arrive(profile, nemesis.foe)
+	if kind == "boss" and selves.has(str(act)): return ELExpeditionPastSelf.arrive(profile, selves[str(act)].foe)
+	var arena_roll := room_seed >> 9
+	if act > ACTS: return ELExpeditionEncounters.keeper(profile, arena_roll) if kind == "boss" else ELExpeditionEncounters.pale(profile, seed_value, _duel_number(id, kind), arena_roll)
+	return ELExpeditionEncounters.finale(profile, seed_value, str(preset.faction), arena_roll) if kind == "boss" and act == ACTS else {}
+
+## Whether the room holds the opponent who ended the last journey. They wait
+## where they won: in the same act, in a room of the same kind, as near as the
+## new road allows.
+func returns_at(id: String) -> bool:
+	return not nemesis.is_empty() and int(nemesis.act) == act and id == _returning_room()
+
+func _returning_room() -> String:
+	var best := ""
+	var nearest := 99
+	for row: Array in _route:
+		for room: Dictionary in row:
+			var off := absi(int(room.floor) - int(nemesis.floor))
+			if room.kind != nemesis.kind or off > nearest: continue
+			# Of several rooms as near, the seed takes one.
+			if off == nearest and (int(room.seed) & 1) == 0: continue
+			best = room.id
+			nearest = off
+	return best
+
+## What the next journey should know of the opponent who ended this one.
+func grudge() -> Dictionary:
+	if phase != "lost" or not building() or not daily.is_empty() or opponent_at(current).is_empty(): return {}
+	var foe: Dictionary = _plain_opponents[current].duplicate(true)
+	var beyond := act > ACTS
+	if beyond:
+		foe.level = mini(OUTER_LEVEL, int(foe.level))
+		foe.health = ceili(int(foe.health) * OUTER_LIFE)
+	var marks := {}
+	for card: String in engravings:
+		if card in deck: marks[card] = engravings[card].duplicate()
+	return {"id": "%d-%d" % [begun, seed_value], "act": mini(act, ACTS), "floor": 7 if beyond else int(_nodes[current].floor), "kind": "elite" if beyond else _combat_kind(_nodes[current]),
+		"foe": foe, "hero": {"preset": str(preset.id), "deck": deck.duplicate(), "marks": marks}}
+
+func _enter_fallen() -> void: phase = "fallen"
+
+## Where the road goes on once the fallen hero has been seen to.
+func _after_fallen() -> String:
+	match _combat_kind(_nodes[current]):
+		"boss": return "haven" if act == ACTS else "keystone_reward"
+		"elite": return "relic_reward"
+	return "reward"
+
+## The different pages of the fallen hero's book, creatures first, by cost.
+func fallen_pages() -> Array[String]:
+	var result: Array[String] = []
+	for card: String in nemesis.get("hero", {}).get("deck", []):
+		if card not in result: result.append(card)
+	result.sort_custom(func(a: String, b: String) -> bool:
+		var first := [int(not ELExpeditionBuilds.is_creature(profile, a)), ELExpeditionBuilds.cost(profile, a), a]
+		var second := [int(not ELExpeditionBuilds.is_creature(profile, b)), ELExpeditionBuilds.cost(profile, b), b]
+		return first < second)
+	return result
+
+func fallen_name() -> String:
+	return ELExpeditionBooks.full_name(profile, ELDuelPresets.find(books(profile, _version), str(nemesis.hero.preset)))
+
+## The inscriptions the page still has room for in this hero's book.
+func _fallen_marks(card: String) -> Array[String]:
+	var result: Array[String] = []
+	for key: String in nemesis.hero.marks.get(card, []):
+		if _can_engrave(card, key) and engraving_count() + result.size() < ELExpeditionBuilds.LIMIT and ELExpeditionBuilds.fits(profile, str(preset.faction), card, key, card_engravings(card) + result): result.append(key)
+	return result
+
+## Whether all three shards are gathered, so the Portal opens after the last gate.
+func gate_open() -> bool: return building() and (act > ACTS or shards.size() == SHARDS.size())
+
+static func shard_name(source: ELProfile) -> String: return ELExpeditionContent.text(source, "Portal Shard", "Осколок Портала")
+
+func _shard_choice(place: String) -> Dictionary:
+	var ways := {"camp": ["Dig a shard out of the ashes", "Откопать осколок в золе", "Take it instead of resting.", "Взять его вместо отдыха."],
+		"vault": ["Take the shard from the vault", "Взять осколок из хранилища", "Take it instead of a relic or supplies.", "Взять его вместо реликвии или припасов."]}
+	var words: Array = ways[place]
+	return _choice("shard:" + place, _tr(words[0], words[1]), _tr(words[2], words[3]) + " " + shard_hint())
+
+func shard_hint() -> String:
+	return _tr("A Portal Shard, %d of 3. With all three, the road goes on past the last guardian: one lies at a camp, one in a treasury, one with an elite.", "Осколок Портала, %d из 3. С тремя осколками дорога продолжится за последним стражем: один можно найти на привале, один в сокровищнице, один у элиты.") % mini(3, shards.size() + 1)
 
 ## Which of the act's duels of its kind a room holds, counting along the route;
 ## the ones offered by events come last.
@@ -1006,12 +1289,12 @@ func _duel_number(id: String, kind: String) -> int:
 
 func opponent_at(id: String) -> Dictionary:
 	var opponent := _base_opponent_at(id)
-	if evolved() and id == current and elite_variant in ["overcharged", "fortified"]:
+	if evolved() and id == current and elite_variant in ["overcharged", "fortified", "shard"]:
 		return _elite_transform(opponent, elite_variant)
 	return opponent
 
 func _elite_transform(opponent: Dictionary, variant: String) -> Dictionary:
-	if opponent.is_empty() or opponent.has("scripts") or variant not in ELITE_VARIANTS: return {}
+	if opponent.is_empty() or opponent.has("scripts") or not _known_variant(variant): return {}
 	var result := opponent.duplicate(true)
 	if variant == "overcharged":
 		if int(result.level) >= 20: return {}
@@ -1021,7 +1304,12 @@ func _elite_transform(opponent: Dictionary, variant: String) -> Dictionary:
 		if int(result.level) <= 1: return {}
 		result.level = int(result.level) - 1
 		result.health = ceili(int(result.health) * 1.25)
+	elif variant == "shard":
+		result.level = mini(20, int(result.level) + 1)
+		result.health = ceili(int(result.health) * SHARD_LIFE)
 	return result
+
+func _known_variant(variant: String) -> bool: return variant in ELITE_VARIANTS or (building() and act <= ACTS and variant == "shard")
 
 func elite_preview(id: String, variant: String) -> Dictionary:
 	if not evolved() or _nodes.get(id, {}).get("kind") != "elite": return {}
@@ -1047,6 +1335,11 @@ func _elite_choices() -> Array[Dictionary]:
 		elif foe.is_empty(): _unavailable(offer, _tr("This opponent cannot take that level change.", "Уровень этого противника не допускает такое изменение."))
 		else: offer.context = _text("%d life · Level %d") % [int(foe.health), int(foe.level)]
 		result.append(offer)
+	if building() and act <= ACTS and "elite" not in shards:
+		var foe := elite_preview(current, "shard")
+		if not foe.is_empty():
+			result.append(_choice("elite:shard", _tr("Challenge: Shard Bearer", "Испытание: Хранитель осколка"), _tr("Enemy level +1, life +25%. Victory also gives the shard.", "Уровень противника +1, здоровье +25%. Победа принесёт ещё и осколок.") + " " + _tr("With all three shards the road goes on past the last guardian.", "С тремя осколками дорога продолжится за последним стражем.")))
+			result.back().context = _text("%d life · Level %d") % [int(foe.health), int(foe.level)]
 	return result
 
 func build_battle(fresh := false) -> ELDuel:
@@ -1063,6 +1356,7 @@ func build_battle(fresh := false) -> ELDuel:
 	if opponent.is_empty():
 		_fail("The expedition encounter has no usable opponent.")
 		return null
+	var former := {}
 	var hero := hero_details()
 	# The room's seed picks who moves first in its battle; a fresh restart
 	# (Try again, older runs only) flips that coin again.
@@ -1071,6 +1365,12 @@ func build_battle(fresh := false) -> ELDuel:
 	if practiced(): options.opening_slots = _opening_slots()
 	for key: String in ["scripts", "script_variables", "script_difficulty"]:
 		if opponent.has(key): options[key] = opponent[key]
+	if building():
+		options.boons = ELExpeditionBuilds.boons(profile, str(preset.faction), deck, relics, champion, engravings, opponent, twists)
+		if ELExpeditionPastSelf.is_one(opponent):
+			former = opponent.duplicate(true)
+			opponent.artifacts = ELExpeditionPastSelf.artifacts(profile, former)
+		for key: String in ["marks", "champion"] + ELExpeditionPastSelf.KEYS: opponent.erase(key)
 	var duel := ELDuel.new()
 	# The room's seed sets the opponent (and who moves first, above); the cards
 	# are drawn afresh each time the room's battle starts.
@@ -1081,6 +1381,13 @@ func build_battle(fresh := false) -> ELDuel:
 		_fail(_tr("The carried artifact could not be prepared for this duel.", "Не удалось подготовить походный артефакт к этому бою."))
 		return null
 	duel.heroes[0].maximum = max_health
+	if building():
+		var charges := ELExpeditionBuilds.extra_charges(deck, relics)
+		for index in duel.heroes[0].spell_uses.size(): duel.heroes[0].spell_uses[index] += charges
+		if _has_relic("ether_pump"):
+			duel.heroes[0].channels += 1
+			if duel.attacker == 0: duel.heroes[0].mana += 1
+		if not former.is_empty(): ELExpeditionPastSelf.equip(duel, former)
 	if attuned() and not ELExpeditionAttunements.apply_opening(duel, active_powers()):
 		_fail(_tr("A prepared power could not be applied to this duel.", "Не удалось применить подготовленную силу к этому бою."))
 		return null
@@ -1111,16 +1418,35 @@ func resolve_battle(duel: ELDuel) -> bool:
 		health = 0
 		phase = "lost"
 	else:
-		health = mini(max_health, int(duel.heroes[0].health))
-		phase = "won" if act == ACTS and _nodes[current].kind == "boss" else "reward"
-		if expanded():
-			_settle_victory(duel)
-			if phase != "won" and _combat_kind(_nodes[current]) in ["elite", "boss"]: phase = "relic_reward"
-			if evolved() and phase == "relic_reward" and _nodes[current].kind == "boss": phase = "keystone_reward"
+		if not building(): health = mini(max_health, int(duel.heroes[0].health))
+		_take_victory(duel.round_number)
 	_prepared = false
 	if finished():
 		_final_battle = {"round": duel.round_number, "opponent_life": maxi(0, int(duel.heroes[1].health))}
 	return true
+
+## A duel won on a road that is being told again (ELExpeditionWitness).
+func take_win(rounds: int, charges: int) -> bool:
+	if phase != "battle" or not building() or rounds < 1 or charges < 0 or charges > field_charges: return false
+	field_charges = charges
+	borrowed_artifact = ""
+	_take_victory(rounds)
+	_prepared = false
+	return true
+
+func _take_victory(rounds: int) -> void:
+	phase = "won" if act >= ACTS and _nodes[current].kind == "boss" else "reward"
+	if expanded():
+		_settle_victory(rounds)
+		if phase != "won" and _combat_kind(_nodes[current]) in ["elite", "boss"]: phase = "relic_reward"
+		if evolved() and phase == "relic_reward" and _nodes[current].kind == "boss": phase = "keystone_reward"
+	if building():
+		if phase == "won":
+			if act == ACTS and gate_open(): phase = "portal"
+		elif returns_at(current) and not nemesis_done: _enter_fallen()
+		_prepared = false
+		_note_step("w:%d:%d" % [rounds, field_charges])
+		if act <= ACTS and _nodes[current].kind == "boss" and daily.is_empty(): left_behind = ELExpeditionPastSelf.make(self)
 
 func save_battle(duel: ELDuel) -> bool:
 	error = ""
@@ -1181,6 +1507,9 @@ func _battle_identity() -> String:
 		identity.field_artifact = field_artifact
 		identity.field_charges = field_charges
 		identity.artifact_project = artifact_project
+	if building():
+		identity.champion = _champion_text()
+		identity.engravings = _engravings_text()
 	return JSON.stringify(identity, "", true).sha256_text()
 
 func _restore_battle(saved: Dictionary) -> ELDuel:
@@ -1243,6 +1572,11 @@ func _offered_cards(roll_override := -1) -> Array[String]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(room.seed) ^ 0x61e0a25f ^ (0x2729b63d if balanced() and roll > 0 else 0)
 	var result: Array[String] = []
+	var passing := RandomNumberGenerator.new()
+	passing.seed = rng.seed ^ 0x17ab4e1
+	var stranger := building() and kind == "fight" and passing.randi_range(1, 100) <= (100 if "strangers" in twists else PASSING_CHANCE)
+	var follows := building() and passing.randi_range(1, 100) <= _trail_chance()
+	var seen: Array[String] = _offered_cards(0) if building() and roll > 0 else ([] as Array[String])
 	for index in mini(3, pool.size()):
 		var source := pool
 		if balanced_offers and index < 2:
@@ -1258,6 +1592,11 @@ func _offered_cards(roll_override := -1) -> Array[String]:
 			var focus := _focus_candidates(study_path, pool)
 			if not focus.is_empty(): source = focus
 		var card: String = source[rng.randi_range(0, source.size() - 1)]
+		if building() and balanced_offers:
+			var other := ""
+			if index == 1 and stranger: other = _passing_page(passing, seen + result)
+			elif index == 2 and follows: other = _kindred_page(passing, seen + result)
+			if not other.is_empty(): card = other
 		result.append(card)
 		pool.erase(card)
 	var bonus := 2 if kind == "boss" else int(kind == "elite")
@@ -1267,6 +1606,9 @@ func _offered_cards(roll_override := -1) -> Array[String]:
 		for index in mini(bonus, pool.size()):
 			var source := rare if not rare.is_empty() else pool
 			var code: String = source[rng.randi_range(0, source.size() - 1)]
+			if building() and index == 0:
+				var other := _passing_page(passing, seen + result, true)
+				if not other.is_empty(): code = other
 			rare.erase(code)
 			pool.erase(code)
 			result.append(code)
@@ -1277,6 +1619,137 @@ func _offered_cards(roll_override := -1) -> Array[String]:
 	if _has_keystone("prismatic_quill") and not pool.is_empty():
 		result.append(pool[rng.randi_range(0, pool.size() - 1)])
 	return result
+
+## What the book follows by now: what its owner looks for while it has a page
+## of that, else the theme most pages added on the road share.
+func book_theme() -> String:
+	if not building(): return ""
+	if _seeking(): return sought
+	return ELExpeditionThemes.followed(profile, deck, preset.cards)
+
+func _seeking() -> bool:
+	return not sought.is_empty() and deck.any(func(card: String) -> bool: return card in ELExpeditionThemes.all(profile)[sought])
+
+## How often an offer that may follow the theme does.
+func _trail_chance() -> int:
+	return 100 if _seeking() else TRAIL_CHANCE
+
+## Pages to look for more of, one for each theme but the one already followed.
+func _seek_choices() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for card: String in _different_pages():
+		var theme := ELExpeditionThemes.of(profile, card)
+		if theme.is_empty() or (theme == sought and _seeking()): continue
+		result.append(_choice("seek:" + card, ELExpeditionThemes.title(profile, theme), _tr("You will look for: %s", "Вы будете искать: %s") % ELExpeditionThemes.title(profile, theme), card))
+	return result
+
+## Every hero's spells the book could take one more page of.
+func _open_spells(most_owned := ELDuelCosts.EL2_COPIES - 1) -> Array[String]:
+	var pool: Array[String] = []
+	for code: String in profile.table("CombatSpells"):
+		if owned_copies(code) <= most_owned and ELExpeditionThemes.usable(profile, code): pool.append(code)
+	pool.sort()
+	return pool
+
+## A page of the book's own theme, whoever's magic it is, or "".
+func _kindred_page(random: RandomNumberGenerator, taken: Array[String], rare := false) -> String:
+	var theme := book_theme()
+	if theme.is_empty(): return ""
+	return _drawn_page(random, _open_spells().filter(func(code: String) -> bool: return code in ELExpeditionThemes.all(profile)[theme]), taken, rare)
+
+## A page the road brings from another hero's magic, often one that suits the
+## book's theme.
+func _passing_page(random: RandomNumberGenerator, taken: Array[String], rare := false) -> String:
+	if random.randi_range(1, 100) <= TRAIL_CHANCE:
+		var kindred := _kindred_page(random, taken, rare)
+		if not kindred.is_empty(): return kindred
+	return _drawn_page(random, _open_spells().filter(func(code: String) -> bool: return ELExpeditionThemes.foreign(profile, code, preset.faction)), taken, rare)
+
+func _drawn_page(random: RandomNumberGenerator, pool: Array, taken: Array[String], rare: bool) -> String:
+	var most: int = ELExpeditionThemes.CEILING[mini(act, 3) - 1] + (2 if rare else 0)
+	var options := pool.filter(func(code: String) -> bool: return code not in taken and ELEncyclopaedia.cost(profile, code) <= most)
+	if rare:
+		var scarce := options.filter(func(code: String) -> bool: return profile.table("CombatSpells")[code].get("Rarity") in ["Rare", "Unique"])
+		if not scarce.is_empty(): options = scarce
+	return "" if options.is_empty() else str(options[random.randi_range(0, options.size() - 1)])
+
+## Where an offered page comes from and what it goes with, a line each.
+func page_notes(card: String) -> Array[String]:
+	var result: Array[String] = []
+	if not building(): return result
+	if ELExpeditionThemes.foreign(profile, card, preset.faction):
+		result.append({"Red": _tr("Magic of the Chaots", "Магия Хаотов"), "Green": _tr("Magic of the Vitals", "Магия Виталов"),
+			"Blue": _tr("Magic of the Kinets", "Магия Кинетов"), "Black": _tr("Magic of the Synthets", "Магия Синтетов")}[ELExpeditionThemes.colour(profile, card)])
+	var theme := book_theme()
+	if not theme.is_empty() and card in ELExpeditionThemes.all(profile)[theme]:
+		result.append(_tr("Suits your book: %s", "Подходит к вашей книге: %s") % ELExpeditionThemes.title(profile, theme))
+	return result
+
+func final_name() -> String:
+	return str(guardian_at(ACTS).get("title", "")) if building() else _tr("the White Lord", "Белый Лорд")
+
+## Who waits in this room from the last journey, in the scout's words.
+func returning_text() -> String:
+	return _tr("This opponent ended your last journey (%s). Defeat them, and you will find the fallen hero: any one page of that book is yours.", "Этот соперник оборвал ваш прошлый поход (%s). Победите его, и вы найдёте павшего героя: любую страницу его книги можно забрать.") % fallen_name()
+
+## Three folios of different themes: one the hero knows (or the book already
+## follows), one of the other heroes' magic, and one of any.
+func _folios() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var random := RandomNumberGenerator.new()
+	random.seed = int(_nodes.get(current, {}).get("seed", seed_value)) ^ 0x17f0115
+	var order := ELExpeditionThemes.all(profile).keys()
+	for index in range(order.size() - 1, 0, -1):
+		var other := random.randi_range(0, index)
+		var id: String = order[index]
+		order[index] = order[other]
+		order[other] = id
+	# A folio may hold two pages of one spell.
+	var pool := _open_spells(ELDuelCosts.EL2_COPIES - 2)
+	var foreign: Array[String] = []
+	foreign.assign(pool.filter(func(card: String) -> bool: return ELExpeditionThemes.foreign(profile, card, preset.faction)))
+	var known: Array[String] = []
+	known.assign(pool.filter(func(card: String) -> bool: return card not in foreign))
+	var theme := book_theme()
+	var used: Array[String] = []
+	for kind in 3:
+		var wanted: Array = order
+		if kind == 0 and not theme.is_empty(): wanted = [theme] + order
+		for id: String in wanted:
+			if id in used: continue
+			var source := pool if kind == 2 or id == theme else (known if kind == 0 else foreign)
+			var pages := ELExpeditionThemes.folio(profile, id, source, act, random)
+			if pages.is_empty(): continue
+			used.append(id)
+			result.append({"theme": id, "pages": pages})
+			break
+	return result
+
+func _folio_choices() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var kept: Array[String] = []
+	kept.assign(engravings.keys())
+	if not champion.is_empty(): kept.append(str(champion.card))
+	var theme := book_theme()
+	if not theme.is_empty(): kept.append_array(ELExpeditionThemes.all(profile)[theme])
+	for row: Dictionary in _folios():
+		var pages: Array[String] = row.pages
+		var out := ELExpeditionThemes.replaced(profile, deck, preset.cards, pages, kept)
+		var offer := _choice("folio:" + str(row.theme), ELExpeditionThemes.title(profile, row.theme), _page_list(pages))
+		offer.pages = pages
+		offer.out = out
+		if not out.is_empty(): offer.context = _tr("In place of: %s", "Вместо: %s") % _page_list(out)
+		if phase == "event": _price(offer, _merchant_price(FOLIO_COST))
+		if deck.size() + pages.size() - out.size() > MAX_DECK: _unavailable(offer, _tr("Your spellbook has no room for these pages.", "В книге нет места для этих страниц."))
+		result.append(offer)
+	return result
+
+func _page_list(pages: Array[String]) -> String:
+	var names: Array[String] = []
+	for card: String in pages:
+		var line := _card_title(card) + (" ×%d" % pages.count(card) if pages.count(card) > 1 else "")
+		if line not in names: names.append(line)
+	return ", ".join(names)
 
 func _focus_candidates(path_id: String, pool: Array[String]) -> Array[String]:
 	var candidates := ELExpeditionPaths.candidates(profile, path_id, pool, act, practiced())
@@ -1301,7 +1774,48 @@ func _choice(id: String, title: String, description := "", card := "") -> Dictio
 	if not card.is_empty(): row.card = card
 	return row
 
+## Since rules 17 every duel starts at full life, so life belongs to the duel and
+## the road deals in its maximum. Before, wounds were carried on, and with them
+## whatever a hero healed by holding a won duel open.
+const ROAD_LIFE := 9
+const LEAST_LIFE := 10
+const ROAD_LIFE_LIMIT := 60
+## The oath at the shrine: gold for life, since a wound would cost nothing.
+const OATH_SHARE := 0.4
+const OATH_PRICE := 20
+
+## Life won or lost on the road.
+func _change_life(amount: int) -> void:
+	if building():
+		life_bonus += amount
+		max_health += amount
+		health = max_health
+	else: health += amount
+
+func _can_mend() -> bool: return life_bonus < ROAD_LIFE_LIMIT if building() else health < max_health
+
+## What the road asks where it once asked for `wounds`: half of it, for good.
+func _life_price(wounds: int) -> int: return ceili(wounds / 2.0) if building() else wounds
+
+func _life_full() -> String:
+	return _tr("Your maximum life cannot grow any further.", "Максимум здоровья больше не может расти.") if building() else _tr("Your life is already full.", "Здоровье уже полное.")
+
+func _can_pay_life(price: int) -> bool: return health - price >= LEAST_LIFE if building() else health > price
+
+func _refuse_life(offer: Dictionary, price: int) -> void:
+	if _can_pay_life(price): return
+	_unavailable(offer, _tr("Your maximum life cannot fall below %d.", "Максимум здоровья не может быть ниже %d.") % LEAST_LIFE if building() else _tr("You need more than %d life.", "Нужно больше %d ед. здоровья.") % price)
+
+func _gain_text(amount: int) -> String:
+	return _tr("Gain %d maximum life.", "Максимум здоровья вырастет на %d.") % amount if building() else _text("Recover %d life.") % amount
+
+func _pay_text(price: int) -> String:
+	return _tr("Lose %d maximum life.", "Максимум здоровья уменьшится на %d.") % price if building() else _tr("Spend %d life.", "Потратить %d ед. здоровья.") % price
+
+func _small_mend() -> int: return mini(1, ROAD_LIFE_LIMIT - life_bonus) if building() else mini(2, max_health - health)
+
 func _heal_amount(percent: float) -> int:
+	if building(): return clampi(roundi(percent * ROAD_LIFE), 1, maxi(1, ROAD_LIFE_LIMIT - life_bonus)) if percent > 0.0 and _can_mend() else 0
 	return mini(max_health - health, ceili(max_health * percent))
 
 func _study_spell() -> String:
@@ -1352,7 +1866,7 @@ func _expedition_artifact(name: String) -> Dictionary:
 
 func _artifact_choices(keep: bool) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if keep and (not keepsake_artifact.is_empty() or health <= KEEPSAKE_COST): return result
+	if keep and (not keepsake_artifact.is_empty() or not _can_pay_life(_life_price(KEEPSAKE_COST))): return result
 	if not keep and not borrowed_artifact.is_empty(): return result
 	var occupied := _artifact_slots()
 	if occupied >= ELDuelCosts.EL2_ARTIFACTS: return result
@@ -1367,6 +1881,7 @@ func _artifact_choices(keep: bool) -> Array[Dictionary]:
 			action = "keep"
 			title = _text("Keep %s") % ELSecondArtifacts.title(profile, item)
 			description = _text("Spend %d life. One charge each duel, ready from round %d.") % [KEEPSAKE_COST, item.ready_round]
+			if building(): description = _pay_text(_life_price(KEEPSAKE_COST)) + " " + _tr("One charge each duel, ready from round %d.", "Один заряд в каждом бою, доступен с %d-го раунда.") % item.ready_round
 		var offer := _choice(action + ":" + name, title, description + "\n" + profile.card_description(item.spell))
 		offer.artifact = item
 		if implements_enabled() and keep and not artifact_project.is_empty() and field_artifact.is_empty() and _artifact_slots(false, false) + 1 >= ELDuelCosts.EL2_ARTIFACTS:
@@ -1379,6 +1894,7 @@ func _artifact_choices(keep: bool) -> Array[Dictionary]:
 ## The drawing that belongs to where the run stands, by its file name.
 func picture() -> String:
 	match phase:
+		"portal": return "won"
 		"event": return ELExpeditionContent.PICTURES[_event_index()]
 		"rest": return "camp"
 		"won", "lost": return phase
@@ -1397,7 +1913,7 @@ func _event_for_seed(room_seed: int) -> int:
 	return room_seed % RELIQUARY_EVENT
 
 func _mirror_exchange(require_life := true) -> Dictionary:
-	if require_life and health <= MIRROR_EXCHANGE_COST: return {}
+	if require_life and not _can_pay_life(_life_price(MIRROR_EXCHANGE_COST)): return {}
 	var spells := profile.table("CombatSpells")
 	var by_class := {}
 	for code: String in _eligible_spells():
@@ -1441,11 +1957,11 @@ func _rebalanced_room_summary() -> Dictionary:
 		"discipline":
 			return {"title": _tr("Choose a school", "Выберите школу"), "description": _tr("Your school guides one spell offer after battle and one at ordinary merchants. Other offers stay varied. Or take 10 gold and keep your options open.", "Школа влияет на одно предложение после боя и одно у обычных торговцев. Остальные заклинания остаются разными. Можно взять 10 золотых и обойтись без школы.")}
 		"keystone_reward":
-			return {"title": _tr("The guardian's legacy", "Наследие стража"), "description": _tr("Keep one keystone, or take gold and healing supplies. A spell reward comes next.", "Возьмите один краеугольный камень или золото с целебными припасами. Затем получите награду заклинанием."), "receipt": _reward_receipt().strip_edges()}
+			return {"title": _tr("The guardian's legacy", "Наследие стража"), "description": (_tr("Keep one keystone, or take gold and maximum life. A spell reward comes next.", "Возьмите один краеугольный камень или золото и прибавку к здоровью. Затем получите награду заклинанием.") if building() else _tr("Keep one keystone, or take gold and healing supplies. A spell reward comes next.", "Возьмите один краеугольный камень или золото с целебными припасами. Затем получите награду заклинанием.")), "receipt": _reward_receipt().strip_edges()}
 		"elite_gate":
 			return {"title": _tr("Choose your challenge", "Выберите испытание"), "description": _tr("Face the elite as you found them, or change their strength for 10 more gold. Check their level and life before you commit.", "Сразитесь с элитой на обычных условиях или измените её силу ради ещё 10 золотых. Перед боем сравните уровень и здоровье противника.")}
 		"treasure", "relic_reward":
-			var detail := _tr("Keep one relic, or take gold and healing supplies.", "Возьмите одну реликвию или золото с целебными припасами.")
+			var detail := (_tr("Keep one relic, or take gold and maximum life.", "Возьмите одну реликвию или золото и прибавку к здоровью.") if building() else _tr("Keep one relic, or take gold and healing supplies.", "Возьмите одну реликвию или золото с целебными припасами."))
 			if phase == "relic_reward": detail += " " + _tr("A spell reward comes next.", "Затем получите награду заклинанием.")
 			return {"title": _tr("Choose a relic", "Выберите реликвию"), "description": detail, "receipt": _reward_receipt().strip_edges()}
 		"shop":
@@ -1458,7 +1974,7 @@ func _rebalanced_room_summary() -> Dictionary:
 			var index := _event_index()
 			var summary := ELExpeditionContent.event(profile, index, true)
 			if index == 12 and not pending_relic.is_empty():
-				summary.description = _tr("The gnome has set %s aside. Choose the relic you will give up; the exchange costs 12 gold.", "Гном отложил для вас реликвию «%s». Выберите, какую реликвию отдадите; доплата — 12 золотых.") % ELExpeditionContent.relic(profile, pending_relic, true).title
+				summary.description = _tr("The gnome has set %s aside. Choose the relic you will give up; the exchange costs 12 gold.", "Гном отложил для вас реликвию «%s». Выберите, какую реликвию отдадите; доплата — 12 золотых.") % ELExpeditionContent.relic(profile, pending_relic, true, building()).title
 			return summary
 		"reward":
 			var title := _text("Battle reward")
@@ -1466,8 +1982,8 @@ func _rebalanced_room_summary() -> Dictionary:
 			if kind == "elite": title = _text("Elite battle reward")
 			elif kind == "boss": title = _text("Guardian reward")
 			var detail := _tr("Choose one spell, or leave it behind.", "Выберите одно заклинание или откажитесь от награды.")
-			if health < max_health and _reward_recovery() > 0: detail = _tr("Choose one spell, or recover life instead.", "Возьмите одно заклинание или восстановите здоровье.")
-			elif _has_keystone("blood_crown"): detail += " " + _tr("Blood Crown removes the healing choice.", "С Кровавой короной нельзя взять лечение вместо заклинания.")
+			if _can_mend() and _reward_recovery() > 0: detail = _tr("Choose one spell, or more maximum life instead.", "Возьмите одно заклинание или увеличьте максимум здоровья.") if building() else _tr("Choose one spell, or recover life instead.", "Возьмите одно заклинание или восстановите здоровье.")
+			elif _has_keystone("blood_crown"): detail += " " + (_tr("With the Blood Crown you cannot take life instead.", "С Кровавой короной нельзя взять здоровье вместо заклинания.") if building() else _tr("Blood Crown removes the healing choice.", "С Кровавой короной нельзя взять лечение вместо заклинания."))
 			return {"title": title, "description": detail, "receipt": _reward_receipt().strip_edges()}
 	return {}
 
@@ -1482,16 +1998,22 @@ func _attuned_room_summary() -> Dictionary:
 			summary.description = _tr("Choose a school within your hero's magic. It guides one spell offer after battle and one at ordinary merchants. Or take 10 gold and study whatever you find.", "Выберите школу магии своего героя. Она влияет на одно предложение после боя и одно у обычных торговцев. Можно взять 10 золотых и изучать всё, что найдётся в пути.")
 		"keystone_reward":
 			summary.title = _tr("The guardian's teachings", "Знания стража")
-			summary.description = _tr("Learn one combat power or keep one keystone. Powers are prepared for each duel; activated abilities still pay their usual ether costs. You can set a power aside at camp. Gold and healing are also available. A spell reward comes next.", "Изучите одну боевую силу или возьмите краеугольный камень. Силы готовятся к каждому бою; применение их способностей требует обычных затрат эфира. На привале силу можно отложить. Вместо этого можно взять золото и лечение. Затем получите награду заклинанием.")
+			summary.description = (_tr("Learn one combat power or keep one keystone. Powers are prepared for each duel; activated abilities still pay their usual ether costs. You can set a power aside at camp. Gold and maximum life are also available. A spell reward comes next.", "Изучите одну боевую силу или возьмите краеугольный камень. Силы готовятся к каждому бою; применение их способностей требует обычных затрат эфира. На привале силу можно отложить. Вместо этого можно взять золото и прибавку к здоровью. Затем получите награду заклинанием.") if building() else _tr("Learn one combat power or keep one keystone. Powers are prepared for each duel; activated abilities still pay their usual ether costs. You can set a power aside at camp. Gold and healing are also available. A spell reward comes next.", "Изучите одну боевую силу или возьмите краеугольный камень. Силы готовятся к каждому бою; применение их способностей требует обычных затрат эфира. На привале силу можно отложить. Вместо этого можно взять золото и лечение. Затем получите награду заклинанием."))
 		"shop":
 			summary.description = _tr("The merchant has spells, relics and supplies from all four lands. Every offer can be bought once.", "У торговца есть заклинания, реликвии и припасы из земель всех четырёх рас. Каждое предложение можно купить один раз.")
 		"haven":
 			summary.description = _tr("The Temple of Time lies ahead. Before facing the White Lord, spend your gold, arrange your spellbook and choose which powers to prepare. Reserve swaps and power preparation are free. Unfinished contracts have expired.", "Впереди Храм Времени. Перед встречей с Белым Лордом потратьте золото, соберите книгу и подготовьте нужные силы. Обмен с запасом и подготовка сил бесплатны. Незавершённые договоры уже истекли.")
+			if building(): summary.description = _tr("One duel remains. %s is already waiting at the Temple of Time. Spend your gold, arrange your spellbook and choose which powers to prepare. Reserve swaps and power preparation are free. Unfinished contracts have expired.", "Остался один бой. У Храма Времени вас уже ждёт %s. Потратьте золото, соберите книгу и подготовьте силы. Обмен страниц и подготовка сил бесплатны. Невыполненные заказы сгорели.") % final_name()
 		"rest":
 			summary.description = _tr("Set down the spellbook and tend the fire. Rest, gather supplies, or work on your spells: choose one. First, you can freely swap reserve pages and prepare or set aside learned powers.", "Отложите книгу и подбросьте дров в костёр. Отдохните, соберите припасы или займитесь заклинаниями — выберите что-то одно. До этого можно бесплатно обменять страницы с запасом и подготовить или отложить изученные силы.")
 	return summary
 
 func room_summary() -> Dictionary:
+	if building() and (not pending_engraving.is_empty() or champion_selecting or phase == "folio"): return _build_summary()
+	if building() and pending_card.is_empty():
+		match phase:
+			"fallen": return {"title": _tr("You found the body of your last hero", "Вы нашли тело своего прошлого героя"), "description": _tr("%s fell here. Their spellbook is still by their side: take any one page, with the inscriptions it bears.", "%s: здесь оборвался тот поход. Книга заклинаний всё ещё лежит рядом. Возьмите из неё любую страницу вместе с её надписями.") % fallen_name(), "receipt": _reward_receipt().strip_edges()}
+			"portal": return {"title": _tr("The shards answer", "Осколки отозвались"), "description": _tr("The last guardian has fallen, and the three shards pull towards each other. Between them opens a Portal. The Pale still hold the other side.", "Последний страж пал, и три осколка тянутся друг к другу. Между ними открывается Портал. На той стороне всё ещё правят Бесцветные."), "receipt": _reward_receipt().strip_edges()}
 	if practiced():
 		if opening_selecting:
 			return {"title": _tr("Rehearse your opening", "Отрепетировать начало боя"), "description": _opening_cost_text() + " " + _tr("Choose a spell from your active book. It will take one of your five opening hand slots in every duel. Casting costs and charges stay the same. Back cancels without spending anything.", "Выберите заклинание из боевой книги. В каждом бою оно займёт одно из пяти мест в стартовой руке. Стоимость применения и заряды не меняются. «Назад» отменяет выбор без затрат.")}
@@ -1506,7 +2028,7 @@ func room_summary() -> Dictionary:
 				summary.description = _tr("Lay out your pages and tools beside the fire. Rest, gather supplies, work on the book, or tend an artifact: choose one. Reserve swaps and preparation of learned powers are free.", "Разложите страницы и инструменты у костра. Отдохните, соберите припасы, займитесь книгой или артефактом — выберите одно. Обмен с запасом и подготовка изученных сил бесплатны.")
 			elif phase == "relic_reward" and _artifact_slots(false) < ELDuelCosts.EL2_ARTIFACTS and not _field_recipe_offers(1, 0x15e117e).is_empty():
 				summary.title = _tr("The spoils of the duel", "Добыча после боя")
-				summary.description = _tr("Keep one relic or a charged artifact, or take gold and healing supplies. A spell reward comes next.", "Возьмите реликвию, заряженный артефакт или золото с целебными припасами. Затем получите награду заклинанием.")
+				summary.description = (_tr("Keep one relic or a charged artifact, or take gold and maximum life. A spell reward comes next.", "Возьмите реликвию, заряженный артефакт или золото и прибавку к здоровью. Затем получите награду заклинанием.") if building() else _tr("Keep one relic or a charged artifact, or take gold and healing supplies. A spell reward comes next.", "Возьмите реликвию, заряженный артефакт или золото с целебными припасами. Затем получите награду заклинанием."))
 		return summary
 	if attuned(): return _attuned_room_summary()
 	if rebalanced(): return _rebalanced_room_summary()
@@ -1550,7 +2072,7 @@ func room_summary() -> Dictionary:
 			if expanded() and index >= 5:
 				var summary := ELExpeditionContent.event(profile, index)
 				if index == 12 and not pending_relic.is_empty():
-					var offer := ELExpeditionContent.relic(profile, pending_relic, true)
+					var offer := ELExpeditionContent.relic(profile, pending_relic, true, building())
 					summary.description = _tr("Choose a relic to exchange for %s. Pay 12 gold only when you confirm. Back cancels.", "Выберите реликвию для обмена на %s. 12 золотых спишутся после подтверждения. «Назад» отменяет обмен.") % offer.title
 				return summary
 			var event: Array = EVENTS[index]
@@ -1570,7 +2092,7 @@ func room_summary() -> Dictionary:
 				"boss": title = _text("Guardian reward")
 				_: title = _text("Battle reward")
 			description = _text("Choose one spell to add or use as a replacement.") if pending_card.is_empty() else _text("Choose how to use %s.") % _card_title(pending_card)
-			if pending_card.is_empty() and health < max_health and _reward_recovery() > 0:
+			if pending_card.is_empty() and _can_mend() and _reward_recovery() > 0:
 				description = _text("Choose a spell for your spellbook or recover life.")
 			elif pending_card.is_empty() and _has_keystone("blood_crown"):
 				description += " " + _tr("Blood Crown prevents recovery from spell rewards.", "Кровавая корона запрещает лечение наградами за заклинания.")
@@ -1584,10 +2106,10 @@ func _event_choices() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	match _event_index():
 		0:
-			result.append(_choice("recover", _text("Drink from the spring"), _text("Recover %d life.") % _heal_amount(0.2)))
+			result.append(_choice("recover", _text("Drink from the spring"), _gain_text(_heal_amount(0.2))))
 			var offers := _offered_cards()
-			if health > 3 and deck.size() < MAX_DECK and not offers.is_empty():
-				result.append(_choice("trade", _text("Trade with the wayfarer"), _text("Spend 3 life to learn %s.") % _card_title(offers[0]), offers[0]))
+			if _can_pay_life(_life_price(3)) and deck.size() < MAX_DECK and not offers.is_empty():
+				result.append(_choice("trade", _text("Trade with the wayfarer"), _text("Spend 3 life to learn %s.") % _card_title(offers[0]) if not building() else _pay_text(_life_price(3)) + " " + _tr("Learn %s.", "Выучить: %s.") % _card_title(offers[0]), offers[0]))
 				if rebalanced(): result.back().title = _tr("Give blood for a spell", "Дать крови для ритуала")
 			result.append_array(_artifact_choices(false))
 		1:
@@ -1600,21 +2122,25 @@ func _event_choices() -> Array[Dictionary]:
 				var card := deck[index]
 				if listed.has(card): continue
 				listed[card] = true
-				if deck.size() > MIN_DECK:
-					result.append(_choice("purge:%d" % index, _text("Erase %s") % _card_title(card), _text("Remove this spell and recover %d life.") % _heal_amount(0.1), card))
-				if health > 4 and deck.size() < MAX_DECK and owned_copies(card) < ELDuelCosts.EL2_COPIES:
-					result.append(_choice("echo:%d" % index, _text("Copy %s") % _card_title(card), _text("Spend 4 life to add another copy of this spell."), card))
+				if deck.size() > _least_pages():
+					result.append(_choice("purge:%d" % index, _text("Erase %s") % _card_title(card), _text("Remove this spell and recover %d life.") % _heal_amount(0.1) if not building() else _tr("Remove this spell.", "Убрать это заклинание.") + " " + _gain_text(_heal_amount(0.1)), card))
+				if _can_pay_life(_life_price(4)) and deck.size() < MAX_DECK and owned_copies(card) < ELDuelCosts.EL2_COPIES:
+					result.append(_choice("echo:%d" % index, _text("Copy %s") % _card_title(card), _text("Spend 4 life to add another copy of this spell.") if not building() else _pay_text(_life_price(4)) + " " + _tr("Add another copy of this spell.", "Добавить ещё одну копию этого заклинания."), card))
 		2:
-			if health > 5 and life_bonus < MAX_LIFE_BONUS:
+			if building():
+				var oath := _price(_choice("oath", _tr("Leave an offering and swear the oath", "Принести дар и дать клятву"), _gain_text(_heal_amount(OATH_SHARE))), OATH_PRICE)
+				if not _can_mend(): _unavailable(oath, _tr("Your life cannot grow further.", "Здоровье больше не может расти."))
+				result.append(oath)
+			elif health > 5 and life_bonus < MAX_LIFE_BONUS:
 				result.append(_choice("oath", _text("Swear the blood oath"), _text("Spend 5 life to gain 4 maximum life.")))
-			result.append(_choice("mend", _text("Make a small offering"), _text("Recover %d life.") % mini(2, max_health - health)))
+			result.append(_choice("mend", _text("Make a small offering"), _gain_text(_small_mend())))
 			if rebalanced(): result.back().title = _tr("Take the herbs", "Взять травы")
 		RELIQUARY_EVENT:
 			result.append_array(_artifact_choices(true))
 			if implements_enabled() and not field_artifact.is_empty():
 				for amount in range(1, ELExpeditionArtifacts.CAPACITY - field_charges + 1): result.append(_field_recharge_choice(amount, true))
-			if health < max_health:
-				result.append(_choice("mend", _text("Take the medicine"), _text("Recover %d life.") % mini(2, max_health - health)))
+			if _can_mend():
+				result.append(_choice("mend", _text("Take the medicine"), _gain_text(_small_mend())))
 		WARDEN_EVENT:
 			var opponent := opponent_at(current)
 			if not opponent.is_empty():
@@ -1627,6 +2153,8 @@ func _event_choices() -> Array[Dictionary]:
 func choices() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if practiced() and opening_selecting: return _opening_choices()
+	if not pending_engraving.is_empty(): return _engrave_page_choices()
+	if champion_selecting: return _champion_page_choices()
 	if refined():
 		if pending_reserve >= 0: return _reserve_exchange_choices()
 		if not pending_craft.is_empty(): return _craft_choices()
@@ -1635,8 +2163,8 @@ func choices() -> Array[Dictionary]:
 			result.append(_choice("back", _text("Back")))
 			return result
 	var library_placement := rebalanced() and phase == "event" and _event_index() == LIBRARY_EVENT and not pending_card.is_empty()
-	if (phase in ["rest", "reward", "shop", "haven"] or library_placement) and not pending_card.is_empty():
-		if (phase in ["reward", "shop", "haven"] or library_placement) and deck.size() < MAX_DECK:
+	if (phase in ["rest", "reward", "shop", "haven", "fallen"] or library_placement) and not pending_card.is_empty():
+		if (phase in ["reward", "shop", "haven", "fallen"] or library_placement) and deck.size() < MAX_DECK:
 			result.append(_choice("add", _text("Add %s to the spellbook") % _card_title(pending_card), "", pending_card))
 		for index in deck.size():
 			# Buying a spell over an identical copy would spend gold and stock
@@ -1645,7 +2173,7 @@ func choices() -> Array[Dictionary]:
 			result.append(_choice("replace:%d" % index, _text("Replace %s") % _card_title(deck[index]), "", deck[index]))
 		# A final-Haven purchase should be placed directly into the active
 		# book. Storing it and paying to swap it in adds a dominated fee.
-		if refined() and (phase in ["reward", "shop"] or library_placement): result.append_array(_reserve_placement_choices())
+		if refined() and (phase in ["reward", "shop", "fallen"] or library_placement): result.append_array(_reserve_placement_choices())
 		result.append(_choice("back", _text("Back")))
 		if shopping():
 			for offer: Dictionary in result:
@@ -1654,13 +2182,28 @@ func choices() -> Array[Dictionary]:
 	match phase:
 		"discipline":
 			if evolved(): return _study_choices(true)
+		"folio":
+			result = _folio_choices()
+			result.append(_choice("folio_keep", _tr("Keep the book as it is", "Оставить книгу как есть"), _tr("Gain %d gold.", "Получить %d золотых.") % FOLIO_REFUSED))
+			return result
+		"fallen":
+			for card: String in fallen_pages():
+				var offer := _choice("fallen:" + card, _tr("Take %s", "Взять: %s") % _card_title(card), profile.card_description(card), card)
+				var marks := _fallen_marks(card)
+				if not marks.is_empty(): _show_mark(offer, marks[0])
+				if owned_copies(card) >= ELDuelCosts.EL2_COPIES: _unavailable(offer, _tr("Your book and reserve already have four copies.", "В книге и запасе уже четыре копии."))
+				result.append(offer)
+			result.append(_choice("fallen_leave", _tr("Take nothing", "Ничего не брать")))
+		"portal":
+			result.append(_choice("portal_enter", _tr("Step into the Portal", "Войти в Портал"), _tr("Go on: a camp or a merchant, one of the Pale, and the keeper of the Portal. This road is already won; a defeat there cannot take it back.", "Идти дальше: привал или торговец, бой с Бесцветными и страж Портала. Этот поход уже выигран, поражение за Порталом его не отнимет.")))
+			result.append(_choice("portal_leave", _tr("End the journey here", "Завершить поход"), _tr("Leave the Portal closed and keep your victory.", "Не открывать Портал и сохранить победу.")))
 		"keystone_reward":
 			if evolved(): return _keystone_choices()
 		"elite_gate":
 			if evolved(): return _elite_choices()
 		"boon", "treasure", "relic_reward":
 			if not expanded(): return []
-			var pool: Array = ELExpeditionContent.STARTING_RELICS if phase == "boon" else _relic_offers(3)
+			var pool: Array = _boon_offers() if phase == "boon" else _relic_offers(3)
 			for id: String in pool: result.append(_relic_choice("relic:" + id, id))
 			if implements_enabled() and phase == "relic_reward" and _combat_kind(_nodes[current]) == "elite" and _artifact_slots(false) < ELDuelCosts.EL2_ARTIFACTS:
 				for id: String in _field_recipe_offers(1, 0x15e117e):
@@ -1668,19 +2211,25 @@ func choices() -> Array[Dictionary]:
 					var artifact := _field_choice("claim_artifact:" + id, id, "claim", _tr("Take %s", "Взять: %s") % str(detail.title))
 					artifact.context += "\n" + _tr("Take this finished artifact with two charges instead of a relic or supplies. The spell reward still follows.", "Взять готовый артефакт с двумя зарядами вместо реликвии или припасов. После этого останется награда заклинанием.")
 					result.append(artifact)
+			if building() and phase == "relic_reward":
+				for key: String in _offered_engravings(1, 0x17e9a3): result.append(_engraving_choice(key))
 			if phase != "boon":
 				var offer := _choice("skip_relic", _tr("Take gold instead", "Взять золото"), _tr("Gain %d gold.", "Получить %d золотых.") % (25 if phase == "treasure" else 20))
 				if balanced():
 					offer.title = _tr("Take field supplies", "Взять походные припасы")
-					offer.description += " " + _text("Recover %d life.") % _heal_amount(0.2)
+					if not building() or _can_mend(): offer.description += " " + _gain_text(_heal_amount(0.2))
 				result.append(offer)
+			if phase == "treasure" and building() and act <= ACTS and "vault" not in shards: result.append(_shard_choice("vault"))
 		"shop", "haven":
 			if expanded(): return _shop_choices()
 		"reward":
+			var marks := _reward_marks()
 			for card: String in _offered_cards():
 				result.append(_choice("card:" + card, _card_title(card), profile.card_description(card), card))
-			if health < max_health and _reward_recovery() > 0:
-				result.append(_choice("recover_reward", _text("Recover life instead"), _text("Recover %d life.") % _heal_amount(_reward_recovery())))
+				if marks.has(card): _show_mark(result.back(), marks[card])
+			if _has_relic("book_clasp") or _has_relic("restless_hourglass"): result.append_array(_cut_choices())
+			if _can_mend() and _reward_recovery() > 0:
+				result.append(_choice("recover_reward", _tr("Grow stronger instead", "Укрепить здоровье") if building() else _text("Recover life instead"), _gain_text(_heal_amount(_reward_recovery()))))
 			if balanced():
 				var reroll := _price(_choice("reroll_reward", _tr("Redraw the spell reward", "Обновить заклинания в награде"), _tr("Once per act. Replace the offered spells; their new selection survives reloads. You still choose one reward.", "Один раз за акт. Заменяет предложенные заклинания; новый выбор сохраняется при загрузке. Взять можно только одну награду.")), reward_redraw_cost())
 				if rebalanced():
@@ -1692,10 +2241,16 @@ func choices() -> Array[Dictionary]:
 				result.append(reroll)
 			result.append(_choice("skip", _text("Skip reward")))
 		"rest":
-			var rest := _choice("heal", _text("Rest"), _text("Recover %d life.") % _heal_amount(_camp_healing()))
-			if rebalanced() and health >= max_health: _unavailable(rest, _tr("Your life is already full.", "Здоровье уже полное."))
+			var rest := _choice("heal", _text("Rest"), _gain_text(_camp_life()))
+			if rebalanced() and not _can_mend(): _unavailable(rest, _life_full())
 			result.append(rest)
 			if expanded(): result.append(_choice("forage", _tr("Gather supplies to sell", "Собрать припасы на продажу"), _tr("Gain 18 gold instead of resting.", "Получить 18 золотых вместо отдыха.")))
+			if building():
+				if act <= ACTS and "camp" not in shards: result.append(_shard_choice("camp"))
+				result.append_array(_seek_choices())
+				if _has_champion(): result.append(_drill_choice("champion_drill", ELExpeditionBuilds.CHAMPION_DRILL))
+				elif champion.is_empty() and deck.any(func(card: String) -> bool: return ELExpeditionBuilds.is_creature(profile, card)): result.append(_champion_select_choice())
+				for key: String in _offered_engravings(2, 0x17c4a9): result.append(_engraving_choice(key))
 			if practiced(): result.append(_opening_service_choice())
 			if implements_enabled():
 				if not artifact_project.is_empty(): result.append(_field_completion_choice())
@@ -1707,7 +2262,7 @@ func choices() -> Array[Dictionary]:
 			if refined(): result.append_array(_reserve_select_choices())
 			if attuned(): result.append_array(_power_choices())
 			if practiced(): result.append_array(_opening_toggle_choices())
-			if deck.size() > MIN_DECK:
+			if deck.size() > _least_pages():
 				for index in deck.size():
 					result.append(_choice("remove:%d" % index, _text("Remove %s") % _card_title(deck[index]), "", deck[index]))
 		"event":
@@ -1725,14 +2280,31 @@ func choose(id: String) -> bool:
 	if bool(selected.get("disabled", false)):
 		return _fail(str(selected.get("reason", _tr("You cannot afford that choice.", "Для этого выбора не хватает ресурсов."))))
 	var before := _outcome_state() if refined() else {}
+	var taken := pending_card
+	var placing := id == "add" or id == "reserve_add" or id.begins_with("replace:") or id.begins_with("reserve_replace:")
+	var marks: Array[String] = []
+	if placing and phase == "fallen": marks = _fallen_marks(taken)
+	elif placing and not _pending_mark().is_empty(): marks.append(_pending_mark())
 	var applied := _apply_choice(id, selected)
+	if applied:
+		for mark: String in marks: _engrave(taken, mark)
 	if applied and practiced() and not opening_spell.is_empty() and owned_copies(opening_spell) == 0:
 		opening_spell = ""
 		opening_suppressed = false
 	if applied and refined(): _record_outcome(before, id)
+	if applied: _note_step("c:" + id)
 	return applied
 
+## A look at an offer that was stepped back from is no part of the journey. One
+## told at too great a length is kept no longer: it can go on, not be shared.
+func _note_step(step: String) -> void:
+	if not building() or not daily.is_empty() or journal == [UNTOLD]: return
+	if step == "c:back" and not journal.is_empty() and journal[-1].begins_with("c:"): journal.pop_back()
+	elif journal.size() >= ELExpeditionWitness.LONGEST: journal.assign([UNTOLD])
+	else: journal.append(step)
+
 func _apply_choice(id: String, selected: Dictionary) -> bool:
+	if building() and _choose_build(id, selected): return true
 	if implements_enabled() and _choose_field_artifact(id, selected): return true
 	if practiced():
 		if id in ["prepare_opening", "suppress_opening"]:
@@ -1787,26 +2359,29 @@ func _apply_choice(id: String, selected: Dictionary) -> bool:
 	elif id.begins_with("train:"):
 		var code := id.trim_prefix("train:")
 		_training[code] = int(_training.get(code, 0)) + 1
-	elif id == "heal": health += _heal_amount(_camp_healing())
-	elif id == "recover_reward": health += _heal_amount(_reward_recovery())
-	elif id == "recover": health += _heal_amount(0.2)
-	elif id == "mend": health += mini(2, max_health - health)
+	elif id == "heal": _change_life(_camp_life())
+	elif id == "recover_reward": _change_life(_heal_amount(_reward_recovery()))
+	elif id == "recover": _change_life(_heal_amount(0.2))
+	elif id == "mend": _change_life(_small_mend())
 	elif id == "trade":
 		deck.append(_offered_cards()[0])
-		health -= 3
+		_change_life(-_life_price(3))
 	elif id.begins_with("borrow:"): borrowed_artifact = selected.artifact.name
 	elif id.begins_with("keep:"):
 		keepsake_artifact = selected.artifact.name
-		health -= KEEPSAKE_COST
+		_change_life(-_life_price(KEEPSAKE_COST))
 	elif id == "transmute":
 		deck[deck.find(selected.card)] = selected.incoming
-		health -= MIRROR_EXCHANGE_COST
+		_change_life(-_life_price(MIRROR_EXCHANGE_COST))
 	elif id.begins_with("purge:"):
 		deck.remove_at(int(id.get_slice(":", 1)))
-		health += _heal_amount(0.1)
+		_change_life(_heal_amount(0.1))
 	elif id.begins_with("echo:"):
 		deck.append(deck[int(id.get_slice(":", 1))])
-		health -= 4
+		_change_life(-_life_price(4))
+	elif id == "oath" and building():
+		gold -= int(selected.cost)
+		_change_life(_heal_amount(OATH_SHARE))
 	elif id == "oath":
 		life_bonus += 4
 		max_health += 4
@@ -1873,14 +2448,14 @@ func _reserve_exchange_choices() -> Array[Dictionary]:
 func _craft_recipes() -> Array[Dictionary]:
 	if not refined() or phase != "event" or _event_index() not in [1, 7, ANVIL_EVENT]: return []
 	var consume := 2 if _event_index() == ANVIL_EVENT else 1
-	if deck.size() - consume + 1 < MIN_DECK: return []
+	if deck.size() - consume + 1 < _least_pages(): return []
 	return ELExpeditionCrafting.recipes(profile, preset.faction, deck, owned_spells(), act, int(_nodes[current].seed), study_path, consume)
 
 func _craft_payment(offer: Dictionary) -> Dictionary:
 	if _event_index() == 1:
-		offer.life_cost = MIRROR_EXCHANGE_COST
-		offer.description += " " + _tr("Costs 3 life on confirmation.", "При подтверждении тратится 3 ед. здоровья.")
-		if health <= MIRROR_EXCHANGE_COST: _unavailable(offer, _tr("You need more than 3 life.", "Нужно больше 3 ед. здоровья."))
+		offer.life_cost = _life_price(MIRROR_EXCHANGE_COST)
+		offer.description += " " + (_pay_text(int(offer.life_cost)) if building() else _tr("Costs 3 life on confirmation.", "При подтверждении тратится 3 ед. здоровья."))
+		_refuse_life(offer, int(offer.life_cost))
 	else: _price(offer, ANVIL_COST if _event_index() == ANVIL_EVENT else 32)
 	return offer
 
@@ -1956,7 +2531,7 @@ func _choose_refined(id: String, selected: Dictionary) -> bool:
 		var index := deck.find(pending_craft)
 		deck[index] = selected.incoming
 		if int(selected.consume) == 2: deck.remove_at(deck.find(pending_craft))
-		if _event_index() == 1: health -= MIRROR_EXCHANGE_COST
+		if _event_index() == 1: _change_life(-_life_price(MIRROR_EXCHANGE_COST))
 		else: gold -= int(selected.cost)
 		_complete_room()
 		return true
@@ -1971,6 +2546,10 @@ func _choose_refined(id: String, selected: Dictionary) -> bool:
 
 func _clear_room_state() -> void:
 	opening_selecting = false
+	pending_engraving = ""
+	champion_selecting = false
+	_shop_mark.clear()
+	_shop_engraving = ""
 	pending_reserve = -1
 	pending_craft = ""
 	_shop_stock.clear()
@@ -2072,13 +2651,17 @@ func _keystone_choices() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id: String in _keystone_offers():
 		var power := attuned() and ELExpeditionAttunements.is_power(id)
-		var detail := ELExpeditionAttunements.find(profile, id) if power else ELExpeditionContent.keystone(profile, id)
+		var detail := ELExpeditionAttunements.find(profile, id) if power else ELExpeditionContent.keystone(profile, id, building())
 		var offer := _choice("keystone:" + id, detail.title, detail.description)
 		offer.keystone = id
 		if power: offer.ability = id
 		offer.context = _keystone_context(id)
 		result.append(offer)
-	result.append(_choice("skip_keystone", _tr("Take field supplies", "Взять походные припасы"), _tr("Gain 20 gold and recover %d life. Continue without a keystone.", "Получить 20 золотых и восстановить %d ед. здоровья. Продолжить без краеугольного камня.") % _heal_amount(0.2)))
+	if building():
+		for id: String in _rare_relics(1):
+			result.append(_relic_choice("rare_relic:" + id, id))
+			result.back().rare = true
+	result.append(_choice("skip_keystone", _tr("Take field supplies", "Взять походные припасы"), _tr("Gain 20 gold and recover %d life. Continue without a keystone.", "Получить 20 золотых и восстановить %d ед. здоровья. Продолжить без краеугольного камня.") % _heal_amount(0.2) if not building() else _tr("Gain 20 gold.", "Получить 20 золотых.") + " " + _gain_text(_heal_amount(0.2)) + " " + _tr("Continue without a keystone.", "Продолжить без краеугольного камня.")))
 	return result
 
 func _can_redraw_reward() -> bool:
@@ -2088,7 +2671,7 @@ func _can_redraw_reward() -> bool:
 	next.sort()
 	return not previous.is_empty() and previous != next
 
-func _settle_victory(duel: ELDuel) -> void:
+func _settle_victory(rounds: int) -> void:
 	var room: Dictionary = _nodes[current]
 	var kind := _combat_kind(room)
 	var random := RandomNumberGenerator.new()
@@ -2099,8 +2682,8 @@ func _settle_victory(duel: ELDuel) -> void:
 	earned += challenge_gold
 	if _has_relic("silver_scale"): earned += 6
 	if _has_relic("hunters_badge") and kind in ["elite", "boss"]: earned += 20
-	if _has_relic("ember_purse") and duel.round_number <= (SWIFT_ROUND_LIMIT if balanced() else 6): earned += 12
-	if room.kind == "event" and _event_index() == TRIAL_EVENT and duel.round_number <= 6: earned += 30
+	if _has_relic("ember_purse") and rounds <= (SWIFT_ROUND_LIMIT if balanced() else 6): earned += 12
+	if room.kind == "event" and _event_index() == TRIAL_EVENT and rounds <= 6: earned += 30
 	var paid := 0
 	if _contract_remaining > 0:
 		_contract_remaining -= 1
@@ -2109,7 +2692,7 @@ func _settle_victory(duel: ELDuel) -> void:
 			earned += paid
 	var bounty_paid := 0
 	if balanced() and not _bounty.is_empty():
-		var met: bool = kind == "elite" if _bounty.kind == "elite" else duel.round_number <= SWIFT_ROUND_LIMIT
+		var met: bool = kind == "elite" if _bounty.kind == "elite" else rounds <= SWIFT_ROUND_LIMIT
 		if met:
 			bounty_paid = 40 if _bounty.kind == "elite" else 30
 			earned += bounty_paid
@@ -2119,33 +2702,42 @@ func _settle_victory(duel: ELDuel) -> void:
 			if int(_bounty.remaining) <= 0: _bounty.clear()
 	var before := gold
 	_gain_gold(earned)
-	var healed := mini(max_health - health, 2) if _has_relic("amber_seed") else 0
-	health += healed
+	var healed := _small_mend() if _has_relic("amber_seed") else 0
+	_change_life(healed)
 	_last_reward = {"gold": gold - before, "healed": healed, "contract": paid}
 	if balanced(): _last_reward.bounty = bounty_paid
 	if evolved(): _last_reward.challenge = challenge_gold
+	if building():
+		if elite_variant == "shard" and "elite" not in shards: shards.append("elite")
+		_last_reward.champion = 0
+		if kind in ["elite", "boss"] and _has_champion():
+			_last_reward.champion = _grow_champion(ELExpeditionBuilds.CHAMPION_GUARDIAN if kind == "boss" else ELExpeditionBuilds.CHAMPION_ELITE)
 
 func _reward_receipt() -> String:
 	if _last_reward.is_empty(): return ""
 	var text := _tr("Victory: +%d gold.", "Победа: +%d золотых.") % int(_last_reward.get("gold", 0))
 	if int(_last_reward.get("healed", 0)) > 0:
-		text += " " + _tr("Relics restored %d life.", "Реликвии восстановили %d ед. здоровья.") % int(_last_reward.healed)
+		text += " " + (_tr("Relics gave you %d maximum life.", "Реликвии увеличили максимум здоровья на %d.") if building() else _tr("Relics restored %d life.", "Реликвии восстановили %d ед. здоровья.")) % int(_last_reward.healed)
 	if int(_last_reward.get("contract", 0)) > 0:
 		text += " " + _tr("The courier paid your 55-gold contract.", "Курьер выплатил 55 золотых по договору.")
 	if int(_last_reward.get("bounty", 0)) > 0:
 		text += " " + _tr("Bounty completed: %d gold included.", "Заказ выполнен: выплата включает %d золотых.") % int(_last_reward.bounty)
 	if int(_last_reward.get("challenge", 0)) > 0:
 		text += " " + _tr("Elite challenge: %d bonus gold included.", "Испытание элиты: выплата включает %d дополнительных золотых.") % int(_last_reward.challenge)
+	if int(_last_reward.get("champion", 0)) > 0:
+		text += " " + _tr("Your champion grew by +%d/+%d.", "Чемпион стал сильнее: +%d/+%d.") % [int(_last_reward.champion), int(_last_reward.champion)]
 	return text + "\n\n"
 
 func _relic_offers(count: int, salt := 0, merchant_only := false) -> Array[String]:
 	var pool: Array[String] = []
 	for id: String in ELExpeditionContent.RELICS:
+		if id in ELExpeditionBuilds.RELICS and (not building() or id in ELExpeditionBuilds.RARE): continue
 		if id not in relics and _useful_relic(id) and (not merchant_only or _merchant_relic_viable(id)): pool.append(id)
 	pool.sort()
 	var random := RandomNumberGenerator.new()
 	random.seed = int(_nodes.get(current, {}).get("seed", seed_value)) ^ 0x1d7e3b45 ^ salt
 	var result: Array[String] = []
+	if building() and RARE_CHANCE.has(phase) and random.randi_range(1, 100) <= int(RARE_CHANCE[phase]): result.append_array(_rare_relics(1))
 	while result.size() < count and not pool.is_empty():
 		var at := random.randi_range(0, pool.size() - 1)
 		result.append(pool[at])
@@ -2153,7 +2745,7 @@ func _relic_offers(count: int, salt := 0, merchant_only := false) -> Array[Strin
 	return result
 
 func _relic_choice(action: String, id: String) -> Dictionary:
-	var detail := ELExpeditionContent.relic(profile, id, balanced())
+	var detail := ELExpeditionContent.relic(profile, id, balanced(), building())
 	var offer := _choice(action, detail.title, detail.description)
 	offer.relic = id
 	if balanced(): offer.context = relic_status(id)
@@ -2161,6 +2753,12 @@ func _relic_choice(action: String, id: String) -> Dictionary:
 
 func _useful_relic(id: String) -> bool:
 	if refined() and id == "twin_seal" and not _can_use_extra_training(): return false
+	if id in ELExpeditionBuilds.RELICS:
+		if not ELExpeditionBuilds.useful(profile, id, deck, champion, engravings): return false
+		if act < ACTS or int(_nodes.get(current, {}).get("floor", 0)) < floors_per_act() - 1: return true
+		if id == "book_clasp": return deck.size() <= ELExpeditionBuilds.SMALL_BOOK + 1
+		if id == "restless_hourglass": return deck.size() <= ELExpeditionBuilds.TINY_BOOK + 1
+		return id != "beast_collar" and (id != "burin" or phase == "relic_reward")
 	if not balanced() or act < ACTS or int(_nodes.get(current, {}).get("floor", 0)) < floors_per_act() - 1: return true
 	# At the last elite/treasure and Haven, only offer effects that can still
 	# influence the final fight or the preparations immediately before it.
@@ -2169,7 +2767,7 @@ func _useful_relic(id: String) -> bool:
 		"duelists_crest": return deck.size() <= 13 and int(battle_preview().level) < 20
 		"glass_compass": return phase == "relic_reward"
 		"merchant_seal": return phase != "haven" or not _shop_stock.is_empty()
-		"purifier_stone": return deck.size() > MIN_DECK and "remove" not in _shop_bought
+		"purifier_stone": return deck.size() > _least_pages() and "remove" not in _shop_bought
 	return false
 
 ## An optimistic ceiling, not an expected return. Each future floor takes
@@ -2303,6 +2901,8 @@ func _unavailable(offer: Dictionary, reason: String) -> Dictionary:
 func _merchant_price(base: int) -> int:
 	var multiplier := 0.8 if _has_relic("merchant_seal") else 1.0
 	if _has_keystone("living_heart"): multiplier *= 1.2
+	if trial() >= ELExpeditionTrials.LEAN_PURSE: multiplier *= ELExpeditionTrials.DEARER
+	if "dear" in twists: multiplier *= 1.5
 	return ceili(base * multiplier)
 
 func _removal_price(with_stone := false) -> int:
@@ -2316,7 +2916,8 @@ func _shop_relic_price(id: String) -> int:
 func _shop_card_price(code: String) -> int:
 	var rarity := str(profile.table("CombatSpells").get(code, {}).get("Rarity", "Common"))
 	var base := int({"Cantrip": 20, "Common": 30, "Rare": 48, "Unique": 62}.get(rarity, 30))
-	return _merchant_price(base + 3 * (act - 1))
+	if building() and ELExpeditionThemes.foreign(profile, code, preset.faction): base = ceili(base * FOREIGN_PRICE)
+	return _merchant_price(base + 3 * (act - 1) + (0 if _shop_mark_of(code).is_empty() else MARKED_PAGE_COST))
 
 ## Generate spell stock without mutating the visit. Archive previews use the
 ## same rules and random stream as a real merchant, including the final counter.
@@ -2338,6 +2939,9 @@ func _shop_cards_for(room_seed: int, path_id: String, haven := false) -> Array[S
 			preferred = _focus_candidates(path_id, pool)
 		var source: Array = preferred if not preferred.is_empty() else pool
 		var card: String = source[random.randi_range(0, source.size() - 1)]
+		if building() and index == 3 and random.randi_range(1, 100) <= _trail_chance():
+			var kindred := _kindred_page(random, result)
+			if not kindred.is_empty(): card = kindred
 		result.append(card)
 		pool.erase(card)
 	if balanced() and haven:
@@ -2345,6 +2949,9 @@ func _shop_cards_for(room_seed: int, path_id: String, haven := false) -> Array[S
 		if not counter.is_empty() and counter not in result:
 			if result.size() == 4: result.pop_back()
 			result.append(counter)
+	if building():
+		var passing := _passing_page(random, result)
+		if not passing.is_empty(): result.append(passing)
 	return result
 
 func _prepare_shop() -> void:
@@ -2352,11 +2959,13 @@ func _prepare_shop() -> void:
 	_shop_bought.clear()
 	var relic_offer := _relic_offers(1, 0x343a9d, refined())
 	_shop_relic = relic_offer[0] if not relic_offer.is_empty() else ""
+	if building(): _prepare_engravings()
 
 func _shop_choices() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for code: String in _shop_stock:
 		var offer := _price(_choice("buy_card:" + code, _card_title(code), profile.card_description(code), code), _shop_card_price(code))
+		if not _shop_mark_of(code).is_empty(): _show_mark(offer, _shop_mark_of(code))
 		if "card:" + code in _shop_bought:
 			_unavailable(offer, _tr("Already bought here.", "Уже куплено здесь."))
 		elif owned_copies(code) >= ELDuelCosts.EL2_COPIES:
@@ -2366,16 +2975,17 @@ func _shop_choices() -> Array[Dictionary]:
 		var offer := _price(_relic_choice("buy_relic:" + _shop_relic, _shop_relic), _shop_relic_price(_shop_relic))
 		if "relic" in _shop_bought or _shop_relic in relics: _unavailable(offer, _tr("Already bought here.", "Уже куплено здесь."))
 		result.append(offer)
-	var heal := _price(_choice("shop_heal", _tr("Buy healing supplies", "Купить целебные припасы"), _text("Recover %d life.") % _heal_amount(0.35)), _merchant_price(24))
+	if building() and not _shop_engraving.is_empty(): result.append(_engraving_choice(_shop_engraving))
+	var heal := _price(_choice("shop_heal", _tr("Buy a strengthening brew", "Купить укрепляющий отвар") if building() else _tr("Buy healing supplies", "Купить целебные припасы"), _gain_text(_heal_amount(0.35))), _merchant_price(24))
 	if "heal" in _shop_bought: _unavailable(heal, _tr("Already bought here.", "Уже куплено здесь."))
-	elif health >= max_health: _unavailable(heal, _tr("Your life is already full.", "Здоровье уже полное."))
+	elif not _can_mend(): _unavailable(heal, _life_full())
 	result.append(heal)
 	if balanced():
 		var prepare := _price(_choice("shop_prepare", _tr("Buy provisions for the next duel", "Купить припасы для следующего боя"), _tr("Fight one level higher in your next duel only. Does not stack; maximum level 20.", "Провести следующий бой на один уровень выше. Не складывается с другими припасами; максимум — 20-й уровень.")), _merchant_price(16))
 		if _prepared or "prepare" in _shop_bought: _unavailable(prepare, _tr("You already have provisions for the next duel.", "У вас уже есть припасы для следующего боя."))
 		elif refined() and int(battle_preview().level) >= 20: _unavailable(prepare, _tr("Your hero already fights at the maximum level.", "Герой уже сражается на максимальном уровне."))
 		result.append(prepare)
-	if deck.size() > MIN_DECK:
+	if deck.size() > _least_pages():
 		var cost := _removal_price()
 		var shown := {}
 		for index in deck.size():
@@ -2385,6 +2995,7 @@ func _shop_choices() -> Array[Dictionary]:
 			var offer := _price(_choice("shop_remove:%d" % index, _text("Remove %s") % _card_title(code), _tr("Remove one copy. One removal per merchant; later paid removals cost more.", "Удалить одну копию. Одно удаление у каждого торговца; следующие платные удаления дороже."), code), cost)
 			if "remove" in _shop_bought: _unavailable(offer, _tr("The removal service was already used here.", "Удаление здесь уже использовано."))
 			result.append(offer)
+	if building() and phase == "shop": result.append_array(_seek_choices())
 	if refined() and phase == "haven": result.append_array(_reserve_select_choices())
 	if attuned() and phase == "haven": result.append_array(_power_choices())
 	if practiced() and phase == "haven": result.append(_opening_service_choice())
@@ -2394,7 +3005,7 @@ func _shop_choices() -> Array[Dictionary]:
 		if phase == "haven" and not artifact_project.is_empty(): result.append(_field_completion_choice())
 	if practiced() and phase == "shop" and _nodes.get(current, {}).get("kind") == "event" and _event_index() == 5 and _shop_bought.is_empty():
 		result.append(_choice("caravan_back", _tr("Return to the caravan", "Вернуться к каравану"), _tr("Close the wares. You can still take the guiding job for 12 gold.", "Отложить покупки. Ещё можно взять работу проводника за 12 золотых.")))
-	result.append(_choice("enter_guardian", _tr("Face the White Lord", "Встретиться с Белым Лордом"), _tr("Finish preparations and begin the final duel.", "Завершить приготовления и начать последний бой.")) if phase == "haven" else _choice("leave", _text("Leave")))
+	result.append(_choice("enter_guardian", _tr("Face the last guardian", "К последнему стражу") if building() else _tr("Face the White Lord", "Встретиться с Белым Лордом"), _tr("Finish preparations and begin the final duel.", "Завершить приготовления и начать последний бой.")) if phase == "haven" else _choice("leave", _text("Leave")))
 	return result
 
 func _cartographer_trade() -> Dictionary:
@@ -2429,11 +3040,12 @@ func _expanded_event_choices() -> Array[Dictionary]:
 				result.append(_price(offer, 38))
 		8:
 			var trade := _cartographer_trade()
-			var help := _choice("cartographer_help", _tr("Carry the cartographer through", "Перенести картографа через перевал"), _tr("Spend %d life. Gain %d gold.", "Потратить %d ед. здоровья. Получить %d золотых.") % [int(trade.life), int(trade.gold)])
-			if health <= int(trade.life): _unavailable(help, _tr("You need more than %d life.", "Нужно больше %d ед. здоровья.") % int(trade.life))
+			var toll := _life_price(int(trade.life))
+			var help := _choice("cartographer_help", _tr("Carry the cartographer through", "Перенести картографа через перевал"), _pay_text(toll) + " " + _tr("Gain %d gold.", "Получить %d золотых.") % int(trade.gold))
+			_refuse_life(help, toll)
 			result.append(help)
-			var heal := _price(_choice("cartographer_heal", _tr("Buy the medicine", "Купить лекарство"), _text("Recover %d life.") % _heal_amount(0.4)), 22)
-			if health == max_health: _unavailable(heal, _tr("Your life is already full.", "Здоровье уже полное."))
+			var heal := _price(_choice("cartographer_heal", _tr("Buy the medicine", "Купить лекарство"), _gain_text(_heal_amount(0.4))), 22)
+			if not _can_mend(): _unavailable(heal, _life_full())
 			result.append(heal)
 		TRIAL_EVENT:
 			var opponent := opponent_at(current)
@@ -2449,15 +3061,15 @@ func _expanded_event_choices() -> Array[Dictionary]:
 				result.append(_price(bought, 50 if balanced() else 55))
 				var blood := _relic_choice("vault_blood:" + relic, relic)
 				blood.title = _tr("Break the barrier: %s", "Сломать преграду: %s") % blood.title
-				var life_cost := 12 if balanced() else 8
-				blood.description = (_tr("Spend %d life. ", "Потратить %d ед. здоровья. ") % life_cost) + String(blood.description)
-				if health <= life_cost: _unavailable(blood, _tr("You need more than %d life.", "Нужно больше %d ед. здоровья.") % life_cost)
+				var life_cost := _life_price(12 if balanced() else 8)
+				blood.description = _pay_text(life_cost) + " " + String(blood.description)
+				_refuse_life(blood, life_cost)
 				result.append(blood)
 		11:
-			result.append(_choice("feast_meal", _tr("Share a modest meal", "Разделить скромную трапезу"), _text("Recover %d life.") % _heal_amount(0.15)))
-			var feast := _price(_choice("feast_heal", _tr("Buy a hearty meal", "Купить сытный обед"), _text("Recover %d life.") % _heal_amount(0.6)), 25)
-			if health == max_health: _unavailable(feast, _tr("Your life is already full.", "Здоровье уже полное."))
-			elif refined() and _heal_amount(0.6) <= _heal_amount(0.15): _unavailable(feast, _tr("The modest meal already restores all missing life.", "Скромная трапеза уже восстановит всё недостающее здоровье."))
+			result.append(_choice("feast_meal", _tr("Share a modest meal", "Разделить скромную трапезу"), _gain_text(_heal_amount(0.15))))
+			var feast := _price(_choice("feast_heal", _tr("Buy a hearty meal", "Купить сытный обед"), _gain_text(_heal_amount(0.6))), 25)
+			if not _can_mend(): _unavailable(feast, _life_full())
+			elif refined() and _heal_amount(0.6) <= _heal_amount(0.15): _unavailable(feast, _life_full() if building() else _tr("The modest meal already restores all missing life.", "Скромная трапеза уже восстановит всё недостающее здоровье."))
 			result.append(feast)
 			var prepared := _price(_choice("feast_prepare", _tr("Provision the next duel", "Запастись припасами для боя"), _tr("Your hero fights one level higher in the next duel only, up to level 20. Does not stack.", "Герой проведёт следующий бой на один уровень выше, до 20-го уровня. Припасы не складываются.")), 16)
 			if _prepared: _unavailable(prepared, _tr("You already have provisions for the next duel.", "У вас уже есть припасы для следующего боя."))
@@ -2469,7 +3081,7 @@ func _expanded_event_choices() -> Array[Dictionary]:
 					result.append(_price(_relic_choice("broker_select:" + id, id), BROKER_COST))
 			else:
 				for id: String in relics:
-					var old := ELExpeditionContent.relic(profile, id, true)
+					var old := ELExpeditionContent.relic(profile, id, true, building())
 					var offer := _price(_choice("broker_exchange:" + id, _tr("Exchange %s", "Обменять: %s") % old.title, _tr("Lose this effect: ", "Потерять этот эффект: ") + String(old.description)), BROKER_COST)
 					if id == "twin_seal" and _training_sessions() > TRAINING_LIMIT: _unavailable(offer, _tr("This relic is supporting your third training session.", "Эта реликвия поддерживает третье обучение."))
 					result.append(offer)
@@ -2509,6 +3121,15 @@ func _expanded_event_choices() -> Array[Dictionary]:
 				result.append(_choice("scholar_notes", _tr("Copy the scholar's notes", "Переписать заметки учёного"), _tr("Gain 12 gold. Keep your current opening preparation.", "Получить 12 золотых. Подготовка стартовой руки не меняется.")))
 		CONSTRUCTOR_EVENT:
 			if implements_enabled(): result.append_array(_constructor_choices())
+		ENGRAVER_EVENT:
+			for key: String in _offered_engravings(3, 0x17b21d): result.append(_engraving_choice(key))
+			result.append(_choice("engraver_errand", _tr("Carry her plates", "Поносить пластины"), _tr("Gain %d gold.", "Получить %d золотых.") % ERRAND_GOLD))
+			result.append_array(_cut_choices())
+		HANDLER_EVENT:
+			result.append_array(_handler_choices())
+		CART_EVENT:
+			result.append_array(_folio_choices())
+			result.append(_choice("cart_errand", _tr("Sort the loose pages", "Разобрать разрозненные страницы"), _tr("Gain %d gold.", "Получить %d золотых.") % ERRAND_GOLD))
 	result.append(_choice("leave", _text("Leave")))
 	return result
 
@@ -2519,7 +3140,7 @@ func _choose_expanded(id: String, selected: Dictionary) -> bool:
 		if id.begins_with("study:"):
 			study_path = id.trim_prefix("study:")
 			if study_path == "none": _gain_gold(10)
-			phase = "map"
+			phase = "folio" if building() else "map"
 			return true
 		if id.begins_with("refocus:"):
 			gold -= int(selected.cost)
@@ -2535,15 +3156,16 @@ func _choose_expanded(id: String, selected: Dictionary) -> bool:
 			phase = "battle"
 			return true
 		if phase == "keystone_reward":
-			if id.begins_with("keystone:"):
+			if id.begins_with("rare_relic:"): relics.append(str(selected.relic))
+			elif id.begins_with("keystone:"):
 				var chosen := id.trim_prefix("keystone:")
 				keystones.append(chosen)
 				if chosen == "living_heart":
 					max_health += 8
-					health = mini(max_health, health + 8)
+					health = max_health if building() else mini(max_health, health + 8)
 			else:
 				_gain_gold(20)
-				health += _heal_amount(0.2)
+				_change_life(_heal_amount(0.2))
 			_keystone_claimed.append(act)
 			phase = "reward"
 			return true
@@ -2574,7 +3196,7 @@ func _choose_expanded(id: String, selected: Dictionary) -> bool:
 		if id.begins_with("relic:"): relics.append(id.trim_prefix("relic:"))
 		elif id == "skip_relic":
 			_gain_gold(25 if phase == "treasure" else 20)
-			if balanced(): health += _heal_amount(0.2)
+			if balanced(): _change_life(_heal_amount(0.2))
 		if previous == "boon": phase = "discipline" if evolved() else "map"
 		elif previous == "relic_reward": phase = "reward"
 		else: _complete_room()
@@ -2600,7 +3222,7 @@ func _choose_expanded(id: String, selected: Dictionary) -> bool:
 			return true
 		if id == "shop_heal":
 			gold -= int(selected.cost)
-			health += _heal_amount(0.35)
+			_change_life(_heal_amount(0.35))
 			_shop_bought.append("heal")
 			return true
 		if id == "shop_prepare":
@@ -2638,15 +3260,15 @@ func _choose_expanded(id: String, selected: Dictionary) -> bool:
 			deck[deck.find(selected.card)] = selected.incoming
 		"cartographer_help":
 			var trade := _cartographer_trade()
-			health -= int(trade.life)
+			_change_life(-_life_price(int(trade.life)))
 			_gain_gold(int(trade.gold))
 		"cartographer_heal":
 			gold -= int(selected.cost)
-			health += _heal_amount(0.4)
-		"feast_meal": health += _heal_amount(0.15)
+			_change_life(_heal_amount(0.4))
+		"feast_meal": _change_life(_heal_amount(0.15))
 		"feast_heal":
 			gold -= int(selected.cost)
-			health += _heal_amount(0.6)
+			_change_life(_heal_amount(0.6))
 		"feast_prepare":
 			gold -= int(selected.cost)
 			_prepared = true
@@ -2658,20 +3280,26 @@ func _choose_expanded(id: String, selected: Dictionary) -> bool:
 			elif id.begins_with("vault_buy:") or id.begins_with("vault_blood:"):
 				relics.append(selected.relic)
 				if id.begins_with("vault_buy:"): gold -= int(selected.cost)
-				else: health -= 12 if balanced() else 8
+				else: _change_life(-_life_price(12 if balanced() else 8))
 			else: handled = false
 	if handled: _complete_room()
 	return handled
 
 func _complete_room() -> void:
 	pending_card = ""
+	if phase == "fallen":
+		nemesis_done = true
+		phase = _after_fallen()
+		if phase == "haven": _prepare_shop()
+		return
 	_clear_room_state()
 	if _nodes[current].kind != "boss":
 		phase = "map"
 	else:
 		_previous_paths[str(act)] = visited.duplicate()
 		_reset(profile, preset, seed_value, act + 1)
-		health += _heal_amount(0.3)
+		if building(): health = max_health
+		else: health += _heal_amount(0.3)
 
 static func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
@@ -2720,6 +3348,25 @@ func snapshot() -> Dictionary:
 		data.field_artifact = field_artifact
 		data.field_charges = field_charges
 		data.artifact_project = artifact_project
+	if building():
+		data.champion = _champion_text()
+		data.engravings = engravings.duplicate(true)
+		data.pending_engraving = pending_engraving
+		data.champion_selecting = champion_selecting
+		data.sought = sought
+		data.shards = shards.duplicate()
+		data.begun = begun
+		if not nemesis.is_empty():
+			data.nemesis = nemesis.duplicate(true)
+			data.nemesis_done = nemesis_done
+		if not selves.is_empty(): data.selves = selves.duplicate(true)
+		if not journal.is_empty(): data.journal = journal.duplicate()
+		if not daily.is_empty():
+			data.daily = daily
+			data.twists = twists.duplicate()
+		if shopping():
+			data.shop.mark = _shop_mark.duplicate()
+			data.shop.engraving = _shop_engraving
 	return data
 
 func persist() -> bool:
@@ -2742,9 +3389,10 @@ func restore_snapshot(source: ELProfile, raw: Variant) -> bool:
 	var version: Variant = raw.get("version")
 	if not ELLuaSave._integer(version, 1, SAVE_VERSION):
 		return _fail("The expedition checkpoint has an unknown format.")
-	if not ELLuaSave._integer(raw.get("seed"), 0, 0xffffffff) or not ELLuaSave._integer(raw.get("act"), 1, ACTS) or raw.get("preset") is not String:
+	if not ELLuaSave._integer(raw.get("seed"), 0, 0xffffffff) or not ELLuaSave._integer(raw.get("act"), 1, ACTS + int(version >= 17)) or raw.get("preset") is not String:
 		return _fail("The expedition checkpoint has invalid run settings.")
-	if not ELLuaSave._integer(raw.get("life_bonus", 0), 0, MAX_LIFE_BONUS) or int(raw.get("life_bonus", 0)) % 4 != 0:
+	var bonus: Variant = raw.get("life_bonus", 0)
+	if not ELLuaSave._integer(bonus, -ROAD_LIFE_LIMIT, ROAD_LIFE_LIMIT) or (int(version) < 17 and (int(bonus) not in range(0, MAX_LIFE_BONUS + 1) or int(bonus) % 4 != 0)):
 		return _fail("The expedition checkpoint has an invalid life bonus.")
 	var candidate := ELExpeditionRun.new()
 	var challenge: Variant = raw.get("difficulty", "standard") if int(version) >= 9 else "standard"
@@ -2754,6 +3402,7 @@ func restore_snapshot(source: ELProfile, raw: Variant) -> bool:
 	if loan is not String or (not loan.is_empty() and candidate._expedition_artifact(loan).is_empty()):
 		return _fail("The expedition checkpoint has an invalid borrowed artifact.")
 	candidate.borrowed_artifact = loan
+	if not candidate._restore_wanderings(raw): return _fail(_tr("The expedition checkpoint has invalid shards, rules or a returning opponent.", "В сохранении экспедиции указаны неверные осколки, правила или вернувшийся соперник."))
 	var keepsake: Variant = raw.get("keepsake_artifact", "")
 	if keepsake is not String or (not keepsake.is_empty() and (int(version) < 6 or int(raw.act) < 2
 		or candidate._expedition_artifact(keepsake).is_empty() or keepsake == loan)):
@@ -2762,6 +3411,8 @@ func restore_snapshot(source: ELProfile, raw: Variant) -> bool:
 		return _fail("The expedition checkpoint has too many artifacts.")
 	candidate.keepsake_artifact = keepsake
 	candidate.life_bonus = int(raw.get("life_bonus", 0))
+	if not candidate._restore_build(raw):
+		return _fail(_tr("The expedition checkpoint has an invalid champion or inscriptions.", "В сохранении экспедиции указаны неверные чемпион или надписи."))
 	if not candidate._restore_refinement(raw):
 		return _fail(_tr("The expedition checkpoint has invalid reserve or preparation data.", "В сохранении экспедиции указаны неверные запас или подготовка."))
 	if not candidate._restore_evolution(raw):
@@ -2796,6 +3447,11 @@ func restore_snapshot(source: ELProfile, raw: Variant) -> bool:
 	field_artifact = candidate.field_artifact
 	field_charges = candidate.field_charges
 	artifact_project = candidate.artifact_project
+	nemesis = candidate.nemesis
+	selves = candidate.selves
+	journal.assign(candidate.journal)
+	daily = candidate.daily
+	twists.assign(candidate.twists)
 	_reset(source, candidate.preset, candidate.seed_value, candidate.act)
 	deck.assign(candidate.deck)
 	visited.assign(candidate.visited)
@@ -2826,7 +3482,54 @@ func restore_snapshot(source: ELProfile, raw: Variant) -> bool:
 	pending_reserve = candidate.pending_reserve
 	pending_craft = candidate.pending_craft
 	opening_selecting = candidate.opening_selecting
+	champion = candidate.champion.duplicate(true)
+	engravings = candidate.engravings.duplicate(true)
+	pending_engraving = candidate.pending_engraving
+	champion_selecting = candidate.champion_selecting
+	sought = candidate.sought
+	shards.assign(candidate.shards)
+	begun = candidate.begun
+	nemesis_done = candidate.nemesis_done
+	_shop_mark = candidate._shop_mark.duplicate()
+	_shop_engraving = candidate._shop_engraving
 	_last_outcome = candidate._last_outcome.duplicate(true)
+	return true
+
+## The shards, the returning opponent and the day's rules. Journeys saved
+## before these existed have none.
+func _restore_wanderings(raw: Dictionary) -> bool:
+	if not building(): return true
+	var held: Variant = raw.get("shards", [])
+	var rules: Variant = raw.get("twists", [])
+	if held is not Array or held.size() > SHARDS.size() or rules is not Array or rules.size() > 2 or not ELLuaSave._integer(raw.get("begun", 0), 0, 0x7fffffffffff): return false
+	for place: Variant in held:
+		if place not in SHARDS or place in shards: return false
+		shards.append(place)
+	if int(raw.act) > ACTS and shards.size() < SHARDS.size(): return false
+	begun = int(raw.get("begun", 0))
+	daily = ""
+	if raw.has("daily"):
+		if not ELExpeditionDaily.valid_date(raw.daily): return false
+		daily = raw.daily
+	twists.clear()
+	for twist: Variant in rules:
+		if twist is not String or not ELExpeditionDaily.TWISTS.has(twist) or twist in twists or daily.is_empty(): return false
+		twists.append(twist)
+	nemesis = {}
+	if raw.has("nemesis"):
+		nemesis = ELExpeditionLegacy.checked(profile, raw.nemesis)
+		if nemesis.is_empty() or raw.get("nemesis_done") is not bool: return false
+		nemesis_done = raw.nemesis_done
+	selves = {}
+	var waiting: Variant = raw.get("selves", {})
+	if waiting is not Dictionary or (not waiting.is_empty() and not daily.is_empty()): return false
+	for gate: Variant in waiting:
+		if gate is not String or gate not in ["1", "2", "3"]: return false
+		selves[gate] = ELExpeditionPastSelf.checked(profile, waiting[gate], int(gate))
+		if selves[gate].is_empty(): return false
+	var told: Variant = raw.get("journal", [])
+	if told is not Array or told.size() > ELExpeditionWitness.LONGEST or not told.all(func(step: Variant) -> bool: return step is String): return false
+	journal.assign(told)
 	return true
 
 func _restore_refinement(raw: Dictionary) -> bool:
@@ -2837,9 +3540,9 @@ func _restore_refinement(raw: Dictionary) -> bool:
 	var outcome: Variant = raw.get("last_outcome")
 	if pages is not Array or pages.size() > RESERVE_LIMIT or not ELLuaSave._integer(slot, -1, RESERVE_LIMIT - 1) or recipe is not String or outcome is not Dictionary: return false
 	for code: Variant in pages:
-		if code is not String or not _valid_card(profile, code, preset.faction): return false
+		if code is not String or not _may_hold(code): return false
 		reserve.append(code)
-	if not recipe.is_empty() and not _valid_card(profile, recipe, preset.faction): return false
+	if not recipe.is_empty() and not _may_hold(recipe): return false
 	if raw.get("phase") in ["boon", "discipline"] and (not reserve.is_empty() or int(slot) != -1 or not recipe.is_empty()): return false
 	if raw.get("phase") == "boon" and not outcome.is_empty(): return false
 	if outcome.is_empty(): return true
@@ -2848,11 +3551,11 @@ func _restore_refinement(raw: Dictionary) -> bool:
 	if has_story and (not rebalanced() or outcome.story is not String or ELExpeditionContent.outcome(profile, outcome.story).is_empty()): return false
 	if has_story and not practiced() and int(String(outcome.story).get_slice(":", 0)) == SCHOLAR_EVENT: return false
 	if has_story and not implements_enabled() and (int(String(outcome.story).get_slice(":", 0)) == CONSTRUCTOR_EVENT or outcome.story == "3:recharge_artifact"): return false
-	if outcome.size() != 11 + int(has_story) + (2 if practiced() else 0) + (6 if implements_enabled() else 0) or not ELLuaSave._integer(outcome.get("gold"), -MAX_GOLD, MAX_GOLD) or not ELLuaSave._integer(outcome.get("life"), -life_limit, life_limit) or not ELLuaSave._integer(outcome.get("maximum"), 0, 12): return false
+	if outcome.size() != 11 + int(has_story) + (2 if practiced() else 0) + (6 if implements_enabled() else 0) + (2 if building() else 0) or not ELLuaSave._integer(outcome.get("gold"), -MAX_GOLD, MAX_GOLD) or not ELLuaSave._integer(outcome.get("life"), -life_limit, life_limit) or not ELLuaSave._integer(outcome.get("maximum"), -ROAD_LIFE_LIMIT if building() else 0, ROAD_LIFE_LIMIT if building() else 12): return false
 	if practiced():
 		for key: String in ["opening_before", "opening_after"]:
 			var code: Variant = outcome.get(key)
-			if code is not String or (not code.is_empty() and not _valid_card(profile, code, preset.faction)): return false
+			if code is not String or (not code.is_empty() and not _may_hold(code)): return false
 	if implements_enabled():
 		for suffix: String in ["before", "after"]:
 			var item: Variant = outcome.get("field_artifact_" + suffix)
@@ -2861,15 +3564,21 @@ func _restore_refinement(raw: Dictionary) -> bool:
 			if not _valid_field_id(item) or not _valid_field_id(project) or not ELLuaSave._integer(charges, 0, ELExpeditionArtifacts.CAPACITY): return false
 			if item.is_empty() and int(charges) != 0: return false
 			if not project.is_empty() and project == item: return false
+	if building():
+		if outcome.get("champion") is not String or outcome.get("engraved") is not String: return false
+		if not outcome.champion.is_empty() and _read_champion(outcome.champion).is_empty(): return false
+		if not outcome.engraved.is_empty() and (outcome.engraved.count("=") != 1 or not _may_hold(outcome.engraved.get_slice("=", 0)) or not ELExpeditionBuilds.valid(outcome.engraved.get_slice("=", 1))): return false
 	if not ELLuaSave._integer(outcome.get("training"), 0, 1) or outcome.get("prepared") is not bool: return false
 	for key: String in ["book_added", "book_removed", "reserve_added", "reserve_removed", "relics_added", "relics_removed"]:
 		var list: Variant = outcome.get(key)
-		if list is not Array or list.size() > (2 if key == "book_removed" else 1): return false
+		# A folio brings and replaces three pages at once.
+		var most := ELExpeditionThemes.FOLIO if building() and key in ["book_added", "book_removed"] else (2 if key == "book_removed" else 1)
+		if list is not Array or list.size() > most: return false
 		for id: Variant in list:
 			if id is not String: return false
 			if key.begins_with("relics_"):
-				if not ELExpeditionContent.RELICS.has(id): return false
-			elif not _valid_card(profile, id, preset.faction): return false
+				if not _known_relic(id): return false
+			elif not _may_hold(id): return false
 	_last_outcome = outcome.duplicate(true)
 	for key: String in ["gold", "life", "maximum", "training"]: _last_outcome[key] = int(_last_outcome[key])
 	if implements_enabled():
@@ -2920,7 +3629,7 @@ func _restore_expansion(raw: Dictionary) -> bool:
 	var saved_relics: Variant = raw.get("relics")
 	if saved_relics is not Array or saved_relics.size() > ELExpeditionContent.RELICS.size(): return false
 	for id: Variant in saved_relics:
-		if id is not String or not ELExpeditionContent.RELICS.has(id) or id in relics: return false
+		if id is not String or not _known_relic(id) or id in relics: return false
 		relics.append(id)
 	gold = int(raw.gold)
 	_removals = int(raw.get("removals", 0))
@@ -2933,16 +3642,18 @@ func _restore_expansion(raw: Dictionary) -> bool:
 		var stock: Variant = shop.get("stock")
 		var bought: Variant = shop.get("bought")
 		var offered_relic: Variant = shop.get("relic")
-		if stock is not Array or stock.size() > 4 or bought is not Array or bought.size() > (10 if implements_enabled() else (9 if refined() else (8 if balanced() else 7))) or offered_relic is not String: return false
+		if stock is not Array or stock.size() > (5 if building() else 4) or bought is not Array or bought.size() > (12 if building() else 10 if implements_enabled() else (9 if refined() else (8 if balanced() else 7))) or offered_relic is not String: return false
 		for code: Variant in stock:
-			if code is not String or code in _shop_stock or not _valid_card(profile, code, preset.faction): return false
+			if code is not String or code in _shop_stock or not _may_hold(code): return false
 			_shop_stock.append(code)
-		if not offered_relic.is_empty() and not ELExpeditionContent.RELICS.has(offered_relic): return false
+		if not offered_relic.is_empty() and not _known_relic(offered_relic): return false
 		_shop_relic = offered_relic
+		if building() and not _restore_shop_engravings(shop): return false
 		for purchase: Variant in bought:
 			if purchase is not String or purchase in _shop_bought: return false
 			var service: bool = purchase in ["relic", "heal", "remove"] or (balanced() and purchase == "prepare")
 			if implements_enabled() and purchase == "field_charge": service = true
+			if building() and purchase == "engrave": service = true
 			if refined() and purchase == "reserve_swap":
 				if rebalanced() or raw.get("phase") != "haven" or reserve.is_empty(): return false
 				service = true
@@ -2954,8 +3665,8 @@ func _restore_expansion(raw: Dictionary) -> bool:
 	var receipt: Variant = raw.get("last_reward", {})
 	if receipt is not Dictionary: return false
 	if not receipt.is_empty():
-		if raw.get("phase") not in ["reward", "relic_reward", "won"] and not (evolved() and raw.get("phase") == "keystone_reward"): return false
-		if receipt.size() != (5 if evolved() else (4 if balanced() else 3)) or not ELLuaSave._integer(receipt.get("gold"), 0, MAX_GOLD) or not ELLuaSave._integer(receipt.get("healed"), 0, 2) or not ELLuaSave._integer(receipt.get("contract"), 0, COURIER_REWARD): return false
+		if raw.get("phase") not in ["reward", "relic_reward", "won"] and not (building() and raw.get("phase") in ["fallen", "portal"]) and not (evolved() and raw.get("phase") == "keystone_reward"): return false
+		if receipt.size() != (int(receipt.has("lost")) * 2 + 6 if building() else 5 if evolved() else (4 if balanced() else 3)) or not ELLuaSave._integer(receipt.get("gold"), 0, MAX_GOLD) or not ELLuaSave._integer(receipt.get("healed"), 0, 2) or not ELLuaSave._integer(receipt.get("contract"), 0, COURIER_REWARD): return false
 		if int(receipt.contract) not in [0, COURIER_REWARD]: return false
 		_last_reward = {"gold": int(receipt.gold), "healed": int(receipt.healed), "contract": int(receipt.contract)}
 		if balanced():
@@ -2964,6 +3675,11 @@ func _restore_expansion(raw: Dictionary) -> bool:
 		if evolved():
 			if not ELLuaSave._integer(receipt.get("challenge"), 0, ELITE_VARIANT_GOLD) or int(receipt.challenge) not in [0, ELITE_VARIANT_GOLD]: return false
 			_last_reward.challenge = int(receipt.challenge)
+		if building():
+			if not ELLuaSave._integer(receipt.get("champion"), 0, 2 * ELExpeditionBuilds.CHAMPION_GUARDIAN): return false
+			_last_reward.champion = int(receipt.champion)
+			if receipt.has("lost"):
+				if not ELLuaSave._integer(receipt.lost, 0, 0xffff) or not ELLuaSave._integer(receipt.get("mended"), 0, 0xffff): return false
 	return true
 
 func _restore_balanced(raw: Dictionary) -> bool:
@@ -2976,7 +3692,7 @@ func _restore_balanced(raw: Dictionary) -> bool:
 	_reward_roll = int(raw.get("reward_roll", 0))
 	if _reward_roll > 0 and (raw.get("phase") != "reward" or act not in _reroll_used_acts): return false
 	var pending: Variant = raw.get("pending_relic", "")
-	if pending is not String or (not pending.is_empty() and (not ELExpeditionContent.RELICS.has(pending) or pending in relics)): return false
+	if pending is not String or (not pending.is_empty() and (not _known_relic(pending) or pending in relics)): return false
 	pending_relic = pending
 	var contract: Variant = raw.get("bounty", {})
 	if contract is not Dictionary: return false
@@ -3014,7 +3730,7 @@ func _restore_opening_fields(raw: Dictionary) -> bool:
 	var suppressed: Variant = raw.get("opening_suppressed")
 	if code is not String or selecting is not bool or suppressed is not bool: return false
 	if code.is_empty() and suppressed: return false
-	if not code.is_empty() and not _valid_card(profile, code, preset.faction): return false
+	if not code.is_empty() and not _may_hold(code): return false
 	opening_spell = code
 	opening_selecting = selecting
 	opening_suppressed = suppressed
@@ -3037,7 +3753,7 @@ func _restore_previous_paths(previous: Variant, current_act: int) -> bool:
 	if previous is not Dictionary or previous.size() >= current_act: return false
 	if evolved() and previous.size() != current_act - 1: return false
 	for chapter: Variant in previous:
-		if chapter is not String or chapter not in ["1", "2"] or int(chapter) >= current_act: return false
+		if chapter is not String or chapter not in (["1", "2", "3"] if building() else ["1", "2"]) or int(chapter) >= current_act: return false
 		var path: Variant = previous[chapter]
 		if path is not Array or path.size() != floors_per_act(): return false
 		_reset(profile, preset, seed_value, int(chapter))
@@ -3065,11 +3781,11 @@ func _restore_position(raw: Dictionary) -> bool:
 	var saved_phase: Variant = raw.get("phase")
 	var pending: Variant = raw.get("pending_card", "")
 	if not borrowed_artifact.is_empty() and saved_phase in ["reward", "won", "lost"]: return false
-	if cards is not Array or cards.size() < MIN_DECK or cards.size() > MAX_DECK or path is not Array or path.size() > floors_per_act() or pending is not String:
+	if cards is not Array or cards.size() < (ELExpeditionBuilds.TINY_LEAST if building() else MIN_DECK) or cards.size() > MAX_DECK or path is not Array or path.size() > floors_per_act() or pending is not String:
 		return false
 	var counts := {}
 	for card: Variant in cards:
-		if card is not String or not _valid_card(profile, card, preset.faction): return false
+		if card is not String or not _may_hold(card): return false
 		counts[card] = int(counts.get(card, 0)) + 1
 		if int(counts[card]) > ELDuelCosts.EL2_COPIES: return false
 	if refined():
@@ -3094,7 +3810,9 @@ func _restore_position(raw: Dictionary) -> bool:
 		"boon":
 			if not expanded() or act != 1 or not current.is_empty() or not relics.is_empty() or gold != STARTING_GOLD or cards != preset.cards or life_bonus != 0 or _removals != 0 or _contract_remaining != 0 or _prepared: return false
 		"discipline":
-			if not evolved() or act != 1 or not current.is_empty() or relics.size() != 1 or relics[0] not in ELExpeditionContent.STARTING_RELICS or gold != STARTING_GOLD or cards != preset.cards or life_bonus != 0 or _removals != 0 or _contract_remaining != 0 or _prepared or not _reroll_used_acts.is_empty() or not _bounty.is_empty(): return false
+			if not evolved() or act != 1 or not current.is_empty() or relics.size() != 1 or not _was_gift(relics[0]) or gold != STARTING_GOLD or cards != preset.cards or life_bonus != 0 or _removals != 0 or _contract_remaining != 0 or _prepared or not _reroll_used_acts.is_empty() or not _bounty.is_empty(): return false
+		"folio":
+			if not building() or act != 1 or not current.is_empty() or cards != preset.cards or relics.size() != 1 or int(raw.health) != max_health: return false
 		"map":
 			if kind == "boss": return false
 		"event", "rest":
@@ -3110,22 +3828,26 @@ func _restore_position(raw: Dictionary) -> bool:
 			if evolved() and kind == "boss": return false
 		"keystone_reward":
 			if not evolved() or kind != "boss" or act == ACTS: return false
+		"fallen":
+			if not returns_at(current) or nemesis_done: return false
+		"portal":
+			if not building() or kind != "boss" or act != ACTS or not gate_open(): return false
 		"elite_gate":
 			if not evolved() or kind != "elite" or _base_opponent_at(current).is_empty() or _base_opponent_at(current).has("scripts"): return false
 		"battle", "reward", "lost":
 			if _combat_kind(_nodes.get(current, {})) not in COMBAT_ROOMS: return false
 		"won":
-			if kind != "boss" or act != ACTS: return false
+			if kind != "boss" or act < ACTS: return false
 		_: return false
 	if not ELLuaSave._integer(raw.get("health"), 0 if saved_phase == "lost" else 1, 0 if saved_phase == "lost" else max_health): return false
 	if refined(): health = int(raw.health)
 	if saved_phase in ["boon", "discipline"] and int(raw.health) != max_health: return false
 	if evolved():
-		var expected_claims := act - 1 + int(kind == "boss" and act < ACTS and saved_phase == "reward")
+		var expected_claims := mini(act, ACTS) - 1 + int(kind == "boss" and act < ACTS and saved_phase == "reward")
 		if _keystone_claimed.size() != expected_claims: return false
 		var variant: Variant = raw.get("elite_variant", "")
-		if variant is not String or (not variant.is_empty() and variant not in ELITE_VARIANTS): return false
-		var needs_variant: bool = kind == "elite" and saved_phase in ["battle", "reward", "relic_reward", "lost"] and not _base_opponent_at(current).has("scripts")
+		if variant is not String or (not variant.is_empty() and not _known_variant(variant)): return false
+		var needs_variant: bool = kind == "elite" and saved_phase in ["battle", "reward", "relic_reward", "lost", "fallen"] and not _base_opponent_at(current).has("scripts")
 		if needs_variant:
 			if variant.is_empty() or elite_preview(current, variant).is_empty(): return false
 		elif not variant.is_empty(): return false
@@ -3135,6 +3857,7 @@ func _restore_position(raw: Dictionary) -> bool:
 	if not pending.is_empty():
 		match saved_phase:
 			"reward": if pending not in _offered_cards(): return false
+			"fallen": if pending not in fallen_pages() or owned_copies(pending) >= ELDuelCosts.EL2_COPIES: return false
 			"rest": if pending != _study_spell(): return false
 			"shop", "haven":
 				if pending not in _shop_stock or "card:" + pending in _shop_bought or owned_copies(pending) >= ELDuelCosts.EL2_COPIES or gold < _shop_card_price(pending): return false
@@ -3149,6 +3872,9 @@ func _restore_position(raw: Dictionary) -> bool:
 		var slot := int(raw.pending_reserve)
 		var recipe := str(raw.pending_craft)
 		var stages := int(not pending.is_empty()) + int(not recipe.is_empty()) + int(slot >= 0) + int(not pending_relic.is_empty()) + int(practiced() and opening_selecting)
+		if building():
+			stages += int(raw.pending_engraving != "") + int(raw.champion_selecting)
+			if not _restore_build_stage(str(raw.pending_engraving), bool(raw.champion_selecting)): return false
 		if stages > 1: return false
 		if practiced() and opening_selecting:
 			if not _opening_service_available() or (phase == "haven" and gold < _merchant_price(OPENING_COST)): return false
@@ -3167,6 +3893,7 @@ func _restore_position(raw: Dictionary) -> bool:
 			if not allowed: return false
 			pending_craft = recipe
 	health = int(raw.health)
+	if building() and phase != "lost": health = max_health
 	# Version-one runs could stop on a reward after defeating the last guardian.
 	if phase == "reward" and kind == "boss" and act == ACTS:
 		phase = "won"
@@ -3185,4 +3912,440 @@ func _restore_position(raw: Dictionary) -> bool:
 
 func _fail(reason: String) -> bool:
 	error = reason
+	return false
+
+## Rules 17: inscriptions, the champion and the relics around them.
+
+func _book_need(most: int) -> String:
+	if deck.size() <= most: return _tr("Current book: %d spells. Active.", "Сейчас в книге %d заклинаний. Эффект действует.") % deck.size()
+	return _tr("Current book: %d spells. Active at %d or fewer.", "Сейчас в книге %d заклинаний. Действует при %d и меньше.") % [deck.size(), most]
+
+func _least_pages() -> int:
+	return ELExpeditionBuilds.least_pages(relics) if building() else MIN_DECK
+
+func _known_relic(id: String) -> bool:
+	return ELExpeditionContent.RELICS.has(id) and (building() or id not in ELExpeditionBuilds.RELICS)
+
+func _has_champion() -> bool:
+	return not champion.is_empty() and owned_copies(str(champion.card)) > 0
+
+func _champion_text() -> String:
+	return "" if champion.is_empty() else "%s|%d|%d|%s" % [champion.card, champion.power, champion.toughness, ",".join(champion.flags)]
+
+func _read_champion(value: Variant) -> Dictionary:
+	if value is not String or value.count("|") != 3: return {}
+	var parts: PackedStringArray = value.split("|")
+	if not _may_hold(parts[0]) or not ELExpeditionBuilds.is_creature(profile, parts[0]): return {}
+	for index in [1, 2]:
+		if not parts[index].is_valid_int() or int(parts[index]) < 0 or int(parts[index]) > ELExpeditionBuilds.CHAMPION_LIMIT: return {}
+	var flags: Array[String] = []
+	for flag: String in parts[3].split(",", false):
+		if not ELExpeditionBuilds.TRAITS.has(flag) or flag in flags: return {}
+		flags.append(flag)
+	return {"card": parts[0], "power": int(parts[1]), "toughness": int(parts[2]), "flags": flags}
+
+func _engravings_text() -> String:
+	var rows: Array[String] = []
+	for card: String in engravings:
+		for key: String in engravings[card]: rows.append(card + "=" + key)
+	rows.sort()
+	return ",".join(rows)
+
+func _new_engraving(before: String) -> String:
+	var old := before.split(",", false)
+	for row: String in _engravings_text().split(",", false):
+		if row not in old: return row
+	return ""
+
+func engraving_count() -> int:
+	var result := 0
+	for borne: Array in engravings.values(): result += borne.size()
+	return result
+
+func card_engravings(card: String) -> Array[String]:
+	var result: Array[String] = []
+	result.assign(engravings.get(card, []))
+	return result
+
+## Inscriptions of spells no longer owned make room for new ones.
+func _room_to_engrave() -> bool:
+	return building() and (engraving_count() < ELExpeditionBuilds.LIMIT or engravings.keys().any(func(card: String) -> bool: return owned_copies(card) == 0))
+
+func _can_engrave(card: String, key: String) -> bool:
+	return _room_to_engrave() and ELExpeditionBuilds.fits(profile, str(preset.faction), card, key, card_engravings(card))
+
+func _engrave(card: String, key: String) -> void:
+	if engraving_count() >= ELExpeditionBuilds.LIMIT:
+		for other: String in engravings.keys():
+			if owned_copies(other) == 0 and other != card: engravings.erase(other)
+		if engraving_count() >= ELExpeditionBuilds.LIMIT: return
+	var borne := card_engravings(card)
+	borne.append(key)
+	engravings[card] = borne
+
+func _grow_champion(amount: int) -> int:
+	var grown := _champion_growth(amount)
+	champion.power = int(champion.power) + grown
+	champion.toughness = int(champion.toughness) + grown
+	return grown
+
+## What is left to gain of `amount`: a creature's cost bounds its growth.
+func _champion_growth(amount: int) -> int:
+	return clampi(amount * (2 if _has_relic("beast_collar") else 1), 0, maxi(0, ELExpeditionBuilds.champion_most(profile, str(champion.card)) - int(champion.power)))
+
+## What a spell's page carries beyond its print, for the book and the offers.
+func page_lines(card: String) -> Array[String]:
+	var result: Array[String] = []
+	if not building(): return result
+	if champion.get("card", "") == card: result.append(champion_line())
+	for key: String in card_engravings(card): result.append(ELExpeditionBuilds.line(profile, str(preset.faction), key, card))
+	return result
+
+func champion_line() -> String:
+	if champion.is_empty(): return ""
+	var traits := ELExpeditionBuilds.trait_names(profile, champion.flags)
+	return _tr("Champion +%d/+%d", "Чемпион +%d/+%d") % [int(champion.power), int(champion.toughness)] + ("" if traits.is_empty() else " · " + traits)
+
+## Everything the build brings into the next duel, a line each.
+func build_lines() -> Array[String]:
+	var result: Array[String] = []
+	if not building(): return result
+	var potency := ELExpeditionBuilds.potency(profile, deck, relics)
+	if potency > 0: result.append(_tr("Spell potency +%d.", "Сила заклинаний +%d.") % potency)
+	var charges := ELExpeditionBuilds.extra_charges(deck, relics)
+	if charges > 0: result.append(_tr("Every page has %d more charges.", "У каждой страницы ещё зарядов: %d.") % charges)
+	if not champion.is_empty():
+		result.append("%s · %s" % [_card_title(str(champion.card)), champion_line()] + ("" if str(champion.card) in deck else _tr(" (not in your active book)", " (нет в боевой книге)")))
+	for card: String in engravings:
+		if card not in deck: continue
+		for key: String in engravings[card]: result.append("%s: %s" % [_card_title(card), ELExpeditionBuilds.line(profile, str(preset.faction), key, card)])
+	return result
+
+## Whether the road could have begun with `relic`. Rare ones are drawn from
+## those not owned yet, so an heirloom is no longer on offer once taken.
+func _was_gift(relic: String) -> bool:
+	return relic in ELExpeditionBuilds.RARE if "heirloom" in twists else relic in _boon_offers()
+
+## One of the three old gifts and two relics to start a build with.
+func _boon_offers() -> Array[String]:
+	var result: Array[String] = []
+	if not building():
+		result.assign(ELExpeditionContent.STARTING_RELICS)
+		return result
+	var random := RandomNumberGenerator.new()
+	random.seed = seed_value ^ 0x17fa11
+	if "heirloom" in twists: return _rare_relics(3)
+	result.append(ELExpeditionContent.STARTING_RELICS[random.randi_range(0, ELExpeditionContent.STARTING_RELICS.size() - 1)])
+	var pool: Array[String] = []
+	for id: String in ELExpeditionBuilds.RELICS:
+		if id not in ELExpeditionBuilds.RARE and ELExpeditionBuilds.useful(profile, id, deck if not deck.is_empty() else _starting_book(), {}, {}): pool.append(id)
+	while result.size() < 3 and not pool.is_empty():
+		var at := random.randi_range(0, pool.size() - 1)
+		result.append(pool[at])
+		pool.remove_at(at)
+	return result
+
+func _starting_book() -> Array[String]:
+	var result: Array[String] = []
+	result.assign(preset.cards)
+	return result
+
+func _rare_relics(count: int) -> Array[String]:
+	var pool: Array[String] = []
+	for id: String in ELExpeditionBuilds.RARE:
+		if id not in relics and _useful_relic(id): pool.append(id)
+	var random := RandomNumberGenerator.new()
+	random.seed = int(_nodes.get(current, {}).get("seed", seed_value)) ^ 0x17c0de5
+	var result: Array[String] = []
+	while result.size() < count and not pool.is_empty():
+		var at := random.randi_range(0, pool.size() - 1)
+		result.append(pool[at])
+		pool.remove_at(at)
+	return result
+
+## The inscribed pages among the offered spells: {card: inscription}.
+func _reward_marks() -> Dictionary:
+	if not _room_to_engrave(): return {}
+	var random := RandomNumberGenerator.new()
+	random.seed = int(_nodes[current].seed) ^ 0x17c3a5d ^ (0x5bd1e9 * _reward_roll)
+	var chance := 100 if _has_relic("burin") or "ink" in twists else int(MARK_CHANCE.get(_combat_kind(_nodes[current]), 0))
+	if random.randi_range(1, 100) > chance: return {}
+	if not _has_relic("burin") and "ink" not in twists: return _mark_one(_offered_cards(), random)
+	# The burin has written on every page there is.
+	var result := {}
+	for card: String in _offered_cards(): result.merge(_mark_one([card] as Array[String], random))
+	return result
+
+func _mark_one(cards: Array[String], random: RandomNumberGenerator) -> Dictionary:
+	var pool := cards.duplicate()
+	while not pool.is_empty():
+		var card: String = pool.pop_at(random.randi_range(0, pool.size() - 1))
+		var fitting := ELExpeditionBuilds.fitting(profile, str(preset.faction), card, card_engravings(card))
+		if not fitting.is_empty(): return {card: fitting[random.randi_range(0, fitting.size() - 1)]}
+	return {}
+
+func _pending_mark() -> String:
+	if not building() or pending_card.is_empty(): return ""
+	if shopping(): return _shop_mark_of(pending_card)
+	return str(_reward_marks().get(pending_card, "")) if phase == "reward" else ""
+
+func _shop_mark_of(card: String) -> String:
+	var key := str(_shop_mark.get(card, ""))
+	return key if not key.is_empty() and _can_engrave(card, key) else ""
+
+func _show_mark(offer: Dictionary, key: String) -> Dictionary:
+	offer.inscription = key
+	offer.inscription_line = ELExpeditionBuilds.line(profile, str(preset.faction), key, str(offer.get("card", "")))
+	return offer
+
+func _prepare_engravings() -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = int(_nodes[current].seed) ^ 0x17d3c7
+	_shop_mark = _mark_one(_shop_stock, random) if _room_to_engrave() else {}
+	var service := _offered_engravings(1, 0x17a55f)
+	_shop_engraving = service[0] if not service.is_empty() else ""
+
+## Inscriptions some page of the book could take, each with another effect.
+func _offered_engravings(count: int, salt: int) -> Array[String]:
+	var result: Array[String] = []
+	if not _room_to_engrave(): return result
+	var pool := ELExpeditionBuilds.keys()
+	pool.assign(pool.filter(func(key: String) -> bool: return deck.any(func(card: String) -> bool: return _can_engrave(card, key))))
+	var random := RandomNumberGenerator.new()
+	random.seed = int(_nodes.get(current, {}).get("seed", seed_value)) ^ salt
+	while result.size() < count and not pool.is_empty():
+		var key: String = pool[random.randi_range(0, pool.size() - 1)]
+		result.append(key)
+		pool.assign(pool.filter(func(other: String) -> bool: return ELExpeditionBuilds.mark(other) != ELExpeditionBuilds.mark(key)))
+	return result
+
+func _engraving_price() -> int:
+	return _merchant_price(ceili(ENGRAVING_COST * (0.5 if _has_relic("burin") else 1.0)))
+
+func _engraving_choice(key: String) -> Dictionary:
+	var offer := _choice("engrave_select:" + key, _tr("Inscribe a page", "Нанести надпись"), ELExpeditionBuilds.line(profile, str(preset.faction), key))
+	offer.inscription = key
+	offer.context = _tr("Choose the spell next. Every page of it carries the inscription.", "Затем выберите заклинание. Надпись получат все его страницы.")
+	if shopping():
+		_price(offer, _engraving_price())
+		if "engrave" in _shop_bought: _unavailable(offer, _tr("Already bought here.", "Уже куплено здесь."))
+		elif not deck.any(func(card: String) -> bool: return _can_engrave(card, key)): _unavailable(offer, _tr("No page of your active book can take it.", "Ни одна страница боевой книги для неё не подходит."))
+	return offer
+
+func _engrave_page_choices() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for card: String in _different_pages():
+		if not _can_engrave(card, pending_engraving): continue
+		var offer := _choice("engrave:" + card, _card_title(card), profile.card_description(card), card)
+		_show_mark(offer, pending_engraving)
+		if shopping(): _price(offer, _engraving_price())
+		result.append(offer)
+	result.append(_choice("back", _text("Back")))
+	return result
+
+func _different_pages() -> Array[String]:
+	var result: Array[String] = []
+	for card: String in deck:
+		if card not in result: result.append(card)
+	result.sort_custom(func(left: String, right: String) -> bool:
+		var a := ELExpeditionBuilds.cost(profile, left)
+		var b := ELExpeditionBuilds.cost(profile, right)
+		return a < b if a != b else left < right)
+	return result
+
+func _champion_page_choices() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var start := 0 if not champion.is_empty() else ELExpeditionBuilds.CHAMPION_START
+	for card: String in _different_pages():
+		if not ELExpeditionBuilds.is_creature(profile, card) or champion.get("card", "") == card: continue
+		var offer := _choice("champion:" + card, _card_title(card), profile.card_description(card), card)
+		var most := ELExpeditionBuilds.champion_most(profile, card)
+		var first := mini(most, start if champion.is_empty() else int(champion.power))
+		offer.context = _tr("Every summon of it arrives with +%d/+%d. At this cost it can grow to +%d/+%d.", "Каждый его призыв получает +%d/+%d. При такой цене он может вырасти до +%d/+%d.") % [first, first, most, most]
+		result.append(offer)
+	result.append(_choice("back", _text("Back")))
+	return result
+
+func _drill_choice(id: String, amount: int) -> Dictionary:
+	var grown := _champion_growth(amount)
+	var most := ELExpeditionBuilds.champion_most(profile, str(champion.card))
+	var offer := _choice(id, _tr("Drill %s", "Тренировать: %s") % _card_title(str(champion.card)),
+		_tr("Your champion gains +%d/+%d for the rest of the journey.", "Чемпион получает +%d/+%d до конца похода.") % [grown, grown])
+	if grown == 0: _unavailable(offer, _tr("It has grown as far as its cost allows: +%d/+%d.", "Он вырос до предела для своей цены: +%d/+%d.") % [most, most])
+	return offer
+
+func _cut_choices() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if deck.size() <= _least_pages(): return result
+	var shown := {}
+	for index in deck.size():
+		if shown.has(deck[index]): continue
+		shown[deck[index]] = true
+		var offer := _choice("cut_page:%d" % index, _text("Remove %s") % _card_title(deck[index]), _tr("Cut out one copy for free.", "Бесплатно вырезать одну копию."), deck[index])
+		if phase == "reward":
+			offer.copies = mini(2, mini(deck.count(deck[index]), deck.size() - _least_pages()))
+			offer.description = _tr("Cut out up to two copies instead of a spell reward. Copies leaving: %d.", "Вырезать до двух копий вместо заклинания в награду. Уйдёт копий: %d.") % int(offer.copies)
+		result.append(offer)
+	return result
+
+func _champion_select_choice() -> Dictionary:
+	return _choice("champion_select", _tr("Choose a champion", "Выбрать чемпиона"), _tr("One creature of your book arrives with +%d/+%d and grows by +%d/+%d after each elite and +%d/+%d after each guardian.", "Одно создание из книги получает +%d/+%d и становится сильнее: +%d/+%d за элиту и +%d/+%d за стража.") % [ELExpeditionBuilds.CHAMPION_START, ELExpeditionBuilds.CHAMPION_START, ELExpeditionBuilds.CHAMPION_ELITE, ELExpeditionBuilds.CHAMPION_ELITE, ELExpeditionBuilds.CHAMPION_GUARDIAN, ELExpeditionBuilds.CHAMPION_GUARDIAN])
+
+func _handler_choices() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if _has_champion():
+		result.append(_drill_choice("drill", HANDLER_DRILL))
+		var pool: Array = ELExpeditionBuilds.TRAITS.keys().filter(func(flag: String) -> bool: return flag not in champion.flags and flag not in ELCatalog.flags(profile.table("CombatCreatures")[champion.card]))
+		var random := RandomNumberGenerator.new()
+		random.seed = int(_nodes[current].seed) ^ 0x17be57
+		for index in mini(2, pool.size()):
+			var flag: String = pool.pop_at(random.randi_range(0, pool.size() - 1))
+			result.append(_choice("trait:" + flag, _tr("Teach it: %s", "Обучить: %s") % ELExpeditionBuilds.trait_names(profile, [flag]), _tr("Your champion has this ability from now on.", "Чемпион получает эту способность навсегда.")))
+	var others := deck.any(func(card: String) -> bool: return ELExpeditionBuilds.is_creature(profile, card) and champion.get("card", "") != card)
+	if others:
+		var select := _champion_select_choice()
+		if not champion.is_empty():
+			select.title = _tr("Train another champion", "Сменить чемпиона")
+			select.description = _tr("Another creature takes over everything your champion has gained.", "Другое создание получит всё, чего достиг прежний чемпион.")
+		result.append(select)
+	result.append(_choice("handler_errand", _tr("Feed the monsters", "Покормить монстров"), _tr("Gain %d gold.", "Получить %d золотых.") % ERRAND_GOLD))
+	return result
+
+func _choose_build(id: String, selected: Dictionary) -> bool:
+	if id == "back" and (not pending_engraving.is_empty() or champion_selecting):
+		pending_engraving = ""
+		champion_selecting = false
+		return true
+	if id.begins_with("engrave_select:"):
+		pending_engraving = str(selected.inscription)
+		return true
+	if id.begins_with("engrave:"):
+		_engrave(str(selected.card), pending_engraving)
+		pending_engraving = ""
+		if shopping():
+			gold -= int(selected.cost)
+			_shop_bought.append("engrave")
+		elif phase == "relic_reward": phase = "reward"
+		else: _complete_room()
+		return true
+	if id.begins_with("fallen:"):
+		pending_card = str(selected.card)
+		return true
+	if id == "fallen_leave":
+		_complete_room()
+		return true
+	if id == "portal_leave":
+		_last_reward.clear()
+		phase = "won"
+		return true
+	if id == "portal_enter":
+		_last_reward.clear()
+		_complete_room()
+		return true
+	if id.begins_with("shard:"):
+		shards.append(id.trim_prefix("shard:"))
+		_complete_room()
+		return true
+	if id.begins_with("seek:"):
+		sought = ELExpeditionThemes.of(profile, id.trim_prefix("seek:"))
+		return true
+	if id.begins_with("folio:"):
+		sought = id.trim_prefix("folio:")
+		var pages: Array[String] = selected.pages.duplicate()
+		for card: String in selected.out: deck[deck.find(card)] = pages.pop_front()
+		deck.append_array(pages)
+		if phase == "folio": phase = "map"
+		else:
+			gold -= int(selected.cost)
+			_complete_room()
+		return true
+	if id == "folio_keep":
+		_gain_gold(FOLIO_REFUSED)
+		phase = "map"
+		return true
+	if id == "champion_select":
+		champion_selecting = true
+		return true
+	if id.begins_with("champion:"):
+		if champion.is_empty(): champion = {"card": str(selected.card), "power": ELExpeditionBuilds.CHAMPION_START, "toughness": ELExpeditionBuilds.CHAMPION_START, "flags": [] as Array[String]}
+		else:
+			champion.card = str(selected.card)
+			var most := ELExpeditionBuilds.champion_most(profile, str(champion.card))
+			champion.power = mini(most, int(champion.power))
+			champion.toughness = mini(most, int(champion.toughness))
+	elif id == "drill": _grow_champion(HANDLER_DRILL)
+	elif id == "champion_drill": _grow_champion(ELExpeditionBuilds.CHAMPION_DRILL)
+	elif id.begins_with("trait:"): champion.flags.append(id.trim_prefix("trait:"))
+	elif id.begins_with("cut_page:"):
+		deck.remove_at(int(id.get_slice(":", 1)))
+		for copy in int(selected.get("copies", 1)) - 1: deck.remove_at(deck.find(str(selected.card)))
+	elif id in ["engraver_errand", "handler_errand", "cart_errand"]: _gain_gold(ERRAND_GOLD)
+	else: return false
+	_complete_room()
+	return true
+
+func _build_outcome(outcome: Dictionary) -> Array[String]:
+	var result: Array[String] = []
+	var engraved := str(outcome.get("engraved", ""))
+	if not engraved.is_empty():
+		var card := engraved.get_slice("=", 0)
+		result.append(_tr("Inscribed %s: %s", "Надпись на %s: %s") % [_card_title(card), ELExpeditionBuilds.line(profile, str(preset.faction), engraved.get_slice("=", 1), card)])
+	var grown := _read_champion(outcome.get("champion", ""))
+	if not grown.is_empty():
+		var traits := ELExpeditionBuilds.trait_names(profile, grown.flags)
+		result.append(_tr("Champion: %s +%d/+%d", "Чемпион: %s +%d/+%d") % [_card_title(grown.card), grown.power, grown.toughness] + ("" if traits.is_empty() else ", " + traits))
+	return result
+
+func _build_summary() -> Dictionary:
+	if phase == "folio":
+		return {"title": _tr("Take a folio along", "Возьмите с собой подборку"), "description": _tr("Three pages of one kind, perhaps of another hero's magic, take the place of pages like them. From two such pages on, merchants and battles often bring you more of the same.", "Три страницы одного рода, иногда из магии другого героя, встанут на место похожих. Если в книге есть хотя бы две такие страницы, торговцы и бои часто будут приносить ещё.")}
+	if not pending_engraving.is_empty():
+		return {"title": _tr("Choose a page", "Выберите страницу"), "description": ELExpeditionBuilds.line(profile, str(preset.faction), pending_engraving) + "\n" + _tr("Every page of the chosen spell carries the inscription, also pages you find later.", "Надпись получат все страницы выбранного заклинания, в том числе найденные позже.")}
+	if champion_selecting:
+		return {"title": _tr("Choose a champion", "Выберите чемпиона"), "description": _tr("Every page that summons this creature summons a champion. It keeps growing on the road.", "Каждая страница с этим созданием призывает чемпиона. В походе он становится всё сильнее.")}
+	return {}
+
+func _restore_build(raw: Dictionary) -> bool:
+	if not building(): return true
+	var saved: Variant = raw.get("engravings")
+	if raw.get("champion") is not String or saved is not Dictionary or raw.get("pending_engraving") is not String or raw.get("champion_selecting") is not bool: return false
+	if raw.get("sought") is not String or not (raw.sought.is_empty() or ELExpeditionThemes.all(profile).has(raw.sought)): return false
+	sought = raw.sought
+	if not raw.champion.is_empty():
+		champion = _read_champion(raw.champion)
+		if champion.is_empty(): return false
+	engravings.clear()
+	for card: Variant in saved:
+		if card is not String or not _may_hold(card) or saved[card] is not Array: return false
+		var borne: Array[String] = []
+		for key: Variant in saved[card]:
+			if key is not String or not ELExpeditionBuilds.fits(profile, str(preset.faction), card, key, borne): return false
+			borne.append(key)
+		if borne.is_empty(): return false
+		engravings[card] = borne
+	if engraving_count() > ELExpeditionBuilds.LIMIT: return false
+	return raw.get("phase") not in ["boon", "discipline", "folio"] or (champion.is_empty() and sought.is_empty() and engravings == _starting_marks())
+
+func _restore_shop_engravings(shop: Dictionary) -> bool:
+	var marked: Variant = shop.get("mark")
+	var service: Variant = shop.get("engraving")
+	if marked is not Dictionary or marked.size() > 1 or service is not String: return false
+	for card: Variant in marked:
+		if card not in _shop_stock or not ELExpeditionBuilds.valid(marked[card]): return false
+		_shop_mark[card] = marked[card]
+	if not service.is_empty() and not ELExpeditionBuilds.valid(service): return false
+	_shop_engraving = service
+	return true
+
+func _restore_build_stage(key: String, selecting: bool) -> bool:
+	if selecting:
+		if phase != "rest" and (phase != "event" or _event_index() != HANDLER_EVENT): return false
+		if phase == "rest" and not champion.is_empty(): return false
+		champion_selecting = true
+	if key.is_empty(): return true
+	var offered := choices() if phase in ["event", "relic_reward", "shop", "haven", "rest"] and not selecting else ([] as Array[Dictionary])
+	for option: Dictionary in offered:
+		if option.id == "engrave_select:" + key and not bool(option.get("disabled", false)):
+			pending_engraving = key
+			return true
 	return false

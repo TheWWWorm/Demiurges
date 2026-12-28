@@ -69,6 +69,7 @@ func check(ok: bool, label: String) -> void:
 		printerr("FAIL: " + label)
 
 func _run() -> void:
+	ELExpeditionTrials.records_path = "user://expedition-records-failure-check-%d.json" % OS.get_process_id()
 	var source := Fixture.profile_at(FOLDER)
 	check(source != null, "Synthetic profile is available without mounted original assets")
 	if source != null:
@@ -84,6 +85,7 @@ func _run() -> void:
 	check(checks >= MIN_CHECKS, "Minimum assertion count prevents aborted scenarios passing silently")
 	ELRemakeText.release()
 	print("EXPEDITION SAVE FAILURE: %d checks, %d failure(s)" % [checks, failures.size()])
+	if FileAccess.file_exists(ELExpeditionTrials.records_path): DirAccess.remove_absolute(ELExpeditionTrials.records_path)
 	quit(0 if failures.is_empty() else 1)
 
 func _new(source: ELProfile, version := 11) -> Dictionary:
@@ -107,6 +109,10 @@ func _view(source: ELProfile, run: FaultRun, battle: ELDuel) -> HeadlessView:
 	view.profiles = {"el2": source}
 	view.profile = source
 	view.demo = false
+	# _ready, which is stubbed out, makes this one in the game.
+	view.online = ELOnlineGames.new()
+	view.online.view = view
+	view.add_child(view.online)
 	view.expedition_run = run
 	view._expedition_battle = battle
 	view.duel = battle

@@ -221,6 +221,8 @@ var _arrivals: Array[Dictionary] = []
 ## A battle script's summon being shown ({card, side}), or empty: its creature
 ## rises in the card's summon effect like a cast one, without a hero gesture.
 var _script_summon: Dictionary = {}
+## The spells inscriptions are about to cast, in order: {card, side}.
+var _inscribed_casts: Array[Dictionary] = []
 ## The ability being shown: {"all": seconds until its effects start (the
 ## hero's release, the creature's action key frame), every result waits for
 ## it; "hits": figure id -> seconds until its effect strikes that figure}.
@@ -283,6 +285,7 @@ var _network_editor_open := false
 var expedition_run: ELExpeditionRun
 var _expedition_screen: ELExpeditionScreen
 var _expedition_layer: CanvasLayer
+var _expedition_rivals: ELExpeditionRivals
 var _expedition_battle: ELDuel
 var _expedition_save_error := ""
 var arena_run: ELArenaRun
@@ -867,6 +870,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	_effect_cast = {}
 	_arrivals.clear()
 	_script_summon = {}
+	_inscribed_casts.clear()
 	_feedback_hit.clear()
 	_redirect_hit.clear()
 	_hits_waiting.clear()
@@ -2953,6 +2957,8 @@ var _ending_waiting: Dictionary = {}
 func _presenting(kind := "") -> bool:
 	if _skipping_presentation: return false
 	if elapsed < presentation.cast_until or not _arrivals.is_empty(): return true
+	# An inscription answers what is seen: the blow or the death before it lands first.
+	if kind == "boon" and not _hits_waiting.is_empty(): return true
 	for id: int in models:
 		if id >= 2 and is_instance_valid(models[id]) and models[id].visible and models[id].clip == "usummon": return true
 	# The next phase also waits for figures lying down or getting up (#237:
@@ -3801,9 +3807,16 @@ func _show_event(data: Dictionary) -> void:
 				_figure_effect("Draw", int(data.side))
 		"script_cast":
 			# Battle scripts cast silently and for free; name the spell so the effect reads.
-			_float_text(data.side, duel.card_name(data.card), Color("c9a6ff"), true)
+			var inscribed := _inscribed_casts.find_custom(func(cast: Dictionary) -> bool: return cast.card == data.card and cast.side == int(data.side))
+			if inscribed >= 0:
+				_inscribed_casts.remove_at(inscribed)
+				_show_inscribed_cast(data)
+			else: _float_text(data.side, duel.card_name(data.card), Color("c9a6ff"), true)
 			_script_summon = {"card": String(data.card), "side": int(data.side)} if duel.is_summon(String(data.card)) else {}
 			_log("A battlefield power casts %s for %s." % [duel.card_name(data.card), _side_name(data.side)])
+		"boon":
+			_show_inscription(data)
+			_log("The inscription of %s works for %s." % [duel.card_name(data.card), _side_name(data.side)])
 		"script_card":
 			_log("A battlefield power gives %s to %s." % [duel.card_name(data.card), _side_name(data.side)])
 		"script_unsupported":
@@ -4369,7 +4382,7 @@ func _pend_cast_effects(data: Dictionary, artifact: bool, gesture := 0.0) -> voi
 ## its effects, its clip and its number show together, never one before the
 ## other. The actions themselves, and the events that only set up how a cast
 ## or an arrival is presented, are not results.
-const NOT_RESULTS := ["cast", "artifact", "ability", "phase", "script_cast", "combat_start", "strike", "summon",
+const NOT_RESULTS := ["cast", "artifact", "ability", "phase", "script_cast", "boon", "combat_start", "strike", "summon",
 	"attack_resolved", "turn_cleanup", "combat_end", "army_changed", "unsummon", "exile", "victory", "duel_draw",
 	"camera_cue", "aura_cue", "war_banner_shift"]
 
@@ -4504,6 +4517,54 @@ func _hit_delay(data: Dictionary) -> float:
 	if int(_trigger_hit.get("target", -1)) == id:
 		delay = float(_trigger_hit.get("hit", 0.0))
 	return delay
+
+## Seconds an inscription's sign shows before what it does begins.
+const INSCRIPTION_LEAD := 0.55
+
+## An inscription at work: a sign at the card's figure (the
+## creature that came or fell, else the caster), and for a plain hit a bolt
+## from there to the hero it strikes. What it casts follows on its own.
+func _show_inscription(data: Dictionary) -> void:
+	for called: Array in data.casts: _inscribed_casts.append({"card": String(called[0]), "side": int(data.side)})
+	if _skipping_presentation or not is_inside_tree(): return
+	var source := int(data.get("source", data.side))
+	if not models.has(source): source = int(data.side)
+	if not models.has(source): return
+	var sign_effect := "NegRune" if data.on == "death" else "PosRune"
+	_figure_effect(sign_effect, source)
+	battle_audio.effect(sign_effect, models[source])
+	presentation.cast_until = maxf(presentation.cast_until, elapsed + INSCRIPTION_LEAD)
+	var victim := int(data.whom)
+	if int(data.hurts) <= 0 or not models.has(victim): return
+	var lands := INSCRIPTION_LEAD + _effect_travel("Fireball", 1.0)
+	_schedule_battle_cue(INSCRIPTION_LEAD, _fx_now.bind("Fireball", {"Start": [models[source]], "Finish": [models[victim]]}))
+	_schedule_battle_cue(INSCRIPTION_LEAD, _sfx_now.bind("Fireball", models[source]))
+	_schedule_battle_cue(lands, _fx_now.bind("FireballExpl", {"Finish": [models[victim]]}))
+	_schedule_battle_cue(lands, _sfx_now.bind("FireballExpl", models[victim]))
+	if not _melee_busy(): _schedule_battle_cue(INSCRIPTION_LEAD, _watch_bolt.bind(victim))
+	if _trigger_hit.is_empty(): call_deferred("_clear_trigger_hit")
+	_trigger_hit = {"target": victim, "hit": lands}
+	presentation.cast_until = maxf(presentation.cast_until, elapsed + lands + 0.3)
+
+## The automatic camera turns to the hero an inscription's bolt strikes.
+func _watch_bolt(victim: int) -> void:
+	var side := 1 - victim
+	if not _auto_camera_on() or auto_camera == null or not models.has(side) or not models.has(victim): return
+	# It does not wait for the close-up of the creature that has just come.
+	auto_camera.stop()
+	auto_camera.cast("sorcery", side, models[side].position, _camera_targets([victim], side), _local_side(side), 100, {},
+		_effect_travel("Fireball", 1.0), 0.4, true)
+
+## A spell an inscription casts plays that spell's own effect, without the
+## hero's gesture; its results wait for the effect as after any cast. A
+## creature it calls comes in its own summon effect (_script_summon).
+func _show_inscribed_cast(data: Dictionary) -> void:
+	var card := String(data.card)
+	if duel.is_summon(card) or _skipping_presentation or not is_inside_tree(): return
+	if card in ["JRRG", "PWTP", "LQRL", "INCR"]: battle_audio.spell(card, models.get(int(data.side)), models.get(1 - int(data.side)))
+	else: battle_audio.spell(card)
+	_pend_cast_effects(data, true)
+	presentation.cast_until = maxf(presentation.cast_until, elapsed + ELCombatEffects.hit_delay(profile, card) + 0.6)
 
 func _schedule_battle_cue(delay: float, action: Callable) -> void:
 	_next_battle_cue += 1
@@ -6455,6 +6516,7 @@ func _ability_marks(id: int, c: Dictionary) -> Array:
 	for bit in marks.size():
 		if marks[bit]: result.append(ELCombatSymbols.ICON_CODES[bit + 2])
 	if duel is ELAllodsDuel: return ELAllodsSymbols.creature_row(duel, id, c, result)
+	if ELExpeditionBuilds.falls_loud(duel, int(c.get("owner", -1)), str(c.get("card", ""))): result.append(ELAllodsSymbols.code_of("death"))
 	return result
 
 ## What waits on a hero of an island duel. While the screen is behind the
@@ -7071,8 +7133,13 @@ func _original_text(key: String, fallback: String) -> String:
 ## The original hand card tooltip, both games: "<type>: <name>" (T_SPELL_TYPE
 ## creature with its strength and health, _TYPE2 sorcery, _TYPE3 enchantment),
 ## then T_COST with the cost in T_MANA, then the description.
-func card_tooltip(card: String) -> String:
-	return ELCombatTooltip.spell_text(profile, card, duel.cost(card), duel.card_name(card))
+func card_tooltip(card: String, side := -1) -> String:
+	var owner := _displayed_side() if side < 0 else side
+	# What an Expedition hero has made of the card since it was printed.
+	var lines := PackedStringArray([ELCombatTooltip.spell_text(profile, card, duel.cost(card), duel.card_name(card))])
+	lines.append_array(ELExpeditionBuilds.rules_lines(duel, owner, card))
+	lines.append_array(ELExpeditionBuilds.duel_lines(duel, owner, card))
+	return "\n".join(lines)
 
 ## A graveyard card's tooltip: as in the hand (type, name, strength and
 ## health, cost), with the cost as it would be paid now, so a warding's
@@ -7184,11 +7251,19 @@ func _artifact_use_note(side: int) -> String:
 ## icon's caption and its description (T_CREATURE_ICON_<n>C, "\n",
 ## T_CREATURE_ICON_<n>), as in both originals.
 func icon_tip_text(bit: int, id := -1) -> String:
-	if bit >= ELCombatSymbols.ICON_CODES.size(): return ELAllodsSymbols.tip(duel, id, ELCombatSymbols.code_of_bit(bit)) if duel is ELAllodsDuel else ""
+	if bit >= ELCombatSymbols.ICON_CODES.size():
+		if duel is not ELAllodsDuel: return "\n".join(_death_lines(id))
+		return ELAllodsSymbols.tip(duel, id, ELCombatSymbols.code_of_bit(bit))
 	var number := bit + 1
 	var caption := _original_text("T_CREATURE_ICON_%02dC" % number, "")
 	var body := _original_text("T_CREATURE_ICON_%02d" % number, "")
 	return (caption + "\n" + body).strip_edges()
+
+## The Death effects an Expedition hero has written on creature `id`'s card.
+func _death_lines(id: int) -> Array[String]:
+	var entity := _inspected_entity(id) if id >= 2 else {}
+	if entity.is_empty(): return []
+	return ELExpeditionBuilds.rules_lines(duel, int(entity.get("owner", -1)), String(entity.get("card", "")), "death")
 
 ## The figure icon under a screen point (ELCombatSymbols.icon_at), else {}.
 func _icon_at(at: Vector2) -> Dictionary:
@@ -7221,7 +7296,7 @@ func _creature_tip_text(id: int) -> String:
 	# Both games show the printed card (the second game's variable X/X
 	# included): neither the live stats nor the creature's enchantments.
 	# The cost line is the card's current cost, as in the hand (#397).
-	var printed := card_tooltip(card)
+	var printed := card_tooltip(card, int(creature.get("owner", -1)))
 	# A generated puzzle's advice names exact pieces and their wounds.
 	var piece := _puzzle_piece_reference(id)
 	if piece.is_empty(): return printed
@@ -7525,7 +7600,7 @@ func _note_history(data: Dictionary) -> void:
 			if data.get("script", false) and int(data.get("side", -1)) < 0: return
 			var card := String(data.get("card", ""))
 			var version := _worn_version(data)
-			battle_history.begin(int(data.get("side", -1)), "cast", -1, profile.card_icon(card), duel.card_name(version), _history_text(version))
+			battle_history.begin(int(data.get("side", -1)), "cast", -1, profile.card_icon(card), duel.card_name(version), _history_text(version, int(data.get("side", -1))))
 			battle_history.current_entry().card = card
 			if not duel.is_summon(card): _history_target(int(data.get("target", -1)), card)
 		"artifact":
@@ -7569,6 +7644,11 @@ func _note_history(data: Dictionary) -> void:
 				if play.get("kind") == "cast" and play.get("card") == String(c.get("card", "")):
 					battle_history.forget_target(int(c.id))
 				else: _history_change(int(c.id), {"summoned": true}, String(c.get("card", "")))
+		"boon":
+			var told := ": ".join(ELExpeditionBuilds.answer_text(profile, data, String(data.card)))
+			var id := int(data.get("source", data.side))
+			var lines := PackedStringArray([battle_history.target_detail(id), told])
+			_history_change(id, {"detail": "\n".join(lines).strip_edges()}, String(data.card) if id >= 2 else "")
 		"enchant":
 			_history_change(int(data.get("target", -1)), {"enchanted": true}, "")
 		"disenchant":
@@ -7587,9 +7667,11 @@ func _note_history(data: Dictionary) -> void:
 
 ## A card's text for the play history: its description, unless that only
 ## repeats the name.
-func _history_text(card: String) -> String:
+func _history_text(card: String, side := -1) -> String:
 	var about := profile.card_description(card)
-	return "" if about.is_empty() or about == card or about == duel.card_name(card) else about
+	var lines := PackedStringArray([] if about.is_empty() or about == card or about == duel.card_name(card) else [about])
+	if side >= 0: lines.append_array(ELExpeditionBuilds.rules_lines(duel, side, card))
+	return "\n".join(lines)
 
 func _history_target(target: int, card: String) -> void:
 	if target < 0 or (target >= 2 and _history_face(target)[0] == null): return
@@ -10725,6 +10807,7 @@ func _refresh_inspector() -> void:
 			row.disabled = not _removal_allowed(enchantment)
 			row.add_theme_color_override("font_disabled_color", INK)
 			rows.add_child(row)
+		for line: String in _death_lines(selected_creature): rows.add_child(_label(line, 14))
 
 ## What a click on graveyard entry `index` of the selected hero does while a
 ## spell or ability waits for one: {action, enabled}, or {} when nothing does.
@@ -12444,26 +12527,36 @@ func _open_expedition() -> void:
 		_expedition_screen = ELExpeditionScreen.new()
 		_expedition_layer.add_child(_expedition_screen)
 		_expedition_screen.build(profiles.el2)
+		_expedition_rivals = ELExpeditionRivals.new()
+		_expedition_rivals.profile = profiles.el2
+		_expedition_layer.add_child(_expedition_rivals)
+		_expedition_screen.rivals = _expedition_rivals
 		_expedition_screen.started.connect(_new_expedition)
 		_expedition_screen.resumed.connect(_resume_expedition)
 		_expedition_screen.node_chosen.connect(_expedition_node)
 		_expedition_screen.choice_made.connect(_expedition_choice)
 		_expedition_screen.save_retried.connect(_retry_expedition_save)
 		_expedition_screen.retried.connect(_retry_expedition)
+		_expedition_screen.daily_started.connect(_new_daily_expedition)
 		_expedition_screen.left.connect(func(): _show_front_menu())
+		_expedition_screen.set_aside.connect(_set_expedition_aside)
 	_show_expedition()
 
 func _new_expedition(preset: String, run_seed := ELExpeditionScreen.RANDOM_SEED, difficulty := "standard") -> void:
 	var next := ELExpeditionRun.new()
 	if run_seed == ELExpeditionScreen.RANDOM_SEED: run_seed = randi() & 0x7fffffff
-	if not next.create(profiles.el2, preset, run_seed, ELExpeditionRun.SAVE_VERSION, difficulty):
+	if not next.create(profiles.el2, preset, run_seed, ELExpeditionRun.SAVE_VERSION, difficulty, ELExpeditionLegacy.waiting(profiles.el2)):
 		_expedition_screen.message(next.error)
 		return
 	_store_new_expedition(next)
 
 func _retry_expedition() -> void:
 	if expedition_run == null or not _expedition_save_error.is_empty(): return
-	var next := expedition_run.retry()
+	var next := expedition_run.retry(ELExpeditionLegacy.waiting(profiles.el2))
+	if next != null: _store_new_expedition(next)
+
+func _new_daily_expedition(date: String) -> void:
+	var next := ELExpeditionDaily.create(profiles.el2, date)
 	if next != null: _store_new_expedition(next)
 
 func _store_new_expedition(next: ELExpeditionRun) -> void:
@@ -12483,6 +12576,13 @@ func _resume_expedition() -> void:
 	if expedition_run.phase == "battle": _start_expedition_battle()
 	else: _show_expedition()
 
+## Esc on the road: the start page of the Expedition, not the main menu.
+func _set_expedition_aside() -> void:
+	if expedition_run == null or _expedition_battle != null: return
+	if not _save_expedition_before_exit(): return
+	expedition_run = null
+	_show_expedition()
+
 func _expedition_node(id: String) -> void:
 	if expedition_run == null or not _expedition_save_error.is_empty(): return
 	var previous := expedition_run.snapshot()
@@ -12499,6 +12599,7 @@ func _show_expedition() -> void:
 	ELCrashReport.where("expedition")
 	_expedition_screen.show_run(expedition_run, _expedition_save_error)
 	_expedition_screen.show()
+	if expedition_run == null or not ELExpeditionLegacy.outbox().is_empty(): _expedition_rivals.refresh(_expedition_screen.trial())
 	_pause_battle_audio(true)
 	if expedition_run != null and expedition_run.refined() and not _expedition_save_error.is_empty():
 		if menu != null: menu.hide()
@@ -12506,6 +12607,11 @@ func _show_expedition() -> void:
 
 func _expedition_checkpoint(previous: Dictionary = {}) -> bool:
 	var saved := expedition_run.persist()
+	var opened: Array[String] = []
+	if saved:
+		ELExpeditionTrials.note(expedition_run)
+		opened = ELExpeditionTrials.note_act(expedition_run)
+		ELExpeditionLegacy.note(expedition_run)
 	var failure := expedition_run.error
 	# A room choice must be durable before proceeding. A settled duel has
 	# already happened, so retain its result and offer a save retry instead.
@@ -12513,6 +12619,7 @@ func _expedition_checkpoint(previous: Dictionary = {}) -> bool:
 	_expedition_save_error = "" if saved or reverted else failure
 	_show_expedition()
 	if reverted: _expedition_screen.message(failure)
+	elif not opened.is_empty(): _expedition_screen.message(ELExpeditionBooks.news(profiles.el2, opened))
 	return saved
 
 func _start_expedition_battle(fresh := false) -> void:
@@ -12892,6 +12999,7 @@ func _puzzle_mode_ready() -> void:
 	puzzle_mode.play_requested.connect(_begin_puzzle)
 	puzzle_mode.generated_requested.connect(_begin_generated_puzzle)
 	puzzle_mode.left.connect(_leave_puzzles)
+	puzzle_mode.keys_taken = func() -> bool: return (game_console != null and game_console.visible) or (options_layer != null and options_layer.visible)
 
 ## Main menu -> Puzzles: the list of the shown game's puzzles, over the menu.
 func _open_puzzles() -> void:

@@ -230,7 +230,7 @@ func _aspect_readiness_checks(screen: ELExpeditionScreen, profile: ELProfile, la
 
 func _power_copy_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	var run := _new(profile, 1309, 12)
-	while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+	while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
 	run.keepsake_artifact = "RingOfHealing"
 	await _show(screen, run)
 	screen._show_book(true, "gear")

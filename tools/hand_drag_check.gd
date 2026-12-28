@@ -255,7 +255,7 @@ func _expedition_drag(profile: ELProfile) -> void:
 	if presets.is_empty() or not run.create(profile, str(presets[0].id), 20261120):
 		print("SKIP: no Expedition can start with these files")
 		return
-	while run.phase in ["boon", "discipline"]: run.choose(str(run.choices()[0].id))
+	while run.phase in ["boon", "discipline", "folio"]: run.choose(str(run.choices()[0].id))
 	for id: String in run.available():
 		if run.opponent_at(id).is_empty() or not run.choose_node(id): continue
 		break

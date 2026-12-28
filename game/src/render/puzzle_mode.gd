@@ -14,6 +14,8 @@ signal play_requested(index: int)
 signal generated_requested(entry: Dictionary)
 ## The player left the puzzles: back to the main menu.
 signal left
+## True while something over the puzzles (the console) takes the keys.
+var keys_taken: Callable
 
 const SOLVED_INK := Color("9fc98a")
 const FAILED_INK := Color("d99a86")
@@ -598,7 +600,20 @@ func _entry_text(entry: Dictionary, key: String, fallback := "") -> String:
 	return ELRemakeText.prose(String(entry.get(key, fallback)), profile)
 
 ## Opens the list of `source`'s puzzles.
+## Esc steps back: a running generation stops, the list closes to what was
+## under it, and a result gives way to the list.
+func _input(event: InputEvent) -> void:
+	if _list == null or ELWikiScreen.is_open() or not (event is InputEventKey) or event.keycode != KEY_ESCAPE: return
+	if not _list.visible and not _result.visible or (keys_taken.is_valid() and keys_taken.call()): return
+	get_viewport().set_input_as_handled()
+	if not event.pressed or event.echo: return
+	if _generator_job != null: _cancel_generation()
+	elif _list.visible: _close_list()
+	else: open_list(profile)
+
 func open_list(source: ELProfile) -> void:
+	# The menu under the list takes keys too; the last node hears them first.
+	if get_parent() != null: get_parent().move_child.call_deferred(self, -1)
 	_cancel_advice()
 	_use(source)
 	_fill_switch()

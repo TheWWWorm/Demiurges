@@ -47,7 +47,7 @@ A small bar at the top of the screen gives **Back** (Esc) everywhere, **Camera**
 
 ## In the wiki
 
-**Alt+Left** and **Alt+Right** go back and forward, **Ctrl+F** searches, and **Esc** or **F6** closes the wiki. The game waits while the wiki is open. Until you quit the game, the wiki opens again on the page you last read.
+**Alt+Left** and **Alt+Right** go back and forward, **Ctrl+F** searches, **Esc** goes back through the pages you opened and then closes the wiki, and **F6** closes it at once. The game waits while the wiki is open. Until you quit the game, the wiki opens again on the page you last read.
 
 On a [creature page](creatures), choose an action under the 3D model and press **Play** to preview it with its original sound when available.
 

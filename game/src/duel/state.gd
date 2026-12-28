@@ -244,6 +244,7 @@ func start(data: ELProfile, seed_value := 212, options: Dictionary = {}) -> bool
 	# An opt-in adventure opening uses the same finite book slots as normal
 	# draws. Validate the whole plan before replacing a live duel's state.
 	opening_problem = opening_slots_error(data, options, prepared, true)
+	if opening_problem.is_empty() and options.has("boons"): opening_problem = ELBattleBoons.problem(data, options.boons)
 	if not opening_problem.is_empty():
 		profile = previous_profile
 		load_note = previous_note
@@ -1283,7 +1284,7 @@ func _cast_now(hand_index: int, target := -1, grave_index := -1, extra_ether := 
 	var hero: Dictionary = heroes[side]
 	if hand_index < 0 or hand_index >= hero.hand.size(): return _fail("Select a spell in the active hand.")
 	var card: String = hero.hand[hand_index]
-	var rule := ELCatalog.rule(profile, card)
+	var rule := ELBattleBoons.rule(self, side, card)
 	if rule.is_empty(): return _fail("Spell is not available yet: " + card)
 	if rule.get("self", false): target = side
 	if rule.get("opponent", false): target = 1 - side
@@ -3893,6 +3894,12 @@ func _begin_attack(draw_card: bool) -> void:
 		if phase == Phase.FINISHED:
 			changed.emit()
 			return
+	if setup.has("boons") and not script_owed.is_empty():
+		# What a creature that fell as the turn ended or began left behind.
+		_drain_scripts()
+		if phase == Phase.FINISHED:
+			changed.emit()
+			return
 	_emit({"kind": "phase", "side": attacker, "phase": "attack", "round": round_number, "ether": hero.mana})
 	changed.emit()
 
@@ -4000,14 +4007,14 @@ func expect_scripts(turns: Dictionary) -> void:
 
 ## Whether what happens on this copy is told to the scripts' expected answers.
 func _answered() -> bool:
-	return searching and not script_turns.is_empty() and not script_turns.get("answers", []).is_empty()
+	return setup.has("boons") or (searching and not script_turns.is_empty() and not script_turns.get("answers", []).is_empty())
 
 ## On a lookahead copy: what the battle scripts make of a card cast, a
 ## creature's death or arrival, or its ability used (ScriptTurns, `answers`).
 ## `it` is the creature that arrived, or what the card or ability was aimed at.
-func _answer_scripts(on: String, side: int, card: String, it := -1, played := false, back := -1) -> void:
+func _answer_scripts(on: String, side: int, card: String, it := -1, played := false, back := -1, fallen := -1) -> void:
 	const HOW := preload("res://src/duel/script_turns.gd")
-	for answer: Dictionary in script_turns.answers:
+	for answer: Dictionary in expected_answers():
 		if answer.on != on or (answer.own and int(answer.me) != side) or (answer.get("foe", false) and int(answer.me) == side): continue
 		var how := int(answer.how)
 		var mark := 1 << int(answer.mark) if int(answer.mark) >= 0 else 0
@@ -4028,11 +4035,27 @@ func _answer_scripts(on: String, side: int, card: String, it := -1, played := fa
 		if answer.has("odds"):
 			var odds := HOW.odds_of(answer, int(heroes[int(answer.me)].turns))
 			if _throw(odds.x, odds.y, HOW.HOW_FIXED if odds.y == 16383 else int(answer.throw)) <= 0: continue
+		if answer.has("boon"): _emit({"kind": "boon", "side": side, "card": card, "on": on, "casts": answer.casts, "hurts": int(answer.hurts), "whom": int(answer.whom), "source": fallen if on == "death" else _newcomer(side, card)})
 		if int(answer.hurts) > 0: script_damage(int(answer.whom), int(answer.hurts), 0)
 		for called: Array in answer.casts:
 			var target := int(called[2])
 			if target == HOW.IT: target = it
 			_owe_cast(int(called[1]) if int(called[1]) >= 0 else side, called[0], [target] if target >= 0 else [], called.size() > 3)
+
+## The creature a card has just brought `side`, or its hero for any other card.
+func _newcomer(side: int, card: String) -> int:
+	var result := side
+	if is_summon(card):
+		for c: Dictionary in army(side):
+			if c.card == card and int(c.id) > result: result = int(c.id)
+	return result
+
+## The answers told on this duel: what the scripts are expected to make of it
+## (on a lookahead copy only; the real duel runs the scripts), then what the
+## sides' own boons do, which the duel and its copies play the same way.
+func expected_answers() -> Array:
+	var told: Array = script_turns.get("answers", []) if searching else []
+	return told + ELBattleBoons.answers(self) if setup.has("boons") else told
 
 ## Whether an answer that goes by a kind of card (ScriptTurns) is called for.
 func _answered_kind(kind: String, on: String, card: String, it: int) -> bool:
@@ -4190,6 +4213,7 @@ func _summon(side: int, card: String, after_death := -1) -> void:
 		if creature.get("plane", false): creature.resting = false
 	creatures[next_id] = creature
 	next_id += 1
+	if setup.has("boons"): ELBattleBoons.arrive(self, creature)
 	for hero: Dictionary in heroes:
 		for effect: Dictionary in hero.get("temporary", []):
 			if effect.get("kind") == "mother_frenzy" and int(effect.owner) == side and str(data.Race) == "Bee": effect.members.append(int(creature.id))
@@ -4854,7 +4878,7 @@ func _remove_creature(id: int, kind: String) -> void:
 				if e.card == "WTLK" and int(e.get("link", -1)) == id: visual_leaving.append(e)
 		for e: Dictionary in visual_leaving: scripts.dispatch("CHook_OnVisualRemoveEnchantment", [e.card, float(id)])
 		scripts.dispatch("CHook_OnVisualCreatureDeath", [dead.card, float(id), null if kind == "death" else 1.0, 1.0 if kind == "unsummon" else null, float(true_owner), float(dead.owner)])
-	if kind == "death" and _answered(): _answer_scripts("death", int(dead.owner), String(dead.card), -1, false, true_owner)
+	if kind == "death" and _answered(): _answer_scripts("death", int(dead.owner), String(dead.card), -1, false, true_owner, id)
 	var pending := _lifecycle_entries(true, dead)
 	for entry: Dictionary in pending:
 		if entry.get("temporary", false):

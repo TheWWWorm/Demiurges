@@ -121,6 +121,8 @@ func _fitting(text: String, font: Font, points: int, width: float, lines: int) -
 	var from := 0
 	for index in text.length():
 		if index + 1 < text.length() and not (text[index] in ".!?\n" and text[index + 1] in " \n"): continue
+		# «2 ед. урона»: a small letter follows an abbreviation, not a sentence.
+		if index + 2 < text.length() and text[index] == "." and text[index + 2] != text[index + 2].to_upper(): continue
 		var longer := kept + text.substr(from, index + 1 - from)
 		if _paragraph(longer.strip_edges(), font, points, width).get_line_count() > lines: break
 		kept = longer
@@ -176,9 +178,10 @@ func _draw() -> void:
 	var from := Color(wash, 0.55 if lit or picked else 0.36)
 	draw_polygon(PackedVector2Array([Vector2(3, 3), Vector2(size.x - 3, 3), Vector2(size.x - 3, fall), Vector2(3, fall)]),
 		PackedColorArray([from, from, Color(wash, 0.0), Color(wash, 0.0)]))
-	if row: _draw_row()
-	else: _draw_card()
+	# The veil lies under a row's words: they say how it opens.
+	if not row: _draw_card()
 	if closed: draw_style_box(ELExpeditionLook.plate(Color(0.05, 0.045, 0.04, 0.42), Color.TRANSPARENT, 0.0, 0, 5), frame)
+	if row: _draw_row()
 	var edge := ELExpeditionLook.GOLD if picked or lit else ELExpeditionLook.LINE
 	draw_style_box(ELExpeditionLook.plate(Color.TRANSPARENT, edge, 0.0, 3 if picked else (2 if lit else 1), 5), frame)
 	if has_focus(true) and not picked: draw_style_box(ELExpeditionLook.plate(Color.TRANSPARENT, Color("fff4d6"), 0.0, 2, 7), frame.grow(3))
@@ -188,7 +191,12 @@ func _draw() -> void:
 
 func _draw_card() -> void:
 	var ink := get_canvas_item()
-	var title := _paragraph(str(spec.get("title", "")), ELExpeditionLook.serif(), TITLE_SIZE, size.x - 20.0, 2, true)
+	var words := str(spec.get("title", ""))
+	# A long word on a narrow card is set smaller, never broken.
+	var letters := TITLE_SIZE
+	for word: String in words.split(" "):
+		while letters > 12 and ELExpeditionLook.serif().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > size.x - 20.0: letters -= 1
+	var title := _paragraph(words, ELExpeditionLook.serif(), letters, size.x - 20.0, 2, true)
 	title.draw(ink, Vector2(10, 4 + (42.0 - title.get_size().y) * 0.5), _tint().lightened(0.25))
 	_draw_picture(_picture)
 	var y := _picture.end.y
@@ -335,7 +343,7 @@ func _draw_row() -> void:
 	var icon := _icon()
 	if icon != null:
 		draw_rect(box.grow(1), Color.BLACK)
-		draw_texture_rect(icon, box, false)
+		draw_texture_rect(icon, box, false, Color(0.5, 0.48, 0.45) if closed else Color.WHITE)
 		draw_rect(box.grow(1), ELExpeditionLook.LINE, false, 1.0)
 	else:
 		draw_circle(box.get_center(), side * 0.5, Color("0b0a08d8"), true, -1.0, true)
@@ -364,6 +372,6 @@ func _draw_row() -> void:
 			text = _paragraph(whole, _font(), NOTE_SIZE, wide)
 			tall += text.get_size().y
 	var y := (size.y - tall) * 0.5
-	title.draw(ink, Vector2(left, y), _tint().lightened(0.2))
+	title.draw(ink, Vector2(left, y), _tint().darkened(0.2) if closed else _tint().lightened(0.2))
 	if text != null: text.draw(ink, Vector2(left, y + title.get_size().y), shade)
 	if not bool(spec.get("sold", false)): _draw_price(Vector2(size.x - 10.0, size.y * 0.5))

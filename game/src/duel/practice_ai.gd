@@ -635,7 +635,7 @@ static func _damage_score(victim: Dictionary, id: int, amount: int) -> float:
 	return 12.0 + float(victim.power) if victim.toughness - victim.damage <= amount else float(amount) * 0.2
 
 static func _score(d: ELDuel, card: String, target: int, side: int, allies: Array[Dictionary], enemies: Array[Dictionary], grave := -1, power := 0) -> float:
-	var rule := ELCatalog.rule(d.profile, card)
+	var rule := ELBattleBoons.rule(d, side, card)
 	# Untargeted hero enchantments land on a fixed hero; score them there.
 	if target < 0 and card in ["DNFR", "STTX", "WETX"]: target = side if rule.get("self", false) else 1 - side
 	var e := d.entity(target)

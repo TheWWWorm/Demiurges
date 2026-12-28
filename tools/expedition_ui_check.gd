@@ -52,6 +52,7 @@ func _run() -> void:
 		await _drag_checks(screen, profile, language)
 		await _keyboard_checks(screen, profile, language)
 		await _shape_checks(screen, profile, language)
+		await _wandering_checks(screen, profile, language)
 		var legacy := ELExpeditionRun.new()
 		check(legacy.create(profile, "ExpeditionFixtureRed", 81, 7), language + ": legacy run creates")
 		await _show(screen, legacy)
@@ -164,15 +165,17 @@ func _start_checks(screen: ELExpeditionScreen, language: String) -> void:
 	await _show(screen, null)
 	_check_room(screen, language + ": start")
 	check(not screen._starters.is_empty() and _named(screen, "Starter_" + str(screen._starters[0].id)) != null, language + ": each starting hero has a card")
-	check(screen._difficulty == "standard" and (_named(screen, "Difficulty_standard") as ELExpeditionOffer).picked, language + ": Standard is the default difficulty")
+	var best := ELExpeditionTrials.best_of(str(screen._starters[screen._starter].id))
+	var advised: String = ELExpeditionTrials.LEVELS[mini(best + 1, ELExpeditionTrials.LEVELS.size() - 1)]
+	check(screen._difficulty == advised and _named(screen, "Difficulty_" + advised).picked, language + ": the road after the hardest one won is picked at first")
 	for index in screen._starters.size():
 		_named(screen, "Starter_" + str(screen._starters[index].id)).pressed.emit()
 		await _frames(2)
 		check(screen._starter == index and screen._dock.find_children("Page_*", "", true, false).size() == screen._starters[index].cards.size(), language + ": choosing a hero lays their whole starting book below")
-	var veteran := _named(screen, "Difficulty_veteran") as ELExpeditionOffer
+	var veteran := _named(screen, "Difficulty_trial_3") as Button
 	veteran.pressed.emit()
 	await _frames()
-	check(_has_text(_named(screen, "DifficultyDescription"), "15%") and veteran.picked, language + ": Veteran explains its combat and reward changes")
+	check(_has_text(_named(screen, "DifficultyDescription"), "15%") and _has_text(_named(screen, "DifficultyDescription"), ELExpeditionTrials.rule(screen.profile, 1)) and veteran.picked, language + ": a trial lists its own rule and those before it")
 	var field := _named(screen, "ExpeditionSeed") as LineEdit
 	field.text = "12x"
 	field.text_changed.emit(field.text)
@@ -191,10 +194,10 @@ func _start_checks(screen: ELExpeditionScreen, language: String) -> void:
 	screen.message("Fixture save error")
 	check(_named(screen, "ReplacementError").visible and starts.is_empty(), language + ": a failed save is reported inside the question")
 	_escape(screen)
-	check(not screen._dialog.visible and starts.is_empty() and screen._seed == "31415" and screen._difficulty == "veteran", language + ": Escape keeps the saved game, the difficulty and the seed")
+	check(not screen._dialog.visible and starts.is_empty() and screen._seed == "31415" and screen._difficulty == "trial_3", language + ": Escape keeps the saved game, the difficulty and the seed")
 	_commit(screen).pressed.emit()
 	if screen._dialog.visible: _named(screen, "DialogConfirm").pressed.emit()
-	check(starts.size() == 1 and starts[0][0] == str(screen._starters[screen._starter].id) and starts[0][1] == 31415 and starts[0][2] == "veteran", language + ": start sends the chosen hero, seed and difficulty once")
+	check(starts.size() == 1 and starts[0][0] == str(screen._starters[screen._starter].id) and starts[0][1] == 31415 and starts[0][2] == "trial_3", language + ": start sends the chosen hero, seed and difficulty once")
 	screen.started.disconnect(collect)
 	screen._dialog.hide()
 
@@ -671,7 +674,7 @@ func _keystone_route_checks(screen: ELExpeditionScreen, profile: ELProfile, lang
 
 func _v11_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	var run := _new(profile, 1101, 11)
-	while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+	while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
 	run.deck.assign(["STRT", "STRT", "KBWR", "KBSH", "ORWR", "ZAPP", "FRWA", "FRST"])
 	run.reserve.assign(["ZAPP", "KBSH"])
 	await _show(screen, run)
@@ -752,7 +755,7 @@ func _v11_reserve_checks(screen: ELExpeditionScreen, profile: ELProfile, languag
 		var place := "Haven" if haven else "camp"
 		var run := _new(profile, 1103 + int(haven), 11)
 		if haven:
-			while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+			while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
 			run._reset(profile, run.preset, run.seed_value, 3)
 			run.health = run.max_health
 		check(_enter_kind(run, "boss" if haven else "rest"), language + ": reserve exchange reaches the " + place)
@@ -948,7 +951,7 @@ func _v12_merchant_checks(screen: ELExpeditionScreen, profile: ELProfile, langua
 	await _take(screen, run, removal, language + ": merchant removal")
 	check(_has_text(_named(screen, "PriceLine"), str(run.gold - int(removal.cost))), language + ": merchant removal keeps its price in sight")
 	var haven := _new(profile, 1204, 12)
-	while haven.phase in ["boon", "discipline"]: haven.choose(_first_enabled(haven).id)
+	while haven.phase in ["boon", "discipline", "folio"]: haven.choose(_first_enabled(haven).id)
 	haven._reset(profile, haven.preset, haven.seed_value, 3)
 	haven.health = haven.max_health
 	check(_enter_kind(haven, "boss"), language + ": v12 Last Haven is reachable")
@@ -987,7 +990,7 @@ func _v11_removal_regression(screen: ELExpeditionScreen, profile: ELProfile, lan
 
 func _view_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
 	var run := _new(profile, 1301, 12)
-	while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+	while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
 	await _show(screen, run)
 	var before := run.snapshot()
 	screen._show_guardian(run.act)
@@ -1075,10 +1078,17 @@ func _keyboard_checks(screen: ELExpeditionScreen, profile: ELProfile, language: 
 	screen.left.connect(count)
 	_escape(screen)
 	check(lefts.is_empty(), language + ": Escape does not leave while a choice waits")
-	while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+	while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
 	await _show(screen, run)
+	var asides: Array = []
+	var aside := func(): asides.append(1)
+	screen.set_aside.connect(aside)
 	_escape(screen)
-	check(lefts.size() == 1, language + ": Escape on the map goes to the main menu")
+	check(asides.size() == 1 and lefts.is_empty(), language + ": Escape on the map goes back to the start page, not past it")
+	screen.show_run(null)
+	_escape(screen)
+	check(asides.size() == 1 and lefts.size() == 1, language + ": Escape on the start page goes to the main menu")
+	screen.set_aside.disconnect(aside)
 	screen.left.disconnect(count)
 
 ## The same rooms in a narrow, a wide and a very large window.
@@ -1086,7 +1096,7 @@ func _shape_checks(screen: ELExpeditionScreen, profile: ELProfile, language: Str
 	var reward := _new(profile, 1304, 12)
 	check(_enter_kind(reward, "fight") and _win(reward), language + ": window shapes use a real reward")
 	var road := _new(profile, 1305, 12)
-	while road.phase in ["boon", "discipline"]: road.choose(_first_enabled(road).id)
+	while road.phase in ["boon", "discipline", "folio"]: road.choose(_first_enabled(road).id)
 	for shape: Vector2i in [Vector2i(1024, 768), Vector2i(2560, 1080), Vector2i(3840, 2160)]:
 		root.size = shape
 		await _frames()
@@ -1097,6 +1107,85 @@ func _shape_checks(screen: ELExpeditionScreen, profile: ELProfile, language: Str
 			if run == road: _check_map(screen, label)
 	root.size = Vector2i(1280, 720)
 	await _frames()
+
+## Rules 17: the enemy of the last journey, the fallen hero, the Portal, and
+## before a journey the daily road and the journeys behind.
+func _wandering_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var ru := language == "ru"
+	ELExpeditionLegacy.path = "user://expedition-legacy-ui-check.json"
+	DirAccess.remove_absolute(ELExpeditionLegacy.path)
+	var lost := _new(profile, 20261120, 17)
+	_enter_kind(lost, "fight")
+	var duel := lost.build_battle()
+	duel.phase = ELDuel.Phase.FINISHED
+	duel.winner = 1
+	duel.heroes[0].health = 0
+	check(lost.resolve_battle(duel) and lost.phase == "lost", language + ": a journey is lost")
+	ELExpeditionLegacy.note(lost)
+	await _show(screen, lost)
+	check(_named(screen, "Grudge") != null, language + ": the result says who will be waiting")
+	await _show(screen, null)
+	for view: String in ["daily", "history"]:
+		var open := _named(screen, "Open_" + view) as Button
+		check(open != null and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(open.get_global_rect()), "%s: %s is on the start page" % [language, view])
+		open.pressed.emit()
+		await _frames()
+		check(screen._view == view and _exit(screen) != null, "%s: %s opens" % [language, view])
+		if view == "daily":
+			var dates: Array[String] = []
+			screen.daily_started.connect(func(date: String): dates.append(date), CONNECT_ONE_SHOT)
+			if ELExpeditionRun.has_save(): check(not _commit(screen).disabled, language + ": the daily road can be taken")
+			else:
+				_commit(screen).pressed.emit()
+				check(dates == [ELExpeditionDaily.today()], language + ": the daily road starts for today")
+		else:
+			check(_named(screen, "Past_0") != null and _named(screen, "PastResult") != null, language + ": the lost journey is listed")
+			(_named(screen, "Page_0") as Button).pressed.emit()
+			await _frames()
+			check(str(screen._selected.get("kind", "")) == "page", language + ": a page of an old book can be read")
+		_escape(screen)
+		await _frames()
+		check(screen._view.is_empty(), "%s: Esc closes %s" % [language, view])
+	var run := ELExpeditionRun.new()
+	check(run.create(profile, "ExpeditionFixtureRed", 20261121, 17, "standard", {"nemesis": ELExpeditionLegacy.nemesis(profile)}) and not run.nemesis.is_empty(), language + ": the enemy comes along")
+	while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
+	await _show(screen, run)
+	var room := run._returning_room()
+	var medal := screen._road.medal_of(room)
+	check(medal != null and medal.caption() == ("Вернувшийся враг" if ru else "Returning enemy") and medal.returning, language + ": the road marks the returning enemy")
+	screen._select({"kind": "room", "id": room})
+	await _frames()
+	check(_named(screen, "ReturningEnemy") != null, language + ": the scout explains who it is")
+	run.current = room
+	run.visited.assign([room])
+	run.phase = "battle"
+	check(_win(run) and run.phase == "fallen", language + ": the enemy falls")
+	await _show(screen, run)
+	check(_named(screen, "FallenBook") != null and _exit(screen) != null, language + ": the fallen hero's book is open")
+	var card := ""
+	for option: Dictionary in run.choices():
+		if str(option.id).begins_with("fallen:") and not bool(option.get("disabled", false)): card = str(option.card)
+	var page := _named(screen, "FallenPage_" + card) as Button
+	check(page != null, language + ": its pages can be picked")
+	page.pressed.emit()
+	await _frames()
+	captured.clear()
+	_commit(screen).pressed.emit()
+	check(captured == ["fallen:" + card], language + ": taking one asks for exactly that page")
+	run.choose("fallen:" + card)
+	await _show(screen, run)
+	check(_named(screen, "Choice_add") != null, language + ": and then for its place")
+	var gate := _new(profile, 20261122, 17)
+	gate._reset(profile, gate.preset, gate.seed_value, 3)
+	gate.shards.assign(ELExpeditionRun.SHARDS)
+	gate.current = str(gate.route().back()[0].id)
+	gate.phase = "portal"
+	await _show(screen, gate)
+	await _take(screen, gate, _first(gate, "portal_enter"), language + " Portal")
+	gate.choose("portal_enter")
+	await _show(screen, gate)
+	check(gate.act == 4 and screen._road.visible, language + ": the road goes on beyond the Portal")
+	DirAccess.remove_absolute(ELExpeditionLegacy.path)
 
 func _option(run: ELExpeditionRun, id: String) -> Dictionary:
 	for option: Dictionary in run.choices():
@@ -1148,7 +1237,7 @@ func _path_to_kind(run: ELExpeditionRun, kind: String, event_index := -1) -> Arr
 
 func _enter_kind(run: ELExpeditionRun, kind: String, event_index := -1) -> bool:
 	if run == null: return false
-	while run.phase in ["boon", "discipline"]:
+	while run.phase in ["boon", "discipline", "folio"]:
 		if not run.choose(_first_enabled(run).id): return false
 	var path := _path_to_kind(run, kind, event_index)
 	if path.is_empty(): return false

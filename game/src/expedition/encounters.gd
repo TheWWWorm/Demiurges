@@ -222,6 +222,40 @@ const GUARDIANS := [
 	],
 	[[["e2mission34_44_54", "m54 - White Lord"], "White", "Lord", "WhiteLord", 7, 45]],
 ]
+## Rules 17: who stands at the last gate. White Lord, or the hero of another
+## race's campaign, who came the same way and was there first. The campaigns end
+## before these four carry a finished book, so each brings one made from the
+## original game's own duel books, and what a traveller gathers on the road:
+## inscriptions and a champion. Level and life are those at which finished books
+## won about as often against each (expedition_run_bench.gd, --finales).
+const WHITE_LORD := "m54 - White Lord"
+const FINALS := [
+	{"source": ["e2mission34_44_54", WHITE_LORD], "level": 7, "life": 45},
+	{"source": ["e2mission21", "m21 - Avatar"], "faction": "Red", "level": 15, "life": 60,
+		"cards": ["ORSH", "ORSH", "ORSH", "ORGD", "ORGD", "ORGD", "ORGD", "OREL", "OREL", "ZAPP", "ZAPP", "ZAPP", "FRWA", "GEYS", "GEYS", "JYHD"],
+		"skills": {"MSTR": 0, "SUPR": 1, "PRVD": 0, "CONC": 0}, "specialization": "RORT",
+		"marks": {"ORGD": ["death:sting"], "ORSH": ["cast:insight"], "ZAPP": ["cast:burst"]}, "champion": {"card": "ORGD", "power": 3, "toughness": 3, "flags": ["Trample", "NSS"]}},
+	{"source": ["e2mission31_41_51", "m31 - Avatar"], "faction": "Blue", "level": 13, "life": 60,
+		"cards": ["AVSC", "AVSC", "AVSC", "AVMK", "AVMK", "AVAS", "AVAS", "AVEL", "AVEL", "LSUS", "LSUS", "AWAK", "AWAK", "CLNP", "HUNG", "MGHT"],
+		"skills": {"MSTR": 0, "SUPR": 0, "REGN": 0, "PRVD": 1, "CONC": 0}, "specialization": "UAVC",
+		"marks": {"AVSC": ["cast:insight"], "AVAS": ["cast:sting"], "AVEL": ["cast:lash"]}, "champion": {"card": "AVSC", "power": 3, "toughness": 3, "flags": ["FS"]}},
+	{"source": ["e2mission42", "m41 - Avatar"], "faction": "Black", "level": 11, "life": 55,
+		"cards": ["MCWO", "MCWO", "MCWO", "MNHP", "MNHP", "MNHP", "HOPR", "HOPR", "MXHP", "ENFL", "ENFL", "JRRG", "JRRG", "TWEN", "TWEN", "OVRL"],
+		"skills": {"MSTR": 1, "SUPR": 1, "CONC": 1, "PRVD": 0}, "specialization": "CEXC",
+		"marks": {"MCWO": ["death:sting"], "MNHP": ["cast:insight"], "HOPR": ["death:brood"]}, "champion": {"card": "HOPR", "power": 3, "toughness": 3, "flags": ["FS"]}},
+	{"source": ["e2mission11", "m11 - Start Hero"], "faction": "Green", "level": 12, "life": 55,
+		"cards": ["TNSA", "TNSA", "TNSA", "TANT", "TANT", "TANT", "GRTN", "GRTN", "ANTN", "SPFG", "SPFG", "MNDP", "MNDP", "MNTP", "MNTP", "STWO"],
+		"skills": {"MSTR": 0, "SUPR": 0, "REGN": 0, "CONC": 0, "PRVD": 0}, "specialization": "GTRL",
+		"marks": {"TANT": ["death:brood"], "TNSA": ["cast:insight"], "GRTN": ["cast:quake"]}, "champion": {"card": "TANT", "power": 3, "toughness": 4, "flags": ["Trample"]}},
+]
+## Beyond the last gate: the keeper of the Portal, and the Pale before her.
+const KEEPER := {"source": ["e2mission34_44_54", "m44 - Diamanda"], "level": 7, "life": 40}
+const PALE_LEVEL := 7
+const PALE_LIFE := 34
+## Guardians whose battle script listens to the difficulty of the game.
+const WRATHFUL := [WHITE_LORD, "m44 - Diamanda"]
+static var forced_finale := -1
+
 ## The Pale lead few duels at first and most of them at the end.
 const CAST_WEIGHTS := [
 	{"Red": 3, "Blue": 3, "Green": 3, "Black": 3, "White": 1},
@@ -319,7 +353,7 @@ static func build(profile: ELProfile, kind: String, floor: int, seed: int, varie
 	var offset := mini(5, (index % floors_per_act) * 6 / floors_per_act)
 	var arena_roll := (seed >> 9) ^ floor
 	var chosen: Array = []
-	if not cast.is_empty(): chosen = _cast(int(cast[0]), act, kind, int(cast[1]))
+	if not cast.is_empty(): chosen = _cast(int(cast[0]), act, kind, int(cast[1]), cast.size() > 2)
 	if kind == "boss" and not chosen.is_empty() and chosen[0][0] != BOSSES[act]:
 		var guardian := _opponent(profile, chosen[0][0], arena_roll)
 		if not guardian.is_empty():
@@ -366,11 +400,60 @@ static func build(profile: ELProfile, kind: String, floor: int, seed: int, varie
 		return apply_tactics(profile, opponent, kind, act + 1, offset, seed) if tactical else opponent
 	return {}
 
+## Whether an opponent is one of the four heroes who come to the last gate.
+static func rival(id: String) -> bool:
+	return FINALS.any(func(entry: Dictionary) -> bool: return entry.has("faction") and entry.source[1] == id)
+
+static func last_guardian(id: String) -> bool:
+	return FINALS.any(func(entry: Dictionary) -> bool: return final_id(entry) == id)
+
+static func final_id(entry: Dictionary) -> String: return entry.source[1] + (" (last gate)" if entry.has("cards") else "")
+
+## Which of FINALS a journey ends with: nobody meets the hero of their own race.
+static func finale_of(run_seed: int, faction: String) -> int:
+	if forced_finale >= 0: return forced_finale
+	var able := range(FINALS.size()).filter(func(index: int) -> bool: return str(FINALS[index].get("faction", "")) != faction)
+	var random := RandomNumberGenerator.new()
+	random.seed = run_seed ^ 0x17f17a1e
+	return able[random.randi_range(0, able.size() - 1)]
+
+static func finale(profile: ELProfile, run_seed: int, faction: String, arena_roll: int) -> Dictionary:
+	return _named(profile, FINALS[finale_of(run_seed, faction)], arena_roll)
+
+static func keeper(profile: ELProfile, arena_roll: int) -> Dictionary: return _named(profile, KEEPER, arena_roll)
+
+static func _named(profile: ELProfile, entry: Dictionary, arena_roll: int) -> Dictionary:
+	var guardian := _opponent(profile, entry.source, arena_roll, entry if entry.has("cards") else {})
+	if guardian.is_empty(): return {}
+	guardian.level = entry.level
+	guardian.health = entry.life
+	# Older journeys know the same heroes by other books.
+	if entry.has("cards"): guardian.id = final_id(entry)
+	for key: String in ["marks", "champion"]:
+		if entry.has(key): guardian[key] = entry[key].duplicate(true)
+	if guardian.has("scripts"): guardian.script_difficulty = 0
+	return guardian
+
+## One of the Pale who stand between the last gate and the Portal.
+static func pale(profile: ELProfile, run_seed: int, slot: int, arena_roll: int) -> Dictionary:
+	var pool: Array = ROSTER_ELITES[2].filter(func(entry: Array) -> bool: return entry[1] == "White")
+	var random := RandomNumberGenerator.new()
+	random.seed = run_seed ^ 0x17a1e001
+	var first := random.randi_range(0, pool.size() - 1)
+	for index in pool.size():
+		var foe := _named(profile, {"source": pool[(first + slot + index) % pool.size()][0], "level": PALE_LEVEL, "life": PALE_LIFE}, arena_roll)
+		if not foe.is_empty(): return foe
+	return {}
+
+static func known_script(profile: ELProfile, name: String) -> bool:
+	return not ".." in name and not profile.script_bytes(name).is_empty()
+
 ## Rules 16 cast the whole run at once from its seed alone, so the opponent of a
 ## room depends on neither the path nor the order in which rooms are inspected.
 ## Returns the entries a room should try, the intended one first; the rest stand
 ## in where an incomplete installation lacks a map.
-static func _cast(run_seed: int, act: int, kind: String, slot: int) -> Array:
+## `saved` keeps the heroes of the last gate (FINALS) out of earlier rooms.
+static func _cast(run_seed: int, act: int, kind: String, slot: int, saved := false) -> Array:
 	var random := RandomNumberGenerator.new()
 	random.seed = run_seed ^ 0x5ca1ab1e
 	var figures := {}
@@ -396,6 +479,7 @@ static func _cast(run_seed: int, act: int, kind: String, slot: int) -> Array:
 			floor_now = place[1]
 			var pool: Array = ROSTER_ELITES[chapter] if place[0] == "elite" else ROSTER_FIGHTS[chapter]
 			if chapter == 0 and place[1] == 1: pool = pool.filter(func(entry: Array) -> bool: return entry[0][1] in GENTLE)
+			if saved: pool = pool.filter(func(entry: Array) -> bool: return not rival(entry[0][1]))
 			var order := _by_preference(pool, figures, lines, counts, beside, CAST_WEIGHTS[chapter], random)
 			var entry: Array = order[0]
 			if chapter == act and place[0] == kind and numbers[kind] == slot: return order
@@ -529,7 +613,9 @@ static func _reinforced_cards(profile: ELProfile, original: Array, faction: Stri
 static func _russian(profile: ELProfile) -> bool:
 	return ELRemakeText.language(profile) == "ru"
 
-static func _opponent(profile: ELProfile, source: Array, arena_roll: int) -> Dictionary:
+## `book`, where given, is what the opponent brings instead of the map's own
+## cards, skills and specialization.
+static func _opponent(profile: ELProfile, source: Array, arena_roll: int, book := {}) -> Dictionary:
 	var map := ELAdventureMap.new()
 	if not map.load_map(profile, source[0]): return {}
 	var variants: Dictionary = map.mobs.get(source[1], {})
@@ -544,14 +630,17 @@ static func _opponent(profile: ELProfile, source: Array, arena_roll: int) -> Dic
 		var code := String(spell.attrs.get("code", ""))
 		if ELCatalog.rule(profile, code).is_empty(): return {}
 		cards.append(code)
-	if cards.is_empty(): return {}
+	if not book.is_empty(): cards.assign(book.cards)
+	if cards.is_empty() or cards.any(func(code: String) -> bool: return ELCatalog.rule(profile, code).is_empty()): return {}
 	var skills := {}
 	for skill: Dictionary in ELXml.children(ELXml.child(mob, "skills"), "skill"):
 		skills[String(skill.attrs.type)] = int(skill.attrs.level)
-	var arena := faction + ".001"
+	if not book.is_empty(): skills = book.skills.duplicate()
+	var arena := ("White" if not book.is_empty() else faction) + ".001"
 	# White Lord begins offstage in the campaign. Keep the Expedition finale
-	# in his citadel and use the source terrain for placed opponents elsewhere.
-	if source != BOSSES.back():
+	# in his citadel, whoever waits there, and use the source terrain for placed
+	# opponents elsewhere.
+	if source != BOSSES.back() and book.is_empty():
 		for placed: Dictionary in map.objects:
 			if placed.name != source[1] or placed.group not in ["heroes", "np_heroes"]: continue
 			if placed.x < 0 or placed.y < 0: continue
@@ -562,7 +651,7 @@ static func _opponent(profile: ELProfile, source: Array, arena_roll: int) -> Dic
 		"id": source[1], "title": profile.text(mob.attrs.get("ElkName", source[1])),
 		"faction": faction, "hero": ELCatalog.default_hero(profile, faction), "shape": shape,
 		"kind": "hero" if mob.attrs.get("IsHero", "0") == "1" else "monster",
-		"cards": cards, "skills": skills, "specialization": String(mob.attrs.get("Spec", "NONE")),
+		"cards": cards, "skills": skills, "specialization": String(book.get("specialization", mob.attrs.get("Spec", "NONE"))),
 		"arena": arena,
 	}
 	var script := String(mob.attrs.get("Script", ""))

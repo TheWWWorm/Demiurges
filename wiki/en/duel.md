@@ -73,7 +73,7 @@ Between Etherlords II rounds, select **Change deck** on the score screen if your
 - Only the first five rated games a day between the same two players count.
 - **Copy key** lets you use the same account on another device. Whoever has the key has the account. **Delete account** removes the nickname and its ratings for good.
 
-The server keeps the nickname, the ratings and the results. Games by room code, on a LAN or by address are never rated, and neither are strategic games.
+The server keeps the nickname, the ratings and the results, and for the Ether Expedition the choices of your last journey to beat each act's guardian. **Delete account** removes those too. Games by room code, on a LAN or by address are never rated, and neither are strategic games.
 
 ### Round Table
 
@@ -130,9 +130,9 @@ During a live match, **Load** and quick load are unavailable on the map. If a gu
 
 ## Ether Expedition
 
-Choose **Expedition** on the main menu with Etherlords II installed. Compare the starting spellbooks and hero stats before choosing a preset, then take it through three branching acts. The connections between rooms vary by run. Pick a room on the map to see its opponent, life and level on the right, and choose **Inspect their book** to read their spells before you fight. Life carries between duels. At a battle reward, pick a spell and then its place in the book at the bottom of the screen, or choose **Recover life instead**. You can also drag the spell there. Elite battles and the first two guardians offer extra choices, with priority given to rare and unique spells. Camps let you heal or remove a spell. From Act II, you can use a camp to replace one spell with a faction spell that removes enchantments. At the Wayside Spring, you can borrow a one-charge artifact for your next duel. It expires after that duel even if unused. The first two guardians can vary between runs. Pick the guardian at the end of the road to read a preparation tip, and choose **Inspect their book** for the life, level and starting spellbook. You can scout White Lord from the first act and draft spells for that fight. Defeating White Lord ends the run.
+Choose **Expedition** on the main menu with Etherlords II installed. Compare the starting spellbooks and hero stats before choosing a preset, then take it through three branching acts. The connections between rooms vary by run. Pick a room on the map to see its opponent, life and level on the right, and choose **Inspect their book** to read their spells before you fight. You start every duel at full life. At a battle reward, pick a spell and then its place in the book at the bottom of the screen, or choose **Grow stronger instead** for 2 maximum life. You can also drag the spell there. Elite battles and the first two guardians offer extra choices, with priority given to rare and unique spells. Camps let you gain maximum life or remove a spell. From Act II, you can use a camp to replace one spell with a faction spell that removes enchantments. At the Wayside Spring, you can borrow a one-charge artifact for your next duel. It expires after that duel even if unused. The first two guardians can vary between runs. Pick the guardian at the end of the road to read a preparation tip, and choose **Inspect their book** for the life, level and starting spellbook. You can scout the last guardian from the first act and draft spells for that fight. Defeating the last guardian wins the run.
 
-Expedition opponents with a placement on an original campaign map use an arena from that terrain. The room seed keeps the arena choice consistent across reloads. White Lord awaits in the citadel.
+Expedition opponents with a placement on an original campaign map use an arena from that terrain. The room seed keeps the arena choice consistent across reloads. The last guardian is [White Lord](white-lord) in his citadel or a campaign hero of another race who got there first: Konnar, Mirabell, Alpha-100F "Steel" or Eileen. You never meet the hero of your own race there, unless they beat you in your last journey.
 
 New runs give priority to opponents you have yet to face in the act. Reachable room previews match the battles you enter, and older runs keep their original matchups.
 
@@ -146,13 +146,39 @@ Open **Journey log** on the route or results screen to see which rooms you visit
 
 The results screen lets you inspect your last opponent and review the round and remaining enemy life when recorded. **Retry this seed** starts a fresh run with the same starter, seed, and route rules after you confirm. Your new choices still shape the run.
 
+Seven difficulty levels stand on the start screen, from **Traveller** to **Trial VI**. Each trial keeps the rules of those before it and adds a rule: opponents at full life, dearer merchants with shorter rests, hardier opponents, more experienced ones, stronger guardians and, last, the final guardians at full strength. On Traveller, opponents of the first two acts have 20% less life. All levels are open from the start. A win turns the level's medal gold for that hero.
+
+Wounds do not follow you from one duel to the next. What the road changes is your maximum life: resting at camp adds 4, and merchants, events, rewards and some relics add less. Bargains paid in blood lower it for the rest of the journey, but never below 10.
+
+In the third act opponents bring inscriptions of their own, and elites a champion. The scout lists them.
+
+The opponent who defeats you, or to whom you concede, waits in your **next journey**, marked in red on the road as a **returning enemy**. After beating them you find the body of your last hero and may take any one page of that spellbook, with its inscriptions. Whoever stops you next takes their place.
+
+Whoever beats an act's guardian may hold that gate on a later road, with the book, inscriptions, champion, relics, powers and life they had at that moment. This can be your own hero or **another player's**; both bear their player's name. The scout shows everything they bring. When you first enter the Expedition, the game asks for a nickname, the same one the rated games use. Without a connection you can play at once: the name is registered later, and only heroes already received can come. **Rivals** on the start screen explains this and shows your name.
+
+Three **Portal Shards** can be found on the way: one at a camp instead of resting, one in a treasure room instead of a relic, one with an elite who fights stronger for it. With all three, a **Portal** opens behind the last guardian. The journey counts as won even if you stop there. Beyond wait a camp and a merchant, an elite of the [Pale](pale), and [Diamanda](diamanda), who keeps the Portal.
+
+The **daily road** on the start screen is the same for every player until midnight UTC: hero, spellbook, route, level and two rules of the day. You can take it as often as you like. It opens no books, earns no medals and has neither a returning enemy nor other players' heroes. Results are not sent anywhere; share the date and the result yourself.
+
+**Past journeys** lists your last 50, with the book, the relics and the seed of each.
+
+A spell can carry an **inscription**. **Cast** works when you play it from your hand, **Death** when the creature dies: draw a card, gain ether, summon a small creature, damage the enemy hero or every enemy creature, and more. Inscriptions come with battle rewards, from merchants, at camps and from the **Page Engraver**. An inscription works on every copy of its spell. Point at a card in a duel to read what it carries.
+
+A creature with a Death effect bears a small gravestone under its numbers. Point at the creature to read what will happen.
+
+Your book can hold spells of **all four races**. Elites and guardians always offer one from another race, battles, merchants and the **Motley Cart** sometimes. After the study path you may take a **folio**: three pages of one kind, such as gases, fire, sacrifice or healing, in place of three others. Rewards and merchants then bring more pages of the kind your book holds. At a camp or a merchant, **Look for similar pages** lets you choose that kind yourself, for free.
+
+The **Beast Handler**, or a camp, can make one creature of your book your **champion**. It arrives stronger each time and grows after elites and guardians. A creature that costs more can grow further.
+
+Some relics are made to build a book around. They raise the **potency** of your spells, strengthen one race, cheap creatures or great ones, repeat your inscriptions, or reward a book of only a few pages. The rarest come from guardians, and now and then from elites and treasure rooms.
+
 Starting in Act II, you can spend a camp visit learning or improving a combat skill. Training lasts for the rest of the run. You can train twice per expedition and review the skills you earned with **Open the book**. Each training choice shows the effect of its next rank.
 
 Guardian scouting shows the skills and specialization used in the fight. Select the specialization to read how it works in the in-game wiki.
 
-At the Spellwright’s Mirror, you can spend 3 life to exchange an offered common spell or cantrip for a rarer spell of the same type. Compare both spells and their ether costs before you confirm. The exchange replaces one copy and keeps your spellbook the same size.
+At the Spellwright’s Mirror, you can give up 2 maximum life to exchange an offered common spell or cantrip for a rarer spell of the same type. Compare both spells and their ether costs before you confirm. The exchange replaces one copy and keeps your spellbook the same size.
 
-From Act II of a new run, the Abandoned Laboratory can offer a keepsake for 5 life. You can carry one keepsake at a time. It starts each duel with one charge, and it lies with your gear at the bottom of the screen.
+From Act II of a new run, the Abandoned Laboratory can offer a keepsake for 3 maximum life. You can carry one keepsake at a time. It starts each duel with one charge, and it lies with your gear at the bottom of the screen.
 
 From Act II, a new run can also encounter the **Bridge Warden**. Inspect the opponent's starting spellbook before accepting the duel. A win earns an elite reward, a loss ends the expedition, and walking away lets you continue the route.
 

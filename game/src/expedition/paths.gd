@@ -73,7 +73,7 @@ static func candidates(profile: ELProfile, id: String, pool: Array[String], act:
 	if act < 1 or act > 3: return result
 	var path := find(profile, id)
 	if path.is_empty(): return result
-	var ceiling: int = [3, 5, 8][act - 1]
+	var ceiling: int = [3, 5, 8][mini(act, 3) - 1]
 	for code: String in pool:
 		# The first Spirits cost four ether. New journeys can establish this
 		# school in Act I; previous rules keep their three-ether support pool.

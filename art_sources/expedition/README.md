@@ -16,7 +16,8 @@ but never their look: a dark teal ground with gold glints instead of sand and
 pink, no ring, rod, amulet or scroll, and not the subject of the artifact's spell
 card. They ship at 64 x 64, about as soft as the originals beside them.
 `items/` holds the drawings reduced to 512 x 512. `mndp` was drawn before the
-"Surface" line was added to the style.
+"Surface" line was added to the style. The relics of rules 17 were drawn beside a
+sheet of six of the earlier items.
 
 The attached stills are not kept here. `icons-crown.png` replaces the crown of
 the first sheet. The third map and three of the grounds were toned down after

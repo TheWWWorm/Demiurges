@@ -13,6 +13,7 @@ import { DurableObject } from 'cloudflare:workers';
 import parts from './parts.json';
 import { admit, newBudget } from './relay_limits.js';
 import { Ladder } from './ladder.js';
+import { Heroes, MAX_BODY } from './heroes.js';
 
 // Online play relay: /relay?room=CODE&role=host|guest lets players meet
 // without opening ports. One Durable Object per room passes binary frames
@@ -132,6 +133,9 @@ export class RelayRoom extends DurableObject {
 const LADDER_MESSAGE = 1024;
 const LADDER_RATE = { burst: 40, second: 4 };
 const LADDER_PLAYERS = 2000;
+// Heroes of the Expedition: /heroes answers one small JSON request at a time
+// from the same room, as they belong to the same accounts (heroes.js).
+const HEROES_RATE = { burst: 30, second: 0.5 };
 
 async function hash(value) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -142,6 +146,7 @@ export class LadderRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.budgets = new Map();
+    this.visitors = new Map();
     this.ladder = new Ladder({
       // Tests make many names: wrangler dev --var LADDER_NAMES:1000
       names: Number(env.LADDER_NAMES) || undefined,
@@ -149,13 +154,15 @@ export class LadderRoom extends DurableObject {
       send: (ws, message) => { try { ws.send(JSON.stringify(message)); } catch { /* it is closing */ } },
       save: (ws, state) => { try { ws.serializeAttachment(state); } catch { /* it is closed */ } },
     });
+    this.heroes = new Heroes({ sql: this.ladder.sql, ladder: this.ladder });
     for (const ws of ctx.getWebSockets()) {
       if (ws.readyState === WebSocket.OPEN) this.ladder.open(ws, ws.deserializeAttachment() ?? {});
     }
   }
 
   async fetch(request) {
-    if (this.ctx.getWebSockets().length >= LADDER_PLAYERS) return new Response('The server is full.', { status: 503 });
+    const heroes = new URL(request.url).pathname === '/heroes';
+    if (!heroes && this.ctx.getWebSockets().length >= LADDER_PLAYERS) return new Response('The server is full.', { status: 503 });
     // Where names are made from is only kept as a salted hash, for a day.
     let salt = await this.ctx.storage.get('salt');
     if (!salt) {
@@ -164,11 +171,28 @@ export class LadderRoom extends DurableObject {
     }
     const address = request.headers.get('CF-Connecting-IP') || '';
     const source = address ? await hash(salt + address) : '';
+    if (heroes) return this.meetHeroes(request, source);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ source });
     this.ladder.open(server, { source });
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async meetHeroes(request, source) {
+    const now = Date.now();
+    const refill = (budget) => Math.min(HEROES_RATE.burst, budget.left + ((now - budget.at) / 1000) * HEROES_RATE.second);
+    if (this.visitors.size > 1000) for (const [who, budget] of this.visitors) if (refill(budget) >= HEROES_RATE.burst) this.visitors.delete(who);
+    const left = refill(this.visitors.get(source) ?? { left: HEROES_RATE.burst, at: now }) - 1;
+    this.visitors.set(source, { left: Math.max(0, left), at: now });
+    if (left < 0) return json({ error: 'wait' }, 429);
+    const body = await request.text();
+    if (body.length > MAX_BODY) return json({ error: 'request' }, 413);
+    let packet;
+    try { packet = JSON.parse(body); } catch { return json({ error: 'request' }, 400); }
+    if (!packet || typeof packet !== 'object') return json({ error: 'request' }, 400);
+    if ('key' in packet) packet.key = typeof packet.key === 'string' && /^[0-9a-f]{64}$/.test(packet.key) ? await hash(packet.key) : '';
+    return json(this.heroes.answer(packet, source));
   }
 
   async webSocketMessage(ws, message) {
@@ -235,6 +259,11 @@ function text(body, type = 'text/plain; charset=utf-8') {
   return new Response(body, { headers });
 }
 
+function json(value, status = 200) {
+  const headers = isolate(new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }));
+  return new Response(JSON.stringify(value), { status, headers });
+}
+
 // Where /wiki/ sends a reader: the page and language of a first-style address
 // (?lang=<lang>&page=<page>, including the pages that later moved), otherwise
 // the contents in the browser's language.
@@ -276,6 +305,11 @@ export default {
     }
     if (url.pathname === '/ladder') {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
+      return env.LADDER.get(env.LADDER.idFromName('main')).fetch(request);
+    }
+    if (url.pathname === '/heroes') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      if (Number(request.headers.get('Content-Length') || 0) > MAX_BODY) return json({ error: 'request' }, 413);
       return env.LADDER.get(env.LADDER.idFromName('main')).fetch(request);
     }
     if (url.protocol === 'http:' && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') {

@@ -411,5 +411,5 @@ func _shrine_text() -> void:
 		check(not ELExpeditionContent.outcome(source, "17:opening_spell").is_empty() and not ELExpeditionContent.outcome(source, "17:scholar_notes").is_empty(), "Both Shrine outcomes are localized")
 		check(ELExpeditionContent.event(source, 17).is_empty(), "The legacy event API does not expose the Shrine")
 	OS.set_environment("DEMIURGES_LANGUAGE", original)
-	check(ELExpeditionContent.SCENES.size() == 18 and ELExpeditionContent.OUTCOME_LINES.size() == 35 and ELExpeditionContent.EVENTS.size() == 12, "Only the current scene/endings append; legacy event indices remain unchanged")
+	check(ELExpeditionContent.SCENES.size() >= 18 and ELExpeditionContent.OUTCOME_LINES.size() >= 35 and ELExpeditionContent.EVENTS.size() == 12, "Scenes and endings are only ever appended; legacy event indices remain unchanged")
 	sections.append("shrine_text")

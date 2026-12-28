@@ -19,7 +19,7 @@ static func profile_at(folder := ROOT) -> ELProfile:
 		for colour: String in ELExpeditionRun.CAMP_STUDY:
 			if ELExpeditionRun.CAMP_STUDY[colour] == code: faction = colour
 		if profile.tables.CombatSpells.has(code): profile.tables.CombatSpells[code].Color = faction
-	for code: String in ["PRVD", "SUPR", "HEAL", "CHNL", "CNTR", "SPPW"]:
+	for code: String in ["PRVD", "SUPR", "HEAL", "CHNL", "CNTR", "SPPW", "CONC"]:
 		for rank in 3:
 			profile.tables.HeroesSkills[code + str(rank + 1)] = {"Code": code, "Level": rank + 1, "Name": code,
 				"Description": "%s synthetic rank %d" % [code, rank + 1], "Duel": "True"}

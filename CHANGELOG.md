@@ -2,6 +2,35 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## Unreleased
+
+### Both games
+
+- **Esc goes back one step, not all the way to the main menu.** On the road of an Ether Expedition it opens the Expedition's start page, where the journey waits to be resumed. It closes the list of battle puzzles, where it did nothing before. In the wiki it returns through the pages you opened before it closes it; F6 still closes it at once.
+
+### Etherlords II
+
+- **Ether Expedition: seven difficulty levels instead of two.** From Traveller to Trial VI, each level keeps the rules of the one before and adds a new one: opponents at full life, dearer merchants with shorter rests, hardier opponents, more experienced ones, stronger guardians and, at the top, the last guardians at their full strength. On Traveller the first two acts are gentler: their opponents have 20% less life. All are open from the start. A win turns that level's medal gold for its hero, and the next one is suggested.
+- **The third act fights back.** Its opponents now carry inscriptions of their own, and its elites bring a champion. The scout shows both before you fight.
+- **Rivals at the last gate.** White Lord no longer waits at the end of every road. A campaign hero of another race may have reached the Temple of Time before you: Konnar with his orcs, Mirabell with her aviaks, Alpha-100F "Steel" with his machines or Eileen with her treants, each with their own spellbook, inscriptions and champion. You can scout them from the first act and prepare for that fight.
+- **A road beyond the last guardian.** Three Portal Shards lie on the way: one at a camp, one in a treasure room and one with an elite who is stronger for it. Each costs you something else. Bring all three past the last guardian and a Portal opens to a short fourth act and its keeper, Diamanda. The victory is yours before you enter, so the step beyond risks nothing you have won.
+- **The enemy who beat you comes back.** Lose or concede a duel, and that opponent waits in your next journey, marked in red on the road. Beat them and you find the body of your last hero: take any one page of the lost spellbook, with its inscriptions.
+- **Heroes who won before you.** Beat an act's guardian, and your hero may hold that gate on a later journey, exactly as they were at that moment: book, inscriptions, champion, relics, powers and full life. Other players' heroes come too, under their players' names, and yours go out to them. The game first repeats such a hero's whole journey from its choices, so a card or relic that was never on offer cannot come along.
+- **A name for the road.** The Expedition asks for a nickname the first time you enter it, the same one the rated games use. Without a connection you can play at once, and the name is registered later.
+- **The daily road.** Every day (UTC) all players get the same hero, spellbook, route, level and two special rules, one that changes the game and one that makes it harder. It opens no books and earns no medals.
+- **Past journeys.** The start screen keeps your last 50: how far you came, who stopped you, the book and relics you had, and the seed to walk that road again.
+- **You start every duel at full life.** Wounds no longer follow you along the road, so there is nothing to gain from holding a won duel open while a Pale Healer closes them, and a healing spell is worth what it is worth in any duel. Camps, merchants, events and relics raise your **maximum** life instead, and bargains that used to cost blood now lower it for the rest of the journey. Opponents of the second and third acts have more life to match.
+- **Inscriptions.** Spells can now carry an extra effect. **Cast** happens when you play the card, **Death** when the creature dies: draw a card, gain ether, summon a small creature, strike the enemy hero or every enemy creature, and more. They come with battle rewards, from merchants, at camps and from the new Page Engraver, and differ in every run. The card's own text tells what they do, and so does the creature's tooltip; a creature with a Death effect bears a small gravestone under its numbers. In battle a sign appears at the creature, a bolt flies at the hero it strikes, and a spell it casts plays its own effect.
+- **Pages from every race.** Battles, merchants and the new Motley Cart now sometimes offer spells of the other three heroes, and elites and guardians always do. Any number of them fits in your book.
+- **Folios and themes.** After the study path you may take a folio: three pages of one kind, such as gases, fire, sacrifice or healing, in place of three starting ones. Rewards and merchants then bring more of what your book is made of. At a camp or a merchant you can choose a page and look for similar ones, for free, so with some luck a whole book of gases is within reach.
+- **A champion.** The new Beast Handler, or a camp, can make one creature of your book your champion. It grows after elites and guardians and can learn abilities such as Flying or First Strike. The dearer the creature, the further it can grow.
+- **Seventeen new relics to build a book around**, each with its own picture. Some raise the potency of your spells, so they deal, heal and strengthen more. Others favour one race, a crowd of cheap creatures, a few great ones, repeated inscriptions, or a book of only a few pages that keeps coming back. The rarest come from guardians, elites and treasure rooms, and together they can make a book stronger than anything in ordinary play.
+- **The Kinets start stronger.** Three Aviak Marksmen and a Wall of Air replace the four copies of Timidity in their starting book, Hunger replaces Curse, and their hero knows basic Concentration.
+- **The Vitals start with basic Concentration too**, so every hero now draws an extra card now and then.
+- **Two more starting books for every hero.** Defeat the first act's guardian to open one, and the second act's to open the other. Each leads to another way to play, from a flock of aviaks or a book of ten pages to machines, treants, sacrifices and fire. They are not stronger than the first book, and you can read them on the start screen before they open.
+- **The opponent you scout is the one you fight.** In the Expedition, heroes from the campaign were shown as an ordinary hero of their race and then looked different in the duel: Konnar, for one, appeared as a common Chaot. Each is now shown as themselves before the fight and on the results screen, White Lord and Diamanda included.
+- An expedition already under way keeps its rules and its difficulty.
+
 ## 0.57.0
 
 ### Both games

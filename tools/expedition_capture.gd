@@ -79,7 +79,7 @@ func _settle_room(run: ELExpeditionRun) -> bool:
 	return run.phase == "map"
 
 func _enter_kind(run: ELExpeditionRun, kind: String, event_index := -1) -> bool:
-	while run.phase in ["boon", "discipline"]:
+	while run.phase in ["boon", "discipline", "folio"]:
 		if not run.choose(_first_enabled(run).id): return false
 	var path := _path_to_kind(run, kind, event_index)
 	if path.is_empty(): return false
@@ -96,6 +96,95 @@ func _new(profile: ELProfile, preset: String, seed_value: int) -> ELExpeditionRu
 		return null
 	return run
 
+func _lose(run: ELExpeditionRun) -> void:
+	for step in 6:
+		if run.phase == "battle": break
+		run.choose(_first_enabled(run).id)
+	var duel := run.build_battle()
+	duel.phase = ELDuel.Phase.FINISHED
+	duel.winner = 1
+	duel.heroes[0].health = 0
+	run.resolve_battle(duel)
+
+## A journey on which the opponent of an earlier, lost one is waiting.
+func _haunted(profile: ELProfile, preset: String, kind: String) -> ELExpeditionRun:
+	var before := _reach(profile, preset, kind)
+	before.engravings = {before.deck[0]: ["draw_cast"] if ELExpeditionBuilds.valid("draw_cast") else []}
+	_lose(before)
+	var run := ELExpeditionRun.new()
+	run.create(profile, preset, SHOT_SEED + 5, ELExpeditionRun.SAVE_VERSION, "standard", {"nemesis": before.grudge()})
+	while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
+	return run
+
+func _enter_room(run: ELExpeditionRun, id: String) -> void:
+	for room: String in _path_to(run, id):
+		if not _settle_room(run): return
+		run.choose_node(room)
+
+func _path_to(run: ELExpeditionRun, id: String) -> Array[String]:
+	var from := {}
+	for row: Array in run.route():
+		for node: Dictionary in row:
+			for next: String in node.next: from[next] = node.id
+	var result: Array[String] = [id]
+	while from.has(result[0]): result.push_front(from[result[0]])
+	return result
+
+func _show_finale(screen: ELExpeditionScreen, profile: ELProfile, preset: String, index: int) -> void:
+	ELExpeditionEncounters.forced_finale = index
+	screen.show_run(_third_act(profile, preset))
+	screen._show_guardian(3)
+	ELExpeditionEncounters.forced_finale = -1
+
+var _own_name: Array = []
+
+func _show_rivals(screen: ELExpeditionScreen, nickname: String) -> void:
+	var rivals := ELExpeditionRivals.new()
+	rivals.profile = screen.profile
+	# The player's own name is put back at the end.
+	if _own_name.is_empty(): _own_name = [ELLadder.own_name(), ELLadder.name_waits()]
+	ELLadder.keep_name(nickname)
+	root.add_child(rivals)
+	screen.show_run(null)
+	screen.rivals = rivals
+	if not nickname.is_empty(): screen._open_view("rivals")
+	screen._refresh()
+
+## A road whose act is held by a hero rich in everything a journey can give.
+func _show_past(screen: ELExpeditionScreen, profile: ELProfile, preset: String, act: int, player: String) -> void:
+	var books := ELExpeditionRun.starters(profile)
+	var before := _reach(profile, str(books[2].id), "boss")
+	before.act = act
+	before.relics.assign(["ether_pump", "tomb_lantern", "harmony_fork", "clan_banner", "aether_prism"])
+	var beast: String = before.deck.filter(func(card: String) -> bool: return ELExpeditionBuilds.is_creature(profile, card))[0]
+	before.champion = {"card": beast, "power": 4, "toughness": 4, "flags": ["Fly"]}
+	before.engravings = {beast: [ELExpeditionBuilds.fitting(profile, str(before.preset.faction), beast, []).filter(func(key: String) -> bool: return key.begins_with("death"))[0]]}
+	before.keystones.assign(["power_energy_barrier"])
+	var former := ELExpeditionPastSelf.make(before)
+	former.foe.player = player
+	var run := _third_act(profile, preset) if act == 3 else _reach(profile, preset, "fight")
+	run.selves = {str(act): former}
+	run._opponents.clear()
+	screen.show_run(run)
+	screen._show_guardian(act)
+
+func _third_act(profile: ELProfile, preset: String) -> ELExpeditionRun:
+	for offset in 60:
+		var run := _new(profile, preset, SHOT_SEED + offset)
+		var fine := true
+		for chapter in 2: fine = fine and _enter_kind(run, "boss") and _win(run) and _settle_room(run)
+		if fine and run.act == 3: return run
+	return null
+
+func _beyond(profile: ELProfile, preset: String, inside: bool) -> ELExpeditionRun:
+	var run := _third_act(profile, preset)
+	run.shards.assign(ELExpeditionRun.SHARDS)
+	_enter_kind(run, "boss")
+	if run.phase == "haven": run.choose("enter_guardian")
+	_win(run)
+	if inside: run.choose("portal_enter")
+	return run
+
 ## A route that reaches the wanted room in one of the three acts.
 func _reach(profile: ELProfile, preset: String, kind: String, event_index := -1) -> ELExpeditionRun:
 	for offset in 60:
@@ -105,6 +194,12 @@ func _reach(profile: ELProfile, preset: String, kind: String, event_index := -1)
 			if _enter_kind(run, kind, event_index): return run
 			if chapter == 2 or not _enter_kind(run, "boss") or not _win(run) or not _settle_room(run): break
 	return null
+
+## Shows the start screen with these records, never the player's own.
+func _records(rows: Dictionary) -> void:
+	ELExpeditionTrials.records_path = "user://expedition-records-capture-%d.json" % OS.get_process_id()
+	var file := FileAccess.open(ELExpeditionTrials.records_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(rows))
 
 func _run() -> void:
 	_folder = _arg("shots", "user://expedition_shots")
@@ -124,15 +219,35 @@ func _run() -> void:
 	var preset: String = ELExpeditionRun.starters(profile)[0].id
 	var ready := func() -> ELExpeditionRun:
 		var run := _new(profile, preset, SHOT_SEED)
-		while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+		while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
 		return run
 	var pick := func(id: String):
 		for option: Dictionary in screen.run.choices():
 			if str(option.id).begins_with(id):
 				screen._select({"kind": "choice", "id": str(option.id), "index": int(str(option.id).get_slice(":", 1)) if id == "replace:" else -1})
 				return
+	# A run some way into a build: a champion, inscriptions and the relics for them.
+	var built := func(run: ELExpeditionRun):
+		run.relics.append_array(["clan_banner", "harmony_fork", "echoing_bell"])
+		var beasts := run.deck.filter(func(card: String) -> bool: return ELExpeditionBuilds.is_creature(profile, card))
+		run.champion = {"card": beasts[0], "power": 4, "toughness": 4, "flags": ["Fly"] as Array[String]}
+		for card: String in [beasts[0], beasts[-1]]:
+			var fitting := ELExpeditionBuilds.fitting(profile, str(run.preset.faction), card, run.card_engravings(card))
+			run._engrave(card, fitting[fitting.size() / 2])
 	var shots := {
 		"start": func(): screen.show_run(null),
+		# Books: the last hero with one still closed, picked; then the third with all open.
+		"start-closed": func():
+			_records({"act:PNameUSD": 2})
+			screen.show_run(null)
+			screen._choose_starter(0)
+			screen._choose_book(2),
+		"start-book": func():
+			_records({"act:PNameGSD": 3, "PNameGSD": 1})
+			screen.show_run(null)
+			screen._choose_starter(2)
+			screen._choose_book(2)
+			screen._select({"kind": "page", "id": "SPFG", "index": 0}),
 		"boon": func(): screen.show_run(_new(profile, preset, SHOT_SEED)),
 		"school": func():
 			var run := _new(profile, preset, SHOT_SEED)
@@ -187,9 +302,78 @@ func _run() -> void:
 			run.gold = 90
 			screen.show_run(run)
 			screen._open_group("shop_remove"),
+		"folio": func():
+			var run := _new(profile, preset, SHOT_SEED)
+			while run.phase in ["boon", "discipline"]: run.choose(_first_enabled(run).id)
+			screen.show_run(run)
+			pick.call("folio:"),
+		"cart": func():
+			var run := _reach(profile, preset, "event", ELExpeditionRun.CART_EVENT)
+			run.gold = 90
+			screen.show_run(run),
+		"seek": func():
+			var run := _reach(profile, preset, "rest")
+			screen.show_run(run)
+			screen._open_group("seek")
+			pick.call("seek:"),
+		"rest-free": func(): screen.show_run(_reach(profile, preset, "rest")),
+		"passing": func():
+			var run := _reach(profile, preset, "elite")
+			run.phase = "reward"
+			screen.show_run(run)
+			for option: Dictionary in run.choices():
+				if option.has("card") and not run.page_notes(str(option.card)).is_empty(): screen._select({"kind": "choice", "id": str(option.id)}),
+		"theme": func():
+			var run: ELExpeditionRun = ready.call()
+			run.sought = "gas"
+			run.deck[0] = "DRGS"
+			run.deck[1] = "FRGS"
+			screen.show_run(run)
+			screen._select({"kind": "gear", "id": "gas", "gear": "theme"}),
+		"engraver": func(): screen.show_run(_reach(profile, preset, "event", ELExpeditionRun.ENGRAVER_EVENT)),
+		"engrave": func():
+			var run := _reach(profile, preset, "event", ELExpeditionRun.ENGRAVER_EVENT)
+			for option: Dictionary in run.choices():
+				if str(option.id).begins_with("engrave_select:"):
+					run.choose(option.id)
+					break
+			screen.show_run(run)
+			pick.call("engrave:"),
+		"handler": func():
+			var run := _reach(profile, preset, "event", ELExpeditionRun.HANDLER_EVENT)
+			built.call(run)
+			screen.show_run(run),
+		"champion": func():
+			var run := _reach(profile, preset, "event", ELExpeditionRun.HANDLER_EVENT)
+			run.choose("champion_select")
+			screen.show_run(run)
+			pick.call("champion:"),
+		"build-book": func():
+			var run: ELExpeditionRun = ready.call()
+			built.call(run)
+			screen.show_run(run)
+			screen._show_book(true),
+		"build-champion": func():
+			var run: ELExpeditionRun = ready.call()
+			built.call(run)
+			screen.show_run(run)
+			screen._select({"kind": "gear", "id": run.champion.card, "gear": "champion"}),
+		"build-reward": func():
+			var run := _reach(profile, preset, "elite")
+			built.call(run)
+			run.relics.append("burin")
+			if run.phase == "elite_gate": run.choose(_first_enabled(run).id)
+			_win(run)
+			while run.phase != "reward": run.choose(_first_enabled(run).id)
+			screen.show_run(run)
+			pick.call("card:"),
+		"build-shop": func():
+			var run := _reach(profile, preset, "shop")
+			run.gold = 200
+			screen.show_run(run)
+			pick.call("engrave_select:"),
 		"camp": func():
 			var run := _reach(profile, preset, "rest")
-			run.health -= 6
 			run.reserve.append("FRBL")
 			run.keystones.append("power_burnout")
 			screen.show_run(run),
@@ -267,11 +451,76 @@ func _run() -> void:
 			if not run.finished(): _win(run)
 			screen.show_run(run),
 		"save": func(): screen.show_run(ready.call(), "Could not save the expedition."),
+		"daily": func():
+			screen.show_run(null)
+			screen._open_view("daily")
+			screen._refresh(),
+		"history": func():
+			ELExpeditionLegacy.path = "user://expedition-legacy-capture.json"
+			for entry: Array in [["elite", 0], ["boss", 0], ["fight", 1]]:
+				var run := _reach(profile, preset, entry[0])
+				run.begun = entry[1] + hash(entry[0]) % 1000
+				_lose(run)
+				ELExpeditionLegacy.note(run)
+			screen.show_run(null)
+			screen._open_view("history")
+			screen._refresh(),
+		"returning": func(): screen.show_run(_haunted(profile, preset, "fight")),
+		"returning-room": func():
+			var run := _haunted(profile, preset, "fight")
+			screen.show_run(run)
+			screen._pick_room(run._returning_room()),
+		"fallen": func():
+			var run := _haunted(profile, preset, "fight")
+			_enter_room(run, run._returning_room())
+			_win(run)
+			screen.show_run(run)
+			screen._pick_offer("fallen:" + run.fallen_pages()[0]),
+		"shard-camp": func():
+			screen.show_run(_reach(profile, preset, "rest"))
+			pick.call("shard"),
+		"shard-elite": func():
+			screen.show_run(_reach(profile, preset, "elite"))
+			pick.call("elite:shard"),
+		"foe-armed": func():
+			var run := _third_act(profile, preset)
+			screen.show_run(run)
+			for room: Dictionary in run._nodes.values():
+				if room.kind == "elite":
+					screen._show_opponent(room.id)
+					break,
+		"finale": func():
+			screen.show_run(_third_act(profile, preset))
+			screen._show_guardian(3),
+		"finale-konnar": func(): _show_finale(screen, profile, preset, 1),
+		"finale-mirabell": func(): _show_finale(screen, profile, preset, 2),
+		"finale-alpha": func(): _show_finale(screen, profile, preset, 3),
+		"finale-eileen": func(): _show_finale(screen, profile, preset, 4),
+		"name": func(): _show_rivals(screen, ""),
+		"rivals": func(): _show_rivals(screen, "Анна"),
+		"former": func(): _show_past(screen, profile, preset, 1, ""),
+		"guest": func(): _show_past(screen, profile, preset, 1, "Анна"),
+		"guest-gate": func():
+			_show_past(screen, profile, preset, 3, "Анна")
+			var run := screen.run
+			screen._close_view()
+			_enter_kind(run, "boss")
+			screen.show_run(run),
+		"portal": func(): screen.show_run(_beyond(profile, preset, false)),
+		"portal-road": func(): screen.show_run(_beyond(profile, preset, true)),
+		"portal-lost": func():
+			var run := _beyond(profile, preset, true)
+			_enter_kind(run, "boss")
+			_lose(run)
+			screen.show_run(run),
 	}
 	for name: String in shots:
 		if not only.is_empty() and not name in only.split(","): continue
 		if name == "gear" and not only.is_empty() and not "book" in only.split(","): shots.book.call()
 		shots[name].call()
 		await _shot("expedition-" + name + "-" + language)
+	if not _own_name.is_empty(): ELLadder.keep_name(_own_name[0], _own_name[1])
+	if ELExpeditionLegacy.path.contains("capture"): DirAccess.remove_absolute(ELExpeditionLegacy.path)
+	if ELExpeditionTrials.records_path.contains("capture"): DirAccess.remove_absolute(ELExpeditionTrials.records_path)
 	ELRemakeText.release()
 	quit(0)

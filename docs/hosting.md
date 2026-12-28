@@ -14,6 +14,8 @@ This repository deploys with `wrangler.toml`: Workers static assets serve `publi
 
 `/ladder` is the server of rated games: accounts, finding opponents, results and the table of ratings. Its rules are plain code in `ladder.js` (`node tools/ladder_check.mjs` tests them), run by one Durable Object (`LadderRoom`, bound as `LADDER`) with its own SQLite tables. An account is a nickname and the hash of a key that only the player has. The address a nickname was made from is kept for a day as a salted hash, to limit how many can be made. The games themselves still run through the relay. `DEMIURGES_LADDER` points the game at another server, for example `ws://127.0.0.1:8787/ladder`. `tools/network_check.gd` with `--ladder=` and `tools/online_capture.gd` play rated games on such a local server; start it with `npx wrangler dev --var LADDER_NAMES:1000`, and never point them at the live site.
 
+`/heroes` shares the heroes of the Ether Expedition who beat an act's guardian (`heroes.js`, tested by `node tools/heroes_check.mjs`). It runs in the same Durable Object, because a hero belongs to an account of the rated games and is deleted with it. The game sends JSON by POST: `who` and `name` for the nickname, `send` for a hero, `meet` for a few of other players. A hero is stored as the seed and choices of the journey, under 2 KB, one per account and act. The server checks only that this has the shape of a journey; the receiving game replays it by the rules. The game finds the address from `DEMIURGES_LADDER`, and checks run without a window never use it unless that variable is set. With a local server, `tools/expedition_rivals_check.gd` plays two players who meet each other's hero.
+
 ## Testing on your computer
 
 ```sh

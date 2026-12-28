@@ -5,7 +5,7 @@ extends RefCounted
 
 const CAST_KINDS := ["cast", "artifact"]
 ## Starts of actions that wait for the previous cast or summon to finish.
-const SEQUENCED_KINDS := ["cast", "artifact", "ability", "phase", "script_cast", "combat_start"]
+const SEQUENCED_KINDS := ["cast", "artifact", "ability", "phase", "script_cast", "boon", "combat_start"]
 
 var events: Array[Dictionary] = []
 ## View clock deadline for the cast currently being shown.

@@ -10,9 +10,27 @@ Choose **Expedition** on the main menu, select a starter, and begin a **new** ru
 You start with 40 gold and choose one of three passive relics: recovery after
 victories, additional gold, or more spell reward options. All three kinds of
 run decisions—survival, spending, and deck construction—are available immediately.
-The four playable hero factions retain their existing starter selection.
+The four playable hero factions retain their existing starter selection. From version 17
+the Kinet book begins with three Aviak Marksmen and a Wall of Air in place of its four
+Timidities and with Hunger in place of Curse. The Kinet and Vital heroes know basic
+Concentration, as the Synthet and Chaot ones always did. The other three books keep the
+shipped pages, and older runs keep their books and skills.
 
-New runs use **rules version 16**. Versions 1–7 retain their existing six-room acts.
+Each hero can also open two other books, eight in all (`game/src/expedition/books.gd`). The
+first opens when that hero defeats the first act's guardian, the second when they defeat the
+second act's, with any of their books, on any level, and also in a run under older rules. A
+closed book can be read on the start screen but not taken. The books are common spells only
+and are measured against the hero's first book: they widen the choice and add no lasting
+power, so the levels mean the same for everyone.
+
+| Hero | Opens first | Opens second |
+| --- | --- | --- |
+| Kinets | Flock: aviaks, few spells | Slim Volume: ten pages |
+| Synthets | Great Machines: strong machines, and ether taken from the enemy | Scrapyard: worms with a Death inscription, and their return |
+| Vitals | Grove: treants | Spores: sacrifices, with a Death inscription |
+| Chaots | Flame: burning spells behind a wall, one with a Cast inscription | Rat Pack: rats that strengthen each other |
+
+New runs use **rules version 17**. Versions 1–7 retain their existing six-room acts.
 Version 8 retains the first expansion's eight-room routes and original prices,
 relic effects, and event selection. Resuming an older run does not silently
 upgrade its rules. Version 9 retains its previous study-free rewards, guardian
@@ -26,7 +44,8 @@ rehearsal. Version 14 retains its opening preparation, Spirit offers and
 eighteen-event pool, without the new artifact projects and recharging services.
 The version-15 gameplay changes leave versions 1–14 unchanged. Version 15
 retains its short opponent lists; version 16 changes only who stands in a duel
-room (see [Opponents](#opponents)). Retry keeps the
+room (see [Opponents](#opponents)). Version 16 keeps Standard and Veteran and has no
+inscriptions, champion or build relics (see [Building a book](#building-a-book-in-version-17)). Retry keeps the
 finished run's rules version, seed, and difficulty.
 From version 10 onward, an active duel is a
 commitment: resume its saved state or surrender the run. Restarting an individual
@@ -430,13 +449,154 @@ remains useful even when every suitable passive is already owned. Unfinished
 courier contracts and bounties expire on entry: their payments must be earned
 before the last spending opportunity.
 
-Choose **Standard** or **Veteran** when starting a version-9-or-newer run. Standard keeps
+Version 17 replaces the two difficulties with seven levels, described in
+[Trials](#trials-in-version-17). Versions 9–16 have **Standard** and **Veteran**. Standard keeps
 the existing combat strength curve. Veteran gives all opponents 15% more life
 (rounded up), plus one level for ordinary/elite encounters that do not use special
 battle scripts. Guardians retain their levels and scripts. Veteran gives 15%
 more **base** victory gold; it does not multiply relic or contract bonuses.
 Difficulty persists through checkpoints and retry. Guardian scouting uses the
 actual run's difficulty, seed, and rules.
+
+### Trials in version 17
+
+One jump from Standard to Veteran left nothing in between. Seven levels now stand
+side by side on the start screen. Each trial keeps the rules of those before it and
+adds to them:
+
+| Level | What it adds |
+| --- | --- |
+| Traveller | Opponents of Acts I and II have 20% less life. |
+| Trial I | Opponents have their full life in every act. |
+| Trial II | Merchants charge 20% more, and resting at camp gives 1 less maximum life. |
+| Trial III | Ordinary and elite opponents have 15% more life, 20% in Act II and 25% in Act III. |
+| Trial IV | Ordinary and elite opponents without special scripts are one level higher. |
+| Trial V | Guardians have 25% more life. |
+| Trial VI | The last guardians fight at full strength: White Lord and Diamanda use the hardest setting of their own battle scripts, the others are two levels higher. |
+
+Every level can be chosen from the start. A win is remembered for its book and hero, its medal
+turns gold for the hero, and the start screen then suggests the next level. The record lives in
+`user://expedition-records.json`, apart from the run; it also keeps
+the furthest act of each hero, which opens the other books. Losing it costs the medals and closes the books again.
+A trial never changes the route of a seed. Trials give no reward but the record:
+nothing carries power from one run to the next, except the one page a
+[returning enemy](#the-returning-enemy) may give back.
+
+### Armed opponents
+
+Book after book grew through the road while the opponents of Act III stayed as printed, and a
+hero who entered it rarely lost before the last duel. In Act III ordinary opponents now carry one
+inscription, elites two and a champion with +2/+2. In the fourth act it is two, three with +3/+3,
+and three with +4/+4 for the keeper. Marks and champion come from the room's seed and are fixed
+before the hero sees them. The scout lists them, the duel marks them as it marks the hero's own.
+
+### Life
+
+Life used to carry between duels, so a healing spell healed the whole road: a won duel could be held
+open until a Pale Healer had made every wound good. Healers beat everything else, and waiting paid.
+
+Now every duel starts at full life, and nothing that happens in one changes the next. The road gives and
+takes **maximum** life instead, so a healing page is worth what it is worth in any duel.
+
+The older tables in this document state what earlier rules restore or charge; for rules 17 read them so:
+
+| What | Rules 16 | Rules 17 |
+| --- | --- | --- |
+| Rest at camp | 30% of maximum life | +4; +6 with the Pilgrim's Flask; 1 less from Trial II; half on a day of Cold Camps |
+| Merchant's brew, 24 gold | 35% | +3 |
+| Life in place of a spell reward | 20% | +2 |
+| Spring; cartographer's medicine; modest and hearty meal | 20%; 40%; 15% and 60% | +2; +4; +1 and +5 |
+| Shrine oath | 5 life for 4 maximum life | 20 gold for +4 |
+| Amber Seed, Wayfarer's Rations | 2 life each time | +1 each time |
+| A price in blood of N life | N life | half of N, rounded up, off the maximum |
+
+The road can add at most 60 and never leaves less than 10. To match heroes who arrive whole, opponents
+have 10% more life in Act II and 25% more in Act III, the last guardian excepted (`FRESH_LIFE`).
+The price of this rule: a narrow win is worth as much as a clean one. Carrying only part of the
+wounds was considered and left out, because undoing them inside the duel would be worth waiting for again.
+
+### The last gate
+
+The seed picks who holds it: White Lord (level 7, 45 life), or one of the four heroes of the original
+campaign, who reached the Temple of Time first. Nobody meets the hero of their own race, unless that
+hero ended their last journey.
+
+| Rival | Book | Level, life | Champion |
+| --- | --- | --- | --- |
+| Konnar | Orcs and fire | 15, 60 | Orc Guard +3/+3, Trample, Haste |
+| Mirabell | Aviaks | 13, 60 | Aviak Scout +3/+3, First Strike |
+| Alpha-100F "Steel" | Worms and hoppers | 11, 55 | Hopper +3/+3, First Strike |
+| Eileen | Treants | 12, 55 | Treant +3/+4, Trample |
+
+Their books follow the original game's own duel decks; the inscriptions, champions, levels and life are
+Expedition choices, set by replaying the same finished books against each. White Lord keeps his campaign
+book and script. A rival can be scouted from Act I, the Last Haven names them, and they are kept out of
+the earlier rooms of rules 17.
+
+### The shards and the Portal
+
+| Shard | Where | What it costs |
+| --- | --- | --- |
+| Camp | Any camp of Acts I–III | The camp's one action |
+| Vault | Any treasure room of Acts I–III | The relic or supplies |
+| Elite | Any elite of Acts I–III | The Shard Bearer has one level and 25% life more, and gives no extra gold |
+
+With all three, a Portal opens once the last guardian has fallen. The journey counts as won at that
+moment, with its medal; the hero may stop there. Beyond lie a camp or a merchant, an elite of the Pale
+(level 7, 34 life before their champion and inscriptions) and Diamanda, the keeper (7, 40). There are
+no more shards there and no Haven.
+
+### The returning enemy
+
+Whoever defeats the hero, or is conceded to, waits in the next journey: in the same act, in the
+room of the same kind nearest to where the last hero fell, as strong as the level of the new journey
+makes them. The road marks the room in red, and it can be seen from afar. After the
+victory the body of the last hero is found there, and any one page of that book can be taken with the
+inscriptions this hero's book has room for. The usual reward follows. An enemy who was not met, or not
+beaten, keeps waiting; the next one to end a journey takes their place. A keeper or elite from beyond the Portal comes to
+Act III as an elite, weakened. Daily roads neither leave nor meet one.
+
+### Heroes who won before
+
+Whoever beats an act's guardian leaves their hero behind as they were at that moment
+([past_self.gd](../game/src/expedition/past_self.gd)): book and charges, inscriptions, champion, relics,
+prepared powers, rehearsed spell, artifacts, level and full life. On a later road that hero may hold
+the same act's gate. Of six gates one goes to the player's own hero and one to another player's, where
+there is one. Only the latest of each act is kept, and they come once: beaten, the new victor takes
+their place; victorious, they are the returning enemy. They are shown under their player's name, with no
+word about whose hero it is. The level's rules for guardians do not change them. Daily roads have none.
+
+**Other players.** [rivals.gd](../game/src/expedition/rivals.gd) sends and fetches heroes through
+`/heroes` ([hosting](hosting.md)). The first visit asks for a nickname, the one of the rated games. If the
+server cannot be reached, the name is kept and registered later; if it is taken by then, it is asked for again.
+
+**No invented heroes.** What travels is not a book but the account of the journey: seed, level, starting
+book and every choice. The receiving game walks it again by the rules
+([witness.gd](../game/src/expedition/witness.gd)) and builds the hero from the result, so nobody can bring
+a card, relic or bonus that was not on offer. Of 542 honest heroes in 420 bench journeys all were rebuilt
+exactly. Two things are taken on trust: that each duel was won, and in how many rounds. Someone who alters
+the game could claim wins and so choose freely among real offers. A replay takes 0.4 to 1.4 seconds,
+spread over frames. A journey of more than 400 steps is not shared.
+
+### The daily road and past journeys
+
+[daily.gd](../game/src/expedition/daily.gd) turns the date (UTC) into a seed, one of the twelve
+books, one of the first four levels and two rules: one gift for the day and one burden.
+
+| Gift | Rule | Burden | Rule |
+| --- | --- | --- | --- |
+| Day of Might | All creatures arrive with +1/+1 | Cold Camps | Camps heal half as much |
+| Day of Haste | All creatures can act at once | Lean Markets | Merchants charge 50% more |
+| Day of Storms | Spell potency +2 for both heroes | Hardy Opponents | Opponents have 20% more life |
+| Day of Ink | Every spell found after a battle is inscribed | Schooled Opponents | Opponents have one more inscription |
+| Day of Strangers | Every battle offers a spell of another race | | |
+| Day of Heirlooms | The first gift is a rare relic | | |
+
+All twelve books can come up, opened or not. The road gives no medals, opens nothing and can be
+repeated. There is no ranking: nothing about it is sent anywhere.
+
+`user://expedition-legacy.json` keeps the last 50 finished journeys, the returning enemy and the heroes who may hold a gate, apart
+from the run. Losing it costs only those. A damaged entry is left out.
 
 ## Passive relics
 
@@ -465,10 +625,115 @@ prioritize the Hunter's Badge and spending power. Recovery relics support routes
 that accept more fights or life-cost bargains. These are incentives to choose
 different paths, not hard class restrictions.
 
+Seventeen more relics belong to version 17; see
+[Building a book](#building-a-book-in-version-17).
+
 Camp visits additionally offer **Gather supplies to sell** for 18 gold, using
 the visit instead of resting, removing a spell, studying, or training.
 
-## Nineteen encounter types
+## Building a book in version 17
+
+Version 17 adds ways to make one run's book unlike another's. They work together,
+and there is no upper limit on a book that found the right pieces: such a run is meant
+to become stronger than anything in ordinary play.
+
+Inscriptions, champions and relics reach the duel as the hero's *boons*
+([battle_boons.gd](../game/src/duel/battle_boons.gd)). The original rules carry out
+every effect, and the computer opponent foresees them like anything printed on a card.
+A duel outside version 17 has no boons and plays exactly as before.
+
+### Pages from every race, and themes
+
+A book may hold spells of all four races, with no limit but the usual four copies. How many
+turn up is left to the road. What pages have in common is a *theme*
+([themes.gd](../game/src/expedition/themes.gd)): the twelve study paths and fourteen families
+of printed spells across the races, such as gases and toxins, fire and lightning, sacrifice
+or healing. A theme chooses what is offered and changes no card.
+
+- **Folios.** After the study path the hero may take one of three folios, or keep the book
+  for 10 gold. A folio is three pages of one theme and at least one of the three holds
+  another race's magic. Its pages replace three of the same kind and about the same cost,
+  starting pages first. In Act I no page costs more than 4 or is unique.
+- **The theme of a book** is the one most of its added pages share, from two pages on, or
+  the one the hero looks for. It stands among the relics and gear.
+- **Looking for similar pages** is free at every camp and merchant: pick a page, and its
+  theme is looked for until another is chosen. Taking a folio does the same.
+- **Battle rewards.** One page follows the book's theme six times in ten, always while the
+  hero looks for it. In an ordinary battle one page is another race's a third of the time;
+  elites and guardians always bring one.
+- **Merchants** have five spells. The fourth follows the theme, the fifth is another race's
+  and costs a quarter more.
+
+### Inscriptions
+
+An inscription belongs to a spell and works on every copy of it. **Cast** happens when
+the spell or creature is played from the hand, **Death** when the creature dies.
+
+| Effect | Cast | Death | Lowest cost |
+| --- | :-: | :-: | ---: |
+| 2 damage to the enemy hero | yes | yes | 1 |
+| 4 damage to the enemy hero | yes | yes | 3 |
+| 1 damage to every enemy creature | yes | yes | 1 |
+| 2 damage to every enemy creature | yes | yes | 3 |
+| 3 damage to every creature in play | | yes | 5 |
+| Draw a card | yes | yes | 1 |
+| Gain 2 ether | yes | yes | 3 |
+| Summon a small creature of the hero's race | yes | yes | 2 |
+| Gain an ether channel | yes | | 3 |
+| Enemy creatures rest | yes | | 5 |
+| Return the last creature from your graveyard, 1 damage to the enemy hero | | yes | 3 |
+
+The lowest cost keeps cheap pages from feeding themselves. A spell takes two
+inscriptions of each kind and a run holds ten. Inscriptions of spells that left the book
+make room when it is needed. Sources: two thirds of ordinary spell rewards and
+every elite and guardian reward have one inscribed spell; merchants sell a marked
+page for 15 gold more, or inscribe a page for 36; the Page Engraver
+does it for free, and a camp visit can be spent on one of two inscriptions.
+
+In a duel the inscription is part of the card's text, in the hand, the spellbook, the
+graveyard and the creature's tooltip. A creature with a Death effect bears a gravestone in the
+row of ability icons under its numbers, until it falls. When an inscription works, a sign
+shows at the creature (or the caster), damage to a hero flies there as a bolt, and a spell it
+casts plays that spell's own effect. The results wait for what is seen.
+
+### The champion
+
+One creature of the book can become the champion. All its copies arrive with +1/+1, and
+it gains +1/+1 for each elite, +2/+2 for each guardian, and more at camps and with the Beast
+Handler, who can also teach it First Strike, Flying, Trample, Lifetap or Haste. It can gain
+twice its ether cost and no more, so a small creature stays small and a great one carries the
+run. The champion is one plan among several.
+
+### Relics to build around
+
+Rare relics come from guardians, sometimes from an elite or a treasure room, never from a
+merchant or as a starting gift.
+
+| Relic | Price | Effect |
+| --- | ---: | --- |
+| Fork of Harmony | 80 | Spell potency +2. |
+| Burning Lens | 85 | Spell potency +3; your creatures have 1 less power. |
+| Calligrapher's Inkwell | rare | Spell potency +1 for every 3 different sorceries and enchantments in the active book. |
+| Clan Banner | 75 | Creatures of the book's most common race get +1/+1. |
+| Elder's Mask | rare | The same creatures get +2/+1 and First Strike. |
+| Handler's Whistle | 70 | Creatures that cost 2 or less get +1/+1. |
+| War Drum | rare | Creatures that cost 2 or less have Haste. |
+| Ogre's Belt | 75 | Creatures that cost 6 or more get +2/+2 and Trample. |
+| Heavy Clasp | 60 | With 12 pages or fewer, 3 more charges on every page, one more card every second turn, creatures +1/+1 and spell potency +1. A spell reward can be traded for cutting out up to two copies of a spell. |
+| Restless Hourglass | rare | The book may shrink to 5 pages. With 8 or fewer, 9 more charges on every page, one more card every second turn, creatures +2/+2 and spell potency +2. The same cutting. |
+| Echoing Bell | rare | Cast inscriptions work twice. |
+| Tomb Lantern | rare | Death inscriptions work twice. |
+| Engraver's Burin | 65 | Every spell offered as a reward is inscribed; merchants inscribe for half the price. |
+| Motley Binding | rare | While no two pages are the same: potency +1, creatures +1/+1, one hero level more. |
+| Ether Pump | rare | One more ether channel at the start of every duel. |
+| Spiked Gauntlet | 70 | Creatures have 2 more power and 1 less health, at least 1. |
+| Champion's Collar | 60 | The champion grows twice as much. |
+
+**Spell potency** raises what spells cast from the hand do: damage and healing by its
+amount, and the power and toughness an enchantment gives or takes. It does not change
+artifacts, creature abilities or inscriptions.
+
+## Twenty-two encounter types
 
 The original Wayside Spring, Magic Mirror, Shrine of Nature, Abandoned
 Laboratory, and Bridge Warden remain. The laboratory and warden still unlock from
@@ -490,6 +755,12 @@ Act II. New events are:
 | The Market Place | Choose one of up to three affordable common/cantrip pages: add it to the active book, replace a page, or keep it in reserve. Alternatively, take 12 gold for the catalogue. Version 11 remains reserve-only. |
 | Shrine of Knowledge | Rehearse an active spell for the normal opening hand at no gold cost, or earn 12 gold copying the scholar's notes. Choose one. Added in version 14. |
 | Artifact Constructor | Take one unfinished project from up to three fixed offers, or gain 12 gold sorting salvage. Assembly at a later camp or the final Haven replaces the carried travel artifact only when completed. Added in version 15. |
+| The Page Engraver | Inscribe one page with one of three effects, cut one page out, or carry her plates for 14 gold. Added in version 17. |
+| The Beast Handler | Name a champion, or drill yours for +2/+2, teach it one of two abilities, or hand its growth to another creature; or feed the monsters for 14 gold. Added in version 17. |
+| The Motley Cart | Buy one of three folios for 24 gold, or sort loose pages for 14. Added in version 17. |
+
+Act I always holds the Engraver and the Handler when it has two event rooms. Each later act
+holds one of them, and the cart when it has a second event room.
 
 Every event permits leaving. Life-cost choices require enough life to survive.
 Offers and requirements are visible before confirming. An act assigns a shuffled
@@ -542,7 +813,8 @@ the relics and powers, and the state of the next duel. An opponent's book uses
 the same curve. **Journey** shows the road so far and explains the map's signs.
 
 Escape always goes one step back: out of a view, out of a service, or off a
-picked offer. It never leaves the run while a choice waits. In windows narrower
+picked offer. It never leaves the run while a choice waits. On the road it opens the
+start page, where the saved run can be resumed, and from there the main menu. In windows narrower
 than 3:2 the explanation moves under the offers. Older saves use the same
 screens with their own rules.
 
@@ -661,7 +933,9 @@ godot --headless --path game --script ../tools/expedition_v10_check.gd
 godot --headless --path game --script ../tools/expedition_v11_check.gd
 godot --headless --path game --script ../tools/expedition_v12_check.gd
 godot --headless --path game --script ../tools/expedition_v16_check.gd -- --el2=<Etherlords II folder>
+godot --headless --path game --script ../tools/expedition_v17_check.gd -- --el2=<Etherlords II folder> --baseline=<run.gd of 0.57.0>
 godot --headless --path game --script ../tools/expedition_save_failure_check.gd
+godot --headless --path game --script ../tools/menu_escape_check.gd -- --no-movies --edition=el2 --part=modes
 godot --headless --path game --script ../tools/expedition_v11_economy_check.gd -- --seeds=64
 godot --headless --path game --script ../tools/expedition_tactics_check.gd
 godot --headless --path game --script ../tools/expedition_ui_check.gd
@@ -991,3 +1265,142 @@ godot --headless --path game --script ../tools/expedition_power_ui_check.gd
 godot --headless --path game --script ../tools/expedition_opening_ui_check.gd
 godot --headless --path game --script ../tools/expedition_artifact_ui_check.gd
 ```
+
+## Balance evidence for version 17
+
+[expedition_run_bench.gd](../tools/expedition_run_bench.gd) plays whole journeys on the
+installed cards: the smarter opponent plays the hero's duels at 2,000 positions a move, and
+a simple plan picks routes and rewards. Final rules with folios and pages of every race, 150
+journeys a level, 30 for each of five plans:
+
+| Level | Won | Reached Act II | Reached Act III |
+| --- | ---: | ---: | ---: |
+| Traveller | 19% | 57% | 31% |
+| Trial I | 19% | 51% | 30% |
+| Trial II | 17% | 60% | 28% |
+| Trial III | 16% | 50% | 28% |
+| Trial IV | 11% | 46% | 23% |
+| Trial V | 9% | 45% | 17% |
+| Trial VI | 4% | 37% | 17% |
+
+Before folios and pages of other races, on 300 journeys a level: 20, 21, 19, 16, 13, 6 and 6%.
+The wider offers did not make the levels easier for this player.
+
+One standard error is about 3 points, so neighbouring levels are not told apart by this;
+the slope is. Trials I and II are about gold and rest, which the plan handles poorly.
+Under version 16 the same player won no journey on Standard and none on Veteran.
+
+Over all levels the plans won 20% (many small creatures), 15% (spells), 11% (champion),
+11% (small book) and 10% (inscriptions), 210 journeys each. Before folios it was 19, 16, 17, 12
+and 9%.
+
+A book that reached Act II has about 15 pages, 9 or 10 of them added on the road and 2 or 3 of
+other races. On Traveller, 40 journeys a plan: a plan that takes every race's pages ended with
+8 foreign pages of 16 and won 5%. A plan that looks only for gases won 10%; of its 12 books
+that reached Act III, two were all gas or nearly so (16 and 15 pages) and three more were half
+gas. The same for fire and for sacrifice won 20% each.
+
+Before folios, alone on Traveller, with only the champion plan allowed a
+champion, 120 journeys each and before the starting books were revised: 23%, 14%, 12%, 9% and 8%.
+
+The starting books were compared on the same 60 roads, because luck of the road weighs more
+than the plan. Traveller; champion, horde and spells plans, 180 journeys a book:
+
+| Book | Reached Act II | Won |
+| --- | ---: | ---: |
+| Synthet | 77% | 51% |
+| Chaot | 67% | 35% |
+| Vital, version 17 | 59% | 34% |
+| Vital, as shipped | 46% | 21% |
+| Kinet, version 17 | 49% | 23% |
+
+On 120 roads the shipped Kinet book reached Act II in 23% and won 11%, the revised one 44% and
+21%. An earlier 2% for the Vitals was the bench's own mistake: it named Spitting Fingus, which
+cannot attack, as champion. It no longer picks such a creature.
+
+The books a hero can open, on 40 other roads with all five plans, 200 journeys a book on
+Traveller; one standard error is about 4 points:
+
+| Hero | First book | Opens first | Opens second |
+| --- | ---: | ---: | ---: |
+| Kinets | 24% | Flock 20% | Slim Volume 32% |
+| Synthets | 44% | Great Machines 33% | Scrapyard 51% |
+| Vitals | 28% | Grove 24% | Spores 36% |
+| Chaots | 28% | Flame 34% | Rat Pack 29% |
+
+Slim Volume won half its journeys with the small-book plan. The first Flame, without its
+inscription and with fewer creatures, won 8%.
+
+Where journeys end, on 144 new ones a level (champion, horde, spells and inscription plans):
+
+| Level | Lost in Act I | in Act II | in Act III before White Lord | to White Lord | Won |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Traveller | 59 | 31 | 0 | 21 | 33 |
+| Trial VI | 86 | 29 | 4 | 16 | 9 |
+
+A book that enters Act III wins nearly every duel there up to the last one. Losers to White
+Lord had as many relics and added pages as winners.
+
+That table led to the gentler Act I on Traveller, armed opponents in Act III and wounds that carry on.
+With them, four last guardians and the revised ladder, 144 journeys a level on the same 36 roads
+(champion, horde, spells and inscription plans):
+
+| Level | Lost in Act I | in Act II | in Act III before the last duel | in the last duel | Won |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Traveller | 42 | 33 | 10 | 20 | 39 (27%) |
+| Trial I | 54 | 33 | 4 | 15 | 38 (26%) |
+| Trial II | 53 | 33 | 7 | 13 | 38 (26%) |
+| Trial III | 63 | 28 | 9 | 13 | 31 (22%) |
+| Trial IV | 67 | 49 | 2 | 7 | 19 (13%) |
+| Trial V | 78 | 34 | 6 | 6 | 20 (14%) |
+| Trial VI | 69 | 37 | 11 | 12 | 15 (10%) |
+
+The plans won 22% (champion), 21% (inscriptions), 19% (many small creatures) and 18% (spells); the
+small-book plan was not played. These levels are not comparable with the older tables one to one: the
+roads, the guardians and the rules differ. The road weighs most: over two such runs the easiest of the
+36 was won 36 times of 56, the hardest never.
+
+The guardians of that time, since replaced, on 52 books saved before the last duel: White Lord fell to 75% of them, Tyne to
+about 65%, Barnard to 67%, the Pteros to 77%. Beyond the Portal the same 52 books beat Diamanda 10 times.
+In 144 Traveller journeys that went after the shards 21 were won, against 39 without: the shards cost
+something, and none of that bench's 18 heroes who entered the Portal, with an earlier and stronger keeper,
+got past her. In 144 journeys with a returning enemy 50 beat it, and 45 won.
+
+Then wounds were replaced by [full life in every duel](#life) and the guardians by [rivals](#the-last-gate).
+Again 144 journeys a level on the same 36 roads and plans; one standard error is 3 to 4 points:
+
+| Level | Lost in Act I | in Act II | in Act III before the last duel | in the last duel | Won |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Traveller | 35 | 28 | 6 | 17 | 58 (40%) |
+| Trial I | 37 | 40 | 11 | 19 | 37 (26%) |
+| Trial II | 52 | 29 | 5 | 12 | 46 (32%) |
+| Trial III | 45 | 37 | 8 | 15 | 39 (27%) |
+| Trial IV | 70 | 21 | 10 | 18 | 25 (17%) |
+| Trial V | 67 | 32 | 9 | 13 | 23 (16%) |
+| Trial VI | 68 | 33 | 5 | 20 | 18 (12%) |
+
+Trials I to III cannot be told apart by it, nor IV and V. Healing no longer leads: on Traveller a plan
+that collects healing pages won 10 of 36, fire 10 and gas 15, on the same roads. On 69 other books saved
+before the last duel White Lord fell to 75%, Konnar and Alpha-100F to 70%, Eileen to 65% and Mirabell to 62%.
+Of the same 69, 9 got past Diamanda.
+
+**Heroes at the gates.** The computer replayed its kept books at the gates against the usual guardian and
+against another kept hero of the same act, all levels together; one standard error is 3 to 4 points:
+
+| Act | Beat the usual guardian | Beat a hero |
+| --- | ---: | ---: |
+| I | 81% of 303 | 38% of 303 |
+| II | 85% of 206 | 45% of 206 |
+| III | 71% of 144 | 38% of 144 |
+
+Whole journeys on the same roads, without such heroes and with one always there to come:
+
+| Level | Won without | Won with | Lost to a hero |
+| --- | ---: | ---: | ---: |
+| Traveller | 36% of 140 | 17% | 44 |
+| Trial III | 22% of 144 | 15% | 38 |
+| Trial VI | 17% of 144 | 6% | 41 |
+
+A player's first journeys have fewer of them: their own come only after a victory.
+
+These rates compare levels and plans. They are not what a person will win.

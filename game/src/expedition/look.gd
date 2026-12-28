@@ -26,6 +26,9 @@ const ITEMS: Array[String] = [
 	"amber_seed", "silver_scale", "glass_compass", "hunters_badge", "merchant_seal", "travel_rations",
 	"pilgrims_flask", "aether_prism", "duelists_crest", "ember_purse", "purifier_stone", "twin_seal",
 	"blood_crown", "living_heart", "prismatic_quill", "wayfarer_compass",
+	"harmony_fork", "burning_lens", "inkwell", "clan_banner", "elder_mask", "handlers_whistle",
+	"war_drum", "ogre_belt", "book_clasp", "restless_hourglass", "echoing_bell", "tomb_lantern",
+	"burin", "motley_cover", "ether_pump", "spiked_gauntlet", "beast_collar",
 ]
 ## ELProfile.icon_at gives these pictures from here on, above every sheet cell
 ## of the games (and the runes of ELAllodsProfile).
@@ -95,6 +98,7 @@ static func item_at(index: int) -> Texture2D:
 
 ## The opponent's face from the original portraits, or null.
 static func foe_face(profile: ELProfile, foe: Dictionary) -> Texture2D:
+	if str(foe.get("shape", "")).is_empty(): return hero_face(profile, str(foe.get("hero", "")))
 	var face := int(profile.table("Shapes").get(str(foe.get("shape", "")), {}).get("Face", -1))
 	return face_picture(profile, face)
 

@@ -133,6 +133,8 @@ export class Ladder {
     this.now = now;
     this.random = random;
     this.conns = new Map();
+    // What else is kept under an account goes with it (heroes.js).
+    this.onForget = [];
     sql('CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, folded TEXT NOT NULL UNIQUE, key TEXT NOT NULL UNIQUE, made INTEGER NOT NULL)');
     sql('CREATE TABLE IF NOT EXISTS ratings (account INTEGER NOT NULL, kind TEXT NOT NULL, rating INTEGER NOT NULL, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (account, kind))');
     sql('CREATE INDEX IF NOT EXISTS ranking ON ratings (kind, rating DESC)');
@@ -208,17 +210,25 @@ export class Ladder {
   register(conn, { v, key, name }) {
     if (v !== LADDER_VERSION) return this.sendTo(conn, { t: 'error', code: 'version' });
     if (typeof key !== 'string' || !key || this.conns.get(conn).account) return;
+    const made = this.makeAccount(key, name, this.conns.get(conn).source);
+    if (made.error) return this.sendTo(conn, { t: 'error', code: made.error });
+    this.enter(conn, made.id);
+  }
+
+  // {id} of the key's account, new or the one it already has, or {error}.
+  makeAccount(key, name, source = '') {
     const wanted = cleanName(name);
-    if (!wanted) return this.sendTo(conn, { t: 'error', code: 'name' });
+    if (!wanted) return { error: 'name' };
+    const [own] = this.sql('SELECT id FROM accounts WHERE key = ?', key);
+    if (own) return { id: own.id };
     const folded = wanted.toLowerCase();
-    if (this.sql('SELECT id FROM accounts WHERE folded = ?', folded).length) return this.sendTo(conn, { t: 'error', code: 'taken' });
-    if (this.sql('SELECT id FROM accounts WHERE key = ?', key).length) return this.hello(conn, { v, key });
-    const { source } = this.conns.get(conn);
+    if (this.sql('SELECT id FROM accounts WHERE folded = ?', folded).length) return { error: 'taken' };
     const at = this.now();
-    if (source && this.sql('SELECT COUNT(*) AS n FROM signups WHERE source = ?', source)[0].n >= this.names) return this.sendTo(conn, { t: 'error', code: 'names' });
+    this.sql('DELETE FROM signups WHERE at < ?', at - DAY);
+    if (source && this.sql('SELECT COUNT(*) AS n FROM signups WHERE source = ?', source)[0].n >= this.names) return { error: 'names' };
     this.sql('INSERT INTO accounts (name, folded, key, made) VALUES (?, ?, ?, ?)', wanted, folded, key, at);
     if (source) this.sql('INSERT INTO signups (source, at) VALUES (?, ?)', source, at);
-    this.enter(conn, this.sql('SELECT id FROM accounts WHERE key = ?', key)[0].id);
+    return { id: this.sql('SELECT id FROM accounts WHERE key = ?', key)[0].id };
   }
 
   // The newest connection of an account is the one in use.
@@ -287,11 +297,12 @@ export class Ladder {
     return rows.map((row) => [this.place(row.rating, kind), row.name, row.rating, level(row.rating), row.wins, row.losses, row.draws]);
   }
 
-  // The nickname, the key and the ratings are deleted. Its games stay as
+  // The nickname, the key, the ratings and the heroes are deleted. Its games stay as
   // numbers, for the other player's sake.
   forget(conn, account) {
     if (this.busy(account)) return this.sendTo(conn, { t: 'error', code: 'busy' });
     this.sql('DELETE FROM ratings WHERE account = ?', account);
+    for (const clear of this.onForget) clear(account);
     this.sql('DELETE FROM accounts WHERE id = ?', account);
     this.keep(conn, { account: 0, queue: null });
     this.sendTo(conn, { t: 'new' });

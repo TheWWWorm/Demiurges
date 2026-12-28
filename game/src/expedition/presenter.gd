@@ -24,6 +24,11 @@ const GUARDIAN_HINTS := {
 	"m44 - Blue Dragon": ["Flying dragons and unblockable air elementals come late, and your enchantments are broken. Attack early.", "Летающие драконы и неблокируемые элементали воздуха приходят поздно, а ваши чары будут разбиты. Атакуйте рано."],
 	"m52 - Evil Eye Mother": ["Her flying evil eyes destroy creatures with a look, and each one makes the others stronger. Kill them while they are few.", "Её летающие злобоглазы уничтожают созданий взглядом, и каждый усиливает остальных. Убивайте их, пока их мало."],
 	"m24 - Cyclop": ["Instead of attacking, a cyclops can deal 3 damage to a creature or to you. Keep a spell for the first one.", "Вместо атаки циклоп может нанести 3 ед. урона созданию или вам. Приберегите заклинание для первого."],
+	"m21 - Avatar (last gate)": ["Konnar's orcs strike hard and burn you as they fall. Save removal for his champion, and keep your life high: his fire goes past any wall.", "Орки Коннара бьют сильно и обжигают вас, погибая. Приберегите на его чемпиона заклинание, убивающее созданий, и берегите здоровье: огонь Коннара минует любую стену."],
+	"m31 - Avatar (last gate)": ["Mirabell's aviaks come early, fly and bring new spells with them. Bring fliers or spells that hit several small creatures.", "Авиаки Мирабель приходят рано, летают и приносят ей новые заклинания. Возьмите летающих созданий или заклинания, бьющие по нескольким мелким целям."],
+	"m41 - Avatar (last gate)": ["The machines of Alpha-100F \"Steel\" are cheap, and their fall costs you too: a hit from the worms, a new worm from the hoppers. Aim for the hero.", "Машины Альфы-100Ф «Сталь» дёшевы, и их гибель вам тоже дорого стоит: черви ранят вас, на месте прыгунов появляются новые черви. Бейте по герою."],
+	"m11 - Start Hero (last gate)": ["Eileen's treants regenerate for ether, and bees rise where they fall. Win early, or bring damage that hits the whole field.", "Древни Эйлин регенерируют за эфир, а на месте павших появляются пчёлы. Побеждайте рано или возьмите заклинания, бьющие по всему полю."],
+	"m44 - Diamanda": ["The keeper of the Portal answers your enchantments, sorceries and creatures with spells of her own, and rises once after death.", "Хранительница Портала отвечает заклинаниями на ваши чары, колдовство и создания и один раз возвращается после смерти."],
 	"m54 - White Lord": ["%s reduces each physical hit by 2 per copy. Remove the enchantment or use non-physical damage.", "%s уменьшает урон каждого физического удара на 2 за каждую копию. Снимите чары или используйте нефизический урон."],
 }
 
@@ -141,9 +146,11 @@ func _free_preparation(option: Dictionary) -> bool:
 	return bool(option.get("opening_toggle", false)) or str(option.id).get_slice(":", 0) in ["swap_select", "prepare_power", "suppress_power"]
 
 func _difficulty_name(value: String) -> String:
+	if value != "veteran" and (run == null or run.building()): return ELExpeditionTrials.title(profile, value)
 	return _text("Veteran", "Ветеран") if value == "veteran" else _text("Standard", "Обычная")
 
 func _difficulty_description(value: String) -> String:
+	if value != "veteran" and (run == null or run.building()): return "\n".join(ELExpeditionTrials.rules(profile, value))
 	if value == "veteran":
 		return _text("Enemies have 15% more life. Ordinary and elite opponents gain one level, except special encounters. Base victory gold is 15% higher.",
 			"У врагов на 15% больше здоровья. Обычные и элитные соперники получают ещё один уровень, кроме особых поединков. Базовая награда золотом за победу выше на 15%.")
@@ -188,12 +195,15 @@ func _change_preview(option: Dictionary) -> Dictionary:
 				if index < 0 or index >= active.size() or incoming.is_empty(): return {}
 				outgoing = active[index]
 				active[index] = incoming
-			elif id.get_slice(":", 0) in ["remove", "shop_remove", "purge"]:
+			elif id.get_slice(":", 0) in ["remove", "shop_remove", "purge", "cut_page"]:
 				var index := int(id.get_slice(":", 1))
 				if index < 0 or index >= active.size(): return {}
 				outgoing = active[index]
 				incoming = ""
 				active.remove_at(index)
+				# The clasp can take two copies at once.
+				consume = maxi(1, int(option.get("copies", 1)))
+				for copy in consume - 1: active.remove_at(active.find(outgoing))
 			elif option.has("incoming"):
 				if outgoing.is_empty() or incoming.is_empty() or active.count(outgoing) < consume: return {}
 				active[active.find(outgoing)] = incoming
@@ -211,12 +221,15 @@ func _change_action(option: Dictionary) -> String:
 			"recharge": return _text("Recharge artifact", "Зарядить артефакт")
 	if run.practiced() and str(option.id).begins_with("opening_spell:"):
 		return _text("Prepare opening spell", "Подготовить стартовое заклинание")
+	if str(option.id).begins_with("engrave:"): return _text("Inscribe this spell", "Нанести надпись")
+	if str(option.id).begins_with("champion:"): return _text("Make it the champion", "Сделать чемпионом")
 	var storage := str(option.get("storage", ""))
 	if storage == "reserve_swap": return _text("Swap spells", "Обменять заклинания")
 	if storage == "reserve_replace": return _text("Replace in reserve", "Заменить в запасе")
-	if str(option.id).get_slice(":", 0) in ["remove", "shop_remove", "purge"]: return _text("Remove spell", "Удалить заклинание")
+	if str(option.id).get_slice(":", 0) in ["remove", "shop_remove", "purge", "cut_page"]: return _text("Remove spell", "Удалить заклинание")
 	if int(option.get("consume", 1)) > 1: return _text("Combine two copies", "Объединить две копии")
 	if str(option.id).begins_with("craft:"): return _text("Rewrite spell", "Переписать заклинание")
+	if str(option.id).begins_with("seek:"): return _text("Look for these", "Искать такие")
 	return _text("Replace spell", "Заменить заклинание")
 
 func _short_change_text(change: Dictionary, compact: bool) -> String:
@@ -331,6 +344,7 @@ func _guardian_brief() -> String:
 	return title if hint.is_empty() else title + "\n" + hint
 
 func _guardian_hint(opponent: Dictionary) -> String:
+	if ELExpeditionPastSelf.is_one(opponent): return ELExpeditionPastSelf.hint(profile, opponent)
 	var hint: Array = GUARDIAN_HINTS.get(opponent.get("id", ""), [])
 	if hint.is_empty(): return ""
 	var detail := str(hint[int(_russian)])

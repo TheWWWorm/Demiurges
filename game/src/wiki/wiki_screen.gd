@@ -24,12 +24,12 @@ const LINE := Color("4a3c2c")
 const UI := {
 	"en": {"title": "Demiurges wiki", "back": "Back", "forward": "Forward", "home": "Contents",
 		"search": "Search the wiki", "close": "Close", "list": "Pages", "nothing": "Nothing found",
-		"back_tip": "Previous page (Alt+Left)", "forward_tip": "Next page (Alt+Right)", "close_tip": "Close the wiki (Esc)",
+		"back_tip": "Previous page (Alt+Left)", "forward_tip": "Next page (Alt+Right)", "close_tip": "Close the wiki (F6)",
 		"language_tip": "Language of the wiki", "online": "This wiki is also online at demiurges.wwworm.com/wiki",
 		"turn": "Drag to turn · wheel to zoom", "reset": "Reset view", "missing_game": "This page needs that game: add it with Game files… on the remake pages of Options."},
 	"ru": {"title": "Вики Demiurges", "back": "Назад", "forward": "Вперёд", "home": "Содержание",
 		"search": "Поиск по вики", "close": "Закрыть", "list": "Страницы", "nothing": "Ничего не найдено",
-		"back_tip": "Предыдущая страница (Alt+←)", "forward_tip": "Следующая страница (Alt+→)", "close_tip": "Закрыть вики (Esc)",
+		"back_tip": "Предыдущая страница (Alt+←)", "forward_tip": "Следующая страница (Alt+→)", "close_tip": "Закрыть вики (F6)",
 		"language_tip": "Язык вики", "online": "Эта вики есть и в Интернете: demiurges.wwworm.com/wiki",
 		"turn": "Перетаскивайте, чтобы повернуть · колесо — масштаб", "reset": "Сбросить вид", "missing_game": "Для этой страницы нужна эта игра: добавьте её кнопкой «Файлы игры…» на страницах ремейка в параметрах."},
 }
@@ -50,6 +50,9 @@ var language := "en"
 var page := "home"
 var _history: Array[Dictionary] = []
 var _future: Array[Dictionary] = []
+## How much of the history is older than this visit: Esc goes back through
+## the pages opened since, then closes the wiki.
+var _visited := 0
 var _was_paused := false
 var _closed := false
 var _layer: CanvasLayer
@@ -376,6 +379,7 @@ func go_back() -> void:
 	if _history.is_empty(): return
 	_future.append({"page": page, "scroll": _article.get_v_scroll_bar().value})
 	var entry: Dictionary = _history.pop_back()
+	_visited = mini(_visited, _history.size())
 	page = entry.page
 	_show(entry.scroll)
 
@@ -393,6 +397,7 @@ func _remember() -> void:
 
 func _resume(state: Dictionary) -> void:
 	_history.assign(state.get("history", []))
+	_visited = _history.size()
 	_future.assign(state.get("future", []))
 	_search.text = str(state.get("search", ""))
 	_list_toggle.button_pressed = bool(state.get("list", true))
@@ -671,7 +676,8 @@ func _link(meta: Variant) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		var key := event as InputEventKey
-		if key.keycode in [KEY_ESCAPE, KEY_F6] and not key.echo:
+		if key.keycode == KEY_ESCAPE and not key.echo and _history.size() > _visited: go_back()
+		elif key.keycode in [KEY_ESCAPE, KEY_F6] and not key.echo:
 			close()
 		elif key.alt_pressed and key.keycode == KEY_LEFT: go_back()
 		elif key.alt_pressed and key.keycode == KEY_RIGHT: go_forward()

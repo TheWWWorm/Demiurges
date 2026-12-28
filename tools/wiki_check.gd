@@ -122,6 +122,12 @@ func _run() -> void:
 	var key := InputEventKey.new()
 	key.keycode = KEY_ESCAPE
 	key.pressed = true
+	var before := screen.page
+	screen.navigate("home")
+	root.push_input(key)
+	await process_frame
+	check(ELWikiScreen.is_open() and screen.page == before, "Esc goes back to the page before first")
+	screen._visited = screen._history.size()
 	root.push_input(key)
 	await process_frame
 	await process_frame

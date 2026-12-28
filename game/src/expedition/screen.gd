@@ -15,17 +15,26 @@ signal node_chosen(id: String)
 signal choice_made(id: String)
 signal save_retried
 signal retried
+signal daily_started(date: String)
 signal left
+## One step back from a journey: its start page, where it can be resumed.
+signal set_aside
 
 ## What each service does to a page, as its emblem.
-const PAGE_SIGNS := {"remove": "remove", "shop_remove": "remove", "purge": "remove", "echo": "copy", "craft_select": "rewrite",
+const PAGE_SIGNS := {"remove": "remove", "shop_remove": "remove", "purge": "remove", "echo": "copy", "craft_select": "rewrite", "cut_page": "remove", "engrave": "rewrite", "champion": "level",
 	"opening_select": "rehearse", "prepare_opening": "rehearse", "suppress_opening": "rehearse", "reroll_reward": "search"}
 ## Choices that act on one page of the hero's book: the page is picked there.
-const PAGE_CHOICES := ["replace", "remove", "shop_remove", "purge", "echo", "craft_select", "swap_with", "opening_spell"]
+const PAGE_CHOICES := ["replace", "remove", "shop_remove", "purge", "echo", "craft_select", "swap_with", "opening_spell", "engrave", "champion", "cut_page", "seek"]
 ## Of those, the ones that concern no second spell.
-const ONE_PAGE := ["remove", "shop_remove", "purge", "echo", "craft_select", "opening_spell"]
+const ONE_PAGE := ["remove", "shop_remove", "purge", "echo", "craft_select", "opening_spell", "engrave", "champion", "cut_page", "seek"]
 ## Offers shown as tall cards; everything else is a row.
-const CARD_CHOICES := ["card", "buy_card", "library_card", "craft", "keystone", "refocus"]
+const CARD_CHOICES := ["card", "buy_card", "library_card", "craft", "keystone", "refocus", "folio"]
+
+## The colour of inscriptions and of all they write on a page.
+const INSCRIBED := Color("f0a3cf")
+## Where a page of another hero's magic comes from, and what it suits.
+const KINDRED := Color("9fd6a8")
+const SHARD := Color("8fe0ff")
 
 var _kit: ELMenuKit
 var _paint: Control
@@ -44,11 +53,15 @@ var _compact := false
 var _stage_rect := Rect2()
 var _info_rect := Rect2()
 ## What the stage shows over the run's own phase: "" (the phase), "book",
-## "guardian", "opponent" or "journey".
+## "guardian", "opponent" or "journey"; before a journey "daily", "history" or
+## "rivals".
 var _view := ""
 var _view_act := 0
 var _view_room := ""
 var _view_variant := ""
+var _day := {}
+var _past: Array = []
+var _past_at := 0
 var _tab := "spells"
 ## The page service opened from a row ("" for none): one of PAGE_CHOICES.
 var _group := ""
@@ -60,7 +73,19 @@ var _place := {}
 var _glancing := false
 var _starters: Array[Dictionary] = []
 var _starter := 0
+## The picked hero's books, the first one and those they can open.
+var _hero_books: Array[Dictionary] = []
+var _book := 0
 var _difficulty := "standard"
+## The player picked it; until then it follows what the hero has already won.
+var _difficulty_chosen := false
+var _records := {}
+## Other players' heroes; null where there is no server to ask.
+var rivals: ELExpeditionRivals:
+	set(value):
+		rivals = value
+		if value != null: value.changed.connect(func(): if visible and run == null and _view in ["", "rivals"]: _refresh())
+var _wanted_name := ""
 var _seed := ""
 var _return_focus := {}
 ## Where a dragged offer was dropped, until its placement is on the stage.
@@ -136,6 +161,7 @@ func build(data: ELProfile) -> void:
 	_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dialog.hide()
 	_starters = ELExpeditionRun.starters(profile)
+	_find_books()
 	get_viewport().size_changed.connect(_fit)
 	resized.connect(_resized)
 	_fit()
@@ -231,7 +257,7 @@ func _spoken() -> String:
 	return "\n".join(lines)
 
 func _choice_pending() -> bool:
-	return run != null and run.phase in ["event", "rest", "reward", "boon", "relic_reward", "treasure", "shop", "haven", "discipline", "keystone_reward", "elite_gate"]
+	return run != null and run.phase in ["event", "rest", "reward", "boon", "relic_reward", "treasure", "shop", "haven", "discipline", "folio", "keystone_reward", "elite_gate", "fallen", "portal"]
 
 func _option(id: String) -> Dictionary:
 	if run == null: return {}
@@ -240,7 +266,7 @@ func _option(id: String) -> Dictionary:
 	return {}
 
 func _pending() -> bool:
-	return run != null and (not run.pending_card.is_empty() or not run.pending_relic.is_empty() or run.pending_reserve >= 0 or not run.pending_craft.is_empty() or run.opening_selecting)
+	return run != null and (not run.pending_card.is_empty() or not run.pending_relic.is_empty() or run.pending_reserve >= 0 or not run.pending_craft.is_empty() or run.opening_selecting or not run.pending_engraving.is_empty() or run.champion_selecting)
 
 ## The page choices open now: the run's own pending one, or the service the
 ## player opened from a row.
@@ -249,6 +275,8 @@ func _groups() -> Array[String]:
 	if not run.pending_card.is_empty(): return ["replace"]
 	if run.pending_reserve >= 0: return ["swap_with"]
 	if run.opening_selecting: return ["opening_spell"]
+	if not run.pending_engraving.is_empty(): return ["engrave"]
+	if run.champion_selecting: return ["champion"]
 	var opened: Array[String] = []
 	if not _group.is_empty(): opened.append(_group)
 	return opened
@@ -375,6 +403,8 @@ func _refresh() -> void:
 	_paint.texture = load(ELExpeditionRoad.painting(act)[0])
 	_paint.place = ELExpeditionRoad.painting_rect(act, size, _compact)
 	_paint.shade = 0.18 if on_road else 0.66
+	# Beyond the Portal the same land lies under a colder light.
+	_paint.modulate = Color(0.62, 0.78, 1.0) if act > ELExpeditionRun.ACTS else Color.WHITE
 	_paint.queue_redraw()
 	_road.visible = on_road
 	if on_road:
@@ -387,7 +417,13 @@ func _refresh() -> void:
 		_road.show_run(profile, run, _russian, run.upcoming(), str(_selected.get("id", "")) if str(_selected.get("kind", "")) == "room" else "", spot + Vector2(0, 58))
 	_draw_bar()
 	if not _save_error.is_empty(): _stage_save()
-	elif run == null: _stage_start()
+	elif _unnamed(): _stage_name()
+	elif run == null:
+		match _view:
+			"daily": _stage_daily()
+			"history": _stage_history()
+			"rivals": _stage_rivals()
+			_: _stage_start()
 	else:
 		match _view:
 			"book": _stage_book()
@@ -398,6 +434,7 @@ func _refresh() -> void:
 				elif on_road: _stage_road()
 				elif not _groups().is_empty(): _stage_placement()
 				elif run.phase == "elite_gate": _stage_gate()
+				elif run.phase == "fallen": _stage_fallen()
 				else: _stage_offers()
 	_mark_selected()
 	_draw_dock()
@@ -532,6 +569,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			var id := str(_selected.id)
 			_select({})
 			if _offers.has(id): _offers[id].grab_focus(not _keyed)
+	elif run != null: set_aside.emit()
 	else: left.emit()
 
 # --- Pieces ------------------------------------------------------------------
@@ -603,6 +641,20 @@ func _draw_bar() -> void:
 	menu.size = Vector2(wide, 38)
 	menu.position = Vector2(size.x - wide - 14.0, 9)
 	bar.right = menu.position.x - 12.0
+	if run == null and not _starters.is_empty() and not _unnamed():
+		var end := menu.position.x - 8.0
+		for entry: Array in [["history", _text("Past journeys", "Прошлые походы")], ["daily", _text("Daily road", "Дорога дня")], ["rivals", _text("Rivals", "Соперники")]]:
+			var other := _button(entry[1], "Open_" + entry[0], func():
+				if _view == entry[0]: _close_view()
+				else:
+					if not _view.is_empty(): _close_view()
+					_open_view(entry[0])
+					_refresh(), 15)
+			_bar.add_child(other)
+			var needed := other.get_combined_minimum_size().x + 14.0
+			other.size = Vector2(needed, 38)
+			other.position = Vector2(end - needed, 9)
+			end -= needed + 8.0
 	if run != null and _save_error.is_empty():
 		var journey := _button(_text("Journey", "Путь"), "OpenJourney", func(): _show_journey(_view != "journey"), 15)
 		_bar.add_child(journey)
@@ -627,14 +679,26 @@ func _draw_bar() -> void:
 func _gear_rows() -> Array:
 	var rows := []
 	if run == null: return rows
+	if not run.shards.is_empty():
+		rows.append({"kind": "shards", "id": "all", "title": _text("Portal Shards", "Осколки Портала"), "sign": "ether", "badge": "%d/3" % run.shards.size(), "ink": SHARD})
 	if run.expanded():
 		for relic: Dictionary in run.relic_details():
 			rows.append({"kind": "relic", "id": relic.id, "title": relic.title, "icon": ELExpeditionLook.item_icon(str(relic.id)), "sign": "relic", "ink": Color("c9a2ea")})
 	if run.evolved():
 		for legacy: Dictionary in run.keystone_details():
 			rows.append({"kind": "legacy", "id": legacy.id, "title": legacy.title, "icon": ELExpeditionLook.item_icon(str(legacy.id)), "sign": "relic", "ink": Color("f3bd5e")})
+	if run.building() and not run.champion.is_empty():
+		rows.append({"kind": "champion", "id": run.champion.card, "title": _text("Champion: %s", "Чемпион: %s") % ELEncyclopaedia.name(profile, run.champion.card), "icon": _spell_icon(run.champion.card),
+			"badge": "+%d/+%d" % [run.champion.power, run.champion.toughness], "ink": ELExpeditionLook.GOLD, "off": run.owned_copies(run.champion.card) == 0})
+	if run.building() and run.engraving_count() > 0:
+		rows.append({"kind": "inscriptions", "id": "all", "title": _text("Inscriptions", "Надписи"), "sign": "rewrite", "badge": "%d/%d" % [run.engraving_count(), ELExpeditionBuilds.LIMIT], "ink": INSCRIBED})
 	for power: Dictionary in run.ability_details():
 		rows.append({"kind": "power", "id": power.id, "title": power.title, "icon": _power_icon(power), "sign": "level", "ink": Color("f3bd5e"), "off": not bool(power.prepared)})
+	var theme := run.book_theme()
+	if not theme.is_empty():
+		var kin: Array = ELExpeditionThemes.all(profile)[theme]
+		rows.append({"kind": "theme", "id": theme, "title": ELExpeditionThemes.title(profile, theme), "icon": _spell_icon(str(kin[0])), "sign": "book", "ink": KINDRED,
+			"badge": str(run.deck.filter(func(card: String) -> bool: return card in kin).size())})
 	var study := run.study_details()
 	if not study.is_empty() and str(study.id) != "none":
 		var cards: Array = study.get("cards", [])
@@ -683,12 +747,19 @@ func _skill_icon(code: String, rank: int) -> Texture2D:
 
 func _draw_dock() -> void:
 	if run == null:
-		if _starters.is_empty():
+		if _starters.is_empty() or _unnamed():
 			_dock.show_state({"spells": false})
 			return
-		var preset: Dictionary = _starters[_starter]
+		if _view == "history":
+			var old := _past_entry()
+			_dock.show_state({"cards": old.get("deck", []), "capacity": ELExpeditionRun.MAX_DECK, "spells": false, "marks": _ink_marks(old.get("marks", {})),
+				"heading": _text("The book at the end · %d spells", "Книга в конце пути · Заклинаний: %d") % old.get("deck", []).size(),
+				"picked": int(_selected.get("index", -1)) if str(_selected.get("kind", "")) == "page" else -1})
+			return
+		var preset := _preset() if _view != "daily" else _day_preset()
 		_dock.show_state({"cards": preset.cards, "capacity": ELExpeditionRun.MAX_DECK, "spells": false,
 			"gear": _skill_rows(preset), "gear_heading": _text("Hero's skills", "Навыки героя"),
+			"marks": _starting_page_marks(preset),
 			"note": _text("A book holds up to %d spells. Rewards, merchants and events along the road will change it.", "В книге помещается до %d заклинаний. Награды, торговцы и события в пути изменят её.") % ELExpeditionRun.MAX_DECK,
 			"heading": _text("Starting spellbook · %d spells", "Стартовая книга · Заклинаний: %d") % preset.cards.size(),
 			"picked": int(_selected.get("index", -1)) if str(_selected.get("kind", "")) == "page" else -1})
@@ -698,7 +769,7 @@ func _draw_dock() -> void:
 		"reserve_slots": 2 if run.refined() else 0, "gear": _gear_rows(),
 		"heading": _text("Spellbook %d / %d", "Книга %d / %d") % [run.deck.size(), ELExpeditionRun.MAX_DECK],
 		"caption": _text("average ether %.1f", "средняя цена %.1f") % float(stats.average),
-		"opening": run.opening_spell if run.practiced() else "", "spells": _save_error.is_empty(),
+		"opening": run.opening_spell if run.practiced() else "", "marks": _page_marks(), "spells": _save_error.is_empty(),
 		"picked": int(_selected.get("index", -1)), "picked_reserve": int(_selected.get("reserve", -1))}
 	state.receiving = _view.is_empty() and _save_error.is_empty() and _group.is_empty() and (run.phase in ["reward", "shop", "haven", "event"] or not run.pending_card.is_empty())
 	if _view.is_empty() and not _groups().is_empty() and _save_error.is_empty():
@@ -708,11 +779,29 @@ func _draw_dock() -> void:
 		if not state.open.is_empty(): state.heading = _pick_prompt()
 	_dock.show_state(state)
 
+func _starting_page_marks(preset: Dictionary) -> Dictionary: return _ink_marks(preset.get("marks", {}))
+
+func _ink_marks(marks: Dictionary) -> Dictionary:
+	var result := {}
+	for card: String in marks: result[card] = marks[card].map(func(_key: Variant) -> Color: return INSCRIBED)
+	return result
+
+## What each spell of the hero carries, as coloured gems on its pages.
+func _page_marks() -> Dictionary:
+	var result := {}
+	if run == null or not run.building(): return result
+	for card: String in run.engravings: result[card] = run.engravings[card].map(func(_key: String) -> Color: return INSCRIBED)
+	if not run.champion.is_empty(): result[run.champion.card] = [ELExpeditionLook.GOLD] + result.get(run.champion.card, [])
+	return result
+
 func _pick_prompt() -> String:
 	match _groups()[0]:
 		"replace": return _text("Pick a page here to replace it", "Выберите страницу, которую замените")
 		"swap_with": return _text("Pick the page that goes to reserve", "Выберите страницу, которая уйдёт в запас")
-		"remove", "shop_remove", "purge": return _text("Pick the page to remove", "Выберите страницу, которую удалите")
+		"engrave": return _text("Pick the spell to inscribe", "Выберите заклинание для надписи")
+		"champion": return _text("Pick your champion", "Выберите чемпиона")
+		"seek": return _text("Pick a page to look for more like it", "Выберите страницу, похожие на которую хотите найти")
+		"remove", "shop_remove", "purge", "cut_page": return _text("Pick the page to remove", "Выберите страницу, которую удалите")
 		"echo": return _text("Pick the page to copy", "Выберите страницу для копии")
 		"craft_select": return _text("Pick the page to rewrite", "Выберите страницу, которую перепишете")
 		"opening_spell": return _text("Pick the spell you will open with", "Выберите заклинание для начала боя")
@@ -744,12 +833,41 @@ func _spec(option: Dictionary) -> Dictionary:
 			spec.ink = ELExpeditionLook.FACTION.get(str(profile.table("CombatSpells")[card].get("Color", "White")), ELExpeditionLook.TITLE)
 			spec.tag = _kind_name(card)
 			spec.notes = []
+			for line: String in run.page_notes(card): spec.notes.append([line, KINDRED])
 			if run.owned_copies(card) > 0: spec.notes.append([_owned_context(card), ELExpeditionLook.MUTED])
 			if run.evolved() and not _study_context(card).is_empty(): spec.notes.append([_study_context(card), Color("86bccb")])
+	if option.has("inscription"):
+		if option.has("inscription_line"): spec.notes.push_front([str(option.inscription_line), INSCRIBED])
+		else:
+			spec.sign = "rewrite"
+			spec.ink = INSCRIBED
+	if not card.is_empty() and prefix in CARD_CHOICES:
+		for line: String in run.page_lines(card): spec.notes.append([line, INSCRIBED])
+	if prefix in ["drill", "champion_drill", "trait", "champion_select"]:
+		spec.sign = "level"
+		spec.ink = ELExpeditionLook.GOLD
+		if prefix != "champion_select": spec.icon = _spell_icon(str(run.champion.card))
+	if prefix == "folio":
+		var lead: String = option.pages[0]
+		for page: String in option.pages:
+			if profile.table("CombatCreatures").has(page):
+				lead = page
+				spec.figure = page
+				break
+		spec.icon = _spell_icon(lead)
+		spec.tag = _text("Three pages", "Три страницы")
+		for page: String in option.pages:
+			if not ELExpeditionThemes.foreign(profile, page, str(run.preset.faction)): continue
+			spec.notes.push_front([run.page_notes(page)[0], KINDRED])
+			break
+		spec.ink = ELExpeditionLook.FACTION.get(str(profile.table("CombatSpells")[lead].get("Color", "White")), ELExpeditionLook.TITLE)
 	if option.has("relic"):
 		spec.icon = ELExpeditionLook.item_icon(str(option.relic))
 		spec.ink = Color("c9a2ea")
 		spec.sign = "relic"
+		if str(option.relic) in ELExpeditionBuilds.RARE:
+			spec.ink = Color("ffcf6b")
+			spec.tag = _text("Rare find", "Редкая находка")
 	elif option.has("keystone"):
 		spec.ink = Color("f3bd5e")
 		spec.sign = "relic"
@@ -774,14 +892,14 @@ func _spec(option: Dictionary) -> Dictionary:
 	elif option.has("artifact"): spec.icon = _spell_icon(str(option.artifact.get("spell", "")))
 	elif prefix == "elite":
 		var variant := id.get_slice(":", 1)
-		spec.ink = {"standard": Color("e0a071"), "overcharged": Color("8fc6ff"), "fortified": Color("d8b46a")}.get(variant, ELExpeditionLook.TITLE)
-		spec.sign = {"standard": "elite", "overcharged": "level", "fortified": "life"}.get(variant, "elite")
+		spec.ink = {"standard": Color("e0a071"), "overcharged": Color("8fc6ff"), "fortified": Color("d8b46a"), "shard": SHARD}.get(variant, ELExpeditionLook.TITLE)
+		spec.sign = {"standard": "elite", "overcharged": "level", "fortified": "life", "shard": "ether"}.get(variant, "elite")
 		var foe := run.elite_preview(run.current, variant)
 		var usual := run.elite_preview(run.current, "standard")
 		if not foe.is_empty() and not usual.is_empty():
 			spec.table = [["life", str(foe.health), int(foe.health) - int(usual.health), ELExpeditionLook.LIFE, _text("life", "здоровье")],
 				["level", str(foe.level), int(foe.level) - int(usual.level), Color("e6cd9a"), _text("level", "уровень")],
-				["gold", "+%d" % ELExpeditionRun.ELITE_VARIANT_GOLD if variant != "standard" else "—", 0, ELExpeditionLook.GOLD, _text("extra gold", "ещё золота")]]
+				["gold", "+%d" % ELExpeditionRun.ELITE_VARIANT_GOLD if variant not in ["standard", "shard"] else "—", 0, ELExpeditionLook.GOLD, _text("extra gold", "ещё золота")]]
 	elif prefix in ["study", "refocus"] and not option.has("card"):
 		spec.ink = Color("86bccb")
 		var path := ELExpeditionPaths.find(profile, id.get_slice(":", 1))
@@ -799,6 +917,15 @@ func _spec(option: Dictionary) -> Dictionary:
 
 func _add_sign(spec: Dictionary, prefix: String) -> void:
 	match prefix:
+		"shard":
+			spec.sign = "ether"
+			spec.ink = SHARD
+		"portal_enter":
+			spec.sign = "ether"
+			spec.ink = SHARD
+		"portal_leave":
+			spec.sign = "win"
+			spec.ink = ELExpeditionLook.GOLD
 		"heal":
 			spec.sign = "rest"
 			spec.ink = Color("9fcb8c")
@@ -832,10 +959,14 @@ func _add_sign(spec: Dictionary, prefix: String) -> void:
 
 func _foe_picture(foe: Dictionary) -> Dictionary:
 	if foe.is_empty(): return {}
-	var code := str(profile.table("Shapes").get(str(foe.get("shape", "")), {}).get("SpellCode", ""))
+	var shape: Dictionary = profile.table("Shapes").get(str(foe.get("shape", "")), {})
+	var code := str(shape.get("SpellCode", ""))
 	var result := {"face": ELExpeditionLook.foe_face(profile, foe)}
-	if str(foe.get("kind", "")) == "hero" and str(foe.get("faction", "")) in ["Red", "Blue", "Green", "Black"] and not str(foe.get("hero", "")).is_empty(): result.hero = str(foe.hero)
 	if str(foe.get("kind", "")) == "monster" and profile.table("CombatCreatures").has(code): result.figure = code
+	# The duel dresses an opponent by their shape, so the preview must too:
+	# `hero` only names an ordinary hero of the same race.
+	elif str(shape.get("Model", "")).to_lower().begins_with("he"): result.hero = "Shapes/" + str(foe.shape)
+	elif shape.is_empty(): result.hero = str(foe.get("hero", ""))
 	if result.face == null and not result.has("figure"):
 		result.sign = "fight"
 	return result
@@ -880,11 +1011,14 @@ func _group_title(kind: String, first: Dictionary) -> String:
 	match kind:
 		"echo": return _text("Copy a spell", "Скопировать заклинание")
 		"purge": return _text("Erase a spell", "Стереть заклинание")
+		"cut_page": return _text("Cut out a page", "Вырезать страницу")
+		"seek": return _text("Look for similar pages", "Искать похожие страницы")
 		"craft_select": return _text("Bind two copies", "Соединить две копии") if int(first.get("consume", 1)) > 1 else _text("Rewrite a spell", "Переписать заклинание")
 	return _text("Remove a spell", "Удалить заклинание")
 
 func _group_text(kind: String, first: Dictionary) -> String:
 	if kind == "remove": return _text("Take one page out of your book for good.", "Навсегда убрать одну страницу из книги.")
+	if kind == "seek": return _text("Free. Choose what traders and battles bring you more of.", "Бесплатно. Выберите, что вам чаще будут приносить торговцы и бои.")
 	return str(first.get("description", ""))
 
 func _exit() -> Dictionary:
@@ -892,13 +1026,13 @@ func _exit() -> Dictionary:
 		return {"id": "ui:group_back", "title": _text("Back", "Назад"), "action": _close_group}
 	for option: Dictionary in run.choices():
 		var id := str(option.id)
-		if id not in ["back", "skip", "leave", "enter_guardian"]: continue
+		if id not in ["back", "skip", "leave", "enter_guardian", "fallen_leave"]: continue
 		var title := str(option.title)
 		if id == "leave": title = _text("Leave merchant", "Уйти от торговца") if run.phase == "shop" else _text("Leave", "Уйти")
 		elif id == "back": title = _text("Back", "Назад")
 		# What cannot be taken back is confirmed like any other choice.
-		if id in ["enter_guardian", "skip"]:
-			return {"id": id, "title": _text("Face White Lord", "К Белому Лорду") if id == "enter_guardian" else title, "action": func():
+		if id in ["enter_guardian", "skip", "fallen_leave"]:
+			return {"id": id, "title": (_text("To the last duel", "К последнему бою") if run.building() else _text("Face White Lord", "К Белому Лорду")) if id == "enter_guardian" else title, "action": func():
 				_select({"kind": "choice", "id": id})
 				_focus_commit()}
 		return {"id": id, "title": title, "action": func(): choice_made.emit(id)}
@@ -925,7 +1059,8 @@ func _stage_offers() -> void:
 		if prefix in PAGE_CHOICES:
 			if not services.has(prefix):
 				services[prefix] = []
-				rows.append({"group": prefix})
+				if prefix == "seek" and run.phase == "rest": free.append({"group": prefix})
+				else: rows.append({"group": prefix})
 			services[prefix].append(option)
 		elif _is_card(option): cards.append(option)
 		elif run.practiced() and run.phase == "rest" and _free_preparation(option): free.append(option)
@@ -997,6 +1132,31 @@ func _stage_gate() -> void:
 	var tall := minf(150.0, (_stage.size.y - top + 10.0) / maxf(1.0, ways.size()) - 10.0)
 	for index in ways.size(): _add_offer(ways[index], Rect2(side + 14.0, top + index * (tall + 10.0), _stage.size.x - side - 14.0, tall), _stage, false)
 
+## The fallen hero's whole book lies open; any one page of it can be taken.
+func _stage_fallen() -> void:
+	_stage_title(_stage_heading(), _exit())
+	var top := 48.0
+	var preset := ELDuelPresets.find(ELExpeditionRun.books(profile), str(run.nemesis.hero.preset))
+	var template := ELDuelPresets.default_template(profile, str(preset.get("faction", "")))
+	var side := minf(240.0, _stage.size.x * 0.28)
+	var portrait := ELExpeditionOffer.card(profile, {"title": run.fallen_name(), "hero": template, "face": ELExpeditionLook.hero_face(profile, template), "sign": "level",
+		"ink": ELExpeditionLook.FACTION.get(str(preset.get("faction", "")), ELExpeditionLook.TITLE), "tag": _text("Your last hero", "Ваш прошлый герой")})
+	portrait.name = "FallenHero"
+	portrait.focus_mode = Control.FOCUS_NONE
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait.modulate = Color(0.72, 0.74, 0.80)
+	_put(portrait, Rect2(0, top, side, _stage.size.y - top))
+	var brief := 84.0
+	_text_panel(Rect2(side + 12, top, _stage.size.x - side - 12, brief), "FallenStory").add_child(ELExpeditionLook.label(str(run.room_summary().description), 16))
+	var curve := CostCurve.new()
+	curve.name = "FallenBook"
+	curve.prefix = "FallenPage_"
+	curve.profile = profile
+	curve.cards = run.nemesis.hero.deck
+	curve.marks = _ink_marks(run.nemesis.hero.marks)
+	curve.picked.connect(func(card: String): _pick_offer("fallen:" + card))
+	_put(curve, Rect2(side + 12, top + brief + 10, _stage.size.x - side - 12, _stage.size.y - top - brief - 10))
+
 func _room_label(text: String, y: float, room: Control, key: String) -> void:
 	var label := ELExpeditionLook.heading(text, 16, ELExpeditionLook.GOLD, false)
 	label.name = key
@@ -1059,7 +1219,7 @@ func _stage_placement() -> void:
 	if single:
 		_place.incoming = Rect2(0, top, side + 40.0, height)
 		_place.middle = Rect2(side + 56, top, _stage.size.x - side - 56, height)
-		if _groups()[0] == "opening_spell":
+		if _groups()[0] in ["opening_spell", "engrave", "champion"]:
 			var story := Rect2(_place.middle.position, Vector2(_place.middle.size.x, 122.0))
 			_text_panel(story, "PlacementStory").add_child(ELExpeditionLook.label(str(run.room_summary().get("description", "")), 16))
 			_place.middle = Rect2(story.position + Vector2(0, story.size.y + 10.0), story.size + Vector2(0, height - story.size.y * 2.0 - 10.0))
@@ -1102,7 +1262,8 @@ func _fill_placement() -> void:
 	var outgoing := str(change.get("outgoing", "")) if group != "opening_spell" else ""
 	if outgoing.is_empty() and str(option.id if not option.is_empty() else "").get_slice(":", 0) in PAGE_CHOICES: outgoing = str(option.get("card", ""))
 	if group in ONE_PAGE:
-		var tag: String = {"opening_spell": _text("Opens your duels", "В начале боя"), "echo": _text("Will be copied", "Будет копия"), "craft_select": _text("Will change", "Изменится")}.get(group, _text("Leaves your book", "Уйдёт из книги"))
+		var tag: String = {"opening_spell": _text("Opens your duels", "В начале боя"), "echo": _text("Will be copied", "Будет копия"), "craft_select": _text("Will change", "Изменится"),
+			"engrave": _text("Will be inscribed", "Получит надпись"), "champion": _text("Your champion", "Ваш чемпион"), "seek": _text("More like this", "Похожие на неё")}.get(group, _text("Leaves your book", "Уйдёт из книги"))
 		_place_card(outgoing, _place.incoming, tag, _pick_prompt())
 	else:
 		var arriving := _place_card(incoming, _place.incoming, _text("New page", "Новая страница") if run.pending_reserve < 0 else _text("From reserve", "Из запаса"), "") as ELExpeditionOffer
@@ -1119,6 +1280,7 @@ func _fill_placement() -> void:
 		book.profile = profile
 		book.cards = run.deck
 		book.opening = run.opening_spell if run.practiced() else ""
+		book.marks = _page_marks()
 		book.picked.connect(func(card: String): _pick_page(run.deck.find(card), card))
 		_put(book, _place.ledger)
 		_place.nodes.append(book)
@@ -1174,6 +1336,9 @@ func _stage_road() -> void:
 
 func _stage_start() -> void:
 	_stage_title(_text("Choose who takes the road", "Кто отправится в путь?"))
+	_records = ELExpeditionTrials.records()
+	_find_books()
+	_suggest_trial()
 	var top := 48.0
 	var saved := ELExpeditionRun.has_save()
 	if saved:
@@ -1185,7 +1350,8 @@ func _stage_start() -> void:
 	var low := 78.0 if not _compact else 62.0
 	var gap := 12.0
 	var wide := (_stage.size.x - gap * maxf(0, _starters.size() - 1)) / maxf(1, _starters.size())
-	var height := _stage.size.y - top - low - 12.0
+	var tabs := 64.0
+	var height := _stage.size.y - top - low - tabs - 24.0
 	var group := {"count": _starters.size()}
 	for index in _starters.size():
 		var preset := _starters[index]
@@ -1193,25 +1359,30 @@ func _stage_start() -> void:
 		var template := ELDuelPresets.default_template(profile, str(preset.faction))
 		var card := ELExpeditionOffer.card(profile, {"title": str(preset.name), "hero": template, "scale_group": group, "face": ELExpeditionLook.hero_face(profile, template), "sign": "level",
 			"ink": ELExpeditionLook.FACTION.get(str(preset.faction), ELExpeditionLook.TITLE),
-			"notes": [[_text("%d life · level %d", "%d здоровья · уровень %d") % [life, preset.level], ELExpeditionLook.GOLD], [_starter_mix(preset), ELExpeditionLook.MUTED]]})
+			"notes": [[_text("%d life · level %d", "%d здоровья · уровень %d") % [life, preset.level], ELExpeditionLook.GOLD]]})
 		card.name = "Starter_" + str(preset.id)
 		card.picked = index == _starter
 		card.pressed.connect(func(): _choose_starter(index))
 		_put(card, Rect2(index * (wide + gap), top, wide, height))
+	var shelf := Control.new()
+	shelf.name = "Books"
+	shelf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(shelf, Rect2(0, top + height + 12.0, _stage.size.x, tabs))
+	_lay_books()
 	var y := _stage.size.y - low
 	var third := (_stage.size.x - gap * 2) / 3.0
-	for index in 2:
-		var key: String = ELExpeditionRun.DIFFICULTIES[index]
-		var row := ELExpeditionOffer.line(profile, {"title": _difficulty_name(key), "body": _difficulty_description(key), "sign": "fight" if index == 0 else "elite",
-			"ink": Color("d59a6a") if index == 0 else Color("ef7f58")})
-		row.name = "Difficulty_" + key
-		row.picked = _difficulty == key
-		row.tooltip_text = _difficulty_description(key)
-		row.pressed.connect(func():
-			_difficulty = key
-			for other: String in ELExpeditionRun.DIFFICULTIES: (_stage.get_node("Difficulty_" + other) as ELExpeditionOffer).picked = other == key
-			_draw_info())
-		_put(row, Rect2(index * (third + gap), y, third, low))
+	var trials := ELExpeditionTrialPicker.new()
+	trials.name = "Trials"
+	trials.profile = profile
+	trials.difficulty = _difficulty
+	trials.best = _best_trial()
+	trials.picked.connect(func(key: String):
+		_difficulty = key
+		_difficulty_chosen = true
+		trials.difficulty = key
+		trials.refresh()
+		_draw_info())
+	_put(trials, Rect2(0, y, 2 * third + gap, low))
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", _panel_style(10))
 	var lines := VBoxContainer.new()
@@ -1239,10 +1410,250 @@ func _stage_start() -> void:
 func _starter_mix(preset: Dictionary) -> String:
 	var counts := {"Creature": 0, "Sorcery": 0, "Enchantment": 0}
 	for card: String in preset.cards: counts[_spell_class(card)] = int(counts.get(_spell_class(card), 0)) + 1
-	return _text("Creatures %d · Sorceries %d\nEnchantments %d", "Создания %d · Колдовство %d\nЧары %d") % [counts.Creature, counts.Sorcery, counts.Enchantment]
+	return _text("Creatures %d · sorceries %d · enchantments %d", "Создания %d · колдовство %d · чары %d") % [counts.Creature, counts.Sorcery, counts.Enchantment]
+
+# --- Before a journey: the daily road and the journeys behind ----------------
+
+func _day_preset() -> Dictionary: return ELDuelPresets.find(ELExpeditionRun.books(profile), str(_day.get("preset", "")))
+
+func _date_text(date: String) -> String:
+	var parts := date.split("-")
+	return "%s.%s.%s" % [parts[2], parts[1], parts[0]] if _russian else date
+
+func _stage_daily() -> void:
+	_day = ELExpeditionDaily.road(profile, ELExpeditionDaily.today())
+	_stage_title(_text("Daily road · %s", "Дорога дня · %s") % _date_text(str(_day.date)), {"title": _text("Back", "Назад"), "action": _close_view})
+	var preset := _day_preset()
+	var top := 48.0
+	var side := minf(300.0, _stage.size.x * 0.34)
+	var template := ELDuelPresets.default_template(profile, str(preset.faction))
+	var card := ELExpeditionOffer.card(profile, {"title": ELExpeditionBooks.full_name(profile, preset), "hero": template, "face": ELExpeditionLook.hero_face(profile, template), "sign": "level",
+		"ink": ELExpeditionLook.FACTION.get(str(preset.faction), ELExpeditionLook.TITLE), "tag": _text("Today's hero", "Герой дня"), "body": ELExpeditionBooks.way(profile, str(preset.id))})
+	card.name = "DailyHero"
+	card.focus_mode = Control.FOCUS_NONE
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(card, Rect2(0, top, side, _stage.size.y - top))
+	var left := side + 14.0
+	var wide := _stage.size.x - left
+	var tall := clampf((_stage.size.y - top) * 0.24, 66.0, 110.0)
+	var y := top
+	for twist: String in _day.twists:
+		var gift := twist in ELExpeditionDaily.GIFTS
+		var row := ELExpeditionOffer.line(profile, {"title": ELExpeditionDaily.title(profile, twist), "body": ELExpeditionDaily.rule(profile, twist), "sign": "win" if gift else "warn", "ink": ELExpeditionLook.GOLD if gift else ELExpeditionLook.WARN})
+		row.name = "Twist_" + twist
+		row.focus_mode = Control.FOCUS_NONE
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_put(row, Rect2(left, y, wide, tall))
+		y += tall + 10.0
+	var lines := _text_panel(Rect2(left, y, wide, _stage.size.y - y), "DailyRules")
+	lines.add_child(ELExpeditionLook.heading(_text("The same road for everyone", "Одна дорога для всех"), 19))
+	lines.add_child(ELExpeditionLook.label(_text("The hero, the route, the opponents and the day's rules are the same for every player until midnight UTC. The daily road opens no books and earns no medals.", "Герой, маршрут, соперники и правила дня одинаковы у всех игроков до полуночи по UTC. Дорога дня не открывает книги и не приносит медалей."), 15))
+	var tries := ELExpeditionLegacy.history().filter(func(row: Dictionary) -> bool: return row.daily == _day.date)
+	if not tries.is_empty():
+		lines.add_child(ELExpeditionLook.heading(_text("Your results today", "Ваши результаты сегодня"), 17))
+		for row: Dictionary in tries: lines.add_child(ELExpeditionLook.label(_past_result(row), 15, ELExpeditionLook.GOLD if row.won else ELExpeditionLook.MUTED))
+
+func _begin_daily() -> void:
+	if run != null or _day.is_empty() or _dialog.visible: return
+	var launch := func(): daily_started.emit(str(_day.date))
+	if not ELExpeditionRun.has_save():
+		launch.call()
+		return
+	_ask(_text("Take the daily road?", "Отправиться по дороге дня?"), _text("This replaces your saved expedition.", "Новая экспедиция заменит сохранённую."),
+		_text("Replace checkpoint", "Заменить сохранение"), _text("Keep saved expedition", "Оставить сохранение"), launch)
+
+func _past_entry() -> Dictionary: return _past[_past_at] if _past_at < _past.size() else {}
+
+func _past_name(row: Dictionary) -> String:
+	var preset := ELDuelPresets.find(ELExpeditionRun.books(profile), row.preset)
+	return ELExpeditionBooks.full_name(profile, preset) if not preset.is_empty() else str(row.preset)
+
+func _past_result(row: Dictionary) -> String:
+	if row.beyond: return _text("Won, and the Portal's keeper defeated", "Победа, и хранительница Портала повержена")
+	if row.won: return _text("Won, fell beyond the Portal", "Победа, гибель за Порталом") if row.act > ELExpeditionRun.ACTS else _text("Won", "Победа")
+	return _text("Fell in act %d, room %d: %s", "Гибель в акте %d, комната %d: %s") % [row.act, row.floor, row.foe]
+
+## Other players' heroes, and the nickname under which one's own go out.
+func _stage_rivals() -> void:
+	_stage_title(_text("Rivals on the road", "Соперники в пути"), {"title": _text("Back", "Назад"), "action": _close_view})
+	var lines := _text_panel(Rect2(0, 48, _stage.size.x, _stage.size.y - 48), "RivalsPanel")
+	lines.add_theme_constant_override("separation", 12)
+	lines.add_child(ELExpeditionLook.label(_text("An act's gate may be held by a hero who beat its guardian before, with the book, relics and bonuses they had then. They bear their player's name, and you can scout them like any guardian.", "Врата акта может держать герой, который уже победил его стража, — с той же книгой, реликвиями и усилениями. Он носит имя своего игрока, и его можно разведать, как любого стража."), 18))
+	lines.add_child(ELExpeditionLook.label(_text("The game first repeats that hero's whole journey from its choices. A card, relic or bonus that was never on offer cannot come along.", "Сначала игра повторяет весь путь этого героя по его решениям. Карта, реликвия или усиление, которых ему не предлагали, сюда не попадут."), 16, ELExpeditionLook.MUTED))
+	var state := ELExpeditionLook.label(_text("Your name on the road: %s", "Ваше имя в пути: %s") % ELExpeditionRivals.saved_name(), 18, ELExpeditionLook.TITLE)
+	state.name = "RivalsState"
+	lines.add_child(state)
+	if rivals != null and rivals.nickname.is_empty(): lines.add_child(ELExpeditionLook.label(_text("The server has not confirmed it yet. Your heroes go out once it has.", "Сервер его ещё не подтвердил. Ваши герои отправятся в путь после этого."), 16, ELExpeditionLook.MUTED))
+	else: lines.add_child(ELExpeditionLook.label(_text("It is the nickname of the rated games. Deleting it there removes your heroes from the server too.", "Это имя из рейтинговых игр. Если удалить его там, с сервера исчезнут и ваши герои."), 16, ELExpeditionLook.MUTED))
+
+func _unnamed() -> bool: return run == null and rivals != null and rivals.needs_name()
+
+## Before the first journey: the name this player's heroes will bear.
+func _stage_name() -> void:
+	_stage_title(_text("What is your name, traveller?", "Как вас зовут, путник?"))
+	var lines := _text_panel(Rect2(0, 48, _stage.size.x, _stage.size.y - 48), "NamePanel")
+	lines.add_theme_constant_override("separation", 14)
+	lines.add_child(ELExpeditionLook.label(_text("Your heroes who beat an act's guardian will appear to other players under this name, and theirs may stand in your way.", "Ваши герои, победившие стража акта, будут встречаться другим игрокам под этим именем, а их герои могут встать на вашем пути."), 18))
+	var state := ELExpeditionLook.label(rivals.refused if not rivals.refused.is_empty() else _text("3 to 16 letters and digits. The rated games use the same name.", "От 3 до 16 букв и цифр. Это же имя используется в рейтинговых играх."), 16, ELExpeditionLook.MUTED if rivals.refused.is_empty() else ELExpeditionLook.WARN)
+	state.name = "NameState"
+	if _wanted_name.is_empty(): _wanted_name = ELExpeditionRivals.clean_name(ELLadder.table_name())
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var field := LineEdit.new()
+	field.name = "NameField"
+	field.placeholder_text = _text("Name", "Имя")
+	field.accessibility_name = field.placeholder_text
+	field.max_length = ELExpeditionRivals.LONGEST_NAME
+	field.text = _wanted_name
+	field.custom_minimum_size = Vector2(280, 44)
+	field.add_theme_font_size_override("font_size", 19)
+	for look: String in ["normal", "focus"]: field.add_theme_stylebox_override(look, ELExpeditionLook.plate(Color("080706"), ELExpeditionLook.GOLD if look == "focus" else ELExpeditionLook.LINE, 8))
+	var take := _button(_text("Set out", "В путь"), "NameTake", func(): pass, 18)
+	take.custom_minimum_size = Vector2(150, 44)
+	take.disabled = _wanted_name.strip_edges().length() < 3
+	field.text_changed.connect(func(value: String):
+		_wanted_name = value
+		take.disabled = value.strip_edges().length() < 3)
+	var ask := func() -> void:
+		if take.disabled: return
+		take.disabled = true
+		var why: String = await rivals.take_name(_wanted_name)
+		if not why.is_empty() and is_instance_valid(state) and is_instance_valid(take):
+			state.text = why
+			state.add_theme_color_override("font_color", ELExpeditionLook.WARN)
+			take.disabled = false
+	take.pressed.connect(ask)
+	field.text_submitted.connect(func(_value: String): ask.call())
+	# The field would keep Esc for itself.
+	field.gui_input.connect(func(event: InputEvent):
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			field.accept_event()
+			left.emit())
+	row.add_child(field)
+	row.add_child(take)
+	lines.add_child(row)
+	lines.add_child(state)
+	field.grab_focus.call_deferred()
+
+func _stage_history() -> void:
+	_past = ELExpeditionLegacy.history()
+	_past_at = clampi(_past_at, 0, maxi(0, _past.size() - 1))
+	_stage_title(_text("Past journeys", "Прошлые походы"), {"title": _text("Back", "Назад"), "action": _close_view})
+	var area := Rect2(0, 48, _stage.size.x, _stage.size.y - 48)
+	if _past.is_empty():
+		_text_panel(area, "HistoryEmpty").add_child(ELExpeditionLook.label(_text("No journey has ended yet. Won or lost, the last 50 will be kept here.", "Ни один поход ещё не завершён. Здесь останутся последние 50, и победы, и поражения."), 17))
+		return
+	var room := _scroll_area(area)
+	var tall := 62.0 if not _compact else 54.0
+	for index in _past.size():
+		var row: Dictionary = _past[index]
+		var preset := ELDuelPresets.find(ELExpeditionRun.books(profile), row.preset)
+		var line := ELExpeditionOffer.line(profile, {"title": _past_name(row) + " · " + _difficulty_name(row.difficulty), "body": (_text("Daily road", "Дорога дня") + " · " if not row.daily.is_empty() else "") + _date_text(Time.get_date_string_from_unix_time(row.when)) + " · " + _past_result(row), "sign": "win" if row.won else "fight",
+			"ink": ELExpeditionLook.FACTION.get(str(preset.get("faction", "")), ELExpeditionLook.TITLE)})
+		line.name = "Past_%d" % index
+		line.picked = index == _past_at
+		line.pressed.connect(func():
+			_past_at = index
+			for other in _past.size(): (room.get_node("Past_%d" % other) as ELExpeditionOffer).picked = other == index
+			_select({}))
+		_put(line, Rect2(6, 6 + index * (tall + 8.0), area.size.x, tall), room)
+	room.custom_minimum_size.y = _past.size() * (tall + 8.0)
+
+func _info_past() -> void:
+	var row := _past_entry()
+	if row.is_empty(): return
+	if str(_selected.get("kind", "")) == "page":
+		_card_lines(str(_selected.id))
+		var preset := ELDuelPresets.find(ELExpeditionRun.books(profile), row.preset)
+		for key: Variant in row.marks.get(str(_selected.id), []):
+			if ELExpeditionBuilds.valid(key): _say(ELExpeditionBuilds.line(profile, str(preset.get("faction", "")), key, str(_selected.id)), 15, INSCRIBED)
+		return
+	_title(_past_name(row), ELExpeditionLook.TITLE, null, _difficulty_name(row.difficulty))
+	_say(_past_result(row), 16, ELExpeditionLook.GOLD if row.won else ELExpeditionLook.WARN, "PastResult")
+	var reader := ELExpeditionRun.new()
+	reader.profile = profile
+	var grown := reader._read_champion(row.champion)
+	if not grown.is_empty(): _say(_text("Champion: %s", "Чемпион: %s") % ELEncyclopaedia.name(profile, grown.card) + " +%d/+%d" % [int(grown.power), int(grown.toughness)], 15, ELExpeditionLook.GOLD)
+	var relics: PackedStringArray = []
+	for id: String in row.relics: relics.append(str(ELExpeditionContent.relic(profile, id, true, true).get("title", id)))
+	if not relics.is_empty(): _say(_text("Relics: %s", "Реликвии: %s") % ", ".join(relics), 15)
+	if row.shards > 0: _say(_text("Portal Shards: %d of 3", "Осколки Портала: %d из 3") % row.shards, 15, SHARD)
+	_say(_text("Seed %d", "Сид %d") % row.seed, 14, ELExpeditionLook.MUTED)
+	if not row.daily.is_empty(): _act(_text("Copy the result", "Скопировать результат"), "CopyResult", func(): DisplayServer.clipboard_set(_shared_result(row)))
+	else: _act(_text("Copy the seed", "Скопировать сид"), "CopySeed", func(): DisplayServer.clipboard_set(str(row.seed)))
+
+func _shared_result(row: Dictionary) -> String:
+	return "\n".join([_text("Ether Expedition, daily road %s", "Эфирная экспедиция, дорога дня %s") % _date_text(row.daily), "%s · %s" % [_past_name(row), _difficulty_name(row.difficulty)], _past_result(row)])
+
+func _best_trial() -> int:
+	return ELExpeditionTrials.best_of(str(_starters[_starter].id)) if _starter < _starters.size() else -1
+
+func _preset() -> Dictionary: return _hero_books[_book]
+
+func _find_books() -> void:
+	_hero_books.clear()
+	if _starters.is_empty(): return
+	_hero_books.append(_starters[_starter])
+	_hero_books.append_array(ELExpeditionBooks.of(profile, _starters[_starter]))
+	_book = clampi(_book, 0, _hero_books.size() - 1)
+
+## The picked hero's books in a row; a closed one can be read but not taken.
+func _lay_books() -> void:
+	var shelf := _stage.get_node_or_null("Books") as Control
+	if shelf == null: return
+	for child: Node in shelf.get_children():
+		shelf.remove_child(child)
+		child.queue_free()
+	var gap := 12.0
+	var wide := (shelf.size.x - gap * maxf(0, _hero_books.size() - 1)) / maxf(1, _hero_books.size())
+	for index in _hero_books.size():
+		var id := str(_hero_books[index].id)
+		var open := ELExpeditionBooks.is_open(_hero_books[index])
+		var won := int(_records.get(id, -1))
+		var spec := {"title": ELExpeditionBooks.title(profile, id), "body": ELExpeditionBooks.way(profile, id), "reason": ELExpeditionBooks.key_text(profile, _hero_books[index]),
+			"icon": _spell_icon(_cover(_hero_books[index])), "sign": "book", "ink": ELExpeditionLook.FACTION.get(str(_hero_books[index].faction), ELExpeditionLook.TITLE), "disabled": not open}
+		if won >= 0: spec.title += " · " + ELExpeditionTrials.title(profile, str(ELExpeditionTrials.LEVELS[won]))
+		var tab := ELExpeditionOffer.line(profile, spec)
+		tab.name = "Book_" + id
+		tab.picked = index == _book
+		tab.pressed.connect(func(): _choose_book(index))
+		_put(tab, Rect2(index * (wide + gap), 0, wide, shelf.size.y), shelf)
+
+## The spell on a book's cover: the one it has most of, a creature before others.
+func _cover(preset: Dictionary) -> String:
+	if not str(preset.get("cover", "")).is_empty(): return str(preset.cover)
+	var result: String = preset.cards[0]
+	for card: String in preset.cards:
+		var more: int = preset.cards.count(card) - preset.cards.count(result)
+		if more > 0 or (more == 0 and ELExpeditionBuilds.is_creature(profile, card) and not ELExpeditionBuilds.is_creature(profile, result)): result = card
+	return result
+
+func _choose_book(index: int) -> void:
+	_book = index
+	_selected = {}
+	for other in _hero_books.size(): (_stage.get_node("Books/Book_" + str(_hero_books[other].id)) as ELExpeditionOffer).picked = other == index
+	_draw_dock()
+	_draw_info()
+	if Input.is_action_pressed("ui_accept"): _focus_commit()
+
+## The next road for this hero: one step beyond the hardest one won.
+## The difficulty a new journey would have now.
+func trial() -> int: return maxi(0, ELExpeditionTrials.LEVELS.find(_difficulty))
+
+func _suggest_trial() -> void:
+	if not _difficulty_chosen: _difficulty = str(ELExpeditionTrials.LEVELS[clampi(_best_trial() + 1, 0, ELExpeditionTrials.LEVELS.size() - 1)])
 
 func _choose_starter(index: int) -> void:
+	if index != _starter: _book = 0
 	_starter = index
+	_find_books()
+	_lay_books()
+	_suggest_trial()
+	var trials := _stage.get_node_or_null("Trials") as ELExpeditionTrialPicker
+	if trials != null:
+		trials.difficulty = _difficulty
+		trials.best = _best_trial()
+		trials.refresh()
 	_selected = {}
 	for other in _starters.size(): (_stage.get_node("Starter_" + str(_starters[other].id)) as ELExpeditionOffer).picked = other == index
 	_draw_dock()
@@ -1250,10 +1661,10 @@ func _choose_starter(index: int) -> void:
 	if Input.is_action_pressed("ui_accept"): _focus_commit()
 
 func _begin() -> void:
-	if run != null or _starters.is_empty() or _dialog.visible: return
+	if run != null or _starters.is_empty() or _dialog.visible or not ELExpeditionBooks.is_open(_preset()): return
 	var number := _read_seed(_seed)
 	if number == INVALID_SEED: return
-	var launch := func(): started.emit(str(_starters[_starter].id), number, _difficulty)
+	var launch := func(): started.emit(str(_preset().id), number, _difficulty)
 	if not ELExpeditionRun.has_save():
 		launch.call()
 		return
@@ -1361,6 +1772,7 @@ func _book_spells(area: Rect2) -> void:
 	curve.profile = profile
 	curve.cards = run.deck
 	curve.opening = run.opening_spell if run.practiced() else ""
+	curve.marks = _page_marks()
 	curve.picked.connect(func(card: String): _select({"kind": "page", "id": card}))
 	_put(curve, field)
 
@@ -1472,6 +1884,7 @@ func _duel_lines(lines: VBoxContainer) -> void:
 	lines.add_child(ELExpeditionLook.heading(_text("Next duel · hero level %d", "Следующий бой · уровень героя %d") % int(preview.level), 19))
 	lines.add_child(ELExpeditionLook.label(_text("Base level %d", "Базовый уровень %d") % int(preview.base_level), 15, ELExpeditionLook.MUTED))
 	for bonus: String in preview.bonus_lines: lines.add_child(ELExpeditionLook.label(bonus, 15, ELExpeditionLook.GOOD))
+	for line: String in preview.get("build_lines", []): lines.add_child(ELExpeditionLook.label(line, 14, INSCRIBED))
 	var opening := run.opening_details() if run.practiced() else {}
 	if not opening.is_empty():
 		lines.add_child(ELExpeditionLook.label(str(preview.get("opening_line", "")), 15, ELExpeditionLook.GOLD))
@@ -1520,6 +1933,9 @@ func _stage_opponent() -> void:
 		var key := str(ELHeroSkills.definition(profile, skill, int(foe.skills[skill])).get("Name", ""))
 		var name := profile.text(key).strip_edges()
 		if not name.is_empty() and name != key: skills.append(name)
+	if run.building():
+		if _view == "opponent" and run.returns_at(_view_room): lines.add_child(ELExpeditionLook.label(run.returning_text(), 15, ELExpeditionRoad.RETURNING.lightened(0.35)))
+		for line: String in ELExpeditionBuilds.foe_lines(profile, foe): lines.add_child(ELExpeditionLook.label(line, 15, INSCRIBED))
 	if not skills.is_empty(): lines.add_child(ELExpeditionLook.label(_text("Skills: %s", "Навыки: %s") % ", ".join(skills), 15, ELExpeditionLook.MUTED))
 	lines.add_child(ELExpeditionLook.heading(_text("Their spellbook · %d", "Книга соперника · %d") % foe.cards.size(), 18))
 	var curve := CostCurve.new()
@@ -1527,6 +1943,8 @@ func _stage_opponent() -> void:
 	curve.prefix = "FoePage_"
 	curve.profile = profile
 	curve.cards = foe.cards
+	curve.marks = _ink_marks(foe.get("marks", {}))
+	if foe.has("champion"): curve.marks[foe.champion.card] = [ELExpeditionLook.GOLD] + curve.marks.get(foe.champion.card, [])
 	curve.picked.connect(func(card: String): _select({"kind": "foe_page", "id": card}))
 	_put(curve, Rect2(side + 12, top + brief + 10, _stage.size.x - side - 12, _stage.size.y - top - brief - 10))
 
@@ -1569,14 +1987,15 @@ func _kind_text(kind: String) -> String:
 		"fight": return _text("Win gold and a spell reward.", "Победите, чтобы получить золото и заклинание.") if run.expanded() else _text("Win a spell reward.", "Победите, чтобы получить заклинание.")
 		"elite": return _room_hint("elite") if run.expanded() else _text("Fight for a wider selection of spells.", "Победите, чтобы получить больше заклинаний на выбор.")
 		"event": return _text("Make a choice with lasting effects.", "Примите решение, которое повлияет на весь поход.")
-		"rest": return _text("Heal or refine your spellbook.", "Вылечитесь или измените книгу заклинаний.")
+		"rest": return _text("Rest to gain maximum life, or refine your spellbook.", "Отдохните, чтобы увеличить максимум здоровья, или измените книгу заклинаний.") if run.building() else _text("Heal or refine your spellbook.", "Вылечитесь или измените книгу заклинаний.")
 		"boss": return _text("The act's guardian. Win to go on.", "Страж акта. Победите, чтобы идти дальше.")
 	return _room_hint(kind)
 
 func _trail(lines: VBoxContainer) -> void:
 	for chapter: Dictionary in run.journey():
 		var cleared: bool = chapter.act < run.act or run.phase == "won"
-		lines.add_child(ELExpeditionLook.heading((_text("Act %d · cleared", "Акт %d · пройден") if cleared else _text("Act %d", "Акт %d")) % chapter.act, 18, ELExpeditionLook.GOLD))
+		var name := _text("Act %d", "Акт %d") % chapter.act if chapter.act <= ELExpeditionRun.ACTS else _text("Beyond the Portal", "За Порталом")
+		lines.add_child(ELExpeditionLook.heading(name + (_text(" · cleared", " · пройден") if cleared else ""), 18, ELExpeditionLook.GOLD))
 		if not chapter.recorded: lines.add_child(ELExpeditionLook.label(_text("Route details are unavailable for this act.", "Сведения о маршруте этого акта недоступны."), 15, ELExpeditionLook.MUTED))
 		elif chapter.rooms.is_empty(): lines.add_child(ELExpeditionLook.label(_text("No rooms visited yet.", "Комнаты ещё не посещены."), 15, ELExpeditionLook.MUTED))
 		else:
@@ -1590,8 +2009,10 @@ func _trail(lines: VBoxContainer) -> void:
 			lines.add_child(ELExpeditionLook.label(" › ".join(names), 13, ELExpeditionLook.MUTED))
 
 func _stage_result() -> void:
-	var won := run.phase == "won"
-	var heading := ELExpeditionLook.heading(_text("White Lord defeated", "Белый Лорд побеждён") if won else _text("The expedition falls", "Экспедиция пала"), 40, ELExpeditionLook.GOLD if won else Color("ee8f78"), false)
+	# Whoever fell beyond the Portal had won the road already.
+	var beyond := run.act > ELExpeditionRun.ACTS
+	var won := run.phase == "won" or beyond
+	var heading := ELExpeditionLook.heading((_text("The Portal is yours", "Портал ваш") if beyond and run.phase == "won" else _text("The road is won", "Поход выигран") if run.building() else _text("White Lord defeated", "Белый Лорд побеждён")) if won else _text("The expedition falls", "Экспедиция пала"), 40, ELExpeditionLook.GOLD if won else Color("ee8f78"), false)
 	heading.name = "Verdict"
 	_put(heading, Rect2(2, 0, _stage.size.x, 52))
 	var foe := run.opponent_at(run.current)
@@ -1607,7 +2028,16 @@ func _stage_result() -> void:
 		card.pressed.connect(_show_opponent.bind(run.current))
 		_put(card, Rect2(0, 62, side - 12, _stage.size.y - 62))
 	var lines := _text_panel(Rect2(side, 62, _stage.size.x - side, _stage.size.y - 62), "JourneyLog")
-	lines.add_child(ELExpeditionLook.label(_text("You survived all three acts. The expedition is complete.", "Вы прошли все три акта. Экспедиция завершена.") if won else _text("Your journey ended in this battle.", "Ваш поход закончился в этом бою."), 17))
+	if won and run.building() and run.daily.is_empty() and run.trial() < ELExpeditionTrials.LEVELS.size() - 1:
+		var next := ELExpeditionLook.label(_text("You won the road: %s. A harder one awaits: %s", "Пройден путь: %s. Впереди путь труднее: %s") % [_difficulty_name(run.difficulty), _difficulty_name(str(ELExpeditionTrials.LEVELS[run.trial() + 1]))], 17, ELExpeditionLook.GOLD)
+		next.name = "NextTrial"
+		lines.add_child(next)
+	if beyond: lines.add_child(ELExpeditionLook.label(_text("You passed the last guardian and defeated the keeper of the Portal. Nothing lies further.", "Вы миновали последнего стража и победили хранительницу Портала. Дальше пути нет.") if run.phase == "won" else _text("You passed all three acts and fell beyond the Portal. The victory remains yours.", "Вы прошли все три акта и пали за Порталом. Победа остаётся за вами."), 17, SHARD))
+	else: lines.add_child(ELExpeditionLook.label(_text("You survived all three acts. The expedition is complete.", "Вы прошли все три акта. Экспедиция завершена.") if won else _text("Your journey ended in this battle.", "Ваш поход закончился в этом бою."), 17))
+	if run.phase == "lost" and run.building() and run.daily.is_empty():
+		var grudge := ELExpeditionLook.label(_text("%s will wait for your next hero, with this book beside them.", "%s встретит вашего следующего героя, и эта книга будет лежать рядом.") % str(foe.get("title", "")), 16, ELExpeditionRoad.RETURNING.lightened(0.35))
+		grudge.name = "Grudge"
+		lines.add_child(grudge)
 	_trail(lines)
 
 func _ask_retry() -> void:
@@ -1645,7 +2075,9 @@ func _draw_info(glance := {}) -> void:
 		_info_save()
 		return
 	if run == null:
-		_info_start()
+		if _unnamed(): return
+		if _view == "history": _info_past()
+		else: _info_start()
 		return
 	var what := glance if not glance.is_empty() else _selected
 	match str(what.get("kind", "")):
@@ -1734,11 +2166,15 @@ func _card_lines(card: String) -> void:
 
 func _info_page(card: String, mine: bool, stored: bool) -> void:
 	_card_lines(card)
-	if not mine: return
+	if not mine:
+		if run.building():
+			for line: String in ELExpeditionBuilds.foe_lines(profile, _shown_foe(), card): _say(line, 15, INSCRIBED)
+		return
+	for line: String in run.page_lines(card): _say(line, 15, INSCRIBED)
 	_say(_owned_context(card), 14, ELExpeditionLook.GOLD)
 	if run.evolved(): _say(_study_context(card), 14, Color("86bccb"))
 	if stored: _say(_text("In reserve: not drawn in duels. Swap it into your book for free at a camp or the Last Haven.", "В запасе: не приходит в руку. На привале или Последнем привале её можно бесплатно вернуть в книгу."), 14, ELExpeditionLook.MUTED)
-	else: _say(_text("%d casts per duel from these copies.", "Применений за бой у этих копий: %d.") % (run.deck.count(card) * run.charges_per_page()), 14, ELExpeditionLook.MUTED)
+	else: _say(_text("%d casts per duel from these copies.", "Применений за бой у этих копий: %d.") % (run.deck.count(card) * (run.charges_per_page() + (ELExpeditionBuilds.extra_charges(run.deck, run.relics) if run.building() else 0))), 14, ELExpeditionLook.MUTED)
 	if run.practiced() and card == run.opening_spell:
 		var opening := run.opening_details()
 		_say(_text("Opening spell · %s", "Стартовое заклинание · %s") % str(opening.status), 15, ELExpeditionLook.GOOD if bool(opening.active) else ELExpeditionLook.WARN, "OpeningSpellDetails")
@@ -1747,6 +2183,23 @@ func _info_page(card: String, mine: bool, stored: bool) -> void:
 
 func _info_gear(kind: String, id: String) -> void:
 	match kind:
+		"shards":
+			_title(_text("Portal Shards", "Осколки Портала"), SHARD, null, "%d / 3" % run.shards.size())
+			_say(_text("With all three, a Portal opens once the last guardian falls. Beyond it wait two harder duels.", "Когда у вас будут все три, за последним стражем откроется Портал. За ним ждут ещё два боя, труднее прежних."))
+			for entry: Array in [["camp", _text("At a camp, instead of resting", "На привале, вместо отдыха")], ["vault", _text("In a treasury, instead of a relic", "В сокровищнице, вместо реликвии")], ["elite", _text("With an elite: choose the Shard Bearer", "У элиты: выберите Хранителя осколка")]]:
+				_say(("✓ " if entry[0] in run.shards else "· ") + str(entry[1]), 15, SHARD if entry[0] in run.shards else ELExpeditionLook.MUTED)
+		"champion":
+			_card_lines(id)
+			_say(run.champion_line(), 16, ELExpeditionLook.GOLD, "ChampionDetails")
+			for key: String in run.card_engravings(id): _say(ELExpeditionBuilds.line(profile, str(run.preset.faction), key, id), 15, INSCRIBED)
+			_say(_text("Every summon of it arrives this strong. It grows after elites and guardians, at camps and with the Beast Handler.", "Таким сильным приходит каждый его призыв. Он растёт после элиты и стражей, на привалах и у Погонщика монстров."), 14, ELExpeditionLook.MUTED)
+			if run.owned_copies(id) == 0: _say(_text("You no longer own its page.", "Его страницы у вас больше нет."), 14, ELExpeditionLook.WARN)
+		"inscriptions":
+			_title(_text("Inscriptions", "Надписи"), INSCRIBED, null, "%d / %d" % [run.engraving_count(), ELExpeditionBuilds.LIMIT])
+			_say(_text("An inscription works on every page of its spell, each time it is cast or its creature dies.", "Надпись действует на всех страницах заклинания при каждом применении или гибели создания."), 14, ELExpeditionLook.MUTED)
+			for card: String in run.engravings:
+				_say(ELEncyclopaedia.name(profile, card) + ("" if card in run.deck else _text(" (not in your book)", " (нет в книге)")), 15, ELExpeditionLook.INK if card in run.deck else ELExpeditionLook.MUTED)
+				for key: String in run.engravings[card]: _say(ELExpeditionBuilds.line(profile, str(run.preset.faction), key, card), 14, INSCRIBED)
 		"relic", "legacy":
 			for item: Dictionary in (run.relic_details() if kind == "relic" else run.keystone_details()):
 				if str(item.id) != id: continue
@@ -1760,6 +2213,13 @@ func _info_gear(kind: String, id: String) -> void:
 				_say(str(power.description))
 				_say(str(power.get("context", "")), 14, ELExpeditionLook.MUTED)
 				_say(_text("Prepare or set powers aside for free at a camp or the Last Haven.", "Готовить и откладывать силы можно бесплатно на привале или Последнем привале."), 14, ELExpeditionLook.GOLD)
+		"theme":
+			var kin: Array = ELExpeditionThemes.all(profile).get(id, [])
+			_title(ELExpeditionThemes.title(profile, id), KINDRED, _spell_icon(str(kin[0])) if not kin.is_empty() else null, _text("Your book's theme", "Тема вашей книги"))
+			_say(_text("Traders and battles often bring you pages of this kind, whoever's magic they are. Choose another theme at a camp or a merchant.", "Торговцы и бои часто приносят вам такие страницы, чья бы это ни была магия. Сменить тему можно на привале или у торговца."))
+			var names: PackedStringArray = []
+			for code: String in kin: names.append(ELEncyclopaedia.name(profile, code))
+			_say(_text("Its spells: %s", "Её заклинания: %s") % ", ".join(names), 14, ELExpeditionLook.MUTED)
 		"school":
 			var study := run.study_details()
 			_title(str(study.title), Color("86bccb"), _spell_icon(str(study.cards[0])) if not study.cards.is_empty() else null, _text("Your school", "Ваша школа"))
@@ -1800,6 +2260,8 @@ func _foe_lines(foe: Dictionary, tall := 176.0) -> void:
 	_title(str(foe.title), ELExpeditionLook.FACTION.get(str(foe.get("faction", "White")), ELExpeditionLook.TITLE), ELExpeditionLook.foe_face(profile, foe) if _compact else null,
 		_text("%d life · level %d", "%d здоровья · уровень %d") % [foe.health, foe.level])
 	_say(_foe_hint(foe), 15)
+	if run != null and run.building():
+		for line: String in ELExpeditionBuilds.foe_lines(profile, foe): _say(line, 14, INSCRIBED)
 
 func _info_room(id: String) -> void:
 	var room := {}
@@ -1811,7 +2273,8 @@ func _info_room(id: String) -> void:
 	var open := id in run.available()
 	var fighting := run.phase == "battle" and id == run.current
 	var ahead := id in run.upcoming()
-	var foe := run.opponent_at(id) if ahead or fighting or kind == "boss" else {}
+	var returning := run.building() and run.returns_at(id)
+	var foe := run.opponent_at(id) if ahead or fighting or kind == "boss" or returning else {}
 	if foe.is_empty():
 		_info_picture({"rest": "camp", "shop": "merchant", "treasure": "treasure", "event": "crossroads"}.get(kind, ""))
 		var row := HBoxContainer.new()
@@ -1825,6 +2288,7 @@ func _info_room(id: String) -> void:
 		_say(_kind_text(kind))
 	else:
 		_foe_lines(foe)
+		if returning and not run.nemesis_done: _say(run.returning_text(), 15, ELExpeditionRoad.RETURNING.lightened(0.35), "ReturningEnemy")
 		_say(_room_reward(kind), 14, ELExpeditionLook.GOLD)
 		_act(_text("Inspect their book", "Изучить книгу соперника"), "InspectRoom", (_show_guardian.bind(run.act) if kind == "boss" else _show_opponent.bind(id)))
 	if ahead and run.evolved() and run.is_detour(id): _say(_detour_hint(), 14, Color("7fd8cc"))
@@ -1861,7 +2325,8 @@ func _info_idle() -> void:
 		return
 	if run.finished():
 		_info_picture(run.picture())
-		_title(_text("Seed %d", "Сид %d") % run.seed_value)
+		_title(_text("Seed %d", "Сид %d") % run.seed_value if run.daily.is_empty() else _text("Daily road · %s", "Дорога дня · %s") % _date_text(run.daily))
+		for twist: String in run.twists: _say(ELExpeditionDaily.title(profile, twist) + ". " + ELExpeditionDaily.rule(profile, twist), 14, ELExpeditionLook.MUTED)
 		_say(_text("Difficulty: %s", "Сложность: %s") % _difficulty_name(run.difficulty), 15, ELExpeditionLook.GOLD)
 		_say(_text("Your final book lies below. Pick a page to read it.", "Внизу лежит ваша последняя книга. Выберите страницу, чтобы прочитать её."), 15, ELExpeditionLook.MUTED)
 		return
@@ -1876,12 +2341,12 @@ func _info_idle() -> void:
 		var service := _first_of(_group)
 		_say(_group_text(_group, service))
 		if service.has("cost"): _say(_text("Gold %d → %d", "Золото %d → %d") % [run.gold, run.gold - int(service.cost)], 17, ELExpeditionLook.GOLD)
-		if int(service.get("life_cost", 0)) > 0: _say(_text("Life %d → %d", "Здоровье %d → %d") % [run.health, run.health - int(service.life_cost)], 17, ELExpeditionLook.LIFE)
+		if int(service.get("life_cost", 0)) > 0: _say((_text("Maximum life %d → %d", "Максимум здоровья %d → %d") if run.building() else _text("Life %d → %d", "Здоровье %d → %d")) % [run.health, run.health - int(service.life_cost)], 17, ELExpeditionLook.LIFE)
 	elif _stage.find_child("Scene", true, false) == null and _stage.find_child("PlacementStory", true, false) == null: _say(str(summary.get("description", "")))
 	var foe := run.opponent_at(run.current) if not placing and run.phase in ["haven", "elite_gate", "event"] else {}
 	if not placing and foe.is_empty() and not _compact: _say(_text("Select an offer to read it in full. Nothing is taken until you confirm it here.", "Выберите предложение, чтобы прочитать его целиком. Оно вступит в силу только после подтверждения здесь."), 14, ELExpeditionLook.MUTED)
 	if not run.pending_relic.is_empty():
-		var incoming := ELExpeditionContent.relic(profile, run.pending_relic, run.balanced())
+		var incoming := ELExpeditionContent.relic(profile, run.pending_relic, run.balanced(), run.building())
 		_title(str(incoming.get("title", "")), Color("c9a2ea"), ELExpeditionLook.item_icon(run.pending_relic), _text("You will receive", "Вы получите"))
 		_say(str(incoming.get("description", "")), 15, ELExpeditionLook.INK, "IncomingRelic")
 		_say(run.relic_status(run.pending_relic), 14, ELExpeditionLook.GOLD)
@@ -1916,6 +2381,9 @@ func _info_choice(option: Dictionary) -> void:
 	elif not recipe.is_empty(): _artifact_lines(recipe, -1 if str(option.artifact_action) == "project" else int(option.get("charges_after", recipe.capacity)))
 	elif not card.is_empty() and profile.table("CombatSpells").has(card) and not (placing and id in ["add", "reserve_add"]):
 		_card_lines(card)
+		for line: String in run.page_notes(card): _say(line, 14, KINDRED)
+		for line: String in run.page_lines(card): _say(line, 15, INSCRIBED)
+		if option.has("inscription_line"): _say(_text("New inscription: %s", "Новая надпись: %s") % str(option.inscription_line), 15, INSCRIBED, "InscriptionLine")
 		if run.owned_copies(card) > 0 and not placing: _say(_owned_context(card), 14, ELExpeditionLook.MUTED)
 		if run.evolved(): _say(_study_context(card), 14, Color("86bccb"))
 		# The spell's own rules are already above.
@@ -1923,6 +2391,15 @@ func _info_choice(option: Dictionary) -> void:
 	else:
 		var spec := _spec(option)
 		_title(str(spec.title), spec.get("ink", ELExpeditionLook.TITLE), spec.get("icon"), str(spec.get("tag", "")))
+		if prefix == "folio":
+			description = ""
+			var told: Array[String] = []
+			for page: String in option.pages:
+				if page in told: continue
+				told.append(page)
+				_say("%s%s · %s" % [ELEncyclopaedia.name(profile, page), " ×%d" % option.pages.count(page) if option.pages.count(page) > 1 else "", _text("%d ether", "%d ед. эфира") % ELEncyclopaedia.cost(profile, page)], 16, ELExpeditionLook.INK)
+				_say(_rules_text(page), 14, ELExpeditionLook.MUTED)
+				for line: String in run.page_notes(page): _say(line, 14, KINDRED)
 	if prefix == "elite":
 		var foe := run.elite_preview(run.current, id.get_slice(":", 1))
 		if not foe.is_empty(): _act(_text("Inspect this opponent", "Изучить этого противника"), "InspectElite_" + id.get_slice(":", 1), _show_opponent.bind(run.current, id.get_slice(":", 1)))
@@ -1940,7 +2417,7 @@ func _info_choice(option: Dictionary) -> void:
 		_say(told, 15, ELExpeditionLook.GOOD, "BookChangePreview")
 	if option.has("cost") and reason != _text("Already bought here.", "Уже куплено здесь."):
 		_say(_text("Gold %d → %d", "Золото %d → %d") % [run.gold, run.gold - int(option.cost)] if run.gold >= int(option.cost) else _text("Price: %d gold. You have %d.", "Цена: %d золота. У вас %d.") % [int(option.cost), run.gold], 17, ELExpeditionLook.GOLD, "PriceLine")
-	if int(option.get("life_cost", 0)) > 0: _say(_text("Life %d → %d", "Здоровье %d → %d") % [run.health, run.health - int(option.life_cost)], 17, ELExpeditionLook.LIFE)
+	if int(option.get("life_cost", 0)) > 0: _say((_text("Maximum life %d → %d", "Максимум здоровья %d → %d") if run.building() else _text("Life %d → %d", "Здоровье %d → %d")) % [run.health, run.health - int(option.life_cost)], 17, ELExpeditionLook.LIFE)
 	var shut := bool(option.get("disabled", false))
 	if shut: _say(reason, 15, ELExpeditionLook.WARN, "Reason")
 	_act(_commit_text(option), "Commit", _commit, true, shut or _glancing)
@@ -1977,13 +2454,20 @@ func _commit_text(option: Dictionary) -> String:
 	match prefix:
 		"card", "library_card", "buy_card": return _text("Choose its place", "Выбрать место в книге")
 		"craft": return _change_action(option)
-		"relic": return _text("Take this relic", "Взять реликвию")
+		"relic", "rare_relic": return _text("Take this relic", "Взять реликвию")
+		"engrave_select": return _text("Choose the page", "Выбрать страницу")
+		"champion_select": return _text("Choose the creature", "Выбрать создание")
 		"buy_relic", "vault_buy": return _text("Buy this relic", "Купить реликвию")
 		"broker_select": return _text("Choose what to trade", "Выбрать, что отдать")
 		"broker_exchange": return _text("Make the trade", "Обменять")
 		"keystone": return _text("Learn this power", "Изучить силу") if option.has("ability") else _text("Keep this legacy", "Взять наследие")
 		"elite", "challenge": return _text("Accept the duel", "Принять бой")
-		"enter_guardian": return _text("Face White Lord", "Бросить вызов Белому Лорду")
+		"enter_guardian": return _text("Begin the last duel", "Начать последний бой") if run.building() else _text("Face White Lord", "Бросить вызов Белому Лорду")
+		"fallen": return _text("Choose its place", "Выбрать место в книге")
+		"fallen_leave": return _text("Leave the book", "Оставить книгу")
+		"shard": return _text("Take the shard", "Взять осколок")
+		"portal_enter": return _text("Step through", "Войти")
+		"portal_leave": return _text("Finish the journey", "Завершить поход")
 		"refocus": return _text("Change school", "Сменить школу")
 		"study": return _text("Choose this school", "Выбрать школу") if not option.has("card") else _text("Choose its place", "Выбрать место в книге")
 		"heal": return _text("Rest and move on", "Отдохнуть и идти дальше")
@@ -1995,28 +2479,43 @@ func _commit_text(option: Dictionary) -> String:
 	return _text("Choose this", "Выбрать")
 
 func _result_actions() -> void:
+	if not run.daily.is_empty(): _act(_text("Copy the result", "Скопировать результат"), "CopyResult", func(): DisplayServer.clipboard_set(_shared_result(ELExpeditionLegacy.entry_of(run))))
 	_act(_text("Copy the seed", "Скопировать сид"), "CopySeed", func(): DisplayServer.clipboard_set(str(run.seed_value)))
 	_act(_text("Retry this seed", "Повторить сид"), "RetryRoute", _ask_retry)
 	_act(_text("New expedition", "Новая экспедиция"), "NewExpedition", func(): show_run(null), true)
 
 func _info_start() -> void:
 	if _starters.is_empty(): return
-	if str(_selected.get("kind", "")) == "page": _card_lines(str(_selected.id))
+	if str(_selected.get("kind", "")) == "page":
+		_card_lines(str(_selected.id))
+		for key: String in _preset().get("marks", {}).get(str(_selected.id), []): _say(ELExpeditionBuilds.line(profile, str(_preset().faction), key, str(_selected.id)), 15, INSCRIBED)
 	elif str(_selected.get("kind", "")) == "gear":
-		var rank := int(_starting_skills(_starters[_starter]).get(str(_selected.id), 0))
+		var rank := int(_starting_skills(_preset()).get(str(_selected.id), 0))
 		var lines := ELHeroSkills.tooltip(profile, str(_selected.id), rank).split("\n")
 		_title(_hero_skill_title(str(_selected.id), rank), ELExpeditionLook.GOLD, _skill_icon(str(_selected.id), rank), _text("Skill · rank %d", "Навык · ступень %d") % (rank + 1))
 		_say("\n".join(lines.slice(1)))
 	else:
-		var preset := _starters[_starter]
+		var preset := _preset() if _view != "daily" else _day_preset()
 		_title(str(preset.name), ELExpeditionLook.FACTION.get(str(preset.faction), ELExpeditionLook.TITLE), null, _text("%d life · level %d · %d spells", "%d здоровья · уровень %d · заклинаний: %d") % [ELExpeditionRun._life_cap(profile, preset, 1), preset.level, preset.cards.size()])
-		_say(_text("Cross three acts to reach the White Lord's citadel. Your wounds stay with you between duels. Gather spells, choose your battles, and learn from the guardians you defeat.", "Пройдите три акта до цитадели Белого Лорда. Раны остаются с вами между боями. Собирайте заклинания, выбирайте сражения и учитесь у побеждённых стражей."))
+		if _view != "daily" and not ELExpeditionBooks.is_open(preset): _say(ELExpeditionBooks.key_text(profile, preset), 16, ELExpeditionLook.WARN, "BookClosed")
+		if _hero_books.size() > 1: _say(ELExpeditionBooks.way(profile, str(preset.id)), 16, ELExpeditionLook.GOLD, "BookWay")
+		_say(_starter_mix(preset), 14, ELExpeditionLook.MUTED)
+		if _view == "daily":
+			_say(_difficulty_name(str(_day.difficulty)), 16, ELExpeditionLook.GOLD)
+			_say("\n".join(ELExpeditionTrials.rules(profile, str(_day.difficulty))), 14, ELExpeditionLook.MUTED, "DifficultyDescription")
+			_act(_text("Take the daily road", "Отправиться по дороге дня"), "Commit", _begin_daily, true)
+			return
+		_say(_text("Cross three acts and defeat the last guardian. You start every duel at full life. Gather spells, choose your battles, and learn from the guardians you defeat.", "Пройдите три акта и победите последнего стража. Каждый бой вы начинаете с полным здоровьем. Собирайте заклинания, выбирайте сражения и учитесь у побеждённых стражей."))
 		if not _compact: _say(_text("The starting spellbook lies below. Pick a page to read it.", "Внизу лежит стартовая книга. Выберите страницу, чтобы прочитать её."), 14, ELExpeditionLook.MUTED)
 		_say(_difficulty_name(_difficulty), 16, ELExpeditionLook.GOLD)
-		_say(_difficulty_description(_difficulty), 14, ELExpeditionLook.MUTED, "DifficultyDescription")
+		_say("\n".join(ELExpeditionTrials.rules(profile, _difficulty)), 14, ELExpeditionLook.MUTED, "DifficultyDescription")
+		var best := _best_trial()
+		if best >= 0: _say(_text("Hardest road won with this hero: %s", "Самый трудный путь, пройденный этим героем: %s") % ELExpeditionTrials.title(profile, str(ELExpeditionTrials.LEVELS[best])), 14, ELExpeditionLook.GOOD, "BestTrial")
+		var with_book := int(_records.get(str(preset.id), -1))
+		if with_book >= 0 and _hero_books.size() > 1: _say(_text("Hardest road won with this book: %s", "Самый трудный путь, пройденный с этой книгой: %s") % ELExpeditionTrials.title(profile, str(ELExpeditionTrials.LEVELS[with_book])), 14, ELExpeditionLook.GOOD, "BestWithBook")
 	var invalid := _read_seed(_seed) == INVALID_SEED
 	if invalid: _say(_text("Enter a whole number from 0 to 4294967295.", "Введите целое число от 0 до 4294967295."), 15, ELExpeditionLook.WARN, "SeedError")
-	_act(_text("Begin expedition", "Начать экспедицию"), "Commit", _begin, true, invalid)
+	_act(_text("Begin expedition", "Начать экспедицию"), "Commit", _begin, true, invalid or not ELExpeditionBooks.is_open(_preset()))
 
 func _info_save() -> void:
 	_title(_text("Not saved", "Не сохранено"), ELExpeditionLook.WARN)
@@ -2159,6 +2658,7 @@ class CostCurve extends Control:
 	var profile: ELProfile
 	var cards: Array = []
 	var opening := ""
+	var marks := {}
 	var _columns: Array = []
 
 	func _ready() -> void: resized.connect(_build)
@@ -2210,6 +2710,7 @@ class CostCurve extends Control:
 				page.name = prefix + str(entry[0])
 				page.count = entry[2]
 				page.marked = entry[0] == opening
+				page.marks = marks.get(entry[0], [])
 				page.tooltip_text = ELEncyclopaedia.name(profile, entry[0])
 				page.accessibility_name = page.tooltip_text
 				page.pressed.connect(func(): picked.emit(str(entry[0])))
@@ -2241,10 +2742,16 @@ class Bar extends Control:
 
 	func _text(en: String, ru: String) -> String: return screen._text(en, ru)
 
+	func _act_text(run: ELExpeditionRun) -> String:
+		return _text("Act %d of 3", "Акт %d из 3") % run.act if run.act <= ELExpeditionRun.ACTS else _text("Beyond the Portal", "За Порталом")
+
+	## Every duel starts at full life, so on the road there is one number.
+	func _whole(run: ELExpeditionRun) -> bool: return run.building() and run.phase != "lost"
+
 	func spoken() -> String:
 		var run := screen.run
 		if run == null: return _text("Ether Expedition", "Эфирная экспедиция")
-		var lines: PackedStringArray = [_text("Life %d / %d", "Здоровье %d / %d") % [run.health, run.max_health], _text("Act %d of 3", "Акт %d из 3") % run.act]
+		var lines: PackedStringArray = [_text("Life %d", "Здоровье %d") % run.max_health if _whole(run) else _text("Life %d / %d", "Здоровье %d / %d") % [run.health, run.max_health], _act_text(run)]
 		if run.expanded(): lines.insert(1, _text("Gold %d", "Золото %d") % run.gold)
 		if run.balanced(): lines.append(screen._difficulty_name(run.difficulty))
 		lines.append(_text("Seed %d", "Сид %d") % run.seed_value)
@@ -2265,13 +2772,18 @@ class Bar extends Control:
 		var face := ELExpeditionLook.hero_face(screen.profile, ELDuelPresets.default_template(screen.profile, str(run.preset.get("faction", ""))))
 		if ELExpeditionLook.draw_face(self, face, Vector2(x + 22, 28), 22.0): draw_arc(Vector2(x + 22, 28), 22.5, 0, TAU, 40, ELExpeditionLook.FACTION.get(str(run.preset.get("faction", "")), ELExpeditionLook.GOLD), 2.5, true)
 		x += 58.0
-		ELExpeditionLook.draw_icon(self, "life", Vector2(x + 8, 20), 12.0)
-		draw_string(font, Vector2(x + 24, 26), "%d / %d" % [run.health, run.max_health], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ELExpeditionLook.INK)
-		var part := clampf(float(run.health) / maxf(1.0, run.max_health), 0.0, 1.0)
-		draw_rect(Rect2(x, 36, 124, 9), Color("000000c0"))
-		draw_rect(Rect2(x + 1, 37, 122 * part, 7), ELExpeditionLook.LIFE if part > 0.34 else Color("ff5a48"))
-		draw_rect(Rect2(x, 36, 124, 9), Color("6b5836"), false, 1.0)
-		x += 146.0
+		if _whole(run):
+			ELExpeditionLook.draw_icon(self, "life", Vector2(x + 7, 28), 14.0)
+			draw_string(font, Vector2(x + 25, 35), str(run.max_health), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ELExpeditionLook.INK)
+			x += 48.0 + font.get_string_size(str(run.max_health), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		else:
+			ELExpeditionLook.draw_icon(self, "life", Vector2(x + 8, 20), 12.0)
+			draw_string(font, Vector2(x + 24, 26), "%d / %d" % [run.health, run.max_health], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ELExpeditionLook.INK)
+			var part := clampf(float(run.health) / maxf(1.0, run.max_health), 0.0, 1.0)
+			draw_rect(Rect2(x, 36, 124, 9), Color("000000c0"))
+			draw_rect(Rect2(x + 1, 37, 122 * part, 7), ELExpeditionLook.LIFE if part > 0.34 else Color("ff5a48"))
+			draw_rect(Rect2(x, 36, 124, 9), Color("6b5836"), false, 1.0)
+			x += 146.0
 		if run.expanded():
 			ELExpeditionLook.draw_icon(self, "gold", Vector2(x + 7, 28), 14.0)
 			draw_string(font, Vector2(x + 25, 35), str(run.gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ELExpeditionLook.GOLD)
@@ -2282,13 +2794,13 @@ class Bar extends Control:
 			for room: Dictionary in line:
 				if room.id == run.current: here = int(room.floor)
 		draw_line(Vector2(x - 8, 12), Vector2(x - 8, 44), Color("3a2d1b"), 1.0)
-		draw_string(serif, Vector2(x + 4, 24), _text("Act %d of 3", "Акт %d из 3") % run.act, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ELExpeditionLook.TITLE)
+		draw_string(serif, Vector2(x + 4, 24), _act_text(run), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ELExpeditionLook.TITLE)
 		for step in steps:
 			var at := Vector2(x + 9 + step * 12.0, 38)
 			var ink := ELExpeditionLook.GOLD if step < here else Color("4d4231")
 			if step == steps - 1: draw_colored_polygon(PackedVector2Array([at + Vector2(0, -6), at + Vector2(6, 0), at + Vector2(0, 6), at + Vector2(-6, 0)]), ink)
 			else: draw_circle(at, 3.8, ink, true, -1.0, true)
-		x += maxf(steps * 12.0 + 24.0, serif.get_string_size(_text("Act %d of 3", "Акт %d из 3") % run.act, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 24.0)
+		x += maxf(steps * 12.0 + 24.0, serif.get_string_size(_act_text(run), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 24.0)
 		if duel != null:
 			var preview := run.battle_preview()
 			var bonus := int(preview.level) - int(preview.base_level)
@@ -2309,5 +2821,5 @@ class Bar extends Control:
 		var needed := maxf(font.get_string_size(seed_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, font.get_string_size(level_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
 		if x + needed < right:
 			draw_line(Vector2(x - 8, 12), Vector2(x - 8, 44), Color("3a2d1b"), 1.0)
-			draw_string(font, Vector2(x + 4, 24), level_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ef9f7a") if run.difficulty == "veteran" else ELExpeditionLook.INK)
+			draw_string(font, Vector2(x + 4, 24), level_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ef9f7a") if run.difficulty == "veteran" else (ELExpeditionTrialPicker.ink(run.trial()) if run.trial() > 0 else ELExpeditionLook.INK))
 			draw_string(font, Vector2(x + 4, 43), seed_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ELExpeditionLook.MUTED)

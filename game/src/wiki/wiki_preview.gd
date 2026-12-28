@@ -91,9 +91,10 @@ static func stage(profile: ELProfile, code: String, size: Vector2i, transparent 
 
 ## A viewport holding the hero of HeroTemplates row `template` (story pages:
 ## Diamanda, the White Lord), with its battle model and skin; null when the
-## game has no such hero.
+## game has no such hero. "Shapes/<row>" shows a map figure's own look instead:
+## the campaign's heroes have theirs there, and fight with it.
 static func stage_hero(profile: ELProfile, template: String, size: Vector2i, transparent := false) -> SubViewport:
-	var row: Dictionary = profile.table("HeroTemplates").get(template, {})
+	var row: Dictionary = profile.table("Shapes").get(template.trim_prefix("Shapes/"), {}) if template.begins_with("Shapes/") else profile.table("HeroTemplates").get(template, {})
 	if row.is_empty(): return null
 	var skin := "Heroes/" + str(row.get("Texture", "")).replace("\\", "/")
 	var secondary := "Heroes/" + str(row.Texture2).replace("\\", "/") if row.has("Texture2") else ""

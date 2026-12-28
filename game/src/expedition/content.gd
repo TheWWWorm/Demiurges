@@ -6,7 +6,9 @@ extends RefCounted
 const STARTING_RELICS := ["amber_seed", "silver_scale", "glass_compass"]
 const RELIC_SHOP_PRICES := {"amber_seed": 65, "silver_scale": 45, "glass_compass": 65,
 	"hunters_badge": 60, "merchant_seal": 35, "travel_rations": 65, "pilgrims_flask": 45,
-	"aether_prism": 85, "duelists_crest": 80, "ember_purse": 45, "purifier_stone": 70, "twin_seal": 55}
+	"aether_prism": 85, "duelists_crest": 80, "ember_purse": 45, "purifier_stone": 70, "twin_seal": 55,
+	"harmony_fork": 80, "burning_lens": 85, "clan_banner": 75, "handlers_whistle": 70, "ogre_belt": 75, "book_clasp": 60,
+	"burin": 65, "spiked_gauntlet": 70, "beast_collar": 60}
 const RELICS := {
 	"amber_seed": ["Amber Seed", "Янтарное семя",
 		"Recover 2 life after every victory.", "Восстанавливает 2 ед. здоровья после каждой победы."],
@@ -32,6 +34,41 @@ const RELICS := {
 		"The one spell removal offered at each merchant is free.", "Одно удаление заклинания у каждого торговца бесплатно."],
 	"twin_seal": ["Master's Seal", "Печать мастера",
 		"You can train combat skills three times per run instead of twice.", "Можно улучшать боевые навыки трижды за поход вместо двух раз."],
+	# Rules 17: relics to build a book around (ELExpeditionBuilds).
+	"harmony_fork": ["Fork of Harmony", "Камертон Гармонии",
+		"Spell potency +2: spells you cast from your hand deal and heal 2 more, and enchantments on creatures give or take 2 more.", "Сила заклинаний +2: заклинания из руки наносят и лечат на 2 больше, а чары на созданиях дают или отнимают на 2 больше."],
+	"burning_lens": ["Burning Lens", "Зажигательная линза",
+		"Spell potency +3. Your creatures arrive with 1 less power.", "Сила заклинаний +3. Атака ваших созданий меньше на 1."],
+	"inkwell": ["Calligrapher's Inkwell", "Чернильница каллиграфа",
+		"Spell potency +1 for every 3 different sorceries and enchantments in your active book.", "Сила заклинаний +1 за каждые 3 разных колдовства и чар в боевой книге."],
+	"clan_banner": ["Clan Banner", "Знамя клана",
+		"Creatures of the race most common in your active book arrive with +1/+1.", "Создания расы, которой больше всего в боевой книге, получают +1/+1."],
+	"elder_mask": ["Elder's Mask", "Маска старейшины",
+		"Creatures of the race most common in your active book arrive with +2/+1 and First Strike.", "Создания расы, которой больше всего в боевой книге, получают +2/+1 и Первый удар."],
+	"handlers_whistle": ["Handler's Whistle", "Свисток погонщика",
+		"Your creatures that cost 2 or less arrive with +1/+1.", "Ваши создания ценой не больше 2 получают +1/+1."],
+	"war_drum": ["War Drum", "Боевой барабан",
+		"Your creatures that cost 2 or less have Haste: they can attack at once.", "Ваши создания ценой не больше 2 получают Готовность: они могут атаковать сразу."],
+	"ogre_belt": ["Ogre's Belt", "Пояс людоеда",
+		"Your creatures that cost 6 or more arrive with +2/+2 and Trample.", "Ваши создания ценой не меньше 6 получают +2/+2 и становятся кровожадными."],
+	"book_clasp": ["Heavy Clasp", "Тяжёлая застёжка",
+		"With 12 or fewer pages in your active book, every page has 3 more charges, you draw one more card every second turn, your creatures arrive with +1/+1 and spell potency is +1. Instead of a spell reward you can cut out up to two copies of one spell.", "Если в боевой книге не больше 12 страниц, у каждой страницы на 3 заряда больше, каждый второй ход вы берёте ещё одну карту, ваши создания получают +1/+1, а сила заклинаний выше на 1. Вместо заклинания в награду можно вырезать из книги до двух копий одного заклинания."],
+	"restless_hourglass": ["Restless Hourglass", "Неугомонные часы",
+		"Your active book may shrink to 5 pages. With 8 or fewer, every page has 9 more charges, you draw one more card every second turn, your creatures arrive with +2/+2 and spell potency is +2. Instead of a spell reward you can cut out up to two copies of one spell.", "Боевую книгу можно сократить до 5 страниц. Если их не больше 8, у каждой страницы на 9 зарядов больше, каждый второй ход вы берёте ещё одну карту, ваши создания получают +2/+2, а сила заклинаний выше на 2. Вместо заклинания в награду можно вырезать из книги до двух копий одного заклинания."],
+	"echoing_bell": ["Echoing Bell", "Гулкий колокол",
+		"Your Cast inscriptions take effect twice.", "Ваши надписи, действующие при призыве и применении, срабатывают дважды."],
+	"tomb_lantern": ["Tomb Lantern", "Гробничный фонарь",
+		"Your Death inscriptions take effect twice.", "Ваши надписи, действующие при гибели, срабатывают дважды."],
+	"burin": ["Engraver's Burin", "Резец гравёра",
+		"Every spell offered as a reward is inscribed. Inscriptions at merchants cost half.", "На каждом заклинании, предложенном в награду, есть надпись. Надписи у торговцев вдвое дешевле."],
+	"motley_cover": ["Motley Binding", "Пёстрый переплёт",
+		"While no two pages of your active book are the same: spell potency +1, your creatures arrive with +1/+1, and you fight one hero level higher.", "Пока в боевой книге нет одинаковых страниц: сила заклинаний +1, ваши создания получают +1/+1, а уровень героя в бою выше на один."],
+	"ether_pump": ["Ether Pump", "Эфирный насос",
+		"Begin every duel with one more ether channel.", "В начале каждого боя у вас на один эфирный канал больше."],
+	"spiked_gauntlet": ["Spiked Gauntlet", "Шипастая рукавица",
+		"Your creatures arrive with 2 more power and 1 less health (at least 1).", "Атака ваших созданий больше на 2, а здоровье меньше на 1 (не ниже 1)."],
+	"beast_collar": ["Champion's Collar", "Ошейник чемпиона",
+		"Whenever your champion grows, it grows twice as much.", "Чемпион становится сильнее вдвое быстрее."],
 }
 
 # These are new Expedition items, not additions to the original artifact
@@ -49,6 +86,23 @@ const RELIC_LORE := {
 	"ember_purse": ["A Chaot warrior's share of the plunder, a little singed.", "Доля добычи воина-хаота, слегка подпалённая."],
 	"purifier_stone": ["A shard of crystal from a Synthet Purify Station.", "Осколок кристалла с Очистной Станции Синтетов."],
 	"twin_seal": ["Heroes receive it when they leave the Training Camp.", "Её получают герои, окончившие Академию."],
+	"harmony_fork": ["Kinet priests tune their voices to the Harmony of the Spheres by it.", "По нему жрецы Кинетов настраивают голос на Гармонию Сфер."],
+	"burning_lens": ["A Chaot shaman looked for the future in the flame through it.", "Шаман Хаотов искал через неё будущее в пламени."],
+	"inkwell": ["Kinets are proud of their fine hand.", "Кинеты гордятся своим почерком."],
+	"clan_banner": ["The sign of the Rowan clan of the Vitals.", "Знак клана Рябины у Виталов."],
+	"elder_mask": ["Vital elders put it on when they speak for the Forest.", "Старейшины Виталов надевают её, когда говорят от имени Леса."],
+	"handlers_whistle": ["Rats and kobolds know this sound in the Main Arena.", "Крысы и кобольды на Главной Арене знают этот звук."],
+	"war_drum": ["It called the war-bands to the council at Jingling Rock.", "Он созывал дружины Хаотов на совет у Звенящей скалы."],
+	"ogre_belt": ["The Chaots who took it from the ogre still boast of it.", "Хаоты до сих пор хвастают, как сняли его с людоеда."],
+	"book_clasp": ["Cast at a Synthet works to hold far heavier things.", "Отлита на заводе Синтетов и рассчитана на груз потяжелее."],
+	"restless_hourglass": ["The Synthets wanted to know if time can be made to repeat.", "Синтеты проверяли, можно ли заставить время повторяться."],
+	"echoing_bell": ["It hung in the Kinets' Temple of Order until it cracked.", "Висел в Храме Порядка Кинетов, пока не треснул."],
+	"tomb_lantern": ["It burned in an old Kinet tomb, where the fallen come back to help.", "Горел в старой гробнице Кинетов, где павшие возвращаются на помощь."],
+	"burin": ["A Synthet engineer cut model codes with it.", "Инженер-синтет вырезал им номера моделей."],
+	"motley_cover": ["Sewn from the covers of books of all four races.", "Сшит из обложек книг всех четырёх рас."],
+	"ether_pump": ["Synthets set such pumps at their ether nodes.", "Такие насосы Синтеты ставят на эфирных источниках."],
+	"spiked_gauntlet": ["A Chaot strikes first and thinks of armour later.", "Хаот сначала бьёт, а о броне думает потом."],
+	"beast_collar": ["Only the winner of a monster duel in the Main Arena wears it.", "Его носит только победитель поединка монстров на Главной Арене."],
 }
 
 # Guardian rewards have a separate pool so adding them never changes old
@@ -175,11 +229,20 @@ const SCENES := [
 	["The Artifact Constructor", "Мастерская артефактов",
 		"A Synthet scientist has learned to make artifacts. Take a blank with its recipe and finish it on the road, or sort scrap for pay.",
 		"Учёный-синтет научился создавать артефакты. Возьмите заготовку с рецептом и соберите её в пути или разберите лом за плату."],
+	["The Page Engraver", "Гравёр страниц",
+		"A Synthet engineer cuts signs into metal pages: whoever casts such a spell gets a little more than was written. She will engrave one of yours, or cut a page out clean.",
+		"Инженер-синтет режет знаки по металлическим страницам: такое заклинание делает чуть больше, чем в нём написано. Она нанесёт надпись на одну из ваших страниц или аккуратно вырежет лишнюю."],
+	["The Beast Handler", "Погонщик монстров",
+		"A Chaot from the Main Arena trains monsters for duels. Choose one kind of creature from your book, and he will make a champion of it.",
+		"Хаот с Главной Арены готовит монстров к поединкам. Выберите одно создание из своей книги, и он вырастит из него чемпиона."],
+	["The Motley Cart", "Пёстрая повозка",
+		"An old trader buys torn spellbooks in all four lands and sews their pages into folios. Buy one, whoever's magic it holds, or help him sort the rest.",
+		"Старый торговец скупает рваные книги заклинаний во всех четырёх землях и сшивает страницы в подборки. Купите одну, чья бы магия в ней ни была, или помогите разобрать остальное."],
 ]
 
 # One drawing for each scene above: res://assets/expedition/<name>.webp.
 const PICTURES := ["spring", "mirror", "totem", "reliquary", "bridge", "caravan", "courier", "forge", "cartographer",
-	"arena", "vault", "feast", "broker", "bounty", "archive", "anvil", "library", "shrine", "constructor"]
+	"arena", "vault", "feast", "broker", "bounty", "archive", "anvil", "library", "shrine", "constructor", "engraver", "handler", "cart"]
 
 # Keys use the event index and the completed action's prefix. These are
 # optional scene endings; the run receipt supplies the actual resource changes.
@@ -191,6 +254,7 @@ const OUTCOME_LINES := {
 	"1:purge": ["The spell fades from the mirror, then from your book.", "Заклинание исчезает из зеркала, а потом и из вашей книги."],
 	"1:echo": ["The mirror shows two such pages. Now your book has two as well.", "В зеркале таких страниц две. Теперь их две и в книге."],
 	"2:oath": ["You swear by the Forest. The cut hurts, but you feel stronger.", "Вы клянётесь Лесом. Рана болит, но сил прибавилось."],
+	"2:offering": ["You leave your gift among the roots and swear by the Forest. You feel stronger.", "Вы оставляете дар между корнями и клянётесь Лесом. Сил прибавилось."],
 	"2:mend": ["The herbs are bitter, but they ease the pain.", "Травы горькие, но боль утихает."],
 	"3:keep": ["You pull the artifact free. The Recharger keeps humming.", "Вы вытаскиваете артефакт. Реконструктор продолжает гудеть."],
 	"3:mend": ["You drink the medicine and leave the machine alone.", "Вы пьёте лекарство и не трогаете машину."],
@@ -222,12 +286,30 @@ const OUTCOME_LINES := {
 	"17:scholar_notes": ["The scholar checks your copy, corrects one sign and pays you.", "Учёный проверяет вашу копию, исправляет один знак и платит вам."],
 	"18:project": ["The scientist gives you the blank and its recipe.", "Учёный отдаёт вам заготовку и рецепт к ней."],
 	"18:constructor_salvage": ["You sort the scrap. The scientist pays you and goes back to work.", "Вы разбираете лом. Учёный платит вам и возвращается к работе."],
+	"19:engrave": ["The engineer blows the shavings off the page and gives back your book.", "Инженер сдувает стружку со страницы и возвращает вам книгу."],
+	"19:cut_page": ["One cut, and the page is gone. The book closes easier now.", "Один надрез — и страницы нет. Книга закрывается легче."],
+	"19:engraver_errand": ["You carry the plates. The engineer pays by weight.", "Вы носите пластины. Инженер платит по весу."],
+	"21:folio": ["The trader ties the folio into your book with a waxed thread.", "Торговец вшивает подборку в вашу книгу вощёной нитью."],
+	"21:cart_errand": ["By evening the pages lie in four piles, and one pile nobody can name.", "К вечеру страницы лежат в четырёх стопках, и ещё одну никто не берётся назвать."],
+	"20:champion": ["The handler walks around the creature twice and nods.", "Погонщик дважды обходит создание и кивает."],
+	"20:drill": ["The creature learns fast. The handler looks almost pleased.", "Создание учится быстро. Погонщик почти доволен."],
+	"20:trait": ["It takes until dark, but the creature has learned the trick.", "До темноты уходит весь день, но создание освоило приём."],
+	"20:handler_errand": ["You feed the monsters and keep your fingers. The handler pays.", "Вы кормите монстров и остаётесь с пальцами. Погонщик платит."],
 }
 
 static func text(profile: ELProfile, en: String, ru: String) -> String:
 	return ru if ELRemakeText.language(profile) == "ru" else en
 
-static func relic(profile: ELProfile, id: String, balanced := false) -> Dictionary:
+## Rules 17: every duel starts at full life, so these give its maximum.
+const ROAD_LIFE := {
+	"amber_seed": ["Gain 1 maximum life after every victory.", "После каждой победы максимум здоровья растёт на 1."],
+	"travel_rations": ["Gain 1 maximum life on entering an event, merchant, camp, or treasure room.", "Максимум здоровья растёт на 1 при входе в событие, лавку, лагерь или сокровищницу."],
+	"pilgrims_flask": ["Resting at camp gives 2 more maximum life.", "Отдых в лагере увеличивает максимум здоровья ещё на 2."],
+	"blood_crown": ["Fight one hero level higher, up to level 20. You can no longer take maximum life instead of a spell reward.", "Уровень героя в бою выше на один, но не выше 20-го. Больше нельзя брать здоровье вместо заклинания в награде."],
+	"living_heart": ["Gain 8 maximum life. Pay 20% more at merchants. Apply this and the Merchant's Seal discount before rounding the price up.", "Максимум здоровья увеличивается на 8. Цены у торговцев выше на 20%. Надбавка и скидка Печати торговца применяются до округления цены вверх."],
+}
+
+static func relic(profile: ELProfile, id: String, balanced := false, full_life := false) -> Dictionary:
 	if not RELICS.has(id): return {}
 	var row: Array = RELICS[id]
 	var description := text(profile, row[2], row[3])
@@ -235,6 +317,7 @@ static func relic(profile: ELProfile, id: String, balanced := false) -> Dictiona
 		description = text(profile, "Remove a spell at a merchant for 25 less gold, before price modifiers. One removal per visit.", "Удаление заклинания у торговца стоит на 25 золотых меньше до применения скидок и надбавок. Одно удаление за визит.")
 	elif balanced and id == "ember_purse":
 		description = text(profile, "Win a duel by the end of round 8 to earn 12 extra gold.", "Победа не позднее 8-го раунда приносит ещё 12 золотых.")
+	if full_life and ROAD_LIFE.has(id): description = text(profile, ROAD_LIFE[id][0], ROAD_LIFE[id][1])
 	var lore: Array = RELIC_LORE[id]
 	description += "\n" + text(profile, lore[0], lore[1])
 	return {"id": id, "title": text(profile, row[0], row[1]), "description": description}
@@ -253,9 +336,9 @@ static func outcome(profile: ELProfile, key: String) -> String:
 	var row: Array = OUTCOME_LINES[key]
 	return text(profile, row[0], row[1])
 
-static func keystone(profile: ELProfile, id: String) -> Dictionary:
+static func keystone(profile: ELProfile, id: String, full_life := false) -> Dictionary:
 	if not KEYSTONES.has(id): return {}
 	var row: Array = KEYSTONES[id]
 	var lore: Array = KEYSTONE_LORE[id]
 	return {"id": id, "title": text(profile, row[0], row[1]),
-		"description": text(profile, row[2], row[3]) + "\n" + text(profile, lore[0], lore[1])}
+		"description": (text(profile, ROAD_LIFE[id][0], ROAD_LIFE[id][1]) if full_life and ROAD_LIFE.has(id) else text(profile, row[2], row[3])) + "\n" + text(profile, lore[0], lore[1])}

@@ -25,6 +25,8 @@ var _points := {}
 var _rows: Array = []
 var _time := 0.0
 
+const RETURNING := Color("ff5a48")
+
 static func painting(act: int) -> Array: return PAINTINGS[clampi(act - 1, 0, 2)]
 
 ## Where the painting lies on a canvas of `space` so its castle gate stands
@@ -64,7 +66,9 @@ func show_run(source: ELProfile, active: ELExpeditionRun, in_russian: bool, reac
 			medal.passed = room.id in run.visited
 			medal.current = room.id == run.current
 			var foe := {}
-			if room.kind == "boss" or medal.reachable or medal.passed: foe = run.opponent_at(room.id)
+			medal.returning = run.building() and run.returns_at(room.id)
+			# Whoever ended the last journey is known from afar.
+			if room.kind == "boss" or medal.reachable or medal.passed or medal.returning: foe = run.opponent_at(room.id)
 			medal.face = ELExpeditionLook.foe_face(profile, foe) if not foe.is_empty() else null
 			medal.foe = str(foe.get("title", ""))
 			medal.detour = medal.reachable and run.evolved() and run.is_detour(room.id)
@@ -183,6 +187,7 @@ class Medal extends Button:
 	var missed := false
 	var current := false
 	var detour := false
+	var returning := false
 	var _beat := 0.0
 
 	func _init() -> void:
@@ -199,6 +204,7 @@ class Medal extends Button:
 		queue_redraw()
 
 	func caption() -> String:
+		if returning: return "Вернувшийся враг" if road.russian else "Returning enemy"
 		var kind: Array = ELExpeditionPresenter.KIND.get(room.kind, [room.kind, room.kind])
 		return kind[int(road.russian)]
 
@@ -221,7 +227,7 @@ class Medal extends Button:
 		var ink: Color = ELExpeditionLook.ROOM.get(kind, ELExpeditionLook.GOLD)
 		var chosen := road.selected == str(room.id)
 		var lit := is_hovered() or has_focus(true)
-		var bright := reachable or passed or kind == "boss"
+		var bright := reachable or passed or kind == "boss" or returning
 		var fade := 0.42 if missed else (1.0 if bright or lit else 0.82)
 		if reachable:
 			var swell := 0.5 + 0.5 * sin(_beat * 3.2)
@@ -235,6 +241,9 @@ class Medal extends Button:
 		var rim := _outline(radius)
 		rim.append(rim[0])
 		draw_polyline(rim, Color(ink if reachable or kind == "boss" else (ELExpeditionLook.GOLD if passed else Color("7f6f54")), fade), 3.5 if reachable or kind == "boss" else 2.0, true)
+		if returning and not missed and not passed:
+			# A broken red ring: this one has a score with the hero.
+			for part in 6: draw_arc(middle, radius + 7.0, TAU * part / 6.0 + 0.12, TAU * (part + 1) / 6.0 - 0.12, 10, ELExpeditionRoad.RETURNING, 4.0, true)
 		if chosen or lit:
 			var outer := _outline(radius + 5.0)
 			outer.append(outer[0])
@@ -260,6 +269,7 @@ class Medal extends Button:
 			if hero == null or not ELExpeditionLook.draw_face(self, hero, token, 17.0): draw_circle(token, 8.0, ELExpeditionLook.GOLD, true, -1.0, true)
 			draw_arc(token, 17.5, 0, TAU, 32, Color("ffe2a0"), 2.5, true)
 		if missed: return
+		var old := returning and not passed
 		var text := caption()
 		if detour: text = ("Обход · " if road.russian else "Detour · ") + text
 		var font := get_theme_font("font", "Label")
@@ -267,7 +277,7 @@ class Medal extends Button:
 		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
 		var plate := Rect2(middle.x - wide * 0.5 - 6, size.y + 3, wide + 12, 19)
 		draw_style_box(ELExpeditionLook.plate(Color(0.05, 0.05, 0.045, 0.80), Color.TRANSPARENT, 0.0, 0, 4), plate)
-		draw_string(font, plate.position + Vector2(6, 14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, Color("fff0cf") if reachable or chosen else ELExpeditionLook.MUTED)
+		draw_string(font, plate.position + Vector2(6, 14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, points, ELExpeditionRoad.RETURNING.lightened(0.35) if old else Color("fff0cf") if reachable or chosen else ELExpeditionLook.MUTED)
 
 ## The rooms of a journey in one line, for the journal and the result.
 class Trail extends Control:

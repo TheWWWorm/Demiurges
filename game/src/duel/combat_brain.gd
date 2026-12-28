@@ -494,7 +494,7 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 		for event: Dictionary in s.script_turns.get("events", []):
 			var called := String(event.card)
 			if not called.is_empty() and not kinds.has(called) and (event.do == "give" or creatures_table.has(called)): kinds.append(called)
-		for answer: Dictionary in s.script_turns.get("answers", []):
+		for answer: Dictionary in s.script_turns.get("answers", []) + ELBattleBoons.answers(s):
 			for called: Array in answer.casts:
 				if creatures_table.has(called[0]) and not kinds.has(called[0]): kinds.append(called[0])
 		for side in 2:
@@ -704,10 +704,7 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 				if bookless and page >= 0:
 					if not books.is_empty(): _tell_unplayable(s, state, hand + side * SLOTS * CARD_FIELDS + place * CARD_FIELDS, card, page + 1)
 					continue
-				var record: Variant = ctx.cards.get(card)
-				if record == null:
-					record = _card(ctx, s, card)
-					ctx.cards[card] = record
+				var record := held_card(ctx, s, side, card)
 				if record.is_empty():
 					if not books.is_empty(): _tell_unplayable(s, state, hand + side * SLOTS * CARD_FIELDS + place * CARD_FIELDS, card, page + 1)
 					continue
@@ -984,10 +981,9 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 	var shapes := _shapes(s, kinds)
 	for i in kinds.size():
 		var card: String = kinds[i]
-		var record: Variant = ctx.cards.get(card)
-		if record == null:
-			record = _card(ctx, s, card)
-			ctx.cards[card] = record
+		# A spell of a kind comes into a hand again: into that of the hero
+		# whose own spells are stronger, where one of its book is.
+		var record := held_card(ctx, s, 0 if String(card) in s.heroes[0].deck else 1, card)
 		# A creature's card, or an enchantment's that may come into a hand.
 		if record.size() < 8 or (int(record[7]) != int(EFFECTS.summon) and s.profile.table("CombatCreatures").has(card)): continue
 		var slot := pool + i * CARD_FIELDS
@@ -1203,7 +1199,7 @@ static func consider_sweep_in_combat(s: ELDuel, restricted: bool) -> bool:
 		if not s.can_cast_from_hand(i): continue
 		# An adjustable spell also commits ether that could pay for the formation.
 		if s.variable_power(card): continue
-		var damage := int(rule.get("amount", 0))
+		var damage := int(ELBattleBoons.rule(s, s.attacker, card).get("amount", 0))
 		if damage <= 0: continue
 		var exposed := false
 		for id: int in s.damage_targets(card, s.attacker):
@@ -1378,6 +1374,33 @@ static func prepare(duel: ELDuel) -> void:
 ## creature of a kind something other than the first, is under the key ""
 ## and the position is told crowded.
 static func _shapes(s: ELDuel, kinds: Array) -> Dictionary:
+	var out := _script_shapes(s, kinds)
+	if not s.setup.has("boons"): return out
+	# What each side's own boons give its creatures (ELBattleBoons) is the
+	# same kind of change, known without a trial.
+	var beasts: Dictionary = s.profile.table("CombatCreatures")
+	for card: String in kinds:
+		if not beasts.has(card): continue
+		var printed := ELCatalog.flags(beasts[card])
+		for side in 2:
+			var given := ELBattleBoons.shape(s, side, card)
+			if given.is_empty(): continue
+			if not out.has(card): out[card] = [UNSHAPED, UNSHAPED]
+			var row: Array = out[card][side].duplicate()
+			row[0] = maxi(0, int(beasts[card].Power) + int(given.power)) - int(beasts[card].Power) + int(row[0])
+			row[1] = maxi(1, int(beasts[card].Toughness) + int(given.toughness)) - int(beasts[card].Toughness) + int(row[1])
+			for flag: String in given.flags:
+				if printed.has(flag): continue
+				if flag == "NSS": row[4] = 1
+				else: row[2] = int(row[2]) | int(FLAGS[flag])
+			out[card][side] = row
+		# Whether it comes ready is told of each card in a hand or a book, but
+		# only once, by the first hero, for one brought back from a graveyard.
+		if out.has(card) and int(out[card][0][4]) != int(out[card][1][4]) \
+				and (s.heroes[1].grave.has(card) or s.army(1).any(func(c: Dictionary) -> bool: return c.card == card)): out[""] = 0
+	return out
+
+static func _script_shapes(s: ELDuel, kinds: Array) -> Dictionary:
 	var out := {}
 	if s.scripts == null: return out
 	if not s.scripts.search_only:
@@ -1395,6 +1418,11 @@ static func _shapes(s: ELDuel, kinds: Array) -> Dictionary:
 		plain.scripts = null
 		var trial := s.search_copy()
 		if trial.scripts == null: return out
+		if s.setup.has("boons"):
+			# Told apart from the scripts' own changes (`_shapes`).
+			for copy: ELDuel in [plain, trial]:
+				copy.setup = copy.setup.duplicate()
+				copy.setup.erase("boons")
 		# What lies on the heroes (a hostile environment) may fell a newcomer
 		# before it can be looked at, and changes nothing the scripts do.
 		for copy: ELDuel in [plain, trial]:
@@ -1715,7 +1743,9 @@ static func _script_draws(s: ELDuel, side: int, turn: int) -> int:
 ## Tells the engine what the battle's scripts will do as turns begin
 ## (ELDuel.script_turns). Whether some of it had to be left out.
 static func _tell_turns(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt32Array, kinds: Array) -> bool:
-	if s.script_turns.is_empty(): return false
+	var answered := s.script_turns.get("answers", []) as Array
+	if s.setup.has("boons"): answered = answered + ELBattleBoons.answers(s)
+	if s.script_turns.is_empty() and answered.is_empty(): return false
 	var base := FIXED - TURNS
 	var events := base + 3 + TURN_CARDS * CARD_FIELDS
 	for side in 2: state[base + 1 + side] = clampi(int(s.script_kept[side]), 0, 100)
@@ -1723,7 +1753,7 @@ static func _tell_turns(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt
 	var cards: Array = []
 	var ids: Array = s.creatures.keys()
 	var left_out := false
-	for event: Dictionary in s.script_turns.events:
+	for event: Dictionary in s.script_turns.get("events", []):
 		var side := int(event.side)
 		var ahead := int(event.turn) - int(s.heroes[side].turns) - 1
 		if ahead < 0 or ahead >= INCOME_TURNS: continue
@@ -1784,7 +1814,7 @@ static func _tell_turns(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedInt
 	for side in 2:
 		if s.script_later[side].size() > LATER: left_out = true
 		for i in mini(s.script_later[side].size(), LATER): state[at + 2 + side * LATER + i] = kinds.find(s.script_later[side][i]) + 1
-	for answer: Dictionary in s.script_turns.get("answers", []):
+	for answer: Dictionary in answered:
 		var row := at + 2 + 2 * LATER + int(state[at]) * ANSWER_FIELDS
 		if int(state[at]) >= MAX_ANSWERS:
 			left_out = true
@@ -1954,10 +1984,7 @@ static func _tell_chance(ctx: ELCombatSearch.Context, s: ELDuel, state: PackedIn
 			var slot := row + BOOK_SCALARS + place * BOOK_FIELDS
 			var card: String = book.cards[place]
 			var page := int(book.pages[place]) if place < hero.deck.size() else 0
-			var record: Variant = ctx.cards.get(card)
-			if record == null:
-				record = _card(ctx, s, card)
-				ctx.cards[card] = record
+			var record := held_card(ctx, s, side, card)
 			if record.is_empty() or (bookless and page > 0): _tell_unplayable(s, state, slot, card, page)
 			else:
 				state[slot] = s.cost(card)
@@ -2225,6 +2252,18 @@ static func _bare(ctx: ELCombatSearch.Context, s: ELDuel, c: Dictionary, unit: A
 ## [power, toughness, flags, regeneration cost, worth ready, worth resting,
 ## race number, effect, scope, amount, X] of a card in hand. Empty for a card
 ## whose effect the model cannot play, which it then never plays.
+## The record of a card as `side` casts it from its hand, made once.
+static func held_card(ctx: ELCombatSearch.Context, s: ELDuel, side: int, card: String) -> Array:
+	var ruled := {}
+	var key := card
+	if s.setup.has("boons") and ELBattleBoons.potency(s, side) > 0:
+		var rule := ELBattleBoons.rule(s, side, card)
+		if rule != ELCatalog.rule(s.profile, card):
+			ruled = rule
+			key = card + "+" + str(side)
+	if not ctx.cards.has(key): ctx.cards[key] = _card(ctx, s, card, ruled)
+	return ctx.cards[key]
+
 static func _card(ctx: ELCombatSearch.Context, s: ELDuel, card: String, ruled: Dictionary = {}) -> Array:
 	var rule := ruled if not ruled.is_empty() else ELCatalog.rule(s.profile, card)
 	var effect := int(EFFECTS.get(String(rule.get("effect", "")), 0))

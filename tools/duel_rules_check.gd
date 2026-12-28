@@ -14,6 +14,9 @@ extends SceneTree
 ## --chance=1 (with --play=1): what chance has a hand in - books, monsters,
 ## specialisations, a week's event - and --far=N plays N phases more.
 ##
+## --boons=1 gives both heroes random boons of the Expedition (inscriptions, a
+## stronger creature, spell potency); --why=1 says why a model was not exact.
+##
 ## --balance=1 plays the first game on the second game's card balance, and so
 ## by the second game's battle rules (needs the second game's files too).
 ##
@@ -518,6 +521,7 @@ func _lines(duels: int, shard: String) -> void:
 		var engine_side := n % 2
 		var duel := ELDuel.new()
 		if not duel.start(profile, 3000 + n / 2, {"players": players}): continue
+		if _arg("boons", "") == "1": _give_boons(duel, random)
 		var guard := 0
 		while duel.phase != ELDuel.Phase.FINISHED and guard < 900 and duel.round_number < 40:
 			guard += 1
@@ -909,7 +913,40 @@ func _leave_to_chance(duel: ELDuel, random: RandomNumberGenerator, pool: Array[S
 ## A short run of commands through both sets of rules. The model is handed the
 ## board as it stood, then the same commands, and must arrive where the game
 ## arrived.
+## --boons=1: both sides fight with random boons (ELBattleBoons) of every kind.
+func _give_boons(duel: ELDuel, random: RandomNumberGenerator) -> void:
+	var boons: Array = []
+	for side in 2:
+		var hero: Dictionary = duel.heroes[side]
+		var creatures: Array = []
+		var held: Array = []
+		for card: String in hero.hand + hero.deck.slice(0, 12):
+			if profile.table("CombatCreatures").has(card) and not creatures.has(card): creatures.append(card)
+			if not held.has(card): held.append(card)
+		for c: Dictionary in duel.army(side):
+			if not creatures.has(c.card): creatures.append(c.card)
+		var armies: Array = []
+		if not creatures.is_empty():
+			var named: String = creatures[random.randi() % creatures.size()]
+			armies.append({"cards": [named], "power": random.randi_range(-1, 4), "toughness": random.randi_range(-1, 4), "flags": [ELBattleBoons.FLAGS[random.randi() % (ELBattleBoons.FLAGS.size() - 1)]]})
+			armies.append({"race": str(profile.table("CombatCreatures")[creatures[random.randi() % creatures.size()]].Race), "power": 1, "toughness": 1})
+		armies.append({"cheap": 2, "power": 1, "toughness": 1, "flags": ["NSS"]} if random.randi() % 2 == 0 else {"dear": 5, "power": 2, "toughness": 2, "flags": ["Trample"]})
+		var answers: Array = []
+		var calls := [["FRWA", -1], ["TREM", -1], ["LGST", -1], ["DRCD", side], ["MNDP", -1], ["GEYS", -1], ["GLDT", -1], ["JRRG", -1], ["STRT", -1], ["BEWR", -1], ["AVSC", -1], ["MCWO", -1]]
+		for n in 6:
+			var on := "cast" if random.randi() % 2 == 0 or creatures.is_empty() else "death"
+			var from := held if on == "cast" else creatures
+			if from.is_empty(): continue
+			var call: Array = calls[random.randi() % calls.size()]
+			var hit := random.randi() % 3 == 0
+			answers.append({"on": on, "cards": [from[random.randi() % from.size()]], "hurts": random.randi_range(1, 4) if hit else 0, "whom": random.randi() % 2, "casts": [] if hit else [call]})
+		boons.append({"potency": random.randi_range(0, 3), "armies": armies, "answers": answers})
+	var problem := ELBattleBoons.problem(profile, boons)
+	if not problem.is_empty(): printerr("BOONS: ", problem)
+	duel.setup.boons = boons
+
 func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacker: int) -> void:
+	if _arg("boons", "") == "1": _give_boons(duel, random)
 	if duel.scripts != null and not scripts_now.is_empty():
 		duel._drain_scripts()
 		if duel.phase == ELDuel.Phase.FINISHED: return
@@ -1254,7 +1291,7 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 	var exact: bool = model.get("dice", false) and int(model.get("limit", 0)) == 0
 	if exact: dealt_again = false
 	exact_lines += int(exact)
-	if not exact and _arg("why", "") == "1": print("WHY dice %s limit %s fair %s books %s" % [model.get("dice"), model.get("limit"), start.expected_specs, [ELCombatBrain._book(start, 0).is_empty(), ELCombatBrain._book(start, 1).is_empty()]])
+	if not exact and _arg("why", "") == "1": print("WHY crowded %s dice %s limit %s fair %s books %s" % [str(ELCombatBrain.last_crowding), model.get("dice"), model.get("limit"), start.expected_specs, [ELCombatBrain._book(start, 0).is_empty(), ELCombatBrain._book(start, 1).is_empty()]])
 	var trouble := _compare(duel, model, before, true)
 	if exact and duel.phase != ELDuel.Phase.FINISHED and int(model.rng) != duel.rng_state:
 		trouble.append("the dice: the game rolled %d times, the model %d" % [_rolls(start.rng_state, duel.rng_state), _rolls(start.rng_state, int(model.rng))])

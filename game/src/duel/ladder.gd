@@ -152,6 +152,8 @@ func poll() -> void:
 	var ready := _socket.get_ready_state()
 	if ready == WebSocketPeer.STATE_OPEN and not _hello_sent:
 		_hello_sent = true
+		# The Expedition may have made the account meanwhile.
+		if _key.is_empty(): _key = own_key()
 		send({"t": "hello", "v": VERSION, "key": _key})
 	while _socket != null and _socket.get_available_packet_count() > 0:
 		var value: Variant = JSON.parse_string(_socket.get_packet().get_string_from_utf8())
@@ -164,12 +166,14 @@ func _receive(packet: Dictionary) -> void:
 		"new":
 			failures = 0
 			account = {}
+			if _saved("name_waits").is_empty(): _save("name", "")
 			_become(State.NEW)
 			account_changed.emit()
 		"account":
 			if packet.get("name") is not String or packet.get("ratings") is not Dictionary: return
 			account = packet
 			failures = 0
+			if _saved("name") != packet.name: keep_name(packet.name)
 			if state in [State.CONNECTING, State.NEW]:
 				_become(State.IDLE)
 				for packet_owed: Dictionary in _owed: send(packet_owed)
@@ -222,10 +226,27 @@ func _receive(packet: Dictionary) -> void:
 				state_changed.emit()
 			failed.emit(ERRORS.get(code, "The server of rated games refused this."))
 
+## The account's nickname as last known here, or one still to be registered
+## (`waits`), as the server could not be asked.
+static func own_name() -> String: return _saved("name")
+
+static func name_waits() -> bool: return not _saved("name_waits").is_empty()
+
+static func keep_name(value: String, waits := false) -> void:
+	_save("name", value)
+	_save("name_waits", "1" if waits else "")
+
+## This player's key, for what else belongs to the account; made when asked.
+static func own_key(make := false) -> String:
+	var key := _saved("key")
+	if valid_key(key): return key
+	if not make: return ""
+	key = Crypto.new().generate_random_bytes(32).hex_encode()
+	_save("key", key)
+	return key
+
 func register(name: String) -> void:
-	if _key.is_empty():
-		_key = Crypto.new().generate_random_bytes(32).hex_encode()
-		_save("key", _key)
+	if _key.is_empty(): _key = own_key(true)
 	send({"t": "register", "v": VERSION, "key": _key, "name": name.strip_edges()})
 
 ## Deletes the nickname and its ratings on the server.
