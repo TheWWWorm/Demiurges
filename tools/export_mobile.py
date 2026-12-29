@@ -83,9 +83,19 @@ HEADERS = '''# Served by static hosts that read _headers (Cloudflare Workers ass
 '''
 
 
+def read(path):
+    return path.read_text(encoding='utf-8')
+
+
+def write(path, text):
+    # The same bytes on every system: Windows would write CRLF and its own code page.
+    path.write_text(text, encoding='utf-8', newline='\n')
+
+
 def run_checked(command, **kwargs):
     print('$', ' '.join(str(c) for c in command), flush=True)
-    result = subprocess.run([str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **kwargs)
+    result = subprocess.run([str(c) for c in command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            encoding='utf-8', errors='replace', **kwargs)
     print(result.stdout, end='', flush=True)
     result.check_returncode()
     # Godot may return success despite a script or export error.
@@ -127,7 +137,7 @@ def notices_dir(project):
 def godot_licenses(godot, target, env):
     with tempfile.TemporaryDirectory(prefix='demiurges-licenses-') as folder:
         script = pathlib.Path(folder) / 'licenses.gd'
-        script.write_text(LICENSE_SCRIPT)
+        write(script, LICENSE_SCRIPT)
         run_checked([godot, '--headless', '--script', script, '--', target], env=env)
 
 
@@ -143,7 +153,7 @@ def android_notices(stage, notices, godot, env):
     godot_licenses(godot, target / 'GODOT_LICENSES.txt', env)
     names.append('GODOT_LICENSES.txt')
     presets = stage / 'export_presets.cfg'
-    blocks = re.split(r'(?=\[preset\.\d+\]\n)', presets.read_text())
+    blocks = re.split(r'(?=\[preset\.\d+\]\n)', read(presets))
     matches = 0
     for index, block in enumerate(blocks):
         if re.search(r'^name="Android"$', block, re.M):
@@ -154,7 +164,7 @@ def android_notices(stage, notices, godot, env):
             matches += 1
     if matches != 1:
         raise SystemExit('Expected one Android preset.')
-    presets.write_text(''.join(blocks))
+    write(presets, ''.join(blocks))
 
 
 def settings_name(godot):
@@ -167,8 +177,15 @@ def settings_name(godot):
 
 def android_settings(temp, sdk, java, name, env):
     """Point an isolated copy of Godot's editor settings at the SDK and JDK."""
+    if os.name == 'nt':
+        # Settings and export templates share one folder on Windows, so the installed settings are used as they are.
+        config = pathlib.Path(env['APPDATA']) / 'Godot' / name
+        settings = read(config) if config.exists() else ''
+        if not all(re.search(rf'^export/android/{key} = ".+"$', settings, re.M) for key in ('android_sdk_path', 'java_sdk_path')):
+            raise SystemExit(f'Set the Android SDK and Java SDK paths in Godot (Editor Settings > Export > Android): {config}')
+        return
     config = pathlib.Path(env.get('XDG_CONFIG_HOME', pathlib.Path.home() / '.config')) / 'godot' / name
-    settings = config.read_text() if config.exists() else '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
+    settings = read(config) if config.exists() else '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
     for key, value in (('android_sdk_path', sdk), ('java_sdk_path', java)):
         if not value:
             continue
@@ -177,27 +194,27 @@ def android_settings(temp, sdk, java, name, env):
         settings = re.sub(pattern, line, settings, flags=re.M) if re.search(pattern, settings, flags=re.M) else settings + line + '\n'
     folder = temp / 'config/godot'
     folder.mkdir(parents=True)
-    (folder / name).write_text(settings)
+    write(folder / name, settings)
     env['XDG_CONFIG_HOME'] = str(folder.parent)
 
 
 def finish_web(stage, output, notices, godot, env):
     index = output / 'index.js'
-    script = index.read_text()
+    script = read(index)
     if script.count(FS_HOOK) != 1:
         raise SystemExit('This Godot web template is not supported: its file system hook was not found.')
-    index.write_text(script.replace(FS_HOOK, FS_HOOK + ';Module["ELFS"]=FS'))
+    write(index, script.replace(FS_HOOK, FS_HOOK + ';Module["ELFS"]=FS'))
     for name in WEB_FILES:
         shutil.copyfile(stage / 'web' / name, output / name)
     with tempfile.TemporaryDirectory(prefix='demiurges-icons-') as folder:
         icon_script = pathlib.Path(folder) / 'icons.gd'
-        icon_script.write_text(ICON_SCRIPT)
+        write(icon_script, ICON_SCRIPT)
         run_checked([godot, '--headless', '--script', icon_script, '--', stage / 'icon.png', output], env=env)
     manifest = {'id': './', 'name': 'Demiurges', 'short_name': 'Demiurges', 'start_url': './', 'scope': './',
                 'display': 'standalone', 'orientation': 'landscape', 'background_color': '#0f1118',
                 'theme_color': '#0f1118', 'icons': [{'src': f'icon-{size}.png', 'sizes': f'{size}x{size}',
                                                       'type': 'image/png', 'purpose': 'any'} for size in (192, 512)]}
-    (output / 'manifest.webmanifest').write_text(json.dumps(manifest, indent=2) + '\n')
+    write(output / 'manifest.webmanifest', json.dumps(manifest, indent=2) + '\n')
     for name in NOTICES:
         shutil.copyfile(notices / name, output / name)
     (output / 'licenses').mkdir(exist_ok=True)
@@ -205,9 +222,9 @@ def finish_web(stage, output, notices, godot, env):
         if source.name != 'GODOT_LICENSES.txt':
             shutil.copyfile(source, output / 'licenses' / source.name)
     godot_licenses(godot, output / 'GODOT_LICENSES.txt', env)
-    (output / '_headers').write_text(HEADERS)
+    write(output / '_headers', HEADERS)
     # Hashed last, once every file is final.
-    write_service_worker((stage / 'web/service-worker.js').read_text(), output)
+    write_service_worker(read(stage / 'web/service-worker.js'), output)
     check_pack(output / 'index.pck')
 
 

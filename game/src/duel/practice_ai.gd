@@ -797,9 +797,9 @@ static func _score(d: ELDuel, card: String, target: int, side: int, allies: Arra
 		"hunger_both":
 			var score := 0.0
 			for c: Dictionary in enemies:
-				if c.power > 0 and not d.has_flag(c.id, "NoAffect"): score += _damage_score(c, c.id, int(c.power))
+				if c.power > 0 and not d.has_flag(c.id, "NoAffect"): score += _damage_score(c, c.id, int(c.power) + int(rule.get("amount", 0)))
 			for c: Dictionary in allies:
-				if c.power > 0 and not d.has_flag(c.id, "NoAffect"): score -= _damage_score(c, c.id, int(c.power))
+				if c.power > 0 and not d.has_flag(c.id, "NoAffect"): score -= _damage_score(c, c.id, int(c.power) + int(rule.get("amount", 0)))
 			return score
 		"redraw": return 0.0
 		"ban":
@@ -812,7 +812,7 @@ static func _score(d: ELDuel, card: String, target: int, side: int, allies: Arra
 		"hunger_all":
 			var score := 0.0
 			for c: Dictionary in enemies:
-				if c.power > 0 and not d.has_flag(c.id, "NoAffect"): score += _damage_score(c, c.id, int(c.power))
+				if c.power > 0 and not d.has_flag(c.id, "NoAffect"): score += _damage_score(c, c.id, int(c.power) + int(rule.get("amount", 0)))
 			return score
 		"random_discard":
 			if friendly: return 0.0
@@ -834,7 +834,7 @@ static func _score(d: ELDuel, card: String, target: int, side: int, allies: Arra
 					score += float(c.power) + float(c.toughness) * 0.5 + 2.0
 			if d.heroes[side].health <= their_power: return 0.0
 			return score + _damage_score(d.heroes[1 - side], 1 - side, own_power) - float(their_power) * 0.5
-		"hunger": return _damage_score(e, target, int(e.power)) if not friendly and e.power > 0 else 0.0
+		"hunger": return _damage_score(e, target, int(e.power) + int(rule.get("amount", 0))) if not friendly and e.power > 0 else 0.0
 		"grave_fire":
 			var per_creature := 3 if d.second_rules(card) else 2
 			var own: int = per_creature * d.heroes[side].grave.size()
@@ -866,12 +866,12 @@ static func _score(d: ELDuel, card: String, target: int, side: int, allies: Arra
 			# Second-game ether breeze and storm: a sturdy own creature carries them longest.
 			if card in ["MNBR", "MNST"] and target >= 2:
 				return (5.0 if card == "MNST" else 4.0) + float(e.toughness - e.damage) * 0.3 if friendly and not d.pale(target) else 0.0
-			if card == "DRGS": return _gas_score(d, allies, enemies)
-			if card == "DPGS": return _gas_score(d, allies, enemies, 2)
+			if card == "DRGS": return _gas_score(d, allies, enemies, 1 + int(rule.get("might", 0)))
+			if card == "DPGS": return _gas_score(d, allies, enemies, 2 + int(rule.get("might", 0)))
 			if card == "FRGS":
 				var score := 0.0
-				for c: Dictionary in enemies: score += (4.0 + float(c.power)) if c.toughness - c.damage <= 2 and not d.has_flag(c.id, "NoAffect") else 0.5
-				for c: Dictionary in allies: score -= (4.0 + float(c.power)) if c.toughness - c.damage <= 2 and not d.has_flag(c.id, "NoAffect") else 0.5
+				for c: Dictionary in enemies: score += (4.0 + float(c.power)) if c.toughness - c.damage <= 2 + int(rule.get("might", 0)) and not d.has_flag(c.id, "NoAffect") else 0.5
+				for c: Dictionary in allies: score -= (4.0 + float(c.power)) if c.toughness - c.damage <= 2 + int(rule.get("might", 0)) and not d.has_flag(c.id, "NoAffect") else 0.5
 				return score
 			if card == "DELS":
 				# Delusion kills a powerless enemy or turns a sturdy ally into an attacker.
@@ -1010,7 +1010,7 @@ static func _score(d: ELDuel, card: String, target: int, side: int, allies: Arra
 			if int(rule.get("power", 0)) < 0: return minf(float(e.power), -float(rule.power)) + 3.0 if not friendly and e.power > 0 else 0.0
 			if card in ["ENFL", "IMMB"]: return float(e.power) + 6.0 if not friendly and not e.resting else 0.0
 			if card == "DNFR": return 3.0 if friendly and d._enchantment_count(target, card) == 0 else 0.0
-			if card in ["WETX", "STTX", "ENVM"]: return 4.0 if not friendly and d._enchantment_count(target, card) < 3 else 0.0
+			if card in ["WETX", "STTX", "ENVM"]: return 4.0 + float(rule.get("might", 0)) if not friendly and d._enchantment_count(target, card) < 3 else 0.0
 			if card in ["LSDS", "SPTR"]: return float(enemies.size() - allies.size()) * 2.0
 			if card == "MNBN": return float(d.heroes[1 - side].channels - d.heroes[side].channels) * 2.0
 			if card == "MNTH": return 3.0 if d.heroes[side].health > d.heroes[1 - side].health + 5 and d.global_enchantment_count(card) < 2 else 0.0
@@ -1022,9 +1022,10 @@ static func _score(d: ELDuel, card: String, target: int, side: int, allies: Arra
 					for c: Dictionary in allies: score -= 2.0 if c.flags.any(func(f: String): return f.begins_with("Regen(")) else 0.5
 				return score if d.global_enchantment_count(card) == 0 else 0.0
 			if card == "SFGS":
-				var score := _damage_score(d.heroes[1 - side], 1 - side, 2) - 2.0 * _damage_score(d.heroes[side], side, 2)
-				for c: Dictionary in enemies: score += _damage_score(c, c.id, 2)
-				for c: Dictionary in allies: score -= _damage_score(c, c.id, 2)
+				var strength := 2 + int(rule.get("might", 0))
+				var score := _damage_score(d.heroes[1 - side], 1 - side, strength) - 2.0 * _damage_score(d.heroes[side], side, strength)
+				for c: Dictionary in enemies: score += _damage_score(c, c.id, strength)
+				for c: Dictionary in allies: score -= _damage_score(c, c.id, strength)
 				return score
 			if not friendly or (e.power == 0 and int(rule.get("power", 0)) == 0): return 0
 			return 5.0 + float(rule.get("power", 0)) + (1.0 if e.flying else 0.0)

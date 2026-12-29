@@ -309,7 +309,10 @@ const ROAD_LIFE := {
 	"living_heart": ["Gain 8 maximum life. Pay 20% more at merchants. Apply this and the Merchant's Seal discount before rounding the price up.", "Максимум здоровья увеличивается на 8. Цены у торговцев выше на 20%. Надбавка и скидка Печати торговца применяются до округления цены вверх."],
 }
 
-static func relic(profile: ELProfile, id: String, balanced := false, full_life := false) -> Dictionary:
+## Rules 18: spell potency reaches Hunger, the gases and the toxins too.
+const VENOM_FORK := ["Spell potency +2: spells you cast from your hand deal and heal 2 more, enchantments on creatures give or take 2 more, and every kind of Hunger, gas and toxin takes 2 more.", "Сила заклинаний +2: заклинания из руки наносят и лечат на 2 больше, чары на созданиях дают или отнимают на 2 больше, а все виды Голода, газы и токсины отнимают на 2 больше."]
+
+static func relic(profile: ELProfile, id: String, balanced := false, full_life := false, venom := false) -> Dictionary:
 	if not RELICS.has(id): return {}
 	var row: Array = RELICS[id]
 	var description := text(profile, row[2], row[3])
@@ -318,6 +321,7 @@ static func relic(profile: ELProfile, id: String, balanced := false, full_life :
 	elif balanced and id == "ember_purse":
 		description = text(profile, "Win a duel by the end of round 8 to earn 12 extra gold.", "Победа не позднее 8-го раунда приносит ещё 12 золотых.")
 	if full_life and ROAD_LIFE.has(id): description = text(profile, ROAD_LIFE[id][0], ROAD_LIFE[id][1])
+	if venom and id == "harmony_fork": description = text(profile, VENOM_FORK[0], VENOM_FORK[1])
 	var lore: Array = RELIC_LORE[id]
 	description += "\n" + text(profile, lore[0], lore[1])
 	return {"id": id, "title": text(profile, row[0], row[1]), "description": description}

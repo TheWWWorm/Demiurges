@@ -470,6 +470,8 @@ typedef struct {
 	 * its own ability; 4, it was resting as it dissipated. */
 	int32_t pale_bits;
 	int8_t pale_used;
+	/* Whether it needs no rest as it comes into play or changes sides. */
+	int8_t quick;
 	/* What the war banners give it just now, and how many of them pass it by. */
 	int8_t kin, spared;
 	/* Its ability (AB_*), the ether that costs, the amount it works by (or
@@ -736,6 +738,9 @@ typedef struct {
 	int8_t skip_end;
 	int16_t kind, code, price, forest;
 	int8_t holder, caster, fixed, used, young;
+	/* How much stronger than printed its caster's own spells laid it: a gas or
+	 * a poison takes that much more. */
+	int8_t might;
 } HeroEnch;
 
 /* The enchantments a hero lays on its own army (`HE_STWO` to `HE_ORPL`): a
@@ -2043,7 +2048,7 @@ static void dispel(const Search *x, State *s, int holder, int what, int any);
 static void discard_cards(State *s, int side, int count, int spells, int cause);
 static void draw_cards(State *s, int side, int count);
 
-static void lend_army(const Search *x, State *s, int side, int k, int copies);
+static void lend_army(const Search *x, State *s, int side, int k, int copies, int more);
 static void change_sides(const Search *x, State *s, int i, int side);
 
 static HeroEnch *hero_record(State *s, int holder, int kind, int caster, int code, int price, int fixed) {
@@ -2071,12 +2076,26 @@ static void forget_hero_record(State *s, int r) {
 	memset(&s->hero_ench[--s->hero_enchs], 0, sizeof(HeroEnch));
 }
 
-static void lay_charm_from(const Search *x, State *s, int holder, int k, int caster) {
-	hero_record(s, holder, k, caster, x->charm[k].code, x->charm[k].price, x->charm[k].fixed);
-	s->aura_worth[holder] += x->charm[k].each + (s->he[holder][k] == 0 ? x->charm[k].kind : 0);
-	if (s->he[holder][k] < 100) s->he[holder][k]++;
-	lend_army(x, s, holder, k, 1);
+/* What one copy on a hero is worth: a poison laid `might` stronger than
+ * printed is worth as much more as it takes more. */
+static int charm_each(const Search *x, int k, int might) {
+	int each = x->charm[k].each;
+	if (might <= 0) return each;
+	if (k == HE_WETX) return each * (1 + might);
+	if (k == HE_STTX) return each * (3 + might) / 3;
+	if (k == HE_ENVM) return each * (2 + might) / 2;
+	return each;
 }
+
+static void lay_charm_might(const Search *x, State *s, int holder, int k, int caster, int might) {
+	HeroEnch *e = hero_record(s, holder, k, caster, x->charm[k].code, x->charm[k].price, x->charm[k].fixed);
+	if (e) e->might = (int8_t)might;
+	s->aura_worth[holder] += charm_each(x, k, might) + (s->he[holder][k] == 0 ? x->charm[k].kind : 0);
+	if (s->he[holder][k] < 100) s->he[holder][k]++;
+	lend_army(x, s, holder, k, 1, might);
+}
+
+static void lay_charm_from(const Search *x, State *s, int holder, int k, int caster) { lay_charm_might(x, s, holder, k, caster, 0); }
 
 static void lay_charm(const Search *x, State *s, int holder, int k) { lay_charm_from(x, s, holder, k, holder); }
 static void summon(const Search *x, State *s, int side, const Card *c);
@@ -2642,13 +2661,23 @@ static int charm_reaches(const Search *x, int k, int holder, int side) {
 	return reach == 1 || (reach == 2 ? side != holder : side == holder);
 }
 
+static int is_gas(int k) { return k == HE_DRGS || k == HE_DPGS || k == HE_FRGS; }
+
+/* What the copies of a gas on both heroes take beyond the printed points. */
+static int gas_might(const State *s, int k) {
+	int sum = 0;
+	if (is_gas(k)) for (int r = 0; r < s->hero_enchs; r++) if (s->hero_ench[r].kind == k) sum += s->hero_ench[r].might;
+	return sum;
+}
+
 /* `copies` of an enchantment on its hero come to cover one creature, or,
  * when negative, leave it. */
-static void lend_unit(const Search *x, const State *s, Unit *u, int k, int copies) {
+static void lend_unit(const Search *x, const State *s, Unit *u, int k, int copies, int more) {
 	const Charm *c = &x->charm[k];
 	if (u->flags & (F_NO_AFFECT | F_PLANE)) return;
 	int had = u->power, before = u->toughness;
-	shift_stats(u, c->power * copies, c->toughness * copies, c->lethal * copies);
+	/* `more`: what gases laid stronger than printed take beyond that. */
+	shift_stats(u, c->power * copies - (c->power < 0 ? more : 0), c->toughness * copies - (c->toughness < 0 ? more : 0), c->lethal * copies);
 	int gain = (u->power - had) * ((u->flags & F_NO_ATTACK) ? x->guard_worth : x->power_worth)
 		+ (u->toughness - before) * x->tough_worth;
 	u->ready_worth += gain;
@@ -2764,7 +2793,7 @@ static void drop_charm_record(const Search *x, State *s, int r) {
 	if (k < 0 || k >= HE_COUNT) return;
 	s->he[side][k]--;
 	if (k < HERO_ABILITIES && e.used && s->used[side][k] > 0) s->used[side][k]--;
-	s->aura_worth[side] -= x->charm[k].each + (s->he[side][k] == 0 ? x->charm[k].kind : 0);
+	s->aura_worth[side] -= charm_each(x, k, e.might) + (s->he[side][k] == 0 ? x->charm[k].kind : 0);
 	for (int i = 0; i < s->n; i++) {
 		Unit *u = &s->u[i];
 		Carry *moved = kept_kind(x, k) ? carried(s, i) : NULL;
@@ -2774,7 +2803,7 @@ static void drop_charm_record(const Search *x, State *s, int r) {
 			covered = ordinal < 8 && (*held >> ordinal & 1);
 			if (ordinal < 8) *held = (uint8_t)((*held & ((1u << ordinal) - 1)) | ((*held >> (ordinal + 1)) << ordinal));
 		}
-		if (covered && !(u->flags & (F_DEAD | F_GONE))) lend_unit(x, s, u, k, -1);
+		if (covered && !(u->flags & (F_DEAD | F_GONE))) lend_unit(x, s, u, k, -1, -e.might);
 		if (!(u->flags & (F_DEAD | F_GONE))) restore_grants(s, i, x->charm[k].flags, 1);
 	}
 	for (int i = 0; i < s->n; i++) if (!(s->u[i].flags & (F_DEAD | F_GONE)) && s->u[i].damage >= s->u[i].toughness) perish_unit(s, i);
@@ -2788,14 +2817,14 @@ static void unlend(State *s, int i) {
 	for (int k = 0; k < HE_COUNT; k++) {
 		int copies = 0;
 		for (int holder = 0; holder < 2; holder++) copies += under_charm(x, s, i, holder, k);
-		if (copies > 0) lend_unit(x, s, &s->u[i], k, -copies);
+		if (copies > 0) lend_unit(x, s, &s->u[i], k, -copies, -gas_might(s, k));
 	}
 }
 
 /* The same for every creature the enchantment on `side`'s hero reaches. A
  * copy laid covers one that changed sides into that army; the copies that
  * go are the oldest, and leave whoever they covered. */
-static void lend_army(const Search *x, State *s, int side, int k, int copies) {
+static void lend_army(const Search *x, State *s, int side, int k, int copies, int more) {
 	const Charm *c = &x->charm[k];
 	if (!c->power && !c->toughness && !c->lethal && !c->flags && !c->regeneration) return;
 	int n = s->n, kept = s->carries > 0 && kept_kind(x, k);
@@ -2817,11 +2846,11 @@ static void lend_army(const Search *x, State *s, int side, int k, int copies) {
 				*held = -copies >= 8 ? 0 : (uint8_t)(*held >> -copies);
 				count = -count;
 			}
-			if (count && !(u->flags & (F_DEAD | F_GONE))) lend_unit(x, s, u, k, count);
+			if (count && !(u->flags & (F_DEAD | F_GONE))) lend_unit(x, s, u, k, count, 0);
 			continue;
 		}
 		if ((u->flags & (F_DEAD | F_GONE)) || !charm_reaches(x, k, side, u->owner)) continue;
-		lend_unit(x, s, u, k, copies);
+		lend_unit(x, s, u, k, copies, more);
 	}
 	for (int i = 0; i < n; i++)
 		if (!(s->u[i].flags & (F_DEAD | F_GONE)) && s->u[i].damage >= s->u[i].toughness) perish_unit(s, i);
@@ -2846,7 +2875,7 @@ static int manifest(const Search *x, State *s, int i) {
 	for (int k = 0; plane && k < HE_COUNT; k++) {
 		int copies = 0;
 		for (int holder = 0; holder < 2; holder++) copies += under_charm(x, s, i, holder, k);
-		if (copies > 0) lend_unit(x, s, u, k, copies);
+		if (copies > 0) lend_unit(x, s, u, k, copies, gas_might(s, k));
 	}
 	/* Control wakes with it: it goes to the caster of the newest. */
 	settle_control(s, i);
@@ -2877,7 +2906,7 @@ static int banish(const Search *x, State *s, int i) {
 	for (int k = 0; k < HE_COUNT; k++) {
 		int copies = 0;
 		for (int holder = 0; holder < 2; holder++) copies += under_charm(x, s, i, holder, k);
-		if (copies > 0) lend_unit(x, s, u, k, -copies);
+		if (copies > 0) lend_unit(x, s, u, k, -copies, -gas_might(s, k));
 	}
 	u->flags |= F_PLANE;
 	u->flags &= ~(uint32_t)F_ATTACKING;
@@ -3884,7 +3913,7 @@ static void change_sides(const Search *x, State *s, int i, int side) {
 	if (was == side) return;
 	u->army_order = s->next_army_order++;
 	for (int k = 0; k < HE_COUNT; k++)
-		if (x->charm[k].reach == 2 && s->he[1 - was][k] > 0) lend_unit(x, s, u, k, -s->he[1 - was][k]);
+		if (x->charm[k].reach == 2 && s->he[1 - was][k] > 0) lend_unit(x, s, u, k, -s->he[1 - was][k], 0);
 	for (int j = 0; j < s->n; j++) {
 		if (j == i || (s->u[j].flags & F_DEAD)) continue;
 		if (s->u[j].gives_own && (u->leaders >> j & 1)) unled(x, s, u, j);
@@ -3892,7 +3921,7 @@ static void change_sides(const Search *x, State *s, int i, int side) {
 	}
 	u->owner = (int8_t)side;
 	for (int k = 0; k < HE_COUNT; k++)
-		if (x->charm[k].reach == 2 && s->he[1 - side][k] > 0) lend_unit(x, s, u, k, s->he[1 - side][k]);
+		if (x->charm[k].reach == 2 && s->he[1 - side][k] > 0) lend_unit(x, s, u, k, s->he[1 - side][k], 0);
 	for (int j = 0; j < s->n; j++) {
 		Unit *v = &s->u[j];
 		if (j == i || (v->flags & F_DEAD)) continue;
@@ -3930,6 +3959,7 @@ static void summon(const Search *x, State *s, int side, const Card *c) {
 	u->flags = c->flags;
 	/* The battle's scripts may give it flags or take them as it comes. */
 	if (c->kind > 0 && c->kind <= POOL) u->flags = (u->flags | x->shape_given[side][c->kind - 1]) & ~x->shape_taken[side][c->kind - 1];
+	u->quick = !(u->flags & F_SICK);
 	/* A prime watch in play sends whatever arrives into the Colourless Plane. */
 	if (s->second && s->he[0][HE_PRWT] + s->he[1][HE_PRWT] > 0 && !(u->flags & F_NO_AFFECT)) u->flags |= F_PLANE;
 	u->regeneration = c->regeneration;
@@ -4005,7 +4035,7 @@ static void summon(const Search *x, State *s, int side, const Card *c) {
 		int copies = 0;
 		for (int holder = 0; holder < 2; holder++)
 			if (charm_reaches(x, k, holder, side)) copies += s->he[holder][k];
-		if (copies > 0) lend_unit(x, s, u, k, copies);
+		if (copies > 0) lend_unit(x, s, u, k, copies, gas_might(s, k));
 	}
 	if (s->he[1 - side][HE_HOAM] > 0 && !(u->flags & (F_NO_AFFECT | F_PLANE))) u->flags |= F_RESTING;
 	s->n++;
@@ -4122,12 +4152,12 @@ static void end_callbacks(const Search *x, State *s) {
 			if (k == HE_SFGS && e.caster == a) {
 				for (int side = 0; side < 2; side++) {
 					int n = s->n;
-					EACH_UNIT(s, i, n) if (s->u[i].owner == side && !(s->u[i].flags & F_DEAD) && !spec_roll(s, side, SPEC_BSGP, 1)) spell_damage(s, i, 2);
-					if (!spec_roll(s, side, SPEC_BSGP, 1)) hurt_hero(s, side, 2, -1);
+					EACH_UNIT(s, i, n) if (s->u[i].owner == side && !(s->u[i].flags & F_DEAD) && !spec_roll(s, side, SPEC_BSGP, 1)) spell_damage(s, i, 2 + e.might);
+					if (!spec_roll(s, side, SPEC_BSGP, 1)) hurt_hero(s, side, 2 + e.might, -1);
 				}
 			} else if (k == HE_MNBN && s->ether[a] > 0) hurt_hero(s, a, s->ether[a] - spec_roll(s, a, SPEC_RMBD, s->ether[a]), -1);
-			else if ((k == HE_WETX || k == HE_STTX || k == HE_WTX2) && h != a) hurt_hero(s, h, k == HE_STTX ? 3 : 1, -1);
-			else if ((k == HE_ENVM || k == HE_ESWS) && h == a) hurt_hero(s, h, k == HE_ENVM ? 2 : 1, -1);
+			else if ((k == HE_WETX || k == HE_STTX || k == HE_WTX2) && h != a) hurt_hero(s, h, (k == HE_STTX ? 3 : 1) + e.might, -1);
+			else if ((k == HE_ENVM || k == HE_ESWS) && h == a) hurt_hero(s, h, (k == HE_ENVM ? 2 : 1) + e.might, -1);
 			int expires = k < HE_COUNT && x->charm[k].expires && e.caster != a;
 			if (s->second && k == HE_MNVR && h == a && e.caster == a) expires = !e.young;
 			int now = hero_record_at(s, h, ENCH_TOKEN + e.id);
@@ -5937,7 +5967,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 			/* The hunger's mastery: nothing regenerates from it. */
 			Unit *t = &s->u[target];
 			if (spec_roll(s, side, SPEC_UHGW, 1)) { personal_temporary(s, target, 0, 0, F_NO_REGEN); t->flags |= F_NO_REGEN; t->passing_flags |= F_NO_REGEN; }
-			spell_damage(s, target, t->power);
+			spell_damage(s, target, t->power + c->amount);
 		}
 		break;
 	case EFF_HUNGER_ALL:
@@ -5947,7 +5977,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 			const Unit *u = &s->u[i];
 			if ((u->flags & (F_DEAD | F_GONE)) || u->power <= 0) continue;
 			if (c->effect == EFF_HUNGER_ALL && u->owner == side) continue;
-			spell_damage(s, i, u->power);
+			spell_damage(s, i, u->power + c->amount);
 		}
 		break;
 	}
@@ -6072,7 +6102,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		t->flags &= ~(uint32_t)F_ATTACKING;
 		t->blocks = -1;
 		t->home = 0;
-		if (t->kind <= 0 || (x->pool[t->kind - 1].flags & F_SICK)) t->flags |= F_SICK;
+		if (!t->quick) t->flags |= F_SICK;
 		wears(t, &was, 1, 0);
 		note_ench(s, target, &was, side, EN_GIFT, c->code, -1 - c->printed, 0, 0, 0);
 		change_sides(x, s, target, 1 - side);
@@ -6372,7 +6402,8 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		int holder = c->scope == 1 ? 1 - side : (c->scope == 2 && target != NO_TARGET ? -target - 1 : side);
 		if (k == HE_STSI && s->he[holder][k] == 0) s->stasis_age[holder] = 0;
 		if (k == HE_MNVR && holder == s->attacker) s->young[holder]++;
-		lay_charm_from(x, s, holder, k, side);
+		/* A card for a hero tells in `power` how much stronger it is laid. */
+		lay_charm_might(x, s, holder, k, side, imax(0, imin(c->power, 99)));
 		if (s->hero_enchs > 0) {
 			HeroEnch *e = &s->hero_ench[s->hero_enchs-1];
 			e->code = c->code; e->price = c->printed; e->fixed = c->fixed;
@@ -6400,7 +6431,7 @@ static int cast_card(const Search *x, State *s, int side, int slot, int target, 
 		note_ench(s, target, &was, side, EN_CONTROL, c->code, c->fixed ? -1 - c->printed : c->printed, 0, c->comes_back, 0);
 		change_sides(x, s, target, side);
 		/* Creatures that need no rest act at once, and go home as ready. */
-		if (t->kind > 0 && !(x->pool[t->kind - 1].flags & F_SICK)) {
+		if (t->quick) {
 			t->fate |= FATE_READY;
 			t->flags &= ~(uint32_t)F_SICK;
 		} else t->flags |= F_SICK;
@@ -6912,7 +6943,7 @@ static int dispel_choices(const Search *x, const State *s, int side, Dispel *out
 		const HeroEnch *e = &s->hero_ench[r];
 		int holder = e->holder, k = e->kind;
 		if (k >= HE_MOTHER || ench_price(x, s, -1-holder, ENCH_TOKEN + e->id, 0) < 0) continue;
-		int worth = k < HE_COUNT ? x->charm[k].each + (s->he[holder][k] == 1 ? x->charm[k].kind : 0) : e->worth;
+		int worth = k < HE_COUNT ? charm_each(x, k, e->might) + (s->he[holder][k] == 1 ? x->charm[k].kind : 0) : e->worth;
 		int own = e->caster == holder, gain;
 		if (holder != side) gain = own ? imax(worth, 500) : 0;
 		else gain = own ? -worth : imax(-worth, 500);
@@ -7692,7 +7723,7 @@ static int pale_moves(const Search *x, const State *s, Move *out, int count, int
 				const HeroEnch *e = &s->hero_ench[r];
 				int g = e->holder, k = e->kind;
 				if (k >= HE_MOTHER || e->caster != side || ench_price(x, s, -1-g, ENCH_TOKEN+e->id, 1) < 0) continue;
-				int loss = k < HE_COUNT ? x->charm[k].each + (s->he[g][k] == 1 ? x->charm[k].kind : 0) : e->worth;
+				int loss = k < HE_COUNT ? charm_each(x, k, e->might) + (s->he[g][k] == 1 ? x->charm[k].kind : 0) : e->worth;
 				if (g != side) loss = -loss;
 				if (what < 0 || loss < least) { holder = -1-g; what = ENCH_TOKEN+e->id; least = loss; }
 			}
@@ -7742,7 +7773,7 @@ static int pale_moves(const Search *x, const State *s, Move *out, int count, int
 			for (int r = 0; r < s->hero_enchs && !light; r++) {
 				const HeroEnch *e = &s->hero_ench[r];
 				if (e->holder != side || e->caster != side || e->kind >= HE_COUNT || ench_price(x, s, -1-side, ENCH_TOKEN+e->id, 3) < 0) continue;
-				int value = x->charm[e->kind].each + x->charm[e->kind].kind;
+				int value = charm_each(x, e->kind, e->might) + x->charm[e->kind].kind;
 				if (value > best) { best = value; what = ENCH_TOKEN+e->id; }
 			}
 			if (what >= 0) count = add_pale(x, s, out, count, i, PA_WEAVE, -1-side, what);
@@ -10519,6 +10550,7 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 		e->fixed = (int8_t)(r[6] & 1); e->used = (int8_t)((r[6] >> 1) & 1); e->young = (int8_t)((r[6] >> 2) & 1);
 		e->forest = (int16_t)r[7]; e->worth = r[8];
 		e->members = (uint32_t)r[10]; e->skip_end = (int8_t)r[11]; e->temporary_flags = (uint32_t)r[9];
+		if (e->kind < HE_COUNT) { e->members = 0; e->might = (int8_t)imax(0, imin(r[10], 99)); }
 		if (e->kind >= HE_PERSONAL) e->used = (int8_t)((r[6] >> 1) & 3);
 	}
 
@@ -10681,7 +10713,8 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 	/* What the battle's scripts make of a creature as it is summoned. */
 	for (int side = 0; side < 2; side++)
 		for (int k = 0; k < POOL; k++, at += 3) {
-			const uint32_t plain = 0x0fffffffu & ~(uint32_t)(F_RESTING | F_SICK | F_PLANE | F_ATTACKING | F_HIT | F_DISSIPATES | F_NO_AFFECT);
+			/* (F_SICK among them: whether this hero's must rest first.) */
+			const uint32_t plain = 0x0fffffffu & ~(uint32_t)(F_RESTING | F_PLANE | F_ATTACKING | F_HIT | F_DISSIPATES | F_NO_AFFECT);
 			x->shape[side][k][0] = (int16_t)((uint32_t)at[0] & 0xffffu);
 			x->shape[side][k][1] = (int16_t)((uint32_t)at[0] >> 16);
 			x->shape_given[side][k] = (uint32_t)at[1] & plain;
@@ -10789,6 +10822,7 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 		u->base_power = (int16_t)r[79];
 		u->base_toughness = (int16_t)r[80];
 		u->pale_used = (int8_t)(r[65] & 3);
+		u->quick = (int8_t)((r[65] >> 2) & 1);
 		u->kin = (int8_t)imax(0, imin((r[65] >> 8) & 255, 100));
 		u->spared = (int8_t)imax(0, imin((r[65] >> 16) & 255, 100));
 		if (u->kin) s->kinned = 1;

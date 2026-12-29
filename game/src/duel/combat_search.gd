@@ -4769,6 +4769,9 @@ static func _income(s: ELDuel, side: int, hero: Dictionary) -> float:
 	return total
 
 ## What a hero's own enchantments are worth (for the compiled engine).
+## What each poison takes as printed; one cast stronger is worth as much more.
+const POISONS := {"WETX": 1, "STTX": 3, "ENVM": 2}
+
 static func hero_enchantment_worth(ctx: Context, hero: Dictionary) -> float:
 	return _hero_enchantments(ctx, hero)
 
@@ -4778,7 +4781,7 @@ static func _hero_enchantments(ctx: Context, hero: Dictionary) -> float:
 	var counts := {}
 	var total := 0.0
 	for e: Dictionary in hero.enchantments:
-		total += float(each.get(e.card, 0.0))
+		total += float(each.get(e.card, 0.0)) * (1.0 + float(e.get("might", 0)) / float(POISONS.get(e.card, 1)))
 		counts[e.card] = int(counts.get(e.card, 0)) + 1
 	# Forests do not stack: the ancient forest replaces the others, the dark the dense.
 	if counts.has("ANFR"):

@@ -5,7 +5,7 @@ extends RefCounted
 
 const SAVE_PATH := "user://expedition-el2.json"
 const SAVE_FORMAT := "etherlords-el2-expedition"
-const SAVE_VERSION := 17
+const SAVE_VERSION := 18
 const MAX_SAVE_BYTES := 2 * 1024 * 1024
 const ACTS := 3
 const FLOORS := 6
@@ -199,6 +199,11 @@ func implements_enabled() -> bool:
 ## the relics to build a book around.
 func building() -> bool:
 	return _version >= 17
+
+## Rules 18: spell potency reaches every kind of Hunger, the gases and the
+## toxins as well (ELBattleBoons, `venom`). Everything on the road is as before.
+func venomous() -> bool:
+	return _version >= 18
 
 ## How many trials are laid on the run (ELExpeditionTrials): each adds one rule
 ## to those before it.
@@ -538,9 +543,9 @@ func outcome_details() -> Dictionary:
 		for code: String in _last_outcome[entry[0]]: names.append(_card_title(code))
 		if not names.is_empty(): lines.append("%s: %s" % [entry[1], ", ".join(names)])
 	for id: String in _last_outcome.relics_added:
-		lines.append(_tr("Relic gained: ", "Получена реликвия: ") + String(ELExpeditionContent.relic(profile, id, balanced(), building()).title))
+		lines.append(_tr("Relic gained: ", "Получена реликвия: ") + String(ELExpeditionContent.relic(profile, id, balanced(), building(), venomous()).title))
 	for id: String in _last_outcome.relics_removed:
-		lines.append(_tr("Relic surrendered: ", "Отдана реликвия: ") + String(ELExpeditionContent.relic(profile, id, balanced(), building()).title))
+		lines.append(_tr("Relic surrendered: ", "Отдана реликвия: ") + String(ELExpeditionContent.relic(profile, id, balanced(), building(), venomous()).title))
 	if int(_last_outcome.training) > 0: lines.append(_tr("Combat skill trained.", "Боевой навык улучшен."))
 	if bool(_last_outcome.prepared): lines.append(_tr("Provisions packed for the next duel.", "Припасы подготовлены к следующему бою."))
 	if practiced() and _last_outcome.get("opening_before", "") != _last_outcome.get("opening_after", ""):
@@ -805,7 +810,7 @@ func floors_per_act() -> int:
 func relic_details() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id: String in relics:
-		var detail := ELExpeditionContent.relic(profile, id, balanced(), building())
+		var detail := ELExpeditionContent.relic(profile, id, balanced(), building(), venomous())
 		if balanced(): detail.context = relic_status(id)
 		result.append(detail)
 	return result
@@ -1367,6 +1372,8 @@ func build_battle(fresh := false) -> ELDuel:
 		if opponent.has(key): options[key] = opponent[key]
 	if building():
 		options.boons = ELExpeditionBuilds.boons(profile, str(preset.faction), deck, relics, champion, engravings, opponent, twists)
+		if venomous():
+			for side: Dictionary in options.boons: side.venom = true
 		if ELExpeditionPastSelf.is_one(opponent):
 			former = opponent.duplicate(true)
 			opponent.artifacts = ELExpeditionPastSelf.artifacts(profile, former)
@@ -1974,7 +1981,7 @@ func _rebalanced_room_summary() -> Dictionary:
 			var index := _event_index()
 			var summary := ELExpeditionContent.event(profile, index, true)
 			if index == 12 and not pending_relic.is_empty():
-				summary.description = _tr("The gnome has set %s aside. Choose the relic you will give up; the exchange costs 12 gold.", "Гном отложил для вас реликвию «%s». Выберите, какую реликвию отдадите; доплата — 12 золотых.") % ELExpeditionContent.relic(profile, pending_relic, true, building()).title
+				summary.description = _tr("The gnome has set %s aside. Choose the relic you will give up; the exchange costs 12 gold.", "Гном отложил для вас реликвию «%s». Выберите, какую реликвию отдадите; доплата — 12 золотых.") % ELExpeditionContent.relic(profile, pending_relic, true, building(), venomous()).title
 			return summary
 		"reward":
 			var title := _text("Battle reward")
@@ -2072,7 +2079,7 @@ func room_summary() -> Dictionary:
 			if expanded() and index >= 5:
 				var summary := ELExpeditionContent.event(profile, index)
 				if index == 12 and not pending_relic.is_empty():
-					var offer := ELExpeditionContent.relic(profile, pending_relic, true, building())
+					var offer := ELExpeditionContent.relic(profile, pending_relic, true, building(), venomous())
 					summary.description = _tr("Choose a relic to exchange for %s. Pay 12 gold only when you confirm. Back cancels.", "Выберите реликвию для обмена на %s. 12 золотых спишутся после подтверждения. «Назад» отменяет обмен.") % offer.title
 				return summary
 			var event: Array = EVENTS[index]
@@ -2745,7 +2752,7 @@ func _relic_offers(count: int, salt := 0, merchant_only := false) -> Array[Strin
 	return result
 
 func _relic_choice(action: String, id: String) -> Dictionary:
-	var detail := ELExpeditionContent.relic(profile, id, balanced(), building())
+	var detail := ELExpeditionContent.relic(profile, id, balanced(), building(), venomous())
 	var offer := _choice(action, detail.title, detail.description)
 	offer.relic = id
 	if balanced(): offer.context = relic_status(id)
@@ -3081,7 +3088,7 @@ func _expanded_event_choices() -> Array[Dictionary]:
 					result.append(_price(_relic_choice("broker_select:" + id, id), BROKER_COST))
 			else:
 				for id: String in relics:
-					var old := ELExpeditionContent.relic(profile, id, true, building())
+					var old := ELExpeditionContent.relic(profile, id, true, building(), venomous())
 					var offer := _price(_choice("broker_exchange:" + id, _tr("Exchange %s", "Обменять: %s") % old.title, _tr("Lose this effect: ", "Потерять этот эффект: ") + String(old.description)), BROKER_COST)
 					if id == "twin_seal" and _training_sessions() > TRAINING_LIMIT: _unavailable(offer, _tr("This relic is supporting your third training session.", "Эта реликвия поддерживает третье обучение."))
 					result.append(offer)
@@ -4005,6 +4012,12 @@ func champion_line() -> String:
 	if champion.is_empty(): return ""
 	var traits := ELExpeditionBuilds.trait_names(profile, champion.flags)
 	return _tr("Champion +%d/+%d", "Чемпион +%d/+%d") % [int(champion.power), int(champion.toughness)] + ("" if traits.is_empty() else " · " + traits)
+
+## What is added to the numbers of the spells the hero casts from the hand in
+## the next duel.
+func spell_potency() -> int:
+	if not building(): return 0
+	return ELExpeditionBuilds.potency(profile, deck, relics) + (ELExpeditionBuilds.DAY_POTENCY if "surge" in twists else 0)
 
 ## Everything the build brings into the next duel, a line each.
 func build_lines() -> Array[String]:

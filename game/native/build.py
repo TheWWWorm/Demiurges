@@ -111,9 +111,10 @@ def macos(zig, ndk, name):
 
 
 def android(zig, ndk, name):
-    tools = Path(ndk) / "toolchains/llvm/prebuilt/linux-x86_64/bin"
+    host, suffix = ("windows-x86_64", ".cmd") if os.name == "nt" else ("linux-x86_64", "")
+    tools = Path(ndk) / "toolchains/llvm/prebuilt" / host / "bin"
     for arch, triple in (("arm64", "aarch64-linux-android"), ("x86_64", "x86_64-linux-android")):
-        clang = tools / f"{triple}{ANDROID_API}-clang"
+        clang = tools / f"{triple}{ANDROID_API}-clang{suffix}"
         if not clang.exists():
             raise FileNotFoundError(clang)
         # 16 KB pages: required by recent Android devices. libm is linked

@@ -782,6 +782,14 @@ func water_links(id: int) -> Array[Dictionary]:
 func global_enchantment_count(card: String) -> int:
 	return _enchantment_count(0, card) + _enchantment_count(1, card)
 
+## What the copies of a gas on both heroes take beyond the printed points.
+func _gas_might(card: String) -> int:
+	var sum := 0
+	for hero: Dictionary in heroes:
+		for e: Dictionary in hero.enchantments:
+			if e.card == card: sum += int(e.get("might", 0))
+	return sum
+
 ## Copies of a creature enchantment that `side` cast, on creatures of either
 ## army. Ether Breeze and Ether Storm feed their caster, not the creature, so
 ## they also pay while it is in the Colourless Plane (#498).
@@ -1635,7 +1643,7 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 					# EL1 CurseOfHunger@, EL2@.
 					if profile.id in ["el1", "el2"]:
 						_emit({"kind": "hunger_victim_cue", "target": int(c.id)})
-					_damage(c.id, int(c.power))
+					_damage(c.id, int(c.power) + int(rule.get("amount", 0)))
 		"random_discard":
 			for i in int(rule.amount):
 				var spells: Array[int] = []
@@ -1722,7 +1730,7 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 					victim.temporary.append({"id": next_enchantment, "kind": "hunger", "flags": ["NoRegen"]})
 					next_enchantment += 1
 					_refresh_stats(victim)
-				_damage(target, int(creatures[target].power))
+				_damage(target, int(creatures[target].power) + int(rule.get("amount", 0)))
 		"dispel":
 			var holder := find_enchantment(grave_index)
 			# Flicker pays the enchantment's cost only once it is gone: ether thorns
@@ -1975,7 +1983,7 @@ func _apply_spell_effect(side: int, card: String, rule: Dictionary, target: int,
 						# damage, in side then creature order.
 						if profile.id in ["el1", "el2"]:
 							_emit({"kind": "hunger_victim_cue", "target": int(c.id)})
-						_damage(c.id, int(c.power))
+						_damage(c.id, int(c.power) + int(rule.get("amount", 0)))
 		"redraw":
 			for victim: int in ([0, 1] if rule.get("scope") == "both" else [side]):
 				var count: int = heroes[victim].hand.size()
@@ -3008,6 +3016,8 @@ func _enchant(card: String, side: int, target: int, rule: Dictionary) -> void:
 	if rule.has("price"): e.price = int(rule.price)
 	if rule.get("fixed", false): e.fixed = true
 	if rule.get("lethal", false): e.lethal = true
+	# How much stronger than printed a gas or a toxin was cast (ELBattleBoons).
+	if int(rule.get("might", 0)) > 0: e.might = int(rule.might)
 	if card == "WRBN":
 		var exempt: Array[int] = []
 		for c: Dictionary in creatures.values():
@@ -3202,6 +3212,9 @@ func creature_stats(c: Dictionary, additional_gas := 0) -> Vector2i:
 		power -= _enchantment_count(0, "DRGS") + _enchantment_count(1, "DRGS") + additional_gas
 		power -= 2 * global_enchantment_count("DPGS")
 		toughness -= 2 * global_enchantment_count("FRGS")
+		if setup.has("boons"):
+			power -= _gas_might("DRGS") + _gas_might("DPGS")
+			toughness -= _gas_might("FRGS")
 	var lethal := 0
 	var delusions := 0
 	var alpha_strike := false
@@ -3558,7 +3571,7 @@ func _turn_enchantments(at_start: bool) -> void:
 					if burn > 0: burn -= ELSpecs.roll(self, attacker, "RMBD", burn)
 					if burn > 0: _trigger_damage(e.card, attacker, burn)
 				"WETX", "STTX", "WTX2":
-					if target != attacker: _trigger_damage(e.card, target, 3 if e.card == "STTX" else 1)
+					if target != attacker: _trigger_damage(e.card, target, (3 if e.card == "STTX" else 1) + int(e.get("might", 0)))
 				"OCRP":
 					# Cripple: after each turn not owned by its caster, the opponent of
 					# the holder's controller draws one card.
@@ -3567,14 +3580,15 @@ func _turn_enchantments(at_start: bool) -> void:
 						_emit({"kind": "trigger_cue", "card": "OCRP", "target": 1 - int(victim.owner)})
 						_draw(1 - int(victim.owner))
 				"ENVM":
-					if target == attacker: _trigger_damage(e.card, target, 2)
+					if target == attacker: _trigger_damage(e.card, target, 2 + int(e.get("might", 0)))
 				"SFGS":
 					if e.owner != attacker: continue
+					var strength := 2 + int(e.get("might", 0))
 					for side in 2:
 						# Gas mastery: each creature and the hero of that side may be spared.
 						for c: Dictionary in army(side):
-							if ELSpecs.roll(self, side, "BSGP") == 0: _trigger_damage(e.card, c.id, 2)
-						if ELSpecs.roll(self, side, "BSGP") == 0: _trigger_damage(e.card, side, 2)
+							if ELSpecs.roll(self, side, "BSGP") == 0: _trigger_damage(e.card, c.id, strength)
+						if ELSpecs.roll(self, side, "BSGP") == 0: _trigger_damage(e.card, side, strength)
 				"MNVR":
 					# Update 1.03: a second-game vortex ends with its caster's next turn.
 					if second_rules("MNVR") and target == attacker and int(e.owner) == attacker and turn_serial - int(e.born) >= 2:

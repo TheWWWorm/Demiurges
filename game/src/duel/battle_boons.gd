@@ -10,6 +10,9 @@ extends RefCounted
 ##   potency  added to the number of every spell this side casts from its hand:
 ##            damage, healing, and the power and health an enchantment gives or
 ##            takes. A spell whose number is X stays as it is.
+##   venom    whether potency reaches further: every kind of Hunger hurts by
+##            that much more, and each gas and toxin takes that much more
+##            (its enchantment keeps it as `might`).
 ##   armies   [{cards, race, cheap, dear (which creatures: those named, of the
 ##            race, costing no more or no less; none for all), power,
 ##            toughness, flags}]: how this side's creatures arrive, however
@@ -23,6 +26,8 @@ const HOW := preload("res://src/duel/script_turns.gd")
 const FLAGS := ["Fly", "FS", "Trample", "Elusive", "UB", "Lifetap", "NSS"]
 const EFFECTS := ["damage", "wave", "heal"]
 const ANSWER_LIMIT := 56
+const HUNGERS := ["hunger", "hunger_all", "hunger_both"]
+const GASES := ["DRGS", "DPGS", "FRGS", "SFGS", "WETX", "STTX", "ENVM"]
 
 static func of(duel: ELDuel, side: int) -> Dictionary:
 	if side not in [0, 1] or not duel.setup.has("boons"): return {}
@@ -35,11 +40,17 @@ static func potency(duel: ELDuel, side: int) -> int:
 static func rule(duel: ELDuel, side: int, card: String) -> Dictionary:
 	var printed := ELCatalog.rule(duel.profile, card)
 	var more := potency(duel, side)
-	return printed if more <= 0 else raised(printed, more)
+	return printed if more <= 0 else raised(printed, more, card if venom(duel, side) else "")
 
-static func raised(printed: Dictionary, more: int) -> Dictionary:
+static func venom(duel: ELDuel, side: int) -> bool: return bool(of(duel, side).get("venom", false))
+
+## `card` names the spell where potency reaches hungers and gases too.
+static func raised(printed: Dictionary, more: int, card := "") -> Dictionary:
 	if more <= 0 or printed.get("variable", false): return printed
 	var effect := String(printed.get("effect", ""))
+	if not card.is_empty():
+		if effect in HUNGERS: return printed.merged({"amount": more}, true)
+		if card in GASES: return printed.merged({"might": more}, true)
 	if effect in EFFECTS and (printed.has("amount") or printed.has("amount_el2")):
 		var result := printed.duplicate()
 		for key: String in ["amount", "amount_el2"]:
@@ -53,9 +64,33 @@ static func raised(printed: Dictionary, more: int) -> Dictionary:
 		return result
 	return printed
 
-static func can_raise(profile: ELProfile, card: String) -> bool:
+static func can_raise(profile: ELProfile, card: String, with_venom := false) -> bool:
 	var printed := ELCatalog.rule(profile, card)
-	return not printed.is_empty() and raised(printed, 1) != printed
+	return not printed.is_empty() and raised(printed, 1, card if with_venom else "") != printed
+
+## The spell's own text with every number potency has raised between asterisks:
+## "Deals *3* damage". A Hunger prints no number, so what it adds is written
+## after its text. `more` as cast (0: the printed text).
+static func told(profile: ELProfile, card: String, more: int, with_venom := false) -> String:
+	var text := profile.card_description(card)
+	if more <= 0 or not can_raise(profile, card, with_venom): return text
+	var printed := ELCatalog.rule(profile, card)
+	if String(printed.get("effect", "")) in HUNGERS: return "%s *+%d*" % [text.strip_edges().trim_suffix("."), more]
+	var number := RegEx.create_from_string("\\d+").search(text)
+	# Every such text tells the number that grows first; what follows (a decay,
+	# the least health left) stays as printed.
+	if number == null: return "%s *+%d*" % [text, more]
+	return text.substr(0, number.get_start()) + "*%d*" % (int(number.get_string()) + more) + text.substr(number.get_end())
+
+## By how much an enchantment in play is stronger than printed.
+static func grown(duel: ELDuel, enchantment: Dictionary) -> int:
+	if not duel.setup.has("boons"): return 0
+	if enchantment.has("might"): return int(enchantment.might)
+	var card := String(enchantment.get("card", ""))
+	if not can_raise(duel.profile, card): return 0
+	var printed := ELCatalog.rule(duel.profile, card)
+	return maxi(absi(int(enchantment.get("power", 0))) - absi(int(printed.get("power", 0))),
+		absi(int(enchantment.get("toughness", 0))) - absi(int(printed.get("toughness", 0))))
 
 ## What the side's armies give a creature: {power, toughness, flags}, or {}.
 static func shape(duel: ELDuel, side: int, card: String) -> Dictionary:
@@ -115,6 +150,7 @@ static func problem(profile: ELProfile, boons: Variant) -> String:
 	for side: Variant in boons:
 		if side is not Dictionary: return "Invalid duel boons."
 		if not ELLuaSave._integer(side.get("potency", 0), 0, 99): return "Invalid spell potency."
+		if side.get("venom", false) is not bool: return "Invalid spell potency."
 		if side.get("armies", []) is not Array or side.get("answers", []) is not Array: return "Invalid duel boons."
 		for army: Variant in side.get("armies", []):
 			if army is not Dictionary or army.get("cards", []) is not Array or army.get("race", "") is not String or army.get("flags", []) is not Array: return "Invalid army boon."

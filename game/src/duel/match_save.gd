@@ -262,6 +262,7 @@ static func _enchantments(profile: ELProfile, value: Variant, ids: Array[int]) -
 		if rule.get("effect") != "enchant" and not rule.get("enchantment", false) and not ELCatalog.ARTIFACT_EFFECTS.has(e.card) and not mark: return false
 		if e.has("fixed") and e.fixed is not bool: return false
 		if e.has("lethal") and (e.lethal is not bool or e.card not in ["LASN", "DWND", "ELKS"]): return false
+		if e.has("might") and (not ELLuaSave._integer(e.might, 1, 99) or e.card not in ELBattleBoons.GASES): return false
 		if e.has("price") and (e.price is not int or e.price < 0): return false
 		if e.has("link") and (e.card != "WTLK" or e.link is not int or e.link < 2): return false
 		if e.has("exempt") and (e.card != "WRBN" or e.exempt is not Array or e.exempt.any(func(x: Variant) -> bool: return x is not int)): return false

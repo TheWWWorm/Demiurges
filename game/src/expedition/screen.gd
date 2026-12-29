@@ -826,6 +826,7 @@ func _spec(option: Dictionary) -> Dictionary:
 	var card := str(option.get("incoming", option.get("card", ""))) if prefix == "craft" else str(option.get("card", ""))
 	if not card.is_empty() and profile.table("CombatSpells").has(card):
 		spec.code = card
+		if spec.body == profile.card_description(card): spec.body = _rules_text(card)
 		if prefix in CARD_CHOICES:
 			spec.title = ELEncyclopaedia.name(profile, card)
 			spec.body = _rules_text(card)
@@ -975,9 +976,14 @@ func _kind_name(card: String) -> String:
 	var kind: Array = SPELL_KINDS.get(_spell_class(card), ["Spell", "Заклинание"])
 	return kind[int(_russian)]
 
-func _rules_text(card: String) -> String:
+## A spell's text; its numbers as the hero (or `foe`, whose page it is) casts
+## it now, the raised ones between asterisks.
+func _rules_text(card: String, foe := {}) -> String:
 	var text := profile.card_description(card)
-	return "" if text == card else text
+	if text == card or run == null: return "" if text == card else text
+	var more := run.spell_potency()
+	if not foe.is_empty(): more = ELExpeditionBuilds.foe_potency(profile, foe, run.twists)
+	return ELBattleBoons.told(profile, card, more, run.venomous())
 
 func _add_offer(option: Dictionary, rect: Rect2, parent: Control, as_card: bool) -> ELExpeditionOffer:
 	var spec := _spec(option)
@@ -2152,7 +2158,7 @@ func _traits(card: String) -> void:
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(words)
 
-func _card_lines(card: String) -> void:
+func _card_lines(card: String, foe := {}) -> void:
 	var spell: Dictionary = profile.table("CombatSpells").get(card, {})
 	var under: PackedStringArray = [_kind_name(card), _ether_text(card)]
 	var strength := ELEncyclopaedia.strength(profile, card)
@@ -2161,11 +2167,11 @@ func _card_lines(card: String) -> void:
 		"Rare": under.append(_text("Rare", "Редкое"))
 		"Unique": under.append(_text("Unique", "Тайное"))
 	_title(ELEncyclopaedia.name(profile, card), ELExpeditionLook.FACTION.get(str(spell.get("Color", "White")), ELExpeditionLook.TITLE), _spell_icon(card), " · ".join(under))
-	_say(_rules_text(card))
+	_say(_rules_text(card, foe))
 	_traits(card)
 
 func _info_page(card: String, mine: bool, stored: bool) -> void:
-	_card_lines(card)
+	_card_lines(card, {} if mine else _shown_foe())
 	if not mine:
 		if run.building():
 			for line: String in ELExpeditionBuilds.foe_lines(profile, _shown_foe(), card): _say(line, 15, INSCRIBED)
@@ -2346,7 +2352,7 @@ func _info_idle() -> void:
 	var foe := run.opponent_at(run.current) if not placing and run.phase in ["haven", "elite_gate", "event"] else {}
 	if not placing and foe.is_empty() and not _compact: _say(_text("Select an offer to read it in full. Nothing is taken until you confirm it here.", "Выберите предложение, чтобы прочитать его целиком. Оно вступит в силу только после подтверждения здесь."), 14, ELExpeditionLook.MUTED)
 	if not run.pending_relic.is_empty():
-		var incoming := ELExpeditionContent.relic(profile, run.pending_relic, run.balanced(), run.building())
+		var incoming := ELExpeditionContent.relic(profile, run.pending_relic, run.balanced(), run.building(), run.venomous())
 		_title(str(incoming.get("title", "")), Color("c9a2ea"), ELExpeditionLook.item_icon(run.pending_relic), _text("You will receive", "Вы получите"))
 		_say(str(incoming.get("description", "")), 15, ELExpeditionLook.INK, "IncomingRelic")
 		_say(run.relic_status(run.pending_relic), 14, ELExpeditionLook.GOLD)

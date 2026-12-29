@@ -16,13 +16,14 @@ extends SceneTree
 ##     60 or more, one hero at a time.
 ##     [--lone]     only the champion plan names a champion
 ##     --plans=theme-gas,... looks for the pages of one theme (ELExpeditionThemes)
+##     --plans=venom looks for Hunger, gases and toxins, and for spell potency
 ##     --plans=wide looks for many different pages of every hero's magic
 ##     --shards     gathers the shards and goes on through the Portal
 ##     --returning  every journey meets the opponent who ended the one before it
 ##     --keep=<file>  saves each journey as it stands before the last guardian;
 ##     --replay=<file> --finales=0,1,2,3,4,keeper [--strength=<level>:<life>]  plays only what follows from there,
 ##     against each of ELExpeditionEncounters.FINALS or beyond the Portal
-##     [--shard=0/1] [--nodes=4000] [--version=17]
+##     [--shard=0/1] [--nodes=4000] [--version=18]
 ##
 ## One line of JSON for each journey: how far it came, and with what.
 
@@ -33,6 +34,7 @@ const RELICS := {
 	"small": ["restless_hourglass", "book_clasp", "duelists_crest", "purifier_stone", "motley_cover", "ether_pump", "aether_prism"],
 	"signs": ["echoing_bell", "burin", "tomb_lantern", "ether_pump", "merchant_seal", "aether_prism"],
 	"spells": ["burning_lens", "harmony_fork", "inkwell", "motley_cover", "ether_pump", "aether_prism"],
+	"venom": ["harmony_fork", "burning_lens", "inkwell", "ether_pump", "aether_prism", "pilgrims_flask"],
 	"horde": ["elder_mask", "clan_banner", "handlers_whistle", "war_drum", "spiked_gauntlet", "ogre_belt", "ether_pump"],
 }
 
@@ -86,7 +88,7 @@ func _journey(plan: String, trial: int, number: int) -> Dictionary:
 	var starters := ELExpeditionRun.starters(profile).filter(func(row: Dictionary) -> bool: return heroes.is_empty() or str(row.faction) in heroes.split(","))
 	if not _arg("book").is_empty(): starters = ELExpeditionRun.books(profile).filter(func(row: Dictionary) -> bool: return str(row.id) == _arg("book"))
 	if starters.is_empty(): return {"error": "no such book"}
-	var version := int(_arg("version", "17"))
+	var version := int(_arg("version", "18"))
 	var difficulty: String = ELExpeditionTrials.LEVELS[trial] if version >= 17 else ["standard", "veteran"][trial]
 	var run := ELExpeditionRun.new()
 	if not run.create(profile, str(starters[number % starters.size()].id), 40009 + number * 7919, version, difficulty, {"nemesis": _returning}.merged(_waiting(trial, number))): return {"error": run.error}
@@ -182,7 +184,7 @@ func _witness(run: ELExpeditionRun) -> void:
 
 func _travel(run: ELExpeditionRun, plan: String, trial: int, number: int) -> Dictionary:
 	_told = []
-	var version := int(_arg("version", "17"))
+	var version := int(_arg("version", "18"))
 	var duels := 0
 	var met := run.phase == "haven"
 	for step in 400:
@@ -275,7 +277,8 @@ func _worth(run: ELExpeditionRun, plan: String, card: String) -> float:
 	if cost > 5: value -= 0.7
 	match plan:
 		"champion": value += 5.0 if run.champion.get("card", "") == card else 0.0
-		"spells": value += 1.5 if ELBattleBoons.can_raise(profile, card) else 0.0
+		"spells": value += 1.5 if ELBattleBoons.can_raise(profile, card, run.venomous()) else 0.0
+		"venom": value += 4.0 if card in ELBattleBoons.GASES or card in ["HUNG", "RVHG", "CRHG"] else 0.0
 		"wide": value += (1.5 if ELExpeditionThemes.foreign(profile, card, str(run.preset.faction)) else 0.0) - 1.5 * (run.deck.count(card) - int(card in run.deck and run.pending_card != card))
 		"horde": value += (1.2 if creature else -0.5) + (1.0 if creature and str(profile.table("CombatCreatures")[card].get("Race", "")) == ELExpeditionBuilds.leading_race(profile, run.deck) else 0.0)
 	if plan.begins_with("theme-") and card in ELExpeditionThemes.all(profile)[plan.trim_prefix("theme-")]: value += 4.0

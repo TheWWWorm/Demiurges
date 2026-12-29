@@ -30,7 +30,7 @@ power, so the levels mean the same for everyone.
 | Vitals | Grove: treants | Spores: sacrifices, with a Death inscription |
 | Chaots | Flame: burning spells behind a wall, one with a Cast inscription | Rat Pack: rats that strengthen each other |
 
-New runs use **rules version 17**. Versions 1–7 retain their existing six-room acts.
+New runs use **rules version 18**. Versions 1–7 retain their existing six-room acts.
 Version 8 retains the first expansion's eight-room routes and original prices,
 relic effects, and event selection. Resuming an older run does not silently
 upgrade its rules. Version 9 retains its previous study-free rewards, guardian
@@ -733,6 +733,35 @@ merchant or as a starting gift.
 amount, and the power and toughness an enchantment gives or takes. It does not change
 artifacts, creature abilities or inscriptions.
 
+**Version 18** lets potency reach the spells whose strength is not a printed number. Each point:
+
+| Spell | Adds |
+| --- | --- |
+| Hunger, Ravaging Hunger, Curse of Hunger | 1 damage to each creature they hurt, on top of its own power. A creature without power is still spared. |
+| Drowsy Gas, Depressing Gas | takes 1 more power from every creature |
+| Frenzy Gas | takes 1 more toughness from every creature |
+| Suffocating Gas, Weak Toxin, Strong Toxin, Envenoming | 1 more damage a turn |
+
+A spell's text gives its strength with potency: a raised number stands between asterisks
+("Deals \*3\* damage"), and a Hunger ends with what is added (\*+2\*). So do the pages on the
+road and the spells already in play (`ELBattleBoons.told`, `grown`).
+
+Each copy keeps the strength it was cast with. Other enchantments on a hero, such as Anger,
+and spells paid with any amount of ether are still not raised. Nothing on the road differs from version
+17: a journey told under either leads to the same hero, so both share the heroes of other
+players (`ELExpeditionRivals.HERO_RULES`).
+
+The same roads under both rules, won by the computer's simple traveller
+(`expedition_run_bench.gd --plans=venom,spells`; `venom` looks for Hunger, gases, toxins
+and potency). Differences of this size are within what luck explains:
+
+| Plan | Level | Version 17 | Version 18 |
+| --- | --- | ---: | ---: |
+| Hunger, gases and toxins | Traveller | 43 of 156 | 50 of 156 |
+| Hunger, gases and toxins | Trial VI | 6 of 104 | 9 of 104 |
+| Spells | Traveller | 39 of 104 | 36 of 104 |
+| Spells | Trial VI | 10 of 104 | 11 of 104 |
+
 ## Twenty-two encounter types
 
 The original Wayside Spring, Magic Mirror, Shrine of Nature, Abandoned
@@ -934,6 +963,7 @@ godot --headless --path game --script ../tools/expedition_v11_check.gd
 godot --headless --path game --script ../tools/expedition_v12_check.gd
 godot --headless --path game --script ../tools/expedition_v16_check.gd -- --el2=<Etherlords II folder>
 godot --headless --path game --script ../tools/expedition_v17_check.gd -- --el2=<Etherlords II folder> --baseline=<run.gd of 0.57.0>
+godot --headless --path game --script ../tools/expedition_v18_check.gd -- --el2=<Etherlords II folder>
 godot --headless --path game --script ../tools/expedition_save_failure_check.gd
 godot --headless --path game --script ../tools/menu_escape_check.gd -- --no-movies --edition=el2 --part=modes
 godot --headless --path game --script ../tools/expedition_v11_economy_check.gd -- --seeds=64

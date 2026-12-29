@@ -1190,9 +1190,11 @@ func _process(delta: float) -> void:
 					label.text = ""
 					continue
 				# The hero panels show health; the floating readout is helper-only.
-				label.text = "%d HP" % shown_health(id) if helper_overlay() and ending.is_empty() else ""
+				label.text = "%d HP" % shown_health(id) if helper_overlay() and (ending.is_empty() or int(ending.get("winner", -1)) == id) else ""
 				var hero := shown_hero(id)
-				if numbers and ending.is_empty():
+				# The winner keeps the number through the celebration, as the
+				# original does; the loser's goes with the last blow (#508).
+				if numbers and (ending.is_empty() or int(ending.get("winner", -1)) == id):
 					var health := int(hero.health)
 					figures.append({"id": id, "top": top, "numbers": ELCombatSymbols.number_row(0, health, health < int(hero.get("maximum", hero.health)), true), "icons": _hero_symbols(id), "order": []})
 			elif not model.get_meta("dying", false):
@@ -7136,10 +7138,20 @@ func _original_text(key: String, fallback: String) -> String:
 func card_tooltip(card: String, side := -1) -> String:
 	var owner := _displayed_side() if side < 0 else side
 	# What an Expedition hero has made of the card since it was printed.
-	var lines := PackedStringArray([ELCombatTooltip.spell_text(profile, card, duel.cost(card), duel.card_name(card))])
+	var lines := PackedStringArray([ELCombatTooltip.spell_text(profile, card, duel.cost(card), duel.card_name(card), _hand_text(card, owner))])
 	lines.append_array(ELExpeditionBuilds.rules_lines(duel, owner, card))
 	lines.append_array(ELExpeditionBuilds.duel_lines(duel, owner, card))
 	return "\n".join(lines)
+
+## A card's text as `side` would cast it from the hand now: the numbers its
+## spell potency has raised stand between asterisks.
+func _hand_text(card: String, side: int) -> String:
+	return ELBattleBoons.told(profile, card, ELBattleBoons.potency(duel, side), ELBattleBoons.venom(duel, side))
+
+## The text of an enchantment in play, by the strength it was cast with.
+func _worn_text(enchantment: Dictionary) -> String:
+	var more := ELBattleBoons.grown(duel, enchantment)
+	return ELBattleBoons.told(profile, String(enchantment.card) if more > 0 else _worn_version(enchantment), more, true)
 
 ## A graveyard card's tooltip: as in the hand (type, name, strength and
 ## health, cost), with the cost as it would be paid now, so a warding's
@@ -7335,16 +7347,17 @@ func _puzzle_enchantment_reference(id: int) -> String:
 func _enchantment_lines(entity: Dictionary) -> PackedStringArray:
 	var counts := {}
 	for enchantment: Dictionary in _listed(entity.get("enchantments", [])):
-		var card := _worn_version(enchantment)
-		counts[card] = int(counts.get(card, 0)) + 1
+		var kind := [_worn_version(enchantment), _worn_text(enchantment)]
+		counts[kind] = int(counts.get(kind, 0)) + 1
 	var lines := PackedStringArray()
-	for card: String in counts:
-		var copies := int(counts[card])
+	for kind: Array in counts:
+		var card: String = kind[0]
+		var copies := int(counts[kind])
 		var mark := _mark_text(card)
 		if not mark.is_empty():
 			lines.append(mark + (" ×%d" % copies if copies > 1 else ""))
 			continue
-		var about := profile.card_description(card)
+		var about: String = kind[1]
 		lines.append(duel.card_name(card) + (" ×%d" % copies if copies > 1 else "") + (": " + about if not about.is_empty() and about != card else ""))
 	return lines
 
@@ -7390,9 +7403,9 @@ static func _worn_version(enchantment: Dictionary) -> String:
 	return ELAllodsRunes.dressed(String(enchantment.card), str(enchantment.get("rune", "")))
 
 ## An enchantment's name and card text (a creature mark's own text alone).
-func _enchantment_tip(card: String) -> String:
+func _enchantment_tip(card: String, about := "") -> String:
 	var mark := _mark_text(card)
-	return mark if not mark.is_empty() else "%s\n%s" % [duel.card_name(card), profile.card_description(card)]
+	return mark if not mark.is_empty() else "%s\n%s" % [duel.card_name(card), about if not about.is_empty() else profile.card_description(card)]
 
 ## An original control's tooltip text from the Controls table, else "".
 func _control_tip(control: String) -> String:
@@ -7600,7 +7613,7 @@ func _note_history(data: Dictionary) -> void:
 			if data.get("script", false) and int(data.get("side", -1)) < 0: return
 			var card := String(data.get("card", ""))
 			var version := _worn_version(data)
-			battle_history.begin(int(data.get("side", -1)), "cast", -1, profile.card_icon(card), duel.card_name(version), _history_text(version, int(data.get("side", -1))))
+			battle_history.begin(int(data.get("side", -1)), "cast", -1, profile.card_icon(card), duel.card_name(version), _history_text(version, int(data.get("side", -1)), not data.get("script", false)))
 			battle_history.current_entry().card = card
 			if not duel.is_summon(card): _history_target(int(data.get("target", -1)), card)
 		"artifact":
@@ -7667,8 +7680,8 @@ func _note_history(data: Dictionary) -> void:
 
 ## A card's text for the play history: its description, unless that only
 ## repeats the name.
-func _history_text(card: String, side := -1) -> String:
-	var about := profile.card_description(card)
+func _history_text(card: String, side := -1, from_hand := false) -> String:
+	var about := _hand_text(card, side) if from_hand else profile.card_description(card)
 	var lines := PackedStringArray([] if about.is_empty() or about == card or about == duel.card_name(card) else [about])
 	if side >= 0: lines.append_array(ELExpeditionBuilds.rules_lines(duel, side, card))
 	return "\n".join(lines)
@@ -10802,7 +10815,7 @@ func _refresh_inspector() -> void:
 			if enchantment.card == "STSI":
 				var next_turn := duel.turn_serial + (2 if enchantment.owner == duel.attacker else 1)
 				row.text += "\nNext upkeep: %d ether" % duel.stasis_upkeep(enchantment, next_turn)
-			row.tooltip_text = _enchantment_tip(enchantment.card) if not _mark_text(enchantment.card).is_empty() else profile.card_description(_worn_version(enchantment))
+			row.tooltip_text = _enchantment_tip(enchantment.card) if not _mark_text(enchantment.card).is_empty() else _worn_text(enchantment)
 			if not reference.is_empty(): row.tooltip_text = reference + "\n" + row.tooltip_text
 			row.disabled = not _removal_allowed(enchantment)
 			row.add_theme_color_override("font_disabled_color", INK)
@@ -11043,7 +11056,7 @@ func _fill_strip() -> void:
 			var reference := _puzzle_enchantment_reference(int(enchantment.id))
 			if not reference.is_empty(): tip += "\n" + reference
 			# The card's text too, so a spell on a character can be read.
-			var about := profile.card_description(_worn_version(enchantment)) if mark.is_empty() else ""
+			var about := _worn_text(enchantment) if mark.is_empty() else ""
 			if not about.is_empty() and about != enchantment.card: tip += "\n" + about
 			var own: bool = subject == duel.active_side() or (subject >= 2 and int(entity.get("owner", -1)) == duel.active_side())
 			var enabled: bool = _removal_allowed(enchantment, subject) if pending else (not ability.is_empty() and own and _human_turn() and duel.can_use_ability(subject, ability.key, listed))
@@ -11108,6 +11121,9 @@ func _fill_gap(concealed: bool) -> void:
 		for i in range(listed.size() - 1, -1, -1):
 			var card := _worn_version(listed[i])
 			if not aura_cells.has(card): aura_cells[card] = {"icon": _enchantment_icon(card), "tooltip": _enchantment_tip(card), "count": -1, "dim": false}
+			if listed[i].has("might"):
+				worn.append(aura_cells[card].merged({"tooltip": _enchantment_tip(card, _worn_text(listed[i]))}, true))
+				continue
 			worn.append(aura_cells[card])
 		var face: Texture2D = portraits[side].texture if side < portraits.size() else null
 		graves.append({"face": face, "name": _side_name(side), "cells": buried})

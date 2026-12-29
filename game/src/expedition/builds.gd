@@ -258,6 +258,10 @@ static func arm(profile: ELProfile, opponent: Dictionary, kind: String, act: int
 		if best.is_empty() or opponent.cards.count(card) > opponent.cards.count(best): best = card
 	if not best.is_empty(): opponent.champion = {"card": best, "power": size, "toughness": size, "flags": []}
 
+## The potency an opponent brings into a duel.
+static func foe_potency(profile: ELProfile, foe: Dictionary, twists: Array[String] = []) -> int:
+	return int(_foe_boons(foe, profile).get("potency", 0)) + (DAY_POTENCY if "surge" in twists else 0)
+
 static func _foe_boons(foe: Dictionary, profile: ELProfile = null) -> Dictionary:
 	var result := {}
 	if ELExpeditionPastSelf.is_one(foe): result = ELExpeditionPastSelf.boons(profile, foe)
@@ -298,7 +302,8 @@ static func useful(profile: ELProfile, id: String, deck: Array[String], champion
 			return engravings.values().any(func(borne: Array) -> bool: return borne.any(func(key: String) -> bool: return timing(key) == wanted))
 	return true
 
-## What the duel's boons add to a card of `side`, for its tooltip.
+## What the duel's boons add to a card of `side`, for its tooltip. What potency
+## adds is in the spell's own text (ELBattleBoons.told).
 static func duel_lines(duel: ELDuel, side: int, card: String) -> Array[String]:
 	var result: Array[String] = []
 	var held := ELBattleBoons.of(duel, side)
@@ -308,9 +313,6 @@ static func duel_lines(duel: ELDuel, side: int, card: String) -> Array[String]:
 	if not shape.is_empty() and (int(shape.power) != 0 or int(shape.toughness) != 0 or not shape.flags.is_empty()):
 		var given: Array = shape.flags.filter(func(flag: String) -> bool: return TRAITS.has(flag))
 		result.append(ELExpeditionContent.text(profile, "Arrives with %+d/%+d", "Приходит с %+d/%+d") % [int(shape.power), int(shape.toughness)] + ("" if given.is_empty() else ", " + trait_names(profile, given)))
-	var more := ELBattleBoons.potency(duel, side)
-	if more > 0 and ELBattleBoons.can_raise(profile, card):
-		result.append(ELExpeditionContent.text(profile, "Spell potency +%d: its numbers are that much higher.", "Сила заклинаний +%d: числа заклинания настолько больше.") % more)
 	return result
 
 ## What the hero's inscriptions add to the rules of a card of `side`, as its

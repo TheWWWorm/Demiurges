@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.59.0
+
+### Both games
+
+- The winner's life number stays above the hero through the victory celebration, as in the originals ([#508](https://github.com/TheWWWorm/Demiurges/issues/508)).
+
+### Etherlords II
+
+- **Ether Expedition: spell potency now raises Hunger, gases and toxins.** Every kind of Hunger deals that much more damage to each creature it hurts, gases take that much more power, toughness or life, and toxins hurt that much more each turn. This applies to new journeys; those already under way keep their rules.
+- **Ether Expedition: a spell's text shows its real strength.** Numbers raised by spell potency stand between asterisks, such as "Deals \*3\* damage", in duels and on the road. Spells already cast show the strength they were cast with. A Hunger, whose text has no number, ends with what is added, such as \*+2\*.
+- **Ether Expedition: the computer opponent plans correctly for creatures that act at once.** With the War Drum, it could misjudge whether a creature was ready after the other hero had raised it from a graveyard or taken control of it.
+
 ## 0.58.0
 
 ### Both games

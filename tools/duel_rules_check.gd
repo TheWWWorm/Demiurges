@@ -15,7 +15,7 @@ extends SceneTree
 ## specialisations, a week's event - and --far=N plays N phases more.
 ##
 ## --boons=1 gives both heroes random boons of the Expedition (inscriptions, a
-## stronger creature, spell potency); --why=1 says why a model was not exact.
+## stronger creature, spell potency that may reach Hunger and gases); --why=1 says why a model was not exact.
 ##
 ## --balance=1 plays the first game on the second game's card balance, and so
 ## by the second game's battle rules (needs the second game's files too).
@@ -410,6 +410,13 @@ func _case(index: int, random: RandomNumberGenerator, pool: Array[String], army:
 					for i in random.randi_range(0, 2):
 						var standing_card: String = spells[random.randi() % spells.size()]
 						var standing_rule := ELCatalog.rule(profile, standing_card)
+						# With boons, gases and toxins stand as strong as some spell potency left them.
+						if _arg("boons", "") == "1" and standing_card in ELBattleBoons.GASES:
+							duel.setup.boons = [{}, {}]
+							standing_rule = ELBattleBoons.raised(standing_rule, random.randi_range(0, 3), standing_card)
+							if not standing_rule.get("self", false):
+								duel._enchant(standing_card, side, 1 - side, standing_rule)
+								continue
 						if String(standing_rule.get("effect", "")) != "enchant" or String(standing_rule.get("target", "")) != "none" or not standing_rule.get("self", false): continue
 						duel._enchant(standing_card, side, side, standing_rule)
 				duel._refresh_armies()
@@ -898,6 +905,8 @@ func _leave_to_chance(duel: ELDuel, random: RandomNumberGenerator, pool: Array[S
 			if random.randi() % 3 == 0: hero.drawn.append(page)
 		for place: int in hero.hand.size():
 			var page: int = hero.deck.find(hero.hand[place])
+			# (Not the page it had in the book it was dealt from.)
+			hero.hand_slots[place] = -1
 			if page >= 0 and int(hero.spell_uses[page]) > hero.hand_slots.count(page): hero.hand_slots[place] = page
 		if first and random.randi() % 4 == 0:
 			hero.free_casts = []
@@ -940,7 +949,7 @@ func _give_boons(duel: ELDuel, random: RandomNumberGenerator) -> void:
 			var call: Array = calls[random.randi() % calls.size()]
 			var hit := random.randi() % 3 == 0
 			answers.append({"on": on, "cards": [from[random.randi() % from.size()]], "hurts": random.randi_range(1, 4) if hit else 0, "whom": random.randi() % 2, "casts": [] if hit else [call]})
-		boons.append({"potency": random.randi_range(0, 3), "armies": armies, "answers": answers})
+		boons.append({"potency": random.randi_range(0, 3), "venom": random.randi() % 2 == 0, "armies": armies, "answers": answers})
 	var problem := ELBattleBoons.problem(profile, boons)
 	if not problem.is_empty(): printerr("BOONS: ", problem)
 	duel.setup.boons = boons
@@ -1420,6 +1429,7 @@ func _parity() -> void:
 	_wounded_blockers()
 	_revised_block()
 	_control_stacks()
+	_boons_of_one_side()
 	# A lamia warlord in play makes every lamia two cheaper, to no less than 1.
 	_fixture("lamia discount", {"heroes": [{"health": 20, "mana": 50, "hand": ["LMWD", "LMMN"]}, {"health": 20, "mana": 0}], "creatures": []},
 		[["cast", 0], ["cast", 1]], func(d: ELDuel) -> bool: return int(d.heroes[0].mana) == 38)
@@ -1775,6 +1785,40 @@ func _swapped() -> void:
 			func(d: ELDuel) -> bool: return int(d.heroes[0].health) == 30 - power and d.attacker == 0)
 
 ## A creature of a fixture, with nothing of its card's own but its race.
+## A boon that lets one hero's creatures act as they arrive is that hero's
+## alone: the same card rests first with the other hero, whichever graveyard
+## it is raised from, and a creature takes its own readiness along as it
+## changes sides. The velo destroys itself unless it still rests as the turn
+## ends, or was hit.
+func _boons_of_one_side() -> void:
+	if profile.id != "el2": return
+	for swift in 2:
+		var give := func(d: ELDuel) -> void:
+			d.setup.boons = [{}, {}]
+			d.setup.boons[swift] = {"armies": [{"cheap": 9, "power": 1, "toughness": 1, "flags": ["NSS"]}]}
+			# Those in play already were made with the strength they show.
+			for c: Dictionary in d.creatures.values():
+				c.base = [int(c.power), int(c.toughness)]
+				c.script_base = true
+		for grave in 2:
+			for raiser in 2:
+				var heroes: Array = [{"health": 20, "mana": 10}, {"health": 20, "mana": 10}]
+				heroes[grave].grave = ["SMVL"]
+				_fixture("hero %d raises a velo of hero %d's, hero %d has the boon" % [raiser, grave, swift], {"attacker": raiser, "heroes": heroes, "creatures": [_cr("FMFI", raiser, 3, 3)], "after": give},
+					[["do", {"kind": "ability", "id": 2, "key": "necromancy", "target": grave, "choice": 0}], ["end"]],
+					func(d: ELDuel) -> bool: return d.creatures.has(3) == (raiser != swift))
+		# Given away or taken over: ready at once only with the boon it came with.
+		var flags: Array = ["NSS"] if swift == 1 else []
+		_fixture("a gift %s" % ("that needs no rest blocks" if swift == 1 else "must rest first"), {"heroes": [{"health": 20, "mana": 20, "hand": ["GIFT"]}, {"health": 20, "mana": 0}],
+			"creatures": [_cr("TIWR", 0, 1, 9, flags), _cr("GROG", 0, 3, 3)], "after": give},
+			[["cast", 0, 2], ["attack", 1], ["end"]] + ([["block", 0, 1], ["end"]] if swift == 1 else [["end"]]),
+			func(d: ELDuel) -> bool: return int(d.heroes[1].health) == (20 if swift == 1 else 17))
+		for taker: String in ELCatalog.CONTROL:
+			_fixture("%s takes a creature %s" % [taker, "that needs no rest" if swift == 1 else "that must rest"], {"heroes": [{"health": 20, "mana": 30, "hand": [taker]}, {"health": 20, "mana": 0}],
+				"creatures": [_cr("TIWR", 1, 2, 2, flags)], "after": give},
+				[["cast", 0, 2]] + ([["attack", 0]] if swift == 1 else []) + [["end"]] + ([["end"]] if swift == 1 else []),
+				func(d: ELDuel) -> bool: return int(d.heroes[1].health) == (18 if swift == 1 else 20))
+
 func _cr(card: String, owner: int, power: int, toughness: int, flags: Array = [], worn: Array = []) -> Dictionary:
 	return {"card": card, "owner": owner, "power": power, "toughness": toughness, "flags": flags, "enchantments": worn}
 
@@ -1798,6 +1842,14 @@ func _spec(code: String, side: int, name: String, spec: Dictionary, steps: Array
 	told.heroes[side].spec_level = level
 	told.heroes[side].luck = luck
 	_fixture("%s %s" % [code, name], told, steps, expect)
+	# And with the duel's own rolls, which the model reads as they will fall.
+	# (Steps written as a puzzle's need the roll to go their way.)
+	if steps.any(func(step: Array) -> bool: return step[0] == "do"): return
+	for seed in [11, 222, 3333]:
+		var rolled := told.duplicate(true)
+		rolled.fair = false
+		rolled.rng = seed
+		_fixture("%s %s, rolled from %d" % [code, name, seed], rolled, steps, func(_d: ELDuel) -> bool: return true)
 
 ## The heroes' specialisations, each in the smallest position that shows it.
 func _specs() -> void:
@@ -2176,10 +2228,12 @@ func _fixture(name: String, spec: Dictionary, steps: Array, expect: Callable) ->
 		return
 	cases += 1
 	# Specialisations as a reading counts on them: what is to be expected of
-	# each roll, with nothing drawn (the model is told no more than the odds).
+	# each roll, with nothing drawn. The model must be told so too: from a
+	# position that rolls its own dice it reads the very rolls to come.
 	if spec.get("fair", false):
-		duel.expected_specs = true
-		duel.fair_specs = true
+		for d: ELDuel in [duel, start]:
+			d.expected_specs = true
+			d.fair_specs = true
 	# "after": what a fixture changes in the position once it stands.
 	if spec.has("after"):
 		(spec.after as Callable).call(duel)

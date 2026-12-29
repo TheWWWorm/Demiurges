@@ -86,7 +86,7 @@ def verify_manifest(folder, read=None):
     folder = pathlib.Path(folder)
     read = read or (lambda name: read_published(folder, name))
     try:
-        manifest = manifest_of((folder / 'service-worker.js').read_text())
+        manifest = manifest_of((folder / 'service-worker.js').read_text(encoding='utf-8'))
     except (OSError, ValueError) as error:
         return [str(error)]
     problems = []
@@ -167,13 +167,13 @@ def prepare(source, output, limit=LIMIT, chunk=CHUNK, manifest=None):
             name = '/' + path.relative_to(output).as_posix()
             divided[name] = {'count': count, 'size': size}
             print(f'  split {name}: {size/1048576:.1f} MiB into {count} parts')
-    (output / '_headers').write_text(BASE_HEADERS)
+    (output / '_headers').write_text(BASE_HEADERS, encoding='utf-8', newline='\n')
     over = [p for p in output.rglob('*') if p.is_file() and p.stat().st_size > limit]
     if over:
         raise ValueError('Still over the host limit: ' + ', '.join(p.name for p in over))
     if manifest is None:
         manifest = output.parent / 'parts.json'
-    pathlib.Path(manifest).write_text(json.dumps(divided, indent=2, sort_keys=True) + '\n')
+    pathlib.Path(manifest).write_text(json.dumps(divided, indent=2, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
     # The service worker refuses any file whose bytes differ from its manifest.
     problems = verify_manifest(output)
     if problems:

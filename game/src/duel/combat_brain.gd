@@ -335,6 +335,7 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 				(1 if e.get("fixed", false) else 0) | (2 if e.get("used", false) else 0) | (4 if String(e.card) == "MNVR" and int(e.get("born", -1)) == s.turn_serial else 0), s.forest_limit(String(e.card)),
 				int(float(ELCombatSearch.KIND[ctx.edition].get(String(e.card), 0.0)) * 1000.0), int(e.get("born", -1))]
 			for k in values.size(): state[row + k] = int(values[k])
+			state[row + 10] = int(e.get("might", 0))
 			state[40] += 1
 		for effect: Dictionary in s.heroes[side].get("temporary", []):
 			if not effect.get("kind") in ["mother_frenzy", "spirit_flight"]: continue
@@ -911,6 +912,8 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 			state[at + 64] = shade
 			var own_key: String = PALE_KEYS[(shade >> 5) & 15]
 			state[at + 65] = (1 if done.get("dissipate", false) else 0) | (2 if not own_key.is_empty() and done.get(own_key, false) else 0)
+		# Whether it needs no rest as it changes sides (bit 2).
+		if c.flags.has("NSS") or c.get("granted", []).has("NSS"): state[at + 65] |= 4
 		# What the war banners give it just now, and how many pass it by.
 		if banners > 0:
 			var passed := 0
@@ -998,9 +1001,11 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 				var packed := (int(shaped[0]) & 0xffff) | ((int(shaped[1]) & 0xffff) << 16)
 				var spot := FIXED - TURNS - SHAPES + (whose * POOL + i) * 3
 				state[spot] = packed - 0x100000000 if packed >= 0x80000000 else packed
-				state[spot + 1] = int(shaped[2])
-				state[spot + 2] = int(shaped[3])
-			_reshape(state, slot, shapes[card][0])
+				# Whether it comes ready is told for each hero as well: the same
+				# card may be raised by either, out of either graveyard.
+				state[spot + 1] = int(shaped[2]) | (F_SICK if int(shaped[4]) < 0 else 0)
+				state[spot + 2] = int(shaped[3]) | (F_SICK if int(shaped[4]) > 0 else 0)
+			_rob_more(state, slot, int(shapes[card][0][5]))
 	if not shapes.is_empty():
 		for side in 2:
 			for place in SLOTS:
@@ -1374,7 +1379,10 @@ static func prepare(duel: ELDuel) -> void:
 ## creature of a kind something other than the first, is under the key ""
 ## and the position is told crowded.
 static func _shapes(s: ELDuel, kinds: Array) -> Dictionary:
-	var out := _script_shapes(s, kinds)
+	# Of these the scripts were tried on what the armies had already given: a
+	# battleground that turns power into health turns that as well.
+	var tried := {}
+	var out := _script_shapes(s, kinds, tried)
 	if not s.setup.has("boons"): return out
 	# What each side's own boons give its creatures (ELBattleBoons) is the
 	# same kind of change, known without a trial.
@@ -1387,20 +1395,17 @@ static func _shapes(s: ELDuel, kinds: Array) -> Dictionary:
 			if given.is_empty(): continue
 			if not out.has(card): out[card] = [UNSHAPED, UNSHAPED]
 			var row: Array = out[card][side].duplicate()
-			row[0] = maxi(0, int(beasts[card].Power) + int(given.power)) - int(beasts[card].Power) + int(row[0])
-			row[1] = maxi(1, int(beasts[card].Toughness) + int(given.toughness)) - int(beasts[card].Toughness) + int(row[1])
+			if not tried.has(card + str(side)):
+				row[0] = maxi(0, int(beasts[card].Power) + int(given.power)) - int(beasts[card].Power) + int(row[0])
+				row[1] = maxi(1, int(beasts[card].Toughness) + int(given.toughness)) - int(beasts[card].Toughness) + int(row[1])
 			for flag: String in given.flags:
 				if printed.has(flag): continue
-				if flag == "NSS": row[4] = 1
+				if flag == "NSS": row[4] = mini(int(row[4]) + 1, 1)
 				else: row[2] = int(row[2]) | int(FLAGS[flag])
 			out[card][side] = row
-		# Whether it comes ready is told of each card in a hand or a book, but
-		# only once, by the first hero, for one brought back from a graveyard.
-		if out.has(card) and int(out[card][0][4]) != int(out[card][1][4]) \
-				and (s.heroes[1].grave.has(card) or s.army(1).any(func(c: Dictionary) -> bool: return c.card == card)): out[""] = 0
 	return out
 
-static func _script_shapes(s: ELDuel, kinds: Array) -> Dictionary:
+static func _script_shapes(s: ELDuel, kinds: Array, tried: Dictionary) -> Dictionary:
 	var out := {}
 	if s.scripts == null: return out
 	if not s.scripts.search_only:
@@ -1419,10 +1424,10 @@ static func _script_shapes(s: ELDuel, kinds: Array) -> Dictionary:
 		var trial := s.search_copy()
 		if trial.scripts == null: return out
 		if s.setup.has("boons"):
-			# Told apart from the scripts' own changes (`_shapes`).
+			# Only what the armies give: no effect of a card's own here.
 			for copy: ELDuel in [plain, trial]:
 				copy.setup = copy.setup.duplicate()
-				copy.setup.erase("boons")
+				copy.setup.boons = copy.setup.boons.map(func(side_boons: Dictionary) -> Dictionary: return {"armies": side_boons.get("armies", [])})
 		# What lies on the heroes (a hostile environment) may fell a newcomer
 		# before it can be looked at, and changes nothing the scripts do.
 		for copy: ELDuel in [plain, trial]:
@@ -1471,6 +1476,7 @@ static func _script_shapes(s: ELDuel, kinds: Array) -> Dictionary:
 				break
 			if not words.has(card): words[card] = [UNSHAPED, UNSHAPED]
 			words[card][side] = [power, health, given, taken, wakes, robs]
+			tried[card + str(side)] = true
 		for hero in 2:
 			for key: String in ["health", "mana", "channels"]:
 				if int(trial.heroes[hero][key]) != int(plain.heroes[hero][key]): odd = true
@@ -1478,8 +1484,8 @@ static func _script_shapes(s: ELDuel, kinds: Array) -> Dictionary:
 		if odd: out[""] = 0
 	for card: String in words:
 		if words[card] != [UNSHAPED, UNSHAPED]: out[card] = words[card]
-		# A kind is told once for both heroes: whether it comes ready.
-		if words[card][0].slice(4) != words[card][1].slice(4): out[""] = 0
+		# A kind is told once for both heroes: what its blow makes one discard.
+		if int(words[card][0][5]) != int(words[card][1][5]): out[""] = 0
 	return out
 
 const UNSHAPED := [0, 0, 0, 0, 0, 0]
@@ -1496,7 +1502,10 @@ static func _robs(flags: Array) -> int:
 static func _reshape(state: PackedInt32Array, slot: int, shaped: Array) -> void:
 	if int(shaped[4]) > 0: state[slot + 3] &= ~F_SICK
 	elif int(shaped[4]) < 0: state[slot + 3] |= F_SICK
-	if int(shaped[5]) != 0: state[slot + 19] = (state[slot + 19] & ~(7 << 12)) | (clampi(((state[slot + 19] >> 12) & 7) + int(shaped[5]), 0, 7) << 12)
+	_rob_more(state, slot, int(shaped[5]))
+
+static func _rob_more(state: PackedInt32Array, slot: int, more: int) -> void:
+	if more != 0: state[slot + 19] = (state[slot + 19] & ~(7 << 12)) | (clampi(((state[slot + 19] >> 12) & 7) + more, 0, 7) << 12)
 
 static func _card_extras(s: ELDuel, card: String, record: Array, kinds: Array, state: PackedInt32Array, slot: int, given: Dictionary = {}) -> void:
 	var rule := given if not given.is_empty() else ELCatalog.rule(s.profile, card)
@@ -2278,7 +2287,7 @@ static func _card(ctx: ELCombatSearch.Context, s: ELDuel, card: String, ruled: D
 			return [0, 0, 0, 0, int(float(ELCombatSearch.KIND[ctx.edition].get(card, 0.0)) * 1000.0), 0, 0, EFFECT_FOREST, 0, s.forest_limit(card), 0, 0, 0, 0, 0, 0, 0]
 		var charm := String(CHARM_TWINS.get(card, card))
 		if charm in CHARMS:
-			return [0, 0, 0, 0, 0, 0, 0, EFFECT_CHARM, 0, CHARMS.find(charm), 0, 0, 0, 0, 0, 0, 2 if card in ELDuel.DEFENCE_SPELLS.get("el2" if s.second_rules(card) else "el1", []) else 0]
+			return [int(rule.get("might", 0)), 0, 0, 0, 0, 0, 0, EFFECT_CHARM, 0, CHARMS.find(charm), 0, 0, 0, 0, 0, 0, 2 if card in ELDuel.DEFENCE_SPELLS.get("el2" if s.second_rules(card) else "el1", []) else 0]
 	# Those laid on the other hero (1), and on a hero that is named or on a
 	# hero or a creature alike (2): these the engine offers on its own side
 	# only, out of habit (bit 2) and not by the rules - a list of every
@@ -2290,9 +2299,9 @@ static func _card(ctx: ELCombatSearch.Context, s: ELDuel, card: String, ruled: D
 		var where := String(rule.get("target", ""))
 		var tells := 2 if card in ELDuel.DEFENCE_SPELLS.get("el2" if s.second_rules(card) else "el1", []) else 0
 		if where == "none" and rule.get("opponent", false):
-			return [0, 0, 0, 0, 0, 0, 0, EFFECT_CHARM, 1, CHARMS.find(card), 0, 0, 0, 0, 0, 0, tells]
+			return [int(rule.get("might", 0)), 0, 0, 0, 0, 0, 0, EFFECT_CHARM, 1, CHARMS.find(card), 0, 0, 0, 0, 0, 0, tells]
 		if where == "hero" or (where == "any" and card in CHARMS_ANY):
-			return [0, 0, 0, 0, 0, 0, 0, EFFECT_CHARM, 2, CHARMS.find(card), 0, 0, 0, 0, 0, int(AIMS[where]), tells | (5 if where == "any" else 0)]
+			return [int(rule.get("might", 0)), 0, 0, 0, 0, 0, 0, EFFECT_CHARM, 2, CHARMS.find(card), 0, 0, 0, 0, 0, int(AIMS[where]), tells | (5 if where == "any" else 0)]
 	# A card of a graveyard is aimed at the hero whose graveyard it is.
 	var aimed := String(rule.get("target", "none"))
 	var tail := [effect, int(SCOPES.get(String(rule.get("scope", "enemy")), 0)),

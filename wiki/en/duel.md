@@ -170,7 +170,7 @@ Your book can hold spells of **all four races**. Elites and guardians always off
 
 The **Beast Handler**, or a camp, can make one creature of your book your **champion**. It arrives stronger each time and grows after elites and guardians. A creature that costs more can grow further.
 
-Some relics are made to build a book around. They raise the **potency** of your spells, strengthen one race, cheap creatures or great ones, repeat your inscriptions, or reward a book of only a few pages. The rarest come from guardians, and now and then from elites and treasure rooms.
+Some relics are made to build a book around. They raise the **potency** of your spells (damage, healing, enchantments on creatures, every kind of Hunger, gases and toxins; a raised number stands between asterisks in the text of the spell), strengthen one race, cheap creatures or great ones, repeat your inscriptions, or reward a book of only a few pages. The rarest come from guardians, and now and then from elites and treasure rooms.
 
 Starting in Act II, you can spend a camp visit learning or improving a combat skill. Training lasts for the rest of the run. You can train twice per expedition and review the skills you earned with **Open the book**. Each training choice shows the effect of its next rank.
 

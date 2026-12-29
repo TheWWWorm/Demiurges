@@ -11,6 +11,10 @@ signal changed
 
 const VERSION := 1
 const LONGEST_NAME := 16
+## The rules by which heroes are kept together on the server. Rules 18 change
+## nothing on the road, only a spell or two in the duel, so their heroes still
+## meet those of rules 17. A road that offers other things needs a new number.
+const HERO_RULES := 17
 ## How often the start page looks for others (milliseconds), and how long a
 ## picture may wait while a journey is walked again (microseconds).
 const PAUSE := 5 * 60 * 1000
@@ -107,7 +111,7 @@ func refresh(trial: int) -> void:
 	if _busy or Time.get_ticks_msec() - _asked_at < PAUSE: return
 	_busy = true
 	_asked_at = Time.get_ticks_msec()
-	var answer: Dictionary = await _ask({"t": "meet", "rules": ELExpeditionRun.SAVE_VERSION, "trial": trial, "seen": ELExpeditionLegacy.seen()}.merged(_key()))
+	var answer: Dictionary = await _ask({"t": "meet", "rules": HERO_RULES, "trial": trial, "seen": ELExpeditionLegacy.seen()}.merged(_key()))
 	if answer.get("heroes") is Array:
 		var found := {}
 		for told: Variant in answer.heroes:
@@ -152,7 +156,7 @@ func _send_all() -> void:
 		var waiting := ELExpeditionLegacy.outbox()
 		if waiting.is_empty(): break
 		var act := str(waiting.keys()[0])
-		var answer: Dictionary = await _ask({"t": "send", "act": int(act), "rules": ELExpeditionRun.SAVE_VERSION, "told": waiting[act]}.merged(_key()))
+		var answer: Dictionary = await _ask({"t": "send", "act": int(act), "rules": HERO_RULES, "told": waiting[act]}.merged(_key()))
 		var error := str(answer.get("error", ""))
 		if answer.get("ok") == true or error == "hero": ELExpeditionLegacy.sent(act, waiting[act])
 		elif error == "account":

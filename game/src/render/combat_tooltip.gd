@@ -120,7 +120,7 @@ static func text_content(text: String) -> Dictionary:
 		labels.append({"text": lines[i], "at": Vector2(0, i * LINE)})
 	return {"labels": labels, "picture": {}, "flow": true}
 
-static func spell_text(source: ELProfile, card: String, ether_cost := -1, card_title := "") -> String:
+static func spell_text(source: ELProfile, card: String, ether_cost := -1, card_title := "", about := "") -> String:
 	var row: Dictionary = source.table("CombatSpells").get(card, {})
 	var spell_class := str(row.get("Class", ""))
 	var key: String = {"Creature": "T_SPELL_TYPE", "Sorcery": "T_SPELL_TYPE2", "Enchantment": "T_SPELL_TYPE3"}.get(spell_class, "")
@@ -131,7 +131,7 @@ static func spell_text(source: ELProfile, card: String, ether_cost := -1, card_t
 	var kind := source.text(key)
 	if not key.is_empty(): title = "%s: %s" % [spell_class if kind == key else kind, title]
 	var lines := [title, cost_line(source, int(row.get("Cost", 0)), ether_cost)]
-	var description := source.card_description(card)
+	var description := about if not about.is_empty() else source.card_description(card)
 	if not description.is_empty() and description != str(row.get("ToolTip", card)): lines.append(description)
 	return "\n".join(lines)
 

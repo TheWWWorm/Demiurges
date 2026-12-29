@@ -718,10 +718,17 @@ func _fallen_hero_pose(view: Node, edition: String) -> void:
 		return
 	var model: ELModel = view.models[1]
 	var stood := false
+	var told := {0: 0, 1: 0}
+	var celebrated := 0
 	for i in 900:
 		view.ai_clock = -1000.0
 		await process_frame
 		if model.clip != "udeath": stood = true
+		if not view.ending.is_empty():
+			celebrated += 1
+			for figure: Dictionary in view.symbols.figures:
+				if told.has(figure.id) and figure.has("numbers"): told[figure.id] += 1
 		if view.ending.get("stage", "") == "over": break
 	check(not stood and view._shown_phase() != ELDuel.Phase.FINISHED, "%s: #266 the fallen hero keeps its death pose while the shown result lags" % edition)
+	check(celebrated > 1 and told[0] >= celebrated - 1 and told[1] <= 1, "%s: #508 only the winner keeps its life number to the end (%s of %d frames)" % [edition, str(told), celebrated])
 	view.presentation.resolve_wait(0)
