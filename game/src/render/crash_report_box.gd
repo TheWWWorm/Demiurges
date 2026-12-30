@@ -81,7 +81,7 @@ func _build(message: String) -> void:
 func fallback_note() -> void:
 	var note := Label.new()
 	note.name = "RendererFallback"
-	note.text = "It closed while starting with the Vulkan renderer, so the game now uses the Compatibility renderer. Forward+ (Vulkan) can be chosen again in Options › Graphics › Path tracing."
+	note.text = "It closed while starting with the Vulkan renderer, so the game now uses the Compatibility renderer. Forward+ (Vulkan) can be chosen again in Options › Graphics."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size.x = 420
 	rows.add_child(note)

@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.60.0
+
+### Both games
+
+- On desktop, turn on **3D main menu** in Settings under Interface to see Diamanda in both games. Scroll to zoom, drag to move, right-drag to rotate and middle-click to reset. If she takes a moment to load, she fades into the scene.
+
 ## 0.59.0
 
 ### Both games

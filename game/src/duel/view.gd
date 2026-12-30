@@ -8655,8 +8655,32 @@ func _window_rows(page: VBoxContainer) -> VBoxContainer:
 		ELSettings.apply_window(settings.values))
 	return box
 
-## Graphics: the scene, and the way to path tracing.
+## The renderer, first on the Graphics page: what everything below runs on.
+func _renderer_row(page: VBoxContainer) -> void:
+	var box := _settings_box(page, "Renderer")
+	var renderer := OptionButton.new()
+	renderer.name = "Renderer"
+	for caption: String in ["Compatibility (default)", "Forward+ (Vulkan)"]: renderer.add_item(_t(caption))
+	renderer.select(int(settings.values.renderer))
+	var running := 1 if RenderingServer.get_current_rendering_method() == "forward_plus" else 0
+	var restart := Button.new()
+	restart.name = "Restart"
+	restart.text = _t("Restart now")
+	restart.visible = int(settings.values.renderer) != running
+	_settings_row(box, "Renderer", "Path tracing needs Forward+ (Vulkan). Compatibility runs on more computers. A change takes effect after a restart.", renderer, restart)
+	renderer.item_selected.connect(func(index: int):
+		settings.values.renderer = index
+		settings.values.renderer_auto = false
+		restart.visible = index != running)
+	# Choosing DLSS or FSR on the Display page also chooses Forward+.
+	_on_page_shown(func():
+		renderer.select(int(settings.values.renderer))
+		restart.visible = int(settings.values.renderer) != running)
+	restart.pressed.connect(_restart_from_settings)
+
+## Graphics: the renderer, the scene, and the way to path tracing.
 func _graphics_page(page: VBoxContainer) -> void:
+	_renderer_row(page)
 	var scene := _settings_box(page, "Scene")
 	var shadows := CheckButton.new()
 	shadows.name = "Shadows"
@@ -8761,7 +8785,7 @@ func _graphics_page(page: VBoxContainer) -> void:
 		var owner := _settings_menu
 		open.pressed.connect(func(): owner.options_ui.show_page("path_tracing"))
 		var state := func() -> String: return _t("Path tracing: on") if bool(settings.values.path_tracing) and ELPathTracingSupport.available() else _t("Path tracing: off")
-		_settings_row(traced, state.call(), "The renderer, path-traced lighting, sky light, light bounces and DLSS Ray Reconstruction.", open)
+		_settings_row(traced, state.call(), "Path-traced lighting, sky light, light bounces and DLSS Ray Reconstruction.", open)
 		var caption: Label = open.get_meta("row_caption")
 		var status := _label(_path_tracing_status(), 13, ELMenuKit.NOTE_INK if _settings_kit != null else (ACCENT if ELPathTracingSupport.available() else MUTED))
 		status.name = "PathTracingStatus"
@@ -8769,27 +8793,17 @@ func _graphics_page(page: VBoxContainer) -> void:
 		traced.add_child(status)
 		_on_page_shown(func(): caption.text = state.call())
 
-## Path tracing: the renderer, the switch, light view, sky light, bounces,
+## Path tracing: the switch, light view, sky light, bounces,
 ## Ray Reconstruction and what this computer supports.
 func _path_tracing_page(page: VBoxContainer) -> void:
-	# The renderer and what this computer supports head the page.
-	var renderer_box := VBoxContainer.new()
-	renderer_box.add_theme_constant_override("separation", 10)
-	page.add_child(renderer_box)
-	var renderer := OptionButton.new()
-	renderer.name = "Renderer"
-	for caption: String in ["Compatibility (default)", "Forward+ (Vulkan)"]: renderer.add_item(_t(caption))
-	renderer.select(int(settings.values.renderer))
-	var running := 1 if RenderingServer.get_current_rendering_method() == "forward_plus" else 0
-	var restart := Button.new()
-	restart.name = "Restart"
-	restart.text = _t("Restart now")
-	restart.visible = int(settings.values.renderer) != running
-	_settings_row(renderer_box, "Renderer", "Path tracing needs Forward+ (Vulkan). Compatibility runs on more computers. A change takes effect after a restart.", renderer, restart)
+	# What this computer supports heads the page; the renderer is on Graphics.
+	var support := VBoxContainer.new()
+	support.add_theme_constant_override("separation", 10)
+	page.add_child(support)
 	var status := _label(_path_tracing_status(), 14, ELMenuKit.TITLE_INK if _settings_kit != null else (ACCENT if ELPathTracingSupport.available() else MUTED))
 	status.name = "PathTracingStatus"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	renderer_box.add_child(status)
+	support.add_child(status)
 	var traced := _settings_box(page, "Lighting", true)
 	var toggle := CheckButton.new()
 	toggle.name = "PathTracing"
@@ -8830,16 +8844,8 @@ func _path_tracing_page(page: VBoxContainer) -> void:
 	# A debugging view, kept apart from the lighting settings.
 	var debug := _settings_box(page, "Debug")
 	_settings_row(debug, "Show light only", "A debugging view: draws the traced light without textures, to see what the path tracer does (Shift+F7). Not kept after a restart.", light_view)
-	renderer.item_selected.connect(func(index: int):
-		settings.values.renderer = index
-		settings.values.renderer_auto = false
-		restart.visible = index != running)
-	# Choosing DLSS or FSR on the Display page also chooses Forward+.
 	_on_page_shown(func():
-		renderer.select(int(settings.values.renderer))
-		restart.visible = int(settings.values.renderer) != running
 		if _ray_reconstruction_refresh.is_valid(): _ray_reconstruction_refresh.call())
-	restart.pressed.connect(_restart_from_settings)
 	toggle.toggled.connect(func(on: bool):
 		settings.values.path_tracing = on
 		light_view.disabled = not on
@@ -8867,6 +8873,11 @@ func _interface_page(page: VBoxContainer) -> void:
 		settings.values.helper_overlay = enabled
 		_apply_settings())
 	_settings_row(screens, "Remake helper overlay", "Remake-only readouts, hints and shortcut buttons over the original screens.", helper_toggle)
+	var menu_3d := CheckButton.new()
+	menu_3d.name = "Menu3D"
+	menu_3d.button_pressed = bool(settings.values.get("menu_3d",false))
+	menu_3d.toggled.connect(func(enabled: bool): settings.values.menu_3d = enabled)
+	_settings_row(screens,"3D main menu","Show Diamanda on both games' main menus. Scroll or pinch to zoom, drag to move, right-drag to rotate and middle-click to reset. Without a local model, the original menu remains.",menu_3d)
 	var battle := _settings_box(page, "Battle")
 	_battle_interface_rows(battle)
 

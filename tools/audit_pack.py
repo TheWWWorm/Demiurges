@@ -112,7 +112,11 @@ def audit(path):
     problems, count = [], 0
     for name, payload in entries(path):
         count += 1
-        if not ALLOWED.fullmatch(name) or ".." in name.split("/"):
+        if name == "menu/diamanda.scn":
+            # Only the finished desktop scene is approved for distribution.
+            if hashlib.sha256(payload).hexdigest() != "eee41903e7c62460af8486d2a8359b5a05513e6f5524129d4ce8670a241982df":
+                problems.append(f"Unrecognized menu scene: {name}")
+        elif not ALLOWED.fullmatch(name) or ".." in name.split("/"):
             problems.append(f"Unexpected entry: {name}")
         if (GAME_DATA.search(name) and not GODOT_EXPORTED.match(name)) or "profiles.json" in name or "/tools/" in name:
             problems.append(f"Private/content entry: {name}")

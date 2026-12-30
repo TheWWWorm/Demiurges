@@ -200,6 +200,8 @@ static func _fill(template: String, values: Array[String]) -> String:
 	return out + template.substr(at)
 
 const RU := {
+	"3D main menu": "Трёхмерное главное меню",
+	"Show Diamanda on both games' main menus. Scroll or pinch to zoom, drag to move, right-drag to rotate and middle-click to reset. Without a local model, the original menu remains.": "Показывать Диаманду в главном меню обеих игр. Колесо или щипок меняют масштаб. Перетаскивайте левой кнопкой, чтобы сдвинуть её, правой — чтобы повернуть. Средняя кнопка сбрасывает вид. Без локальной модели останется исходное меню.",
 	"Turns %d–%d": "Ходы %d–%d",
 	"Cast by %s.": "Сотворено: %s.",
 	"Castle: %s.": "Замок: %s.",
@@ -1098,7 +1100,7 @@ const RU := {
 	"V-Sync (%d Hz)": "V-Sync (%d Гц)",
 	"First game, single player: heroes move as soon as you confirm a route and may move several times a day until their movement points run out; computer players move their heroes the same way when you end the day. Off: the original orders, carried out together at night.": "Первая игра, одиночная игра: герои идут сразу, как только вы подтвердите маршрут, и могут ходить несколько раз за день, пока не кончатся очки движения; компьютерные игроки так же ходят своими героями, когда вы заканчиваете день. Выкл.: приказы как в оригинале, которые выполняются все вместе ночью.",
 	"Path tracing…": "Трассировка пути…",
-	"The renderer, path-traced lighting, sky light, light bounces and DLSS Ray Reconstruction.": "Отрисовка, освещение трассировкой пути, свет неба, отражения света и DLSS Ray Reconstruction.",
+	"Path-traced lighting, sky light, light bounces and DLSS Ray Reconstruction.": "Освещение трассировкой пути, свет неба, отражения света и DLSS Ray Reconstruction.",
 	"Later": "Позже",
 	"Close (Esc)": "Закрыть (Esc)",
 	"Not available: %s has no ray-tracing support in Vulkan.": "Недоступно: %s не поддерживает трассировку лучей в Vulkan.",
@@ -1498,7 +1500,7 @@ const RU := {
 	"The game closed unexpectedly": "Игра неожиданно закрылась",
 	"The game closed unexpectedly last time. A report with the log of that session helps to find the cause. Save it or copy it, and attach it to a bug report.": "В прошлый раз игра неожиданно закрылась. Отчёт с журналом того сеанса поможет найти причину. Сохраните или скопируйте его и приложите к сообщению об ошибке.",
 	"Save report": "Сохранить отчёт",
-	"It closed while starting with the Vulkan renderer, so the game now uses the Compatibility renderer. Forward+ (Vulkan) can be chosen again in Options › Graphics › Path tracing.": "Она закрылась при запуске с отрисовкой Vulkan, поэтому теперь игра использует режим «Совместимость». Снова выбрать Forward+ (Vulkan) можно в «Параметры › Графика › Трассировка пути».",
+	"It closed while starting with the Vulkan renderer, so the game now uses the Compatibility renderer. Forward+ (Vulkan) can be chosen again in Options › Graphics.": "Она закрылась при запуске с отрисовкой Vulkan, поэтому теперь игра использует режим «Совместимость». Снова выбрать Forward+ (Vulkan) можно в «Параметры › Графика».",
 	"Saves the report as a text file: Download on Android, Downloads on a computer. The box shows where.": "Сохраняет отчёт текстовым файлом: в Download на Android, в «Загрузки» на компьютере. Здесь будет показано, куда именно.",
 	"Copy to clipboard": "Копировать в буфер обмена",
 	"Copies the system information and the log's last lines, to paste into a message or a bug report.": "Копирует сведения о системе и последние строки журнала, чтобы вставить их в сообщение или отчёт об ошибке.",
@@ -1976,7 +1978,7 @@ const RU := {
 	"Debug": "Отладка",
 	"A debugging view: draws the traced light without textures, to see what the path tracer does (Shift+F7). Not kept after a restart.": "Отладочный режим: показывает рассчитанный свет без текстур, чтобы видеть, что делает трассировка пути (Shift+F7). Не сохраняется после перезапуска.",
 	"Adds generated frames between the rendered ones on maps and in battles: NVIDIA DLSS Frame Generation with DLSS upscaling (it also turns on NVIDIA Reflex), otherwise AMD FSR Frame Generation. It pauses in menus, loading screens and movies and while the window is in the background. The frame rate counter then shows the frames shown and the frames rendered.": "Добавляет сгенерированные кадры между отрисованными на картах и в бою: с масштабированием DLSS — генерация кадров NVIDIA DLSS (она же включает NVIDIA Reflex), иначе — генерация кадров AMD FSR. Приостанавливается в меню, на экранах загрузки, в роликах и когда окно в фоне. Счётчик кадров тогда показывает выведенные и отрисованные кадры.",
-	"Needs Windows and the Forward+ (Vulkan) renderer: choose it on the Graphics page under Path tracing and restart.": "Нужны Windows и отрисовка Forward+ (Vulkan): выберите её на странице «Графика» → «Трассировка пути» и перезапустите игру.",
+	"Needs Windows and the Forward+ (Vulkan) renderer: choose it on the Graphics page and restart.": "Нужны Windows и отрисовка Forward+ (Vulkan): выберите её на странице «Графика» и перезапустите игру.",
 	"AMD FSR is not available on this GPU or driver, or its runtime could not be loaded.": "AMD FSR недоступна на этой видеокарте или драйвере, или её библиотеки не загрузились.",
 	"NVIDIA DLSS is not available on this GPU or driver, or its runtime could not be loaded.": "NVIDIA DLSS недоступен на этой видеокарте или драйвере, или его библиотеки не загрузились.",
 	"DLSS Frame Generation is not available: it needs a GeForce RTX 40 series or newer GPU, a current driver and Windows hardware-accelerated GPU scheduling.": "Генерация кадров DLSS недоступна: нужны видеокарта GeForce RTX 40 или новее, свежий драйвер и аппаратное планирование GPU в Windows.",

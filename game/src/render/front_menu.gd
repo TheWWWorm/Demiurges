@@ -51,6 +51,10 @@ signal music_owner_changed(owned: bool)
 var console_captures: Callable
 
 const DESIGN := Vector2(1024, 768)
+const DIAMANDA_STAGE := preload("res://src/render/diamanda_menu_stage.gd")
+var _diamanda_stage: Control
+## A model file that could not be read: the original picture stays.
+var _diamanda_unreadable := ""
 const INK := Color("e6dcc0")
 const INK_HOVER := Color("fff4d6")
 const INK_DISABLED := Color("8a8478")
@@ -674,6 +678,7 @@ func show_screen(target: String) -> void:
 	labels.clear()
 	cards.clear()
 	text_box = null
+	_diamanda_stage = null
 	for child in canvas.get_children():
 		canvas.remove_child(child)
 		child.queue_free()
@@ -693,6 +698,20 @@ func show_screen(target: String) -> void:
 	_add_wide_frame(target, definition.has("under"))
 	hidden_masks = []
 	_add_art(target)
+	if target == "main":
+		if not hosted and bool(option_settings().values.get("menu_3d",false)):
+			var model := DIAMANDA_STAGE.model_path()
+			if not model.is_empty() and model != _diamanda_unreadable:
+				var live_menu := DIAMANDA_STAGE.new()
+				canvas.add_child(live_menu)
+				if live_menu.build(self,model):
+					_diamanda_stage = live_menu
+					live_menu.failed.connect(_diamanda_failed.bind(model),CONNECT_DEFERRED)
+				else:
+					canvas.remove_child(live_menu)
+					live_menu.queue_free()
+			else: DIAMANDA_STAGE.clear_cache()
+		else: DIAMANDA_STAGE.clear_cache()
 	if not target in ["credits", "hall_of_fame"] and (not playing_interface() or (target != "map" and music_path() == _island_music)): stop_audio()
 	if definition.has("buttons"): _build_text_buttons(definition.buttons)
 	_add_version([definition.get("under", ""), definition.art, SCREENS[edition].main.art if target in ["encyclopaedia", "options"] and not hosted else ""])
@@ -979,22 +998,12 @@ func _layout() -> void:
 	canvas.position = (size - DESIGN * scale_factor) * 0.5
 	if is_instance_valid(_wide_frame): _wide_frame.queue_redraw()
 	if _frame_in_art and is_instance_valid(art): art.queue_redraw()
+	if is_instance_valid(_diamanda_stage):
+		_diamanda_stage.call("arrange",self)
+		for button: BaseButton in buttons.values():
+			if is_instance_valid(button): button.position.x = float(_diamanda_stage.call("left_x",button.size.x))
 	if labels.get("island") is ELAllodsIslandMap: labels.island.arrange(size, canvas.position, scale_factor)
 	_place_version()
-	if _runner_button != null:
-		_runner_button.size = Vector2.ONE * ELLaneRunnerButton.SIDE * scale_factor
-		var margin := ELLaneRunnerButton.MARGIN * scale_factor
-		_runner_button.position = Vector2(size.x - margin - _runner_button.size.x, margin).floor()
-		# Evil Islands in the opposite corner, level with the runner's middle.
-		if _allods_button != null:
-			# Inside the picture; the 4:3 one has less room beside the first
-			# game's title, so the button is as small there as the bottom row.
-			var wide := use_wide_texture(size, _wide_texture)
-			_allods_button.size = _allods_button.get_combined_minimum_size()
-			var part := scale_factor * (1.0 if wide else minf(0.78, 154.0 / _allods_button.size.x))
-			_allods_button.scale = Vector2.ONE * part
-			var edge := (size.x - (_wide_texture.get_width() if wide else int(DESIGN.x)) * scale_factor) * 0.5 + (margin if wide else 50.0 * scale_factor)
-			_allods_button.position = Vector2(edge, margin + (_runner_button.size.y - _allods_button.size.y * part) * 0.5).floor()
 	if _choice != null:
 		_choice.size = _choice.get_combined_minimum_size()
 		# Extra standalone modes still fit on a narrow window and in translation,
@@ -1003,6 +1012,26 @@ func _layout() -> void:
 		var choice_scale := minf(scale_factor, maxf(1.0, room) / maxf(1.0, _choice.size.x))
 		_choice.scale = Vector2(choice_scale, choice_scale)
 		_choice.position = Vector2((size.x - _choice.size.x * choice_scale) * 0.5, canvas.position.y + CHOICE_TOP * scale_factor).floor()
+	if _runner_button != null:
+		_runner_button.size = Vector2.ONE * ELLaneRunnerButton.SIDE * scale_factor
+		var margin := ELLaneRunnerButton.MARGIN * scale_factor
+		_runner_button.position = Vector2(size.x - margin - _runner_button.size.x, margin).floor()
+		# The classic picture keeps the two shortcuts in opposite corners.
+		if _allods_button != null:
+			_allods_button.size = _allods_button.get_combined_minimum_size()
+			if is_instance_valid(_diamanda_stage):
+				# Autochess is the last cell. The HBox may still be sorting on resize.
+				var last := _choice.get_child(-1) as Control
+				var center := _choice.position.x + (_choice.size.x - last.get_combined_minimum_size().x * 0.5) * _choice.scale.x
+				_allods_button.scale = _choice.scale
+				var extent := _allods_button.size * _choice.scale
+				_allods_button.position = Vector2(center - extent.x * 0.5, _choice.position.y - extent.y - 8.0 * _choice.scale.y).round()
+			else:
+				var wide := use_wide_texture(size, _wide_texture)
+				var part := scale_factor * (1.0 if wide else minf(0.78, 154.0 / _allods_button.size.x))
+				_allods_button.scale = Vector2.ONE * part
+				var edge := (size.x - (_wide_texture.get_width() if wide else int(DESIGN.x)) * scale_factor) * 0.5 + (margin if wide else 50.0 * scale_factor)
+				_allods_button.position = Vector2(edge, margin + (_runner_button.size.y - _allods_button.size.y * part) * 0.5).floor()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35) if overlay() else Color.BLACK)
@@ -1034,6 +1063,11 @@ func _build_text_buttons(names: Array) -> void:
 		if button == null: continue
 		canvas.add_child(button)
 		buttons[control] = button
+		if is_instance_valid(_diamanda_stage):
+			button.position.x = float(_diamanda_stage.call("left_x",button.size.x))
+			button.focus_mode = Control.FOCUS_ALL
+			button.focus_entered.connect(button.queue_redraw)
+			button.focus_exited.connect(button.queue_redraw)
 		_wire(button, control)
 
 ## Second game: each menu page's `*_Version` text control (MM_Version,
@@ -1234,11 +1268,27 @@ func go_back() -> bool:
 	else: show_screen(target)
 	return true
 
+## The live scene's file turned out unreadable: back to the original picture.
+func _diamanda_failed(model: String) -> void:
+	_diamanda_unreadable = model
+	if screen == "main" and is_instance_valid(_diamanda_stage): show_screen("main")
+
+## Whether a finger at `at` (window coordinates) rests on something to press.
+func _over_button(at: Vector2) -> bool:
+	for node: Node in find_children("*","BaseButton",true,false):
+		var button := node as BaseButton
+		if button.is_visible_in_tree() and button.get_global_rect().has_point(at): return true
+	return false
+
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree(): return
 	# The full-screen run takes everything while it is open.
 	if runner_screen != null and is_instance_valid(runner_screen): return
 	if event is InputEventMouseButton and event.pressed: _presses += 1
+	if (event is InputEventScreenTouch or event is InputEventScreenDrag) and screen == "main" and is_instance_valid(_diamanda_stage):
+		if event is InputEventScreenDrag or not event.pressed or not _over_button(event.position):
+			if _diamanda_stage.call("touch",event,self): get_viewport().set_input_as_handled()
+		return
 	# Keys belong to the menu while it covers the game (Esc steps back).
 	if event is InputEventKey:
 		# Confirming a load can synchronously remove this menu and its mission.
@@ -1254,6 +1304,9 @@ func _input(event: InputEvent) -> void:
 		if focus is LineEdit and focus.is_visible_in_tree() and event.keycode != KEY_ESCAPE: return
 		# A shortcut field of the Options screen's remake pages waits for a key.
 		if focus != null and focus.is_visible_in_tree() and focus.has_method("captures_keys") and focus.captures_keys(): return
+		if _diamanda_menu_key(event):
+			viewport.set_input_as_handled()
+			return
 		viewport.set_input_as_handled()
 		# Credits take every key (page turns, or any key closes).
 		if screen == "credits":
@@ -1287,6 +1340,12 @@ func _input(event: InputEvent) -> void:
 ## A click on the menu itself is one on empty background: buttons and
 ## other controls stop theirs.
 func _gui_input(event: InputEvent) -> void:
+	if screen == "main" and is_instance_valid(_diamanda_stage) and _diamanda_stage.call("pointer",event,self):
+		# Moving the view is no click on the background.
+		_secret_count = 0
+		_secret_press = -10
+		accept_event()
+		return
 	if event is not InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT: return
 	if screen != "main" or hosted or (runner_screen != null and is_instance_valid(runner_screen)): return
 	var now := Time.get_ticks_msec() / 1000.0
@@ -1321,6 +1380,26 @@ const DEFAULT_BUTTONS := ["SBOK", "SCBOK", "CTOK", "CIStart", "SMStart", "MOOK",
 ## Enter: the save list's Load or Save, or the screen's check button when it
 ## is shown and enabled (any other check plate on the menu too, see
 ## ELCheckEnter). False when the screen has none.
+## The optional left-hand 3D front menu can be traversed without a pointer.
+## Original screens keep their prior keyboard behavior and signal wiring.
+func _diamanda_menu_key(event: InputEventKey) -> bool:
+	if not is_instance_valid(_diamanda_stage) or screen != "main" or not event.pressed or event.echo: return false
+	var available: Array[BaseButton] = []
+	for button: BaseButton in buttons.values():
+		if is_instance_valid(button) and not button.disabled and button.is_visible_in_tree(): available.append(button)
+	if available.is_empty(): return false
+	var focus := get_viewport().gui_get_focus_owner()
+	var at := available.find(focus)
+	if event.keycode in [KEY_UP,KEY_DOWN,KEY_TAB]:
+		var step := -1 if event.keycode == KEY_UP or (event.keycode == KEY_TAB and event.shift_pressed) else 1
+		var next := (available.size()-1 if step < 0 else 0) if at < 0 else posmod(at+step,available.size())
+		available[next].grab_focus()
+		return true
+	if at >= 0 and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+		available[at].pressed.emit()
+		return true
+	return false
+
 func press_default() -> bool:
 	if screen in SAVE_SCREENS and mission_load_ui != null:
 		mission_load_ui.confirm()
@@ -2412,7 +2491,7 @@ class TextButton extends BaseButton:
 		var pushed := mode == DRAW_PRESSED or mode == DRAW_HOVER_PRESSED
 		var tint := Color(0.6, 0.6, 0.6) if disabled else Color.WHITE
 		_draw_parts(states.get("pressed" if pushed else "normal", []), tint, pushed)
-		if not disabled and (mode == DRAW_HOVER or mode == DRAW_HOVER_PRESSED):
+		if not disabled and (mode == DRAW_HOVER or mode == DRAW_HOVER_PRESSED or has_focus()):
 			_draw_parts(states.get("hover_pressed" if pushed else "hover", []), Color.WHITE, pushed)
 		# The original keeps the caption colour on hover (the Light overlay lights the slab).
 		var color := INK_DISABLED if disabled else BUTTON_INK

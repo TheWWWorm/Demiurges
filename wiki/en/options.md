@@ -35,12 +35,13 @@ The game window settings are on computers only (not the browser or phones); the 
 | Sharper textures | Prepares 2× color textures for opaque creatures, heroes, and battle scenery. Available at any screen size. Off by default. The game reads prepared textures when it loads scene art. |
 | Prepared sharper art | How far the prepared pictures are (**Ready**, or how many sheets of how many) and the disk space they take. **Prepare now** opens the preparing step; **Clear** removes the pictures. They are kept in the game's user folder (`upscaled`) as lossless WebP, with the interface scale chosen for the screen and a fixed 2× scale for scene textures. |
 
-The DLSS and FSR vendors set up when the game starts, so switching between NVIDIA and AMD, or switching frame generation on, may need a restart: a message says so and offers **Restart now**. The renderer they need is chosen on the Path tracing page.
+The DLSS and FSR vendors set up when the game starts, so switching between NVIDIA and AMD, or switching frame generation on, may need a restart: a message says so and offers **Restart now**. The renderer they need is chosen at the top of the Graphics page.
 
 ## Graphics
 
 | Setting | What it does |
 |---|---|
+| Renderer | **Compatibility** (the default) runs on more computers. **Forward+ (Vulkan)** is needed for path tracing, DLSS and FSR (choosing DLSS or FSR on the Display page also chooses it). **Restart now** restarts the game with the chosen renderer. |
 | Shadows | Shadows of figures in battles and of trees, rocks and buildings on maps. |
 | Soft shadows | Softer shadow edges. Off at first. |
 | Terrain detail | Subtle texture and relief on map ground and fine grain on battle ground. Off at first. |
@@ -56,11 +57,10 @@ If the game closes unexpectedly while a battle or a map is on screen, the settin
 
 ### Path tracing
 
-**Path tracing…** on the Graphics page opens its own page (the arrow at its top goes back).
+**Path tracing…** on the Graphics page opens its own page (the arrow at its top goes back). The line at its top says whether your computer can use path tracing.
 
 | Setting | What it does |
 |---|---|
-| Renderer | **Compatibility** (the default) runs on more computers. **Forward+ (Vulkan)** is needed for path tracing, DLSS and FSR (choosing DLSS or FSR on the Display page also chooses it). **Restart now** restarts the game with the chosen renderer. The line under it says whether your computer can use path tracing. |
 | Path-traced lighting | Real shadows, sky light, light bounced between surfaces, and light from fire and spells, on maps and in battles. Needs Forward+ and a graphics card with ray tracing. It costs about 2–3 ms a frame on a fast card. **F7** switches it during play. |
 | Sky light | How much the sky lights shade, 0–200%. Lower gives deeper, more contrasting shadows; sunlit ground stays the same. |
 | Light bounces | How many times light bounces between surfaces, 1–4 (2 by default). More fills corners and shade with reflected colour and costs more time a frame. |

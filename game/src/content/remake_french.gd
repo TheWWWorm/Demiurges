@@ -4,6 +4,8 @@ extends RefCounted
 ## releases of the first game added to its table, which the French one lacks.
 
 const TEXTS := {
+	"3D main menu": "Menu principal en 3D",
+	"Show Diamanda on both games' main menus. Scroll or pinch to zoom, drag to move, right-drag to rotate and middle-click to reset. Without a local model, the original menu remains.": "Afficher Diamanda dans le menu principal des deux jeux. Utilisez la molette ou pincez pour zoomer. Faites glisser avec le bouton gauche pour la déplacer ou le bouton droit pour la tourner. Le clic du milieu réinitialise la vue. Sans modèle local, le menu d’origine est conservé.",
 	"Turns %d–%d": "Tours %d–%d",
 	"Cast by %s.": "Lancé par %s.",
 	"Castle: %s.": "Château : %s.",
@@ -892,7 +894,7 @@ const TEXTS := {
 	"V-Sync (%d Hz)": "V-Sync (%d Hz)",
 	"First game, single player: heroes move as soon as you confirm a route and may move several times a day until their movement points run out; computer players move their heroes the same way when you end the day. Off: the original orders, carried out together at night.": "Premier jeu, un joueur : les héros partent dès que vous confirmez une route et peuvent se déplacer plusieurs fois par jour jusqu'à épuisement de leurs points de mouvement ; les joueurs de l'ordinateur font de même quand vous finissez la journée. Désactivé : les ordres d'origine, exécutés tous ensemble la nuit.",
 	"Path tracing…": "Path tracing…",
-	"The renderer, path-traced lighting, sky light, light bounces and DLSS Ray Reconstruction.": "Moteur de rendu, éclairage par path tracing, lumière du ciel, rebonds de lumière et DLSS Ray Reconstruction.",
+	"Path-traced lighting, sky light, light bounces and DLSS Ray Reconstruction.": "Éclairage par path tracing, lumière du ciel, rebonds de lumière et DLSS Ray Reconstruction.",
 	"Later": "Plus tard",
 	"Close (Esc)": "Fermer (Echap)",
 	"Not available: %s has no ray-tracing support in Vulkan.": "Indisponible : %s n'accepte pas le ray tracing avec Vulkan.",
@@ -1282,7 +1284,7 @@ const TEXTS := {
 	"The game closed unexpectedly": "Le jeu s'est fermé de façon inattendue",
 	"The game closed unexpectedly last time. A report with the log of that session helps to find the cause. Save it or copy it, and attach it to a bug report.": "Le jeu s'est fermé de façon inattendue la dernière fois. Un rapport avec le journal de cette session aide à trouver la cause. Sauvegardez-le ou copiez-le et joignez-le à un rapport d'erreur.",
 	"Save report": "Sauvegarder le rapport",
-	"It closed while starting with the Vulkan renderer, so the game now uses the Compatibility renderer. Forward+ (Vulkan) can be chosen again in Options › Graphics › Path tracing.": "Il s'est fermé en démarrant avec le moteur Vulkan ; le jeu utilise donc maintenant le moteur Compatibility. Forward+ (Vulkan) se choisit de nouveau dans Options › Graphismes › Path tracing.",
+	"It closed while starting with the Vulkan renderer, so the game now uses the Compatibility renderer. Forward+ (Vulkan) can be chosen again in Options › Graphics.": "Il s'est fermé en démarrant avec le moteur Vulkan ; le jeu utilise donc maintenant le moteur Compatibility. Forward+ (Vulkan) se choisit de nouveau dans Options › Graphismes.",
 	"Saves the report as a text file: Download on Android, Downloads on a computer. The box shows where.": "Sauvegarde le rapport dans un fichier texte : dossier Download sur Android, Téléchargements sur un ordinateur. La fenêtre indique où.",
 	"Copy to clipboard": "Copier dans le presse-papiers",
 	"Copies the system information and the log's last lines, to paste into a message or a bug report.": "Copie les informations du système et les dernières lignes du journal, à coller dans un message ou un rapport d'erreur.",
@@ -1749,7 +1751,7 @@ const TEXTS := {
 	"Debug": "Débogage",
 	"A debugging view: draws the traced light without textures, to see what the path tracer does (Shift+F7). Not kept after a restart.": "Une vue de débogage : dessine la lumière calculée sans les textures, pour voir l'effet du path tracing (Maj+F7). Oubliée au redémarrage.",
 	"Adds generated frames between the rendered ones on maps and in battles: NVIDIA DLSS Frame Generation with DLSS upscaling (it also turns on NVIDIA Reflex), otherwise AMD FSR Frame Generation. It pauses in menus, loading screens and movies and while the window is in the background. The frame rate counter then shows the frames shown and the frames rendered.": "Ajoute des images générées entre les images calculées, sur les cartes et en combat : NVIDIA DLSS Frame Generation avec la mise à l'échelle DLSS (active aussi NVIDIA Reflex), sinon AMD FSR Frame Generation. En pause dans les menus, les écrans de chargement et les vidéos, et quand la fenêtre est en arrière-plan. Le compteur montre alors les images affichées et les images calculées.",
-	"Needs Windows and the Forward+ (Vulkan) renderer: choose it on the Graphics page under Path tracing and restart.": "Demande Windows et le moteur Forward+ (Vulkan) : choisissez-le à la page Graphismes, sous Path tracing, et redémarrez.",
+	"Needs Windows and the Forward+ (Vulkan) renderer: choose it on the Graphics page and restart.": "Demande Windows et le moteur Forward+ (Vulkan) : choisissez-le à la page Graphismes et redémarrez.",
 	"AMD FSR is not available on this GPU or driver, or its runtime could not be loaded.": "AMD FSR n'est pas disponible avec cette carte graphique ou ce pilote, ou n'a pas pu être chargé.",
 	"NVIDIA DLSS is not available on this GPU or driver, or its runtime could not be loaded.": "NVIDIA DLSS n'est pas disponible avec cette carte graphique ou ce pilote, ou n'a pas pu être chargé.",
 	"DLSS Frame Generation is not available: it needs a GeForce RTX 40 series or newer GPU, a current driver and Windows hardware-accelerated GPU scheduling.": "DLSS Frame Generation n'est pas disponible : il faut une GeForce RTX série 40 ou plus récente, un pilote à jour et la planification matérielle du GPU de Windows.",

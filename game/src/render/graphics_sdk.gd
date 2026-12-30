@@ -53,7 +53,7 @@ const RAY_RECONSTRUCTION_HELP := "With NVIDIA DLSS upscaling, the path-traced li
 
 const NO_NVIDIA := "This build does not include NVIDIA DLSS."
 const NO_AMD := "This build does not include AMD FSR."
-const NEED_API := "Needs Windows and the Forward+ (Vulkan) renderer: choose it on the Graphics page under Path tracing and restart."
+const NEED_API := "Needs Windows and the Forward+ (Vulkan) renderer: choose it on the Graphics page and restart."
 const NEED_DLSS := "NVIDIA DLSS is not available on this GPU or driver, or its runtime could not be loaded."
 const NEED_DLSS_FG := "DLSS Frame Generation is not available: it needs a GeForce RTX 40 series or newer GPU, a current driver and Windows hardware-accelerated GPU scheduling."
 const NEED_FSR := "AMD FSR is not available on this GPU or driver, or its runtime could not be loaded."

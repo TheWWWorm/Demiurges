@@ -5,7 +5,8 @@ extends RefCounted
 ## `values` is the view of the active edition plus the shared remake-only
 ## settings. Call use_edition() when the active game changes.
 ##
-## Shared remake settings: "ambience" volume, "shadows", optional "soft_shadows",
+## Shared remake settings: optional "menu_3d" (live Diamanda in both main menus; off by default),
+## "ambience" volume, "shadows", optional "soft_shadows",
 ## optional "contact_shading" (short-range ambient shade on lit geometry in
 ## Forward+, automatically suppressed while path tracing supplies lighting),
 ## optional "terrain_detail" on maps and in battles, optional "enhanced_water"
@@ -110,7 +111,7 @@ const WORLD_AI_LEVELS := [
 	["Original", "Computer players on the map act as in the original game."],
 	["Smarter", "Computer heroes choose skills, buy spells and runes, and cast global spells."],
 	["Living world", "Smarter, and idle computer heroes patrol their lands, raid weakly held sites, escort a weaker hero to a siege and go back for runes; each computer player keeps its own temperament."]]
-const SHARED := {"ambience": 0.55, "shadows": true, "soft_shadows": false, "contact_shading": false, "weather": true, "helper_overlay": false, "antialiasing": -1, "render_scale": 100, "sharpening": 0, "terrain_detail": false, "enhanced_water": false, "bloom": false, "soft_particles": false, "spell_light": true, "discord_activity": true, "renderer": 0, "renderer_auto": true, "path_tracing": false, "sky_light": 1.0, "light_bounces": 2, "show_fps": false, "hardware_check": 0, "free_movement": true, "duel_ai": 2, "world_ai": 1, "battle_estimate": false, "cast_icons": true, "first_battle_dome": true, "first_battle_start_still": false, "first_shore_objects": true, "second_balance": false,
+const SHARED := {"menu_3d": false, "ambience": 0.55, "shadows": true, "soft_shadows": false, "contact_shading": false, "weather": true, "helper_overlay": false, "antialiasing": -1, "render_scale": 100, "sharpening": 0, "terrain_detail": false, "enhanced_water": false, "bloom": false, "soft_particles": false, "spell_light": true, "discord_activity": true, "renderer": 0, "renderer_auto": true, "path_tracing": false, "sky_light": 1.0, "light_bounces": 2, "show_fps": false, "hardware_check": 0, "free_movement": true, "duel_ai": 2, "world_ai": 1, "battle_estimate": false, "cast_icons": true, "first_battle_dome": true, "first_battle_start_still": false, "first_shore_objects": true, "second_balance": false,
 	"astronomical_events": true, "astronomical_events_on": true, "research_rules": false,
 	"day_night_cycle": true, "day_night_preview": 0, "day_night_length": 2,
 	"window_mode": 1, "window_width": 0, "window_height": 0, "frame_rate": 0,
