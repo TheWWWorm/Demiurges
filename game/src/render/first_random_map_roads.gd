@@ -25,6 +25,19 @@ var _vertices := PackedVector3Array()
 var _colors := PackedColorArray()
 var _uvs := PackedVector2Array()
 
+static func road_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color.WHITE
+	material.roughness = 1.0
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.render_priority = 1
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	material.texture_repeat = false
+	return material
+
 func build(map: ELAdventureMap) -> bool:
 	if surface != null:
 		surface.free()
@@ -79,21 +92,11 @@ func build(map: ELAdventureMap) -> bool:
 	arrays[Mesh.ARRAY_TEX_UV] = _uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.albedo_color = Color.WHITE
-	material.roughness = 1.0
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.render_priority = 1
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	material.texture_repeat = false
-	_material = material
+	_material = road_material()
 	surface = MeshInstance3D.new()
 	surface.name = "GeneratedRoadSurface"
 	surface.mesh = mesh
-	surface.material_override = material
+	surface.material_override = _material
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The scene applies its fog immediately after build. A frame between
 	# those calls must not reveal the hidden road network.

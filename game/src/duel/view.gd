@@ -494,7 +494,19 @@ func _ready() -> void:
 	# edition's start-up movies; scripted checks that instantiate this scene
 	# keep the direct duel setup.
 	if demo or not capture_path.is_empty(): return
-	if launched and ELHardwareCheck.pending(settings): _check_hardware()
+	# Every shader is compiled here, before the movies and the menu. A first
+	# start that still tests Vulkan mostly starts again on it, and prepares its
+	# shaders then; the timing of the extras that follows draws alone, and may
+	# change what there is to compile, so it goes first.
+	if launched and get_tree().current_scene == self and ELShaderPreparation.available():
+		if not ELHardwareCheck.pending(settings): await _prepare_shaders()
+		elif int(settings.values.get("hardware_check", 0)) == 0: _check_hardware()
+		else:
+			var cover := ELShaderPreparation.cover(self)
+			await _check_hardware()
+			cover.queue_free()
+	elif launched and ELHardwareCheck.pending(settings): _check_hardware()
+	if _shutting_down: return
 	if launched: _offer_crash_report.call_deferred()
 	if launched: _offer_sharper_art.call_deferred()
 	if menu_first and "--allods" in OS.get_cmdline_user_args() and _show_front_menu():
@@ -511,19 +523,21 @@ func _announce_ready() -> void:
 
 ## The first start's hardware check: Forward+ where Vulkan runs (the game
 ## starts again on it), then the extras the GPU keeps at 60 frames per second.
+## Returns once the check is over.
 func _check_hardware() -> void:
 	var check := ELHardwareCheck.new()
 	check.settings = settings
 	check.profile = profile
 	add_child(check)
-	check.finished.connect(func(restart: bool):
-		check.queue_free()
-		if restart:
-			OS.create_process(OS.get_executable_path(), _relaunch_args(true))
-			get_tree().quit()
-			return
-		_apply_settings(), CONNECT_ONE_SHOT)
-	check.begin(_relaunch_args)
+	check.begin.call_deferred(_relaunch_args)
+	var restart: bool = await check.finished
+	check.queue_free()
+	if restart:
+		OS.create_process(OS.get_executable_path(), _relaunch_args(true))
+		get_tree().quit()
+		return
+	_apply_settings()
+	await _prepare_shaders()
 
 ## After a session that ended unexpectedly: the box to save or copy its report.
 func _offer_crash_report() -> void:
@@ -645,6 +659,8 @@ func _check_borderless_window() -> void:
 		ELSettings.restore_borderless_window()
 	_borderless_check_pending = false
 
+var _shutting_down := false
+
 ## Android Back acts as Esc (close a window, cancel, open the game menu);
 ## the project does not quit on it.
 func _notification(what: int) -> void:
@@ -653,7 +669,9 @@ func _notification(what: int) -> void:
 			_queue_borderless_check()
 		return
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not get_tree().auto_accept_quit:
-		if not _save_expedition_before_exit(): return
+		if _shutting_down or not _save_expedition_before_exit(): return
+		_shutting_down = true
+		ELShaderPreparation.cancel(self)
 		if ELCrashReport.instance != null: ELCrashReport.instance.clean_exit()
 		ELAudio.quiet_quit(get_tree())
 		return
@@ -9962,10 +9980,10 @@ func _begin_campaign(edition: String, scenario: Dictionary, difficulty: int, res
 		previous.queue_free()
 	if path_tracing != null:
 		path_tracing.register(campaign_view.camera, campaign_view.world, campaign_view.world.sun, campaign_view.world.environment)
-	# The map stands still while the battle shaders compile under the cover.
+	# The map stands still if a changed choice left shaders to compile.
 	var was_paused := campaign_view.paused
 	campaign_view.paused = true
-	await _warm_battle_shaders(edition)
+	await _prepare_shaders()
 	if not is_instance_valid(campaign_view):
 		cover.queue_free()
 		_release_menu_music()
@@ -10004,117 +10022,16 @@ func _release_menu_music() -> void:
 	if front_menu != null: front_menu.release_music()
 
 ## A map battle the player opens (the pre-battle panel's Begin). It opens
-## at once, with no loading screen: the shaders and pipelines its first
-## frames need were compiled under the chapter's loading screen
-## (_warm_battle_shaders).
+## at once, with no loading screen: every shader was compiled when the game
+## started (_prepare_shaders).
 func _begin_map_encounter(hero: int, opponent: int) -> void:
 	_begin_encounter(hero, opponent)
 
-## The games whose battle shaders this run has compiled, with or without
-## path tracing (_warm_battle_shaders).
-static var _battle_shaders_warmed := {}
-## The hidden battle is drawn until WARM_BATTLE_QUICK frames in a row come
-## back within WARM_BATTLE_FRAME_USEC (its pipelines are made: with the
-## render thread apart from the game's, the first frames are handed over
-## before they are drawn), at least WARM_BATTLE_FRAMES and at most
-## WARM_BATTLE_MS.
-const WARM_BATTLE_FRAMES := 3
-const WARM_BATTLE_QUICK := 3
-const WARM_BATTLE_FRAME_USEC := 40000
-const WARM_BATTLE_MS := 10000
-
-## The first battle of a run compiled the shaders and pipelines of
-## everything a battle draws (the arena's ground, sky and water, the
-## figures, their traced looks) in its opening frames: about 2 s of a
-## frozen picture on an RTX 3090 Ti after an update of the game or the
-## graphics driver, 0.3 s with warm caches, and none in later battles.
-## Under the chapter's loading screen, once a run and game, a battlefield
-## with two heroes is drawn out of sight until its frames come quickly
-## (5 s after an update with path tracing, 0.7 s otherwise), so the map's
-## battles open at once, with no loading screen of their own.
-## The front end starts it too, behind its menus, for the battles opened from
-## there (duels, the Arena, puzzles).
-func _warm_battle_shaders(edition: String) -> void:
-	var key := edition + ("|traced" if path_tracing != null and path_tracing.enabled else "")
-	if _battle_shaders_warmed.has(key) or DisplayServer.get_name() == "headless" or not profiles.has(edition): return
-	if RenderingServer.get_current_rendering_method() == "dummy": return
-	_battle_shaders_warmed[key] = true
-	var source: ELProfile = profiles[edition]
-	var started := Time.get_ticks_msec()
-	var main := get_viewport()
-	var port := SubViewport.new()
-	port.name = "BattleShaderWarmup"
-	port.own_world_3d = true
-	# Pipelines follow the target's formats, not its size: the window's.
-	port.size = Vector2i(320, 180)
-	port.msaa_3d = main.msaa_3d
-	port.screen_space_aa = main.screen_space_aa
-	port.use_hdr_2d = main.use_hdr_2d
-	port.use_debanding = main.use_debanding
-	# Temporal smoothing draws the motion vectors DLSS, FSR and TAA read
-	# (their own shader variants); the upscalers stay the window's alone.
-	port.use_taa = RenderingServer.get_current_rendering_method() != "gl_compatibility"
-	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(port)
-	var hidden_arena := ELArena.new()
-	port.add_child(hidden_arena)
-	# A Kinet battlefield: its water has looks of its own besides the ground,
-	# sky and scenery every battlefield draws.
-	var arena_id := "Blue.002" if edition == "el1" else "Blue.001"
-	if hidden_arena.build(source, arena_id):
-		hidden_arena.light.shadow_enabled = settings.values.shadows
-		hidden_arena.set_shadow_filter(settings.values.soft_shadows)
-		hidden_arena.set_detail(bool(settings.values.terrain_detail))
-		hidden_arena.set_water(bool(settings.values.enhanced_water))
-		hidden_arena.tree_wind.set_enabled(bool(settings.values.get("animated_objects", true)))
-		var lens := Camera3D.new()
-		lens.environment = hidden_arena.environment_settings
-		lens.fov = ELAutoCamera.SECOND_VIEW_FOV if edition == "el2" else ELAutoCamera.VIEW_FOV
-		port.add_child(lens)
-		lens.position = Vector3(0, 10, 20)
-		lens.look_at(Vector3(0, 0.6, -0.5))
-		lens.current = true
-		# A traced battle draws without the sun's shadow maps and with the
-		# normal and roughness pass and the motion vectors the tracer reads.
-		if path_tracing != null and path_tracing.enabled:
-			hidden_arena.light.shadow_enabled = false
-			var asks := CompositorEffect.new()
-			asks.effect_callback_type = CompositorEffect.EFFECT_CALLBACK_TYPE_POST_OPAQUE
-			asks.needs_normal_roughness = true
-			asks.needs_motion_vectors = true
-			lens.compositor = Compositor.new()
-			lens.compositor.compositor_effects = [asks]
-		# Two heroes, as a battle opens: a figure's look is the same
-		# shader whatever its model and texture.
-		var heroes: Array = source.table("HeroTemplates").values()
-		for side in mini(2, heroes.size()):
-			var hero: Dictionary = heroes[side]
-			var figure := ELModel.new()
-			port.add_child(figure)
-			var second := String(hero.get("Texture2", ""))
-			if figure.build(source, String(hero.get("Model", "")), "Heroes/" + String(hero.get("Texture", "")), "Heroes/" + second if not second.is_empty() else ""):
-				figure.position = ELMeleePlayback.hero_position(side)
-				figure.position.y = hidden_arena.ground_height(figure.position.x, figure.position.z)
-				figure.rotation.y = _facing(side)
-				figure.play("cidle")
-		var quick := 0
-		var drawn := 0
-		var last := Time.get_ticks_usec()
-		var times: Array[String] = []
-		while (drawn < WARM_BATTLE_FRAMES or quick < WARM_BATTLE_QUICK) and Time.get_ticks_msec() - started < WARM_BATTLE_MS:
-			await RenderingServer.frame_post_draw
-			var now := Time.get_ticks_usec()
-			# Only a frame that drew the battle counts (the render thread
-			# draws the hidden view some frames after it is set up).
-			var objects := RenderingServer.viewport_get_render_info(port.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME)
-			times.append("%d/%d" % [(now - last) / 1000, objects])
-			if objects > 0:
-				quick = quick + 1 if now - last < WARM_BATTLE_FRAME_USEC else 0
-				drawn += 1
-			last = now
-		print_verbose("Battle shader warm-up frames (ms): " + ", ".join(times))
-	port.queue_free()
-	print_verbose("Battle shaders for %s compiled under the loading screen in %d ms" % [edition, Time.get_ticks_msec() - started])
+## Compiles every shader the present choices draw with, once a run, under a
+## screen of its own (ELShaderPreparation). Later calls return at once unless
+## a choice since then (smoothing, path tracing) asks for other ones.
+func _prepare_shaders() -> void:
+	await ELShaderPreparation.prepare(self, settings, path_tracing != null and path_tracing.enabled, _t("Preparing shaders. This takes longer on the first start and after updates."))
 
 ## The loading screen with the original progress-panel artwork. The original
 ## shows it on black; the remake puts the edition's main-menu picture behind
@@ -11693,13 +11610,14 @@ func _show_front_menu() -> bool:
 			_load_slot(row))
 		front_menu.settings = settings
 		front_menu.settings_previewed.connect(_preview_volumes)
-		front_menu.options_closed.connect(func(_applied: bool, _command: String): _apply_settings())
+		front_menu.options_closed.connect(func(_applied: bool, _command: String):
+			_apply_settings()
+			_prepare_shaders())
 		front_menu.quit_requested.connect(_quit_after_expedition_save)
 		front_menu.edition_requested.connect(func(chosen: String):
 			demo = false
 			_choose_game(chosen)
-			_remember_edition()
-			_warm_battle_shaders(chosen))
+			_remember_edition())
 		front_menu.content_requested.connect(func(chosen: String): _open_content_setup(chosen))
 	elif front_menu.edition != edition: front_menu.use_edition(edition)
 	else: front_menu.show_screen("main")
@@ -11712,7 +11630,6 @@ func _show_front_menu() -> bool:
 	if duel != null and duel.setup.has("arena_run_id"): _start(edition, {}, null, -1, true)
 	ELCrashReport.where("menu")
 	_refresh()
-	_warm_battle_shaders(edition)
 	return true
 
 ## The menu's interface music replaces the battle's music and ambience behind

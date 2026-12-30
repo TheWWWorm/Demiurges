@@ -42,6 +42,8 @@ var blood: Node
 var arena: ELArena
 ## Evil Islands' effects this battle may show (ELAllodsEffects).
 var _islands: Array[String] = []
+var _duel: ELDuel
+var _watch_frames := 0
 var _cards: Array[String] = []
 ## The out-of-sight figures drawing each material once, and the frames
 ## left to draw them; tries left to find a view down onto the arena.
@@ -75,6 +77,7 @@ var finished_at := -1
 func begin(data: ELProfile, duel: ELDuel, models: Dictionary, combat_effects: ELCombatEffects, battle_audio: ELBattleAudio) -> void:
 	started_at = Time.get_ticks_msec()
 	profile = data
+	_duel = duel
 	effects = combat_effects
 	audio = battle_audio
 	# The decoder's lookup tables are built once, before workers share them.
@@ -89,19 +92,35 @@ func begin(data: ELProfile, duel: ELDuel, models: Dictionary, combat_effects: EL
 		for item: Variant in duel.heroes[side].get("artifacts", []):
 			if item is Dictionary: _add_card(cards, item.get("spell", ""))
 	for creature: Dictionary in duel.creatures.values(): _add_card(cards, creature.get("card", ""))
+	for card in _script_cards(duel): _add_card(cards, card)
 	_cards = cards
 	var effect_names: Array[String] = []
 	var sounds: Array[String] = []
 	# The casters first: their gestures and voices start every cast.
 	for side: int in models:
 		if side in [0, 1] and is_instance_valid(models[side]): _queue_figure(models[side].template, [], models[side], sounds)
+	_queue_cards(cards, effect_names, sounds, COMMON_EFFECTS)
+	# The phase banner's sound (ELCombatNotices).
+	sounds.append("Buttons/Begin_Combat.wav")
+	for path in sounds: _steps.append(_queue_sound.bind(path))
+	# The battlefield's passing weather (wind gusts, falling leaves with
+	# their sounds) and its random ambience come last.
+	var weather := effects.arena_parts()
+	for path: String in weather.particles: _steps.append(_queue_particles.bind(path, true))
+	for path: String in weather.sounds: _steps.append(_queue_sound.bind(path))
+	if is_instance_valid(audio):
+		for path: String in audio.ambient_sounds: _steps.append(_queue_sound.bind(path))
+	set_process(true)
+
+## Queues what `cards` show and sound like, with the effects in `common`.
+func _queue_cards(cards: Array[String], effect_names: Array[String], sounds: Array[String], common: Array = []) -> void:
 	for card in cards:
 		for effect: Variant in Table.card_effects(profile, card): _add_effect(effect_names, String(effect))
 		for effect: Variant in Table.trigger_effects(profile.id, card): _add_effect(effect_names, String(effect))
 		for item: Array in Table.ability_effects(profile.id, card):
 			if not item.is_empty(): _add_effect(effect_names, String(item[0]))
 		for effect: Variant in Table.AURA_EFFECTS.get(card, []): _add_effect(effect_names, String(effect))
-	for effect: String in COMMON_EFFECTS: _add_effect(effect_names, effect)
+	for effect: String in common: _add_effect(effect_names, effect)
 	for effect in effect_names:
 		var path := String(audio.effect_files.get(effect.to_lower(), "")) if is_instance_valid(audio) else ""
 		if not path.is_empty() and not sounds.has(path): sounds.append(path)
@@ -122,21 +141,47 @@ func begin(data: ELProfile, duel: ELDuel, models: Dictionary, combat_effects: EL
 		stand_in.set_meta("sound_directory", row.get("SndDir", ""))
 		_queue_figure(String(row.Model), skins, stand_in, sounds)
 		stand_in.free()
-	# The phase banner's sound (ELCombatNotices).
-	sounds.append("Buttons/Begin_Combat.wav")
-	for path in sounds: _steps.append(_queue_sound.bind(path))
-	# The battlefield's passing weather (wind gusts, falling leaves with
-	# their sounds) and its random ambience come last.
-	var weather := effects.arena_parts()
-	for path: String in weather.particles: _steps.append(_queue_particles.bind(path, true))
-	for path: String in weather.sounds: _steps.append(_queue_sound.bind(path))
-	if is_instance_valid(audio):
-		for path: String in audio.ambient_sounds: _steps.append(_queue_sound.bind(path))
-	set_process(true)
 
 func _add_card(cards: Array[String], entry: Variant) -> void:
 	var card := str(entry.get("card", "")) if entry is Dictionary else str(entry)
-	if not card.is_empty() and not cards.has(card): cards.append(card)
+	if card.is_empty() or cards.has(card): return
+	cards.append(card)
+	_add_card(cards, _brought_by(card))
+
+## The creature a card or a creature's power brings that no deck holds.
+func _brought_by(card: String) -> String:
+	if card in ["OST1", "OST2", "OST3"]: return "OSJ" + card.right(1)
+	return String(ELCatalog.FIRST_ABILITIES.get(card, {}).get("summon", ""))
+
+## The cards a boss's battle scripts name: they cast and summon without
+## holding them.
+func _script_cards(duel: ELDuel) -> Array[String]:
+	var found: Array[String] = []
+	if duel.scripts == null: return found
+	var word := RegEx.create_from_string("\\b[A-Z0-9]{4}\\b")
+	for state: Dictionary in duel.scripts.states:
+		var bytes := profile.script_bytes(str(state.name)).duplicate()
+		for i in bytes.size():
+			if bytes[i] == 0 or bytes[i] > 126: bytes[i] = 32
+		for hit in word.search_all(bytes.get_string_from_ascii()):
+			var card := hit.get_string()
+			if not found.has(card) and (profile.table("CombatSpells").has(card) or profile.table("CombatCreatures").has(card)): found.append(card)
+	return found
+
+## Cards that joined a hand during the battle (stolen, copied, given by a
+## script) are readied while they wait there.
+func _watch_hands() -> void:
+	var fresh: Array[String] = []
+	for side in 2:
+		for entry: Variant in _duel.heroes[side].get("hand", []):
+			var card := str(entry.get("card", "")) if entry is Dictionary else str(entry)
+			if not _cards.has(card): _add_card(fresh, card)
+	if fresh.is_empty(): return
+	_cards.append_array(fresh)
+	var effect_names: Array[String] = []
+	var sounds: Array[String] = []
+	_queue_cards(fresh, effect_names, sounds)
+	for path in sounds: _steps.append(_queue_sound.bind(path))
 
 func _add_effect(names: Array[String], effect: String) -> void:
 	if not effect.is_empty() and not names.has(effect) and not effects.definition(effect).is_empty(): names.append(effect)
@@ -182,10 +227,12 @@ func _process(_delta: float) -> void:
 		if decoded_at < 0: decoded_at = Time.get_ticks_msec()
 		_step_shaders()
 	main_usec += Time.get_ticks_usec() - clock
-	if _steps.is_empty() and _jobs.is_empty() and _later.is_empty() and _shader_frames == 0:
+	if finished_at >= 0:
+		_watch_frames += 1
+		if _watch_frames % 30 == 0 and _duel != null: _watch_hands()
+	elif _steps.is_empty() and _jobs.is_empty() and _later.is_empty() and _shader_frames == 0:
 		finished_at = Time.get_ticks_msec()
 		print_verbose("Battle warm-up: decoded in %d ms (%d jobs), shaders drawn by %d ms; main thread %.1f ms" % [decoded_at - started_at, jobs_run, finished_at - started_at, main_usec / 1000.0])
-		set_process(false)
 
 ## Once everything is decoded: draws each material a cast switches to (the
 ## particle shaders, the effect models' blended and additive looks, a
@@ -194,8 +241,10 @@ func _process(_delta: float) -> void:
 ## shaders now rather than in the frame a cast first shows them. One new
 ## material a frame: the compatibility renderer compiles as it draws, and
 ## all at once would be a stall of its own. The renderers keep compiled
-## shaders on disk, so this matters for the first battles on a computer.
+## shaders on disk, so this matters for the first battles on a device. On a
+## computer the start-up screen has compiled them all (ELShaderPreparation).
 func _step_shaders() -> void:
+	if _shader_frames < 0 and ELShaderPreparation.done(): _shader_frames = 0
 	if _shader_frames == 0: return
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	# In the middle of the view, two metres under the floor. Straight under a
@@ -277,7 +326,9 @@ func _shader_figures() -> Array[Node3D]:
 	var flashed := MeshInstance3D.new()
 	flashed.mesh = quad
 	flashed.material_override = ELFigure.material(blank)
-	flashed.material_overlay = StandardMaterial3D.new()
+	var flash := ShaderMaterial.new()
+	flash.shader = ELModel.HIT_FLASH
+	flashed.material_overlay = flash
 	flashed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	figures.append(flashed)
 	# The numbers rising from a hurt figure (the battle view's floating

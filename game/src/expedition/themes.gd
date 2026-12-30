@@ -17,7 +17,7 @@ const FAMILIES := {
 	"springs": {"title": ["Ether Springs", "Источники эфира"], "cards": ["MNDP", "MNTP", "MNDW", "SNRG", "SNCR", "SNHG", "GEYS", "VOLC", "MNBR", "MNST", "MNTX", "MNVR", "BLNC", "JUST"]},
 	"drought": {"title": ["Ether Drought", "Эфирная засуха"], "cards": ["PWTP", "LQRL", "INCR", "BRRL", "MNBN", "MNTH", "SPTR", "TPLF"]},
 	"oblivion": {"title": ["Forgotten Spells", "Забытые заклинания"], "cards": ["NOIS", "MDWP", "CURS", "MALS", "BANN", "THIF", "MDBL"]},
-	"insight": {"title": ["Many Pages", "Много страниц"], "cards": ["RECL", "LSPC", "FRWN", "BASO", "TRLB", "ENLH", "SACR"]},
+	"insight": {"title": ["Many Cards", "Много карт"], "cards": ["RECL", "LSPC", "FRWN", "BASO", "TRLB", "ENLH", "SACR"]},
 	"frailty": {"title": ["Weakness and Madness", "Слабость и безумие"], "cards": ["ENFL", "IMMB", "DISM", "DWND", "FAIL", "WEAK", "IRRT", "MDNS", "HUNG", "CRHG", "PALN"]},
 	"banishing": {"title": ["Unsummoning", "Развоплощение"], "cards": ["LSUS", "UNSM", "GRUN", "EXIL", "ICST", "GLDT", "FOGG"]},
 	"mending": {"title": ["Healing", "Исцеление"], "cards": ["LSHE", "HEAL", "GRHE", "SYMB", "COPL", "SPWB", "AILK", "TPLF"]},

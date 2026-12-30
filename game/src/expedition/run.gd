@@ -102,7 +102,7 @@ const RELIQUARY_EVENT := 3
 const WARDEN_EVENT := 4
 const EVENTS := [
 	["Wayside Spring", "A wayfarer rests by a clear spring. They offer to teach you a spell or lend an artifact."],
-	["The Magic Mirror", "This magic mirror reflects the pages of your spellbook. It can erase, copy, or transform a spell."],
+	["The Magic Mirror", "This magic mirror reflects the cards of your deck. It can erase, copy, or transform a spell."],
 	["Shrine of Nature", "An oath sworn in blood at this old shrine will strengthen your life."],
 	["Abandoned Laboratory", "A Recharger keeps two artifacts charged. Give life to carry one away, or take the medicine on the bench."],
 	["The Bridge Warden", "A warden challenges you to a duel. Win to earn an elite reward. Defeat ends the expedition."],
@@ -470,10 +470,10 @@ func opening_details_for(book: Array[String], stored: Array[String]) -> Dictiona
 		reason = _tr("The last owned copy is gone. This opening preparation will be lost.", "Последняя копия удалена. Подготовка этого заклинания будет потеряна.")
 	elif opening_suppressed:
 		status = _tr("Set aside", "Отложено")
-		reason = _tr("Ordinary random opening. Prepare this spell again for free at camp or the Last Haven; keep a copy in the active book to use it.", "Обычная случайная стартовая рука. Снова подготовить заклинание можно бесплатно на привале или Последнем привале; для применения нужна копия в боевой книге.")
+		reason = _tr("Ordinary random opening. Prepare this spell again for free at camp or the Last Haven; keep a copy in the active deck to use it.", "Обычная случайная стартовая рука. Снова подготовить заклинание можно бесплатно на привале или Последнем привале; для применения нужна копия в боевой колоде.")
 	elif not in_book:
 		status = _tr("In reserve", "В запасе")
-		reason = _tr("In reserve. Swap it into your active book to prepare it again.", "В запасе. Верните страницу в боевую книгу, чтобы снова готовить её к началу боя.")
+		reason = _tr("In reserve. Swap it into your active deck to prepare it again.", "В запасе. Верните карту в боевую колоду, чтобы снова готовить её к началу боя.")
 	return {"card": opening_spell, "title": _card_title(opening_spell), "active": active, "owned": owned,
 		"prepared": not opening_suppressed, "status": status,
 		"description": _tr("Start each duel with this spell among your five opening cards. It keeps its normal casting cost, charges and discard rules.", "Каждый бой это заклинание будет среди пяти карт стартовой руки. Его цена, заряды и правила сброса остаются обычными."), "reason": reason}
@@ -488,7 +488,7 @@ func _opening_slots() -> Array[int]:
 func _opening_toggle_choices() -> Array[Dictionary]:
 	if not practiced() or opening_spell.is_empty() or phase not in ["rest", "haven"]: return []
 	var title := _tr("Prepare %s again", "Снова подготовить: %s") % _card_title(opening_spell) if opening_suppressed else _tr("Set aside opening preparation", "Отложить подготовку стартовой руки")
-	var detail := _tr("Free. Use the rehearsed spell in your opening hand whenever a copy is in the active book. This does not use the camp action.", "Бесплатно. Подготовленное заклинание войдёт в стартовую руку, если его копия есть в боевой книге. Действие привала не расходуется.") if opening_suppressed else _tr("Free. Return to ordinary random opening hands and keep the lesson. You can prepare this spell again at camp or the Last Haven. This does not use the camp action.", "Бесплатно. Вернуться к случайной стартовой руке, сохранив изученное заклинание. Снова подготовить его можно на привале или Последнем привале. Действие привала не расходуется.")
+	var detail := _tr("Free. Use the rehearsed spell in your opening hand whenever a copy is in the active deck. This does not use the camp action.", "Бесплатно. Подготовленное заклинание войдёт в стартовую руку, если его копия есть в боевой колоде. Действие привала не расходуется.") if opening_suppressed else _tr("Free. Return to ordinary random opening hands and keep the lesson. You can prepare this spell again at camp or the Last Haven. This does not use the camp action.", "Бесплатно. Вернуться к случайной стартовой руке, сохранив изученное заклинание. Снова подготовить его можно на привале или Последнем привале. Действие привала не расходуется.")
 	var offer := _choice("prepare_opening" if opening_suppressed else "suppress_opening", title, detail)
 	offer.opening_toggle = true
 	return [offer]
@@ -503,7 +503,7 @@ func _opening_cost_text() -> String:
 
 func _opening_service_choice() -> Dictionary:
 	var offer := _choice("opening_select", _tr("Rehearse an opening spell", "Подготовить заклинание к началу боя"), _opening_cost_text())
-	offer.context = _tr("Choose an active page. It will occupy one of your normal opening-hand slots in each duel.", "Выберите страницу боевой книги. В каждом бою она займёт одно обычное место в стартовой руке.")
+	offer.context = _tr("Choose an active card. It will occupy one of your normal opening-hand slots in each duel.", "Выберите карту боевой колоды. В каждом бою она займёт одно обычное место в стартовой руке.")
 	if phase == "haven": _price(offer, _merchant_price(OPENING_COST))
 	return offer
 
@@ -538,7 +538,7 @@ func outcome_details() -> Dictionary:
 	for entry: Array in [["gold", _tr("Gold", "Золото")], ["life", _tr("Life", "Здоровье")], ["maximum", _tr("Maximum life", "Максимум здоровья")]]:
 		var amount := int(_last_outcome[entry[0]])
 		if amount != 0: lines.append("%s: %+d" % [entry[1], amount])
-	for entry: Array in [["book_added", _tr("Book +", "Книга +")], ["book_removed", _tr("Book −", "Книга −")], ["reserve_added", _tr("Reserve +", "Запас +")], ["reserve_removed", _tr("Reserve −", "Запас −")]]:
+	for entry: Array in [["book_added", _tr("Deck +", "Колода +")], ["book_removed", _tr("Deck −", "Колода −")], ["reserve_added", _tr("Reserve +", "Запас +")], ["reserve_removed", _tr("Reserve −", "Запас −")]]:
 		var names: Array[String] = []
 		for code: String in _last_outcome[entry[0]]: names.append(_card_title(code))
 		if not names.is_empty(): lines.append("%s: %s" % [entry[1], ", ".join(names)])
@@ -659,7 +659,7 @@ func ability_details() -> Array[Dictionary]:
 		detail.prepared = id not in inactive_powers
 		detail.status = _tr("Prepared", "Подготовлено") if detail.prepared else _tr("Dormant", "Не подготовлено")
 		if id == "power_transfer_aspects" and detail.prepared and not ELExpeditionAttunements.has_aspect_pair(profile, str(preset.faction), deck):
-			detail.readiness = _tr("Your active book cannot supply both aspect targets. Check your reserve; the ability still needs a creature in each plane.", "В боевой книге нет пары целей из обоих планов. Проверьте запас: способности нужны создания в разных планах.")
+			detail.readiness = _tr("Your active deck cannot supply both aspect targets. Check your reserve; the ability still needs a creature in each plane.", "В боевой колоде нет пары целей из обоих планов. Проверьте запас: способности нужны создания в разных планах.")
 			detail.context += "\n" + str(detail.readiness)
 		result.append(detail)
 	return result
@@ -762,7 +762,7 @@ func hero_details() -> Dictionary:
 func relic_status(id: String) -> String:
 	match id:
 		"duelists_crest":
-			return _tr("Current book: %d spells. Active.", "Сейчас в книге %d заклинаний. Эффект действует.") % deck.size() if deck.size() <= 12 else _tr("Current book: %d spells. Remove %d to activate; removing pages also removes their spell charges.", "Сейчас в книге %d заклинаний. Для активации уберите %d; удалённые страницы также теряют свои заряды.") % [deck.size(), deck.size() - 12]
+			return _tr("Current deck: %d spells. Active.", "Сейчас в колоде %d заклинаний. Эффект действует.") % deck.size() if deck.size() <= 12 else _tr("Current deck: %d spells. Remove %d to activate; removing cards also removes their spell charges.", "Сейчас в колоде %d заклинаний. Для активации уберите %d; удалённые карты также теряют свои заряды.") % [deck.size(), deck.size() - 12]
 		"aether_prism":
 			return _tr("Base hero level this act: %d. Combat level cannot exceed 20.", "Базовый уровень героя в этом акте: %d. Боевой уровень не может превышать 20.") % int(battle_preview().base_level)
 		"twin_seal":
@@ -781,13 +781,13 @@ func relic_status(id: String) -> String:
 		"restless_hourglass": return _book_need(ELExpeditionBuilds.TINY_BOOK)
 		"clan_banner", "elder_mask":
 			var race := ELExpeditionBuilds.leading_race(profile, deck)
-			return "" if race.is_empty() else _tr("Leading race of your book: %s.", "Главная раса вашей книги: %s.") % ELExpeditionBuilds.race_title(profile, race)
+			return "" if race.is_empty() else _tr("Leading race of your deck: %s.", "Главная раса вашей колоды: %s.") % ELExpeditionBuilds.race_title(profile, race)
 		"harmony_fork", "burning_lens":
 			return _tr("Spell potency now: +%d.", "Сила заклинаний сейчас: +%d.") % ELExpeditionBuilds.potency(profile, deck, relics)
 		"inkwell":
-			return _tr("Different non-creature spells in your book: %d. Spell potency now: +%d.", "Разных заклинаний, кроме созданий, в книге: %d. Сила заклинаний сейчас: +%d.") % [ELExpeditionBuilds.different_spells(profile, deck), ELExpeditionBuilds.potency(profile, deck, relics)]
+			return _tr("Different non-creature spells in your deck: %d. Spell potency now: +%d.", "Разных заклинаний, кроме созданий, в колоде: %d. Сила заклинаний сейчас: +%d.") % [ELExpeditionBuilds.different_spells(profile, deck), ELExpeditionBuilds.potency(profile, deck, relics)]
 		"motley_cover":
-			return _tr("No two pages alike: active.", "Одинаковых страниц нет: эффект действует.") if ELExpeditionBuilds.all_different(deck) else _tr("Your book holds copies: inactive.", "В книге есть копии: эффект не действует.")
+			return _tr("No two cards alike: active.", "Одинаковых карт нет: эффект действует.") if ELExpeditionBuilds.all_different(deck) else _tr("Your deck holds copies: inactive.", "В колоде есть копии: эффект не действует.")
 		"echoing_bell", "tomb_lantern":
 			var wanted := "cast" if id == "echoing_bell" else "death"
 			var held := 0
@@ -1258,6 +1258,7 @@ func fallen_pages() -> Array[String]:
 	return result
 
 func fallen_name() -> String:
+	if nemesis.has("player"): return str(nemesis.player)
 	return ELExpeditionBooks.full_name(profile, ELDuelPresets.find(books(profile, _version), str(nemesis.hero.preset)))
 
 ## The inscriptions the page still has room for in this hero's book.
@@ -1330,10 +1331,10 @@ func _elite_choices() -> Array[Dictionary]:
 		var description: String = _tr("The original opponent. Normal elite gold, relic, and spell rewards.", "Обычный противник. Стандартное золото за элиту, реликвия и награда заклинанием.")
 		if variant == "overcharged":
 			title = _tr("Challenge: Overcharged", "Испытание: Переполнение")
-			description = _tr("Enemy level +1, life -15%% (rounded up). Extra victory gold: %d. The spellbook and tactics stay the same.", "Уровень противника +1, здоровье -15%% (округляется вверх). Ещё %d золотых за победу. Книга и тактика не меняются.") % ELITE_VARIANT_GOLD
+			description = _tr("Enemy level +1, life -15%% (rounded up). Extra victory gold: %d. The deck and tactics stay the same.", "Уровень противника +1, здоровье -15%% (округляется вверх). Ещё %d золотых за победу. Колода и тактика не меняются.") % ELITE_VARIANT_GOLD
 		elif variant == "fortified":
 			title = _tr("Challenge: Fortified", "Испытание: Укрепление")
-			description = _tr("Enemy level -1, life +25%% (rounded up). Extra victory gold: %d. The spellbook and tactics stay the same.", "Уровень противника -1, здоровье +25%% (округляется вверх). Ещё %d золотых за победу. Книга и тактика не меняются.") % ELITE_VARIANT_GOLD
+			description = _tr("Enemy level -1, life +25%% (rounded up). Extra victory gold: %d. The deck and tactics stay the same.", "Уровень противника -1, здоровье +25%% (округляется вверх). Ещё %d золотых за победу. Колода и тактика не меняются.") % ELITE_VARIANT_GOLD
 		var offer := _choice("elite:" + variant, title, description)
 		var foe := elite_preview(current, variant)
 		if variant == "fortified" and act < 2: _unavailable(offer, _tr("Fortified challenges unlock in Act II.", "Укреплённые противники доступны со II акта."))
@@ -1689,7 +1690,7 @@ func page_notes(card: String) -> Array[String]:
 			"Blue": _tr("Magic of the Kinets", "Магия Кинетов"), "Black": _tr("Magic of the Synthets", "Магия Синтетов")}[ELExpeditionThemes.colour(profile, card)])
 	var theme := book_theme()
 	if not theme.is_empty() and card in ELExpeditionThemes.all(profile)[theme]:
-		result.append(_tr("Suits your book: %s", "Подходит к вашей книге: %s") % ELExpeditionThemes.title(profile, theme))
+		result.append(_tr("Suits your deck: %s", "Подходит к вашей колоде: %s") % ELExpeditionThemes.title(profile, theme))
 	return result
 
 func final_name() -> String:
@@ -1697,7 +1698,9 @@ func final_name() -> String:
 
 ## Who waits in this room from the last journey, in the scout's words.
 func returning_text() -> String:
-	return _tr("This opponent ended your last journey (%s). Defeat them, and you will find the fallen hero: any one page of that book is yours.", "Этот соперник оборвал ваш прошлый поход (%s). Победите его, и вы найдёте павшего героя: любую страницу его книги можно забрать.") % fallen_name()
+	if nemesis.has("player"):
+		return _tr("This enemy killed %s. Defeat them to take one card from the fallen hero’s deck.", "Здесь от руки врага пал герой игрока %s. Победите врага и возьмите одну карту из колоды героя.") % fallen_name()
+	return _tr("This opponent ended your last journey (%s). Defeat them, and you will find the fallen hero: any one card of that deck is yours.", "Этот соперник оборвал ваш прошлый поход (%s). Победите его, и вы найдёте павшего героя: любую карту его колоды можно забрать.") % fallen_name()
 
 ## Three folios of different themes: one the hero knows (or the book already
 ## follows), one of the other heroes' magic, and one of any.
@@ -1747,7 +1750,7 @@ func _folio_choices() -> Array[Dictionary]:
 		offer.out = out
 		if not out.is_empty(): offer.context = _tr("In place of: %s", "Вместо: %s") % _page_list(out)
 		if phase == "event": _price(offer, _merchant_price(FOLIO_COST))
-		if deck.size() + pages.size() - out.size() > MAX_DECK: _unavailable(offer, _tr("Your spellbook has no room for these pages.", "В книге нет места для этих страниц."))
+		if deck.size() + pages.size() - out.size() > MAX_DECK: _unavailable(offer, _tr("Your deck has no room for these cards.", "В колоде нет места для этих карт."))
 		result.append(offer)
 	return result
 
@@ -1948,14 +1951,14 @@ func _mirror_exchange(require_life := true) -> Dictionary:
 func _rebalanced_room_summary() -> Dictionary:
 	if pending_reserve >= 0 and pending_reserve < reserve.size():
 		return {"title": _tr("Make room for %s", "Подготовить: %s") % _card_title(reserve[pending_reserve]),
-			"description": _tr("Choose a page to put in reserve. Both spells stay yours. The swap is free.", "Выберите страницу, которую уберёте в запас. Оба заклинания останутся у вас. Обмен бесплатный.")}
+			"description": _tr("Choose a card to put in reserve. Both spells stay yours. The swap is free.", "Выберите карту, которую уберёте в запас. Оба заклинания останутся у вас. Обмен бесплатный.")}
 	if not pending_craft.is_empty():
 		return {"title": _tr("Rewrite %s", "Переписать: %s") % _card_title(pending_craft),
-			"description": _tr("Choose the new spell. You can read each offer before paying, or go back and keep your pages.", "Выберите новое заклинание. Можно изучить предложения до оплаты или вернуться и сохранить свои страницы.")}
+			"description": _tr("Choose the new spell. You can read each offer before paying, or go back and keep your cards.", "Выберите новое заклинание. Можно изучить предложения до оплаты или вернуться и сохранить свои карты.")}
 	if not pending_card.is_empty():
-		var detail := _tr("Add this spell, replace a page, or save it in reserve.", "Добавьте заклинание в боевую книгу, замените страницу или оставьте его в запасе.")
-		if phase == "rest": detail = _tr("Choose a page to replace. This uses your camp action.", "Выберите страницу для замены. Это займёт привал.")
-		elif phase == "haven": detail = _tr("Add this spell to your book or replace a page. Pay when you choose its place.", "Добавьте заклинание в боевую книгу или замените страницу. Оплата — после выбора места.")
+		var detail := _tr("Add this spell, replace a card, or save it in reserve.", "Добавьте заклинание в боевую колоду, замените карту или оставьте его в запасе.")
+		if phase == "rest": detail = _tr("Choose a card to replace. This uses your camp action.", "Выберите карту для замены. Это займёт привал.")
+		elif phase == "haven": detail = _tr("Add this spell to your deck or replace a card. Pay when you choose its place.", "Добавьте заклинание в боевую колоду или замените карту. Оплата — после выбора места.")
 		elif shopping(): detail += " " + _tr("Pay when you choose its place.", "Оплата — после выбора места.")
 		return {"title": _tr("Keep %s", "Взять: %s") % _card_title(pending_card), "description": detail}
 	match phase:
@@ -1974,9 +1977,9 @@ func _rebalanced_room_summary() -> Dictionary:
 		"shop":
 			return {"title": _tr("The wandering merchant", "Бродячий торговец"), "description": _tr("Spells, relics and supplies lie on a worn blanket. Each offer can be bought once.", "На потёртом покрывале разложены заклинания, реликвии и припасы. Каждое предложение доступно один раз.")}
 		"haven":
-			return {"title": _tr("The Last Haven", "Последний привал"), "description": _tr("One duel remains: the White Lord. Spend your gold and arrange your book here. Reserve swaps are free. Unfinished contracts have expired.", "Остался один бой — с Белым Лордом. Здесь можно потратить золото и подготовить книгу. Обмен страниц с запасом бесплатный. Незавершённые договоры уже истекли.")}
+			return {"title": _tr("The Last Haven", "Последний привал"), "description": _tr("One duel remains: the White Lord. Spend your gold and arrange your deck here. Reserve swaps are free. Unfinished contracts have expired.", "Остался один бой — с Белым Лордом. Здесь можно потратить золото и подготовить колоду. Обмен карт с запасом бесплатный. Незавершённые договоры уже истекли.")}
 		"rest":
-			return {"title": _tr("By the campfire", "У костра"), "description": _tr("Choose one: rest, gather supplies, or work on your spells. You can swap reserve pages for free before you decide.", "Отдохните, соберите припасы или займитесь заклинаниями — на всё времени не хватит. До этого можно бесплатно обменять страницы с запасом.")}
+			return {"title": _tr("By the campfire", "У костра"), "description": _tr("Choose one: rest, gather supplies, or work on your spells. You can swap reserve cards for free before you decide.", "Отдохните, соберите припасы или займитесь заклинаниями — на всё времени не хватит. До этого можно бесплатно обменять карты с запасом.")}
 		"event":
 			var index := _event_index()
 			var summary := ELExpeditionContent.event(profile, index, true)
@@ -2009,30 +2012,30 @@ func _attuned_room_summary() -> Dictionary:
 		"shop":
 			summary.description = _tr("The merchant has spells, relics and supplies from all four lands. Every offer can be bought once.", "У торговца есть заклинания, реликвии и припасы из земель всех четырёх рас. Каждое предложение можно купить один раз.")
 		"haven":
-			summary.description = _tr("The Temple of Time lies ahead. Before facing the White Lord, spend your gold, arrange your spellbook and choose which powers to prepare. Reserve swaps and power preparation are free. Unfinished contracts have expired.", "Впереди Храм Времени. Перед встречей с Белым Лордом потратьте золото, соберите книгу и подготовьте нужные силы. Обмен с запасом и подготовка сил бесплатны. Незавершённые договоры уже истекли.")
-			if building(): summary.description = _tr("One duel remains. %s is already waiting at the Temple of Time. Spend your gold, arrange your spellbook and choose which powers to prepare. Reserve swaps and power preparation are free. Unfinished contracts have expired.", "Остался один бой. У Храма Времени вас уже ждёт %s. Потратьте золото, соберите книгу и подготовьте силы. Обмен страниц и подготовка сил бесплатны. Невыполненные заказы сгорели.") % final_name()
+			summary.description = _tr("The Temple of Time lies ahead. Before facing the White Lord, spend your gold, arrange your deck and choose which powers to prepare. Reserve swaps and power preparation are free. Unfinished contracts have expired.", "Впереди Храм Времени. Перед встречей с Белым Лордом потратьте золото, соберите колоду и подготовьте нужные силы. Обмен с запасом и подготовка сил бесплатны. Незавершённые договоры уже истекли.")
+			if building(): summary.description = _tr("One duel remains. %s is already waiting at the Temple of Time. Spend your gold, arrange your deck and choose which powers to prepare. Reserve swaps and power preparation are free. Unfinished contracts have expired.", "Остался один бой. У Храма Времени вас уже ждёт %s. Потратьте золото, соберите колоду и подготовьте силы. Обмен карт и подготовка сил бесплатны. Невыполненные заказы сгорели.") % final_name()
 		"rest":
-			summary.description = _tr("Set down the spellbook and tend the fire. Rest, gather supplies, or work on your spells: choose one. First, you can freely swap reserve pages and prepare or set aside learned powers.", "Отложите книгу и подбросьте дров в костёр. Отдохните, соберите припасы или займитесь заклинаниями — выберите что-то одно. До этого можно бесплатно обменять страницы с запасом и подготовить или отложить изученные силы.")
+			summary.description = _tr("Set down the deck and tend the fire. Rest, gather supplies, or work on your spells: choose one. First, you can freely swap reserve cards and prepare or set aside learned powers.", "Отложите колоду и подбросьте дров в костёр. Отдохните, соберите припасы или займитесь заклинаниями — выберите что-то одно. До этого можно бесплатно обменять карты с запасом и подготовить или отложить изученные силы.")
 	return summary
 
 func room_summary() -> Dictionary:
 	if building() and (not pending_engraving.is_empty() or champion_selecting or phase == "folio"): return _build_summary()
 	if building() and pending_card.is_empty():
 		match phase:
-			"fallen": return {"title": _tr("You found the body of your last hero", "Вы нашли тело своего прошлого героя"), "description": _tr("%s fell here. Their spellbook is still by their side: take any one page, with the inscriptions it bears.", "%s: здесь оборвался тот поход. Книга заклинаний всё ещё лежит рядом. Возьмите из неё любую страницу вместе с её надписями.") % fallen_name(), "receipt": _reward_receipt().strip_edges()}
+			"fallen": return {"title": _tr("You found a fallen player", "Вы нашли тело павшего героя") if nemesis.has("player") else _tr("You found the body of your last hero", "Вы нашли тело своего прошлого героя"), "description": _tr("%s fell here. Their deck is still by their side: take any one card, with the inscriptions it bears.", "%s: здесь оборвался тот поход. Колода всё ещё лежит рядом. Возьмите из неё любую карту вместе с её надписями.") % fallen_name(), "receipt": _reward_receipt().strip_edges()}
 			"portal": return {"title": _tr("The shards answer", "Осколки отозвались"), "description": _tr("The last guardian has fallen, and the three shards pull towards each other. Between them opens a Portal. The Pale still hold the other side.", "Последний страж пал, и три осколка тянутся друг к другу. Между ними открывается Портал. На той стороне всё ещё правят Бесцветные."), "receipt": _reward_receipt().strip_edges()}
 	if practiced():
 		if opening_selecting:
-			return {"title": _tr("Rehearse your opening", "Отрепетировать начало боя"), "description": _opening_cost_text() + " " + _tr("Choose a spell from your active book. It will take one of your five opening hand slots in every duel. Casting costs and charges stay the same. Back cancels without spending anything.", "Выберите заклинание из боевой книги. В каждом бою оно займёт одно из пяти мест в стартовой руке. Стоимость применения и заряды не меняются. «Назад» отменяет выбор без затрат.")}
+			return {"title": _tr("Rehearse your opening", "Отрепетировать начало боя"), "description": _opening_cost_text() + " " + _tr("Choose a spell from your active deck. It will take one of your five opening hand slots in every duel. Casting costs and charges stay the same. Back cancels without spending anything.", "Выберите заклинание из боевой колоды. В каждом бою оно займёт одно из пяти мест в стартовой руке. Стоимость применения и заряды не меняются. «Назад» отменяет выбор без затрат.")}
 		var summary := _attuned_room_summary()
 		if pending_reserve >= 0 or not pending_card.is_empty() or not pending_craft.is_empty(): return summary
 		if phase == "rest":
-			summary.description = _tr("Tend the fire and lay out your pages. Rest, gather supplies, rehearse an opening spell, or work on the book: choose one. You can freely swap reserve pages and prepare learned powers before you decide.", "Подбросьте дров в костёр и разложите страницы. Отдохните, соберите припасы, подготовьте стартовое заклинание или займитесь книгой — выберите одно. До этого можно бесплатно обменять страницы с запасом и подготовить изученные силы.")
+			summary.description = _tr("Tend the fire and lay out your cards. Rest, gather supplies, rehearse an opening spell, or work on the deck: choose one. You can freely swap reserve cards and prepare learned powers before you decide.", "Подбросьте дров в костёр и разложите карты. Отдохните, соберите припасы, подготовьте стартовое заклинание или займитесь колодой — выберите одно. До этого можно бесплатно обменять карты с запасом и подготовить изученные силы.")
 		elif phase == "shop" and _nodes.get(current, {}).get("kind") == "event" and _event_index() == 5 and _shop_bought.is_empty():
 			summary.description += " " + _tr("You can return to the caravan and take the guiding job until you make a purchase.", "Пока вы ничего не купили, можно вернуться к каравану и взять работу проводника.")
 		if implements_enabled():
 			if phase == "rest" and (not field_artifact.is_empty() or not artifact_project.is_empty()):
-				summary.description = _tr("Lay out your pages and tools beside the fire. Rest, gather supplies, work on the book, or tend an artifact: choose one. Reserve swaps and preparation of learned powers are free.", "Разложите страницы и инструменты у костра. Отдохните, соберите припасы, займитесь книгой или артефактом — выберите одно. Обмен с запасом и подготовка изученных сил бесплатны.")
+				summary.description = _tr("Lay out your cards and tools beside the fire. Rest, gather supplies, work on the deck, or tend an artifact: choose one. Reserve swaps and preparation of learned powers are free.", "Разложите карты и инструменты у костра. Отдохните, соберите припасы, займитесь колодой или артефактом — выберите одно. Обмен с запасом и подготовка изученных сил бесплатны.")
 			elif phase == "relic_reward" and _artifact_slots(false) < ELDuelCosts.EL2_ARTIFACTS and not _field_recipe_offers(1, 0x15e117e).is_empty():
 				summary.title = _tr("The spoils of the duel", "Добыча после боя")
 				summary.description = (_tr("Keep one relic or a charged artifact, or take gold and maximum life. A spell reward comes next.", "Возьмите реликвию, заряженный артефакт или золото и прибавку к здоровью. Затем получите награду заклинанием.") if building() else _tr("Keep one relic or a charged artifact, or take gold and healing supplies. A spell reward comes next.", "Возьмите реликвию, заряженный артефакт или золото с целебными припасами. Затем получите награду заклинанием."))
@@ -2041,18 +2044,18 @@ func room_summary() -> Dictionary:
 	if rebalanced(): return _rebalanced_room_summary()
 	if refined():
 		if pending_reserve >= 0 and pending_reserve < reserve.size():
-			return {"title": _tr("Prepare a reserved spell", "Подготовить запасное заклинание"), "description": _tr("Choose which active page to exchange for %s. Both pages remain yours. Back cancels; the service is spent only on confirmation.", "Выберите, какую боевую страницу обменять на %s. Обе карты останутся у вас. «Назад» отменяет выбор; услуга расходуется только после подтверждения.") % _card_title(reserve[pending_reserve])}
+			return {"title": _tr("Prepare a reserved spell", "Подготовить запасное заклинание"), "description": _tr("Choose which active card to exchange for %s. Both cards remain yours. Back cancels; the service is spent only on confirmation.", "Выберите, какую боевую карту обменять на %s. Обе карты останутся у вас. «Назад» отменяет выбор; услуга расходуется только после подтверждения.") % _card_title(reserve[pending_reserve])}
 		if not pending_craft.is_empty():
-			return {"title": _tr("Compare the spells", "Сравнить заклинания"), "description": _tr("Choose a replacement for %s. Both offers are fixed for this room and source page. Inspect the printed cost, effect, and lost charges before confirming; Back costs nothing.", "Выберите замену для %s. Оба предложения закреплены за этой комнатой и исходной страницей. Перед подтверждением изучите базовую стоимость, эффект и потерю зарядов; «Назад» ничего не стоит.") % _card_title(pending_craft)}
+			return {"title": _tr("Compare the spells", "Сравнить заклинания"), "description": _tr("Choose a replacement for %s. Both offers are fixed for this room and source card. Inspect the printed cost, effect, and lost charges before confirming; Back costs nothing.", "Выберите замену для %s. Оба предложения закреплены за этой комнатой и исходной картой. Перед подтверждением изучите базовую стоимость, эффект и потерю зарядов; «Назад» ничего не стоит.") % _card_title(pending_craft)}
 		if not rebalanced() and phase == "event" and _event_index() == LIBRARY_EVENT and not pending_card.is_empty():
-			return {"title": _tr("Pack a spell", "Взять заклинание в запас"), "description": _tr("%s goes into reserve, not the active book. Choose a free slot or replace a reserved page. A later camp or paid Haven exchange is needed before it can be used in combat.", "%s попадёт в запас, а не в боевую книгу. Выберите свободное место или замените запасную страницу. Для использования в бою понадобится обмен на привале или платный обмен на Последнем привале.") % _card_title(pending_card)}
+			return {"title": _tr("Pack a spell", "Взять заклинание в запас"), "description": _tr("%s goes into reserve, not the active deck. Choose a free slot or replace a reserved card. A later camp or paid Haven exchange is needed before it can be used in combat.", "%s попадёт в запас, а не в боевую колоду. Выберите свободное место или замените запасную карту. Для использования в бою понадобится обмен на привале или платный обмен на Последнем привале.") % _card_title(pending_card)}
 	if expanded():
 		if evolved() and phase == "discipline":
-			return {"title": _tr("Choose a study path", "Выберите школу"), "description": _tr("A study path steers one spell-reward option and one regular merchant slot toward its theme when an affordable legal spell is available. The final Haven prioritizes its counterspell. Other offers remain varied. Or take 10 gold and keep an open book.", "Школа направляет один вариант награды и одно место в обычной лавке к своей теме, если есть доступное подходящее заклинание. На Последнем привале приоритет у заклинания против чар. Остальные предложения остаются разнообразными. Или возьмите 10 золотых и сохраните свободный выбор.")}
+			return {"title": _tr("Choose a study path", "Выберите школу"), "description": _tr("A study path steers one spell-reward option and one regular merchant slot toward its theme when an affordable legal spell is available. The final Haven prioritizes its counterspell. Other offers remain varied. Or take 10 gold and keep an open deck.", "Школа направляет один вариант награды и одно место в обычной лавке к своей теме, если есть доступное подходящее заклинание. На Последнем привале приоритет у заклинания против чар. Остальные предложения остаются разнообразными. Или возьмите 10 золотых и сохраните свободный выбор.")}
 		if evolved() and phase == "keystone_reward":
 			return {"title": _tr("The guardian's legacy", "Наследие стража"), "description": _tr("Choose one keystone to shape the rest of your expedition. Read its benefits and conditions before committing. You may take field supplies instead; the spell reward follows.", "Выберите один краеугольный камень на оставшийся поход. Изучите преимущества и условия перед выбором. Можно взять походные припасы; затем последует награда заклинанием."), "receipt": _reward_receipt().strip_edges()}
 		if evolved() and phase == "elite_gate":
-			return {"title": _tr("Choose your challenge", "Выберите испытание"), "description": _tr("Face the original elite or change its combat profile for extra gold. Compare its life and level with your book. Every option risks the run; once the duel begins it cannot be restarted.", "Сразитесь с обычной элитой или измените её боевые параметры ради дополнительного золота. Сопоставьте здоровье и уровень с вашей книгой. Любой бой опасен для похода; начавшийся бой нельзя начать заново.")}
+			return {"title": _tr("Choose your challenge", "Выберите испытание"), "description": _tr("Face the original elite or change its combat profile for extra gold. Compare its life and level with your deck. Every option risks the run; once the duel begins it cannot be restarted.", "Сразитесь с обычной элитой или измените её боевые параметры ради дополнительного золота. Сопоставьте здоровье и уровень с вашей колодой. Любой бой опасен для похода; начавшийся бой нельзя начать заново.")}
 		if phase == "boon":
 			return {"title": _tr("A gift for the road", "Дар в дорогу"), "description": _tr("Choose a starting relic. Its effect lasts for the entire run. You also begin with 40 gold to spend at merchants.", "Выберите стартовую реликвию. Её эффект действует весь поход. Вы также начинаете с 40 золотыми для покупок у торговцев.")}
 		if phase in ["treasure", "relic_reward"]:
@@ -2068,7 +2071,7 @@ func room_summary() -> Dictionary:
 			var detail := _tr("Buy any number of offers while you can afford them. Each item, the heal, and the spell removal can be bought once here. Leave when ready.", "Покупайте товары, пока хватает золота. Каждый товар, лечение и удаление заклинания доступны здесь один раз. Уходите, когда закончите.")
 			if not pending_card.is_empty(): detail = _tr("Choose a place for %s. Gold is spent only when you confirm; Back cancels the purchase.", "Выберите место для %s. Золото тратится лишь после подтверждения; «Назад» отменяет покупку.") % _card_title(pending_card)
 			if phase == "haven":
-				detail = _tr("Spend your remaining gold before facing the White Lord. This is the last merchant: buy spells, heal, refine the book, or prepare for the final duel. Unfinished courier and bounty contracts expire here.", "Потратьте оставшееся золото перед встречей с Белым Лордом. Это последний торговец: купите заклинания, исцелитесь, измените книгу или подготовьтесь к последнему бою. Незавершённые договоры курьера и заказы здесь истекают.") if pending_card.is_empty() else detail
+				detail = _tr("Spend your remaining gold before facing the White Lord. This is the last merchant: buy spells, heal, refine the deck, or prepare for the final duel. Unfinished courier and bounty contracts expire here.", "Потратьте оставшееся золото перед встречей с Белым Лордом. Это последний торговец: купите заклинания, исцелитесь, измените колоду или подготовьтесь к последнему бою. Незавершённые договоры курьера и заказы здесь истекают.") if pending_card.is_empty() else detail
 			return {"title": _tr("The Last Haven", "Последний привал") if phase == "haven" else _tr("The wandering merchant", "Бродячий торговец"), "description": detail}
 	if current.is_empty() or phase not in ["event", "rest", "reward"]: return {}
 	var title: String = _nodes[current].title
@@ -2086,7 +2089,7 @@ func room_summary() -> Dictionary:
 			title = _text(event[0])
 			description = _text(event[1])
 		"rest":
-			description = _text("Recover some life or remove a spell from your spellbook.")
+			description = _text("Recover some life or remove a spell from your deck.")
 			if not pending_card.is_empty():
 				description = _text("Choose a spell to replace with %s.") % _card_title(pending_card)
 			elif not _study_spell().is_empty():
@@ -2100,7 +2103,7 @@ func room_summary() -> Dictionary:
 				_: title = _text("Battle reward")
 			description = _text("Choose one spell to add or use as a replacement.") if pending_card.is_empty() else _text("Choose how to use %s.") % _card_title(pending_card)
 			if pending_card.is_empty() and _can_mend() and _reward_recovery() > 0:
-				description = _text("Choose a spell for your spellbook or recover life.")
+				description = _text("Choose a spell for your deck or recover life.")
 			elif pending_card.is_empty() and _has_keystone("blood_crown"):
 				description += " " + _tr("Blood Crown prevents recovery from spell rewards.", "Кровавая корона запрещает лечение наградами за заклинания.")
 			if expanded() and not balanced(): description = _reward_receipt() + description
@@ -2172,7 +2175,7 @@ func choices() -> Array[Dictionary]:
 	var library_placement := rebalanced() and phase == "event" and _event_index() == LIBRARY_EVENT and not pending_card.is_empty()
 	if (phase in ["rest", "reward", "shop", "haven", "fallen"] or library_placement) and not pending_card.is_empty():
 		if (phase in ["reward", "shop", "haven", "fallen"] or library_placement) and deck.size() < MAX_DECK:
-			result.append(_choice("add", _text("Add %s to the spellbook") % _card_title(pending_card), "", pending_card))
+			result.append(_choice("add", _text("Add %s to the deck") % _card_title(pending_card), "", pending_card))
 		for index in deck.size():
 			# Buying a spell over an identical copy would spend gold and stock
 			# without changing the book. Only offer real merchant replacements.
@@ -2191,14 +2194,14 @@ func choices() -> Array[Dictionary]:
 			if evolved(): return _study_choices(true)
 		"folio":
 			result = _folio_choices()
-			result.append(_choice("folio_keep", _tr("Keep the book as it is", "Оставить книгу как есть"), _tr("Gain %d gold.", "Получить %d золотых.") % FOLIO_REFUSED))
+			result.append(_choice("folio_keep", _tr("Keep the deck as it is", "Оставить колоду как есть"), _tr("Gain %d gold.", "Получить %d золотых.") % FOLIO_REFUSED))
 			return result
 		"fallen":
 			for card: String in fallen_pages():
 				var offer := _choice("fallen:" + card, _tr("Take %s", "Взять: %s") % _card_title(card), profile.card_description(card), card)
 				var marks := _fallen_marks(card)
 				if not marks.is_empty(): _show_mark(offer, marks[0])
-				if owned_copies(card) >= ELDuelCosts.EL2_COPIES: _unavailable(offer, _tr("Your book and reserve already have four copies.", "В книге и запасе уже четыре копии."))
+				if owned_copies(card) >= ELDuelCosts.EL2_COPIES: _unavailable(offer, _tr("Your deck and reserve already have four copies.", "В колоде и запасе уже четыре копии."))
 				result.append(offer)
 			result.append(_choice("fallen_leave", _tr("Take nothing", "Ничего не брать")))
 		"portal":
@@ -2403,13 +2406,13 @@ func _reserve_placement_choices() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if pending_card.is_empty(): return result
 	if reserve.size() < RESERVE_LIMIT:
-		var offer := _choice("reserve_add", _tr("Pack %s in reserve", "Положить %s в запас") % _card_title(pending_card), _tr("Uses this spell reward or purchase. Reserved pages give no combat charges. Exchange one at camp instead of another service, or pay for one exchange at the Last Haven.", "Расходует награду или покупку. Страницы в запасе не дают зарядов в бою. Обменяйте одну на привале вместо другой услуги или заплатите за один обмен на Последнем привале."), pending_card)
-		if rebalanced(): offer.description = _tr("Keep this page for later. Swap it into your book for free at a camp or the Last Haven.", "Оставить страницу на потом. На привале или Последнем привале её можно бесплатно обменять со страницей боевой книги.")
+		var offer := _choice("reserve_add", _tr("Pack %s in reserve", "Положить %s в запас") % _card_title(pending_card), _tr("Uses this spell reward or purchase. Reserved cards give no combat charges. Exchange one at camp instead of another service, or pay for one exchange at the Last Haven.", "Расходует награду или покупку. Карты в запасе не дают зарядов в бою. Обменяйте одну на привале вместо другой услуги или заплатите за один обмен на Последнем привале."), pending_card)
+		if rebalanced(): offer.description = _tr("Keep this card for later. Swap it into your deck for free at a camp or the Last Haven.", "Оставить карту на потом. На привале или Последнем привале её можно бесплатно обменять со картой боевой колоды.")
 		offer.storage = "reserve_add"
 		result.append(offer)
 	for index in reserve.size():
 		if reserve[index] == pending_card: continue
-		var offer := _choice("reserve_replace:%d" % index, _tr("Replace reserved %s", "Заменить в запасе: %s") % _card_title(reserve[index]), _tr("Discard this reserved page and pack the new spell. Your active book does not change.", "Убрать эту страницу из запаса и положить новое заклинание. Боевая книга не изменится."), reserve[index])
+		var offer := _choice("reserve_replace:%d" % index, _tr("Replace reserved %s", "Заменить в запасе: %s") % _card_title(reserve[index]), _tr("Discard this reserved card and pack the new spell. Your active deck does not change.", "Убрать эту карту из запаса и положить новое заклинание. Боевая колода не изменится."), reserve[index])
 		offer.incoming = pending_card
 		offer.storage = "reserve_replace"
 		offer.reserve_index = index
@@ -2423,12 +2426,12 @@ func _reserve_select_choices() -> Array[Dictionary]:
 		var code := reserve[index]
 		if shown.has(code): continue
 		shown[code] = true
-		var offer := _choice("swap_select:%d" % index, _tr("Prepare %s from reserve", "Подготовить из запаса: %s") % _card_title(code), _tr("Exchange it with one active page. Book size and total ownership stay unchanged. Uses this camp visit instead of resting or another service.", "Обменять с одной страницей боевой книги. Размер книги и общее число карт не меняются. Расходует привал вместо отдыха или другой услуги."), code)
-		if rebalanced(): offer.description = _tr("Swap with a page in your book for free. You can still use the camp's main service.", "Бесплатно обменять со страницей боевой книги. После обмена можно отдохнуть или выбрать другое занятие на привале.") if phase == "rest" else _tr("Swap with a page in your book for free. You can rearrange both reserve pages before the final duel.", "Бесплатно обменять со страницей боевой книги. Перед последним боем можно подготовить обе запасные страницы.")
+		var offer := _choice("swap_select:%d" % index, _tr("Prepare %s from reserve", "Подготовить из запаса: %s") % _card_title(code), _tr("Exchange it with one active card. Deck size and total ownership stay unchanged. Uses this camp visit instead of resting or another service.", "Обменять с одной картой боевой колоды. Размер колоды и общее число карт не меняются. Расходует привал вместо отдыха или другой услуги."), code)
+		if rebalanced(): offer.description = _tr("Swap with a card in your deck for free. You can still use the camp's main service.", "Бесплатно обменять со картой боевой колоды. После обмена можно отдохнуть или выбрать другое занятие на привале.") if phase == "rest" else _tr("Swap with a card in your deck for free. You can rearrange both reserve cards before the final duel.", "Бесплатно обменять со картой боевой колоды. Перед последним боем можно подготовить обе запасные карты.")
 		offer.storage = "reserve_select"
 		offer.reserve_index = index
 		if phase == "haven" and not rebalanced():
-			offer.description = _tr("Exchange it with one active page. One reserve exchange at the Last Haven; payment happens only after choosing the outgoing page.", "Обменять с одной страницей боевой книги. Один обмен запаса на Последнем привале; плата списывается только после выбора отдаваемой страницы.")
+			offer.description = _tr("Exchange it with one active card. One reserve exchange at the Last Haven; payment happens only after choosing the outgoing card.", "Обменять с одной картой боевой колоды. Один обмен запаса на Последнем привале; плата списывается только после выбора отдаваемой карты.")
 			_price(offer, _merchant_price(RESERVE_SWAP_COST))
 			if "reserve_swap" in _shop_bought: _unavailable(offer, _tr("The reserve exchange was already used here.", "Обмен запаса здесь уже использован."))
 		result.append(offer)
@@ -2443,7 +2446,7 @@ func _reserve_exchange_choices() -> Array[Dictionary]:
 		var code := deck[index]
 		if code == incoming or shown.has(code): continue
 		shown[code] = true
-		var offer := _choice("swap_with:%d" % index, _tr("Pack %s; prepare %s", "Убрать %s; подготовить %s") % [_card_title(code), _card_title(incoming)], _tr("The outgoing page goes into reserve. Neither page is destroyed, and your active book stays the same size.", "Отдаваемая страница уходит в запас. Обе карты сохраняются, размер боевой книги не меняется."), code)
+		var offer := _choice("swap_with:%d" % index, _tr("Pack %s; prepare %s", "Убрать %s; подготовить %s") % [_card_title(code), _card_title(incoming)], _tr("The outgoing card goes into reserve. Neither card is destroyed, and your active deck stays the same size.", "Отдаваемая карта уходит в запас. Обе карты сохраняются, размер боевой колоды не меняется."), code)
 		offer.incoming = incoming
 		offer.storage = "reserve_swap"
 		offer.reserve_index = pending_reserve
@@ -2471,14 +2474,14 @@ func _craft_source_choices() -> Array[Dictionary]:
 	for recipe: Dictionary in _craft_recipes():
 		var consume := int(recipe.consume)
 		var title := _tr("Refine %s", "Переписать: %s") % _card_title(recipe.source)
-		var detail := _tr("Inspect up to two rarer spells of the same type before exchanging this page. Printed cost is limited to this act's 3 / 5 / 8 ether ceiling. Back cancels without payment.", "Изучите до двух более редких заклинаний того же типа перед обменом страницы. Базовая стоимость ограничена 3 / 5 / 8 эфира по акту. «Назад» отменяет выбор без оплаты.")
+		var detail := _tr("Inspect up to two rarer spells of the same type before exchanging this card. Printed cost is limited to this act's 3 / 5 / 8 ether ceiling. Back cancels without payment.", "Изучите до двух более редких заклинаний того же типа перед обменом карты. Базовая стоимость ограничена 3 / 5 / 8 эфира по акту. «Назад» отменяет выбор без оплаты.")
 		if rebalanced():
 			title = _tr("Rewrite %s", "Переписать: %s") % _card_title(recipe.source)
-			detail = _tr("Choose a rarer spell of the same type. Read the offers before trading this page.", "Выберите более редкое заклинание того же типа. Перед обменом можно изучить предложения.")
+			detail = _tr("Choose a rarer spell of the same type. Read the offers before trading this card.", "Выберите более редкое заклинание того же типа. Перед обменом можно изучить предложения.")
 		if consume == 2:
 			title = _tr("Bind two copies of %s", "Соединить две копии: %s") % _card_title(recipe.source)
-			detail = _tr("Choose a rarer spell of the same type. Two identical active pages become one: the book loses one page and its duel charges. Back cancels without payment.", "Выберите более редкое заклинание того же типа. Две одинаковые боевые страницы станут одной: книга потеряет страницу и её заряды. «Назад» отменяет выбор без оплаты.")
-			if rebalanced(): detail = _tr("Trade two copies for one rarer spell of the same type. Your book loses one page and %d charges per duel.", "Обменяйте две копии на одно более редкое заклинание того же типа. Книга потеряет одну страницу и %d зарядов на бой.") % charges_per_page()
+			detail = _tr("Choose a rarer spell of the same type. Two identical active cards become one: the deck loses one card and its duel charges. Back cancels without payment.", "Выберите более редкое заклинание того же типа. Две одинаковые боевые карты станут одной: колода потеряет карту и её заряды. «Назад» отменяет выбор без оплаты.")
+			if rebalanced(): detail = _tr("Trade two copies for one rarer spell of the same type. Your deck loses one card and %d charges per duel.", "Обменяйте две копии на одно более редкое заклинание того же типа. Колода потеряет одну карту и %d зарядов на бой.") % charges_per_page()
 		var offer := _craft_payment(_choice("craft_select:" + recipe.source, title, detail, recipe.source))
 		offer.consume = consume
 		result.append(offer)
@@ -2489,7 +2492,7 @@ func _craft_choices() -> Array[Dictionary]:
 	for recipe: Dictionary in _craft_recipes():
 		if recipe.source != pending_craft: continue
 		for code: String in recipe.incoming:
-			var detail := _tr("Exchange %d copy/copies of %s for one %s. Rarity does not guarantee that a spell suits your book.", "Обменять %d копии %s на одну %s. Редкость не гарантирует, что заклинание подходит вашей книге.") % [int(recipe.consume), _card_title(pending_craft), _card_title(code)]
+			var detail := _tr("Exchange %d copy/copies of %s for one %s. Rarity does not guarantee that a spell suits your deck.", "Обменять %d копии %s на одну %s. Редкость не гарантирует, что заклинание подходит вашей колоде.") % [int(recipe.consume), _card_title(pending_craft), _card_title(code)]
 			if rebalanced():
 				detail = _tr("Give up: %s × %d. Take: %s.", "Отдать: %s × %d. Получить: %s.") % [_card_title(pending_craft), int(recipe.consume), _card_title(code)]
 			var offer := _craft_payment(_choice("craft:" + code, _tr("Bind %s", "Создать: %s") % _card_title(code), detail, pending_craft))
@@ -2976,7 +2979,7 @@ func _shop_choices() -> Array[Dictionary]:
 		if "card:" + code in _shop_bought:
 			_unavailable(offer, _tr("Already bought here.", "Уже куплено здесь."))
 		elif owned_copies(code) >= ELDuelCosts.EL2_COPIES:
-			_unavailable(offer, _tr("Your active book and reserve already own four copies.", "В боевой книге и запасе уже четыре копии.") if refined() else _tr("Your spellbook already has four copies.", "В книге уже четыре копии."))
+			_unavailable(offer, _tr("Your active deck and reserve already own four copies.", "В боевой колоде и запасе уже четыре копии.") if refined() else _tr("Your deck already has four copies.", "В колоде уже четыре копии."))
 		result.append(offer)
 	if not _shop_relic.is_empty():
 		var offer := _price(_relic_choice("buy_relic:" + _shop_relic, _shop_relic), _shop_relic_price(_shop_relic))
@@ -3040,7 +3043,7 @@ func _expanded_event_choices() -> Array[Dictionary]:
 				var exchange := _mirror_exchange(false)
 				if not exchange.is_empty():
 					exchange.id = "forge_exchange"
-					exchange.description = _tr("Exchange one copy for %s, a rarer spell of the same type. Your spellbook stays the same size.", "Обменять одну копию на %s — более редкое заклинание того же типа. Размер книги не изменится.") % _card_title(exchange.incoming)
+					exchange.description = _tr("Exchange one copy for %s, a rarer spell of the same type. Your deck stays the same size.", "Обменять одну копию на %s — более редкое заклинание того же типа. Размер колоды не изменится.") % _card_title(exchange.incoming)
 					result.append(_price(exchange, 32))
 			for offer: Dictionary in _training_choices():
 				offer.id = "forge_train:" + String(offer.id).trim_prefix("train:")
@@ -3110,15 +3113,15 @@ func _expanded_event_choices() -> Array[Dictionary]:
 		ANVIL_EVENT:
 			if refined():
 				result.append_array(_craft_source_choices())
-				result.append(_choice("anvil_salvage", _tr("Collect alloy samples", "Собрать образцы сплавов"), _tr("Gain 10 gold and keep every page.", "Получить 10 золотых и сохранить все страницы.")))
+				result.append(_choice("anvil_salvage", _tr("Collect alloy samples", "Собрать образцы сплавов"), _tr("Gain 10 gold and keep every card.", "Получить 10 золотых и сохранить все карты.")))
 		LIBRARY_EVENT:
 			if refined():
 				for code: String in _library_offers():
-					var offer := _choice("library_card:" + code, _tr("Pack %s for later", "Взять %s на будущее") % _card_title(code), _tr("Reserve only. Choose a free reserve slot or replace a reserved page. To use this spell, exchange it into the active book at camp or the Last Haven.", "Только в запас. Выберите свободное место или замените запасную страницу. Для использования обменяйте её со страницей боевой книги на привале или Последнем привале."), code)
+					var offer := _choice("library_card:" + code, _tr("Pack %s for later", "Взять %s на будущее") % _card_title(code), _tr("Reserve only. Choose a free reserve slot or replace a reserved card. To use this spell, exchange it into the active deck at camp or the Last Haven.", "Только в запас. Выберите свободное место или замените запасную карту. Для использования обменяйте её со картой боевой колоды на привале или Последнем привале."), code)
 					if rebalanced():
 						offer.title = _tr("Take %s", "Взять: %s") % _card_title(code)
-						offer.description = _tr("Add it to your book, replace a page, or keep it in reserve.", "Добавить в боевую книгу, заменить страницу или оставить в запасе.")
-					elif not _can_pack_spell(code): _unavailable(offer, _tr("Both reserve slots already contain this spell. Choose a different page or help with the packing.", "Оба места в запасе уже заняты этим заклинанием. Выберите другую страницу или помощь со сборами."))
+						offer.description = _tr("Add it to your deck, replace a card, or keep it in reserve.", "Добавить в боевую колоду, заменить карту или оставить в запасе.")
+					elif not _can_pack_spell(code): _unavailable(offer, _tr("Both reserve slots already contain this spell. Choose a different card or help with the packing.", "Оба места в запасе уже заняты этим заклинанием. Выберите другую карту или помощь со сборами."))
 					result.append(offer)
 				result.append(_choice("library_notes", _tr("Help the merchant pack", "Помочь торговцу собраться"), _tr("Gain 12 gold instead of packing a spell.", "Получить 12 золотых вместо запасного заклинания.")))
 				if rebalanced(): result.back().description = _tr("Gain 12 gold instead of a spell.", "Получить 12 золотых вместо заклинания.")
@@ -3136,7 +3139,7 @@ func _expanded_event_choices() -> Array[Dictionary]:
 			result.append_array(_handler_choices())
 		CART_EVENT:
 			result.append_array(_folio_choices())
-			result.append(_choice("cart_errand", _tr("Sort the loose pages", "Разобрать разрозненные страницы"), _tr("Gain %d gold.", "Получить %d золотых.") % ERRAND_GOLD))
+			result.append(_choice("cart_errand", _tr("Sort the loose cards", "Разобрать разрозненные карты"), _tr("Gain %d gold.", "Получить %d золотых.") % ERRAND_GOLD))
 	result.append(_choice("leave", _text("Leave")))
 	return result
 
@@ -3439,7 +3442,7 @@ func restore_snapshot(source: ELProfile, raw: Variant) -> bool:
 	if not candidate._restore_field_artifacts(raw):
 		return _fail(_tr("The expedition checkpoint has invalid artifact or project data.", "В сохранении экспедиции указаны неверные артефакт или заготовка."))
 	if not candidate._restore_position(raw):
-		return _fail(candidate.error if not candidate.error.is_empty() else "The expedition checkpoint has an invalid room or spellbook.")
+		return _fail(candidate.error if not candidate.error.is_empty() else "The expedition checkpoint has an invalid room or deck.")
 	life_bonus = candidate.life_bonus
 	_version = candidate._version
 	difficulty = candidate.difficulty
@@ -3924,8 +3927,8 @@ func _fail(reason: String) -> bool:
 ## Rules 17: inscriptions, the champion and the relics around them.
 
 func _book_need(most: int) -> String:
-	if deck.size() <= most: return _tr("Current book: %d spells. Active.", "Сейчас в книге %d заклинаний. Эффект действует.") % deck.size()
-	return _tr("Current book: %d spells. Active at %d or fewer.", "Сейчас в книге %d заклинаний. Действует при %d и меньше.") % [deck.size(), most]
+	if deck.size() <= most: return _tr("Current deck: %d spells. Active.", "Сейчас в колоде %d заклинаний. Эффект действует.") % deck.size()
+	return _tr("Current deck: %d spells. Active at %d or fewer.", "Сейчас в колоде %d заклинаний. Действует при %d и меньше.") % [deck.size(), most]
 
 func _least_pages() -> int:
 	return ELExpeditionBuilds.least_pages(relics) if building() else MIN_DECK
@@ -4026,9 +4029,9 @@ func build_lines() -> Array[String]:
 	var potency := ELExpeditionBuilds.potency(profile, deck, relics)
 	if potency > 0: result.append(_tr("Spell potency +%d.", "Сила заклинаний +%d.") % potency)
 	var charges := ELExpeditionBuilds.extra_charges(deck, relics)
-	if charges > 0: result.append(_tr("Every page has %d more charges.", "У каждой страницы ещё зарядов: %d.") % charges)
+	if charges > 0: result.append(_tr("Every card has %d more charges.", "У каждой карты ещё зарядов: %d.") % charges)
 	if not champion.is_empty():
-		result.append("%s · %s" % [_card_title(str(champion.card)), champion_line()] + ("" if str(champion.card) in deck else _tr(" (not in your active book)", " (нет в боевой книге)")))
+		result.append("%s · %s" % [_card_title(str(champion.card)), champion_line()] + ("" if str(champion.card) in deck else _tr(" (not in your active deck)", " (нет в боевой колоде)")))
 	for card: String in engravings:
 		if card not in deck: continue
 		for key: String in engravings[card]: result.append("%s: %s" % [_card_title(card), ELExpeditionBuilds.line(profile, str(preset.faction), key, card)])
@@ -4136,13 +4139,13 @@ func _engraving_price() -> int:
 	return _merchant_price(ceili(ENGRAVING_COST * (0.5 if _has_relic("burin") else 1.0)))
 
 func _engraving_choice(key: String) -> Dictionary:
-	var offer := _choice("engrave_select:" + key, _tr("Inscribe a page", "Нанести надпись"), ELExpeditionBuilds.line(profile, str(preset.faction), key))
+	var offer := _choice("engrave_select:" + key, _tr("Inscribe a card", "Нанести надпись"), ELExpeditionBuilds.line(profile, str(preset.faction), key))
 	offer.inscription = key
-	offer.context = _tr("Choose the spell next. Every page of it carries the inscription.", "Затем выберите заклинание. Надпись получат все его страницы.")
+	offer.context = _tr("Choose the spell next. Every card of it carries the inscription.", "Затем выберите заклинание. Надпись получат все его карты.")
 	if shopping():
 		_price(offer, _engraving_price())
 		if "engrave" in _shop_bought: _unavailable(offer, _tr("Already bought here.", "Уже куплено здесь."))
-		elif not deck.any(func(card: String) -> bool: return _can_engrave(card, key)): _unavailable(offer, _tr("No page of your active book can take it.", "Ни одна страница боевой книги для неё не подходит."))
+		elif not deck.any(func(card: String) -> bool: return _can_engrave(card, key)): _unavailable(offer, _tr("No card of your active deck can take it.", "Ни одна карта боевой колоды для неё не подходит."))
 	return offer
 
 func _engrave_page_choices() -> Array[Dictionary]:
@@ -4202,7 +4205,7 @@ func _cut_choices() -> Array[Dictionary]:
 	return result
 
 func _champion_select_choice() -> Dictionary:
-	return _choice("champion_select", _tr("Choose a champion", "Выбрать чемпиона"), _tr("One creature of your book arrives with +%d/+%d and grows by +%d/+%d after each elite and +%d/+%d after each guardian.", "Одно создание из книги получает +%d/+%d и становится сильнее: +%d/+%d за элиту и +%d/+%d за стража.") % [ELExpeditionBuilds.CHAMPION_START, ELExpeditionBuilds.CHAMPION_START, ELExpeditionBuilds.CHAMPION_ELITE, ELExpeditionBuilds.CHAMPION_ELITE, ELExpeditionBuilds.CHAMPION_GUARDIAN, ELExpeditionBuilds.CHAMPION_GUARDIAN])
+	return _choice("champion_select", _tr("Choose a champion", "Выбрать чемпиона"), _tr("One creature of your deck arrives with +%d/+%d and grows by +%d/+%d after each elite and +%d/+%d after each guardian.", "Одно создание из колоды получает +%d/+%d и становится сильнее: +%d/+%d за элиту и +%d/+%d за стража.") % [ELExpeditionBuilds.CHAMPION_START, ELExpeditionBuilds.CHAMPION_START, ELExpeditionBuilds.CHAMPION_ELITE, ELExpeditionBuilds.CHAMPION_ELITE, ELExpeditionBuilds.CHAMPION_GUARDIAN, ELExpeditionBuilds.CHAMPION_GUARDIAN])
 
 func _handler_choices() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -4311,11 +4314,11 @@ func _build_outcome(outcome: Dictionary) -> Array[String]:
 
 func _build_summary() -> Dictionary:
 	if phase == "folio":
-		return {"title": _tr("Take a folio along", "Возьмите с собой подборку"), "description": _tr("Three pages of one kind, perhaps of another hero's magic, take the place of pages like them. From two such pages on, merchants and battles often bring you more of the same.", "Три страницы одного рода, иногда из магии другого героя, встанут на место похожих. Если в книге есть хотя бы две такие страницы, торговцы и бои часто будут приносить ещё.")}
+		return {"title": _tr("Take a folio along", "Возьмите с собой подборку"), "description": _tr("Three cards of one kind, perhaps of another hero's magic, take the place of cards like them. From two such cards on, merchants and battles often bring you more of the same.", "Три карты одного рода, иногда из магии другого героя, встанут на место похожих. Если в колоде есть хотя бы две такие карты, торговцы и бои часто будут приносить ещё.")}
 	if not pending_engraving.is_empty():
-		return {"title": _tr("Choose a page", "Выберите страницу"), "description": ELExpeditionBuilds.line(profile, str(preset.faction), pending_engraving) + "\n" + _tr("Every page of the chosen spell carries the inscription, also pages you find later.", "Надпись получат все страницы выбранного заклинания, в том числе найденные позже.")}
+		return {"title": _tr("Choose a card", "Выберите карту"), "description": ELExpeditionBuilds.line(profile, str(preset.faction), pending_engraving) + "\n" + _tr("Every card of the chosen spell carries the inscription, also cards you find later.", "Надпись получат все карты выбранного заклинания, в том числе найденные позже.")}
 	if champion_selecting:
-		return {"title": _tr("Choose a champion", "Выберите чемпиона"), "description": _tr("Every page that summons this creature summons a champion. It keeps growing on the road.", "Каждая страница с этим созданием призывает чемпиона. В походе он становится всё сильнее.")}
+		return {"title": _tr("Choose a champion", "Выберите чемпиона"), "description": _tr("Every card that summons this creature summons a champion. It keeps growing on the road.", "Каждая карта с этим созданием призывает чемпиона. В походе он становится всё сильнее.")}
 	return {}
 
 func _restore_build(raw: Dictionary) -> bool:

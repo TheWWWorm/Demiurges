@@ -76,7 +76,7 @@ func _needs_book_summary() -> bool:
 
 func _owned_context(card: String) -> String:
 	if run.rebalanced():
-		var copies := _text("In book: %d", "В книге: %d") % run.deck.count(card)
+		var copies := _text("In deck: %d", "В колоде: %d") % run.deck.count(card)
 		if run.reserve.count(card) > 0: copies += " · " + _text("In reserve: %d", "В запасе: %d") % run.reserve.count(card)
 		return copies
 	return _text("Active %d · Reserve %d · Owned %d / 4", "Активных: %d · В резерве: %d · Всего: %d / 4") % [run.deck.count(card), run.reserve.count(card), run.owned_copies(card)]
@@ -237,7 +237,7 @@ func _short_change_text(change: Dictionary, compact: bool) -> String:
 	var after := _book_metrics(change.active)
 	var lines: Array[String] = []
 	if change.active == run.deck:
-		lines.append(_text("Spellbook unchanged.", "Боевая книга не изменится."))
+		lines.append(_text("Deck unchanged.", "Боевая колода не изменится."))
 	else:
 		if before.pages != after.pages:
 			lines.append(_text("Spells %d → %d · Charges per duel %d → %d", "Заклинания: %d → %d · Заряды на бой: %d → %d") % [before.pages, after.pages, before.charges, after.charges])
@@ -253,7 +253,7 @@ func _short_change_text(change: Dictionary, compact: bool) -> String:
 			var precision := "%.2f" if "%.1f" % float(before.average) == "%.1f" % float(after.average) else "%.1f"
 			lines.append(_text("Average base ether %s → %s", "Средняя базовая цена: %s → %s") % [precision % float(before.average), precision % float(after.average)])
 			if int(before.variable) > 0 or int(after.variable) > 0: lines.append(_text("X costs omitted.", "Цены X не учтены."))
-		if lines.is_empty(): lines.append(_text("Book size and charges stay the same.", "Размер книги и число зарядов не изменятся."))
+		if lines.is_empty(): lines.append(_text("Deck size and charges stay the same.", "Размер колоды и число зарядов не изменятся."))
 	if run.reserve.size() != change.reserve.size():
 		lines.append(_text("Reserve %d → %d / 2", "Запас: %d → %d / 2") % [run.reserve.size(), change.reserve.size()])
 	if not compact: lines.append_array(_copies_lines(change))
@@ -269,7 +269,7 @@ func _copies_lines(change: Dictionary) -> Array[String]:
 		if card.is_empty() or card in affected: continue
 		affected.append(card)
 		var copies: Array[String] = []
-		if run.deck.count(card) != change.active.count(card): copies.append(_text("in book %d → %d", "в книге %d → %d") % [run.deck.count(card), change.active.count(card)])
+		if run.deck.count(card) != change.active.count(card): copies.append(_text("in deck %d → %d", "в колоде %d → %d") % [run.deck.count(card), change.active.count(card)])
 		if run.reserve.count(card) != change.reserve.count(card): copies.append(_text("in reserve %d → %d", "в запасе %d → %d") % [run.reserve.count(card), change.reserve.count(card)])
 		if not copies.is_empty(): lines.append(ELEncyclopaedia.name(profile, card) + " · " + " · ".join(copies))
 	return lines
@@ -299,16 +299,16 @@ func _change_text(change: Dictionary, compact: bool) -> String:
 	var after := _book_metrics(change.active)
 	var lines: Array[String] = []
 	if change.active == run.deck:
-		lines.append(_text("Active book and combat charges stay unchanged.", "Активная книга и боевые заряды не меняются."))
+		lines.append(_text("Active deck and combat charges stay unchanged.", "Активная колода и боевые заряды не меняются."))
 	else:
-		lines.append(_text("Active pages %d → %d · Charges per duel %d → %d", "Активные страницы: %d → %d · Заряды на бой: %d → %d") % [before.pages, after.pages, before.charges, after.charges])
+		lines.append(_text("Active cards %d → %d · Charges per duel %d → %d", "Активные карты: %d → %d · Заряды на бой: %d → %d") % [before.pages, after.pages, before.charges, after.charges])
 		lines.append(_text("Creatures %d → %d · Creatures at 0–3 ether %d → %d", "Создания: %d → %d · Создания за 0–3 эфира: %d → %d") % [before.creatures, after.creatures, before.cheap_creatures, after.cheap_creatures])
 		if not compact:
 			lines.append(_text("Sorceries %d → %d · Enchantments %d → %d", "Колдовство: %d → %d · Чары: %d → %d") % [before.sorceries, after.sorceries, before.enchantments, after.enchantments])
 		lines.append(_text("Average base ether %.1f → %.1f", "Средняя базовая цена: %.1f → %.1f") % [before.average, after.average])
 		if int(before.variable) > 0 or int(after.variable) > 0: lines.append(_text("Variable X costs are omitted from the average.", "Переменные цены X не учитываются в среднем."))
 	if change.reserve != run.reserve:
-		lines.append(_text("Reserve pages %d → %d / 2", "Страницы резерва: %d → %d / 2") % [run.reserve.size(), change.reserve.size()])
+		lines.append(_text("Reserve cards %d → %d / 2", "Карты резерва: %d → %d / 2") % [run.reserve.size(), change.reserve.size()])
 	if not compact:
 		var affected: Array[String] = []
 		for card: String in [str(change.outgoing), str(change.incoming)]:

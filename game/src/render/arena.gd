@@ -1021,12 +1021,8 @@ func _build_background(profile: ELProfile) -> void:
 ## conversion, but keep their actual depth and one-sided faces. Multiplying
 ## StandardMaterial3D.albedo_color would dim in display space in Compatibility.
 func _sky_material(texture: Texture2D, blend := false) -> ShaderMaterial:
-	if not _sky_shaders.has(blend):
-		var shader := Shader.new()
-		shader.code = "#define BACKDROP_RING\n" + ("#define BACKDROP_BLEND\n" if blend else "") + BACKDROP_SHADER.code
-		_sky_shaders[blend] = shader
 	var material := ShaderMaterial.new()
-	material.shader = _sky_shaders[blend]
+	material.shader = sky_shader(blend)
 	material.set_shader_parameter("albedo_texture", texture)
 	material.set_shader_parameter("albedo_tint", Color.WHITE)
 	material.set_shader_parameter("uv_offset", Vector2.ZERO)
@@ -1036,6 +1032,13 @@ func _sky_material(texture: Texture2D, blend := false) -> ShaderMaterial:
 		_village_windows(material)
 	_backdrop_materials.append(material)
 	return material
+
+static func sky_shader(blend: bool) -> Shader:
+	if not _sky_shaders.has(blend):
+		var shader := Shader.new()
+		shader.code = "#define BACKDROP_RING\n" + ("#define BACKDROP_BLEND\n" if blend else "") + BACKDROP_SHADER.code
+		_sky_shaders[blend] = shader
+	return _sky_shaders[blend]
 
 func _background_layer(arrays: Array, texture: Texture2D, order: int) -> ShaderMaterial:
 	var mesh := ArrayMesh.new()

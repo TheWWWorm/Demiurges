@@ -92,11 +92,20 @@ func _layer(mesh: PrimitiveMesh, material: ShaderMaterial, limit: int) -> MultiM
 	add_child(node)
 	return node
 
+static var _shaders := {}
+
+## One shader for every battle's drops or prints.
+static func shader(code: String) -> Shader:
+	var full := ELParticleFile.sprite_shader(code)
+	if not _shaders.has(full):
+		var made := Shader.new()
+		made.code = full
+		_shaders[full] = made
+	return _shaders[full]
+
 func _material(code: String, texture: Texture2D) -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = ELParticleFile.sprite_shader(code)
 	var material := ShaderMaterial.new()
-	material.shader = shader
+	material.shader = shader(code)
 	ELParticleFile.set_atlas(material, texture, Vector2(4, 4))
 	material.render_priority = 4
 	return material

@@ -63,7 +63,8 @@ void fragment() {
 
 var gain := 1.0
 var _copies: Dictionary = {}
-var _shaders: Dictionary = {}
+## Source code -> shader, shared by every map (see ELTreeWind._shaders).
+static var _shaders: Dictionary = {}
 var _shown: Dictionary = {}
 var _lights := PackedVector4Array()
 var _padded_lights := PackedVector4Array()

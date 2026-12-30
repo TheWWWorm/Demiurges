@@ -111,7 +111,7 @@ func refresh(trial: int) -> void:
 	if _busy or Time.get_ticks_msec() - _asked_at < PAUSE: return
 	_busy = true
 	_asked_at = Time.get_ticks_msec()
-	var answer: Dictionary = await _ask({"t": "meet", "rules": HERO_RULES, "trial": trial, "seen": ELExpeditionLegacy.seen()}.merged(_key()))
+	var answer: Dictionary = await _ask({"t": "meet", "fallen": true, "rules": HERO_RULES, "trial": trial, "seen": ELExpeditionLegacy.seen()}.merged(_key()))
 	if answer.get("heroes") is Array:
 		var found := {}
 		for told: Variant in answer.heroes:
@@ -120,10 +120,17 @@ func refresh(trial: int) -> void:
 			if guest.is_empty(): continue
 			found[guest.act] = true
 			ELExpeditionLegacy.keep_guest(guest)
+	if answer.get("losses") is Array:
+		for told: Variant in answer.losses:
+			if told is not Dictionary: continue
+			var loss := await receive(told, true)
+			if loss.is_empty(): continue
+			ELExpeditionLegacy.keep_fallen(loss)
+			break
 	_busy = false
 
 ## The hero an offer of the server leads to, or {}.
-func receive(told: Dictionary) -> Dictionary:
+func receive(told: Dictionary, fallen := false) -> Dictionary:
 	var act: Variant = told.get("act")
 	if told.get("id") is not String or told.id.is_empty() or told.id.length() > 32 or told.get("name") is not String or clean_name(told.name).is_empty() or not ELLuaSave._integer(act, 1, ELExpeditionRun.ACTS): return {}
 	var witness := ELExpeditionWitness.open(profile, told.get("told"))
@@ -134,6 +141,12 @@ func receive(told: Dictionary) -> Dictionary:
 		if is_inside_tree() and Time.get_ticks_usec() - since > SLICE:
 			await get_tree().process_frame
 			since = Time.get_ticks_usec()
+	if fallen:
+		var loss := witness.loss(int(act))
+		if loss.is_empty(): return {}
+		loss.id = "f" + str(told.id)
+		loss.player = str(told.name)
+		return loss
 	var foe := witness.hero(int(act))
 	if foe.is_empty(): return {}
 	foe = foe.duplicate(true)
@@ -156,7 +169,7 @@ func _send_all() -> void:
 		var waiting := ELExpeditionLegacy.outbox()
 		if waiting.is_empty(): break
 		var act := str(waiting.keys()[0])
-		var answer: Dictionary = await _ask({"t": "send", "act": int(act), "rules": HERO_RULES, "told": waiting[act]}.merged(_key()))
+		var answer: Dictionary = await _ask({"t": "fall" if act.begins_with("f") else "send", "act": int(act.trim_prefix("f")), "rules": HERO_RULES, "told": waiting[act]}.merged(_key()))
 		var error := str(answer.get("error", ""))
 		if answer.get("ok") == true or error == "hero": ELExpeditionLegacy.sent(act, waiting[act])
 		elif error == "account":

@@ -64,6 +64,12 @@ func _follow(told: String) -> bool:
 
 ## The hero at the road's end, who has just beaten the guardian of `act`; {}
 ## when the account is untrue or ends elsewhere.
+func loss(act: int) -> Dictionary:
+	if _broken or _at != _log.size() or run.phase != "battle" or run.act != act or run.returns_at(run.current): return {}
+	# A loss has no victory step. Derive both rewards and killer here.
+	run.phase = "lost"
+	return ELExpeditionLegacy.checked(run.profile, run.grudge())
+
 func hero(act: int) -> Dictionary:
 	if _broken or _at < _log.size() or int(run.left_behind.get("act", 0)) != act: return {}
 	return run.left_behind.foe

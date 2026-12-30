@@ -6,6 +6,7 @@ extends Control
 ## Desktop builds include the figure. External models can override it.
 signal failed
 const DESIGN := Vector2(1024,768)
+const BUNDLED := "res://menu/diamanda.scn"
 const ENV_MODEL := "DEMIURGES_DIAMANDA_MODEL"
 ## The figure is scaled to this height; the camera's numbers are in its units.
 const HEIGHT := 3.0
@@ -59,6 +60,7 @@ var _touches := {}
 var _path := ""
 var _appear := 1.0
 var _studio_drawn := false
+var _preview := false
 var _slow := 0.0
 var _saving := 1.0
 var _target := Vector2i(1280,720)
@@ -66,12 +68,13 @@ var _target := Vector2i(1280,720)
 ## Override for an internal test or use the installation's normal user-data
 ## folder. A checkout may point to a local, ignored manifest beside `game/`.
 static func model_path() -> String:
-	if not OS.has_feature("pc") or OS.has_feature("web"): return ""
+	# The dummy renderer cannot draw the stage or compile the logo shader.
+	if DisplayServer.get_name() == "headless" or not OS.has_feature("pc") or OS.has_feature("web"): return ""
 	var override := OS.get_environment(ENV_MODEL).strip_edges()
 	if not override.is_empty(): return override if FileAccess.file_exists(override) else ""
 	var in_user_data := "user://menu/diamanda.glb"
 	if FileAccess.file_exists(in_user_data): return ProjectSettings.globalize_path(in_user_data)
-	if FileAccess.file_exists("res://menu/diamanda.scn"): return "res://menu/diamanda.scn"
+	if FileAccess.file_exists(BUNDLED): return BUNDLED
 	var local := ProjectSettings.globalize_path("res://").trim_suffix("/").trim_suffix("\\").get_base_dir().path_join("local")
 	var manifest := local.path_join("diamanda-menu.json")
 	if not FileAccess.file_exists(manifest): return ""
@@ -123,14 +126,35 @@ static func _finish_loading() -> void:
 	# A completed work item can still hold its bound array. Release its scene too.
 	_loaded.clear()
 
+# Keep the programs across menu visits, without keeping any model or texture.
+static var _programs: Dictionary[String, Shader] = {}
+
+static func _shared_shader(code: String, existing: Shader = null) -> Shader:
+	if not _programs.has(code):
+		if existing == null:
+			existing = Shader.new()
+			existing.code = code
+		_programs[code] = existing
+	return _programs[code]
+
 ## Called only after this Control is attached to the menu's canvas. The figure
 ## itself joins when its file is read; `failed` tells that it could not be.
 func build(menu, path: String) -> bool:
+	return _build(menu, path)
+
+## Exercise the same sky, lights, MSAA, skinning and canvas shaders under
+## the startup cover. Never wait for a slow disk or load an external override.
+func prepare_preview() -> void:
+	_preview = true
+	_target = Vector2i(192,108)
+	_build(null, BUNDLED)
+
+func _build(menu, path: String) -> bool:
 	if path.is_empty(): return false
 	_path = path
 	name = "Diamanda3DMenu"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_render_scale = clampf(float(menu.settings.values.get("render_scale",100))*0.01,0.5,1.0)
+	if menu != null: _render_scale = clampf(float(menu.settings.values.get("render_scale",100))*0.01,0.5,1.0)
 	_shown_span = _span
 	_shown_place = _place
 	_display = TextureRect.new()
@@ -158,10 +182,14 @@ func build(menu, path: String) -> bool:
 	_hero.rotation.y = BASE_YAW
 	_stage.add_child(_hero)
 	_build_studio()
-	_build_logo(menu._pieces,menu.edition == "el1")
-	_build_corners(menu)
-	var shader := Shader.new()
-	shader.code = """
+	if menu != null:
+		_build_logo(menu._pieces,menu.edition == "el1")
+		_build_corners(menu)
+	else:
+		_display.size = _target
+		_build_logo([], false)
+		_aim()
+	var shader := _shared_shader("""
 shader_type canvas_item;
 uniform vec2 extent = vec2(1376.0,774.0);
 uniform sampler2D loading_background : source_color, filter_linear;
@@ -180,7 +208,7 @@ void fragment() {
     if (reveal < 1.0) c=mix(texture(loading_background,UV),c,reveal);
     COLOR=vec4(min(pow(c.rgb,vec3(curve))*gain,vec3(1.0)),mask);
 }
-"""
+""")
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	# The two renderers draw the same light with different contrast.
@@ -189,12 +217,12 @@ void fragment() {
 	mat.set_shader_parameter("gain",1.22 if vulkan else 1.0)
 	_display.material = mat
 	visibility_changed.connect(_shown)
-	arrange(menu)
+	if menu != null: arrange(menu)
 	_shown()
 	if _cached_scene != null and _cached_key == _key(path): _place_model()
 	else:
 		if _loading < 0: _start_loading()
-		RenderingServer.frame_post_draw.connect(_mark_studio_drawn, CONNECT_ONE_SHOT)
+		if menu != null: RenderingServer.frame_post_draw.connect(_mark_studio_drawn, CONNECT_ONE_SHOT)
 	return true
 
 func _mark_studio_drawn() -> void:
@@ -227,7 +255,11 @@ func _place_model() -> bool:
 		part.extra_cull_margin = 1.0
 		if part.name in FACE_PARTS: part.layers = FACE_LAYER
 		for surface in part.mesh.get_surface_count():
-			var material := part.mesh.surface_get_material(surface) as BaseMaterial3D
+			var surface_material := part.mesh.surface_get_material(surface)
+			if _path == BUNDLED and surface_material is ShaderMaterial:
+				var program: Shader = surface_material.shader
+				if program != null: surface_material.shader = _shared_shader(program.code, program)
+			var material := surface_material as BaseMaterial3D
 			if material != null: material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if not seen or not is_finite(bounds.size.y) or bounds.size.y < 0.00001:
 		_hero.remove_child(model)
@@ -258,8 +290,7 @@ func _build_studio() -> void:
 	env.background_color = Color("07080c")
 	# Silver shows what surrounds it: tall soft windows in a hall of blue stone.
 	var sky := Sky.new()
-	var sky_shader := Shader.new()
-	sky_shader.code = """
+	var sky_shader := _shared_shader("""
 shader_type sky;
 float box(vec3 d, vec3 c, vec2 h, float s) {
     vec3 n=normalize(c); vec3 r=normalize(cross(vec3(0.0,1.0,0.0),n)); vec3 u=cross(n,r);
@@ -277,7 +308,7 @@ void sky(){
     c+=vec3(0.60,0.52,0.50)*box(d,vec3(0.05,0.1,1.0),vec2(0.55,0.10),0.12);
     COLOR=c;
 }
-"""
+""")
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = sky_shader
 	sky.sky_material = sky_mat
@@ -325,8 +356,7 @@ func _build_floor() -> void:
 	plane.size = Vector2(30,24)
 	ground.mesh = plane
 	ground.position.y = -0.004
-	var shader := Shader.new()
-	shader.code = """
+	var shader := _shared_shader("""
 shader_type spatial;
 varying vec3 world_p;
 void vertex(){ world_p=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
@@ -339,7 +369,7 @@ void fragment(){
     ALPHA=exp(-0.10*d*d);
     ROUGHNESS=0.62;
 }
-"""
+""")
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	ground.material_override = material
@@ -349,8 +379,7 @@ void fragment(){
 ## tall leaded window glowing red with a painted medallion. Drawn and lit by
 ## its shader, not a picture; two nearer piers move against it.
 func _build_hall() -> void:
-	var shader := Shader.new()
-	shader.code = """
+	var shader := _shared_shader("""
 shader_type spatial;
 render_mode unshaded;
 uniform float strength = 1.0;
@@ -442,7 +471,7 @@ void fragment(){
     c*=mix(0.38,1.0,smoothstep(-3.6,-0.9,p.x))*mix(0.28,1.0,smoothstep(0.1,2.2,p.y));
     ALBEDO=c*strength;
 }
-"""
+""")
 	var vulkan := RenderingServer.get_current_rendering_method() == "forward_plus"
 	for part: Array in [["HallWall",Vector2(30,16),Vector3(0,3.0,-6.0),0.0],["NearPierLeft",Vector2(0.84,16),Vector3(-2.75,3.0,-4.2),1.0],["NearPierRight",Vector2(0.84,16),Vector3(2.62,3.0,-4.2),1.0]]:
 		var wall := MeshInstance3D.new()
@@ -486,8 +515,7 @@ func _build_motes() -> void:
 	motes.color_initial_ramp = tints
 	var dot := QuadMesh.new()
 	dot.size = Vector2(0.030,0.030)
-	var shader := Shader.new()
-	shader.code = """
+	var shader := _shared_shader("""
 shader_type spatial;
 render_mode unshaded,blend_add,depth_draw_never,shadows_disabled;
 void vertex(){
@@ -495,7 +523,7 @@ void vertex(){
     MODELVIEW_MATRIX=VIEW_MATRIX*mat4(vec4(INV_VIEW_MATRIX[0].xyz*s,0.0),vec4(INV_VIEW_MATRIX[1].xyz*s,0.0),vec4(INV_VIEW_MATRIX[2].xyz*s,0.0),MODEL_MATRIX[3]);
 }
 void fragment(){ float d=length(UV-0.5)*2.0; float a=smoothstep(1.0,0.0,d); ALBEDO=COLOR.rgb*COLOR.a*a*a*0.55; }
-"""
+""")
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	dot.material = material
@@ -587,6 +615,11 @@ func _process(delta: float) -> void:
 	_shown_span = exp(lerpf(log(_shown_span),log(_span),ease_in))
 	_shown_place = _shown_place.lerp(_place,ease_in)
 	_aim()
+	if _preview:
+		# A single draw with the model is enough for the startup cover.
+		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		set_process(false)
+		return
 	# A computer that cannot keep up gets fewer pixels, never a choppy figure.
 	_slow = lerpf(_slow,1.0 if delta > 0.024 else 0.0,minf(delta,0.1)*0.8)
 	if _slow > 0.6 and _saving > 0.45:
@@ -746,7 +779,7 @@ func _build_logo(source_pieces: Array, first: bool) -> void:
 	_logo.size = rect.size
 	add_child(_logo)
 	var title_view := SubViewport.new()
-	title_view.size = Vector2i(rect.size*3.0)
+	title_view.size = Vector2i(8,8) if source_pieces.is_empty() else Vector2i(rect.size*3.0)
 	title_view.transparent_bg = true
 	title_view.disable_3d = true
 	title_view.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -760,8 +793,7 @@ func _build_logo(source_pieces: Array, first: bool) -> void:
 		for piece: Dictionary in pieces: drawing.draw_texture_rect_region(piece.texture,piece.rect,piece.source))
 	title_view.add_child(drawing)
 	_logo.texture = title_view.get_texture()
-	var shader := Shader.new()
-	shader.code = """
+	var shader := _shared_shader("""
 shader_type canvas_item;
 uniform bool parchment;
 float letter(vec3 c) {
@@ -789,7 +821,7 @@ void fragment(){
         COLOR=vec4(mix(vec3(0.065,0.03,0.014),gold+bevel*0.29,glyph),max(glyph,ink(TEXTURE,UV-1.6*dy)));
     }
 }
-"""
+""")
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("parchment",first)

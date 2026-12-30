@@ -2299,9 +2299,18 @@ func _hide_touch_tip() -> void:
 		second_hud.hide_map_tooltip()
 	elif first_tips != null: first_tips.hide_tip()
 
+## The sun's shadow map covers the ground in view and no more, so its texels
+## are as small as they can be.
+func _reach_shadows(most: float) -> void:
+	if world == null or world.sun == null: return
+	var reach := ELShadowGrid.reach_of(camera, 24.0, most)
+	if world.sun.directional_shadow_max_distance != reach: world.sun.directional_shadow_max_distance = reach
+
 func _update_camera() -> void:
 	# The first-person walk holds the camera until it is left.
-	if camera == null or _free_looking(): return
+	if camera == null or _free_looking():
+		if camera != null: _reach_shadows(90.0)
+		return
 	# Kept within one turn: endless turning must not grow the saved angle.
 	yaw = fposmod(yaw, TAU)
 	camera.size = zoom
@@ -2309,6 +2318,7 @@ func _update_camera() -> void:
 	var reach := zoom if camera.projection == Camera3D.PROJECTION_PERSPECTIVE else 80.0
 	camera.position = target + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * reach
 	camera.look_at(target)
+	_reach_shadows(140.0)
 	state.camera_zoom = view_goal.x if _script_lens and view_goal.x > 0 else zoom
 	state.camera_rotation = rad_to_deg(yaw)
 	state.camera_pitch = -rad_to_deg(pitch)
@@ -2969,7 +2979,7 @@ func apply_settings() -> void:
 	if world != null and world.terrain != null:
 		world.terrain.set_detail(bool(settings.values.get("terrain_detail", false)))
 		world.terrain.set_water(enhanced_water)
-	if world != null and world.sun != null: world.sun.shadow_blur = 2.5 if settings.values.get("soft_shadows", false) else 1.5
+	if world != null and world.sun != null: world.sun.shadow_blur = 3.0 if settings.values.get("soft_shadows", false) else 2.0
 	if presentation != null: presentation.apply(settings.values)
 	_apply_helper_overlay()
 

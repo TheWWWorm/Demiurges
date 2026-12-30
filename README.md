@@ -208,6 +208,8 @@ In **Remake settings**, **Terrain detail** adds subtle texture contrast and surf
 
 ## Building from source
 
+Install [Git LFS](https://git-lfs.com/) and run `git lfs pull` after cloning to fetch the desktop menu scene at `game/menu/diamanda.scn`.
+
 The engine source is in [`game`](game). Open it in [Godot 4.8](https://godotengine.org/) and press Play, or export it with the included presets.
 
 GitHub Actions runs the headless smoke suite and compares the live duel rules with a fresh native combat build in both editions. Run the same suites locally with `python3 tools/check_project.py smoke --godot /path/to/godot` and `python3 tools/check_project.py combat --godot /path/to/godot`. They use repository fixtures and need no original game installation. For the full combat parity cases, add `--installed` to the combat command and register both games in Demiurges, or pass their folders with `--el1` and `--el2`.

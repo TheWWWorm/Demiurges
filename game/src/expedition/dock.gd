@@ -84,7 +84,7 @@ func show_state(state: Dictionary) -> void:
 	if bool(state.get("spells", true)):
 		var button := Opener.new()
 		button.name = "OpenBook"
-		button.caption = _text("Open the book", "Открыть книгу") if not compact else _text("Book", "Книга")
+		button.caption = _text("Open the deck", "Открыть колоду") if not compact else _text("Deck", "Колода")
 		button.accessibility_name = button.caption
 		button.pressed.connect(func(): book_opened.emit())
 		add_child(button)

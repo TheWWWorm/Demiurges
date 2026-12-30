@@ -245,6 +245,7 @@ static func apply_display(viewport: Viewport, preferences: Dictionary) -> void:
 	# use the same 5-tap filter. Keep the project default when the option is off.
 	var shadow_quality := RenderingServer.SHADOW_QUALITY_SOFT_HIGH if preferences.get("soft_shadows", false) else int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW))
 	RenderingServer.directional_soft_shadow_filter_set_quality(shadow_quality)
+	ELShadowGrid.use_quality(bool(preferences.get("soft_shadows", false)))
 	apply_render_scale(viewport, int(preferences.get("render_scale", 100)))
 	# An SDK upscaler on the window replaces the smoothing (stock engines: none).
 	ELGraphicsSDK.apply_upscaling(viewport, preferences)

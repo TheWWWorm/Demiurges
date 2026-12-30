@@ -9,3 +9,5 @@ game/addons/godot_pathtracer/** text eol=lf
 audit/evidence/** -text -whitespace
 audit/resolution/evidence/** -text -whitespace
 audit/resolution/history/** -text -whitespace
+
+game/menu/diamanda.scn filter=lfs diff=lfs merge=lfs -text

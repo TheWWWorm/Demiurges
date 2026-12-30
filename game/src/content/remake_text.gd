@@ -1287,6 +1287,7 @@ const RU := {
 	"Watching a battle": "Смотрит бой",
 	"Duel (hot seat)": "Дуэль (за одним компьютером)",
 	"Duel": "Дуэль",
+	"Preparing shaders. This takes longer on the first start and after updates.": "Подготовка шейдеров. При первом запуске и после обновлений это занимает больше времени.",
 	"Loading a saved game": "Загружает сохранённую игру",
 	"Saving the game": "Сохраняет игру",
 	"Choosing a campaign": "Выбирает кампанию",

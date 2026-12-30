@@ -1077,6 +1077,7 @@ const TEXTS := {
 	"Watching a battle": "Regarde un combat",
 	"Duel (hot seat)": "Duel (même écran)",
 	"Duel": "Duel",
+	"Preparing shaders. This takes longer on the first start and after updates.": "Préparation des shaders. C'est plus long au premier lancement et après les mises à jour.",
 	"Loading a saved game": "Charge une partie",
 	"Saving the game": "Sauvegarde la partie",
 	"Choosing a campaign": "Choisit une campagne",

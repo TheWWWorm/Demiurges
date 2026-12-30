@@ -53,6 +53,8 @@ func _run() -> void:
 	view._choose_game("el2")
 	view.demo = false
 	view._show_front_menu()
+	if DisplayServer.get_name() == "headless":
+		_want("a headless match never starts the 3D menu loader", view.front_menu._diamanda_stage == null)
 	# A shipped deck that can afford a spell in reserve.
 	var preset := {}
 	for shipped: Dictionary in ELDuelPresets.shipped(profile):

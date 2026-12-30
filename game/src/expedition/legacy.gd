@@ -17,7 +17,7 @@ const FOE_KEYS := ["id", "title", "faction", "hero", "shape", "kind", "cards", "
 static var path := "user://expedition-legacy.json"
 
 static func _file() -> Dictionary:
-	var result := {"history": [], "nemesis": {}, "selves": {}, "guests": {}, "seen": [], "outbox": {}}
+	var result := {"history": [], "nemesis": {}, "selves": {}, "guests": {}, "seen": [], "fallen": {}, "outbox": {}}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null or file.get_length() > MAX_BYTES: return result
 	var raw: Variant = JSON.parse_string(file.get_as_text())
@@ -25,7 +25,7 @@ static func _file() -> Dictionary:
 	raw = ELMatchSave._integers(raw)
 	if raw.get("history") is Array: result.history = raw.history.filter(func(row: Variant) -> bool: return valid_entry(row))
 	if raw.get("nemesis") is Dictionary: result.nemesis = raw.nemesis
-	for key: String in ["selves", "guests", "outbox"]:
+	for key: String in ["selves", "guests", "outbox", "fallen"]:
 		if raw.get(key) is Dictionary: result[key] = raw[key]
 	if raw.get("seen") is Array: result.seen = raw.seen.filter(func(id: Variant) -> bool: return id is String)
 	return result
@@ -48,7 +48,15 @@ static func guests(profile: ELProfile) -> Dictionary: return _at_gates(profile, 
 
 ## Everybody who may wait on a new road, for ELExpeditionRun.create.
 static func waiting(profile: ELProfile) -> Dictionary:
-	return {"nemesis": nemesis(profile), "selves": selves(profile), "guests": guests(profile)}
+	var foe := nemesis(profile)
+	if foe.is_empty(): foe = checked(profile, _file().fallen)
+	return {"nemesis": foe, "selves": selves(profile), "guests": guests(profile)}
+
+static func keep_fallen(loss: Dictionary) -> void:
+	var data := _file()
+	if loss.is_empty() or loss.id in data.seen or not data.fallen.is_empty(): return
+	data.fallen = loss
+	_write(data)
 
 static func keep_guest(guest: Dictionary) -> void:
 	var data := _file()
@@ -80,6 +88,11 @@ static func note(run: ELExpeditionRun) -> void:
 	if run == null or not run.building() or (not run.finished() and not run.nemesis_done and run.left_behind.is_empty()): return
 	var data := _file()
 	var changed := false
+	if run.nemesis_done and not data.fallen.is_empty() and data.fallen.get("id") == run.nemesis.get("id"):
+		data.seen.push_front(run.nemesis.id)
+		data.seen = data.seen.slice(0, SEEN)
+		data.fallen = {}
+		changed = true
 	if run.nemesis_done and str(data.nemesis.get("id", "")) == str(run.nemesis.get("id", "")) and not data.nemesis.is_empty():
 		data.nemesis = {}
 		changed = true
@@ -113,7 +126,12 @@ static func note(run: ELExpeditionRun) -> void:
 			data.history.push_front(entry)
 			data.history = data.history.slice(0, KEPT)
 			var grudge := run.grudge()
-			if not grudge.is_empty(): data.nemesis = grudge
+			if not grudge.is_empty():
+				data.nemesis = grudge
+				# Only ordinary encounters can be reconstructed from the route.
+				if run.act <= ELExpeditionRun.ACTS and not run.returns_at(run.current) and not ELExpeditionPastSelf.is_one(run.opponent_at(run.current)):
+					var account := ELExpeditionWitness.account(run)
+					if not account.is_empty(): data.outbox["f" + str(run.act)] = account
 			changed = true
 	if changed and _write(data): run.left_behind = {}
 
@@ -142,6 +160,7 @@ static func valid_entry(row: Variant) -> bool:
 static func checked(profile: ELProfile, saved: Variant) -> Dictionary:
 	if saved is not Dictionary or saved.is_empty(): return {}
 	var raw: Dictionary = ELMatchSave._integers(saved)
+	if raw.has("player") and (raw.player is not String or ELExpeditionRivals.clean_name(raw.player).is_empty()): return {}
 	var foe: Variant = raw.get("foe")
 	var hero: Variant = raw.get("hero")
 	if raw.get("id") is not String or raw.get("kind") not in ["fight", "elite", "boss"] or foe is not Dictionary or hero is not Dictionary: return {}

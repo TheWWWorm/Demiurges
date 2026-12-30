@@ -249,6 +249,13 @@ func _update_light() -> void:
 	_update_colour(light, float(sky.get("mix", 1.0 if sky.moon else 0.0)), target)
 	var toward: Vector3 = sky.direction
 	var basis := Basis.looking_at(-toward, Vector3.FORWARD if absf(toward.y) > 0.99 else Vector3.UP)
+	if light.is_inside_tree():
+		# Read from the parent, not from the light's own turned basis: its
+		# rounding would move a light that stands still.
+		var above := light.get_parent() as Node3D
+		var frame := above.global_basis if above != null else Basis.IDENTITY
+		var held := ELShadowGrid.steady(light, frame * basis, light.get_viewport().get_camera_3d())
+		if held != frame * basis: basis = frame.inverse() * held
 	var moved := light.basis != basis
 	if moved: light.basis = basis
 	var strength := float(sky.strength)

@@ -923,6 +923,32 @@ func _guests() -> void:
 	check(_again(shop) != null and ELExpeditionWitness.account(shop).is_empty(), "A journey too long to tell can still be continued")
 	var rivals := ELExpeditionRivals.new()
 	rivals.profile = source
+	var casualty := _fresh(12)
+	_walk_to_gate(casualty, 1)
+	check(_lose(casualty), "A player falls at a gate")
+	ELExpeditionLegacy.note(casualty)
+	var packet := {"id": "77", "name": "Anna", "act": 1, "told": ELExpeditionLegacy.outbox().get("f1", {})}
+	var loss := await rivals.receive(_json(packet), true)
+	check(not loss.is_empty() and loss.foe.id == casualty.grudge().foe.id and loss.hero.deck == casualty.deck, "Replay reconstructs the killer and deck")
+	packet.act = 2
+	check((await rivals.receive(_json(packet), true)).is_empty(), "Reject a false act")
+	ELExpeditionLegacy.keep_fallen(loss)
+	check(not ELExpeditionLegacy.waiting(source).nemesis.has("player"), "Personal revenge first")
+	DirAccess.remove_absolute(ELExpeditionLegacy.path)
+	if not loss.is_empty():
+		ELExpeditionLegacy.keep_fallen(loss)
+		var rescue := ELExpeditionRun.new()
+		rescue.create(source, hero, 901, 17, "standard", ELExpeditionLegacy.waiting(source))
+		_walk_to_gate(rescue, 1)
+		check(rescue.opponent_at(rescue.current).id == loss.foe.id and rescue.fallen_name() == "Anna", "Fight Anna’s killer")
+		_win(rescue)
+		check(rescue.phase == "fallen", "Find the body")
+		var wanted := rescue.fallen_pages().filter(func(c: String): return rescue.owned_copies(c) < 4)
+		var before := rescue.owned_copies(wanted[0])
+		check(rescue.choose("fallen:" + wanted[0]) and rescue.choose("add") and rescue.owned_copies(wanted[0]) == before + 1, "Take one card")
+		ELExpeditionLegacy.note(rescue)
+		check("f77" in ELExpeditionLegacy.seen() and ELExpeditionLegacy.waiting(source).nemesis.is_empty(), "Meet each fallen player once")
+		DirAccess.remove_absolute(ELExpeditionLegacy.path)
 	check(not ELExpeditionRivals.online(), "Checks never reach the live server")
 	var run := _fresh(12)
 	run.begun = 9

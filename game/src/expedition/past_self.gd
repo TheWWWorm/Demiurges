@@ -47,8 +47,8 @@ static func book_name(profile: ELProfile, foe: Dictionary) -> String:
 	return ELExpeditionBooks.full_name(profile, ELDuelPresets.find(ELExpeditionRun.books(profile), str(foe.book)))
 
 static func hint(profile: ELProfile, foe: Dictionary) -> String:
-	return ELExpeditionContent.text(profile, "A hero who once beat this act's guardian (%s). They come as they were then, with their own book, relics and inscriptions.",
-		"Герой, который уже побеждал стража этого акта (%s). Он выходит на бой таким, каким был тогда, со своей книгой, реликвиями и надписями.") % book_name(profile, foe)
+	return ELExpeditionContent.text(profile, "A hero who once beat this act's guardian (%s). They come as they were then, with their own deck, relics and inscriptions.",
+		"Герой, который уже побеждал стража этого акта (%s). Он выходит на бой таким, каким был тогда, со своей колодой, реликвиями и надписями.") % book_name(profile, foe)
 
 ## The one who comes, told in today's language.
 static func arrive(profile: ELProfile, foe: Dictionary) -> Dictionary:

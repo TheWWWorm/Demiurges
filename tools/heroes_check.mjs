@@ -53,6 +53,21 @@ for (const [what, change] of [
 }
 check(!('extra' in cleanAccount(1, { ...journey(1), extra: 'x'.repeat(5000) })), 'nothing else is stored');
 
+{
+  const s = server();
+  s.ask('name', { key: 'a', name: 'Anna' });
+  const told = journey(1);
+  const fall = { key: 'a', act: 1, rules: 17, told };
+  check(s.ask('fall', fall).error === 'hero', 'a victory cannot be reported as a loss');
+  told.log = told.log.slice(0, 4);
+  check(s.ask('fall', fall).ok, 'a first-floor defeat is shared');
+  const ask = { rules: 17, trial: 0, fallen: true };
+  check(s.ask('meet', { ...ask, key: 'a' }).losses.length === 0, 'own losses stay local');
+  const { losses, heroes } = s.ask('meet', ask);
+  check(!heroes.length && losses.length === 1 && losses[0].name === 'Anna' && losses[0].act === 1, 'a different player sees the fallen hero separately');
+  check(!s.ask('meet', { ...ask, seen: ['f' + losses[0].id] }).losses.length, 'a claimed body is skipped');
+}
+
 // --- Sending and meeting
 {
   const s = server();

@@ -2,6 +2,20 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.61.0
+
+### Both games
+
+- The game prepares shaders during startup to reduce pauses when opening a map or seeing a new spell or creature. The first launch after a game or graphics driver update can take longer. The game no longer loads a hidden battlefield behind the menu.
+- **Steadier shadows without path tracing.** As the sun moved over the day, the edges of shadows trembled, most of all far from the middle of an adventure map. They now stay in place. On a separate graphics card they are also finer and less grainy.
+- A battle no longer pauses when a spell brings a creature that neither spellbook holds, such as the Pale Redeemer, or when a stolen or copied spell is cast for the first time.
+
+### Etherlords II
+
+- In Expeditions you can find another player's fallen hero, fight the enemy who killed them and take one card from their deck. Your own unfinished revenge takes priority. Daily challenges stay separate.
+- Expeditions now use “cards” and “deck” and spell out the 6 mana threshold.
+- Inspecting a hero skill or spell on the Daily Road screen keeps the daily start button and launches today's challenge.
+
 ## 0.60.0
 
 ### Both games

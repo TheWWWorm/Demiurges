@@ -31,7 +31,9 @@ var enabled := true
 var seconds := 0.0
 var phase := Vector3.ZERO
 var _materials := {}
-var _shaders := {}
+## Source code -> shader, shared by every scene, so a map or battlefield
+## opened later compiles none again.
+static var _shaders := {}
 
 static func accepts(row: Dictionary) -> bool:
 	var title := (str(row.get("METitle", "")) + " " + str(row.get("Model", ""))).to_lower()

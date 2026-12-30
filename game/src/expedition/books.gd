@@ -12,7 +12,7 @@ const BOOKS := {
 	"PNameUSD": [
 		{"id": "kinet_flock", "cover": "AVAS", "title": ["Flock", "Стая"], "way": ["Aviaks: many wings, few spells.", "Авиаки: много крыльев, мало колдовства."],
 			"pages": {"AVMK": 4, "AVAS": 4, "AVSC": 3, "WLAR": 2, "STAT": 1, "HUNG": 2}},
-		{"id": "kinet_slim", "title": ["Slim Volume", "Тонкий том"], "way": ["Ten pages that come back often.", "Десять страниц, которые часто возвращаются."],
+		{"id": "kinet_slim", "title": ["Slim Volume", "Тонкий том"], "way": ["Ten cards that come back often.", "Десять карт, которые часто возвращаются."],
 			"pages": {"AVMK": 3, "AVSC": 2, "WLAR": 1, "LSUS": 2, "HUNG": 2}},
 	],
 	"PNameBSD": [
@@ -70,7 +70,7 @@ static func hero_of(id: String) -> String:
 static func _row(id: String) -> Dictionary:
 	for book: Dictionary in BOOKS.get(hero_of(id), []):
 		if book.id == id: return book
-	return {"title": ["First Book", "Первая книга"], "way": FIRST.get(id, ["", ""])}
+	return {"title": ["First Deck", "Первая колода"], "way": FIRST.get(id, ["", ""])}
 
 static func title(profile: ELProfile, id: String) -> String:
 	return ELExpeditionContent.text(profile, _row(id).title[0], _row(id).title[1])
@@ -93,7 +93,7 @@ static func is_open(preset: Dictionary) -> bool:
 static func news(profile: ELProfile, ids: Array[String]) -> String:
 	var names: Array[String] = []
 	for id: String in ids: names.append(ELExpeditionContent.text(profile, "“%s”", "«%s»") % title(profile, id))
-	return ELExpeditionContent.text(profile, "New starting book for this hero: %s", "Новая стартовая книга этого героя: %s") % ", ".join(names)
+	return ELExpeditionContent.text(profile, "New starting deck for this hero: %s", "Новая стартовая колода этого героя: %s") % ", ".join(names)
 
 ## How a closed book opens.
 static func key_text(profile: ELProfile, preset: Dictionary) -> String:

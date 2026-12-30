@@ -1132,6 +1132,14 @@ func _wandering_checks(screen: ELExpeditionScreen, profile: ELProfile, language:
 		await _frames()
 		check(screen._view == view and _exit(screen) != null, "%s: %s opens" % [language, view])
 		if view == "daily":
+			var daily_title := _commit(screen).text
+			for pattern in ["Gear_*", "Page_0"]:
+				var items := screen._dock.find_children(pattern, "Button", true, false)
+				check(not items.is_empty(), language + ": daily dock has " + pattern)
+				if items.is_empty(): continue
+				(items[0] as Button).pressed.emit()
+				await _frames()
+				check(_commit(screen).text == daily_title, language + ": daily action survives " + pattern)
 			var dates: Array[String] = []
 			screen.daily_started.connect(func(date: String): dates.append(date), CONNECT_ONE_SHOT)
 			if ELExpeditionRun.has_save(): check(not _commit(screen).disabled, language + ": the daily road can be taken")

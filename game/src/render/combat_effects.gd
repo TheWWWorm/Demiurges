@@ -141,7 +141,7 @@ var _islands: ELAllodsParticles
 ## its layers before]]}.
 var _attached_figures: Array[ELModel] = []
 var _spell_source := {}
-var _fader_shaders: Dictionary = {}
+static var _fader_shaders: Dictionary = {}
 var _fader_layer: CanvasLayer
 ## Figure (instance id) -> its running animation emitter.
 var _figure_emitters: Dictionary = {}
@@ -1453,7 +1453,7 @@ func _spawn_fader(track: PackedFloat32Array, add: bool) -> bool:
 		_fader_layer.add_child(node)
 		item = {"node": node, "material": material, "active": false, "elapsed": 0.0, "frame": -1, "life": 0, "track": PackedFloat32Array()}
 		faders.append(item)
-	item.material.shader = _fader_shader(add)
+	item.material.shader = fader_shader(add)
 	item.track = track
 	item.elapsed = 0.0
 	item.life = track.size() / KEY
@@ -1465,7 +1465,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and is_instance_valid(_fader_layer):
 		_fader_layer.visible = is_visible_in_tree()
 
-func _fader_shader(add: bool) -> Shader:
+static func fader_shader(add: bool) -> Shader:
 	var key := "add" if add else "mix"
 	if not _fader_shaders.has(key):
 		var shader := Shader.new()

@@ -29,6 +29,8 @@ jobs:
         suite: [smoke, combat]
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: true
       - name: Install Godot 4.8
         working-directory: ${{ runner.temp }}
         run: |
