@@ -14,7 +14,7 @@ namespace Demiurges.Launcher
     {
         // Game versions published more than once. Installed launchers offer
         // the higher build of the same version; every other version is build 1.
-        private static readonly Dictionary<string, int> GameBuilds = new Dictionary<string, int> { { "0.55.0", 2 } };
+        private static readonly Dictionary<string, int> GameBuilds = new Dictionary<string, int> { { "0.55.0", 2 }, { "0.60.0", 2 } };
         private static int Main(string[] args)
         {
             try

@@ -5,7 +5,7 @@ extends RefCounted
 ## `values` is the view of the active edition plus the shared remake-only
 ## settings. Call use_edition() when the active game changes.
 ##
-## Shared remake settings: optional "menu_3d" (live Diamanda in both main menus; off by default),
+## Shared remake settings: optional "menu_3d" (live Diamanda in both main menus; on by default on desktop),
 ## "ambience" volume, "shadows", optional "soft_shadows",
 ## optional "contact_shading" (short-range ambient shade on lit geometry in
 ## Forward+, automatically suppressed while path tracing supplies lighting),
@@ -193,6 +193,7 @@ var _editions := {}
 
 func _init() -> void:
 	values = SHARED.duplicate()
+	values.menu_3d = OS.has_feature("pc") and not OS.has_feature("web")
 	values.merge(EDITION, true)
 	# ELHardwareCheck never runs on the web or a handheld, so there is nothing
 	# there to weigh spell light against the device: it starts off instead.

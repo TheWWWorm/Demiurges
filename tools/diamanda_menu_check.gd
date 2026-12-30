@@ -287,9 +287,15 @@ func _run() -> void:
 	root.add_child(menu)
 	check(menu.build(profiles,"el2"),"build EL2 menu")
 	await frames(8)
-	check(not menu.settings.values.menu_3d and not is_instance_valid(menu._diamanda_stage) and centered_layout(),"default OFF preserves original picture and center stack")
-	check_shortcut(false)
-	await shot("classic-default")
+	check(menu.settings.values.menu_3d and is_instance_valid(menu._diamanda_stage) and left_layout(),"desktop starts with Diamanda enabled")
+	check_shortcut(true)
+	var old_path := shots.path_join("previous-settings.json")
+	var old := FileAccess.open(old_path,FileAccess.WRITE)
+	old.store_string('{"shared":{"shadows":false}}')
+	old.close()
+	var previous := ELSettings.new()
+	previous.load_file(old_path)
+	check(previous.values.menu_3d and not previous.values.shadows,"existing settings without a menu preference get Diamanda")
 	# Check the actual native Interface settings builder, without running a
 	# second game host or altering the real preferences on this PC.
 	var host: Node = load("res://src/duel/view.gd").new()
@@ -299,8 +305,11 @@ func _run() -> void:
 	root.add_child(column)
 	host.build_remake_page(menu,"interface",column,null)
 	var toggle := column.find_child("Menu3D",true,false) as CheckButton
-	check(toggle!=null and not toggle.button_pressed,"native Interface settings shows 3D menu toggle, initially OFF")
-	if toggle!=null: toggle.button_pressed=true
+	check(toggle!=null and toggle.button_pressed,"native Interface settings shows 3D menu toggle, initially ON")
+	if toggle!=null:
+		toggle.button_pressed=false
+		check(not menu.settings.values.menu_3d,"native toggle disables the figure")
+		toggle.button_pressed=true
 	check(menu.settings.values.menu_3d,"native toggle writes shared preference")
 	if not persist_out.is_empty(): check(menu.settings.save_file(persist_out),"write setting for next-process test")
 	column.queue_free()
