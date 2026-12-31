@@ -29,9 +29,9 @@ const ORIGINAL := {1: "ManaNodeRed", 2: "ManaNodeBlack", 7: "BlueManaNode",
 	115: "RedBridgePier", 116: "RedBridgeAbutment", 117: "BlueBridgePier", 118: "BlueBridgeAbutment",
 	119: "SpringMind", 120: "DungeonLvl1", 121: "DungeonLvl2", 122: "DungeonLvl3", 123: "SpringStrength",
 	124: "AltarOfWar", 125: "TerrainPFX/ConvulsionOfNature"}
-## Maps that between them hold every kind the shipped tables use but the
-## green bridges (second_map_feedback_check covers those).
-const MAPS := ["Maps/Custom/Null Cycle", "e2mission33", "e2mission22_53"]
+## The green bridges are covered by second_map_feedback_check. Null Cycle
+## is an optional custom map with a ship, black bridges, a cave and a spring.
+const CUSTOM := "Maps/Custom/Null Cycle"
 ## Kinds whose effect throws a particle shadow.
 const SHADOWED := [119, 123]
 const POWER_EFFECTS := {"PowerNodeRed": "ManaNodeRed.pfx", "PowerNodeBlack": "ManaNodeBlack.pfx",
@@ -65,7 +65,13 @@ func _run() -> void:
 		return
 	_tables(profile)
 	var saves := _backup(ELSaveSlots.folder("el2"))
-	for map_id: String in MAPS: await _map(profile, map_id)
+	if ELSingleScenario.maps(profile).any(func(row: Dictionary) -> bool: return row.id == CUSTOM):
+		await _map(profile, CUSTOM)
+	else:
+		await _map(profile, "e2mission43")
+		await _map(profile, "e2mission14")
+		_ship(profile)
+	for map_id: String in ["e2mission33", "e2mission22_53"]: await _map(profile, map_id)
 	await _map(profile, "e2mission11", true)
 	var used := {}
 	for table: String in ["TerrObj", "ManaNodes"]:
@@ -78,7 +84,25 @@ func _run() -> void:
 	print("EL2 MAP EFFECTS: %d failure(s)" % failures.size())
 	quit(0 if failures.is_empty() else 1)
 
-## The remake's kind list is the original's, and every file exists; the
+## Ship_01 is in the table but absent from the shipped campaigns. Place it
+## in a small scene and run the same production binding and placement check.
+func _ship(profile: ELProfile) -> void:
+	var view := ELAdventureView.new()
+	root.add_child(view)
+	view.state = ELAdventureSession.new()
+	view.state.map = ELAdventureMap.new()
+	view.state.map.profile = profile
+	view.state.map.width = 16
+	view.state.map.height = 16
+	view.state.objects[1] = {"uid": 1, "name": "Ship_01", "group": "terrain_objects", "x": 4, "y": 5, "rotation": 4}
+	ELFog.reveal_for_console(view.state, 1, true)
+	view.effects = ELAdventureEffects.new()
+	view.add_child(view.effects)
+	view.effects.build(profile, null, view.state)
+	_placed(view, profile, "Ship_01 fixture")
+	view.free()
+
+## The remake's kind list is the original's, and every file exists. The
 ## kinds the shipped tables use loop.
 func _tables(profile: ELProfile) -> void:
 	check(ELAdventureEffects.SPEC_EFFECTS == ORIGINAL, "the remake's SpecEffect list is the original's")

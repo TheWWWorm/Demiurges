@@ -465,6 +465,15 @@ func _bad() -> void:
 	error = "Truncated particle file"
 	frames = 0
 
+## A figure's particle positions are baked for each pose. A loop mark in
+## that track can fall well before its end (#518). Never mix poses. The
+## model restarts the file at each clip wrap. Short cyclic tracks hold
+## their last pose until then, and one-shot tracks play to their end.
+func pose_frame(at: float) -> int:
+	var frame := maxi(0, int(at))
+	if loop_end <= 0: return frame
+	return mini(frame, (loop_end if closing_frame else frames) - 1)
+
 ## The frames drawn together `frame` frames after the start: one per cycle
 ## still playing. `loops` is the script's loop count (-1 unlimited).
 func visible_frames(frame: int, loops := -1) -> PackedInt32Array:

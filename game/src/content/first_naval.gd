@@ -23,8 +23,11 @@ static func enabled(map: ELAdventureMap) -> bool:
 ## seam between the all-land cells and the deep-water cells of corner terrain.
 static func is_water(map: ELAdventureMap, point: Vector2i) -> bool:
 	if point.x < 0 or point.y < 0 or point.x >= map.width or point.y >= map.height: return false
-	return map.tile(point.x, point.y) == WATER or map.tile(point.x + 1, point.y) == WATER \
-		or map.tile(point.x + 1, point.y + 1) == WATER or map.tile(point.x, point.y + 1) == WATER
+	var stride := map.width + 1
+	var corner := point.y * stride + point.x
+	var tiles := map.terrain
+	return tiles[corner] == WATER or tiles[corner + 1] == WATER \
+		or tiles[corner + stride] == WATER or tiles[corner + stride + 1] == WATER
 
 static func terrain_cost(map: ELAdventureMap, point: Vector2i, blocked: bool, ship_only := false) -> int:
 	if blocked: return -1

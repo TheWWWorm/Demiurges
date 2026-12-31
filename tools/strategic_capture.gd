@@ -4,7 +4,8 @@ extends "strategic_check.gd"
 ##   godot --path game --script ../tools/strategic_capture.gd -- --part=host --shots=DIR
 ## Parts: host (the client hosts, others fight, then the client does), guest
 ## (the client joins, watches a battle and is defeated), room (a full room of
-## eight on the largest map).
+## eight on the largest map), random (select and host a generated world),
+## random_guest (join and verify a newly generated world).
 
 var view: Node
 var shots := ""
@@ -23,6 +24,9 @@ func _run() -> void:
 	if view.front_menu == null or not view.profiles.has("el1"):
 		print("FAIL: the menu did not open with Etherlords I mounted")
 		return quit(1)
+	# A scripted scene misses the game's normal startup shader pass. Do it
+	# before opening any connections, as the real client does.
+	await view._prepare_shaders()
 	profile = view.profiles.el1
 	view.front_menu._choice._chosen("el1")
 	await _frames(5)
@@ -36,7 +40,7 @@ func _run() -> void:
 	quit(1 if not failures.is_empty() else 0)
 
 func _port() -> int:
-	return 27460 + OS.get_process_id() % 500
+	return int(_arg("port", str(27460 + OS.get_process_id() % 500)))
 
 func _frames(count: int) -> void:
 	for i in count: await process_frame
@@ -140,6 +144,96 @@ func _client_host() -> void:
 	view.campaign_view._end_day()
 	check(await _day(3, 40.0), "to the next day")
 	check(closed.is_empty(), "nobody else was dropped (%s)" % str(closed.values()))
+
+func _client_random() -> void:
+	var lobby: ELStrategicLobby = view._strategic_lobby
+	lobby._random.pressed.emit()
+	var dialog := lobby.get_node_or_null("StrategicRandomSetup") as ELFirstRandomMapScreen
+	if dialog == null or not dialog.visible:
+		check(false, "the host can configure a random map")
+		return
+	dialog.configuration = ELFirstRandomMap.normalize(RANDOM_OPTIONS)
+	dialog._sync_fields()
+	if not await dialog.generate_preview():
+		check(false, "the host generates a map")
+		return
+	await _shot("2-preview")
+	var tabs := dialog.find_child("RandomMapOptions", true, false) as TabContainer
+	tabs.current_tab = 1
+	await _shot("3-rules")
+	dialog._play.pressed.emit()
+	var map := lobby.generated_map()
+	if map == null:
+		check(false, "the lobby selects the previewed map")
+		return
+	lobby._port.text = str(_port())
+	await _shot("4-selected")
+	lobby._request(&"host")
+	if not await _until(func(): return view._strategic_room != null, 5.0):
+		check(false, "the host opens the room")
+		return
+	_use_client()
+	sessions = [_client]
+	var room: ELStrategicRoom = view._strategic_room
+	_press_castle(room, 3)
+	if not await _connect_guests(_client, 1):
+		check(false, "a guest joins the generated map")
+		return
+	sessions[1].link.agree(true)
+	check(await _until(func(): return not room._start.disabled, 5.0), "the guest agrees")
+	await _shot("5-room")
+	room._start.pressed.emit()
+	await _play_random_day(sessions[1], map)
+
+func _client_random_guest() -> void:
+	var host := _session()
+	host.profile = ELProfile.new()
+	if not host.profile.mount("el1", profile.root):
+		check(false, "the host mounts its own game data")
+		return
+	var map := await ELFirstRandomMap.new().generate_async(host.profile, RANDOM_OPTIONS)
+	host.link.player_name = "Host"
+	var seed_value := ELFirstRandomMap.seed_for_config(RANDOM_OPTIONS)
+	if map == null or host.link.host(host.profile, map.id, _port(), [1, 2, 3], 2, seed_value, 1, 0, 0, false, map) != OK:
+		check(false, "the host opens the generated game")
+		return
+	view._strategic_lobby._address.text = "127.0.0.1"
+	view._strategic_lobby._port.text = str(_port())
+	await _shot("2-address")
+	view._strategic_lobby._request(&"join")
+	if view.strategic_session == null:
+		check(false, "the client connects")
+		return
+	_use_client()
+	sessions = [host, _client]
+	if await _until(func(): return _client.link._state == ELNetworkStrategy.State.BUILDING or view._strategic_room != null, 15.0):
+		await _shot("3-generating")
+	if not await _until(func(): return view._strategic_room != null or not closed.is_empty(), ELNetworkStrategy.GENERATION_TIMEOUT / 1000.0) or view._strategic_room == null:
+		check(false, "the guest enters the generated room (%s)" % str(closed.values()))
+		return
+	var room: ELStrategicRoom = view._strategic_room
+	await _shot("4-room")
+	(room._castles.get_node("Castle3") as Button).pressed.emit()
+	check(await _until(func(): return _client.link.local_player == 3), "the guest takes castle 3")
+	room._agree.button_pressed = true
+	check(await _until(host.link.can_begin), "the guest agrees")
+	await _shot("5-agreed")
+	if not host.begin():
+		check(false, "the host starts the game")
+		return
+	await _play_random_day(host, map)
+
+func _play_random_day(other: ELStrategicSession, map: ELAdventureMap) -> void:
+	if not await _map_open(other):
+		check(false, "both clients can plan on the generated map")
+		return
+	check(view.campaign_view.state.map.id == map.id and _client.link.local_player == 3, "the client plays the selected castle on the previewed map")
+	await _shot("6-map")
+	check(other.end_turn(), "the other player ends the day")
+	view.campaign_view._end_day()
+	check(await _day(2) and await _map_open(other), "both players reach day two")
+	_same_worlds("after a day on the generated map")
+	await _shot("7-next-day")
 
 func _client_guest() -> void:
 	var host := _session()

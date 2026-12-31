@@ -1,19 +1,22 @@
 extends SceneTree
-## Battles with random books of every faction, played by the original opponent
+## Battles with random books of every faction, played by the computer
 ## on both sides in the battle screen, to find one that stands still: an effect,
 ## a figure's clip or a waiting result that never ends keeps the computer from
 ## acting for ever, and no rules check can see it.
 ##
 ##   godot --headless --path game --script ../tools/battle_freeze_check.gd -- \
 ##       [--game=el1|el2|both] [--battles=N] [--from=N] [--allods|--with-lia]
-##       [--focus=CARD,CARD] [--every] [--speed=N] [--smart]
+##       [--focus=CARD,CARD] [--every] [--speed=N] [--smart] [--think-ms=N] [--workers=N]
 ##
 ## A battle's number is its seed: the same number is the same battle. --allods
 ## adds the Evil Islands books. --focus puts these cards into every book.
 ## --every deals the books from each faction's list in turn, two copies a card,
 ## so that a run of 40 battles holds every card of the game.
+## --smart runs both sides with the smarter opponent. --think-ms and --workers
+## set the compiled player's time per decision and worker count.
 ## Exits 1 when a battle stood still, broke off or logged a script error.
 const STILL := 12000
+const NO_COMMAND := 60000
 
 class Catcher extends Logger:
 	var lock := Mutex.new()
@@ -48,6 +51,8 @@ func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
 	OS.add_logger(catcher)
+	if not _arg("think-ms", "").is_empty(): ELCombatSearch.smart_engine_ms = int(_arg("think-ms", ""))
+	if not _arg("workers", "").is_empty(): ELCombatSearch.smart_engine_workers = int(_arg("workers", ""))
 	view = (load("res://scenes/duel.tscn") as PackedScene).instantiate()
 	root.add_child(view)
 	for i in 10: await process_frame
@@ -121,44 +126,64 @@ func _battle(game: String, profile: ELProfile, books: Dictionary, number: int) -
 		failures += 1
 		return
 	played += 1
-	view.demo = true
-	view._start(game, {}, duel)
-	view.demo = true
-	view.settings.values["duel_ai"] = 2 if _arg("smart", "") != "" else 1
+	# Demo always plays the original opponent. For smarter play use the same
+	# opponent and local auto-combat paths as a duel started from the menu.
+	var smart := not _arg("smart", "").is_empty()
+	view.demo = not smart
+	view.settings.values.duel_ai = 2 if smart else 1
+	view._start(game, {}, duel, number)
+	if smart:
+		view.mode_select.select(0)
+		view.settings.values.use_spells = true
+		view._set_auto(true)
 	Engine.time_scale = float(_arg("speed", "10"))
 	var serial := duel.accepted_serial
 	var last := {}
 	var since := Time.get_ticks_msec()
+	var last_command := since
+	var engines := {}
 	var state := "played"
 	while true:
 		await process_frame
 		if view.duel != duel:
 			state = "replaced"
 			break
+		var now := Time.get_ticks_msec()
 		if duel.accepted_serial != serial:
 			for entry: Dictionary in duel.accepted:
 				if int(entry.serial) <= serial: continue
 				last = entry
 				used[str(entry.get("card", "")) if entry.kind == "cast" else str(entry.get("key", entry.kind))] = true
 			serial = duel.accepted_serial
-			since = Time.get_ticks_msec()
-		if ELPracticeAI.thinking(duel): since = Time.get_ticks_msec()
+			last_command = now
+			since = now
+			var engine := String(ELPracticeAI.last_decision.get("engine", ""))
+			engines[engine] = int(engines.get(engine, 0)) + 1
+			if duel.smart_sides.has(int(last.side)) != smart or (smart and engine == "original"):
+				state = "wrong AI on side %d" % int(last.side)
+				break
+		# Give the presentation its own time once a think finishes. A stuck
+		# worker or a series of discarded thinks cannot extend the hard limit.
+		if ELPracticeAI.thinking(duel): since = now
 		if duel.phase == ELDuel.Phase.FINISHED and view.ending_over() and not view._presentation_held() and not view._cast_busy(): break
 		if duel.round_number > 60:
 			state = "long"
 			break
-		if Time.get_ticks_msec() - since > STILL:
+		if now - last_command > NO_COMMAND:
+			state = "NO COMMAND"
+			break
+		if now - since > STILL:
 			state = "STILL"
 			break
 	Engine.time_scale = 1.0
 	var errors := catcher.take()
 	var ok := state in ["played", "long"] and errors.is_empty()
-	print("%s: %s %s, round %d, %d commands" % ["ok" if ok else "FAIL", name, state, duel.round_number, serial])
+	print("%s: %s %s, round %d, %d commands, engines %s" % ["ok" if ok else "FAIL", name, state, duel.round_number, serial, engines])
 	if ok: return
 	failures += 1
 	for text: String in errors.slice(0, 4): print("    script error: " + text)
-	if state != "STILL": return
-	print("    last command: ", last)
+	if state not in ["STILL", "NO COMMAND"]: return
+	print("    thinking: ", ELPracticeAI.thinking(duel), ", last command: ", last)
 	print("    phase %d held %s cast %s presenting %s effect %s hits %s cues %s clips %s overlay %s melee %s clock %.1f events %s" % [duel.phase, view._presentation_held(), view._cast_busy(), view._presenting(),
 		str(view._effect_cast.get("card", "")), str(view._hits_waiting), str(view._battle_cues).left(200), view._action_clips_playing(), view._overlay_open(), view._melee_busy(), view.ai_clock, str(view.presentation.events).left(300)])
 	for id: int in view.models:

@@ -6,6 +6,9 @@ extends SceneTree
 ## loaded save, or a battle retried from its start. Such a map had no figure
 ## for it, so the repair showed only the segment's particle glow over the
 ## water, darker than its neighbours.
+## #519: the deck, rider and mouse picking stay at the level of both
+## abutments even though the water and banks below it were lowered.
+## #520: the defeated Devourer lies at the bridge entrance where it stood.
 ##
 ##   godot --headless --path game --script ../tools/issue_361_check.gd
 ##
@@ -63,6 +66,7 @@ func _run() -> void:
 	check(not segment.is_empty() and not segment.get("visible", true) and not segment.get("placed", true), "the chapter's opening takes the broken segment away")
 	# Fresh map: the segment's figure was built before the opening took it.
 	await _repair(view, "fresh map")
+	await _defeated_guard(view)
 	view.queue_free()
 	await frames(2)
 	# The same moment restored, as a loaded save or a retried battle builds it.
@@ -85,6 +89,7 @@ func _run() -> void:
 	view.state._native([SEGMENT], "ExTakeObject")
 	await frames(2)
 	check(_drawn(view.world, SEGMENT).is_empty(), "restored map: a segment taken again is hidden")
+	check(is_equal_approx(view.world.ground_position(96, 95).y, ELAdventureMap.WATER_LEVEL), "#519: removing a segment exposes the water")
 	view.queue_free()
 	await frames(2)
 	_restore(ELSaveSlots.folder("el2"), saves)
@@ -94,9 +99,10 @@ func _run() -> void:
 ## drawn pieces with an intact neighbour of the same model.
 func _repair(view: ELAdventureView, label: String) -> void:
 	ELFog.reveal_for_console(view.state, 1, true)
+	var world := view.world
+	check(is_equal_approx(world.ground_position(96, 95).y, ELAdventureMap.WATER_LEVEL), "#519 %s: the missing segment leaves a gap" % label)
 	view.state._native([SEGMENT, 95, 95], "ExPlaceObject")
 	await frames(3)
-	var world := view.world
 	var pieces := _drawn(world, SEGMENT)
 	var intact := _drawn(world, NEIGHBOUR)
 	check(not intact.is_empty(), "%s: the intact neighbour is drawn" % label)
@@ -105,6 +111,45 @@ func _repair(view: ELAdventureView, label: String) -> void:
 	var other := world.object_bounds(NEIGHBOUR)
 	check(bounds.has_volume() and bounds.size.is_equal_approx(other.size) and bounds.position.is_equal_approx(other.position + Vector3(0, 0, 2.0)),
 		"%s: the repaired segment stands in its cell, the neighbour's size (%s vs %s)" % [label, bounds, other])
+	for id in range(50410, 50415):
+		var placed: Vector3 = world.object_models[id].position if world.object_models.has(id) else world._batched_at[id].origin
+		check(is_zero_approx(placed.y), "#519 %s: bridge piece %d meets the deck (%s)" % [label, id, placed])
+	var deck := ELAdventureScene.world_position(96, 95)
+	var hit: Variant = world.ground_intersection(deck + Vector3.UP * 5, Vector3.DOWN)
+	check(hit is Vector3 and hit.is_equal_approx(deck), "#519 %s: the cursor hits the deck" % label)
+	var hero := view.state.main_hero
+	world.move_actor(hero, Vector2(96, 95.75), true)
+	check(is_zero_approx(world.actors[hero].position.y), "#519 %s: the rider crosses the sloping bank on the level deck" % label)
+	world.update_object(view.state.object(hero), true)
+	check(world.ground_position(94, 95).y < 0 and view.state.map.surface_height(Vector2(96.5, 95.5)) < 0,
+		"#519 %s: water stays down beside and below the deck" % label)
+
+func _defeated_guard(view: ELAdventureView) -> void:
+	var guard := view.state.object(50364)
+	var tile := view.world.ground_position(guard.x, guard.y)
+	check(view.state.kill_hero(guard.uid), "#520: the bridge guard is defeated")
+	await frames(3)
+	var corpse := {}
+	for item: Dictionary in view.state.objects.values():
+		if item.get("type") == "corpse" and item.get("hero") == guard.uid: corpse = item
+	if corpse.is_empty() or not view.world.actors.has(corpse.uid):
+		check(false, "#520: the campaign places a corpse")
+		return
+	var model: ELModel = view.world.actors[corpse.uid]
+	check(corpse.x == guard.x and corpse.y == guard.y and model.clip == "udeath" and not model.playing,
+		"#520: the body holds its last death pose on the guard's tile")
+	for turn in [corpse.rotation, 0, 4, 13]:
+		if turn != corpse.rotation: view.state._native([corpse.uid, turn], "ExSetRotateMirror")
+		var bounds := AABB()
+		for name: String in model.parts:
+			var part: MeshInstance3D = model.parts[name]
+			if part.mesh == null or not part.visible: continue
+			var placed := part.global_transform * model.posed_part_bounds(name)
+			bounds = placed if bounds.size == Vector3.ZERO else bounds.merge(placed)
+		var drift := bounds.get_center() - tile
+		check(Vector2(drift.x, drift.z).length() < 0.02, "#520: the visible body stays on its tile at facing %d (%s)" % [turn, drift])
+	check(view.world.corpse_at(tile + Vector3.UP * 5, Vector3.DOWN) == corpse.uid,
+		"#520: clicking the body at the entrance selects the corpse")
 
 ## Meshes drawn for an object: its own figure's visible parts, or its batched
 ## instances that are not collapsed away.

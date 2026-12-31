@@ -294,7 +294,7 @@ func _open_duel() -> void:
 		view._begin_network_duel(battle))
 	link.round_ready.connect(view._wait_for_network_round)
 	link.closed.connect(_link_closed)
-	link.connection_notice.connect(func(text: String): view._notice(t(text)))
+	link.connection_notice.connect(view._network_connection_notice)
 	view.network_duel = link
 	var arenas := ELDuelMatch.arenas(profile())
 	var result := link.host(profile(), ELNetworkDuel.PORT, _deck, arenas[randi() % arenas.size()], ELRatedWindow.resource_level(profile()), ELSealed.ROUNDS, false, ELSealed.TURN_SECONDS, ELSealed.DECK_SECONDS, mode) if hosting else link.join(profile(), "", ELNetworkDuel.PORT)
@@ -352,6 +352,7 @@ func _link_closed(reason: String) -> void:
 	view.network_duel = null
 	if not active(): return
 	var now := Time.get_ticks_msec()
+	if ending == "unconfirmed": return _finish(2, reason)
 	if ending == "left" or (link.gave_up and not meeting.has("returning")): return _finish(1, reason)
 	if meeting.live and ending == "lost" and meeting.role == "guest" and not meeting.has("returning"):
 		meeting.returning = 0
@@ -384,7 +385,10 @@ func _finish(result: int, reason := "") -> void:
 	if int(meeting["match"]) > 0 and ladder != null: ladder.report(int(meeting["match"]), result)
 	if table != null: table.report(result, _playing)
 	if reason.is_empty(): return
-	if view.front_menu != null and not view.front_menu.is_visible_in_tree() and view._show_front_menu(): view.front_menu.show_screen("mp_start")
+	# Between rounds the menu is already visible, but its result panel
+	# would strand the player when the rated or table window closes.
+	if view.front_menu != null and (not view.front_menu.is_visible_in_tree() or view.front_menu.screen == "duel_round"):
+		if view._show_front_menu(): view.front_menu.show_screen("mp_start")
 	back()
 	if table_window != null: table_window.say(reason)
 	elif window != null: window.say(t(reason))
@@ -394,14 +398,17 @@ func duel_finished(result: int) -> void:
 	_finish(result)
 
 ## From the view: this player leaves the duel for good.
-func give_up() -> void:
+func give_up(at_exit := false) -> void:
 	if not active(): return
 	var link: ELNetworkDuel = view.network_duel
 	var played: ELDuelMatch = link.match_state if link != null else null
-	_finish(played.result(link.local_side) if played != null and played.finished() else -1)
+	if link != null and link.waiting_for_result(): _finish(2)
+	else: _finish(played.result(link.local_side) if played != null and played.finished() else -1)
 	view._close_round_deck()
 	view.network_duel = null
-	if link != null: link.close()
+	if link != null:
+		if at_exit: link.close(true)
+		else: link.leave()
 
 ## From the view: the result was read; back to where the match came from.
 func back() -> void:
@@ -535,7 +542,7 @@ func _process(_delta: float) -> void:
 		_finish(2, "The other player did not come.")
 
 func _exit_tree() -> void:
-	if active(): give_up()
+	if active(): give_up(true)
 	if table != null: leave_table()
 	if ladder != null:
 		ladder.poll()

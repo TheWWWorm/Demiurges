@@ -395,7 +395,9 @@ func _actor_idle_effect(clip: String, uid: int, model: ELModel) -> void:
 	if file.is_empty() or item.get("type") == "corpse" or not item.get("alive", false) or not _near_view(model.position) or not _in_sight(uid):
 		effects.finish(name)
 		return
-	effects.start(name, {"file": file, "x": 0.0, "y": 0.0, "z": 0.0, "loops": 1, "story": true}, 0.0, false, null, model)
+	# The actor restarts its track on every animation wrap. A second
+	# particle cycle would overlay an earlier pose on the actor (#518).
+	effects.start(name, {"file": file, "x": 0.0, "y": 0.0, "z": 0.0, "loops": 0, "story": true}, 0.0, false, null, model)
 
 func _sync_blazon(item: Dictionary, row: Dictionary) -> void:
 	var uid := int(item.uid)

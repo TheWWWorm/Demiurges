@@ -1,18 +1,23 @@
 class_name ELStrategicLobby
 extends AcceptDialog
-## LAN, direct-address and room-code setup for a match on an authored first-game
-## map. The people who meet choose their castles in ELStrategicRoom.
+## LAN, direct-address and room-code setup for the first game. Players
+## choose castles on the selected or generated map in ELStrategicRoom.
 signal requested(hosting: bool, address: String, port: int, map_id: String, difficulty: int)
 signal load_requested
 
 const DEFAULT_DIFFICULTY := 2
 const MINIMUM_SIZE := Vector2i(740, 370)
+## AcceptDialog measures wrapping labels before the first container pass.
+## Reserve space for the frame on both sides when estimating their height.
+const TEXT_WIDTH := MINIMUM_SIZE.x - 96
 const INSTRUCTIONS := "Host a map for your friends, or enter the host’s address to join."
 const ROOM_INSTRUCTIONS := "Host a map for your friends, or enter the host’s room code to join."
 const LAN_INSTRUCTIONS := "Host a map, select a waiting LAN game, or enter the host’s address."
 
 var _maps := OptionButton.new()
 var _map_details := Label.new()
+var _random: Button
+var _random_index := -1
 var _name := LineEdit.new()
 var _difficulty := OptionButton.new()
 var _turn_seconds := SpinBox.new()
@@ -59,6 +64,7 @@ func build(profile: ELProfile, saved_path := "", saved_details := "", lan := fal
 	var connection := ELNetworkLobby.group(new_match, profile.text("CtrlMuJoin" if lan else "CtrlTCPJoin"))
 	if not save_path.is_empty():
 		var details := Label.new()
+		details.size.x = TEXT_WIDTH
 		details.text = saved_details
 		details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		fields.add_child(details)
@@ -77,7 +83,14 @@ func build(profile: ELProfile, saved_path := "", saved_details := "", lan := fal
 	_field(mission, "Host map", _maps)
 	_map_details.add_theme_color_override("font_color", Color("b9b5a7"))
 	_map_details.clip_text = true
+	_map_details.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	mission.add_child(_map_details)
+	if save_path.is_empty():
+		_random = Button.new()
+		_random.name = "StrategicRandomMap"
+		_random.text = ELRemakeText.t("Random map…", profile)
+		_random.pressed.connect(_open_random_map)
+		mission.add_child(_random)
 
 	for difficulty in 5: _difficulty.add_item(str(difficulty + 1), difficulty)
 	_difficulty.select(DEFAULT_DIFFICULTY)
@@ -134,8 +147,7 @@ func build(profile: ELProfile, saved_path := "", saved_details := "", lan := fal
 
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.custom_minimum_size.y = 40
-	# The popup measures the wrapping label before the container lays it out.
-	_status.size.x = MINIMUM_SIZE.x - 32
+	_status.size.x = TEXT_WIDTH
 	fields.add_child(_status)
 	_host = add_button(profile.text("CtrlMuCreateHost" if lan else "CtrlTCPCreate"), false, "host")
 	ELNetworkLobby.style_button(_host, profile, "MuCreateHost" if lan else "TCPCreate")
@@ -153,8 +165,55 @@ func build(profile: ELProfile, saved_path := "", saved_details := "", lan := fal
 		_select_map(0)
 		set_status(LAN_INSTRUCTIONS if lan else (ROOM_INSTRUCTIONS if relay_mode else INSTRUCTIONS))
 	else:
-		set_status("No installed maps have two strategic seats. You can still join by address.")
+		set_status("Generate a random map to host a match, or join another player.")
 	set_waiting(false)
+
+## A cold save may need minutes to regenerate. Bind the wait window to
+## the save list, current game or retrying lobby. Leaving any of them (or
+## pressing Back) must discard the result before a session is constructed.
+static func read_save(parent: Node, path: String, profile: ELProfile) -> Dictionary:
+	var prepared := ELSaveSlots.prepare_strategy(path, profile)
+	if prepared.has("error") or not ELFirstRandomMap.is_random_id(prepared.header.map):
+		return ELSaveSlots.restore_strategy(prepared, profile)
+	var wait := AcceptDialog.new()
+	wait.name = "StrategicMapLoad"
+	wait.title = ELRemakeText.t("Random map", profile)
+	ELNetworkLobby.style_dialog(wait, profile, "StrategicScreen")
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 14)
+	rows.add_child(ELNetworkLobby.heading(ELRemakeText.t("Generating and checking routes…", profile)))
+	var progress := ProgressBar.new()
+	progress.custom_minimum_size.y = 12
+	progress.indeterminate = true
+	progress.show_percentage = false
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("110f0c")
+	track.border_color = Color("625340")
+	track.set_border_width_all(1)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("b89557")
+	progress.add_theme_stylebox_override("background", track)
+	progress.add_theme_stylebox_override("fill", fill)
+	rows.add_child(progress)
+	wait.add_child(rows)
+	parent.add_child(wait)
+	wait.visibility_changed.connect(func():
+		if not wait.visible: wait.queue_free())
+	wait.popup_centered(Vector2i(500, 0))
+	var generator := ELFirstRandomMap.new()
+	# Back can free the window before a queued build gets its turn.
+	var dialog_id := wait.get_instance_id()
+	var current := func() -> bool:
+		var dialog := instance_from_id(dialog_id) as AcceptDialog
+		return (dialog != null and dialog.is_inside_tree() and dialog.visible
+			and not dialog.is_queued_for_deletion() and not dialog.get_parent().is_queued_for_deletion())
+	var map := await generator.generate_async(profile, prepared.world.random_map.config, current)
+	if not current.call(): return {}
+	wait.hide()
+	if map == null: return {"error": generator.error}
+	# The normal decoder gets its own copy from the cache and still checks
+	# the save fingerprint, player bindings and planning state.
+	return ELSaveSlots.restore_strategy(prepared, profile)
 
 ## The original Strategy picker shares the non-campaign catalogue with Single Mission.
 static func catalogue(profile: ELProfile) -> Array[Dictionary]:
@@ -190,6 +249,47 @@ func open_seats() -> Array[int]:
 	open.assign((_maps.get_selected_metadata() as Dictionary).seats.map(func(seat: Dictionary): return seat.id))
 	return open
 
+func generated_map() -> ELAdventureMap:
+	if _maps.selected < 0 or _maps.selected != _random_index: return null
+	return _maps.get_selected_metadata().random_map
+
+func _open_random_map() -> void:
+	if _waiting or not save_path.is_empty(): return
+	var dialog := ELFirstRandomMapScreen.new()
+	dialog.name = "StrategicRandomSetup"
+	add_child(dialog)
+	dialog.build(_profile, _difficulty.selected, {}, false, false, true)
+	if _random_index >= 0:
+		dialog.restore_preview(_maps.get_item_metadata(_random_index).random_map)
+	dialog.requested.connect(_choose_random_map.bind(dialog))
+	dialog.visibility_changed.connect(func():
+		if not dialog.visible:
+			dialog.queue_free()
+			_random.grab_focus())
+	dialog.popup_centered_clamped(Vector2i(920, 680), 0.94)
+
+func _choose_random_map(config: Dictionary, difficulty: int, _ai: Dictionary, dialog: ELFirstRandomMapScreen) -> void:
+	var map := dialog.preview_map
+	if map == null or _waiting: return
+	var seats: Array[Dictionary] = []
+	for seat: int in ELNetworkStrategy.authored_seats(map): seats.append({"id": seat})
+	if seats.size() < 2:
+		set_status("The strategic map could not be started.")
+		return
+	var caption := ELSaveSlots.random_title(_profile, config)
+	if _random_index < 0:
+		_random_index = _maps.item_count
+		_maps.add_item(ELRemakeText.t("Random map", _profile))
+	_maps.set_item_metadata(_random_index, {"id": map.id, "title": caption, "seats": seats, "seat_count": seats.size(),
+		"size": Vector2i(map.width, map.height), "random_map": map})
+	_maps.set_item_tooltip(_random_index, caption)
+	_maps.select(_random_index)
+	_select_map(_random_index)
+	_difficulty.select(difficulty)
+	if _host.disabled: set_waiting(false)
+	set_status(LAN_INSTRUCTIONS if _discovery != null else (ROOM_INSTRUCTIONS if relay_mode else INSTRUCTIONS))
+	_host.grab_focus()
+
 func player_name() -> String:
 	return ELRoundTable.clean_name(_name.text)
 
@@ -213,7 +313,13 @@ func _field(fields: VBoxContainer, caption: String, input: Control) -> void:
 func _select_map(index: int) -> void:
 	var entry: Dictionary = _maps.get_item_metadata(index)
 	var dimensions: Vector2i = entry.size
+	_maps.tooltip_text = entry.title
 	_map_details.text = ELRemakeText.t("%d × %d · %d seats", _profile) % [dimensions.x, dimensions.y, entry.seat_count]
+	if index == _random_index:
+		_map_details.text += " · " + str(ELFirstRandomMap.configuration(entry.random_map).seed)
+	_map_details.tooltip_text = entry.title
+	if _random != null:
+		_random.text = ELRemakeText.t("Edit random map…" if index == _random_index else "Random map…", _profile)
 
 func _request(action: StringName) -> void:
 	if _waiting: return
@@ -257,6 +363,7 @@ func set_waiting(waiting: bool) -> void:
 	_host.disabled = waiting or (no_maps and save_path.is_empty())
 	if _join != null: _join.disabled = waiting
 	if _load != null: _load.disabled = waiting
+	if _random != null: _random.disabled = waiting
 	for control: OptionButton in [_maps, _difficulty]:
 		control.disabled = waiting or no_maps
 	_address.editable = not waiting
@@ -282,8 +389,10 @@ func _refresh_sessions() -> void:
 	_sessions.add_item(ELRemakeText.t("No waiting LAN games", _profile))
 	for id: String in _discovery.sessions:
 		var session: Dictionary = _discovery.sessions[id]
-		if not _map_titles.has(session.location): continue
-		var caption := tr("%s · Day %d · %s:%d") % [_map_titles[session.location], session.detail, session.address, session.port]
+		var title_text: String = _map_titles.get(session.location, "")
+		if ELFirstRandomMap.is_random_id(session.location): title_text = ELRemakeText.t("Random map", _profile)
+		if title_text.is_empty(): continue
+		var caption := tr("%s · Day %d · %s:%d") % [title_text, session.detail, session.address, session.port]
 		_sessions.add_item(caption)
 		var index := _sessions.item_count - 1
 		_sessions.set_item_metadata(index, id)

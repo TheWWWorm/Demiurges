@@ -44,6 +44,9 @@ func _run() -> void:
 		for part: Callable in [_stasis, _jumpers, _revival, _dead_on_arrival, _paralysis, _irritation]:
 			await _clear(view)
 			await part.call(view, edition)
+		if edition == "el1":
+			await _clear(view)
+			await _early_entrance(view)
 		view.queue_free()
 		await process_frame
 		await process_frame
@@ -195,6 +198,28 @@ func _revival(view: Node, edition: String) -> void:
 	check(await _idle(view), "%s: Body Exchange settles" % edition)
 	check(_when("GreenSummon", id) >= _when("PosSorcery", 0) - 0.05 and _when("PosSorcery", 0) >= 0.0 and view.models[id].visible,
 		"%s: it rises in its summon effect with the spell's own effects (%.2f, %.2f)" % [edition, _when("PosSorcery", 0), _when("GreenSummon", id)])
+
+## A Huntress can finish her entrance just before Fury of Nature lands.
+## A console command in a replay can add her while the spell is in flight.
+func _early_entrance(view: Node) -> void:
+	var duel: ELDuel = view.duel
+	await _add(view, "SPFG", 1)
+	var id := duel.next_id
+	if not duel.cast_free(0, "FRNT", [], true) or not duel.console_action({"op": "creature", "side": 0, "card": "WNHR"}) \
+			or not duel.end_phase() or not view.models.has(id):
+		check(false, "el1: a Huntress arrives during Fury of Nature (%s)" % duel.error)
+		return
+	# Finish the entrance before the spell timer regardless of frame rate.
+	view._step_arrivals(true)
+	var model: ELModel = view.models[id]
+	check(model.clip == "usummon" and view.shown_creature(id).is_empty(), "el1: the earlier hit still holds the Huntress's stats")
+	model._process(model.clip_seconds("usummon") + 0.1)
+	var from: float = view.elapsed
+	while view.elapsed - from < 10.0 and not view._ai_may_act():
+		view.ai_clock = -1000.0
+		await process_frame
+	check(is_instance_valid(model) and model.clip != "usummon" and view._ai_may_act() and duel.active_side() == 1,
+		"el1: the Huntress settles and the opponent can act once the earlier hit lands")
 
 func _dead_on_arrival(view: Node, edition: String) -> void:
 	var duel: ELDuel = view.duel

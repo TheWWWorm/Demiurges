@@ -11,9 +11,6 @@ var pieces := {"normal": [], "hover": [], "pressed": [], "push": []}
 ## Shutter frames Phase2 (open) .. Phase6 (closed).
 var phases: Array = [[], [], [], [], []]
 var shutter := false
-## The battle buttons light their "Push" frame under the pointer as well as
-## while pressed.
-var push_on_hover := false
 ## Draws for another button (its state, hover and press) without taking input.
 var mirror: BaseButton
 ## 0 open .. 5 fully closed.
@@ -107,19 +104,22 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_READY: set_process(shutter or mirror != null)
 
+## The combat panel already shows the raised faces. Hover adds their light
+## even when there is no separate "Free" piece to draw underneath (#517).
+func _face_layers(mode: DrawMode) -> Array[String]:
+	if mode == DRAW_PRESSED or mode == DRAW_HOVER_PRESSED: return ["pressed"]
+	if mode == DRAW_DISABLED and push_when_disabled: return ["push"]
+	var rest := "push" if push_at_rest and pieces.normal.is_empty() else "normal"
+	if mode == DRAW_HOVER: return [rest, "hover"]
+	return [rest]
+
 func _draw() -> void:
 	if has_shutter() and closing > 0.0:
 		for piece: Dictionary in phases[clampi(ceili(closing) - 1, 0, 4)]:
 			if piece.texture != null: draw_texture_rect_region(piece.texture, piece.destination, piece.source)
 		return
 	var mode := mirror.get_draw_mode() if mirror != null else get_draw_mode()
-	var states: Array[String] = ["normal"]
-	match mode:
-		DRAW_HOVER: states.assign(["push", "hover"] if push_on_hover else ["normal", "hover"])
-		DRAW_PRESSED, DRAW_HOVER_PRESSED: states = ["pressed"]
-		DRAW_DISABLED: if push_when_disabled: states = ["push"]
-	if push_at_rest and pieces.normal.is_empty() and states[0] == "normal": states[0] = "push"
-	for state in states:
+	for state in _face_layers(mode):
 		for piece: Dictionary in pieces[state]:
 			if piece.texture != null: draw_texture_rect_region(piece.texture, piece.destination, piece.source)
 	if dim_disabled and mode == DRAW_DISABLED: draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.3))

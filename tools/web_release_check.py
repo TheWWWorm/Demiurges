@@ -90,7 +90,9 @@ def staging(temp):
             check((stage / name).is_file(), f'staging: {name} is staged')
     runtime = sorted({line.split('res://', 1)[1].split('/')[0].split('"')[0]
                       for path in (project / 'src').rglob('*.gd') for line in path.read_text(encoding='utf-8').splitlines()
-                      if 'res://' in line and not line.lstrip().startswith('#')})
+                      if 'res://' in line and not line.lstrip().startswith('#')
+                      and '"res://menu/diamanda.scn"' not in line})
+    check(not (stage / 'menu/diamanda.scn').exists(), 'staging: desktop menu scene stays out of web and mobile')
     unstaged = [name for name in runtime if name and not (stage / name).exists() and name != '.local_profiles.json']
     check(not unstaged, 'staging: every res:// folder the scripts name is staged ' + ', '.join(unstaged))
     text = [p for p in (stage / 'web').iterdir() if p.suffix in export_mobile.TEXT_SUFFIXES]

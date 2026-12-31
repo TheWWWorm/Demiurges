@@ -23,6 +23,7 @@ var battle_started := false
 var presentation_ready: Callable
 var site_notice_open: Callable
 var _setup := {}
+var _checkpoint_map_hash := ""
 var _restored_host := {}
 var _codec := ELAdventureSave.new()
 var _next_world := {}
@@ -146,7 +147,8 @@ func host_saved(restored: Dictionary, port: int, advertise := false) -> Error:
 	open.assign(players.filter(func(player: int): return ELFirstScenario.alive(world, player)))
 	link.seat_fixed = true
 	return link.host(profile, world.map.id, port, open, world.difficulty, world.seed_value,
-		world.day, int(restored.get("turn_seconds", 0)), int(restored.get("combat_seconds", 0)), advertise)
+		world.day, int(restored.get("turn_seconds", 0)), int(restored.get("combat_seconds", 0)), advertise,
+		world.map if ELFirstRandomMap.is_random_id(world.map.id) else null)
 
 ## The host starts the match with the people in the room.
 func begin() -> bool:
@@ -220,17 +222,24 @@ func commander_title(player: int) -> String:
 	return title if name.is_empty() else "%s (%s)" % [name, title]
 
 func _new_host_world(setup: Dictionary) -> Dictionary:
-	var map := ELAdventureMap.new()
+	var map := link.generated_map
+	if map == null:
+		map = ELAdventureMap.new()
+		if not map.load_map(profile, setup.map): return {}
 	var world := ELAdventureSession.new()
 	var next := ELAdventureDirector.new()
-	if not map.load_map(profile, setup.map) or not world.start(map, setup.difficulty, setup.seed, "", link.local_player) or not next.build(world):
+	if not world.start(map, setup.difficulty, setup.seed, "", link.local_player) or not next.build(world):
 		world.close()
 		return {}
 	return {"state": world, "director": next, "camera": {}}
 
 func _started(setup: Dictionary) -> void:
 	_setup = setup
-	if not link.is_host: return
+	if not link.is_host:
+		# Checkpoints use the save format, whose original random map hash
+		# predates the additional terrain fields checked by the room.
+		_checkpoint_map_hash = ELFirstRandomMap.content_hash(link.generated_map) if link.generated_map != null else setup.map_hash
+		return
 	var restored := _restored_host if not _restored_host.is_empty() else _new_host_world(setup)
 	_restored_host = {}
 	if restored.is_empty():
@@ -699,7 +708,8 @@ func _open_snapshot() -> void:
 	var document := _next_world
 	_next_world = {}
 	var raw: Dictionary = document.world
-	if raw.get("map") != _setup.map or raw.get("world", {}).get("day") != _receiving_day or raw.get("world", {}).get("current_player") != link.local_player:
+	if (raw.get("map") != _setup.map or raw.get("map_hash") != _checkpoint_map_hash
+		or raw.get("world", {}).get("day") != _receiving_day or raw.get("world", {}).get("current_player") != link.local_player):
 		link.abort("The strategic checkpoint does not match this map or commander.")
 		return
 	var restored := _codec.decode(raw, {"el1": profile})

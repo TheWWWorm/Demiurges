@@ -33,6 +33,8 @@ func _run() -> void:
 	var second := ELProfile.new()
 	if second.mount("el2", ROOT + " II"):
 		await _gesture_glow(second, ["Konnar", "he204", "Heroes/Alpha\\smRedHeroMaleWarrior00", "Heroes/RedWarriorTransport00"])
+		await _actor(second, ["Black Lord", "he722", "Heroes/Alpha\\BlackLord", ""])
+		await _actor(second, ["Diamanda", "he716", "Heroes/Diamanda03", ""])
 	else: print("SKIP: EL2 installed assets unavailable: " + second.error)
 	print("MAP ACTOR IDLE: %d checks, %d failures" % [checks, failures])
 	quit(0 if failures == 0 else 1)
@@ -191,6 +193,8 @@ func _actor(profile: ELProfile, fixture: Array, require_glow := true) -> void:
 	var best_frame := -1
 	if not effect.is_empty():
 		var source: ELParticleFile = effect.file
+		if source.loop_end > 0 and source.frames > source.loop_end + 1 and model.clip_frames() > source.loop_end + 2:
+			_actor_track(label, model, effects, name)
 		var biggest := -1
 		for frame in source.frames:
 			var count: int = source.starts[frame + 1] - source.starts[frame]
@@ -248,3 +252,30 @@ func _actor(profile: ELProfile, fixture: Array, require_glow := true) -> void:
 	check(not effects.effects.has(name), label + " an off-camera actor does not start particles")
 	world.free()
 	await process_frame
+
+## A loop mark may lie inside a single pose track (#518). Follow each pose
+## past it, including Black Lord's empty frames and Diamanda's held pose.
+func _actor_track(label: String, model: ELModel, effects: ELAdventureEffects, name: String) -> void:
+	var effect: Dictionary = effects.effects[name]
+	var source: ELParticleFile = effect.file
+	var late := 0
+	var extra := 0
+	var sampled := 0
+	model.set_process(true)
+	model.idle_specials = false
+	model.speed = 1.5
+	var delta := 1.0 / (model.fps * model.speed)
+	for tick in model.clip_frames() - 2:
+		model._process(delta)
+		effects._advance(name, delta)
+		if model.frame < source.loop_end: continue
+		var at := mini(int(model.frame), source.frames - 1)
+		if effect.frame != at: late += 1
+		var count := source.starts[at + 1] - source.starts[at]
+		extra = maxi(extra, absi(effect.node.multimesh.visible_instance_count - count))
+		sampled += 1
+	check(sampled > 0 and late == 0, "%s keeps its glow in step at 1.5× speed (%d of %d out of sync)" % [label, late, sampled])
+	check(extra == 0, "%s draws only the current pose past the loop mark (maximum count error %d)" % [label, extra])
+	model.set_process(false)
+	model.speed = 1.0
+	effect.elapsed = 0.0

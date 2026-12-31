@@ -1,5 +1,5 @@
 extends SceneTree
-## Etherlords I strategic games between several people: one host and two to
+## Etherlords I strategic games between several people: one host and one to
 ## seven guests in this process, each a whole ELStrategicSession, without the
 ## map's graphics. Needs the first game's files:
 ##   godot --headless --path game --script ../tools/strategic_check.gd -- [--el1=<folder>] [--only=<part>] [--relay=<ws url>]
@@ -7,9 +7,10 @@ extends SceneTree
 ## They don't depend on each other and can run at the same time. With --relay
 ## the sessions meet by room code on that server instead of directly.
 
-const PARTS := ["room", "day", "battles", "leaves", "planning", "clock", "silent", "bad", "saves", "full", "defeat", "last", "night", "emotes"]
+const PARTS := ["room", "day", "battles", "leaves", "planning", "clock", "silent", "bad", "saves", "full", "defeat", "last", "night", "emotes", "random", "readiness"]
 const MAP := "mmission07"
 const BIG_MAP := "mmission06"
+const RANDOM_OPTIONS := {"size": 64, "players": 3, "seed": "network-check", "faction": "Blue"}
 
 var failures: Array[String] = []
 var profile: ELProfile
@@ -127,16 +128,19 @@ func _open_seats(map_id: String) -> Array[int]:
 func _port() -> int:
 	return 27400 + PARTS.find(_part) * 4
 
-func _connect_guests(host: ELStrategicSession, count: int) -> bool:
+func _connect_guests(host: ELStrategicSession, count: int, installed: ELProfile = null) -> bool:
 	if not host.link.relay_room.is_empty():
 		await _until(func(): return host.link._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED, 15.0)
 	for index in count:
 		var guest := _session()
+		if installed != null: guest.profile = installed
 		guest.link.player_name = "Guest %d" % (index + 1)
 		guest.link.relay_room = host.link.relay_room
-		if guest.link.join(profile, "127.0.0.1", _port()) != OK: return false
+		if guest.link.join(guest.profile, "127.0.0.1", _port()) != OK: return false
 		# One after another, so the seats are known.
-		if not await _until(func(): return guest.link.in_room() and host.link.roster.size() == index + 2, 20.0): return false
+		var wait := ELNetworkStrategy.GENERATION_TIMEOUT / 1000.0 if host.link.generated_map != null else 20.0
+		if not await _until(func(): return closed.has(guest) or (guest.link.in_room() and host.link.roster.size() == index + 2), wait): return false
+		if closed.has(guest): return false
 	return true
 
 ## A match with `count` guests, all in the first castles of the map.
@@ -257,6 +261,19 @@ func _same_worlds(when: String) -> void:
 func _nobody_closed() -> bool:
 	return closed.is_empty()
 
+## Exercise the same button signal and synchronous roster change as a click.
+## The room must keep the emitter alive until the signal has returned (#513).
+func _press_castle(room: ELStrategicRoom, seat: int) -> void:
+	var button := room._castles.get_node("Castle%d" % seat) as Button
+	if button == null or button.disabled:
+		check(false, "the host can act on castle %d" % seat)
+		return
+	button.pressed.emit()
+	var updated := room._castles.get_node_or_null("Castle%d" % seat) as Button
+	check(is_instance_valid(button) and room._castles.get_child_count() == room.link.seats.size() * 3
+		and updated != null and updated.disabled == (room.link.local_player == seat),
+		"castle %d survives its pressed signal and the room updates every row" % seat)
+
 # --- Parts --------------------------------------------------------------------
 func _part_room() -> void:
 	var host := _session()
@@ -280,11 +297,17 @@ func _part_room() -> void:
 	guests[1].link.say("  Hello \n everyone ")
 	host.link.say("Hi")
 	check(await _until(func(): return heard.size() == 2, 5.0) and heard.has([seats[2], "Hello   everyone"]) and heard.has([seats[0], "Hi"]), "chat reaches the others (%s)" % str(heard))
-	host.link.kick(seats[2])
+	var room := ELStrategicRoom.new()
+	root.add_child(room)
+	room.build(profile, host.link, host.begin)
+	_press_castle(room, seats[2])
 	check(await _until(func(): return closed.has(guests[1]) and host.link.roster.size() == 3, 5.0) and closed.get(guests[1]) == ELNetworkStrategy.REJECTIONS.kicked, "the host removes a guest, who is told why (%s)" % closed.get(guests[1], ""))
-	guests[2].link.take_seat(seats[2])
+	# The relay can deliver the dismissal before the others' new roster.
+	check(await _until(func(): return guests[2].link.seat_of(seats[2]).is_empty(), 5.0) and guests[2].link.take_seat(seats[2]), "a guest sees and takes the newly vacated castle")
 	check(await _until(func(): return guests[2].link.local_player == seats[2] and guests[0].link.seat_of(seats[2]).get("name") == "Guest 3", 5.0), "a guest moves to the free castle")
-	check(host.link.take_seat(seats[3]) and await _until(func(): return guests[0].link.host_player == seats[3], 5.0), "the host moves too")
+	_press_castle(room, seats[3])
+	check(await _until(func(): return guests[0].link.host_player == seats[3], 5.0), "the host moves too")
+	room.queue_free()
 	check(not host.link.seat_of(seats[1]).get("agreed", true), "the host's move asks everyone to agree again")
 	guests[0].link.agree(true)
 	guests[2].link.agree(true)
@@ -299,6 +322,296 @@ func _part_room() -> void:
 	late.link.relay_room = host.link.relay_room
 	late.link.join(profile, "127.0.0.1", _port())
 	check(await _until(func(): return closed.has(late), 25.0) and closed.size() == 1 + 1, "nobody joins a running match (%s)" % closed.get(late, ""))
+
+func _load_save(owner: Node, path: String, results: Array) -> void:
+	results.append(await ELStrategicLobby.read_save(owner, path, profile))
+
+func _build_map(config: Dictionary, results: Array) -> void:
+	results.append(await ELFirstRandomMap.new().generate_async(profile, config))
+
+## The guest has a verified world in the two-entry cache. One different
+## preview is still running and a cold save was queued, then canceled.
+## Building that save anyway would evict the world the guest just joined
+## and make the first checkpoint generate it synchronously.
+func _cancel_queued_save(path: String) -> void:
+	# Two small legacy recipes keep the queue distinct from the current save.
+	var recipe := ELFirstRandomMap.normalize({"version": 1, "seed": "steam-compatibility", "size": 64, "players": 2})
+	var map := await ELFirstRandomMap.new().generate_async(profile, recipe)
+	var host := _session()
+	if map == null or host.link.host(profile, map.id, _port(), ELNetworkStrategy.authored_seats(map),
+		1, ELFirstRandomMap.seed_for_config(recipe), 1, 0, 0, false, map) != OK:
+		check(false, "the cached guest room opens")
+		await _drop_all()
+		return
+	var other := []
+	_build_map(recipe.merged({"version": 2, "layout": "archipelago", "naval": true}, true), other)
+	var cancelled := []
+	_load_save(root, path, cancelled)
+	var wait := root.get_node_or_null("StrategicMapLoad") as AcceptDialog
+	check(wait != null and wait.visible and other.is_empty() and cancelled.is_empty(), "a different cold save is queued")
+	if wait != null: wait.get_ok_button().pressed.emit()
+	var joined := await _connect_guests(host, 1)
+	var idle := await _until(func(): return not ELFirstRandomMap.Build.active.has(profile.generation), 60.0)
+	check(idle and other.size() == 1 and other[0] != null and cancelled == [{}]
+		and ELFirstRandomMap.new()._lookup(profile, ELFirstRandomMap.normalize(RANDOM_OPTIONS)) == null,
+		"Back prevents the queued save from generating after the running preview")
+	check(joined and ELFirstRandomMap.new()._lookup(profile, recipe) != null and await _begin(),
+		"the verified map stays cached through the first guest checkpoint")
+	await _drop_all()
+
+## A generated world through the real setup controls. The guest has a
+## separately mounted profile and cannot borrow the host's cached preview.
+func _part_random() -> void:
+	var guest_profile := ELProfile.new()
+	if not guest_profile.mount("el1", profile.root):
+		check(false, "the guest mounts its own game data")
+		return
+	var lobby := ELStrategicLobby.new()
+	root.add_child(lobby)
+	lobby.build(profile)
+	lobby.popup_centered(lobby.min_size)
+	lobby._random.pressed.emit()
+	var dialog := lobby.get_node_or_null("StrategicRandomSetup") as ELFirstRandomMapScreen
+	if dialog == null or not dialog.visible:
+		check(false, "the random setup opens from strategic multiplayer")
+		lobby.queue_free()
+		return
+	check(dialog.find_child("WeeklyEvents", true, false) == null and not dialog._fields.has("world_ai"),
+		"only rules used in a network game are offered")
+	var config := ELFirstRandomMap.normalize(RANDOM_OPTIONS)
+	dialog.configuration = config
+	dialog._sync_fields()
+	dialog._difficulty.select(3)
+	await dialog._start()
+	var map := lobby.generated_map()
+	if map == null:
+		check(false, "the lobby selects the generated map")
+		lobby.queue_free()
+		return
+	var seats := lobby.open_seats()
+	check(seats == [1, 2, 3] and lobby._difficulty.selected == 3 and ELFirstRandomMap.configuration(map) == config,
+		"the selected map keeps its recipe, difficulty and all three seats")
+	await process_frame
+	lobby._random.pressed.emit()
+	dialog = lobby.get_node_or_null("StrategicRandomSetup") as ELFirstRandomMapScreen
+	if dialog == null or dialog.preview_map != map or dialog.options() != config:
+		check(false, "editing restores the selected preview")
+		lobby.queue_free()
+		return
+	dialog._seed.text = "discard this edit"
+	dialog.hide()
+	check(lobby.generated_map() == map and ELFirstRandomMap.configuration(map) == config,
+		"cancelling an edit leaves the selected world intact")
+	if lobby._random_index > 0:
+		lobby._maps.select(0)
+		lobby._maps.item_selected.emit(0)
+		check(lobby.generated_map() == null, "an installed mission never carries over the random map")
+		lobby._maps.select(lobby._random_index)
+		lobby._maps.item_selected.emit(lobby._random_index)
+		check(lobby.generated_map() == map, "the preview remains available in the mission list")
+	var host := _session()
+	if not _arg("relay", "").is_empty(): host.link.relay_room = ELRelayPeer.new_code()
+	var seed_value := ELFirstRandomMap.seed_for_config(config)
+	var opened_room := host.link.host(profile, map.id, _port(), seats, lobby._difficulty.selected, seed_value, 1, 0, 60, false, map)
+	lobby.queue_free()
+	check(opened_room == OK and host.link.take_seat(3), "the host chooses castle 3")
+	if opened_room == OK and host.link.relay_room.is_empty():
+		# Cancel before the guest owns a worker. A stale connection must
+		# not start a build after the earlier preview finishes.
+		var pending := ELFirstRandomMap.Build.new()
+		ELFirstRandomMap.Build.active[guest_profile.generation] = pending
+		var waiting := _session()
+		waiting.profile = guest_profile
+		check(waiting.link.join(guest_profile, "127.0.0.1", _port()) == OK
+			and await _until(func(): return waiting.link._state == ELNetworkStrategy.State.BUILDING),
+			"the guest waits for an earlier preview")
+		waiting.link.close()
+		ELFirstRandomMap.Build.active.erase(guest_profile.generation)
+		pending.finished.emit()
+		pending.free()
+		check(not ELFirstRandomMap.Build.active.has(guest_profile.generation)
+			and await _until(func(): return not host.link.waiting_for_map()), "a closed guest cannot launch a queued build")
+		sessions.erase(waiting)
+		waiting.queue_free()
+		if ELFirstRandomMap.Build.active.has(guest_profile.generation):
+			await ELFirstRandomMap.Build.active[guest_profile.generation].finished
+			ELFirstRandomMap._reused.clear()
+		# Close a connection mid-build, then reconnect on the same guest
+		# installation. A late result must not claim a seat for the old peer.
+		var cancelled := _session()
+		cancelled.profile = guest_profile
+		check(cancelled.link.join(guest_profile, "127.0.0.1", _port()) == OK
+			and await _until(func(): return cancelled.link._state == ELNetworkStrategy.State.BUILDING)
+			and host.link.waiting_for_map(), "the host can see a guest generating the map")
+		cancelled.link.close()
+		sessions.erase(cancelled)
+		cancelled.queue_free()
+		check(await _until(func(): return not host.link.waiting_for_map()) and host.link.roster.size() == 1,
+			"cancelling generation clears the waiting notice without occupying a castle")
+	if opened_room != OK or not await _connect_guests(host, 1, guest_profile):
+		check(false, "an independent guest verifies the map (%s)" % str(closed.values()))
+		return
+	var guest := sessions[1]
+	check(guest.link.generated_map != null and guest.link.generated_map.profile == guest_profile
+		and guest.link._setup.map_hash == ELFirstRandomMap.network_hash(map), "the guest reproduces the preview from the recipe")
+	# Both actions happen before the next network poll. The chat echo on
+	# the same reliable channel confirms the host processed the agreement.
+	var heard := []
+	guest.link.chat_received.connect(func(_seat: int, text: String): heard.append(text))
+	check(guest.link.agree(true) and host.link.take_seat(2) and guest.link.say("host moved")
+		and await _until(func(): return heard.has("host moved")) and guest.link.host_player == 2
+		and not host.link.can_begin(), "agreement in transit cannot confirm a different host castle")
+	check(host.link.take_seat(3) and await _until(func(): return guest.link.host_player == 3), "the host returns to castle 3")
+	check(guest.link.take_seat(2) and guest.link.agree(true) and guest.link.say("guest moved")
+		and await _until(func(): return heard.has("guest moved")) and guest.link.local_player == 2
+		and not host.link.can_begin(), "agreement before the seat reply cannot confirm a different guest castle")
+	check(guest.link.agree(true) and await _until(host.link.can_begin) and guest.link.agree(false)
+		and await _until(func(): return not host.link.can_begin()), "the guest can confirm the current castles and withdraw")
+	if not await _begin():
+		check(false, "both clients can plan on the generated map (%s)" % str(closed.values()))
+		return
+	check(host.link.players == [3, 2] and host.director.state.difficulty == 3 and not host.director.is_strategy_human(1),
+		"the two commanders keep their castles and the computer plays the third")
+	_same_worlds("on the generated map")
+	check(_end_all() and await _day(2), "the generated map reaches the next day")
+	_same_worlds("on day 2")
+	var name := "strategic random map check"
+	var path := ELSaveSlots.save_path("el1", name, ELSaveSlots.KIND_STRATEGIC)
+	var problem := host.save(name, {})
+	check(problem.is_empty(), "the host saves the generated map (%s)" % problem)
+	if not problem.is_empty(): return
+	await _drop_all()
+	# Rehost as after a restart. Neither peer can rely on the preview cache.
+	ELFirstRandomMap._reused.clear()
+	if _arg("relay", "").is_empty():
+		await _cancel_queued_save(path)
+		ELFirstRandomMap._reused.clear()
+	check(ELSaveSlots.list(profile, ELSaveSlots.KIND_STRATEGIC).any(func(row): return row.path == path and row.players == 3),
+		"the save list recognizes generated maps without an installed map file")
+	var document: Dictionary = ELAdventureSave.new().read_document(path)
+	document.world.random_map.config.erase("seed")
+	check(ELSaveSlots._strategy_header(document, profile).is_empty(), "a partial generated recipe cannot replace the saved world")
+	# Load from a cold cache. Back and leaving the save list must both
+	# discard late results, even if the player immediately tries again.
+	var cancelled_loads := []
+	var owner := Control.new()
+	root.add_child(owner)
+	_load_save(owner, path, cancelled_loads)
+	await process_frame
+	var waiting := owner.get_node_or_null("StrategicMapLoad") as AcceptDialog
+	check(waiting != null and waiting.visible and cancelled_loads.is_empty(), "the cold save keeps drawing frames while the map builds")
+	if waiting != null: waiting.get_ok_button().pressed.emit()
+	await process_frame
+	_load_save(owner, path, cancelled_loads)
+	owner.queue_free()
+	await process_frame
+	var restored := await ELStrategicLobby.read_save(root, path, profile)
+	check(cancelled_loads == [{}, {}], "Back and leaving the save list both discard a pending load")
+	DirAccess.remove_absolute(path)
+	if restored.is_empty() or restored.has("error"):
+		check(false, "the generated map reloads (%s)" % restored.get("error", "cancelled"))
+		return
+	var saved_lobby := ELStrategicLobby.new()
+	root.add_child(saved_lobby)
+	var details := ELSaveSlots.current_row(restored.state)
+	details.name = name
+	details.title = ELSaveSlots.random_title(profile, config)
+	saved_lobby.build(profile, path, ELSaveSlots.info(profile, details))
+	saved_lobby.popup_centered(saved_lobby.min_size)
+	await process_frame
+	check(saved_lobby.size.y <= 480 and saved_lobby._host.is_visible_in_tree() and not saved_lobby._host.disabled
+		and saved_lobby._host.get_global_rect().end.y <= saved_lobby.size.y, "saved details leave the Host button on screen")
+	saved_lobby.queue_free()
+	host = _session()
+	if not _arg("relay", "").is_empty(): host.link.relay_room = ELRelayPeer.new_code()
+	if host.host_saved(restored, _port()) != OK or not await _connect_guests(host, 1, guest_profile) or not await _begin():
+		check(false, "the saved random match resumes (%s)" % str(closed.values()))
+		return
+	check(host.link.current_day == 2 and sessions[1].link.local_player == 2 and host.link.players == [3, 2]
+		and host._setup.combat_seconds == 60, "the resumed match keeps its day, players and time limit")
+	_same_worlds("after restarting the room")
+	check(_end_all() and await _day(3) and closed.is_empty(), "the resumed players can finish another day")
+	await _drop_all()
+	# A different fingerprint must stop the guest before it takes a seat.
+	host = _session()
+	if not _arg("relay", "").is_empty(): host.link.relay_room = ELRelayPeer.new_code()
+	var altered := ELFirstRandomMap.copy_map(map)
+	altered.relief.append(1)
+	check(ELFirstRandomMap.content_hash(altered) == ELFirstRandomMap.content_hash(map)
+		and ELFirstRandomMap.network_hash(altered) != ELFirstRandomMap.network_hash(map), "the room checks relief as well as the save fingerprint")
+	if host.link.host(profile, map.id, _port(), seats, 1, seed_value, 1, 0, 0, false, altered) != OK:
+		check(false, "the verification room opens")
+		return
+	check(not await _connect_guests(host, 1, guest_profile) and closed.values().has(ELNetworkStrategy.REJECTIONS.random)
+		and host.link.roster.size() == 1, "a different world is refused before joining")
+
+## Hold the last guest between hello and verification. None of the ways out
+## of that state should need a seated player to toggle their agreement.
+func _unfinished_join(host: ELNetworkStrategy, room: ELStrategicRoom, reason: String) -> void:
+	var guest := ELNetworkStrategy.new()
+	guest.relay_room = host.relay_room
+	if guest.join(profile, "127.0.0.1", _port()) != OK or not await _until(func():
+		guest.poll()
+		return guest._hello_sent):
+		check(false, "the guest connects before " + reason)
+		guest.close()
+		return
+	guest._flush()
+	check(await _until(host.waiting_for_map) and not host.can_begin() and room._start.disabled,
+		"the host waits for verification before " + reason)
+	match reason:
+		"cancel": guest.close()
+		"disconnect": guest._peer.close()
+		"mismatch":
+			guest._reject_map(ELNetworkStrategy.REJECTIONS.random)
+			guest._flush()
+		"timeout":
+			for pending: ELNetworkStrategy.Guest in host._guests.values():
+				if pending.stage == ELNetworkStrategy.Stage.MAP: pending.deadline = Time.get_ticks_msec() - 1
+	check(await _until(func(): return not host.waiting_for_map()) and host.can_begin()
+		and not room._start.disabled and host.roster.size() == 2, "Start recovers after " + reason)
+	if reason == "mismatch":
+		check(room._status.text == room.t(ELNetworkStrategy.REJECTIONS.random), "the host sees why verification failed")
+	elif reason == "timeout":
+		check(room._status.text == room.t("The other player did not finish connecting."), "the host sees the timeout")
+	guest.close()
+
+func _part_readiness() -> void:
+	var map := await ELFirstRandomMap.new().generate_async(profile, RANDOM_OPTIONS)
+	var installed := ELProfile.new()
+	var host := _session()
+	if not _arg("relay", "").is_empty(): host.link.relay_room = ELRelayPeer.new_code()
+	if map == null or not installed.mount("el1", profile.root) or host.link.host(profile, map.id, _port(),
+		ELNetworkStrategy.authored_seats(map), 1, ELFirstRandomMap.seed_for_config(ELFirstRandomMap.configuration(map)),
+		1, 0, 0, false, map) != OK or not await _connect_guests(host, 1):
+		check(false, "the first guest joins with a cached map")
+		return
+	var room := ELStrategicRoom.new()
+	root.add_child(room)
+	room.build(profile, host.link, host.begin)
+	host.link.message.connect(room.say)
+	room.popup_centered(room.min_size)
+	check(sessions[1].link.agree(true) and await _until(host.link.can_begin) and not room._start.disabled,
+		"the host and first guest can start before another joins")
+	for reason: String in ["cancel", "disconnect", "mismatch", "timeout"]:
+		await _unfinished_join(host.link, room, reason)
+	var slow := _session()
+	slow.profile = installed
+	slow.link.relay_room = host.link.relay_room
+	slow.link.player_name = "Guest 2"
+	check(slow.link.join(installed, "127.0.0.1", _port()) == OK
+		and await _until(func(): return slow.link._state == ELNetworkStrategy.State.BUILDING)
+		and host.link.waiting_for_map() and room._start.disabled and not host.link.can_begin() and not host.begin(),
+		"the host cannot start the match while the last guest generates the map")
+	check(await _until(func(): return slow.link.in_room() or closed.has(slow), ELNetworkStrategy.GENERATION_TIMEOUT / 1000.0)
+		and host.link.roster.size() == 3 and not host.link.waiting_for_map() and room._start.disabled,
+		"the new guest must agree after generation")
+	var ready := slow.link.agree(true) and await _until(host.link.can_begin) and not room._start.disabled
+	room.queue_free()
+	if not ready or not host.begin() or not await _until(func(): return sessions.all(func(s): return s.can_plan()), 30.0):
+		check(false, "all three players can start and plan (%s)" % str(closed.values()))
+		return
+	_same_worlds("after the slow guest agreed")
 
 func _day_check(host: ELStrategicSession) -> void:
 	var a := sessions[1]

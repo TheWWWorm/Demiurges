@@ -20,11 +20,30 @@ func check(value: bool, message: String) -> void:
 func _frames(count := 4) -> void:
 	for i in count: await process_frame
 
+func _preview_cells() -> void:
+	var map := ELAdventureMap.new()
+	map.profile = Fixture.profile()
+	map.width = 5
+	map.height = 5
+	map.terrain.resize(36)
+	map.terrain[35] = ELTileSet.OPEN_WATER_KIND
+	map.roads.resize(25)
+	map.profile.tables.TerrObj["Bend"] = {"TileSize": [3, 2], "Substrate1": [0, 1, 1], "Substrate2": [0, 0, 1]}
+	map.objects.append({"group": "terrain_objects", "name": "Bend", "x": 1, "y": 1, "rotation": 4})
+	var overview := ELFirstRandomMapScreen._overview(map)
+	var image: Image = overview.image
+	var open := image.get_pixel(4, 10)
+	check(overview.cover == roundi(300.0 / 24.0), "cover counts solid cells and excludes the wet corner")
+	check(image.get_pixel(4, 7) == open, "the gap in a rotated prop stays open")
+	for pixel: Vector2i in [Vector2i(4, 4), Vector2i(7, 4), Vector2i(7, 7)]:
+		check(image.get_pixelv(pixel).v < open.v, "the rotated footprint shades cell center %s" % pixel)
+
 func _run() -> void:
+	_preview_cells()
 	root.gui_embed_subwindows = true
 	root.size = Vector2i(1000, 740)
 	var profile: ELProfile = Fixture.profile()
-	for language: String in ["en", "ru"]:
+	for language: String in ELRemakeText.LANGUAGES:
 		OS.set_environment("DEMIURGES_LANGUAGE", language)
 		ELRemakeText.use(profile)
 		for scale: Vector2i in [Vector2i.ZERO, Vector2i(1440, 900)]:
@@ -50,6 +69,24 @@ func _run() -> void:
 			screen._preset_selected(index)
 			check(not ELFirstRandomMap.normalize(screen.options()).is_empty(), language + ": preset %d normalizes" % index)
 		check(screen._seed.text == "ui-check-" + language, language + ": presets retain the chosen seed")
+		# A player can choose a preset midway through replacing the seed.
+		# Rejection at Generate must still leave the form editable.
+		for blank: String in ["", "   "]:
+			screen._seed.text = blank
+			screen._seed.text_changed.emit(blank)
+			var revision := screen._revision
+			screen._preset_selected(1)
+			check(screen._seed.text == blank and screen._revision > revision and not screen._syncing,
+				language + ": a preset accepts an unfinished seed without freezing the form")
+			var invalid: bool = await screen.generate_preview()
+			check(not invalid and screen.preview_map == null and not screen._busy, language + ": a blank seed cannot generate a map")
+			revision = screen._revision
+			screen._seed.text = "replacement"
+			screen._seed.text_changed.emit(screen._seed.text)
+			check(screen._revision > revision and not ELFirstRandomMap.normalize(screen.options()).is_empty(),
+				language + ": editing resumes after a rejected seed")
+			check(screen._presets.selected == 0 and screen._description.text == screen._t(ELFirstRandomMapScreen.CUSTOM_DESCRIPTION),
+				language + ": a custom map drops the preset description")
 		screen.configuration = ELFirstRandomMap.defaults()
 		screen.configuration.merge({"seed": "ui-check-" + language, "size": 64, "players": 2, "faction": "Blue", "layout": "archipelago", "naval": true, "water": "normal", "coast": "rugged"}, true)
 		screen._sync_fields()
@@ -65,6 +102,12 @@ func _run() -> void:
 		screen._code.text = "not a configuration"
 		screen.load_setup()
 		check(screen.options() == before, language + ": bad setup leaves fields untouched")
+		var mission := ELFirstRandomMap.defaults()
+		mission.scenario = ELRestoredMissions.EVIL_DALE
+		screen._code.text = ELFirstRandomMapScreen.CODE_PREFIX + Marshalls.utf8_to_base64(JSON.stringify(mission))
+		screen.load_setup()
+		check(screen.options() == before and not screen.configuration.has("scenario"),
+			language + ": restored mission rules cannot be silently lost on import")
 		for version: int in range(1, ELFirstRandomMap.VERSION):
 			var legacy := ELFirstRandomMap.defaults(version)
 			legacy.seed = "old-shape-recipe"
@@ -84,7 +127,27 @@ func _run() -> void:
 		if built:
 			check(screen.preview_map.players.size() == 2, language + ": preview matches player count")
 			check(ELFirstRandomMap.configuration(screen.preview_map) == before, language + ": preview matches exact recipe")
-		# Keep the narrow supported game window usable in both languages.
+			var summary := screen._summary.text.split("\n")
+			var budget := int(screen.report.wilderness_travel_ap)
+			check(summary.size() == 3 and summary[1].contains(str(budget)) and summary[2].contains("%"),
+				language + ": preview reports the actual land travel limit and scenery cover")
+			var sync := ELFirstRandomMap.new().generate(profile, before)
+			var replay := ELFirstRandomMap.new().generate_reused(profile, before)
+			var fingerprint := ELFirstRandomMapV2.content_hash(screen.preview_map)
+			check(screen.preview_map.profile == profile and ELFirstRandomMapV2.content_hash(sync) == fingerprint,
+				language + ": the background preview reproduces the regular generator on the mounted profile")
+			check(replay != screen.preview_map and ELFirstRandomMapV2.content_hash(replay) == fingerprint,
+				language + ": starting a preview gets an independent copy of the same world")
+			replay.terrain[0] ^= 1
+			replay.relief.append(1)
+			if replay.has_meta("wilderness_detail"):
+				var detail: PackedByteArray = replay.get_meta("wilderness_detail")
+				detail.append(1)
+			var cached := ELFirstRandomMap.new().generate_reused(profile, before)
+			check(ELFirstRandomMapV2.content_hash(screen.preview_map) == fingerprint and ELFirstRandomMapV2.content_hash(cached) == fingerprint,
+				language + ": changing terrain buffers in one copy leaves the preview and cache untouched")
+			_check_cached_join(profile, before, cached, language)
+		# Keep the narrow supported game window usable in every language.
 		root.size = Vector2i(800, 600)
 		screen.size = Vector2i(740, 550)
 		await _frames()
@@ -93,8 +156,13 @@ func _run() -> void:
 		for button: Button in [screen._generate, screen._play]:
 			check(bounds.encloses(button.get_global_rect()), language + ": action remains inside dialog: " + button.name)
 		check(screen._preview.size.x > 100 and screen._preview.size.y > 100, language + ": map preview remains useful at 800 by 600")
-		screen._changed()
+		screen._seed.text = "new seed"
+		screen._seed.text_changed.emit(screen._seed.text)
 		check(screen.preview_map == null, language + ": changed settings invalidate the old preview")
+		check(screen._summary.tooltip_text.is_empty(), language + ": the tooltip drops stale map statistics")
+		await _cancel_waiting_preview(screen, before.seed, language)
+		screen._seed.text = before.seed
+		screen._seed.text_changed.emit(screen._seed.text)
 		var captured: Array = []
 		screen.requested.connect(func(config: Dictionary, level: int, ai: Dictionary): captured.append([config, level, ai]))
 		screen._start()
@@ -116,6 +184,52 @@ func _run() -> void:
 	ELRemakeText.release()
 	print("FIRST RANDOM MAP UI: %d checks, %d failures" % [checks, failures.size()])
 	quit(0 if failures.is_empty() else 1)
+
+func _ask_for_map(profile: ELProfile, settings: Dictionary, result: Array) -> void:
+	var map := await ELFirstRandomMap.new().generate_async(profile, settings)
+	result.append(map)
+
+func _cancel_waiting_preview(screen: ELFirstRandomMapScreen, cached_seed: String, language: String) -> void:
+	# Another job owns the worker. Editing or closing after the preview
+	# has queued must not start a build when that worker becomes free.
+	var generation := screen.profile.generation
+	for action: String in ["edit", "close"]:
+		screen._seed.text = "queued-" + action
+		screen._seed.text_changed.emit(screen._seed.text)
+		var pending := ELFirstRandomMap.Build.new()
+		ELFirstRandomMap.Build.active[generation] = pending
+		screen.generate_preview()
+		await _frames(2)
+		check(screen._busy, language + ": the preview is waiting for its turn")
+		if action == "edit":
+			screen._seed.text = cached_seed
+			screen._seed.text_changed.emit(screen._seed.text)
+			screen.generate_preview()
+			await _frames(2)
+			check(not screen._busy and screen.preview_map != null, language + ": a cached replacement can open immediately")
+		else: screen.hide()
+		var current := screen.preview_map
+		ELFirstRandomMap.Build.active.erase(generation)
+		pending.finished.emit()
+		pending.free()
+		check(not ELFirstRandomMap.Build.active.has(generation) and not screen._busy and screen.preview_map == current,
+			language + ": " + action + " discards the queued preview without starting another build")
+		if ELFirstRandomMap.Build.active.has(generation): await ELFirstRandomMap.Build.active[generation].finished
+		if not screen.visible: screen.popup_centered_clamped(Vector2i(740, 550), 0.94)
+
+func _check_cached_join(profile: ELProfile, settings: Dictionary, cached: ELAdventureMap, language: String) -> void:
+	# Another map is still generating after closing its dialog. Hold
+	# the worker's completion signal until the cached request returns.
+	var pending := ELFirstRandomMap.Build.new()
+	ELFirstRandomMap.Build.active[profile.generation] = pending
+	var result := []
+	_ask_for_map(profile, settings, result)
+	var immediate := not result.is_empty()
+	ELFirstRandomMap.Build.active.erase(profile.generation)
+	pending.finished.emit()
+	pending.free()
+	check(immediate and result.size() == 1 and result[0] != cached and ELFirstRandomMap.network_hash(result[0]) == ELFirstRandomMap.network_hash(cached),
+		language + ": a cached join need not wait for a different map")
 
 func _first_open_bounds(profile: ELProfile, language: String, scale: Vector2i) -> void:
 	root.size = Vector2i(800, 600)

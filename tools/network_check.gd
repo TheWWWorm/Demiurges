@@ -60,7 +60,7 @@ func _wait(cond: Callable, polls: Array[Callable], seconds := 20.0) -> bool:
 		OS.delay_msec(5)
 	return false
 
-## --only=rules, table, leaves, rated, rated_first, rated_table, direct or relay runs that
+## --only=rules, table, leaves, rated, rated_first, rated_table, verdict, direct or relay runs that
 ## part alone; only the two rated ones must not run at the same time as others
 ## of their kind on one server.
 func _run() -> void:
@@ -86,6 +86,7 @@ func _run() -> void:
 			_table_rules(el2)
 		if only in ["", "table"]: await _table(el2)
 		if only in ["", "leaves"]: await _table_leaves(el2)
+		if only == "verdict" or (only in ["", "relay"] and not strategic_only): await _verdicts(el2)
 		if not rated.is_empty() and only in ["", "rated"]: await _rated(el2, "separate")
 		if not rated.is_empty() and only in ["", "rated_first"] and el1 != null: await _rated(el1, "first_duel")
 		if not rated.is_empty() and only in ["", "rated_table"]: await _rated_table(el2)
@@ -106,6 +107,15 @@ func _run() -> void:
 		if el2 != null and all:
 			_room = ELRelayPeer.new_code() if not mode.is_empty() else ""
 			await _duel(el2, 27285)
+			if not mode.is_empty():
+				for first in 2:
+					_room = ELRelayPeer.new_code()
+					await _return_between_rounds(el2, first)
+				if _local_relay != null:
+					_room = ELRelayPeer.new_code()
+					await _return_between_rounds(el2, 0, true)
+					_room = ELRelayPeer.new_code()
+					await _return_between_rounds(el2, 1, false, true)
 			for sealed: int in [ELSealed.SAME, ELSealed.SEPARATE]:
 				_room = ELRelayPeer.new_code() if not mode.is_empty() else ""
 				await _sealed_duel(el2, 27286 + sealed, sealed)
@@ -262,6 +272,148 @@ func _duel(profile: ELProfile, port: int) -> void:
 	if host.live and guest.live:
 		await _duel_rejoin(profile, port, tag, host, guest, log)
 	guest.close(); host.close()
+	if profile.id == "el2" and _room.is_empty():
+		await _lost_lan_result(profile, port, deck, arenas[0], level)
+		await _lost_lan_result(profile, port, deck, arenas[0], level, true)
+
+## A guest can see a winning spell finish before the host accepts it. The
+## clock may have ended the phase at the same sequence number instead.
+func _verdicts(profile: ELProfile) -> void:
+	var shipped := ELDuelPresets.shipped(profile)
+	var level := ELDuelCosts.resource_levels(profile).y - 1
+	var deck := ""
+	for preset: Dictionary in shipped:
+		if ELDuelMatch.side_valid(shipped, preset, level):
+			deck = String(preset.id)
+			break
+	for mode: String in ["delayed", "legacy", "clock", "silent", "expire", "quit", "menu"]:
+		if mode == "silent" and _local_relay == null: continue
+		_room = ELRelayPeer.new_code()
+		var host := ELNetworkDuel.new()
+		var guest := ELNetworkDuel.new()
+		host.relay_room = _room
+		guest.relay_room = _room
+		guest.offer_received.connect(func(_a, _b, _c, _d, _e): guest.confirm_preset(deck), CONNECT_ONE_SHOT)
+		var polls: Array[Callable] = [host.poll.bind(true), guest.poll.bind(true)]
+		host.host(profile, ELNetworkDuel.PORT, deck, ELDuelMatch.arenas(profile)[0], level, 1, false, 10)
+		await _hosted(host)
+		guest.join(profile, "", ELNetworkDuel.PORT)
+		if await _wait(func(): return host.live and guest.live, polls):
+			await _verdict(host, guest, polls, mode)
+		else: check(false, "%s verdict: could not start" % mode)
+		guest.close()
+		host.close()
+
+func _verdict(host: ELNetworkDuel, guest: ELNetworkDuel, polls: Array[Callable], mode: String) -> void:
+	var tag := "%s verdict: " % mode
+	for i in 6:
+		if guest.duel.active_side() == 1 and guest.duel.phase == ELDuel.Phase.ATTACK: break
+		await _phases(host, guest, polls, 1)
+	for link: ELNetworkDuel in [host, guest]:
+		link.duel.heroes[0].health = 1
+		link.duel.heroes[1].mana = 10
+		link.duel._give_card(1, "ZAPP")
+		if mode == "legacy": link._receive(["chat", "", [ELNetworkDuel.EMOTES]])
+	if mode == "silent": _local_relay.cut(_room, false, true)
+	if not guest.duel.cast(guest.duel.heroes[1].hand.size() - 1, 0) or not guest.match_state.finished() or guest.match_state.result(1) != 1:
+		return check(false, tag + "the guest could not make the deciding move")
+	if mode == "legacy":
+		check(not guest.waiting_for_result() and await _wait(func(): return host.match_state.finished(), polls, 3.0), tag + "no receipt needed from an older host")
+		return
+	check(guest.waiting_for_result() and guest.rejoin_time_remaining() > 0, tag + "the guest awaits the host")
+	match mode:
+		"clock", "silent":
+			host._force_phase_end()
+			check(host._sequence == guest._sequence and host._digest() != guest._digest(), tag + "the host ended the same phase first")
+			if mode == "silent": _cut(guest, false, true)
+			var restored := func() -> bool:
+				return host.live and guest.live and host._rejoin_deadline == 0 and not guest.waiting_for_result() and not guest.match_state.finished() and host._digest() == guest._digest()
+			var back := await _wait(restored, polls, 6.0)
+			check(back, tag + "the disputed win is discarded and the host's position restored")
+			if back: check(await _phases(host, guest, polls, 1) == 1 and host._digest() == guest._digest(), tag + "play continues in sync")
+		"delayed":
+			# The host returns to the menu before the guest polls again.
+			check(await _wait(func(): return host.match_state.finished(), [host.poll.bind(true)], 3.0), tag + "host received the final move")
+			host.leave()
+			check(host.live and not host.waiting_for_result(), tag + "host leaves without blocking or closing the guest's room")
+			var watching: Array[Callable] = [guest.poll.bind(true)]
+			var delivered := await _wait(func(): return not guest.waiting_for_result() and not host.live, watching, 3.0)
+			check(delivered and guest.match_state != null and guest.match_state.result(1) == 1, tag + "the guest gets confirmation before the room closes")
+		_: await _end_verdict(host, guest, mode, tag)
+
+## Only the reporting and exit paths of the actual online client are needed.
+class VerdictView extends Node:
+	var network_duel: ELNetworkDuel
+	var front_menu: ELFrontMenu
+	var game_console := self
+	func refresh_chat() -> void: pass
+	func _close_round_deck() -> void: pass
+
+class VerdictReports extends ELLadder:
+	var sent := []
+	func report(_id: int, result: int) -> void: sent.append(result)
+
+func _end_verdict(host: ELNetworkDuel, guest: ELNetworkDuel, mode: String, tag: String) -> void:
+	var client := VerdictView.new()
+	var reports := VerdictReports.new()
+	var online := ELOnlineGames.new()
+	client.network_duel = guest
+	online.build(client)
+	online.ladder = reports
+	online.meeting = {"match": 1, "over": false, "live": true, "role": "guest"}
+	guest.closed.connect(online._link_closed)
+	client.add_child(online)
+	root.add_child(client)
+	if mode == "expire":
+		guest._verdict_deadline = Time.get_ticks_msec() - 1
+		guest.poll(true)
+		check(guest.ending == "unconfirmed" and guest.match_state == null and not online.active(), tag + "no endless wait or speculative replay")
+	if mode == "menu":
+		online.give_up()
+		check(guest.live and guest._finish_deadline > 0, tag + "returning to the menu keeps delivery running")
+	client.free()
+	if mode == "menu": ELNetworkDuel.close_deliveries()
+	check(reports.sent == [2] and not guest.live and guest._finish_deadline == 0, tag + "no win reported and no orphaned delivery")
+	if mode == "quit" and _local_relay == null:
+		# A separate local Worker can keep serving messages during shutdown.
+		var sent := await _wait(func(): return host.match_state != null and host.match_state.finished(), [host.poll.bind(true)], 3.0)
+		check(sent, tag + "the final move was flushed to the host")
+
+## A LAN guest comes back by address. The host can win or lose on their
+## own turn while the guest is offline, then immediately press OK.
+func _lost_lan_result(profile: ELProfile, port: int, deck: String, arena: String, level: int, replace := false) -> void:
+	var host := ELNetworkDuel.new()
+	var guest := ELNetworkDuel.new()
+	var polls: Array[Callable] = [host.poll.bind(true), guest.poll.bind(true)]
+	guest.offer_received.connect(func(_a, _b, _c, _d, _e): guest.confirm_preset(deck), CONNECT_ONE_SHOT)
+	host.host(profile, port, deck, arena, level, 1)
+	guest.join(profile, "127.0.0.1", port)
+	if await _wait(func(): return host.live and guest.live, polls):
+		for i in 6:
+			if host.duel.active_side() == 0: break
+			await _phases(host, guest, polls, 1)
+		guest._remote = 0
+		guest.close()
+		check(await _wait(func(): return host._rejoin_deadline > 0, [host.poll.bind(true)], 10.0), "LAN host waits for a guest before the verdict")
+		check(host.surrender(), "LAN host finishes with the guest offline")
+		var verdict := host._digest()
+		host.leave()
+		check(host.live and host._finish_deadline == host._rejoin_deadline, "LAN result remains available until the original rejoin deadline")
+		if replace:
+			var next := ELNetworkDuel.new()
+			check(next.host(profile, port, deck, arena, level, 1) == OK and not host.live, "A new LAN duel can immediately reuse the same UDP port")
+			next.close()
+		elif host.live:
+			var back := ELNetworkDuel.new()
+			back.join(profile, "127.0.0.1", port)
+			var watching: Array[Callable] = [back.poll.bind(true)]
+			var delivered := await _wait(func(): return back.live and back.match_state.finished(), watching, 8.0)
+			check(delivered and back._digest() == verdict, "LAN guest rejoins by address and sees the verdict")
+			check(await _wait(func(): return not host.live, watching, 3.0), "LAN host stops serving the confirmed result")
+			back.close()
+	else: check(false, "LAN result test could not start a match")
+	guest.close()
+	host.close()
 
 ## Breaks a player's line to the relay, which then knows of it or does not.
 func _cut(link: ELNetworkDuel, is_host: bool, silently: bool) -> void:
@@ -314,6 +466,153 @@ func _broken_lines(host: ELNetworkDuel, guest: ELNetworkDuel, polls: Array[Calla
 		var steps: int = await _phases(host, guest, polls, 2)
 		check(steps >= 1 and host._digest() == guest._digest(), "%s duel plays on after a lost action (%d phases)" % [tag, steps])
 	check(log.is_empty(), "%s duel nobody was thrown out by a broken line %s" % [tag, log])
+
+## A player is already ready for round two. The other player confirms a
+## changed deck while the guest is still showing the end of round one and
+## a fresh copy of the match is on its way from the host (#511).
+func _return_between_rounds(profile: ELProfile, first: int, lost_choice := false, received_first_move := false) -> void:
+	var tag := "between rounds, %s ready first" % ("host" if first == 0 else "guest")
+	if lost_choice: tag += ", guest choice lost"
+	if received_first_move: tag += ", host got the first move"
+	var host := ELNetworkDuel.new()
+	var guest := ELNetworkDuel.new()
+	host.relay_room = _room
+	guest.relay_room = _room
+	var closed := []
+	var starts := [0, 0]
+	host.closed.connect(func(reason: String): closed.append(reason))
+	guest.closed.connect(func(reason: String): closed.append(reason))
+	host.started.connect(func(_battle: ELDuel): starts[0] += 1)
+	guest.started.connect(func(_battle: ELDuel): starts[1] += 1)
+	var polls: Array[Callable] = [host.poll.bind(true), guest.poll.bind(true)]
+	var port := ELNetworkDuel.PORT
+	host.host(profile, port, "", ELDuelMatch.arenas(profile)[0], 1, 3, false, 0, 0, ELSealed.SAME)
+	await _hosted(host)
+	guest.join(profile, "127.0.0.1", port)
+	await _wait(func(): return host.building_sealed() and guest.building_sealed(), polls)
+	host.confirm_sealed()
+	guest.confirm_sealed()
+	if not await _wait(func(): return host.live and guest.live, polls):
+		check(false, "%s: could not start %s" % [tag, closed])
+		guest.close()
+		host.close()
+		return
+	await _lose_round(host, guest, polls, first)
+	host.begin_round_selection()
+	guest.begin_round_selection()
+	var ready := host if first == 0 else guest
+	var waiting := guest if first == 0 else host
+	check(ready.continue_round() and ready.waiting_for_round(), "%s: first player confirms" % tag)
+	if first == 1: check(await _wait(func(): return host._remote_ready, polls, 5.0), "%s: host has the guest choice" % tag)
+	for race in waiting.sealed_deck.races():
+		if race != waiting.sealed_deck.faction and waiting.sealed_deck.set_race(race): break
+	var chosen := waiting.sealed_deck.choice()
+	if lost_choice:
+		# Neither player knows the line is broken when the guest confirms.
+		await _wait(func(): return guest._remote_ready, polls, 0.2)
+		_local_relay.cut(_room, false, true)
+		guest.continue_round()
+		await _wait(func(): return guest._round_index == 1, polls, 0.2)
+		check(guest.waiting_for_round() and not host._remote_ready, "%s: the guest waits for confirmation" % tag)
+		_cut(guest, false, true)
+	else: _cut(guest, false, false)
+	var slow: Array[Callable] = [host.poll.bind(true), guest.poll.bind(false)]
+	check(await _wait(func(): return guest.returning() and not host._resume_digest.is_empty() and not guest._resuming, slow, 10.0), "%s: guest reconnects during the result" % tag)
+	if waiting == host:
+		# The host's deck clock runs out just after sending the old round.
+		host._deck_deadline = Time.get_ticks_msec() - 1
+		check(await _wait(func(): return guest._pending.any(func(command: Array): return command[0] == "next"), slow, 5.0), "%s: next round follows the snapshot" % tag)
+	elif not lost_choice:
+		check(guest.continue_round(), "%s: guest confirms during the return" % tag)
+	var together := func() -> bool:
+		return host._round_index == 1 and guest._round_index == 1 and host._rejoin_deadline == 0 and not guest.returning()
+	var resumed := await _wait(together, polls, 8.0)
+	check(resumed and starts == [2, 2] and closed.is_empty() and host._digest() == guest._digest(), "%s: both start round two once and agree (%s, %s)" % [tag, starts, closed])
+	if resumed:
+		check(ELSealed.choice_of(ready.match_state.presets[waiting.local_side]) == chosen, "%s: the changed deck survives" % tag)
+		check(await _phases(host, guest, polls, 2) == 2 and host._digest() == guest._digest(), "%s: play continues" % tag)
+		if host.live and guest.live:
+			var lost_result := _local_relay != null and not lost_choice
+			if lost_result: await _lose_result(host, guest, polls, ready, tag, received_first_move)
+			else:
+				# A version 13 game without receipts can still play. It may
+				# disappear without acknowledging the result or saying goodbye.
+				if lost_choice: waiting._receive(["chat", "", [ELNetworkDuel.EMOTES]])
+				await _lose_round(host, guest, polls, first)
+				if lost_choice:
+					_local_relay.cut(_room, false, true)
+					ready.leave()
+					check(ready.live and ready._finish_deadline > 0, "%s: an older peer needs no new packets" % tag)
+					ready._finish_deadline = Time.get_ticks_msec() - 1
+					check(await _wait(func(): return not ready.live, [], 1.0), "%s: an absent peer cannot keep the room alive" % tag)
+				else:
+					check(await _wait(func(): return ready._result_packet.is_empty(), polls, 3.0), "%s: receipt for the deciding move" % tag)
+			for player: ELNetworkDuel in [host, guest]:
+				# A guest that needed a replacement battle has no complete replay.
+				if lost_result and first == 0 and player == guest:
+					check(player.recording == null, "%s: the missing action isn't saved as a replay" % tag)
+					continue
+				var saved := player.recording
+				var complete := saved != null and saved.rounds.size() == 2 and saved.complete()
+				check(complete, "%s: side %d recorded both rounds once" % [tag, player.local_side])
+				if complete: _replays(profile, saved, "return_%d_%d" % [first, player.local_side])
+	guest.close()
+	host.close()
+
+## OK on a final result can come before the heartbeat reveals the lost
+## command. From that point the view no longer polls the side that left.
+func _lose_result(host: ELNetworkDuel, guest: ELNetworkDuel, polls: Array[Callable], actor: ELNetworkDuel, tag: String, received_first_move: bool) -> void:
+	# A silent guest connection can lose more than just the last move.
+	var extra := {}
+	for i in 24:
+		if host.duel.active_side() == actor.local_side:
+			if actor == host: break
+			for move: Dictionary in ELPuzzleProof.legal_moves(actor.duel):
+				if move.kind not in ["cast", "ability"]: continue
+				var trial := actor.duel.search_copy()
+				if ELCombatSearch.apply(trial, move) and trial.phase != ELDuel.Phase.FINISHED and trial.active_side() == actor.local_side:
+					extra = move
+					break
+			if not extra.is_empty(): break
+		await _phases(host, guest, polls, 1)
+	if not received_first_move: _local_relay.cut(_room, false, true)
+	if actor == guest:
+		check(not extra.is_empty() and ELCombatSearch.apply(actor.duel, extra), "%s: guest plays before the deciding move" % tag)
+		if received_first_move:
+			check(await _wait(func(): return host._sequence == guest._sequence, polls, 3.0), "%s: first move arrived" % tag)
+			_local_relay.cut(_room, false, true)
+	check(actor.surrender(), "%s: deciding move allowed" % tag)
+	await _wait(func(): return false, polls, 0.1)
+	var other := guest if actor == host else host
+	var missing := 2 if actor == guest and not received_first_move else 1
+	check(actor.match_state.finished() and actor._sequence == other._sequence + missing, "%s: missing moves before OK = %d" % [tag, missing])
+	if actor == guest:
+		var snapshot := {"sequence": host._sequence, "round_index": host._round_index, "digest": host._digest()}
+		check(guest._lost_result_start(snapshot) == guest._guest_moves.size() - missing, "%s: only missing commands can be replayed" % tag)
+		snapshot.digest = "0".repeat(64)
+		check(guest._lost_result_start(snapshot) == -1, "%s: divergent host state forbids replay" % tag)
+		snapshot.digest = host._digest()
+		snapshot.round_index -= 1
+		check(guest._lost_result_start(snapshot) == -1, "%s: no replay into an earlier round" % tag)
+		snapshot.round_index = host._round_index
+		snapshot.sequence = guest._sequence + 1
+		check(guest._lost_result_start(snapshot) == -1, "%s: no replay past an advanced host" % tag)
+	var watching: Array[Callable] = [other.poll.bind(true)]
+	var verdict := actor._digest()
+	var notices := []
+	actor.connection_notice.connect(func(line: String): notices.append(line))
+	actor._receive([ELNetworkDuel.RESULT_ACK, [], verdict])
+	actor._receive([ELNetworkDuel.RESULT_ACK, actor._sequence, null])
+	actor._receive([ELNetworkDuel.RESULT_ACK, actor._sequence - 1, verdict])
+	actor._receive([ELNetworkDuel.RESULT_ACK, actor._sequence, "0".repeat(64)])
+	check(not actor._result_packet.is_empty(), "%s: a receipt must match both move and outcome" % tag)
+	actor.leave()
+	check(actor.live and actor._finish_deadline > 0, "%s: OK keeps the missing move available" % tag)
+	if not actor.live: return
+	_cut(guest, false, true)
+	var delivered := func() -> bool: return other.live and other.match_state.finished()
+	check(await _wait(delivered, watching, 8.0) and other._digest() == verdict, "%s: the same verdict reaches the other player after OK" % tag)
+	check(await _wait(func(): return not actor.live, watching, 3.0) and notices.is_empty(), "%s: confirmation closes the old room quietly" % tag)
 
 ## The host owns the turn clock: a guest that never ends its timed-out
 ## phase (here it keeps no clock at all) has it ended by the host.
@@ -614,8 +913,8 @@ func _rated(profile: ELProfile, mode: String) -> void:
 	check(one.account.ratings.duel.rating == 100 and two.account.level == 1, "two accounts are made")
 	var polls: Array[Callable] = [one.poll, two.poll]
 	var ready := {}
-	one.match_ready.connect(func(info): ready[one] = info)
-	two.match_ready.connect(func(info): ready[two] = info)
+	one.match_ready.connect(func(info): ready[one] = info, CONNECT_ONE_SHOT)
+	two.match_ready.connect(func(info): ready[two] = info, CONNECT_ONE_SHOT)
 	for ladder: ELLadder in [one, two]: ladder.find_opponent(mode, ELLadder.rules_of(profile))
 	check(await _wait(func(): return one.state == ELLadder.State.FOUND and two.state == ELLadder.State.FOUND, polls), "they find each other")
 	check(one.offer.name == two.account.name, "each sees who it is")

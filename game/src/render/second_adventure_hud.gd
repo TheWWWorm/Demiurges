@@ -276,7 +276,6 @@ func _layout() -> void:
 	menu.size = canvas.size
 	menu_art.size = canvas.size
 	message_layer.size = canvas.size
-	affect_strip.size = canvas.size
 	for control: String in menu_buttons: menu_buttons[control].place(shift(control))
 	var header: Label = menu.get_node("EscHdr")
 	header.position = control_rect("EscHdr").position
@@ -366,29 +365,35 @@ func _draw_minimap() -> void:
 	minimap.draw_rect(Rect2(Vector2.ZERO, minimap.size), Color.BLACK)
 	minimap.draw_texture_rect(minimap_texture, minimap_area(), false)
 
-## Hero and owned-site markers are drawn only on cells the local player sees
-## (the original second-game markers test the visible bit).
-static func _is_marker(item: Dictionary) -> bool:
-	return item.get("type") == "hero" or _marker_kind(item) > 0
+enum Marker { HERO, CASTLE, SITE, MONSTER }
 
-## 0 a hero, 1 a player's castle, 2 a site, -1 nothing the minimap marks.
+static func _is_marker(item: Dictionary) -> bool:
+	return _marker_kind(item) >= 0
+
 static func _marker_kind(item: Dictionary) -> int:
-	if item.get("type") == "hero": return 0
-	if item.get("name") == "MainTower": return 1
+	if item.get("type") == "hero": return Marker.HERO
+	if item.get("type") == "monster": return Marker.MONSTER
+	if item.get("name") == "MainTower": return Marker.CASTLE
 	var group := str(item.get("group", ""))
-	return 2 if group == "forts" or ELResourceSites.TYPES.has(group) else -1
+	return Marker.SITE if group == "forts" or ELResourceSites.TYPES.has(group) else -1
+
+## Only mark objects the local player can still see on the map.
+func _marker_visible(item: Dictionary) -> bool:
+	return item.get("alive", false) and item.get("visible", true) and item.get("placed", true) \
+		and ELFog.visible(state, MINIMAP_LOCAL_PLAYER, Vector2i(int(item.x), int(item.y)))
 
 ## A marker's cell in the sheet (Interface/black/tooltip1): a row of eight
 ## colours, red first from the bottom, in the size for the map's width.
-## Markers are coloured by the player's number, 1 red to 7 black, not by its
-## own colour; a site without an owner is grey, a neutral hero a white plus.
+## Markers follow the player's number, from 1 red to 7 black. A site without
+## an owner is grey. Neutral units use the white dot, including monsters.
 static func marker_cell(kind: int, owner: int, width: int) -> Rect2:
-	if kind == 0 and owner <= 0: return Rect2(49, 129, 3, 3)
+	if kind == Marker.MONSTER: kind = Marker.HERO
+	if kind == Marker.HERO and owner <= 0: return Rect2(49, 129, 3, 3)
 	var up := 7 - (clampi(owner, 1, 8) - 1 if owner > 0 else 7)
 	var size := 0 if width < 100 else (1 if width < 140 else 2)
 	if size == 2: return [Rect2(48, 67 + 8 * up, 3, 3), Rect2(59, 65 + 8 * up, 5, 5), Rect2(53, 66 + 8 * up, 4, 4)][kind]
 	# The sheet's top three dots are a row higher than the others.
-	if kind == 0: return Rect2(2, (65 if up < 3 else 66) + 16 * up, 4, 4)
+	if kind == Marker.HERO: return Rect2(2, (65 if up < 3 else 66) + 16 * up, 4, 4)
 	if size == 1: return [Rect2(30, 58 + 13 * up, 9, 12), Rect2(41, 63 + 13 * up, 5, 7)][kind - 1]
 	return [Rect2(8, 55 + 16 * up, 11, 15), Rect2(21, 62 + 16 * up, 7, 8)][kind - 1]
 
@@ -407,35 +412,49 @@ func _draw_minimap_marks() -> void:
 	var map := state.map
 	var cell := area.size / Vector2(maxf(1, map.width), maxf(1, map.height))
 	var sheet := profile.texture(_paths.get("TOOLTIP_1", "Interface/black/tooltip1"))
-	# Castles, then sites, then heroes over them.
-	for kind: int in [1, 2, 0]:
+	# Unit dots sit above the arrow. Draw the heroes last so a nearby
+	# guard cannot cover the player's position (#514, #521).
+	for kind: int in [Marker.CASTLE, Marker.SITE, Marker.MONSTER, Marker.HERO]:
+		var site := kind == Marker.CASTLE or kind == Marker.SITE
+		if kind == Marker.MONSTER: _draw_minimap_arrow(area, cell)
 		for item: Dictionary in _markers.values():
-			if sheet == null or _marker_kind(item) != kind: continue
-			if not item.get("alive", false) or not item.get("visible", true) or not item.get("placed", true): continue
-			if not ELFog.visible(state, MINIMAP_LOCAL_PLAYER, Vector2i(int(item.x), int(item.y))): continue
-			var span: Vector2i = state.grid.footprints.get(int(item.uid), {}).get("size", Vector2i.ONE) if kind > 0 and state.grid != null else Vector2i.ONE
+			if sheet == null or _marker_kind(item) != kind or not _marker_visible(item): continue
+			var span: Vector2i = state.grid.footprints.get(int(item.uid), {}).get("size", Vector2i.ONE) if site and state.grid != null else Vector2i.ONE
 			var at := area.position + Vector2(float(item.x) + span.x * 0.5, map.height - float(item.y) - span.y * 0.5) * cell
 			var source := marker_cell(kind, int(item.get("owner", 0)), map.width)
 			minimap_marks.draw_texture_rect_region(sheet, Rect2((at - source.size * 0.5).round(), source.size), source)
-	if _view_eye == Vector2.INF: return
+
+func _draw_minimap_arrow(area: Rect2, cell: Vector2) -> void:
+	if _view_focus == Vector2.INF: return
 	var arrow := profile.texture(_paths.get("ADV_SCREEN_2", "Interface/black/Adv_screen_2"))
 	if arrow == null: return
-	# The arrow's picture points up; its tip is at the camera.
-	minimap_marks.draw_set_transform(area.position + Vector2(_view_eye.x, map.height - _view_eye.y) * cell, _view_turn)
-	minimap_marks.draw_texture_rect_region(arrow, Rect2(ARROW.position - ARROW_PIVOT, ARROW.size), ARROW)
+	var at := area.position + Vector2(_view_focus.x, state.map.height - _view_focus.y) * cell
+	minimap_marks.draw_set_transform(at, _view_turn)
+	minimap_marks.draw_texture_rect_region(arrow, arrow_rect(area, at, _view_turn), ARROW)
 	minimap_marks.draw_set_transform(Vector2.ZERO)
 
-## The original minimap's purple arrow: where the camera is (map cells) and
-## which way it looks, in the panel's own art (#461).
 const ARROW := Rect2(167, 130, 15, 19)
-const ARROW_PIVOT := Vector2(174.5, 132.5)
-var _view_eye := Vector2.INF
+var _view_focus := Vector2.INF
 var _view_turn := 0.0
 
-## `eye` is the camera's place in map cells, `yaw` its turn (0 looks north).
-func set_view(eye: Vector2, yaw: float) -> void:
-	if _view_eye.is_equal_approx(eye) and is_equal_approx(_view_turn, -yaw): return
-	_view_eye = eye
+## The arrow points up in the sheet, with its tip at the viewed cell.
+## Near a border slide it along its own axis just enough to keep it in
+## view. The hero's dot still sits on that axis as the camera turns.
+static func arrow_rect(area: Rect2, at: Vector2, turn: float) -> Rect2:
+	var back := Vector2.DOWN.rotated(turn)
+	var room := ARROW.size.y
+	for axis in 2:
+		if is_zero_approx(back[axis]): continue
+		var edge := area.end[axis] if back[axis] > 0 else area.position[axis]
+		room = minf(room, (edge - at[axis]) / back[axis])
+	return Rect2(Vector2(-ARROW.size.x * 0.5, maxf(room, 0.0) - ARROW.size.y), ARROW.size)
+
+## Mark the ground point in the centre of the view. The camera itself
+## moves several cells behind the hero as the player tilts or zooms.
+func set_view(target: Vector3, yaw: float) -> void:
+	var focus := Vector2(target.x, -target.z) / ELAdventureTerrain.CELL
+	if _view_focus.is_equal_approx(focus) and is_equal_approx(_view_turn, -yaw): return
+	_view_focus = focus
 	_view_turn = -yaw
 	if minimap_marks != null: minimap_marks.queue_redraw()
 

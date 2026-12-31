@@ -1,6 +1,6 @@
 extends SceneTree
 ## Asset-free integration/property checks for Etherlords I random maps.
-## Run with the project's Godot version (4.7):
+## Run with the project's Godot version:
 ##   godot --headless --editor --path game --quit
 ##   godot --headless --path game --script ../tools/first_random_map_check.gd
 ## Optional --stress repeats the full configuration matrix with more seeds.
@@ -41,6 +41,8 @@ func _run() -> void:
 	if _wants("reproducibility"): _reproducibility(profile)
 	if _wants("shore"): _shore_decor(profile)
 	if _wants("site_values"): _site_values()
+	if _wants("gate_moves"): _gate_moves(profile)
+	if _wants("scenery"): _scenery_levels(profile)
 	if _wants("options"): _option_effects(profile)
 	if _wants("persistence"): _persistence(profile)
 	if _wants("strategy"): _strategy(profile)
@@ -127,8 +129,15 @@ func _ice_layout(map: ELAdventureMap) -> bool:
 ## The command-line sampler can run several such checks in parallel.
 func _sample(profile: ELProfile) -> void:
 	var recipe := "frontier:212:96"
+	var version := ELFirstRandomMap.VERSION
+	var scenery := -1
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--case="): recipe = argument.trim_prefix("--case=")
+		if argument.begins_with("--version="): version = int(argument.trim_prefix("--version="))
+		if argument.begins_with("--scenery="): scenery = int(argument.trim_prefix("--scenery="))
+	if version < 18 or version > ELFirstRandomMap.VERSION or scenery < -1 or scenery > 2:
+		check(false, "sample requires a supported generator from version 18 on and scenery 0, 1 or 2")
+		return
 	label = recipe
 	var fields := recipe.split(":")
 	if fields.size() != 3 or fields[1].is_empty() or not fields[2].is_valid_int():
@@ -136,27 +145,49 @@ func _sample(profile: ELProfile) -> void:
 		return
 	var options := {}
 	for preset: Dictionary in ELFirstRandomMap.presets():
-		if preset.id == fields[0]: options = ELFirstRandomMap.defaults(18).merged(preset.options, true)
+		if preset.id == fields[0]: options = ELFirstRandomMap.defaults(version).merged(preset.options, true)
 	if options.is_empty():
 		check(false, "unknown preset")
 		return
 	options.seed = fields[1]
 	options.size = int(fields[2])
+	if scenery >= 0: options.scenery = scenery
 	var generator := ELFirstRandomMap.new()
 	var before := Time.get_ticks_msec()
 	var map := _generate(generator, profile, options)
 	if map == null: return
 	var report := generator.report
-	var sample := {"case": recipe, "ms": Time.get_ticks_msec() - before, "hash": report.fingerprint,
+	var sample := {"case": recipe, "version": version, "scenery": options.scenery,
+		"ms": Time.get_ticks_msec() - before, "hash": report.fingerprint,
 		"variant": report.get("layout_variant", 0), "gates": report.get("ring_gates", []).size()}
 	_resource_sites(profile, map)
 	_guarded_zones(map, bool(options.naval), sample)
 	_object_spacing(map, sample)
+	if version >= ELFirstRandomMapV2.SCENERY_BUDGET_VERSION:
+		if options.roads: check(sample.has("road_pieces"), "the road survey completed")
+		var survey := Survey.new()
+		var measured := survey._survey(map)
+		survey.free()
+		if not measured.has("creatures"):
+			check(false, "the finished grid can be surveyed")
+			return
+		sample.cover = measured.scenery_cover_pct
+		_check_posts(measured, options.guards)
 	check(sample.has("visits") and sample.has("free") and sample.has("adjacent") and sample.has("mine_gap"), "all map surveys completed")
 	if "--repeat" in OS.get_cmdline_user_args():
 		var replay := _generate(ELFirstRandomMap.new(), profile, options)
 		check(replay != null and ELFirstRandomMap.content_hash(replay) == sample.hash, "repeated generation has the same fingerprint")
 	print("SAMPLE ", JSON.stringify(sample))
+
+func _check_posts(measured: Dictionary, guards: String) -> void:
+	var idle := []
+	var strong := []
+	var cap := 4 if guards == "strong" else 3
+	for guard: Dictionary in measured.creatures:
+		if guard.sites == 0 and not guard.gate and not guard["pass"]: idle.append(Vector2i(guard.x, guard.y))
+		if guard.controls_road and guard.level > cap: strong.append(Vector2i(guard.x, guard.y))
+	check(idle.is_empty(), "every creature holds a site, a gate or a passage: %s" % [idle])
+	check(strong.is_empty(), "interception on a road respects the guard limit: %s" % [strong])
 
 func _installed_placement(profile: ELProfile) -> void:
 	label = "stock-inspired placement with installed content"
@@ -228,8 +259,10 @@ func _guarded_zones(map: ELAdventureMap, naval: bool, sample := {}) -> void:
 	for id: int in objects:
 		if objects[id].type != "monster": continue
 		for cell: Vector2i in ELInterception.flood(grid, Vector2i(objects[id].x, objects[id].y), 2):
-			held_by[cell] = true
+			held_by[cell] = id
 			if not ring_gates.has(id): past_rings[cell] = true
+	if ELFirstRandomMap.configuration(map).version >= ELFirstRandomMapV2.SCENERY_BUDGET_VERSION:
+		_check_finished_posts(grid, objects, held_by)
 	var castles: Array[Rect2i] = []
 	for id: int in objects:
 		if int(objects[id].owner) > 0 and ELFirstScenario.is_castle(objects[id]): castles.append(Rect2i(Vector2i(objects[id].x, objects[id].y), grid.footprints[id].size))
@@ -315,6 +348,101 @@ func _guarded_zones(map: ELAdventureMap, naval: bool, sample := {}) -> void:
 		if report.has("rare_portals"):
 			check(report.rare_portals == (portals > 0), "the opening report matches the rare portals")
 		_frontier_routes(map, grid, objects, starts, naval, past_rings, sample)
+		if ELFirstRandomMap.configuration(map).version >= ELFirstRandomMapV2.SCENERY_BUDGET_VERSION:
+			_check_trade(grid, objects, sample)
+
+## Reconstruct approaches from the actual game grid without consulting
+## the generator's guard assignments. Later scenery edits must not have
+## opened a shortcut past a post.
+func _check_finished_posts(grid: ELAdventureGrid, objects: Dictionary, held_by: Dictionary) -> void:
+	var placement := ELFirstRandomMapV2.EncounterPlacement.new(grid, PackedByteArray(), PackedByteArray())
+	var stands := {}
+	var doors := {}
+	for item: Dictionary in objects.values():
+		if item.type == "monster": doors[Vector2i(item.x, item.y)] = true
+	for item: Dictionary in objects.values():
+		if item.group not in ["mines", "mana_nodes", "laboratories", "factories", "artefacts", "global_spells", "additional_buildings", "resource_cuts"]: continue
+		if item.group == "additional_buildings" and (not ELAdditionalBuildings.supported(item) or ELAdditionalBuildings.DUNGEONS.has(item.name)): continue
+		var body := Rect2i(Vector2i(item.x, item.y), grid.footprints[item.uid].size)
+		for at: Vector2i in placement._cells(body.grow(1)):
+			if not body.has_point(at) and (placement._land(at) or doors.has(at)): stands.get_or_add(at, []).append(item.uid)
+	var report: Dictionary = grid.map.get_meta("random_map_report", {})
+	var claims: Dictionary = report.reward_guards
+	var defended := {}
+	var partial := {}
+	for cell: Vector2i in stands:
+		for site: int in stands[cell]:
+			if not claims.has(site): continue
+			if held_by.get(cell, -1) != claims[site]: partial[site] = cell
+			defended[claims[site]] = true
+	check(partial.is_empty(), "a claimed site has no unguarded approach: %s" % [partial])
+	var entries: Dictionary = report.get("approach_gates", {})
+	var starters: Array = report.get("ring_gates", [])
+	for early: bool in [true, false]:
+		var phase := {}
+		for uid: int in entries:
+			if (uid in starters) == early: phase[uid] = entries[uid]
+		if not phase.is_empty(): _check_approach_gates(grid.map, objects, held_by, phase, [] if early else starters)
+	var bypassed := []
+	for item: Dictionary in objects.values():
+		if item.type != "monster" or defended.has(item.uid) or entries.has(item.uid): continue
+		var at := Vector2i(item.x, item.y)
+		if not placement.controls_crossing(at, ELInterception.flood(grid, at, 2), held_by, stands): bypassed.append(at)
+	check(bypassed.is_empty(), "every guard still controls an entrance or a route on the final grid: %s" % [bypassed])
+
+## Play through one fight on the real movement grid. Each approach gate
+## must open access to a site that no castle could already reach at this stage.
+func _check_approach_gates(map: ELAdventureMap, objects: Dictionary, held_by: Dictionary, entries: Dictionary, gates: Array) -> void:
+	var survivors := objects.duplicate()
+	for uid: int in gates: survivors.erase(uid)
+	var grid := ELAdventureGrid.new()
+	if not grid.build(map, survivors):
+		check(false, "approach gates require the finished grid")
+		return
+	var held := held_by.duplicate()
+	for cell: Vector2i in held.keys():
+		if held[cell] in gates: held.erase(cell)
+	var doors: Array[Vector2i] = []
+	for castle: Dictionary in survivors.values():
+		if not ELFirstScenario.is_castle(castle): continue
+		var wall := Rect2i(Vector2i(castle.x, castle.y), grid.footprints[castle.uid].size)
+		var rim := wall.grow(1)
+		for y in range(rim.position.y, rim.end.y):
+			for x in range(rim.position.x, rim.end.x):
+				var at := Vector2i(x, y)
+				if not wall.has_point(at) and grid.passability(at) > 0 and not held.has(at) and not (grid.naval and ELFirstNaval.is_water(map, at)):
+					doors.append(at)
+	var free := _walk_steps(map, grid, grid.naval, doors.duplicate(), held)
+	for guard: int in entries:
+		var site: Dictionary = objects[entries[guard]]
+		var body := Rect2i(Vector2i(site.x, site.y), grid.footprints[site.uid].size)
+		var after := held.duplicate()
+		for cell: Vector2i in held:
+			if held[cell] == guard: after.erase(cell)
+		var unit: Dictionary = objects[guard]
+		var fallen := unit.duplicate()
+		fallen.alive = false
+		fallen.visible = false
+		grid.update_actor(fallen)
+		var won := _walk_steps(map, grid, grid.naval, doors.duplicate(), after)
+		grid.update_actor(unit)
+		check(not _can_reach_site(free, body) and _can_reach_site(won, body),
+			"guard %d opens a route to %s at %s" % [guard, site.name, body.position])
+
+func _check_trade(grid: ELAdventureGrid, objects: Dictionary, sample: Dictionary) -> void:
+	var land := PackedByteArray()
+	land.resize(grid.map.width * grid.map.height)
+	land.fill(1)
+	var survey := Survey.new()
+	var trade := survey._portal_walks(grid, objects, land)
+	survey.free()
+	var longest := 0
+	for shop: Dictionary in trade.shops:
+		if str(shop.name).begins_with("Unique"): continue
+		longest = maxi(longest, int(shop.cost))
+		check(shop.cost * 2 <= trade.day * 3, "%s at %s has a portal within a day and a half (%d AP)" % [
+			shop.name, Vector2i(shop.x, shop.y), shop.cost])
+	sample.portal_ap = longest
 
 func _can_reach_site(seen: Dictionary, site: Rect2i) -> bool:
 	var rim := site.grow(1)
@@ -403,6 +531,58 @@ func _walk_steps(map: ELAdventureMap, grid: ELAdventureGrid, naval: bool, queue:
 			queue.append(next)
 	return seen
 
+## Road tiles join across edges, not corners. Ignore movable heroes and
+## guards but check the actual solid footprints on the finished map.
+func _castle_roads(map: ELAdventureMap, grid: ELAdventureGrid, objects: Dictionary, sample := {}) -> void:
+	var recipe := ELFirstRandomMap.configuration(map)
+	if recipe.version < ELFirstRandomMapV2.SCENERY_BUDGET_VERSION or not recipe.roads: return
+	var w := map.width
+	var group := PackedInt32Array()
+	group.resize(map.roads.size())
+	var pieces := 0
+	var blocked: Array[Vector2i] = []
+	for cell in group.size():
+		if map.roads[cell] not in [5, 6, 7, 8] or group[cell] != 0: continue
+		pieces += 1
+		var queue: Array[int] = [cell]
+		group[cell] = pieces
+		var head := 0
+		while head < queue.size():
+			var i := queue[head]
+			head += 1
+			var at := Vector2i(i % w, i / w)
+			# A road itself overrides movement costs. Check the ground underneath.
+			var corners: Array[int] = [map.tile(at.x, at.y), map.tile(at.x + 1, at.y), map.tile(at.x + 1, at.y + 1), map.tile(at.x, at.y + 1)]
+			var wet := corners.any(func(kind: int) -> bool: return kind in ELTileSet.WATER_KINDS)
+			if wet or grid.blockers[i] != 0 or ELAdventureGrid.strategic_cost(map.profile.terrain_tiles, corners, 0, false) <= 0:
+				blocked.append(at)
+			for step: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+				var next := at + step
+				var j := next.y * w + next.x
+				if not grid.contains(next) or group[j] != 0 or map.roads[j] not in [5, 6, 7, 8]: continue
+				group[j] = pieces
+				queue.append(j)
+	check(blocked.is_empty(), "roads stay on dry ground clear of solid footprints: %s" % [blocked])
+	var islands := {}
+	var starts: Array = map.get_meta("random_map_report").starts
+	for start: Dictionary in starts:
+		var road := group[start.y * w + start.x]
+		var island: int = start.get("island", -1)
+		var castle: Dictionary = objects[start.castle_id]
+		var walls := Rect2i(Vector2i(castle.x, castle.y), grid.footprints[start.castle_id].size)
+		var touches := false
+		for x in range(walls.position.x, walls.end.x):
+			if group[(walls.position.y - 1) * w + x] == road or group[walls.end.y * w + x] == road: touches = true
+		for y in range(walls.position.y, walls.end.y):
+			if group[y * w + walls.position.x - 1] == road or group[y * w + walls.end.x] == road: touches = true
+		check(road > 0 and touches, "the road reaches player %d's castle through the starting tile" % start.player)
+		check(islands.get_or_add(island, road) == road, "all castles on the same land share a continuous road")
+	for port: Dictionary in map.get_meta("first_naval", {}).get("ports", []):
+		if int(port.owner) <= 0: continue
+		var road := group[port.land[1] * w + port.land[0]]
+		check(road > 0 and islands.get(int(port.island), -1) == road, "the home road reaches harbor %d" % port.id)
+	if not sample.is_empty(): sample.road_pieces = pieces
+
 ## In the original missions, 0.2% of creatures stand within two cells
 ## of another creature. Check the major sites separately from resource piles.
 func _object_spacing(map: ELAdventureMap, sample := {}) -> void:
@@ -418,6 +598,7 @@ func _object_spacing(map: ELAdventureMap, sample := {}) -> void:
 	if not grid.build(map, objects):
 		check(false, "spacing requires a valid grid")
 		return
+	_castle_roads(map, grid, objects, sample)
 	var creatures: Array[Vector2i] = []
 	var sites: Array[Rect2i] = []
 	for id: int in objects:
@@ -887,6 +1068,7 @@ func _shore_decor(profile: ELProfile) -> void:
 func _site_values() -> void:
 	label = "site values"
 	var profile := Fixture.profile()
+	_check_cluster_values(profile)
 	for rarity: String in ["Rare", "Unique"]:
 		for type: String in ["IngredientShop", "SpellShop", "CreatureShop"]:
 			for level in 3:
@@ -923,6 +1105,7 @@ func _site_values() -> void:
 		check(upgraded >= 4 and flames >= 4, "each player has an upgraded mine and a frozen fire mine to find")
 		var grid := ELAdventureGrid.new()
 		check(grid.build(map, objects), "the movement grid builds")
+		_castle_roads(map, grid, objects)
 		var held_by := {}
 		# Zone gates hold lanes, not sites; a site beside one keeps its own guard.
 		var gates: Array = map.get_meta("random_map_report", {}).get("zone_gates", [])
@@ -939,8 +1122,298 @@ func _site_values() -> void:
 					if not body.has_point(Vector2i(x, y)): guards.merge(held_by.get(Vector2i(x, y), {}))
 			if guards.size() > 1: crowded.append(str(objects[id].name))
 		check(crowded.size() <= 1, "a site has one guard: " + ", ".join(crowded))
-	print("PASS: version 18 piles, contested sites and single guards")
+	print("PASS: piles, contested sites and single guards")
 	completed.append("site values")
+
+func _check_cluster_values(profile: ELProfile) -> void:
+	var builder := ELFirstRandomMapV2.new()
+	builder._profile = profile
+	builder.config = ELFirstRandomMap.defaults()
+	var items := {
+		1: {"group": "resource_cuts"}, 2: {"group": "resource_cuts"}, 3: {"group": "resource_cuts"},
+		4: {"group": "mines", "name": "FixtureRootMine", "node": {}},
+		5: {"group": "mines", "name": "FixtureStoneMine", "node": {}}}
+	var single := builder._post_level([1], items, 10)
+	check(builder._post_level([1, 2], items, 10) == single + 1, "two equal prizes increase a guard by one tier")
+	check(builder._post_level([1, 2, 3], items, 10) > single + 1, "a group of three is worth more than a pair")
+	check(builder._post_level([1, 2, 4], items, 10) == builder._post_level([4], items, 10), "a mine includes its supplies")
+	check(builder._post_level([1, 2, 5], items, 10) > builder._post_level([5], items, 10), "frozen fire and extra piles count separately")
+	builder.config.version = 18
+	check(builder._post_level([1, 2, 3], items, 10) == single, "old maps keep the single highest level")
+
+## Count blocked cells rather than models. A cliff can occupy the same
+## area as dozens of bushes and neighboring props can share cells.
+func _climate_regions() -> void:
+	label = "climate regions"
+	var gen := ELFirstRandomMapV2.new()
+	var map := ELAdventureMap.new()
+	map.width = 10
+	map.height = 6
+	var stride := map.width + 1
+	map.terrain.resize(stride * (map.height + 1))
+	gen.config = {"biome": "mixed", "version": 19}
+	gen._map = map
+	gen._anchors.assign([Vector2i(1, 1), Vector2i(8, 1)])
+	gen._colors.assign(["Green", "Red"])
+	gen._reward_centers.append({"point": Vector2(1, 5)})
+	gen._palette = {"Green": [0], "Red": [8]}
+	gen._landscape.resize(map.terrain.size())
+	for y in range(map.height + 1):
+		for x in range(stride):
+			var sea := x >= 7 and y in [2, 3, 4]
+			map.terrain[y * stride + x] = 16 if sea else (0 if x < 5 else 8)
+	# A tongue of the neighboring climate, a detached speck, a distinct
+	# treasure region and an outlying two-corner islet split by the border.
+	map.terrain[stride + 3] = 8
+	map.terrain[stride + 4] = 8
+	map.terrain[3 * stride + 1] = 8
+	map.terrain[5 * stride + 1] = 8
+	map.terrain[3 * stride + 8] = 0
+	map.terrain[3 * stride + 9] = 8
+	gen._connect_climates()
+	check(map.tile(3, 1) == 8 and map.tile(1, 3) == 0, "irregular borders stay connected and detached patches join the surrounding climate")
+	check(map.tile(1, 5) == 8, "a treasure region keeps its own climate")
+	check(map.tile(8, 3) == map.tile(9, 3) and map.tile(8, 2) == 16, "a small island has one climate and keeps its coastline")
+	check(gen._ground(Vector2i(1, 3)) == 0, "later ground edits reuse the region map")
+
+func _guard_detours() -> void:
+	label = "guard detours"
+	var grid := ELAdventureGrid.new()
+	grid.map = ELAdventureMap.new()
+	grid.map.width = 15
+	grid.map.height = 15
+	grid.land.region = Rect2i(0, 0, 15, 15)
+	grid.land.update()
+	var placement := ELFirstRandomMapV2.EncounterPlacement.new(grid, PackedByteArray(), PackedByteArray())
+	var at := Vector2i(7, 7)
+	var zone: Array[Vector2i] = [at]
+	var closed := {at: 6}
+	for delta: Vector2i in ELInterception.DIRECTIONS:
+		zone.append(at + delta)
+		closed[at + delta] = 6
+	grid.land.set_point_solid(at, true)
+	check(not placement.controls_crossing(at, zone, closed, {}), "a creature in an open field has no post")
+	var approaches := {at: [11], at + Vector2i.UP: [11, 12]}
+	var guards := ELFirstRandomMapV2.EncounterPlacement.guarded_sites(approaches, closed)
+	check(guards == {11: 6, 12: 6}, "a creature in a doorway holds both rewards when all entrances are covered")
+	var side := at + Vector2i.UP * 2
+	approaches[side] = [11]
+	guards = ELFirstRandomMapV2.EncounterPlacement.guarded_sites(approaches, closed)
+	check(guards == {12: 6}, "one open side removes only the bypassable site from a cluster")
+	closed[side] = 7
+	guards = ELFirstRandomMapV2.EncounterPlacement.guarded_sites(approaches, closed)
+	check(guards == {12: 6}, "two separate posts covering different doors are not a sole reward guard")
+	closed.erase(side)
+	grid.naval = true
+	grid.naval_water.resize(15 * 15)
+	var coast: Array[Vector2i] = [at, at + Vector2i(-1, -1), at + Vector2i.DOWN]
+	var free := PackedByteArray()
+	free.resize(15 * 15)
+	free[5 * 15 + 6] = 1
+	grid.naval_water[7 * 15 + 6] = 1
+	grid.land.set_point_solid(at + Vector2i.UP, true)
+	check(not placement.opens_approach(at, coast, coast[2], free), "a diagonal across water and a wall intercepts but does not open a route")
+	grid.land.set_point_solid(at + Vector2i.UP, false)
+	coast.append(at + Vector2i.UP)
+	check(placement.opens_approach(at, coast, coast[2], free), "one open side lets a hero reach the site through the post")
+	grid.naval = false
+	for x in 15:
+		if x not in [6, 7, 8, 11]: grid.land.set_point_solid(Vector2i(x, 7), true)
+	check(not placement.controls_crossing(at, zone, closed, {}), "an open parallel crossing lets heroes around the creature")
+	closed[Vector2i(11, 7)] = true
+	check(placement.controls_crossing(at, zone, closed, {}), "a second post seals the other crossing")
+	var generator := ELFirstRandomMapV2.new()
+	generator._map = grid.map
+	generator.config = {"version": 19}
+	grid.actor_blockers.resize(15 * 15)
+	grid.actor_blockers[at.y * 15 + at.x] = 1
+	var close := at + Vector2i.RIGHT * 3
+	var far := at + Vector2i.RIGHT * 4
+	var other := at + Vector2i.LEFT * 4
+	check(generator._spaced_posts(grid, [close, far, other]) == [far, other, close],
+		"prefer room between encounters while keeping equally spaced choices in score order")
+	check(generator._spaced_posts(grid, [close]) == [close], "a narrow gate keeps its only legal defender")
+	generator.config.version = 18
+	check(generator._spaced_posts(grid, [close, far]) == [close, far], "a legacy map keeps its original gate order")
+
+## Force the only legal relocation onto the shoulder of a road or the
+## approach to an already guarded site. The old gate starts clear of both.
+func _gate_moves(profile: ELProfile) -> void:
+	_prize_sightlines()
+	label = "moving a gate"
+	var origin := Vector2i(6, 7)
+	var spot := Vector2i(9, 7)
+	var edge := spot + Vector2i(1, 1)
+	var map := ELAdventureMap.new()
+	map.profile = profile
+	map.width = 15
+	map.height = 15
+	map.terrain.resize(16 * 16)
+	map.roads.resize(15 * 15)
+	map.roads[edge.y * 15 + edge.x] = 5
+	var grid := ELAdventureGrid.new()
+	check(grid.build(map, {}), "the gate test has walkable terrain")
+	var builder := ELFirstRandomMapV2.new()
+	builder._map = map
+	builder._profile = profile
+	builder.config = ELFirstRandomMap.defaults()
+	builder._guard_safe.resize(map.roads.size())
+	builder._reserved.resize(map.roads.size())
+	builder._gate_apron.resize(map.roads.size())
+	builder._gate_apron.fill(1)
+	builder._gate_apron[builder._index(spot)] = 0
+	var placement := ELFirstRandomMapV2.EncounterPlacement.new(grid, builder._guard_safe, PackedByteArray())
+	var guard := {"permanent_id": 1, "name": "FixtureGuard6", "x": origin.x, "y": origin.y,
+		"node": {"children": [{"attrs": {"x": str(origin.x), "y": str(origin.y)}}]}}
+	map.objects.append(guard)
+	grid.update_actor({"uid": 0, "x": origin.x, "y": origin.y, "type": "monster", "alive": true, "visible": true})
+	var positions := {0: origin}
+	var count := PackedInt32Array()
+	count.resize(map.roads.size())
+	var held := PackedByteArray()
+	held.resize(map.roads.size())
+	var fights := builder._fights_from_castles(placement, held)
+	var beside := held.duplicate()
+	var move := func(stands: Dictionary) -> Vector2i:
+		return builder._move_gate(placement, guard, stands, positions, count, held, fights, beside, [], {})
+	check(move.call({}) == ELFirstRandomMapV2.NO_SPOT, "a high-level gate cannot move within interception range of a road")
+	guard.name = "FixtureGuard3"
+	builder._reward_guards[11] = 2
+	check(move.call({edge: [11]}) == ELFirstRandomMapV2.NO_SPOT, "a gate cannot become a second guard at the same site")
+	check(grid.occupied[0] == origin and positions[0] == origin and held.count(1) == 0, "a rejected move leaves the original gate in place")
+	check(move.call({}) == spot and grid.occupied[0] == spot and positions[0] == spot, "a legal roadside move updates the gate and the movement grid")
+	check(Vector2i(guard.x, guard.y) == spot and guard.node.children[0].attrs == {"x": str(spot.x), "y": str(spot.y)}, "the serialized gate follows its grid position")
+	builder.config.guards = "strong"
+	check(builder._road_guard_cap(ELInterception.flood(grid, spot, 2)) == 4, "strong guards use a four-level road limit")
+	builder.config.version = 18
+	check(builder._road_guard_cap(ELInterception.flood(grid, spot, 2)) == 0, "older recipes have no roadside limit")
+
+## With all four sides available, a spell pedestal need not hide its guard.
+## A narrow bank can leave just the far side available for a defender.
+func _prize_sightlines() -> void:
+	label = "guard sightlines"
+	var builder := ELFirstRandomMapV2.new()
+	var map := ELAdventureMap.new()
+	map.width = 15
+	map.height = 15
+	map.terrain.resize(16 * 16)
+	map.roads.resize(15 * 15)
+	builder._map = map
+	builder.config = ELFirstRandomMap.defaults()
+	builder._walk_tiles = PackedByteArray([1])
+	builder._prize_scenery = {"Green": [{"name": "bush"}]}
+	for mask: PackedByteArray in [builder._occupied, builder._reserved, builder._corridor,
+			builder._gate_apron, builder._guard_safe, builder._scenery_paths]:
+		mask.resize(map.roads.size())
+	builder._exploration_access.resize(map.roads.size())
+	builder._exploration_access.fill(-1)
+	var site := Rect2i(7, 7, 1, 1)
+	var rear := site.position + Vector2i.LEFT
+	var preferred := rear + Vector2i.LEFT
+	var grid := ELAdventureGrid.new()
+	grid.footprints[0] = {"size": Vector2i.ONE}
+	var objects := {0: {"x": 7, "y": 7, "name": "Lake", "group": "additional_buildings"}}
+	var hidden := builder._behind_tall_buildings(grid, objects)
+	check(hidden[builder._index(rear)] == 1 and hidden.count(1) == 1, "the rear of an altar is reserved when placing later guards")
+	var post := builder._prize_gate(site, preferred)
+	check(not post.is_empty() and post.guard != rear, "a reward guard stands in view when several sides work")
+	builder.config.version = 18
+	check(builder._behind_tall_buildings(grid, objects).count(1) == 0, "legacy altars keep their post choices")
+	check(builder._prize_gate(site, preferred).get("guard") == rear, "the legacy gate faces the nearest approach")
+	builder.config.version = 19
+	builder._gate_apron.fill(1)
+	builder._gate_apron[builder._index(rear)] = 0
+	check(builder._prize_gate(site, preferred).get("guard") == rear, "the only available post still holds the prize")
+
+	# A creature shop has a taller tower than a spell shop.
+	objects[0].group = "laboratories"
+	objects[0].name = "UniqueZoo"
+	grid.footprints[0].size = Vector2i(3, 3)
+	hidden = builder._behind_tall_buildings(grid, objects)
+	check(hidden[builder._index(Vector2i(5, 8))] == 1 and hidden.count(1) == 6, "a tower can hide guards two rows back")
+	objects[0].name = "UniqueLab"
+	grid.footprints[0].size = Vector2i(2, 2)
+	hidden = builder._behind_tall_buildings(grid, objects)
+	check(hidden[builder._index(Vector2i(5, 8))] == 0 and hidden.count(1) == 2, "shorter shops leave the far approach free")
+
+	# The top of a tall cliff projects farther than the nearby shrubs.
+	map.objects.append({"x": 7, "y": 7, "group": "np_heroes", "permanent_id": 1})
+	var lines: Array[Rect2i] = []
+	var figures: Array[Rect2i] = []
+	builder._low_foreground_cells(lines, figures)
+	var cliff := Rect2i(11, 5, 4, 5)
+	check(builder._covers_figure("rock_5", cliff, figures), "a high cliff four cells in front can still hide a guard")
+	cliff.position.y += 2
+	check(not builder._covers_figure("rock_5", cliff, figures), "the low edge of the cliff can remain beside the guard")
+
+func _snow_and_trade() -> void:
+	label = "snow and portal routes"
+	var profile := Fixture.woodland_profile()
+	var generator := ELFirstRandomMapV2.new()
+	var map := generator.generate(profile, {"seed": "winter", "size": 64, "players": 2,
+		"version": 19, "layout": "frontier", "biome": "Blue", "faction": "Blue"})
+	check(map != null, "a snow map generates: " + generator.error)
+	if map == null: return
+	var changed := 0
+	for tile: int in map.terrain:
+		if ELAdventureArt.terrain_color(tile & ~ELTileSet.GREY) in ["Black", "Red", "Green"]: changed += 1
+	check(changed == 0, "pine and rock ground preserves the snow climate (%d foreign corners)" % changed)
+	# Check the chosen layout even if generation tried a different start.
+	generator._map = map
+	check(generator._check_shop_walks(), "shops have a portal within the starting heroes' movement allowance")
+	for hero: Dictionary in profile.table("HeroTemplates").values(): hero.Sight = 1
+	check(not generator._check_shop_walks(), "the finished board rejects an over-budget walk")
+
+func _scenery_levels(sparse: ELProfile) -> void:
+	_climate_regions()
+	_guard_detours()
+	_snow_and_trade()
+	var profile := Fixture.woodland_profile()
+	var survey := Survey.new()
+	var previous := [
+		"1aed3cee7c1e66c689ce843949a825d23eaf1743f0448fde9ef42ed5c7e7b51c",
+		"c579f4feac91790cf43dc6f43acb0fba2afe5f47766bf219faf8f89ced78d05f",
+		"c8ee0f8f2029a387bef28e61fc824e16ed86e53adde91517942f42b4aaad6952"]
+	var base := {"seed": "groves", "size": 64, "players": 2, "layout": "frontier", "naval": false}
+	for level in 3:
+		label = "v18 scenery %d" % level
+		var legacy := ELFirstRandomMap.new()
+		var old := _generate(legacy, sparse, base.merged({"version": 18, "scenery": level}))
+		if old == null: continue
+		check(legacy.report.fingerprint == previous[level], "an old recipe still produces the exact saved map")
+		check((_group_count(old, "terrain_objects") == 0) == (level == 0), "only legacy Minimal removes all scenery")
+	for naval: bool in [false, true]:
+		var options := base.merged({"layout": "archipelago", "naval": true, "size": 96, "players": 4}, true) if naval else base
+		var cover := 0.0
+		var plan := -1
+		var castles := []
+		for level in 3:
+			label = "%s scenery %d" % [options.layout, level]
+			var generator := ELFirstRandomMap.new()
+			var map := _generate(generator, profile, options.merged({"scenery": level}))
+			if map == null: continue
+			var measured := survey._survey(map)
+			check(not measured.has("error"), "the finished grid can be surveyed")
+			if measured.has("error"): continue
+			_check_posts(measured, generator.config.guards)
+			var share := float(measured.scenery_cover_pct)
+			check(ELFirstRandomMapScreen._overview(map).cover == roundi(share), "preview cover matches the navigation grid")
+			check(share >= 14.0 and share < 52.0, "scenery leaves both trees and usable space (%.1f%% cover)" % share)
+			check(share > cover + 4.0, "each setting adds visible cover on the same recipe")
+			cover = share
+			var report := generator.report
+			var before := int(report.scenery_plan.before)
+			var homes: Array = report.starts.map(func(home: Dictionary) -> Vector2i: return Vector2i(home.x, home.y))
+			if level > 0:
+				check(plan == before and castles == homes, "the levels share the original landscape and homes")
+			castles = homes
+			plan = before
+			check(not report.get("ring_gates", []).is_empty(), "even Minimal keeps the starting gates")
+			check(int(report.free_prizes) == 0, "advanced shops and artifacts require a fight")
+			for home: Dictionary in measured.openings:
+				check(home.free_sites >= 4 and home.free_sites <= 8, "home supplies stay free without exposing the whole map")
+	survey.free()
+	completed.append("scenery")
 
 func _option_effects(profile: ELProfile) -> void:
 	label = "configuration effects"
@@ -949,7 +1422,7 @@ func _option_effects(profile: ELProfile) -> void:
 	var high := _generate(generator, profile, {"seed": "options", "size": 64, "players": 2, "roads": true, "scenery": 2, "guards": "strong", "resources": "rich", "starting_resources": "rich"})
 	if low == null or high == null: return
 	check(low.roads.count(0) == low.roads.size() and high.roads.count(0) < high.roads.size(), "the roads switch changes road tiles")
-	check(_group_count(low, "terrain_objects") == 0 and _group_count(high, "terrain_objects") > 0, "the scenery switch changes placed scenery")
+	check(_group_count(low, "terrain_objects") > 0 and _group_count(high, "terrain_objects") > 0, "both settings provide cover with a sparse catalog")
 	check(high.objects.size() > low.objects.size(), "richer, guarded maps contain additional content")
 	var low_resources := ELResources.read_node("el1", ELXml.child(low.players[0], "start_resources"))
 	var high_resources := ELResources.read_node("el1", ELXml.child(high.players[0], "start_resources"))

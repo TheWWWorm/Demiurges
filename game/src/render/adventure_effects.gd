@@ -228,6 +228,8 @@ static func scene_providers(scene: Node) -> Array[ELAdventureEffects]:
 
 func build(data: ELProfile, settings: ELSettings, state: ELAdventureSession) -> void:
 	profile = data
+	# Read attached particles after map actors advance their poses.
+	process_priority = 1
 	var scene := get_parent()
 	while scene != null and not scene is ELAdventureScene: scene = scene.get_parent()
 	if scene != null:
@@ -679,6 +681,7 @@ func _process(delta: float) -> void:
 
 func _advance(name: String, delta: float) -> void:
 	var effect: Dictionary = effects[name]
+	var actor: ELModel
 	if effect.has("anchor"):
 		# A figure replaced under its effect (a hero boarding a ship) is
 		# already freed: test it before typing it.
@@ -688,9 +691,15 @@ func _advance(name: String, delta: float) -> void:
 		var anchor: Node3D = effect.anchor
 		effect.node.global_transform = anchor.global_transform
 		effect.node.visible = anchor.is_visible_in_tree()
-	effect.elapsed += delta
-	var frame := int(effect.elapsed * ELParticleFile.FPS)
+		actor = anchor as ELModel
 	var file: ELParticleFile = effect.file
+	var frame: int
+	if actor != null and actor.playing and actor.is_processing():
+		frame = file.pose_frame(actor.frame)
+		effect.elapsed = actor.frame / ELParticleFile.FPS
+	else:
+		effect.elapsed += delta
+		frame = int(effect.elapsed * ELParticleFile.FPS)
 	var loops := int(effect.entry.get("loops", -1))
 	if file.finished(frame, loops):
 		finish(name)

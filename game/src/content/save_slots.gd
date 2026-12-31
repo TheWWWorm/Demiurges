@@ -154,6 +154,12 @@ static func write_strategy(name: String, director: ELAdventureDirector, players:
 ## Returns the decoded world with host/guest seat IDs, or an error. The caller
 ## binds the seats after setting up the new connection.
 static func read_strategy(path: String, profile: ELProfile) -> Dictionary:
+	return restore_strategy(prepare_strategy(path, profile), profile)
+
+## Validate one snapshot of the file before asking for a potentially long
+## map build. The menu can prepare the recipe off-thread, then decode this
+## same snapshot without reading a newer save under the same name.
+static func prepare_strategy(path: String, profile: ELProfile) -> Dictionary:
 	var codec := ELAdventureSave.new()
 	var document: Variant = codec.read_document(path)
 	if not codec.error.is_empty(): return {"error": "No readable strategic save was found."}
@@ -161,7 +167,13 @@ static func read_strategy(path: String, profile: ELProfile) -> Dictionary:
 	if header.is_empty(): return {"error": "Invalid strategic save."}
 	var world: Dictionary = document.world
 	if not _strategy_document_idle(world): return {"error": "The strategic save contains an action in progress."}
-	var restored := codec.decode(world, {"el1": profile})
+	return {"header": header, "world": world}
+
+static func restore_strategy(prepared: Dictionary, profile: ELProfile) -> Dictionary:
+	if prepared.has("error"): return prepared
+	var header: Dictionary = prepared.header
+	var codec := ELAdventureSave.new()
+	var restored := codec.decode(prepared.world, {"el1": profile})
 	if restored.is_empty(): return {"error": codec.error}
 	if not _strategy_planning(restored.director, header.players, header.computers):
 		restored.state.close()
@@ -219,12 +231,36 @@ static func _strategy_header(document: Variant, profile: ELProfile) -> Dictionar
 	if not world is Dictionary or world.get("current_player") != players[0]: return {}
 	# The save carries the mutable world LCG state, which uses all 32 bits.
 	if not ELLuaSave._integer(world.get("day"), 1, 0x7fffffff) or not ELLuaSave._integer(world.get("seed_value"), 0, 0xffffffff): return {}
-	var map_header := ELSingleScenario.read_header(profile, map_id)
-	if map_header.is_empty() or map_header.campaign: return {}
-	var map := ELAdventureMap.new()
-	if not map.load_map(profile, map_id) or not ELNetworkStrategy._valid_players(map, players): return {}
-	return {"map": map_id, "title": ELSingleScenario.title(profile, map_header), "day": int(world.day), "players": players,
-		"seat_count": map_header.players.size(), "turn_seconds": turn_seconds, "combat_seconds": combat_seconds, "local_authority": local_authority, "computers": computers}
+	var title := ""
+	var seat_count := 0
+	if ELFirstRandomMap.is_random_id(map_id):
+		# Listing all slots should not generate every world. A random map's
+		# castles are numbered consecutively. Decode checks the full map and
+		# fingerprint, then _strategy_planning verifies the restored seats.
+		var config := ELNetworkStrategy.random_config(payload.get("random_map"))
+		if (config.is_empty() or ELFirstRandomMap.id_for_config(config) != map_id
+			or not ELNetworkStrategy._valid_hash(payload.get("map_hash")) or players.max() > config.players): return {}
+		title = random_title(profile, config)
+		seat_count = int(config.players)
+	else:
+		var map_header := ELSingleScenario.read_header(profile, map_id)
+		if map_header.is_empty() or map_header.campaign: return {}
+		var map := ELAdventureMap.new()
+		if not map.load_map(profile, map_id) or not ELNetworkStrategy._valid_players(map, players): return {}
+		title = ELSingleScenario.title(profile, map_header)
+		seat_count = map_header.players.size()
+	return {"map": map_id, "title": title, "day": int(world.day), "players": players,
+		"seat_count": seat_count, "turn_seconds": turn_seconds, "combat_seconds": combat_seconds, "local_authority": local_authority, "computers": computers}
+
+static func random_title(profile: ELProfile, config: Dictionary) -> String:
+	var layout := String(config.layout).capitalize()
+	match config.layout:
+		"lakes": layout = "Lake country"
+		"archipelago": layout = "Island chains"
+		"inland_sea": layout = "Inland sea"
+		"river_delta": layout = "River delta"
+		"ring": layout = "Ring of kingdoms"
+	return ELRemakeText.t("Random map · %s · %s", profile) % [ELRemakeText.t(layout, profile), config.seed]
 
 static func _strategy_document_idle(document: Dictionary) -> bool:
 	# Check before decode, which may drop a stale movement record.

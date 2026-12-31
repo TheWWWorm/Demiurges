@@ -583,6 +583,7 @@ func _exit_tree() -> void:
 	remove_from_group(TRANSLATION_USERS)
 	if not get_tree().has_group(TRANSLATION_USERS): ELRemakeText.release()
 	if network_duel != null: network_duel.close(true)
+	ELNetworkDuel.close_deliveries()
 	ELMoviePlayer.shutdown()
 	ELPracticeAI.finish()
 	advisor.finish()
@@ -1089,9 +1090,16 @@ func _process(delta: float) -> void:
 		if _round_deck != null and network_duel.building_sealed(): _round_deck.show_time(network_duel.sealed_deck.deck_time_remaining())
 		network_duel.poll(not _melee_busy() and not _cast_busy() and _arrivals.is_empty() and _effect_cast.is_empty(), _expire_network_phase)
 		if network_duel != null and match_result_shown and front_menu.screen == "duel_round":
-			var deck_seconds := network_duel.deck_time_remaining()
-			front_menu.duel_ui.show_deck_time(deck_seconds)
-			if _round_deck != null: _round_deck.show_time(deck_seconds)
+			if network_duel.waiting_for_round() or network_duel.waiting_for_result():
+				front_menu.duel_ui.show_rejoin_time(network_duel.rejoin_time_remaining(), network_duel.returning())
+			elif front_menu.duel_ui.round_info.get("waiting", false) and network_duel.match_state.finished():
+				# The last move was confirmed after the animation ended.
+				match_result_shown = false
+				_show_network_round()
+			else:
+				var deck_seconds := network_duel.deck_time_remaining()
+				front_menu.duel_ui.show_deck_time(deck_seconds)
+				if _round_deck != null: _round_deck.show_time(deck_seconds)
 	_update_network_clock()
 	_update_network_chat()
 	_step_emotes()
@@ -2681,7 +2689,7 @@ func _opening_script_summons() -> void:
 			scripted = ""
 			var id := int(entry.creature.get("id", -1))
 			if not models.has(id) or not duel.creatures.has(id): continue
-			_script_arrival(id, wait)
+			_creature_arrival(duel.creatures[id], wait)
 			wait += maxf(_summon_effect_seconds(String(entry.creature.card)), ELCombatEffects.summon_delay(profile, String(entry.creature.card))) + 0.2
 
 ## The first game's global spells act before the view listens, also in the map
@@ -2719,7 +2727,7 @@ func _opening_global_spells() -> void:
 					if later.get("kind") != "summon": continue
 					var id := int(later.get("creature", {}).get("id", -1))
 					if duel.creatures.has(id):
-						_script_arrival(id, wait)
+						_creature_arrival(duel.creatures[id], wait)
 						wait += _summon_effect_seconds(String(later.creature.card)) + 0.2
 					break
 	if wait > 0.5: presentation.cast_until = maxf(presentation.cast_until, elapsed + wait)
@@ -2729,14 +2737,10 @@ func _opening_effect(effect: String, id: int) -> void:
 	battle_audio.effect(effect, models[id])
 	_figure_effect(effect, id)
 
-## A creature a battle script summoned (the Musician's four dragons): hidden,
-## then shown in its card's summon effect after `wait` seconds, with its own
-## entrance, as a cast summon is but without the hero's gesture.
-func _script_arrival(id: int, wait: float) -> void:
-	_creature_arrival(duel.creatures.get(id, {}), wait)
-
-## Water Link also waits for the previous figure's death clip to start. Use its event's
-## creature: the rules may already have moved past this queued arrival.
+## Show a creature in its own summon effect after `wait` seconds. Use the
+## summon event's creature for queued arrivals. The rules may already have
+## removed it, and its death waits for this entrance to finish.
+## Water Link also waits for the previous figure's death clip to start.
 func _creature_arrival(c: Dictionary, wait: float, after_death := -1) -> void:
 	if c.is_empty() or not models.has(int(c.id)): return
 	var id := int(c.id)
@@ -2758,9 +2762,9 @@ func _trap_jammer(c: Dictionary) -> bool:
 func _hold_trap_jammers(pending: Dictionary) -> void:
 	var cast_left := maxf(0.0, presentation.cast_until - elapsed)
 	var wait := maxf(cast_left, _card_effect_seconds(String(pending.card)))
-	for id: int in pending.trap_jammers:
-		_script_arrival(id, wait)
-		if duel.creatures.has(id): wait += _summon_effect_seconds(String(duel.creatures[id].card))
+	for creature: Dictionary in pending.trap_jammers:
+		_creature_arrival(creature, wait)
+		wait += _summon_effect_seconds(String(creature.card))
 
 ## Seconds the longest effect a cast of `card` names plays.
 func _card_effect_seconds(card: String) -> float:
@@ -2977,7 +2981,9 @@ var _ending_waiting: Dictionary = {}
 ## summon waiting for its effect, or a summoned creature's entrance clip.
 func _presenting(kind := "") -> bool:
 	if _skipping_presentation: return false
-	if elapsed < presentation.cast_until or not _arrivals.is_empty(): return true
+	# On a long frame the cast's deadline can pass before its release
+	# timer runs. Let it queue any sprung traps before the next action.
+	if elapsed < presentation.cast_until or not _effect_cast.is_empty() or not _arrivals.is_empty(): return true
 	# An inscription answers what is seen: the blow or the death before it lands first.
 	if kind == "boon" and not _hits_waiting.is_empty(): return true
 	for id: int in models:
@@ -3007,7 +3013,7 @@ func figures_turning() -> bool:
 ## clips, and the results still held for them), and for a think still running,
 ## but for no clock.
 func _ai_may_act() -> bool:
-	return (not _presentation_held() and not _cast_busy() and not _presenting() and _effect_cast.is_empty()
+	return (not _presentation_held() and not _cast_busy() and not _presenting()
 		and _hits_waiting.is_empty() and _battle_cues.is_empty() and not _action_clips_playing()
 		and not ELPracticeAI.thinking(duel))
 
@@ -3397,21 +3403,21 @@ func _show_event(data: Dictionary) -> void:
 			elif models.has(c.id) and _trap_jammer(c):
 				# A spell-jammer trap answers the sorcery once the hero's gesture
 				# and the spell's own effects are over, in its summon effect.
-				if _effect_cast.is_empty(): _script_arrival(int(c.id), 0.0)
+				if _effect_cast.is_empty(): _creature_arrival(c, 0.0)
 				else:
 					models[c.id].visible = false
 					models[c.id].set_meta("arriving", true)
 					if labels.has(c.id): labels[c.id].hide()
 					if not _effect_cast.has("trap_jammers"): _effect_cast.trap_jammers = []
-					_effect_cast.trap_jammers.append(int(c.id))
+					_effect_cast.trap_jammers.append(c)
 			elif models.has(c.id) and String(_script_summon.get("card", "")) == String(c.card) and int(_script_summon.side) == int(c.owner):
 				_script_summon = {}
-				_script_arrival(int(c.id), 0.0)
+				_creature_arrival(c, 0.0)
 			elif profile.id in ["el1", "el2"] and models.has(c.id):
 				# Every creature enters in its own summon effect, whatever puts it
 				# there: a jumper back from the graveyard (#488), a revival, a copy,
 				# a brood. One an action makes waits for that action's effects.
-				_script_arrival(int(c.id), maxf(_cast_remaining("release"), float(_ability_hit.get("all", 0.0))))
+				_creature_arrival(c, maxf(_cast_remaining("release"), float(_ability_hit.get("all", 0.0))))
 			var source_card := str(data.get("source_card", ""))
 			if not source_card.is_empty() and source_card != String(c.card):
 				_log(_t("%s puts %s into play during %s.") % [_side_name(c.owner), duel.card_name(c.card), duel.card_name(source_card)])
@@ -4307,8 +4313,7 @@ func _script_notice(data: Dictionary) -> void:
 ## of the card's effect.
 ## `gesture`: for an artifact's use, the seconds to its hero's gesture release.
 func _pend_cast_effects(data: Dictionary, artifact: bool, gesture := 0.0) -> void:
-	if _effect_cast.is_empty(): call_deferred("_present_cast")
-	else: _start_cast_effects()
+	if not _effect_cast.is_empty(): _start_cast_effects()
 	var card := String(data.card)
 	# A spell leaves the hero's hand at its gesture's release frame: its
 	# effects start there and its hits count from there. A summon's arrival
@@ -4318,6 +4323,9 @@ func _pend_cast_effects(data: Dictionary, artifact: bool, gesture := 0.0) -> voi
 	# Incursion has an automatic target for LoseMana and its camera shot.
 	var target := 1 - int(data.side) if card == "INCR" else int(data.get("target", -1))
 	_effect_cast = {"card": card, "side": data.side, "target": target, "affected": [], "hit": hit, "release": release, "artifact": artifact, "gesture": gesture, "power": int(data.get("power", 0)), "tap_life_landed": false, "at": elapsed}
+	# The previous cast may already be waiting on its release timer. It
+	# cannot start this cast, so each spell schedules its own presentation.
+	_present_cast.call_deferred(_effect_cast)
 	if duel is ELAllodsDuel and is_instance_valid(effects): EffectTable.Islands.charge(effects, models.get(int(data.side)), card, release)
 	if card == "FURY": _effect_cast.fury_buffs = []
 	if duel.is_summon(card):
@@ -4830,15 +4838,14 @@ func _effect_travel(effect: String, longest := INF) -> float:
 
 ## Once the cast's events are in: the camera's spell shots start with the
 ## gesture, the effects at its release frame.
-func _present_cast() -> void:
-	if _effect_cast.is_empty(): return
-	_auto_cast(_effect_cast)
-	_effect_cast.camera_shown = true
-	var release := float(_effect_cast.get("release", 0.0))
+func _present_cast(pending: Dictionary) -> void:
+	if not is_same(_effect_cast, pending): return
+	_auto_cast(pending)
+	pending.camera_shown = true
+	var release := float(pending.get("release", 0.0))
 	if release <= 0.0 or not is_inside_tree():
 		_start_cast_effects()
 		return
-	var pending := _effect_cast
 	get_tree().create_timer(release).timeout.connect(func() -> void:
 		# A later cast may already have started this one's effects.
 		if is_same(_effect_cast, pending): _start_cast_effects())
@@ -6404,12 +6411,13 @@ func _animation_done(clip: String, id: int) -> void:
 	if id < 2 and not ending.is_empty() and int(ending.winner) != id:
 		return
 	var resting := _shown_resting(id, c)
-	# Home again after a fight (a move's end): the figure's own tap clip, then
-	# its resting idle (_turn_figure), rather than a jump into the pose.
-	if resting and clip.is_empty() and _tap_clips() and not _skipping_presentation and model.has_clip("utap") and model.has_clip("ctapidle") and model.base_clip() != "ctapidle":
-		if model.play("utap"):
-			battle_audio.unit(model, "tap")
-			return
+	# Both a move home (empty clip) and a creature's ability animation
+	# finish upright. Let the figure lie down before its resting idle (#515).
+	var upright := clip.is_empty() or (id >= 2 and clip == "uinstant")
+	if resting and upright and _tap_clips() and not _skipping_presentation \
+			and model.base_clip() != "ctapidle" and model.has_clip("ctapidle") and model.play("utap"):
+		battle_audio.unit(model, "tap")
+		return
 	# A figure that rose (or was put to rest) while it was lying down (or
 	# getting up) turns back with its own clip instead of jumping into the
 	# other idle (a skip settles it at once).
@@ -6431,7 +6439,13 @@ func _play_figure_idle(model: ELModel, creature: Dictionary, resting: bool) -> v
 	if not model.play(clip) and clip != "cidle": model.play("cidle")
 
 func _refresh_figure_pose(id: int, model: ELModel, creature: Dictionary, resting: bool) -> void:
-	if not model.visible or not model.clip.begins_with("c"): return
+	if not model.visible: return
+	if not model.clip.begins_with("c"):
+		# An entrance can end before an earlier hit lets the screen show
+		# this creature's stats. Once they are shown, finish the held pose
+		# even when the hit that released them was on a different figure.
+		if not model.playing: _settle_action(id)
+		return
 	if is_instance_valid(melee) and (melee.moving(id) or (_melee_busy() and melee.away(id))): return
 	var desired := "ctapidle" if resting or creature.sick else "cidle"
 	if model.base_clip() != desired and model.has_clip(desired): _turn_figure(model, desired, resting)
@@ -6563,7 +6577,8 @@ func _numbers_point(model: ELModel) -> Vector3:
 ## The original flying number over a figure: damage red, healing (negative) green.
 func _float_number(id: int, amount: int) -> void:
 	if not models.has(id) or not is_instance_valid(symbols) or not is_instance_valid(models[id]): return
-	symbols.add_number(models[id].position + Vector3(0, _figure_height(models[id]), 0), amount, id)
+	# Thrones, standards and wings can extend well above the health counter.
+	symbols.add_number(_numbers_point(models[id]), amount, id)
 
 ## A rising caption over a figure. Captions that name a spell, ability or
 ## state have no original counterpart and show only with the helper overlay;
@@ -7068,6 +7083,7 @@ func helper_overlay() -> bool:
 func phase_caption() -> String:
 	var phase := _shown_phase()
 	if phase == ELDuel.Phase.FINISHED:
+		if network_duel != null and network_duel.waiting_for_result(): return _original_text("T_WAIT", "Wait")
 		if duel.winner >= 0: return _original_text("T_WINNER", "%s wins").replace("%s", _hero_name(duel.winner))
 		return _original_text("T_RR_DUEL_DRAW" if profile.id == "el2" else "T_VL_MATCH_DRAW", "Draw")
 	if hot_pending: return _original_text("T_WAIT", "Wait")
@@ -8023,7 +8039,6 @@ func _build_ui() -> void:
 	end_button.pressed.connect(func(): if is_instance_valid(end_face) and profile != null: ELUiSounds.play(profile, str(end_face.get_meta("ui_sound", ""))))
 	for button: ELCutPartButton in [attack_button, auto_button, end_face]:
 		button.shutter = true
-		button.push_on_hover = true
 		button.dim_disabled = false
 		button.focus_mode = Control.FOCUS_NONE
 	hud_root.add_child(attack_button)
@@ -11554,7 +11569,7 @@ func _show_front_menu() -> bool:
 		online.back.call_deferred()
 	if network_duel != null:
 		if front_menu != null: front_menu.replay_ui.recording = null
-		network_duel.close()
+		network_duel.leave()
 		network_duel = null
 	game_console.refresh_chat()
 	if _network_lobby != null: _close_network_lobby()
@@ -11689,12 +11704,13 @@ func _connect_network_duel(hosting: bool, address: String, port: int, deck: Stri
 	network_duel.offer_received.connect(_network_lobby.show_offer)
 	network_duel.sealed_dealt.connect(_open_sealed_build)
 	network_duel.sealed_confirmed.connect(_close_sealed_build)
-	network_duel.chat_opened.connect(func(): _network_lobby.show_chat(network_duel))
+	# Reconnecting also opens chat, after the lobby has closed.
+	network_duel.chat_opened.connect(func(): _network_lobby.show_chat(network_duel), CONNECT_ONE_SHOT)
 	network_duel.chat_posted.connect(_network_chat_posted)
 	network_duel.started.connect(_begin_network_duel)
 	network_duel.round_ready.connect(_wait_for_network_round)
 	network_duel.closed.connect(_network_closed)
-	network_duel.connection_notice.connect(func(text: String): _notice(ELRemakeText.t(text, network_duel.profile)))
+	network_duel.connection_notice.connect(_network_connection_notice)
 	var data := front_menu.profile
 	if _network_lobby.relay_mode: network_duel.relay_room = ELRelayPeer.new_code() if hosting else address
 	var result := network_duel.host(data, port, deck, battlefield, resource_level, rounds, _network_lobby.lan_mode, turn_seconds, deck_seconds, sealed) if hosting else network_duel.join(data, address, port)
@@ -11976,11 +11992,16 @@ func _drop_network_chat() -> void:
 	_network_chat_button = null
 	_network_unread = 0
 
+func _network_connection_notice(text: String) -> void:
+	ELCrashReport.trace("network duel: " + text)
+	_notice(ELRemakeText.t(text, network_duel.profile))
+
 func _show_network_round() -> void:
 	if match_result_shown or front_menu == null: return
 	var result := network_duel.match_state
 	if result.played == 0: return
 	match_result_shown = true
+	if phase_label != null: _refresh_phase_caption()
 	var names: Array = []
 	for side in 2:
 		var preset: Dictionary = result.presets[side]
@@ -11988,13 +12009,23 @@ func _show_network_round() -> void:
 		names.append(label if not label.is_empty() else _side_name(side))
 	if not network_duel.names.is_empty(): names = network_duel.names.duplicate()
 	var local := network_duel.local_side
+	if network_duel.waiting_for_result():
+		# The host can still restore a different position. Don't publish
+		# this outcome to the ladder, the Hall of Fame or the replay list.
+		front_menu.replay_ui.recording = null
+		front_menu.duel_ui.show_round(result, names, 0, true, local, -1, true)
+		_show_front_menu_layer()
+		return
 	ELHallOfFame.record_duel(profile, result, names, local)
 	if result.finished() and online.active(): online.duel_finished(result.result(local))
 	var last := 0 if duel.winner < 0 else (1 if duel.winner == local else -1)
 	network_duel.begin_round_selection()
 	front_menu.replay_ui.recording = network_duel.recording if result.finished() else null
-	front_menu.duel_ui.show_round(result, names, last, result.finished(), local, network_duel.deck_time_remaining())
+	var waiting := network_duel.waiting_for_round()
+	front_menu.duel_ui.show_round(result, names, last, result.finished(), local, network_duel.deck_time_remaining(), waiting)
 	_show_front_menu_layer()
+	var state := "finished" if result.finished() else ("waiting" if waiting else "awaiting confirmation")
+	ELCrashReport.trace("network duel round %d/%d, side %d, %s" % [result.played, result.rounds, local, state])
 
 ## Whether the online player has a reserve spell to exchange.
 func _network_reserve() -> bool:
@@ -12011,6 +12042,7 @@ func _wait_for_network_round() -> void:
 	if front_menu.screen == "duel_round":
 		front_menu.duel_ui.wait_for_network_round()
 		_show_front_menu_layer()
+		ELCrashReport.trace("network duel ready for the next round")
 
 func _network_closed(reason: String) -> void:
 	game_console.refresh_chat()
@@ -12027,7 +12059,9 @@ func _network_closed(reason: String) -> void:
 
 func _stage_strategic_save(row: Dictionary) -> void:
 	if _strategic_lobby != null or _strategic_room != null or not profiles.has("el1"): return
-	var restored := ELSaveSlots.read_strategy(str(row.path), profiles.el1)
+	var source: Node = campaign_view if campaign_view != null else front_menu.mission_load_ui.list
+	var restored := await ELStrategicLobby.read_save(source, str(row.path), profiles.el1)
+	if restored.is_empty(): return
 	if restored.has("error"):
 		if campaign_view != null: campaign_view._remark(restored.error)
 		else: front_menu.refuse(restored.error, 360.0)
@@ -12039,6 +12073,8 @@ func _stage_strategic_save(row: Dictionary) -> void:
 	front_menu.show_screen("load_strategy")
 	var details := ELSaveSlots.current_row(restored.state)
 	details.name = row.get("name", "")
+	if ELFirstRandomMap.is_random_id(details.map):
+		details.title = ELSaveSlots.random_title(profiles.el1, ELFirstRandomMap.configuration(restored.state.map))
 	_open_strategic_lobby(str(row.path), ELSaveSlots.info(profiles.el1, details), restored, _strategic_lan)
 
 func _open_strategic_lobby(save_path := "", details := "", restored: Dictionary = {}, lan := false) -> void:
@@ -12063,7 +12099,8 @@ func _connect_strategic(hosting: bool, address: String, port: int, map_id: Strin
 	if strategic_session != null: return
 	var restored := _strategic_lobby.pending_save
 	if hosting and not _strategic_lobby.save_path.is_empty() and restored.is_empty():
-		restored = ELSaveSlots.read_strategy(_strategic_lobby.save_path, front_menu.profile)
+		restored = await ELStrategicLobby.read_save(_strategic_lobby, _strategic_lobby.save_path, front_menu.profile)
+		if restored.is_empty(): return
 		if restored.has("error"):
 			_strategic_lobby.set_status(restored.error)
 			return
@@ -12075,8 +12112,11 @@ func _connect_strategic(hosting: bool, address: String, port: int, map_id: Strin
 	ELLadder.keep_table_name(session.link.player_name)
 	var result: Error
 	if not restored.is_empty(): result = session.host_saved(restored, port, _strategic_lan)
-	elif hosting: result = session.link.host(session.profile, map_id, port, _strategic_lobby.open_seats(), difficulty, randi() & 0x7fffffff, 1,
-		_strategic_lobby.turn_limit(), _strategic_lobby.combat_limit(), _strategic_lan)
+	elif hosting:
+		var generated := _strategic_lobby.generated_map()
+		var map_seed := ELFirstRandomMap.seed_for_config(ELFirstRandomMap.configuration(generated)) if generated != null else randi() & 0x7fffffff
+		result = session.link.host(session.profile, map_id, port, _strategic_lobby.open_seats(), difficulty, map_seed, 1,
+			_strategic_lobby.turn_limit(), _strategic_lobby.combat_limit(), _strategic_lan, generated)
 	else: result = session.link.join(session.profile, address, port)
 	if result != OK:
 		_close_strategic_session()
@@ -12819,7 +12859,7 @@ func _show_round_result() -> void:
 func _local_deck_sides() -> Array[int]:
 	var sides: Array[int] = []
 	if duel_match == null: return sides
-	if duel_match == online.bot_match and online.bot_deck != null: return [0]
+	if online != null and duel_match == online.bot_match and online.bot_deck != null: return [0]
 	for side: int in ([0, 1] if duel_match.hot_seat else [0]):
 		if ELLocalRoundDeck.available(duel_match, side): sides.append(side)
 	return sides
@@ -12880,7 +12920,9 @@ func _continue_match() -> void:
 
 func _duel_round_closed(proceed: bool) -> void:
 	if network_duel != null and network_duel.match_state != null:
+		if proceed and network_duel.waiting_for_result(): return
 		if proceed and not network_duel.match_state.finished():
+			if network_duel.waiting_for_round(): return
 			var sides: Array[int] = []
 			if _network_reserve(): sides.append(network_duel.local_side)
 			_change_decks(sides)

@@ -56,9 +56,14 @@ func pass_candidate(at: Vector2i, spaced: PackedByteArray) -> bool:
 ## tile alone must leave both sides connected.
 func crossing(at: Vector2i) -> Array[Vector2i]:
 	if not _body_leaves_route(at): return []
-	var bounds := Rect2i(at - Vector2i.ONE * 6, Vector2i.ONE * 13)
+	return crossing_around(at, ELInterception.flood(grid, at, 2))
+
+## Gate searches have already checked the detour around the guard
+## and measured its interception zone for the site and road checks.
+func crossing_around(at: Vector2i, cells: Array[Vector2i]) -> Array[Vector2i]:
+	var bounds := _pass_bounds(at)
 	var zone := {}
-	for cell: Vector2i in ELInterception.flood(grid, at, 2): zone[cell] = true
+	for cell: Vector2i in cells: zone[cell] = true
 	var fringe := {}
 	for cell: Vector2i in zone:
 		if cell == at: continue
@@ -67,17 +72,78 @@ func crossing(at: Vector2i) -> Array[Vector2i]:
 	var ends: Array[Vector2i] = []
 	while not fringe.is_empty():
 		var entrance: Vector2i = fringe.keys()[0]
-		var region := _flood(entrance, bounds, at, zone)
+		# Open fields usually join all approaches within a few steps.
+		# Once that happens the rest of the 13-by-13 box is irrelevant.
+		var region := _flood(entrance, bounds, at, zone, fringe.keys() if ends.is_empty() else [])
 		for cell: Vector2i in region: fringe.erase(cell)
+		if ends.is_empty() and fringe.is_empty(): return []
 		if region.size() < 12: continue
 		# On a coast, the interception ring can reach over a diagonal
 		# that the movement grid cannot traverse. Check both sides with
 		# the body present before treating the zone as the separator.
-		var walked := _flood(entrance, bounds, at)
-		for other: Vector2i in ends:
-			if walked.has(other): return [other, entrance]
+		if not ends.is_empty():
+			var walked := _flood(entrance, bounds, at, {}, [entrance] + ends)
+			for other: Vector2i in ends:
+				if walked.has(other): return [other, entrance]
 		ends.append(entrance)
 	return []
+
+func _pass_bounds(at: Vector2i) -> Rect2i:
+	return Rect2i(at - Vector2i.ONE * 6, Vector2i.ONE * 13)
+
+## Each site can be visited from any legal approach. A site belongs
+## to a guard only if the same creature intercepts every approach.
+static func guarded_sites(stands: Dictionary, held_by: Dictionary) -> Dictionary:
+	var guards := {}
+	for cell: Vector2i in stands:
+		var guard: int = held_by.get(cell, -1)
+		for site: int in stands[cell]:
+			if not guards.has(site): guards[site] = guard
+			elif guards[site] != guard: guards[site] = -1
+	for site: int in guards.keys():
+		if guards[site] < 0: guards.erase(site)
+	return guards
+
+## Interception reaches all eight neighbors. On a coast, a diagonal
+## behind two blocked sides cannot lead to the post even after a win.
+## With one open side a hero can walk around the corner in two steps.
+func _walkable_zone(at: Vector2i, zone: Array[Vector2i]) -> Array[Vector2i]:
+	if not grid.naval: return zone
+	var connected: Array[Vector2i] = []
+	for cell: Vector2i in zone:
+		if at.x == cell.x or at.y == cell.y or _land(Vector2i(at.x, cell.y)) or _land(Vector2i(cell.x, at.y)):
+			connected.append(cell)
+	return connected
+
+func opens_approach(at: Vector2i, zone: Array[Vector2i], stand: Vector2i, free: PackedByteArray) -> bool:
+	var connected := _walkable_zone(at, zone)
+	if stand not in connected: return false
+	for cell: Vector2i in connected:
+		for next: Vector2i in _neighbors(cell):
+			if free[_index(next)] != 0: return true
+	return false
+
+## A post can still hold a crossing without guarding the buildings
+## nearby. Look for useful terrain on two sides of the blocked zone.
+func controls_crossing(at: Vector2i, zone: Array[Vector2i], closed: Dictionary, stands: Dictionary) -> bool:
+	var edge := {}
+	for cell: Vector2i in _walkable_zone(at, zone):
+		if cell == at: continue
+		for next: Vector2i in _neighbors(cell, at):
+			if not closed.has(next): edge[next] = true
+	var bounds := _pass_bounds(at)
+	var sides := 0
+	while not edge.is_empty():
+		var rim := edge.keys()
+		var reached := _flood(rim[0], bounds, at, closed, rim if sides == 0 else [])
+		if sides == 0 and rim.all(func(cell: Vector2i) -> bool: return reached.has(cell)): return false
+		var leads_somewhere := reached.size() >= 12
+		for cell: Vector2i in reached:
+			edge.erase(cell)
+			if grid.naval_links.has(_index(cell)) or stands.has(cell): leads_somewhere = true
+		if leads_somewhere: sides += 1
+		if sides >= 2: return true
+	return false
 
 ## A roaming creature's post: open land away from the map edge, outside
 ## every protected opening route and its interception zone, off harbor

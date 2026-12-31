@@ -3,8 +3,10 @@
 This survey measures the 37 original Etherlords I missions so that random maps
 can follow the same layout. It covers 20 campaign, 7 single and 10
 multiplayer missions. The original measurements below informed version 13
-(`EL1R13:`). See [the version 18 comparison](#version-18-comparison) for
-the current layouts and the camera checks.
+(`EL1R13:`). The [version 19 comparison](#version-19-comparison) covers
+the current scenery settings, guards and travel between shops and portals.
+The [version 18 comparison](#version-18-comparison) describes the earlier
+layouts and the camera tests.
 
 Run the survey with `tools/first_map_survey.gd`:
 
@@ -17,7 +19,7 @@ The script writes one JSON file per map. `--png=<dir>` also saves a
 schematic of each map, with walkable tiles of clearance 2 in yellow and 3 or
 more in orange. All figures use the mission-start state at the middle
 difficulty and count land tiles only, so sea on naval maps is excluded.
-Values are given as mean [minimum–maximum] over maps.
+Values are given as mean [minimum–maximum] over maps unless marked otherwise.
 
 ## Definitions
 
@@ -454,3 +456,57 @@ clear. Five creatures and four laboratories were completely hidden at
 this angle. No starting pickup, advanced shop or portal was hidden
 completely. Use `--views=pickup`, `--views=shop` or `--views=object`
 with `--frames` to inspect the least visible subject of each kind.
+
+## Version 19 comparison
+
+The sample uses all 11 presets at their default sizes, with seeds `212`
+and `audit-7`. Each setting has 22 maps per version. The table gives
+medians across those maps after all placement and access checks. Narrow
+ground is the share of walkable tiles with clearance 0 or 1.
+
+| Version | Scenery | Land covered | Narrow ground | Creatures per 1,000 land tiles |
+| --- | --- | ---: | ---: | ---: |
+| 18 | Minimal | 0.0% | 30.4% | 22.3 |
+| 18 | Normal | 48.6% | 82.4% | 10.8 |
+| 18 | Dense | 50.1% | 83.0% | 10.7 |
+| 19 | Minimal | 26.3% | 58.4% | 9.9 |
+| 19 | Normal | 34.3% | 63.8% | 9.0 |
+| 19 | Dense | 42.4% | 71.8% | 8.4 |
+
+In version 18, Minimal skipped the woods that divide regions and the
+extra open ground raised the creature quota. Normal and Dense shared
+the same woodland plan. Dense could even leave more open space on a
+given seed. Cover rose with both changes of setting on 17 of the 22
+preset and seed combinations in version 18 and all 22 in version 19.
+
+In version 19 each of the 4,834 guards held a site, a crossing or an
+approach. No starting position had more than three extra sites in reach
+before the first fight compared with another player on the same map.
+All 504 Common and 252 Rare shops were within a day and a half of a
+portal, counting movement points from the nearest accessible edge with
+creatures cleared. Of the 60 Unique shops, 21 were farther away.
+
+To repeat the comparison, run the command below once per version,
+changing both `--version` and `--out`. Match the files by preset, seed,
+size and scenery. The final suffixes `_s0`, `_s1` and `_s2` identify
+Minimal, Normal and Dense. The selected layout can vary when a change
+of scenery would give one player a large advantage.
+
+```
+godot --headless --path game --script ../tools/first_map_survey.gd -- --maps=generated --presets=frontier,conquest,crossroads,scarcity,quick,lakes,peninsulas,archipelago,inland_sea,delta,ring --seeds=212,audit-7 --scenery=0,1,2 --version=19 --progression --out=<dir>
+```
+
+### Visibility on the same 66 maps
+
+For the camera test, omit `--headless` and add
+`--frames=<dir> --width=1280 --views=object --all-sightlines`.
+Each image centres on the object with the lowest share of clear rays.
+The full count now includes starting heroes. The below-half column
+includes completely hidden objects. No isolated hit means the model
+could not be measured and is excluded from the other counts.
+
+| Subjects | Fully hidden | Below half | Measured | No isolated hit |
+| --- | ---: | ---: | ---: | ---: |
+| Starting pickups | 0 | 0 | 1,008 | 0 |
+| Rare and Unique shops and portals | 0 | 0 | 618 | 0 |
+| All subjects | 0 | 8 | 14,178 | 0 |

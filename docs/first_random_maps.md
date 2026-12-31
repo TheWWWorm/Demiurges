@@ -1,7 +1,7 @@
 # Etherlords I random maps
 
-Demiurges can generate local Etherlords I single missions with eight world
-layouts, eleven presets, configurable economies and real naval travel. The
+Demiurges can generate Etherlords I single missions and strategic multiplayer
+maps with eight layouts, eleven presets, configurable economies and naval travel. The
 generated world uses the normal heroes, shops, combat, strategic AI, fog,
 castle warfare and save system. Enable ships for islands and sea routes, or
 leave them off for an overland game.
@@ -12,7 +12,9 @@ battles, ship appearance and the developer harbor contract.
 ## Start a game
 
 Mount your Etherlords I installation using the [game files setup](../README.md).
-To run from source, open `game/project.godot` in Godot 4.7.
+To run from source, open `game/project.godot` in Godot 4.8.
+
+### Single Mission
 
 1. Open **Single Mission**, then **Random map…** at the bottom of the mission panel.
 2. Select a preset. **Island chains** provides separated island kingdoms with
@@ -27,6 +29,32 @@ The preview is a schematic of the whole terrain and its placed objectives.
 Harbors have cyan markers; the human castle marker is gold. Normal exploration
 fog begins when the game starts. Defeat every hostile castle while preserving
 your own. This is a local single mission, with no campaign chapter progression.
+
+### Strategic multiplayer
+
+1. In **Strategic multiplayer**, the host chooses **Random map…** under the
+   mission list. Pick a preset or load a shared setup code. Choose two to
+   four castles under **Players and rules**. The faction setting belongs to
+   the first castle.
+2. Choose **Generate preview** and **Select this map**, or **Generate and
+   select** to go straight back to the lobby. The generated world appears
+   in the map list alongside installed missions. Set the time limits and
+   host the game by direct address, LAN or online room code.
+3. Guests join as usual. Each game builds the world from the host's recipe
+   and checks its fingerprint before admitting the guest to the room.
+   Large maps take longer. Everyone needs compatible game data, card
+   balance settings and a build that supports the chosen generator version.
+4. Choose castles in the room. The computer leads any unclaimed castles.
+   The host can start once all guests finish building the map and agree.
+   A guest who moves must agree again. If the host moves, all guests
+   must confirm the new choice. The host can save
+   during planning and later host that same save for the other players.
+   While the game regenerates the map, choose **Back** to cancel loading
+   without opening a room.
+
+The map uses the usual strategic multiplayer turn and difficulty rules.
+The host can change the map selection before opening the room without
+changing the last Single Mission setup.
 
 ### Give movement orders
 
@@ -102,7 +130,7 @@ their terrain and many caches, artifacts, and optional scrolls sit off the road.
 When guards are enabled, optional frontier prizes favor alcoves where a
 creature can cover every approach. Shorelines, trees, and rocks help define the
 entrance. Crowded areas and content without suitable blockers can get a prize
-with an alternate approach. In version 18 the starting piles and first
+with an alternate approach. From version 18 the starting piles and first
 recruitment scroll are accessible before the first fight. Other starting sites
 can lie beyond a weak guard.
 
@@ -126,9 +154,11 @@ Use the violet markers in the setup preview to spot regions with discoveries.
 Woodland thins into brush and meadows at its edges. Native rock formations
 group along ridges above beaches, riverbanks and passes. Green and snowy
 regions have continuous groves with breaks for trails and clearings. Dry
-ground gets widely spaced patches of scrub, cacti and stones. **Dense**
-thickens the groves and rocky slopes. The shape of the ground is present at
-every scenery setting.
+ground gets widely spaced patches of scrub, cacti and stones. For open
+meadows with a few stands of trees, choose **Minimal**. **Normal** leaves
+room to move off the roads. **Dense** keeps longer stretches of forest
+and rock between paths. Each setting keeps woodland gates where the
+terrain allows them. See [how scenery and guards work](#scenery-and-guards-in-version-19).
 
 On a fresh map, every reachable land tile has a pickup, usable site,
 or encounter within about a day and a half of travel for the slowest starting
@@ -389,6 +419,69 @@ The sample covers land, islands and Delta at two sizes. Those thresholds
 test the sampled layouts. The generator can return a playable fallback
 when space is tight.
 
+### Scenery and guards in version 19
+
+The generator reserves the roads, shop entrances, castle exits and harbor
+paths first. It then widens existing clearings into neighboring ground.
+This keeps open ground connected and leaves trees and cliffs in groups.
+Cliffs count by their footprint. A single large rock can take the same
+space as several trees.
+
+| Scenery | Target share of land under cover | Maximum share of the planned woods and rock retained at this step |
+| --- | ---: | ---: |
+| Minimal | 22% | 40% |
+| Normal | 34% | 62% |
+| Dense | 44% | 84% |
+
+The smaller target applies so that crowded islands still have space for
+paths. The [map survey](first_map_survey.md#version-19-comparison)
+compares all three settings across the eleven presets. The targets above
+describe the plan before the final access checks.
+The map can gain trees around guarded sites and lose them at crossings.
+Different settings can also lead to different layouts if the first
+attempt leaves one player with a much easier start than the others.
+
+The preview shows the finished map. Its land cover counts each blocked
+cell once, including the rotated shapes of trees and rocks. Water and
+impassable terrain are outside that count. The travel figure is the
+maximum allowance for reaching a site, pickup or encounter. The generator
+checks it again after removing redundant guards and fills long empty
+stretches with supplies.
+
+On mixed maps, each climate spreads from its home region. Detached patches
+join the surrounding region, while a separate island can have a climate
+of its own. Snowy forests keep their snow under trees and rocks. Low
+plants on the near side of buildings, creatures and loose supplies
+keep the view clear. Guards stand beside spell pedestals when space
+allows. If only a hidden post fits, the generator looks for a nearby
+place for the prize and its guard together. The taller towers can
+hide a guard two cells behind them, so they get a wider margin.
+
+With roads enabled, a continuous route runs to each castle entrance.
+On islands, the roads meet the harbors and ships connect the islands.
+
+Ordinary and Rare shops aim for a walk of at most a day and a half to a
+portal. The generator measures travel from the edges of buildings
+using the slowest starting hero's allowance. A shop on the far bank
+of a lake may have to move even if it looks close to the portal.
+Unique shops in the central treasure areas can be farther away.
+
+Clearing trees no longer adds creatures to meet a density target.
+Creatures guard sites, crossings and exits. A group of rewards can
+justify a stronger guard. Double the value raises the guard by one level.
+Ordinary mines already account for nearby supplies. A creature that
+can intercept a hero on a road is limited to level three on **Normal**
+or four on **Strong**. A guard standing off the road counts too.
+
+Every accessible side of a guarded reward must fall within the same
+creature's reach, including any doorway the creature occupies. A guard
+can also hold a crossing or block an approach to a site with several
+entrances. The generator tests opening exits with the starting guards
+in place, then tests the next set of routes with those guards cleared.
+On a coast, the test distinguishes a creature that can intercept across
+a diagonal from a hero that can actually walk through it. The generator
+also checks for shortcuts to frozen fire mines beyond the starting lands.
+
 ### Creature placement and passability
 
 This earlier survey compared all 37 stock missions with 22 maps generated
@@ -603,18 +696,18 @@ Omitted keys use the defaults below.
 
 | Key | Default | Supported values and effect |
 | --- | --- | --- |
-| `version` | `18` | `18` places and guards sites by their worth. `13` follows the measured layout of the stock missions: level ground, dense woods and rock masses with narrow walkable veins, merged roads, and stock creature density and levels. Versions 1–12 reproduce their original worlds. Version 1 uses its own schema. |
+| `version` | `19` | `19` sets scenery by area, measures portal walks and assigns guards to sites and passages. Versions 1–18 reproduce their original worlds. Version 1 uses its own schema. |
 | `seed` | `"212"` | A string of 1–64 characters, not blank-only, without control characters. Whitespace in a valid seed is significant. |
 | `size` | `96` | `64`, `96`, `128`, `160` tiles per side. |
-| `players` | `4` | `2`, `3`, `4`: one human and the remaining seats controlled by AI. |
+| `players` | `4` | `2`, `3`, `4` castles. In Single Mission one human plays. In multiplayer each human chooses a castle. The computer leads the rest. |
 | `layout` | `"frontier"` | One of the eight layout identifiers listed above. |
 | `biome` | `"mixed"` | `"mixed"`, `"Green"`, `"Blue"`, `"Red"`, `"Black"`: regional faction terrain or one terrain family. |
 | `resources` | `"normal"` | `"scarce"`, `"normal"`, `"rich"`: frontier economy and cache abundance. Essential opening sites are retained. |
 | `starting_resources` | `"normal"` | `"scarce"`, `"normal"`, `"rich"`: initial treasury, applied equally to every player. |
 | `guards` | `"normal"` | `"none"`, `"normal"`, `"strong"`: neutral guard presence and strength. |
-| `faction` | `"Green"` | `"Green"`, `"Blue"`, `"Red"`, `"Black"`: Vitals, Kinets, Chaots, Synthets. The human is player 1. |
+| `faction` | `"Green"` | `"Green"`, `"Blue"`, `"Red"`, `"Black"` set the first castle to Vitals, Kinets, Chaots or Synthets. In Single Mission the human leads that castle. |
 | `roads` | `true` | Boolean; generated road ribbons and their normal land movement bonuses. |
-| `scenery` | `1` | `0` skips decorative props, `1` adds groves, cliff faces and scattered ground props, and `2` thickens the groves and rocky slopes. |
+| `scenery` | `1` | `0` Minimal, `1` Normal, `2` Dense. All three keep terrain and open paths. In older recipes `0` skips decorative props. |
 | `castle_health` | `30` | `20`, `30`, `60`: starting and maximum castle energy for every player. |
 | `naval` | `false` | Boolean; enable navigable seas and explicit harbors. |
 | `water` | `"normal"` | `"low"`, `"normal"`, `"high"`: relative water coverage. |
@@ -632,12 +725,12 @@ monsters** option also keeps its normal rules.
 
 ## Share and remember a setup
 
-**Copy setup** creates an `EL1R18:` code for a new world in the code field and clipboard. Paste a
+**Copy setup** creates an `EL1R19:` code for a new world in the code field and clipboard. Paste a
 complete code and press **Load setup** to restore its seed and world settings.
 Choose difficulty and AI separately. The code is a prefix followed by Base64
 encoded UTF-8 JSON; it is a recipe, not a map archive.
 
-`EL1R1:` through `EL1R17:` codes reproduce their original worlds when loaded and played
+`EL1R1:` through `EL1R18:` codes reproduce their original worlds when loaded and played
 without editing. Changing a world setting or choosing a new preset switches to
 the current generator.
 
@@ -651,7 +744,7 @@ modifies the installed original game's files.
 ```gdscript
 var generator := ELFirstRandomMap.new()
 var map := generator.generate(profile, {
-    "version": 13,
+    "version": 19,
     "seed": "island-expedition",
     "size": 128,
     "players": 4,
@@ -729,13 +822,12 @@ Movement still follows terrain and road costs. Saves from each version
 regenerate with their original rules. Missing recipe fields, unsupported
 versions or incompatible generated content produce a load error.
 
-Ordinary campaign/custom maps retain their existing behavior. This feature does
-not add random maps to the multiplayer lobby or export original-editor
-`.map`/`.ebm` packages.
+Ordinary campaign and custom maps retain their existing behavior. Generated
+games use their recipe and do not export original-editor `.map`/`.ebm` packages.
 
 ## Validation and reproducible checks
 
-Run with Godot 4.7 from the repository root. The first command imports a fresh
+Run with Godot 4.8 from the repository root. The first command imports a fresh
 checkout and builds its global class cache. Use a separate user-data directory
 for save and UI checks so your normal preferences remain separate.
 
@@ -751,6 +843,16 @@ godot --headless --path game --script ../tools/first_naval_exploration_check.gd
 godot --headless --path game --script ../tools/first_naval_visuals_check.gd
 ```
 
+For multiplayer, set both `DEMIURGES_LADDER` and `DEMIURGES_RELAY` to a
+local server and run the following with installed game data. Add
+`--relay=ws://127.0.0.1:8787/relay` to exercise a local room-code server.
+
+```sh
+godot --headless --path game --script ../tools/strategic_check.gd -- --only=room --el1=/path/to/Etherlords
+godot --headless --path game --script ../tools/strategic_check.gd -- --only=random --el1=/path/to/Etherlords
+godot --headless --path game --script ../tools/strategic_check.gd -- --only=readiness --el1=/path/to/Etherlords
+```
+
 For a short iteration with installed game data, run the sample check from
 the repository root. Start with `--quick` for three four-player maps
 that fit on their first layout (Frontier, Delta and Archipelago), or
@@ -761,6 +863,8 @@ guarded routes, site spacing and frontier list.
 
 ```sh
 python tools/first_random_map_sample.py --godot godot --quick --max-site-gap 3 --max-free-prizes 0
+python tools/first_random_map_sample.py --godot godot --scenery 0 --repeat --max-site-gap 3 --max-free-prizes 0 ring:new-year:64 archipelago:new-year:64 lakes:new-year:64
+python tools/first_random_map_sample.py --godot godot --version 18 --scenery 1 frontier:212:96
 python tools/first_random_map_sample.py --godot godot --quick --json quick.json
 python tools/first_random_map_sample.py --godot godot --match quick.json
 python tools/first_random_map_sample.py --godot godot --json before.json
@@ -772,8 +876,11 @@ python tools/first_random_map_sample.py --godot godot --max-site-gap 3 --max-fre
 On Windows use the Godot console executable. The runner also accepts the
 `GODOT` environment variable. It reads the game's configured Etherlords I
 path unless you supply `--el1 /path/to/Etherlords`. Each result includes a
-fingerprint, generation time, number of ring guards, free starting sites
-and clearing sizes. The mine gap is the largest difference in walking steps
+fingerprint, generation time, generator version, scenery setting, number
+of ring guards, free starting sites and clearing sizes. Version 19 also
+reports the measured land cover. `--match` uses each saved recipe's
+version and scenery unless overridden. Reports from the old sampler
+use version 18. The mine gap is the largest difference in walking steps
 between players for the same frontier mine. The JSON report lists the steps
 for every mine and player, ignoring actors that can move or be defeated.
 To catch long detours, the sample fails if a gap exceeds half the map width.

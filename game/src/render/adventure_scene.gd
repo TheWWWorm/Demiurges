@@ -5,6 +5,7 @@ extends Node3D
 ## camera controls are separate from these visual resources.
 var map: ELAdventureMap
 var terrain: ELAdventureTerrain
+var _travel_grid: ELAdventureGrid
 var generated_roads: ELFirstRandomMapRoads
 ## Explicitly supplied installed EL2 data for its original ship appearance.
 var naval_source: ELProfile
@@ -131,6 +132,7 @@ func _init() -> void:
 func build(source: ELAdventureMap, session: ELAdventureSession = null) -> bool:
 	var started := Time.get_ticks_usec()
 	map = source
+	_travel_grid = session.grid if session != null else null
 	terrain = ELAdventureTerrain.new()
 	add_child(terrain)
 	if not terrain.build(map):
@@ -1177,10 +1179,27 @@ func _corpse_pose(model: ELModel, item: Dictionary = {}) -> void:
 		# Some dedicated corpse figures already contain a static body pose.
 		_hold_frame(model, 0.0)
 	if map != null and map.profile.id == "el2" and item.get("type") == "corpse":
+		if item.get("appearance_type") == "monster" and ELModel.is_creature_template(model.template):
+			model.position -= _fallen_monster_offset(model)
+			return
 		if not model.has_meta(&"corpse_offset"): model.set_meta(&"corpse_offset", corpse_offset(model))
 		model.position -= model.get_meta(&"corpse_offset") as Vector3
 
-## The second game sets a corpse down so that the middle of its figure's
+## A monster can be thrown backwards entirely in its death clip's vertex
+## animation (#520). Use the same held surfaces as picking, in the figure's
+## current facing and scale, to put the visible body on the encounter tile.
+func _fallen_monster_offset(model: ELModel) -> Vector3:
+	var bounds := AABB()
+	var facing := Transform3D(model.basis, Vector3.ZERO)
+	for surface: Dictionary in _corpse_surfaces(model):
+		var part: MeshInstance3D = surface.part
+		if not part.visible: continue
+		var box: AABB = facing * part.transform * surface.bounds
+		bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
+	var middle := bounds.get_center()
+	return Vector3(middle.x, 0.0, middle.z)
+
+## The second game sets a hero's corpse down so the middle of its figure's
 ## bounding box lies on the middle of its tile. The box is measured once the
 ## death pose is set and before the corpse is turned to the dead unit's
 ## facing: each part's box as the part was built, where the pose put the
@@ -1578,8 +1597,17 @@ static func world_position(x: float, y: float) -> Vector3:
 
 func ground_position(x: float, y: float) -> Vector3:
 	var at := world_position(x, y)
-	if map != null: at.y = map.surface_height(Vector2(x + 0.5, y + 0.5))
+	if map != null: at.y = ground_height(Vector2(x + 0.5, y + 0.5))
 	return at
+
+## Walking and picking follow the deck above the lowered banks and water.
+## The travel grid already tracks which spans a script removed or repaired.
+func ground_height(at: Vector2) -> float:
+	var height := map.surface_height(at)
+	if height < 0.0 and _travel_grid != null:
+		var tile := Vector2i(at.floor())
+		if _travel_grid.contains(tile) and _travel_grid.bridges[tile.y * map.width + tile.x] != 0: return 0.0
+	return height
 
 ## The height step between neighbouring ice sheets (_placement).
 const ICE_LIFT := 0.015
@@ -1589,13 +1617,19 @@ static func ice_lift(x: int, y: int) -> float:
 
 func _placement(item: Dictionary, row: Dictionary) -> Vector3:
 	var center := ELAdventureGrid.center(item, row)
-	var at := ground_position(center.x - 0.5, center.y - 0.5)
+	var at := world_position(center.x - 0.5, center.y - 0.5)
+	at.y = map.surface_height(center) if item.group == "terrain_objects" else ground_height(center)
+	# All pieces, including those built without a session, meet the
+	# abutments at the original ground level. Leave the river below (#519).
+	if bool(row.get("Bridge", 0)):
+		at.y = maxf(0.0, at.y)
+		return at
 	if item.group == "terrain_objects" and str(item.get("name", "")).begins_with("BlueIce_"):
 		# Ice sheets lie flat on the snow and reach over their tile, so two
 		# side by side shared one plane and flickered where they met. Each
 		# of a 2 x 2 block of tiles lifts its sheet by a different hair.
 		at.y += ice_lift(item.x, item.y)
-	if item.group == "terrain_objects" and map.profile is ELAllodsCampaignProfile and not bool(row.get("Bridge", 0)):
+	if item.group == "terrain_objects" and map.profile is ELAllodsCampaignProfile:
 		# The campaign's own maps set walls and rocks on sloping shores too.
 		# They stand as deep as the lowest ground under them.
 		var half := Vector2(center.x - item.x, center.y - item.y) * 0.95
@@ -1639,7 +1673,7 @@ func ground_intersection(origin: Vector3, direction: Vector3) -> Variant:
 	return flat
 
 func _surface_at(at: Vector3) -> float:
-	return map.surface_height(Vector2(at.x, -at.z) / ELAdventureTerrain.CELL)
+	return ground_height(Vector2(at.x, -at.z) / ELAdventureTerrain.CELL)
 
 ## Second-game forts carry a flag their own clips raise ("utap"), wave
 ## ("cidleintap") and lower ("uuntap"). An owned fort flies it; a new figure

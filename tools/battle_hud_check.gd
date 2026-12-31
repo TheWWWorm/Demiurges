@@ -222,7 +222,12 @@ func _sounds() -> void:
 	audio.hurt(rat)
 	await process_frame
 	check(audio.requested.count("Creatures/Rat/hit.wav") == 1, "two blows in one frame play one hurt sound")
-	audio.queue_free()
+	audio.requested.clear()
+	audio.hurt(wolf)
+	root.remove_child(audio)
+	await process_frame
+	check(audio.requested.is_empty(), "leaving the battle in the frame of a hit cancels its pending hurt sound")
+	audio.free()
 	rat.free()
 	wolf.free()
 

@@ -98,7 +98,8 @@ func build(map: ELAdventureMap) -> bool:
 		build_usec = Time.get_ticks_usec() - started
 		return true
 	var road_sheet: Image
-	if map.profile.id == "el1" and not ELFirstRandomMap.is_random_id(map.id) and map.roads.size() == map.width * map.height:
+	var paved := not ELFirstRandomMap.is_random_id(map.id) or ELFirstRandomMapV2.castle_roads(ELFirstRandomMap.configuration(map))
+	if map.profile.id == "el1" and paved and map.roads.size() == map.width * map.height:
 		road_sheet = ELTexture.readable(ELTexture.decode(map.profile.read("textures", "roadscreeks/4.mmp")))
 		if road_sheet != null and road_sheet.get_size() != Vector2i(512, 512): road_sheet = null
 	painted_roads = road_sheet != null

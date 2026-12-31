@@ -7,7 +7,7 @@ extends Control
 ##   attacker), "power/toughness" (heroes: health), and the state and ability
 ##   icons. Toughness is red while the creature is damaged.
 ## - floating damage (red) and healing (green) numbers without a sign, which
-##   rise from the top of the figure for 3 seconds.
+##   rise from the figure's health marker for 3 seconds.
 ## Options: ShowCreatureNumbers hides all three rows; ShowIcons the icon row;
 ## ShowOrder the order row. Floating numbers have no option.
 ## Size and placement follow the original (EL1, EL2

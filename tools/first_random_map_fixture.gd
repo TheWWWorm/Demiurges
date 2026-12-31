@@ -22,6 +22,18 @@ static func partition() -> Vector2i:
 		return Vector2i.ZERO
 	return Vector2i(0, 1)
 
+## Exercise the same lane and border code as a complete installation.
+## Older recipes also have checks using only the two generic shapes.
+static func woodland_profile() -> ELProfile:
+	var result := profile()
+	for color: String in ELFirstRandomMapV2.FIELD_FILLERS:
+		for key: String in ELFirstRandomMapV2.FIELD_FILLERS[color]:
+			result.tables.TerrObj[key] = {"Name": key, "Model": "fixture_tree", "Texture": "fixture", "TileSize": [1, 1]}
+		for key: String in ELFirstRandomMapV2.STOCK_SCENERY[color]:
+			if not result.tables.TerrObj.has(key):
+				result.tables.TerrObj[key] = {"Name": key, "Model": "fixture_tree", "Texture": "fixture", "TileSize": [2, 2]}
+	return result
+
 static func profile() -> ELProfile:
 	var result := ELProfile.new()
 	result.id = "el1"

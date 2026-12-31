@@ -2,6 +2,23 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.63.0
+
+### Etherlords I
+
+- Host a strategic multiplayer match on a random map. Both players check the map and castle choices before play and can resume a saved match.
+- Random map previews show land routes and the space occupied by scenery. Roads reach castle gates and harbors, and guards are easier to spot near the sites they protect.
+- Changing map settings discards old previews sooner. Taking or removing a seat now works while the roster refreshes.
+
+### Both games
+
+- Online duels confirm the final result after a connection loss. A returning LAN guest can retrieve the result while the room stays open.
+- Queued spells wait for summons and traps to finish. Creatures can rest after using abilities, and damage and healing follow the health marker.
+
+### Etherlords II
+
+- The minimap arrow now follows the terrain in view as the map panel changes size.
+
 ## 0.62.0
 
 ### Both games

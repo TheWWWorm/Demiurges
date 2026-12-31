@@ -1,5 +1,5 @@
 extends SceneTree
-## Player reports #358, #362 and #363 (battle keys, both games).
+## Player reports #358, #362, #363 and #517 (battle controls, both games).
 ##
 ## #358: the camera view chosen with F1-F4 is the one the next battle starts
 ## on, as in both originals (their AutoCameraView option, kept between battles
@@ -12,6 +12,7 @@ extends SceneTree
 ## #363: a battle button worked by its hotkey (end of phase, attack with all,
 ## auto combat, the panel tabs) plays the button's own click sound, as a
 ## mouse click does.
+## #517: hovering lights a phase button without pushing its face in.
 ##
 ##   godot --headless --path game --script ../tools/issues_358_362_363_check.gd
 ##
@@ -41,7 +42,7 @@ func _run() -> void:
 		await _edition(edition)
 	if kept_settings == null: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://settings.json"))
 	else: FileAccess.open("user://settings.json", FileAccess.WRITE).store_buffer(kept_settings)
-	print("ISSUES 358/362/363: %d failure(s)" % fails)
+	print("ISSUES 358/362/363/517: %d failure(s)" % fails)
 	quit(fails)
 
 func _edition(edition: String) -> void:
@@ -152,6 +153,7 @@ func _hotkey_sounds(view: Node, edition: String) -> void:
 	view._refresh()
 	await process_frame
 	check(not view.attack_button.disabled, "%s: attack with all is open" % label)
+	_phase_buttons(view, edition)
 	var sound: String = str(view.attack_button.get_meta("ui_sound", ""))
 	var count := ELUiSounds.history.size()
 	_action(view, "attack_all")
@@ -193,6 +195,22 @@ func _hotkey_sounds(view: Node, edition: String) -> void:
 	check(duel.phase != phase or duel.active_side() != side, "%s: the end-of-phase hotkey ends the phase" % label)
 	check(not sound.is_empty() and ELUiSounds.history.size() > count and ELUiSounds.history[count] == sound, "%s: with the end-of-phase button's sound (%s)" % [label, ELUiSounds.history.slice(count)])
 
+## Hover, press, then drag away without performing the action. End phase
+## takes input on a separate button that its artwork mirrors.
+func _phase_buttons(view: Node, edition: String) -> void:
+	for entry: Array in [[view.attack_button, "attack"], [view.end_face, "end"], [view.auto_button, "auto"]]:
+		var face: ELCutPartButton = entry[0]
+		var button := face.mirror if face.mirror != null else face
+		var label := "%s #517 %s" % [edition, entry[1]]
+		var at := button.get_global_transform_with_canvas() * (button.size * 0.5)
+		_hover(at)
+		var mode := button.get_draw_mode()
+		check(mode == BaseButton.DRAW_HOVER and face._face_layers(mode) == ["normal", "hover"] and not face.pieces.hover.is_empty(), "%s: hovering lights the raised face" % label)
+		_mouse(at, true)
+		check(face._face_layers(button.get_draw_mode()) == ["pressed"] and not face.pieces.pressed.is_empty(), "%s: the face sinks on mouse down" % label)
+		_mouse(Vector2(30, 30), false)
+		check(face._face_layers(button.get_draw_mode()) == ["normal"], "%s: dragging off restores the raised face" % label)
+
 ## Presses the action's first default key.
 func _action(view: Node, action: String) -> void:
 	var code: int = ELSettings.hotkey_defaults(view.profile.id, action)[0]
@@ -210,11 +228,14 @@ func _key(keycode: int, pressed := true, release := true, masks := 0) -> void:
 		event.shift_pressed = masks & KEY_MASK_SHIFT != 0
 		root.push_input(event, true)
 
-func _mouse(at: Vector2, pressed: bool) -> void:
+func _hover(at: Vector2) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = at
 	motion.global_position = at
 	root.push_input(motion, true)
+
+func _mouse(at: Vector2, pressed: bool) -> void:
+	_hover(at)
 	var event := InputEventMouseButton.new()
 	event.position = at
 	event.global_position = at

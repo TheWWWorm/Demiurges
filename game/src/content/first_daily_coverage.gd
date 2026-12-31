@@ -7,8 +7,9 @@ var grid: ELAdventureGrid
 var budget: int
 var costs := PackedInt32Array()
 var distance := PackedInt32Array()
+var next_step := PackedInt32Array()
 
-func build(board: ELAdventureMap, navigation: ELAdventureGrid, objects: Dictionary, reached: PackedByteArray, day_ap: int, include_waypoints := false) -> void:
+func build(board: ELAdventureMap, navigation: ELAdventureGrid, objects: Dictionary, reached: PackedByteArray, day_ap: int, include_waypoints := false, keep_routes := false) -> void:
 	map = board
 	grid = navigation
 	budget = day_ap
@@ -16,6 +17,8 @@ func build(board: ELAdventureMap, navigation: ELAdventureGrid, objects: Dictiona
 	costs.fill(-1)
 	distance.resize(reached.size())
 	distance.fill(budget + 1)
+	next_step.resize(reached.size() if keep_routes else 0)
+	next_step.fill(-1)
 	for offset in reached.size():
 		if reached[offset] == 0 or (grid.naval and grid.naval_water[offset] != 0): continue
 		costs[offset] = grid.passability(Vector2i(offset % map.width, offset / map.width))
@@ -31,6 +34,17 @@ func add_cache(item: Dictionary) -> void:
 	var sources := PackedInt32Array()
 	_add_sources(item, Vector2i.ONE, sources)
 	_spread(sources)
+
+## Cheapest reachable interaction cell around an actual or proposed site.
+func approach(body: Rect2i) -> int:
+	var rim := body.grow(1).intersection(Rect2i(0, 0, map.width, map.height))
+	var best := -1
+	for y in range(rim.position.y, rim.end.y):
+		for x in range(rim.position.x, rim.end.x):
+			var i := y * map.width + x
+			if body.has_point(Vector2i(x, y)) or distance[i] > budget: continue
+			if best < 0 or distance[i] < distance[best]: best = i
+	return best
 
 func _add_sources(item: Dictionary, extent: Vector2i, sources: PackedInt32Array) -> void:
 	var body := Rect2i(Vector2i(item.x, item.y), extent)
@@ -60,6 +74,13 @@ func _spread(sources: PackedInt32Array) -> void:
 				if not grid.contains(next): continue
 				var index := next.y * map.width + next.x
 				if costs[index] < 1 or distance[index] <= total: continue
+				if not next_step.is_empty() and delta.x != 0 and delta.y != 0:
+					# A recorded trail needs room for its turn in the
+					# planned forest as well as on the current grid.
+					var a := costs[point.y * map.width + next.x] > 0
+					var b := costs[next.y * map.width + point.x] > 0
+					if (not a and not b) or (grid.naval and not (a and b)): continue
 				if grid.naval and not ELFirstNaval.connected(grid, next, point, true, true): continue
 				distance[index] = total
+				if not next_step.is_empty(): next_step[index] = offset
 				buckets[total].append(index)

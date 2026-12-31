@@ -1,17 +1,18 @@
 class_name ELFirstRandomMapScreen
 extends AcceptDialog
-## Local first-game skirmish setup. A preview is the actual generated map;
+## First-game skirmish setup. A preview is the actual generated map;
 ## changing any world option invalidates it before a game can be launched.
 signal requested(configuration: Dictionary, difficulty: int, ai: Dictionary)
 
 const SETTINGS_PATH := "user://el1_random_map_setup.json"
-const CODE_PREFIX := "EL1R18:"
+const CODE_PREFIX := "EL1R19:"
 const LEGACY_CODE_PREFIX := "EL1R1:"
 const CODE_VERSIONS := {
 	LEGACY_CODE_PREFIX: 1, "EL1R2:": 2, "EL1R3:": 3, "EL1R4:": 4, "EL1R5:": 5, "EL1R6:": 6,
-	"EL1R7:": 7, "EL1R8:": 8, "EL1R9:": 9, "EL1R10:": 10, "EL1R11:": 11, "EL1R12:": 12, "EL1R13:": 13, "EL1R14:": 14, "EL1R15:": 15, "EL1R16:": 16, "EL1R17:": 17, CODE_PREFIX: ELFirstRandomMap.VERSION,
+	"EL1R7:": 7, "EL1R8:": 8, "EL1R9:": 9, "EL1R10:": 10, "EL1R11:": 11, "EL1R12:": 12, "EL1R13:": 13, "EL1R14:": 14, "EL1R15:": 15, "EL1R16:": 16, "EL1R17:": 17, "EL1R18:": 18, CODE_PREFIX: ELFirstRandomMap.VERSION,
 }
 const MAX_CODE_LENGTH := 4096
+const CUSTOM_DESCRIPTION := "Every start has room to expand and a route to its rivals."
 const FACTIONS := [["Green", "Vitals"], ["Blue", "Kinets"], ["Red", "Chaots"], ["Black", "Synthets"]]
 const TERRAIN_INK := {"Green": Color("546a3d"), "Blue": Color("a8ac9b"), "Red": Color("8f5a3d"), "Black": Color("69634b"), "Colorless": Color("8d8778")}
 const LANDSCAPE_INK := {0: Color("49623a"), 1: Color("72844f"), 3: Color("67726a"), 4: Color("b5bfbd"), 7: Color("98aead"), 18: Color("80a4ac"), 8: Color("795040"), 10: Color("614848"), 11: Color("aa7857"), 12: Color("625654"), 13: Color("887862"), 15: Color("6c6150")}
@@ -39,9 +40,11 @@ var _busy := false
 var _syncing := false
 var _revision := 0
 var _layout_ticket := 0
+var _for_room := false
 
-func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := false, research_on := false) -> void:
+func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := false, research_on := false, for_room := false) -> void:
 	profile = source
+	_for_room = for_room
 	weekly_events = events
 	research_rules = research_on
 	title = _t("Random map")
@@ -56,7 +59,7 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := 
 	if FileAccess.file_exists(SETTINGS_PATH):
 		var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 		if saved is Dictionary:
-			var normalized := ELFirstRandomMap.normalize(saved.get("config", {})) if saved.get("config") is Dictionary else {}
+			var normalized := _editable_options(saved.get("config"))
 			if not normalized.is_empty():
 				configuration.merge(normalized, true)
 				configuration.version = ELFirstRandomMap.VERSION
@@ -67,7 +70,7 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := 
 	var heading := ELNetworkLobby.heading(_t("Random map · Etherlords I"), false)
 	heading.add_theme_font_size_override("font_size", 23)
 	body.add_child(heading)
-	var intro := _label("Build a world, choose your faction, and defeat the rival castles.")
+	var intro := _label("Players choose castles in the room. The computer leads any castles left open." if _for_room else "Build a world, choose your faction, and defeat the rival castles.")
 	intro.add_theme_font_size_override("font_size", 14)
 	body.add_child(intro)
 	var preset_row := HBoxContainer.new()
@@ -84,7 +87,7 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := 
 		_presets.set_item_tooltip(_presets.item_count - 1, _t(str(preset.description)))
 	_presets.item_selected.connect(_preset_selected)
 	preset_row.add_child(_presets)
-	_description = _label("Every start has room to expand and a route to its rivals.")
+	_description = _label(CUSTOM_DESCRIPTION)
 	_description.add_theme_font_size_override("font_size", 13)
 	_description.max_lines_visible = 2
 	body.add_child(_description)
@@ -131,8 +134,9 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := 
 	roads.toggled.connect(func(_value: bool): _changed())
 	world.add_child(roads)
 	_fields.roads = roads
-	_picker(rules, "players", "Players", [[2, "2 · you + 1 AI"], [3, "3 · you + 2 AI"], [4, "4 · you + 3 AI"]])
-	_picker(rules, "faction", "Your faction", FACTIONS)
+	var counts := [[2, "2"], [3, "3"], [4, "4"]] if _for_room else [[2, "2 · you + 1 AI"], [3, "3 · you + 2 AI"], [4, "4 · you + 3 AI"]]
+	_picker(rules, "players", "Players", counts)
+	_picker(rules, "faction", "First castle’s faction" if _for_room else "Your faction", FACTIONS)
 	_picker(rules, "starting_resources", "Starting resources", [["scarce", "Scarce"], ["normal", "Normal"], ["rich", "Rich"]])
 	_picker(rules, "guards", "Neutral guards", [["none", "None"], ["normal", "Normal"], ["strong", "Strong"]])
 	_picker(rules, "castle_health", "Castle energy", [[20, "20 · short sieges"], [30, "30 · normal"], [60, "60 · long sieges"]])
@@ -141,33 +145,7 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := 
 	for i in 5: _difficulty.add_item(_t("Difficulty %d") % (i + 1), i)
 	_difficulty.select(clampi(level, 0, 4))
 	_field(rules, "Game difficulty", _difficulty)
-	for key: String in ELAIChoice.KEYS:
-		var pick := ELAIChoice.values_picker(ai, key, profile)
-		pick.custom_minimum_size.x = 150
-		_field(rules, ELAIChoice.caption(key), pick)
-		_fields[key] = pick
-	var neutral_ai := ELAIChoice.monster_checkbox(ai, _fields.world_ai)
-	neutral_ai.text = _t(ELAIChoice.MONSTER_LABEL)
-	neutral_ai.tooltip_text = _t(ELAIChoice.MONSTER_HELP)
-	rules.add_child(neutral_ai)
-	ELAIChoice.display_monsters(neutral_ai, _fields.world_ai, ai)
-	var weekly := CheckBox.new()
-	weekly.name = "WeeklyEvents"
-	weekly.text = _t("Weekly events")
-	weekly.tooltip_text = _t(ELAstronomicalEvents.HELP)
-	weekly.button_pressed = weekly_events
-	weekly.toggled.connect(func(on: bool): weekly_events = on)
-	rules.add_child(weekly)
-	var research := CheckBox.new()
-	research.name = "ResearchRules"
-	research.text = _t("Research rules")
-	research.tooltip_text = _t(ELFirstResearch.HELP)
-	research.button_pressed = research_rules
-	research.toggled.connect(func(on: bool): research_rules = on)
-	rules.add_child(research)
-	var ai_note := _label("Smarter or Living world is recommended, especially without neutral guards.")
-	ai_note.add_theme_font_size_override("font_size", 13)
-	rules.add_child(ai_note)
+	if not _for_room: _add_solo_rules(rules)
 	var preview_side := VBoxContainer.new()
 	preview_side.custom_minimum_size.x = 265
 	preview_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -211,8 +189,9 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := 
 	_code.name = "RandomMapCode"
 	_code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code.max_length = MAX_CODE_LENGTH
-	_code.placeholder_text = _t("Configuration code · copy or paste to share a world")
-	_code.tooltip_text = _t("Includes the seed and world settings. AI strength and game difficulty are chosen separately.")
+	_code.placeholder_text = _t("Paste a map code")
+	_code.tooltip_text = _t("Includes the seed and world settings. Choose difficulty and time limits in the lobby." if _for_room
+		else "Includes the seed and world settings. AI strength and game difficulty are chosen separately.")
 	code_row.add_child(_code)
 	code_row.add_child(_button("Copy setup", copy_setup))
 	code_row.add_child(_button("Load setup", load_setup))
@@ -226,7 +205,7 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := 
 	_generate = _button("Generate preview", generate_preview)
 	_generate.name = "RandomMapGenerate"
 	actions.add_child(_generate)
-	_play = _button("Generate and play", _start)
+	_play = _button("Generate and select" if _for_room else "Generate and play", _start)
 	_play.name = "RandomMapPlay"
 	actions.add_child(_play)
 	_status = _label("")
@@ -240,7 +219,36 @@ func build(source: ELProfile, level := 2, ai_levels: Dictionary = {}, events := 
 		if visible: _fit_opened(_layout_ticket)
 		# Back/close cancels a queued Generate-and-play before the next frame.
 		# Reopening this window must not revive that earlier launch request.
-		if not visible and _busy: _revision += 1)
+		if not visible and _busy: _cancel_preview())
+
+func _add_solo_rules(rules: VBoxContainer) -> void:
+	for key: String in ELAIChoice.KEYS:
+		var pick := ELAIChoice.values_picker(ai, key, profile)
+		pick.custom_minimum_size.x = 150
+		_field(rules, ELAIChoice.caption(key), pick)
+		_fields[key] = pick
+	var neutral_ai := ELAIChoice.monster_checkbox(ai, _fields.world_ai)
+	neutral_ai.text = _t(ELAIChoice.MONSTER_LABEL)
+	neutral_ai.tooltip_text = _t(ELAIChoice.MONSTER_HELP)
+	rules.add_child(neutral_ai)
+	ELAIChoice.display_monsters(neutral_ai, _fields.world_ai, ai)
+	var weekly := CheckBox.new()
+	weekly.name = "WeeklyEvents"
+	weekly.text = _t("Weekly events")
+	weekly.tooltip_text = _t(ELAstronomicalEvents.HELP)
+	weekly.button_pressed = weekly_events
+	weekly.toggled.connect(func(on: bool): weekly_events = on)
+	rules.add_child(weekly)
+	var research := CheckBox.new()
+	research.name = "ResearchRules"
+	research.text = _t("Research rules")
+	research.tooltip_text = _t(ELFirstResearch.HELP)
+	research.button_pressed = research_rules
+	research.toggled.connect(func(on: bool): research_rules = on)
+	rules.add_child(research)
+	var ai_note := _label("Smarter or Living world is recommended, especially without neutral guards.")
+	ai_note.add_theme_font_size_override("font_size", 13)
+	rules.add_child(ai_note)
 
 ## AcceptDialog grows to a transient label minimum while wrapped text and
 ## scroll containers receive their first widths. Once those widths settle,
@@ -304,9 +312,9 @@ func _picker(parent: VBoxContainer, key: String, caption: String, options: Array
 
 func _sync_fields() -> void:
 	_syncing = true
-	_seed.text = str(configuration.seed)
 	var shown := ELFirstRandomMap.defaults()
 	shown.merge(configuration, true)
+	_seed.text = str(shown.seed)
 	for key: String in shown:
 		var control: Control = _fields.get(key)
 		if control is CheckBox:
@@ -332,73 +340,97 @@ func _changed(custom := true) -> void:
 	if _syncing: return
 	# Imported worlds keep their generator version until a setting is edited.
 	if custom: configuration.version = ELFirstRandomMap.VERSION
-	_revision += 1
+	_cancel_preview()
 	preview_map = null
 	report.clear()
 	_preview.modulate.a = 0.35
-	_play.text = _t("Generate and play")
-	_summary.text = _t("Settings changed. Generate a preview or start a new game.")
-	_status.text = ""
-	if custom: _presets.select(0)
+	_play.text = _t("Generate and select" if _for_room else "Generate and play")
+	_summary.text = _t("Generate a preview to inspect your world before playing." if _for_room else "Settings changed. Generate a preview or start a new game.")
+	_summary.tooltip_text = ""
+	if custom: _preset_selected(0)
 
 func _preset_selected(index: int) -> void:
-	if index <= 0: return
+	if index <= 0:
+		_presets.select(0)
+		_description.text = _t(CUSTOM_DESCRIPTION)
+		return
 	var preset: Dictionary = _presets.get_item_metadata(index)
 	var next := ELFirstRandomMap.defaults()
 	next.merge(preset.options, true)
 	next.seed = _seed.text
 	next.faction = options().faction
-	configuration = ELFirstRandomMap.normalize(next)
+	# A seed can be blank midway through an edit. Keep the form intact
+	# until Generate or Copy validates its contents.
+	configuration = next
 	_description.text = _t(str(preset.description))
 	_sync_fields()
 
 func _new_seed() -> String:
 	return Crypto.new().generate_random_bytes(6).hex_encode()
 
+func _set_busy(on: bool) -> void:
+	_busy = on
+	_generate.disabled = on
+	_play.disabled = on
+
+## A replacement request can use an already cached map immediately.
+## Only the current request may update controls when it finishes.
+func _cancel_preview() -> void:
+	_revision += 1
+	_status.text = _t("Settings changed during generation. Generate again.") if _busy and visible else ""
+	if _busy: _set_busy(false)
+
+func _wants_preview(revision: int) -> bool:
+	return is_inside_tree() and visible and not is_queued_for_deletion() and revision == _revision
+
 func generate_preview() -> bool:
-	if _busy: return false
+	if _busy or not visible: return false
 	var wanted := ELFirstRandomMap.normalize(options())
 	if wanted.is_empty():
 		_status.text = _t("Enter a non-empty seed and valid world settings.")
 		return false
-	_busy = true
-	_generate.disabled = true
-	_play.disabled = true
+	_set_busy(true)
 	_status.text = _t("Generating and checking routes…")
 	var revision := _revision
 	await get_tree().process_frame
-	if not visible or revision != _revision:
-		_busy = false
-		_generate.disabled = false
-		_play.disabled = false
-		return false
+	if not _wants_preview(revision): return false
 	var generator := ELFirstRandomMap.new()
-	var result := generator.generate_reused(profile, wanted)
-	_busy = false
-	_generate.disabled = false
-	_play.disabled = false
-	if revision != _revision:
-		_status.text = _t("Settings changed during generation. Generate again.")
-		return false
+	var result := await generator.generate_async(profile, wanted, _wants_preview.bind(revision))
+	if not _wants_preview(revision): return false
+	_set_busy(false)
 	if result == null:
 		_status.text = _t(generator.error)
 		return false
 	configuration = generator.config.duplicate(true)
+	_show_preview(result, generator.report)
+	return true
+
+## Editing an existing room selection should show the exact world that is
+## already selected, even if a different preview has since been generated.
+func restore_preview(map: ELAdventureMap) -> void:
+	configuration = ELFirstRandomMap.configuration(map)
+	_sync_fields()
+	_show_preview(map, map.get_meta("random_map_report", {}))
+
+func _show_preview(result: ELAdventureMap, details: Dictionary) -> void:
 	preview_map = result
-	report = generator.report.duplicate(true)
-	_preview.texture = ImageTexture.create_from_image(preview_image(result))
+	report = details.duplicate(true)
+	var overview := _overview(result)
+	_preview.texture = ImageTexture.create_from_image(overview.image)
 	_preview.modulate.a = 1.0
 	_summary.text = _t("%d × %d · %d players · seed %s") % [result.width, result.height, result.players.size(), str(configuration.seed)]
 	if report.has("daily_travel_ap"):
-		_summary.text += "\n" + _t("%d outdoor creatures · Land activities within %d AP") % [int(report.counts.get("np_heroes", 0)), int(report.daily_travel_ap)]
+		var budget := int(report.get("wilderness_travel_ap", report.daily_travel_ap))
+		_summary.text += "\n" + _t("%d creatures · Site or encounter within %d AP") % [int(report.counts.get("np_heroes", 0)), budget]
 	else:
 		_summary.text += "\n" + _t("%d placed objects · all castles connected") % result.objects.size()
 	if bool(configuration.get("naval", false)):
-		_summary.text += "\n" + _t("%d%% water · %d harbors · land and sea routes") % [roundi(float(report.get("water_fraction", 0.0)) * 100.0), result.get_meta("first_naval", {}).get("ports", []).size()]
+		_summary.text += "\n" + _t("%d%% land cover · %d%% water · %d harbors") % [overview.cover, roundi(float(report.get("water_fraction", 0.0)) * 100.0), result.get_meta("first_naval", {}).get("ports", []).size()]
+	else:
+		_summary.text += "\n" + _t("Trees and rocks cover %d%% of the land") % overview.cover
 	_summary.tooltip_text = _summary.text
-	_status.text = _t("Ready. Defeat the rival castles while protecting your own.")
-	_play.text = _t("Play this map")
-	return true
+	_status.text = _t("Ready. Select this map to return to the lobby." if _for_room else "Ready. Defeat the rival castles while protecting your own.")
+	_play.text = _t("Select this map" if _for_room else "Play this map")
 
 func copy_setup() -> void:
 	var normalized := ELFirstRandomMap.normalize(options())
@@ -411,6 +443,12 @@ func copy_setup() -> void:
 	DisplayServer.clipboard_set(_code.text)
 	_status.text = _t("Setup copied. The same game data and generator version recreate this world.")
 
+## Restored missions also use the generator but their scenario rules
+## cannot be represented by the skirmish controls.
+static func _editable_options(raw: Variant) -> Dictionary:
+	if raw is not Dictionary or raw.has("scenario"): return {}
+	return ELFirstRandomMap.normalize(raw)
+
 func load_setup() -> void:
 	var encoded := _code.text.strip_edges()
 	var prefix := encoded.get_slice(":", 0) + ":"
@@ -418,47 +456,69 @@ func load_setup() -> void:
 		_status.text = _t("Paste a configuration code into the field first.")
 		return
 	var raw: Variant = JSON.parse_string(Marshalls.base64_to_utf8(encoded.trim_prefix(prefix)))
-	var normalized := ELFirstRandomMap.normalize(raw) if raw is Dictionary else {}
+	var normalized := _editable_options(raw)
 	if not normalized.is_empty():
 		if raw.size() != normalized.size() or int(normalized.version) != CODE_VERSIONS[prefix]: normalized = {}
 	if normalized.is_empty():
 		_status.text = _t("This configuration code is invalid or uses an unsupported version.")
 		return
 	configuration = normalized
-	_presets.select(0)
+	_preset_selected(0)
 	_sync_fields()
-	_status.text = _t("Setup loaded. Generate a preview or play.")
+	_status.text = _t("Generate a preview to inspect your world before playing." if _for_room else "Setup loaded. Generate a preview or play.")
 
 func _start() -> void:
 	if _busy or not visible: return
 	if preview_map == null:
 		if not await generate_preview(): return
-	var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify({"config": configuration}, "\t"))
-		file.close()
+	if not _for_room:
+		var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+		if file != null:
+			file.store_string(JSON.stringify({"config": configuration}, "\t"))
+			file.close()
 	hide()
 	requested.emit(configuration.duplicate(true), _difficulty.selected, ELAIChoice.normalized(ai))
 
 ## A schematic of the generated terrain and objects; it uses no game art.
 static func preview_image(map: ELAdventureMap) -> Image:
+	return _overview(map).image
+
+## Use the solid cells of each rotated prop. The final footprint can differ
+## from the planned woods after routes have been opened and gates closed.
+static func _overview(map: ELAdventureMap) -> Dictionary:
 	var scale := 3
 	var result := Image.create(map.width * scale, map.height * scale, false, Image.FORMAT_RGB8)
 	var landscape := int(map.get_meta("random_map", {}).get("version", 0)) >= ELFirstRandomMapV2.LANDSCAPE_VERSION
+	var props := map.profile.table("TerrObj")
+	var scenery := PackedByteArray()
+	scenery.resize(map.width * map.height)
+	var bounds := Rect2i(0, 0, map.width, map.height)
+	for object: Dictionary in map.objects:
+		if object.group != "terrain_objects": continue
+		var shape := ELAdventureGrid.footprint(props.get(object.name, {}), int(object.rotation))
+		for cell: Vector2i in shape.cells:
+			var at := Vector2i(object.x, object.y) + cell
+			if bounds.has_point(at): scenery[at.y * map.width + at.x] = 1
+	var land := 0
+	var covered := 0
 	for y in map.height:
 		for x in map.width:
 			var tile := map.tile(x, y)
+			var i := y * map.width + x
+			var corners: Array[int] = [tile, map.tile(x + 1, y), map.tile(x + 1, y + 1), map.tile(x, y + 1)]
 			var ink: Color = TERRAIN_INK.get(ELAdventureArt.terrain_color(tile), Color("8d8778"))
 			if landscape: ink = LANDSCAPE_INK.get(tile, ink)
-			if tile in ELTileSet.WATER_KINDS: ink = Color("294f68")
-			elif map.profile.terrain_tiles != null and int(map.profile.terrain_tiles.types.get(tile, {}).get("movement", 1)) < 0: ink = ink.darkened(0.5)
-			if map.roads[y * map.width + x] != 0: ink = ink.lerp(Color("d2b98a"), 0.45)
+			if ELTileSet.OPEN_WATER_KIND in corners or ELTileSet.BOG_KIND in corners:
+				ink = Color("294f68")
+			elif map.profile.terrain_tiles != null and ELAdventureGrid.strategic_cost(map.profile.terrain_tiles, corners, map.roads[i], false) < 1:
+				ink = ink.darkened(0.5)
+			else:
+				land += 1
+				covered += scenery[i]
+				if scenery[i]: ink = ink.darkened(0.36)
+			if map.roads[i] != 0: ink = ink.lerp(Color("e0c596"), 0.68)
 			result.fill_rect(Rect2i(x * scale, (map.height - 1 - y) * scale, scale, scale), ink)
-	# Keep dense terrain details below the strategic markers.
-	for object: Dictionary in map.objects:
-		if object.group != "terrain_objects": continue
-		var point := Vector2i(int(object.x) * scale, (map.height - 1 - int(object.y)) * scale)
-		result.set_pixelv(point, result.get_pixelv(point).darkened(0.44))
+	var art := ELAdventureArt.new(map)
 	for object: Dictionary in map.objects:
 		if object.group in ["terrain_objects", "heroes"]: continue
 		var ink := Color("cfb865")
@@ -468,13 +528,15 @@ static func preview_image(map: ELAdventureMap) -> Image:
 			radius = 5
 		elif object.group == "np_heroes": ink = Color("d65c50")
 		elif object.group == "additional_buildings": ink = Color("deb3ed")
-		var point := Vector2i(int(object.x) * scale, (map.height - 1 - int(object.y)) * scale)
-		var bounds := Rect2i(point - Vector2i(radius, radius), Vector2i(radius * 2 + 1, radius * 2 + 1)).intersection(Rect2i(Vector2i.ZERO, result.get_size()))
+		var row: Dictionary = {} if object.group == "np_heroes" else art.resolve(object).get("row", {})
+		var center := ELAdventureGrid.center(object, row)
+		var point := Vector2i(center.x * scale, (map.height - center.y) * scale)
+		var marker := Rect2i(point - Vector2i(radius, radius), Vector2i(radius * 2 + 1, radius * 2 + 1)).intersection(Rect2i(Vector2i.ZERO, result.get_size()))
 		if radius == 5:
-			result.fill_rect(bounds.grow(1).intersection(Rect2i(Vector2i.ZERO, result.get_size())), Color("171913"))
-		result.fill_rect(bounds, ink)
+			result.fill_rect(marker.grow(1).intersection(Rect2i(Vector2i.ZERO, result.get_size())), Color("171913"))
+		result.fill_rect(marker, ink)
 	for port: Dictionary in map.get_meta("first_naval", {}).get("ports", []):
 		for key: String in ["land", "water"]:
-			var point := Vector2i(int(port[key][0]) * scale, (map.height - 1 - int(port[key][1])) * scale)
+			var point := Vector2i(int(port[key][0]) * scale, (map.height - 1 - int(port[key][1])) * scale) + Vector2i.ONE
 			result.fill_rect(Rect2i(point - Vector2i.ONE * 2, Vector2i.ONE * 5).intersection(Rect2i(Vector2i.ZERO, result.get_size())), Color("76e0dc"))
-	return result
+	return {"image": result, "cover": roundi(100.0 * covered / maxi(land, 1))}

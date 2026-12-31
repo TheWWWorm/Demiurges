@@ -152,11 +152,19 @@ const FALLOFF := 0.35
 ## Sudden changes are spread over about this long (seconds): the glowing
 ## patches of a particle system regroup from frame to frame.
 const SMOOTHING := 0.08
+## Beyond two units a source without an identity starts a new lamp. A
+## known figure can jump that far on a slow frame or when skipping a fight.
+const MATCH_DISTANCE_SQUARED := 4.0
 ## A figure's lamp fades this slowly (seconds) when its glow is gone, and
 ## keeps its place among the LIMIT meanwhile: a Kinet hero's wing sparkles
 ## leave a gap of a few frames each time the idle clip starts over, and the
 ## lamp went out and came back with it.
 const FIGURE_FADE := 0.5
+## An unlit figure must be this much brighter to take a continuing
+## figure's lamp. Even the idle glow of identical Fingus varies slightly
+## as their particles regroup. Reassigning the last lamp on each crossing
+## extinguished one figure's light and restarted another's fade-in.
+const FIGURE_SWITCH_RATIO := 1.1
 
 ## A continuing spell keeps its shadow unless another lamp is substantially
 ## brighter, and only after holding it SHADOW_HOLD seconds. Small particle
@@ -190,6 +198,49 @@ var _shadow_lamp: OmniLight3D
 var _shadow_next: OmniLight3D
 var _shadow_held := 0.0
 
+## Match before cutting to the budget. A continuing figure gets preference
+## only in the ranking, never more energy or priority over a spell. Leave
+## every lamp without a selected match in `free` for reuse or fading.
+func _choose(sources: Array, free: Array[OmniLight3D]) -> Array[Dictionary]:
+	var held := 0
+	for lamp: OmniLight3D in free:
+		if lamp.visible and lamp.get_meta(&"figure", false): held += 1
+	var figures := 0
+	var spells := 0
+	var choices: Array[Dictionary] = []
+	for source: Array in merged(sources):
+		var rank := _rank(source)
+		if rank == 1: figures += 1
+		elif rank == 0: spells += 1
+		var nearest: OmniLight3D = null
+		var at := _hung(source)
+		# Late summons stand close enough to claim a neighbour's lamp by
+		# proximity alone. Combat provides the model ID as well as the kind.
+		var carrier := int(source[7]) if rank == 1 and source.size() > 7 else 0
+		var distance := INF if carrier != 0 else MATCH_DISTANCE_SQUARED
+		for candidate: OmniLight3D in free:
+			if not candidate.visible or int(candidate.get_meta(&"source_rank", -1)) != rank: continue
+			if rank == 1 and int(candidate.get_meta(&"figure_kind", 0)) != int(source[4]): continue
+			if rank == 1 and int(candidate.get_meta(&"carrier", 0)) != carrier: continue
+			var gap := candidate.global_position.distance_squared_to(at)
+			if gap <= distance:
+				nearest = candidate
+				distance = gap
+		var score: float = source[2].length_squared()
+		if rank == 1 and nearest != null: score *= FIGURE_SWITCH_RATIO * FIGURE_SWITCH_RATIO
+		choices.append({"source": source, "lamp": nearest, "rank": rank, "score": score, "carrier": carrier})
+		if nearest != null: free.erase(nearest)
+	# Spells first, then figures, then standing fires. Keep a fading figure
+	# through short gaps only when that does not displace an incoming spell.
+	choices.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.rank != b.rank: return a.rank < b.rank
+		return a.score > b.score)
+	var reserved := mini(maxi(0, held - figures), maxi(0, LIMIT - spells - figures))
+	while choices.size() > LIMIT - reserved:
+		var dropped: Dictionary = choices.pop_back()
+		if dropped.lamp != null: free.append(dropped.lamp)
+	return choices
+
 ## Shows `sources` ([[world centre, extent, summed linear colour, steady,
 ## attached], ...], as the effects' glow_sources give them), merged into
 ## lamps, brightest first up to LIMIT. A spell comes before the arena's own
@@ -198,51 +249,19 @@ var _shadow_held := 0.0
 ## the picture is missing, and they would otherwise take the whole budget in
 ## an arena ringed with braziers.
 func show_sources(sources: Array, delta: float) -> void:
-	sources = merged(sources)
-	# Spells first, then figures, then standing fires. Keep a fading figure
-	# through short gaps only when that does not displace an incoming spell.
-	sources.sort_custom(func(a: Array, b: Array) -> bool:
-		var a_rank := _rank(a)
-		var b_rank := _rank(b)
-		if a_rank != b_rank: return a_rank < b_rank
-		return a[2].length_squared() > b[2].length_squared())
-	var held := 0
-	for lamp: OmniLight3D in _pool:
-		if lamp.visible and lamp.get_meta(&"figure", false): held += 1
-	var figures := 0
-	var spells := 0
-	for source: Array in sources:
-		if _attached(source): figures += 1
-		elif not _steady(source): spells += 1
-	var reserved := mini(maxi(0, held - figures), maxi(0, LIMIT - spells - figures))
-	if sources.size() > LIMIT - reserved: sources.resize(LIMIT - reserved)
+	var free: Array[OmniLight3D] = _pool.duplicate()
 	var blend := 1.0 - exp(-delta / SMOOTHING) if delta > 0.0 else 1.0
 	var slow := 1.0 - exp(-delta / FIGURE_FADE) if delta > 0.0 else 1.0
 	var settle := 1.0 - exp(-delta / SPELL_SETTLING) if delta > 0.0 else 1.0
-	var free: Array[OmniLight3D] = _pool.duplicate()
-	# Match every continuing source before recycling a slot. Otherwise a new,
-	# bright spell could steal the lamp still needed by another nearby source.
-	var matches: Array[OmniLight3D] = []
-	for source: Array in sources:
-		var nearest: OmniLight3D = null
-		var distance := 4.0
-		for candidate: OmniLight3D in free:
-			if not candidate.visible or int(candidate.get_meta(&"source_rank", -1)) != _rank(source): continue
-			var gap := candidate.global_position.distance_squared_to(_hung(source))
-			if gap <= distance:
-				nearest = candidate
-				distance = gap
-		matches.append(nearest)
-		if nearest != null: free.erase(nearest)
 	var shadow_candidates: Array[OmniLight3D] = []
-	for index in sources.size():
-		var source: Array = sources[index]
+	for choice: Dictionary in _choose(sources, free):
+		var source: Array = choice.source
 		var attached := _attached(source)
 		var colour: Vector3 = source[2]
 		var peak := maxf(colour.x, maxf(colour.y, colour.z))
 		var centre := _hung(source)
 		var spell := not _steady(source)
-		var lamp: OmniLight3D = matches[index]
+		var lamp: OmniLight3D = choice.lamp
 		var fresh := lamp == null
 		if fresh:
 			for candidate: OmniLight3D in free:
@@ -276,7 +295,9 @@ func show_sources(sources: Array, delta: float) -> void:
 		# a Chaot warrior in plate stayed black beside her glowing mace.
 		lamp.light_specular = WEAPON_SPECULAR if weapon else 0.0
 		lamp.set_meta(&"figure", attached)
-		lamp.set_meta(&"source_rank", _rank(source))
+		lamp.set_meta(&"figure_kind", int(source[4]) if attached else 0)
+		lamp.set_meta(&"source_rank", choice.rank)
+		lamp.set_meta(&"carrier", choice.carrier)
 		if fresh:
 			# A recycled lamp belongs to a new source. Do not drag its old
 			# colour/position or shadow across the intervening ground.
@@ -290,7 +311,12 @@ func show_sources(sources: Array, delta: float) -> void:
 			lamp.omni_range = reach
 			lamp.visible = true
 		else:
-			lamp.global_position = lamp.global_position.lerp(centre, settle if spell else blend)
+			# Keep one lamp on a fast weapon. Leaving a fading copy at each
+			# previous pose lit the ground twice and displaced other figures.
+			if choice.carrier != 0 and lamp.global_position.distance_squared_to(centre) > MATCH_DISTANCE_SQUARED:
+				lamp.global_position = centre
+			else:
+				lamp.global_position = lamp.global_position.lerp(centre, settle if spell else blend)
 			lamp.light_color = lamp.light_color.lerp(wanted, blend)
 			_set_energy(lamp, lerpf(_energy(lamp), energy, blend))
 			lamp.omni_range = lerpf(lamp.omni_range, reach, blend)

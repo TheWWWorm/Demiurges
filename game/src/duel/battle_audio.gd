@@ -141,6 +141,9 @@ var _stone_circle_sound_source := {}
 
 func _exit_tree() -> void:
 	set_process(false)
+	# A final hit can still have a deferred hurt voice. Cancel pending
+	# sounds before the players leave their positional buses.
+	cut()
 	for child: Node in get_children():
 		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
 			child.stop()

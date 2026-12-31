@@ -447,6 +447,15 @@ func _field_guards(director: ELAdventureDirector, generation: Dictionary, modes:
 			return not body.has_point(point) and body.grow(1).has_point(point) and grid.passability(point) > 0
 		)
 		check(covers_approach, "a site guard's real interception area includes an interaction tile")
+		if int(map.get_meta("random_map").version) >= ELFirstRandomMapV2.SCENERY_BUDGET_VERSION:
+			var missed: Array[Vector2i] = []
+			var rim := body.grow(1).intersection(Rect2i(0, 0, map.width, map.height))
+			for y in range(rim.position.y, rim.end.y):
+				for x in range(rim.position.x, rim.end.x):
+					var at := Vector2i(x, y)
+					if body.has_point(at) or modes[y * map.width + x] != 1: continue
+					if not at in zone: missed.append(at)
+			check(missed.is_empty(), "every approach to %s at %s is held by one guard, missed %s" % [site.name, body.position, missed])
 		posts[id] = true
 	for id: int in generation.get("passage_guards", {}):
 		var zone: Dictionary = guards[id]

@@ -391,32 +391,7 @@ func attach(model: ELModel) -> void:
 		model.animation_started.connect(_figure_animation.bind(model))
 	if not model.animation_looped.is_connected(_figure_animation):
 		model.animation_looped.connect(_figure_animation.bind(model))
-	if not model.animation_finished.is_connected(_figure_clip_ended):
-		model.animation_finished.connect(_figure_clip_ended.bind(model))
 	if not model.clip.is_empty(): _figure_animation(model.clip, model)
-
-## A one-shot clip has ended (a death, a victory, a hit) and no next clip
-## replaced it: its cyclic particles start no further cycle, and the cycles
-## already running play out (player report #439). The second game sets a
-## figure's particle frame from its clip frame each tick (release 1.01; the
-## particle system's own clock skips figure particles), so
-## nothing cycles past a clip that has stopped. The cyclic death files of
-## most heroes (he201 / he205 death.pfx, loop end at the clip's last frame)
-## otherwise replayed their swirl over the fallen figure for the rest of the
-## battle.
-func _figure_clip_ended(clip: String, model: ELModel) -> void:
-	# The view may already have started the next clip (a hit back to idle),
-	# whose particles are new and keep cycling.
-	if not is_instance_valid(model) or model.playing or model.clip != clip: return
-	var emitter: Variant = _figure_emitters.get(model.get_instance_id())
-	if emitter == null or not emitter.active or not emitter.loop or not is_same(emitter.follow, model): return
-	var file: ELParticleFile = emitter.entry.file
-	# The cycle the clip's last frame belongs to is the last one; a cycle
-	# starting exactly as the clip ends is not begun.
-	var last := maxi(0, int(float(emitter.elapsed) * ELParticleFile.FPS) - 1) / file.loop_end
-	emitter.loop = false
-	emitter.last_cycle = last
-	emitter.life = last * file.loop_end + (file.loop_end if file.closing_frame else file.frames)
 
 ## Path of a figure's particles for a clip ("cidle" -> CreaturesPFX/<model>/idle.pfx), or "".
 func animation_file(model: ELModel, clip: String) -> String:
@@ -497,7 +472,7 @@ func _step_glow_lights(delta: float) -> void:
 	if not on and _glow_lights.lit() == 0:
 		if not _spell_source.is_empty(): _release_spell_source()
 		return
-	var sources := glow_sources() if on else []
+	var sources := glow_sources(EMITTER_GLOW, true, true) if on else []
 	if on and ELGlowLights.shadows_available(): _anchor_glowing_weapons(sources, delta)
 	_glow_lights.show_sources(sources, delta)
 	_mark_spell_source()
@@ -584,8 +559,8 @@ static func _footprint(model: ELModel) -> AABB:
 var _weapon_anchors := {}
 
 ## Finds the part of a figure that carries its weapon light (the blade, the
-## staff, the orb's fist piece: the smallest part whose bounds hold that
-## light, on the figure nearest it), takes it off its own lamp's shadow, and
+## staff, the orb's fist piece: the smallest part on the emitting figure
+## whose bounds hold that light), takes it off its own lamp's shadow, and
 ## pins the lamp to it.
 ##
 ## The lamp stands on or inside that part, and as an occluder it filled half
@@ -604,20 +579,14 @@ var _weapon_anchors := {}
 ## and its place on the part follows the glow only over WEAPON_ANCHOR_SETTLE.
 ## The light's energy, colour and reach are unchanged.
 func _anchor_glowing_weapons(sources: Array, delta: float) -> void:
-	var carriers: Array[ELModel] = []
-	for emitter: Dictionary in emitters:
-		if emitter.active and emitter.following and is_instance_valid(emitter.follow) and not carriers.has(emitter.follow): carriers.append(emitter.follow)
 	for model: Variant in _weapon_anchors.keys():
 		if not is_instance_valid(model) or not is_instance_valid(_weapon_anchors[model].part): _weapon_anchors.erase(model)
 	for source: Array in sources:
-		if source.size() <= 4 or int(source[4]) != 1: continue
-		# Only the figure the light belongs to (the nearest carrier), so a
-		# creature standing in a hero's blade in melee keeps its parts.
-		var at: Vector3 = source[0]
-		var model: ELModel = null
-		for carrier: ELModel in carriers:
-			if model == null or carrier.global_position.distance_squared_to(at) < model.global_position.distance_squared_to(at): model = carrier
+		if source.size() <= 7 or int(source[4]) != 1: continue
+		# In melee the closest figure to a glowing weapon can be its target.
+		var model := instance_from_id(int(source[7])) as ELModel
 		if model == null: continue
+		var at: Vector3 = source[0]
 		if not _weapon_anchors.has(model):
 			var weapon := _glow_carrier_part(model, at)
 			if weapon == null: continue
@@ -630,8 +599,6 @@ func _anchor_glowing_weapons(sources: Array, delta: float) -> void:
 		anchor.local = (anchor.local as Vector3).lerp(part.global_transform.affine_inverse() * at, follow)
 		source[0] = part.global_transform * (anchor.local as Vector3)
 		# ELGlowLights reads the figure's layer from the seventh entry.
-		source.resize(7)
-		source[5] = false
 		source[6] = anchor.layer
 
 ## The first of ELGlowLights.FIGURE_LAYERS no glowing figure holds (with
@@ -964,6 +931,7 @@ func _spawn(path: String, reverse: bool, effect_frames: int, where: Transform3D,
 	var cached := _file(profile, path)
 	if cached.is_empty(): return {}
 	var file: ELParticleFile = cached.file
+	if follow != null and file.loop_end == 0 and follow.frame >= file.frames: return {}
 	var material := _material(profile, file, ambient, follow != null)
 	if material == null: return {}
 	var glow_mask := particle_glow_mask(file)
@@ -1002,22 +970,18 @@ func _spawn(path: String, reverse: bool, effect_frames: int, where: Transform3D,
 	emitter.bearer = null
 	emitter.visibility_link = null
 	emitter.loop = false
-	emitter.last_cycle = -1
 	emitter.weather = ambient and scene_lit_particle(path)
 	emitter.life = file.frames
 	if file.loop_end > 0 and follow == null: emitter.life = maxi(effect_frames, 1)
-	# A figure's own particles keep their own clock, starting in step with
-	# the clip (a figure revealed mid-clip joins it there): a one-shot file
-	# plays to its last frame even past the clip's end, a cyclic one cycles
-	# until the figure's next clip replaces it or its one-shot clip ends
-	# (_figure_clip_ended).
+	# A figure revealed mid-clip joins its current pose immediately.
 	if follow != null:
 		emitter.loop = file.loop_end > 0
-		emitter.elapsed = maxf(follow.frame, 0.0) / maxf(follow.fps, 1.0)
+		if file.closing_frame: emitter.life = file.loop_end
+		emitter.elapsed = maxf(follow.frame, 0.0) / ELParticleFile.FPS
 	emitter.active = true
 	emitter.mesh.visible_instance_count = 0
 	if not ambient: spawned += 1
-	_draw(emitter, int(emitter.elapsed * ELParticleFile.FPS))
+	_draw(emitter, file.pose_frame(follow.frame) if follow != null else 0)
 	return emitter
 
 func _free_emitter(ambient: bool) -> Dictionary:
@@ -1136,13 +1100,19 @@ func _step_emitter(emitter: Dictionary, delta: float) -> void:
 			_release(emitter)
 			return
 		var model: ELModel = emitter.follow
-		# Both originals run a figure's particle system on its own clock; the
-		# figure only carries it. Once a clip ends (a death, a victory) its
-		# particles play on instead of holding the clip's last frame (#369).
-		# The clip's playback rate still applies, so a quickened or slowed
-		# clip keeps its particles in step.
-		emitter.elapsed += delta * maxf(model.speed, 0.0)
-		var particle_frame := int(emitter.elapsed * ELParticleFile.FPS)
+		# The model has already advanced, including any wrap or speed change.
+		# A second clock drifts and advances twice on a restart (#518).
+		var particle_frame: int
+		if model.playing:
+			var file: ELParticleFile = emitter.entry.file
+			particle_frame = file.pose_frame(model.frame)
+			emitter.elapsed = model.frame / ELParticleFile.FPS
+		else:
+			# Let a longer tail finish after a death or victory (#369), with
+			# no new cycles over the motionless figure (#439).
+			emitter.loop = false
+			emitter.elapsed += delta * maxf(model.speed, 0.0)
+			particle_frame = int(emitter.elapsed * ELParticleFile.FPS)
 		if not emitter.loop and particle_frame >= int(emitter.life):
 			_release(emitter)
 			return
@@ -1560,22 +1530,17 @@ func _draw(emitter: Dictionary, frame: int) -> void:
 	var mesh: MultiMesh = emitter.mesh
 	var buffer: PackedFloat32Array
 	var count := 0
-	if file.loop_end > 0:
+	if file.loop_end > 0 and not emitter.following:
 		# Every running cycle shows at once. Past the first pass the set of
 		# frames depends only on the phase, so combined buffers are cached.
-		var key: Variant = frame if frame < file.frames else file.frames + (frame - file.frames) % file.loop_end
-		# Cycles stopped at a clip's end (_figure_clip_ended) leave only the
-		# running ones, which depend on the frame and the last cycle.
-		var last_cycle := int(emitter.get("last_cycle", -1))
-		var limited := last_cycle >= 0 and frame >= (last_cycle + 1) * file.loop_end
-		if limited: key = "%d/%d" % [frame, last_cycle]
+		var key := frame if frame < file.frames else file.frames + (frame - file.frames) % file.loop_end
 		var combined: Dictionary = cached.get("cycles", {})
 		cached.cycles = combined
 		var stored: Variant = combined.get(key)
 		if stored == null:
 			var joined := PackedFloat32Array()
 			var total := 0
-			for at: int in (file.visible_frames(frame, last_cycle) if limited else file.visible_frames(key)):
+			for at: int in file.visible_frames(key):
 				joined.append_array(_frame(cached, at).slice(0, _count(file, at) * 16))
 				total += _count(file, at)
 			joined.resize(_bucket(total) * 16)
@@ -1693,12 +1658,13 @@ static func _glow(cached: Dictionary, key: String, buffer: PackedFloat32Array, c
 ## patch. `steady` marks the arena's own fires and glows: lamps that stand
 ## there for the whole battle, not a spell passing by. `figure` marks a
 ## figure's own glow (1 its weapon, 2 the glow spread over it, 0 neither),
-## which ELGlowLights lights faintly and never lets cast a shadow. A sixth
-## entry, when true, marks a large spell fire (see FIRE_PATCHES).
+## whose weapon can cast a shadow. A sixth entry, when true, marks a large
+## spell fire (see FIRE_PATCHES). The raster pool also asks for the figure's
+## shadow layer and model ID to keep each lamp with its own moving figure.
 ## `spell_budget` is the most one of a spell's large fires gives
 ## (TRACED_SPELL_GLOW for path tracing); other systems, figures' and the
 ## arena's stay at EMITTER_GLOW. The Ether vents need proxy lights only in raster.
-func glow_sources(spell_budget := EMITTER_GLOW, include_ether_vent := true) -> Array:
+func glow_sources(spell_budget := EMITTER_GLOW, include_ether_vent := true, with_carriers := false) -> Array:
 	var result := []
 	var spells := emitters.size()
 	var all := emitters + arena_emitters
@@ -1763,6 +1729,8 @@ func glow_sources(spell_budget := EMITTER_GLOW, include_ether_vent := true) -> A
 		if attached and not lit.is_empty():
 			lit = _figure_lights(lit)
 			if lit.is_empty(): continue
+			if with_carriers and is_instance_valid(emitter.follow):
+				for light: Array in lit: light.append_array([false, 0, emitter.follow.get_instance_id()])
 			total = EMITTER_GLOW
 		var budget := spell_budget if fire else EMITTER_GLOW
 		if blended_sparks: budget = minf(budget, BLENDED_SPARK_GLOW)

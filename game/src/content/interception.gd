@@ -51,6 +51,9 @@ static func flood(grid: ELAdventureGrid, origin: Vector2i, radius: int, allowed:
 			if grid.naval and grid.naval_water[current.y * grid.map.width + current.x] != grid.naval_water[point.y * grid.map.width + point.x]: continue
 			visited[point] = true
 			result.append(point)
+		# A field guard's entire zone is the origin and its eight
+		# immediate neighbors. Only a fort can reach a second row.
+		if radius == 2: break
 	return result
 
 func rebuild(state: ELAdventureSession, grid: ELAdventureGrid) -> void:

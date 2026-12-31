@@ -98,7 +98,8 @@ func _fallen_hero() -> void:
 	var next_path := effects.figure_particles(model.template, model.clip)
 	print("INFO: after the hit: clip %s, particles %s" % [model.clip, next_path])
 	check(model.clip != "uhit" and model.playing, "el2: the hit clip hands over to the next clip")
-	check(next == null or (int(next.get("last_cycle", -1)) < 0 and (not next.active or next.loop == (next.entry.file.loop_end > 0))), "el2: the next clip's particles keep their own cycling")
+	check(next == null or not next.active or (is_same(next.follow, model) and next.loop == (next.entry.file.loop_end > 0)),
+		"el2: the next clip's particles follow the hero with their own loop setting")
 	duel.heroes[1].health = 1
 	duel._damage(1, 5)
 	duel._check_winner()

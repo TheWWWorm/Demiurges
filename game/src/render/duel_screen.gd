@@ -2949,14 +2949,22 @@ func _update_el2_misc() -> void:
 ## (header T_RR_HDR_END_OF_ROUND, verdict T_RR_ROUND_*, Surrender = RRCancel)
 ## and, with `final`, at the end of the match (T_RR_HDR_END_OF_DUEL, the
 ## match verdict T_RR_DUEL_*, and "Save duel replay" in RRCancel's place).
-func show_round(duel_match: ELDuelMatch, names: Array, last := 0, final := false, perspective := 0, deck_seconds := -1) -> void:
+func show_round(duel_match: ELDuelMatch, names: Array, last := 0, final := false, perspective := 0, deck_seconds := -1, waiting := false) -> void:
 	round_info = {"match": duel_match, "names": names, "last": last, "final": final, "perspective": perspective,
-		"deck_seconds": deck_seconds}
+		"deck_seconds": deck_seconds, "waiting": waiting}
 	menu.show_screen("duel_round")
 
 func wait_for_network_round() -> void:
 	round_info.waiting = true
 	menu.show_screen("duel_round")
+
+## Keep a dropped line distinct from waiting for the other player's choice.
+func show_rejoin_time(seconds: int, returning: bool) -> void:
+	var caption: Label = menu.labels.get("RRCaption")
+	if caption == null: return
+	if seconds < 0: caption.text = menu.tr("Waiting for the other player…")
+	elif returning: caption.text = "%s %02d:%02d" % [menu.tr("Reconnecting…"), seconds / 60, seconds % 60]
+	else: caption.text = menu.tr("Waiting for the other player: %d") % seconds
 
 func show_deck_time(seconds: int) -> void:
 	var label: Label = menu.labels.get("deck_change_clock")
@@ -3029,11 +3037,12 @@ func build_round() -> void:
 	var pattern := menu._caption("RRCaption")
 	if not el1(): pattern = profile().text("T_RR_HDR_END_OF_DUEL" if final else "T_RR_HDR_END_OF_ROUND").strip_edges()
 	var waiting := bool(round_info.get("waiting", false))
+	var confirming := final and waiting
 	if waiting: pattern = menu.tr("Waiting for the other player…")
 	_text("RRCaption", pattern % [m.played, m.rounds] if pattern.count("%d") == 2 else pattern)
 	var boxes := _round_boxes()
 	for side in 2:
-		var number := _text("RRNumber%d" % (side + 1), str(m.wins[side]), ELFrontMenu.INK_HOVER)
+		var number := _text("RRNumber%d" % (side + 1), "" if confirming else str(m.wins[side]), ELFrontMenu.INK_HOVER)
 		if number != null: number.add_theme_font_size_override("font_size", 26)
 		var preset: Dictionary = m.presets[side]
 		var name := String(m.templates[side]) if not String(m.templates[side]).is_empty() else ELDuelPresets.hero_template(profile(), preset)
@@ -3049,7 +3058,9 @@ func build_round() -> void:
 		menu.labels["round_portrait%d" % side] = picture
 	# Only the second game's panel carries a round verdict (RRRoundResult).
 	var last := int(round_info.get("last", 0))
-	if not el1():
+	if confirming and not el1():
+		_text("RRRoundResult", "")
+	elif not el1():
 		var key: String = (["T_RR_DUEL_LOSE", "T_RR_DUEL_DRAW", "T_RR_DUEL_WIN"][m.result(int(round_info.perspective)) + 1]) if final else (["T_RR_ROUND_LOSE", "T_RR_ROUND_DRAW", "T_RR_ROUND_WIN"][last + 1])
 		var verdict := profile().text(key).strip_edges()
 		_text("RRRoundResult", verdict % m.played if verdict.count("%d") == 1 else verdict, ELFrontMenu.INK_HOVER)
@@ -3057,7 +3068,7 @@ func build_round() -> void:
 	var ready := _button("RROK", func(): menu.duel_round_closed.emit(true))
 	if ready != null: ready.disabled = waiting
 	if not final and not waiting: _round_deck_clock()
-	if el1() or not final:
+	if el1() or not final or confirming:
 		_button("RRCancel", func(): menu.duel_round_closed.emit(false))
 	if el1():
 		# The first game has no replays (and no RRSave art).
@@ -3065,7 +3076,7 @@ func build_round() -> void:
 		if none != null:
 			none.disabled = true
 			none.tooltip_text = ELFrontMenu.NO_REPLAYS
-	elif final:
+	elif final and not confirming:
 		# Save duel replay: the match's recorded rounds (ReplayScreen, save mode).
 		var save := _button("RRSave", func(): menu.show_screen("replay_save"))
 		if save != null:

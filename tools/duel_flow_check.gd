@@ -15,6 +15,8 @@ extends SceneTree
 ##   changes idle at once.
 ## - #295: the first game's blocker with no blow comes home even if the
 ##   exchange ends while it is still heading for the front line.
+## - #515: a creature that rests after using an ability finishes the action,
+##   lies down and only then enters its resting idle.
 ##
 ##   godot --headless --path game --script ../tools/duel_flow_check.gd
 ##
@@ -50,16 +52,57 @@ func _run() -> void:
 		await _skip_attacks(view)
 		await _hidden_movement(view)
 		await _cast_sounds(view)
+		await _rest_after_ability(view, "CCLP")
+		await _rest_after_ability(view, "GIFG")
+		await _rest_after_ability(view, "KBSH")
+		await _rest_after_ability(view, "CCLP", "hide movement")
+		await _rest_after_ability(view, "CCLP", "skip")
 		await _hero_death(view)
 	else: print("SKIP: el2 files could not be mounted")
 	if view.profiles.has("el1"):
 		view._start("el1")
 		await _blocker_without_a_blow(view)
+		await _rest_after_ability(view, "CCLP")
 	else: print("SKIP: el1 files could not be mounted")
 	view.queue_free()
 	await process_frame
 	print("DUEL FLOW: %d failure(s)" % failures.size())
 	quit(0 if failures.is_empty() else 1)
+
+## Both the Cyclops's throw and the Giant Fingus's spit end upright.
+## The Kobold Shaman has no tap clip and must go straight to its idle.
+func _rest_after_ability(view: Node, card: String, mode := "") -> void:
+	var duel: ELDuel = view.duel
+	var what := "#515 %s %s%s" % [view.profile.id, card, " (" + mode + ")" if not mode.is_empty() else ""]
+	await _clear(view)
+	await _attack_turn(view, duel.attacker)
+	var side := duel.attacker
+	var id := await _creature(view, side, card, 6, 8)
+	if not view.models.has(id):
+		check(false, what + ": the creature appears")
+		return
+	view._refresh()
+	await _idle(view)
+	var model: ELModel = view.models[id]
+	var clips: Array[String] = []
+	model.animation_started.connect(func(clip: String) -> void: clips.append(clip))
+	view.settings.values.hide_motion = mode == "hide movement"
+	if duel.use_ability(id, "sting", 1 - side):
+		if mode == "skip": view._skip_battle_step()
+		# The throw can outlast the ordinary cast timer.
+		var sat_down := false
+		for i in 1500:
+			view.ai_clock = -1000.0
+			await process_frame
+			if model.clip == "utap" and model.frame > model.clip_frames() * 0.5: sat_down = true
+			if model.clip == "ctapidle": break
+		var tap := mode.is_empty() and card != "KBSH"
+		var expected := ["uinstant", "utap", "ctapidle"] if tap else ["uinstant", "ctapidle"]
+		check(clips == expected and sat_down == tap, "%s: %s" % [what, ", ".join(clips)])
+	else:
+		check(false, "%s: uses ability (%s)" % [what, duel.error])
+	view.settings.values.hide_motion = false
+	await _idle(view)
 
 ## `racing`: the rules reach the treant's next turn while its fight is still
 ## shown; otherwise the opponent ends each phase as soon as the computer

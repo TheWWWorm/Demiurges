@@ -11,16 +11,18 @@ extends SceneTree
 ## Generated maps (preset ids, optional older generator version):
 ##   godot --headless --path game --script ../tools/first_map_survey.gd --
 ##       --maps=generated --presets=frontier,lakes --seeds=212,audit-7
-##       [--version=12] [--size=128] --out=<dir> [--png=<dir>]
+##       [--version=12] [--size=128] [--scenery=0,1,2] --out=<dir> [--png=<dir>]
 ## Add --progression to measure the lowest peak guard level required
-## to reach each site or rival on foot and the gains from one fight.
+## to reach each site or rival on foot, the gains from one fight and
+## the cost to walk from each generated shop to its nearest portal.
 ## --reach-tiles also lists the reachable cell indices for the map overlay.
 ## To capture adventure views during either survey, run with a renderer
 ## and add --frames=<dir> [--views=p1,way1,mid] [--width=768].
 ## Add --sightlines to measure visibility of pickups and Rare or Unique
 ## shops. Use --views=pickup or --views=shop to see the least visible one.
-## Add --all-sightlines to include every site, pickup and neutral creature.
-## Use --views=object to frame the most obscured one.
+## Add --all-sightlines to include sites, pickups, heroes and neutral creatures.
+## Use --views=object to frame the most obscured one. A fixed view such as
+## --views=cell_54_65 centres on the same map cell in every run.
 ## The picture marks walkable tiles with clearance 2 in yellow and 3 or more
 ## in orange. Sea does not count as walkable ground.
 ## The JSON also includes fight-free openings, scenery around castle walls,
@@ -28,6 +30,7 @@ extends SceneTree
 const SITE_GROUPS := ["mines", "mana_nodes", "laboratories", "factories", "artefacts", "global_spells", "forts", "resource_cuts", "additional_buildings"]
 const HOME := 15
 const FAR := 30
+const DailyCoverage := preload("res://src/content/first_daily_coverage.gd")
 
 func _arg(name: String, fallback: String) -> String:
 	for arg: String in OS.get_cmdline_user_args():
@@ -67,6 +70,12 @@ func _run() -> void:
 			if not only.is_empty() and not id in only.split(","): continue
 			jobs.append({"id": id})
 	else:
+		var levels := _arg("scenery", "").split(",")
+		for level: String in levels:
+			if level not in ["0", "1", "2"] and (levels.size() > 1 or not level.is_empty()):
+				printerr("Scenery must be 0, 1 or 2.")
+				quit(1)
+				return
 		for seed: String in _arg("seeds", "212").split(","):
 			for p: Dictionary in ELFirstRandomMap.presets():
 				if not p.id in _arg("presets", "frontier").split(","): continue
@@ -74,8 +83,16 @@ func _run() -> void:
 				options.seed = seed
 				if not _arg("version", "").is_empty(): options.version = int(_arg("version", ""))
 				if not _arg("size", "").is_empty(): options.size = int(_arg("size", ""))
-				options = ELFirstRandomMap.normalize(options)
-				jobs.append({"id": "gen_%s_%s_v%d_%d" % [p.id, seed, int(options.version), int(options.size)], "options": options})
+				for level: String in levels:
+					if not level.is_empty(): options.scenery = int(level)
+					var normalized := ELFirstRandomMap.normalize(options)
+					if normalized.is_empty():
+						printerr("Invalid map options ", options)
+						quit(1)
+						return
+					var name := "gen_%s_%s_v%d_%d" % [p.id, seed, int(normalized.version), int(normalized.size)]
+					if not level.is_empty(): name += "_s" + level
+					jobs.append({"id": name, "options": normalized})
 	var failed := jobs.is_empty()
 	if failed: printerr("No matching maps.")
 	var capture := preload("first_random_map_capture.gd").new()
@@ -84,7 +101,7 @@ func _run() -> void:
 		return
 	for job: Dictionary in jobs:
 		var map: ELAdventureMap
-		var fingerprint := ""
+		var report := {}
 		if job.has("options"):
 			var gen := ELFirstRandomMap.new()
 			map = gen.generate(profile, job.options)
@@ -92,7 +109,7 @@ func _run() -> void:
 				printerr("FAIL ", job.id, " ", gen.error)
 				failed = true
 				continue
-			fingerprint = gen.report.fingerprint
+			report = gen.report
 		else:
 			map = ELAdventureMap.new()
 			if not map.load_map(profile, job.id):
@@ -107,7 +124,11 @@ func _run() -> void:
 			continue
 		result.id = job.id
 		result.kind = _kind(job.id)
-		if not fingerprint.is_empty(): result.fingerprint = fingerprint
+		if not report.is_empty():
+			result.fingerprint = report.fingerprint
+			result.config = job.options
+			result.layout_variant = report.get("layout_variant", 0)
+			result.scenery_plan = report.get("scenery_plan", {})
 		if not frames.is_empty() and not await capture.save(map, _png_name, result, sightlines, all_sightlines):
 			failed = true
 			continue
@@ -238,6 +259,10 @@ func _survey(map: ELAdventureMap) -> Dictionary:
 	var counts := {}
 	var road_access := {}
 	var creatures: Array = []
+	var report: Dictionary = map.get_meta("random_map_report", {})
+	var guarded := {}
+	for guard: int in report.get("reward_guards", {}).values():
+		guarded[guard] = int(guarded.get(guard, 0)) + 1
 	var sites: Array[Vector2i] = []
 	for id: int in objects:
 		var item: Dictionary = objects[id]
@@ -270,7 +295,11 @@ func _survey(map: ELAdventureMap) -> Dictionary:
 		# Local corridor width: clearance of the cell with the monster removed.
 		zones[_zone(steps[i])].creatures += 1
 		by_color.get_or_add(cell_color[i], {"land": 0, "scenery": 0, "sites": 0, "creatures": 0}).creatures += 1
+		var uid := int(item.permanent_id) - 1
+		var on_road := ELInterception.flood(grid, at, 2).any(func(cell: Vector2i) -> bool:
+			return map.roads[cell.y * w + cell.x] in [5, 6, 7, 8])
 		creatures.append({"name": item.name, "level": int(row.get("Level", 0)), "color": str(row.get("Color", "")), "ground": cell_color[i], "steps": steps[i],
+			"sites": guarded.get(uid, 0), "controls_road": on_road, "gate": uid in report.get("zone_gates", []), "pass": report.get("passage_guards", {}).has(uid),
 			"near_site": near_site, "near_road": near_road, "clearance": clearance[i], "x": at.x, "y": at.y})
 	var creature_gap: Array = []
 	for a: Dictionary in creatures:
@@ -340,7 +369,30 @@ func _survey(map: ELAdventureMap) -> Dictionary:
 		"clearance_hist": clear_hist, "max_open": max_open, "creatures": creatures,
 		"creature_gap": creature_gap, "site_gap": site_gap, "routes": routes, "relief": not map.relief.is_empty()}
 	_openings(grid, objects, terrain_ok, scenery, walk, available, result)
+	if result.has("progression") and report.has("starts"):
+		result.progression.trade = _portal_walks(grid, objects, walk)
 	return result
+
+## Cheapest travel between interaction cells after encounters have been
+## cleared. Use the movement allowance of the slowest starting hero.
+func _portal_walks(grid: ELAdventureGrid, objects: Dictionary, walk: PackedByteArray) -> Dictionary:
+	var portals := {}
+	var day := 0
+	for item: Dictionary in objects.values():
+		if item.group == "heroes":
+			var sight := int(grid.map.profile.table("HeroTemplates")[item.name].Sight)
+			day = sight if day == 0 else mini(day, sight)
+		if item.group == "factories": portals[item.uid] = item
+		if item.type != "object": grid.update_actor(item.merged({"placed": false}, true))
+	var coverage := DailyCoverage.new()
+	coverage.build(grid.map, grid, portals, walk, day * 4)
+	var shops := []
+	for item: Dictionary in objects.values():
+		if item.group != "laboratories": continue
+		var body := Rect2i(Vector2i(item.x, item.y), grid.footprints[item.uid].size)
+		var cost := _lowest_approach(body, coverage.distance, grid.map.width, grid.map.height)
+		shops.append({"name": item.name, "x": item.x, "y": item.y, "cost": cost})
+	return {"day": day, "shops": shops}
 
 ## A road touches the footprint or passes one step from it, including diagonals.
 func _beside_road(map: ELAdventureMap, body: Rect2i) -> bool:

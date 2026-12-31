@@ -8,7 +8,8 @@ extends SceneTree
 ## - #458: a runic barrier's message names its key, not the text's id;
 ## - #459: a line spoken as a map message opens waits for its answer;
 ## - #460: a finished observation gives the heroes their sight back;
-## - #461: the minimap has the camera's arrow;
+## - #461, #514: the minimap arrow stays at the camera's focus as it turns;
+## - #521: living monsters get unit dots when the player can see them;
 ## - #462: a lost battle's defeat picture fades in over the battle;
 ## - #463: the specialisation list keeps its tooltips.
 ##
@@ -103,6 +104,12 @@ func _sight(view: ELAdventureView) -> void:
 	state._native([], "ExHideExploration")
 	ELFog.refresh(state)
 	check(not ELFog.visible(state, 1, at), "#191: hidden exploration keeps the hero's surroundings dark while an observation runs")
+	var hidden := false
+	for item: Dictionary in state.objects.values():
+		if item.get("type") == "monster" and item.alive and item.visible and item.get("placed", true) and not ELFog.visible(state, 1, Vector2i(item.x, item.y)):
+			hidden = not view.second_hud._marker_visible(item)
+			break
+	check(hidden, "#521: a monster out of sight has no minimap dot")
 	state._native(["1"], "ExFinishObservation")
 	check(ELFog.visible(state, 1, at) and ELFog.visible(state, 1, at + Vector2i(1, 0)), "#460: the finished observation shows the hero's surroundings again")
 
@@ -135,18 +142,73 @@ func _ring(view: ELAdventureView) -> void:
 
 func _minimap(view: ELAdventureView) -> void:
 	view.following = -1
-	view.target = view.world.actors[view.state.main_hero].position
+	view.scroll_gliding = false
+	var hero := view.state.object(view.state.main_hero)
+	var centre := Vector2(hero.x, hero.y) + Vector2(0.5, 0.5)
+	var saved := Vector3(view.yaw, view.pitch, view.zoom)
+	var hud := view.second_hud
+	check(hud.affect_strip.get_rect().is_equal_approx(Rect2(Vector2.ZERO, hud.canvas.size)),
+		"the status icons follow the whole map panel after layout")
+	view.target = view.world.ground_position(hero.x, hero.y)
+	for lens: Vector3 in [Vector3(0, 0.92, 22), Vector3(1.12, 0.61, 36), Vector3(3.9, 0.85, 15)]:
+		view.yaw = lens.x
+		view.pitch = lens.y
+		view.zoom = lens.z
+		view._update_camera()
+		check(hud._view_focus.is_equal_approx(centre) and is_equal_approx(hud._view_turn, -view.yaw),
+			"#514: the arrow turns around the hero at zoom %.1f and pitch %.2f" % [lens.z, lens.y])
+	var locked := view.state.camera_locked
+	view.state.camera_locked = false
+	var pan := hud.minimap_cell(hud.minimap_area().get_center())
+	hud.minimap_clicked.emit(pan)
+	view._update_camera()
+	check(hud._view_focus.is_equal_approx(pan) and not pan.is_equal_approx(centre),
+		"#461: after panning the arrow follows the viewed cell")
+	var area := hud.minimap_area()
+	var middle := ELSecondAdventureHud.arrow_rect(area, area.get_center(), 0.0)
+	check(middle.position.y == 0.0 and middle.get_center().x == 0.0, "#514: the arrow points at the viewed cell")
+	# A hero in a corner can leave less room behind it than the length of
+	# the arrow, as at the start of the Vital campaign's third chapter.
+	var corner := area.position + Vector2(5, area.size.y - 16)
+	var visible := true
+	for angle: float in [0.0, PI / 2.0, -3.93]:
+		var rect := ELSecondAdventureHud.arrow_rect(area, corner, angle)
+		if rect.position.y > 0.0 or rect.end.y < 0.0: visible = false
+		for end: float in [rect.position.y, rect.end.y]:
+			if not area.grow(0.01).has_point(corner + Vector2(0, end).rotated(angle)): visible = false
+	check(visible, "#514: the arrow stays on the hero and in the map at an edge")
+	view.state.camera_locked = locked
+	view.target = view.world.ground_position(hero.x, hero.y)
+	view.yaw = saved.x
+	view.pitch = saved.y
+	view.zoom = saved.z
 	view._update_camera()
 	await frames(2)
-	var eye: Vector2 = view.second_hud._view_eye
-	check(eye.distance_to(Vector2(view.camera.position.x, -view.camera.position.z) / ELAdventureTerrain.CELL) < 0.01, "#461: the minimap's arrow is at the camera")
 	var sheet := view.second_hud.profile.texture("Interface/black/tooltip1").get_image()
 	if sheet.is_compressed(): sheet.decompress()
+	var guards := 0
+	var missing: Array[int] = []
+	for item: Dictionary in view.state.objects.values():
+		if item.get("type") != "monster" or not item.alive or not item.visible or not item.get("placed", true): continue
+		guards += 1
+		if not hud._markers.has(item.uid) or not hud._marker_visible(item) or ELSecondAdventureHud._marker_kind(item) != ELSecondAdventureHud.Marker.MONSTER:
+			missing.append(item.uid)
+	check(guards > 0 and missing.is_empty(), "#521: %d visible monsters have dots (missing %s)" % [guards, missing])
+	var guard := {"type": "monster", "alive": true, "visible": true, "placed": true, "x": hero.x, "y": hero.y}
+	for flag: String in ["alive", "visible", "placed"]:
+		guard[flag] = false
+		check(not hud._marker_visible(guard), "#521: a monster with %s cleared loses its dot" % flag)
+		guard[flag] = true
+	var neutral := Rect2i(ELSecondAdventureHud.marker_cell(ELSecondAdventureHud.Marker.MONSTER, 0, 120))
+	var owned := Rect2i(ELSecondAdventureHud.marker_cell(ELSecondAdventureHud.Marker.MONSTER, 5, 120))
+	check(sheet.get_pixelv(neutral.get_center()).is_equal_approx(Color.WHITE), "#521: neutral monsters use the white dot")
+	check(owned == Rect2i(ELSecondAdventureHud.marker_cell(ELSecondAdventureHud.Marker.HERO, 5, 120)),
+		"#521: a monster belonging to player five uses that player's unit dot")
 	var fine := true
 	for width: int in [80, 120, 160]:
-		for kind in 3:
+		for kind in ELSecondAdventureHud.Marker.size():
 			for owner in 9:
-				if kind == 0 and owner == 0: continue
+				if owner == 0 and kind in [ELSecondAdventureHud.Marker.HERO, ELSecondAdventureHud.Marker.MONSTER]: continue
 				var source := Rect2i(ELSecondAdventureHud.marker_cell(kind, owner, width))
 				# A whole marker: its bottom row's middle is the outline, nothing is under it.
 				var bottom := sheet.get_pixel(source.get_center().x, source.end.y - 1)

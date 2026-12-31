@@ -2093,7 +2093,7 @@ var _pick_boxes: Dictionary = {}
 func _pick_box(id: int, cells: Rect2, fallback: float) -> AABB:
 	if _pick_boxes.has(id) and not world.actors.has(id): return _pick_boxes[id]
 	var cell := ELAdventureTerrain.CELL
-	var ground := state.map.surface_height(cells.get_center())
+	var ground := world.ground_height(cells.get_center())
 	var box := AABB(Vector3(cells.position.x * cell, ground, -cells.end.y * cell), Vector3(cells.size.x * cell, fallback * cell, cells.size.y * cell))
 	var drawn := world.object_bounds(id)
 	if drawn.has_volume(): box = drawn if fallback > 0.0 else box.merge(drawn)
@@ -2262,7 +2262,7 @@ func _toggle_free_look() -> void:
 		# Far enough back to see a mounted hero whole.
 		back = maxf(back, ELFreeLook.figure_height(hero) * 1.6)
 	free_look.hint = ELFreeLook.hint_for(settings, map.profile, "map_first_person", map.profile)
-	var ground := func(x: float, z: float) -> float: return map.surface_height(Vector2(x, -z) / ELAdventureTerrain.CELL)
+	var ground := func(x: float, z: float) -> float: return world.ground_height(Vector2(x, -z) / ELAdventureTerrain.CELL)
 	free_look.enter(camera, ground, eye, from, back)
 	if is_instance_valid(ui): ui.visible = false
 	if presentation != null: presentation.walking = true
@@ -2324,7 +2324,7 @@ func _update_camera() -> void:
 	state.camera_pitch = -rad_to_deg(pitch)
 	state.camera_scroll = Vector2(target.x / ELAdventureTerrain.CELL - 0.5, -target.z / ELAdventureTerrain.CELL - 0.5)
 	if hud != null: hud.set_view(target, yaw)
-	if second_hud != null: second_hud.set_view(Vector2(camera.position.x, -camera.position.z) / ELAdventureTerrain.CELL, yaw)
+	if second_hud != null: second_hud.set_view(target, yaw)
 
 func _present(data: Dictionary) -> void:
 	match data.kind:

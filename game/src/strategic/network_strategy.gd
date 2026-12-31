@@ -45,6 +45,9 @@ const MAX_SEED := 0xffffffff
 const MAX_SEATS := 8
 const MAX_CHAT := 200
 const CONNECT_TIMEOUT := 15000
+## Building a large world on a guest can take minutes. Keep polling while
+## it works. The normal connection deadline resumes after verification.
+const GENERATION_TIMEOUT := 600000
 const STARTUP_TRANSPORT_TIMEOUT := 60000
 ## A refused guest reads why before the connection closes.
 const FAREWELL_MSEC := 1000
@@ -64,12 +67,13 @@ const VISIT_ORDERS := ["visit_buy_runes", "visit_buy_spells", "visit_close"]
 const REJECTIONS := {
 	"version": "Use the same Demiurges version and Etherlords I edition, with the same Etherlords II card balance option.",
 	"map": "The installed original strategic map differs from the host.",
+	"random": "The random map differs from the host. Check the game data and generator version.",
 	"full": "Every castle of this match is taken.",
 	"started": "This match has already started.",
 	"kicked": "The host removed you from the match.",
 }
 
-enum State { CLOSED, WAIT_SETUP, ROOM, LIVE, REJECTED }
+enum State { CLOSED, WAIT_SETUP, BUILDING, ROOM, LIVE, REJECTED }
 enum Stage { HELLO, MAP, SEATED, REFUSED }
 enum Departure { NONE, LEFT, LOST }
 ## What the match does about a guest who is gone: the computer takes over now,
@@ -121,6 +125,8 @@ var relay_room := ""
 var _state := State.CLOSED
 var _guests: Dictionary[int, Guest] = {}
 var _setup: Dictionary = {}
+## The verified map while the room is open. The host starts this exact world.
+var generated_map: ELAdventureMap
 var _bounds := Vector2i.ZERO
 ## Commanders who ended this day; irrevocable until the host starts the next.
 var _ready: Array[int] = []
@@ -138,15 +144,24 @@ var _host_gone := false
 var _discovery: ELNetworkDiscovery
 
 ## `open_seats`: the castles people may take, the host's first.
-func host(profile: ELProfile, map_id: String, port: int, open_seats: Array[int], difficulty: int, seed: int, day := 1, turn_seconds := 0, combat_seconds := 0, advertise := false) -> Error:
+func host(profile: ELProfile, map_id: String, port: int, open_seats: Array[int], difficulty: int, seed: int, day := 1, turn_seconds := 0, combat_seconds := 0, advertise := false, generated: ELAdventureMap = null) -> Error:
 	if _peer != null or live: return ERR_ALREADY_IN_USE
 	if (not _valid_profile(profile, port) or not _valid_map_id(map_id)
 		or difficulty < 0 or difficulty > 4 or seed < 0 or seed > MAX_SEED or day < 1 or day > MAX_DAY
 		or turn_seconds < 0 or turn_seconds > MAX_TURN_SECONDS or combat_seconds < 0 or combat_seconds > MAX_TURN_SECONDS):
 		return ERR_INVALID_PARAMETER
-	var map := ELAdventureMap.new()
-	if not map.load_map(profile, map_id) or not _valid_players(map, open_seats): return ERR_INVALID_PARAMETER
-	var map_hash := _map_hash(profile, map_id)
+	var map := generated
+	var map_hash := ""
+	if generated != null:
+		var config := random_config(generated.get_meta("random_map", {}))
+		if config.is_empty() or generated.profile != profile or generated.id != map_id or ELFirstRandomMap.id_for_config(config) != map_id:
+			return ERR_INVALID_PARAMETER
+		map_hash = ELFirstRandomMap.network_hash(map)
+	else:
+		map = ELAdventureMap.new()
+		if ELFirstRandomMap.is_random_id(map_id) or not map.load_map(profile, map_id): return ERR_INVALID_PARAMETER
+		map_hash = _map_hash(profile, map_id)
+	if not _valid_players(map, open_seats): return ERR_INVALID_PARAMETER
 	if not _valid_hash(map_hash): return ERR_INVALID_DATA
 	var peer: MultiplayerPeer
 	var result: Error
@@ -158,6 +173,7 @@ func host(profile: ELProfile, map_id: String, port: int, open_seats: Array[int],
 		result = (peer as ENetMultiplayerPeer).create_server(port, open_seats.size() - 1, BATTLE)
 	if result != OK: return result
 	_open(profile, peer, true, State.ROOM)
+	generated_map = generated
 	_bounds = Vector2i(map.width, map.height)
 	seats = open_seats.duplicate()
 	local_player = seats[0]
@@ -228,6 +244,12 @@ func _disconnected(id: int) -> void:
 func in_room() -> bool:
 	return _state == State.ROOM
 
+func waiting_for_map() -> bool:
+	if generated_map == null or not in_room(): return false
+	for guest: Guest in _guests.values():
+		if guest.stage == Stage.MAP and guest.departure == Departure.NONE: return true
+	return false
+
 func seat_of(peer_seat: int) -> Dictionary:
 	for row: Dictionary in roster:
 		if row.seat == peer_seat: return row
@@ -282,7 +304,10 @@ func take_seat(seat: int) -> bool:
 	return true
 
 func agree(on: bool) -> bool:
-	return _state == State.ROOM and not is_host and _send(["agree", on])
+	if _state != State.ROOM or is_host: return false
+	if ELFirstRandomMap.is_random_id(_setup.map):
+		return _send(["agree", on, host_player, local_player])
+	return _send(["agree", on])
 
 func rename(value: String) -> void:
 	player_name = ELRoundTable.clean_name(value)
@@ -309,7 +334,8 @@ func kick(seat: int) -> void:
 	_refresh_roster()
 
 func can_begin() -> bool:
-	if not is_host or _state != State.ROOM: return false
+	# A guest building the map has no seat yet, so _seated cannot count them.
+	if not is_host or _state != State.ROOM or waiting_for_map(): return false
 	var joined := _seated()
 	return not joined.is_empty() and joined.all(func(guest: Guest): return guest.agreed)
 
@@ -342,6 +368,7 @@ func _start() -> void:
 	live = true
 	if not is_host: _send(["say", EMOTES])
 	started.emit(_setup.duplicate(true))
+	generated_map = null
 	while live and _failure.is_empty() and not _early_battle.is_empty():
 		var packet: Array = _early_battle.pop_front()
 		battle_received.emit(host_player, int(packet[1]), packet[2])
@@ -413,8 +440,8 @@ func _poll_host(peer: MultiplayerPeer) -> void:
 	for guest: Guest in _guests.values():
 		if guest.departure != Departure.NONE: _settle_departure(guest)
 		elif guest.deadline > 0 and now >= guest.deadline:
-			if guest.stage != Stage.REFUSED: message.emit("The other player did not finish connecting.")
 			_forget(guest)
+			if guest.stage != Stage.REFUSED: message.emit("The other player did not finish connecting.")
 		elif guest.transport_until > 0 and now >= guest.transport_until:
 			guest.transport_until = 0
 			_transport_timeout(guest.peer, 5000, CONNECT_TIMEOUT)
@@ -434,6 +461,7 @@ func _drop_flood(peer: MultiplayerPeer) -> void:
 func _forget(guest: Guest) -> void:
 	_guests.erase(guest.peer)
 	if guest.connected and _peer != null and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: _peer.disconnect_peer(guest.peer)
+	if guest.stage == Stage.MAP and generated_map != null and in_room(): roster_changed.emit()
 
 ## A guest who broke the rules of the connection leaves the match.
 func _drop(guest: Guest) -> void:
@@ -486,11 +514,11 @@ func _receive_from_guest(guest: Guest, bytes: PackedByteArray, channel: int) -> 
 			"hello": good = _receive_hello(guest, packet)
 			"map": good = _receive_map(guest, packet)
 			"reject":
-				# Only a different map file is refused by the guest itself.
+				# The guest could not verify the map.
 				good = guest.stage == Stage.MAP and packet == ["reject", "map"]
 				if good:
-					message.emit(REJECTIONS.map)
 					_forget(guest)
+					message.emit(REJECTIONS.random if generated_map != null else REJECTIONS.map)
 			"leave":
 				good = packet.size() == 1
 				if good: guest.departure = Departure.LEFT
@@ -541,30 +569,76 @@ func _receive_hello(guest: Guest, packet: Array) -> bool:
 		_reject(guest, "version")
 		return true
 	guest.stage = Stage.MAP
-	return _send_to(guest, ["setup", PROTOCOL, VERSION, _rules_id(), _setup.map, _setup.map_hash, seats, _setup.difficulty,
+	# Keep the original setup packet for installed maps. For random maps,
+	# send the complete versioned recipe in place of the file name. Earlier
+	# clients see incompatible rules before attempting to open a file.
+	var source: Variant = _setup.map
+	if generated_map != null:
+		guest.deadline = Time.get_ticks_msec() + GENERATION_TIMEOUT
+		source = generated_map.get_meta("random_map")
+		roster_changed.emit()
+	return _send_to(guest, ["setup", PROTOCOL, VERSION, _rules_id(generated_map != null), source, _setup.map_hash, seats, _setup.difficulty,
 		_setup.seed, _setup.day, _setup.turn_seconds, _setup.combat_seconds])
 
 func _receive_setup(packet: Array) -> bool:
 	if _state != State.WAIT_SETUP or not _hello_sent or _setup.has("map") or packet.size() != 12: return false
-	if not _compatible(packet, _rules_id()):
+	var generated := packet[4] is Dictionary
+	if not _compatible(packet, _rules_id(generated)):
 		_failure = REJECTIONS.version
 		return true
-	if (not _valid_map_id(packet[4]) or not _valid_hash(packet[5]) or not ELLuaSave._integer(packet[7], 0, 4)
+	if (not _valid_hash(packet[5]) or not ELLuaSave._integer(packet[7], 0, 4)
 		or not ELLuaSave._integer(packet[8], 0, MAX_SEED) or not ELLuaSave._integer(packet[9], 1, MAX_DAY)
 		or not ELLuaSave._integer(packet[10], 0, MAX_TURN_SECONDS) or not ELLuaSave._integer(packet[11], 0, MAX_TURN_SECONDS)):
 		return false
 	var offered := _seat_list(packet[6])
 	if offered.size() < 2: return false
+	if generated:
+		var config := random_config(packet[4])
+		if config.is_empty() or offered.max() > config.players:
+			_reject_map(REJECTIONS.random)
+			return true
+		_state = State.BUILDING
+		_deadline = Time.get_ticks_msec() + GENERATION_TIMEOUT
+		message.emit("Generating and checking routes…")
+		_generate_setup(packet, offered, config)
+		return true
+	if not _valid_map_id(packet[4]) or ELFirstRandomMap.is_random_id(packet[4]): return false
 	var map := ELAdventureMap.new()
 	if _map_hash(_profile, packet[4]) != packet[5] or not map.load_map(_profile, packet[4]) or not _valid_players(map, offered):
-		_send(["reject", "map"])
-		_state = State.REJECTED
-		_rejection = REJECTIONS.map
-		_deadline = Time.get_ticks_msec() + FAREWELL_MSEC
+		_reject_map(REJECTIONS.map)
 		return true
+	return _accept_map(map, packet, offered)
+
+## The same strict recipe used for checkpoints. Restored story missions use
+## a separate set of rules and cannot be selected as random skirmishes.
+static func random_config(value: Variant) -> Dictionary:
+	var payload := ELAdventureSave.new()._random_map_payload(value)
+	return {} if payload.is_empty() or payload.config.has("scenario") else payload.config
+
+func _generate_setup(packet: Array, offered: Array[int], config: Dictionary) -> void:
+	var peer := _peer
+	var current := func() -> bool: return peer == _peer and _state == State.BUILDING
+	var generator := ELFirstRandomMap.new()
+	var map := await generator.generate_async(_profile, config, current)
+	if not current.call(): return
+	if map == null or ELFirstRandomMap.network_hash(map) != packet[5] or not _valid_players(map, offered):
+		_reject_map(REJECTIONS.random)
+		return
+	generated_map = map
+	_state = State.WAIT_SETUP
+	_deadline = Time.get_ticks_msec() + CONNECT_TIMEOUT
+	if not _accept_map(map, packet, offered): _invalid()
+
+func _reject_map(reason: String) -> void:
+	_send(["reject", "map"])
+	_state = State.REJECTED
+	_rejection = reason
+	_deadline = Time.get_ticks_msec() + FAREWELL_MSEC
+
+func _accept_map(map: ELAdventureMap, packet: Array, offered: Array[int]) -> bool:
 	_bounds = Vector2i(map.width, map.height)
 	seats = offered
-	_setup = {"map": packet[4], "map_hash": packet[5], "difficulty": int(packet[7]), "seed": int(packet[8]),
+	_setup = {"map": map.id, "map_hash": packet[5], "difficulty": int(packet[7]), "seed": int(packet[8]),
 		"day": int(packet[9]), "turn_seconds": int(packet[10]), "combat_seconds": int(packet[11])}
 	return _send(["map", _setup.map_hash, player_name])
 
@@ -574,6 +648,7 @@ func _receive_map(guest: Guest, packet: Array) -> bool:
 	guest.seat = _free_seat()
 	if guest.seat == 0 or _state != State.ROOM:
 		_reject(guest, "full" if _state == State.ROOM else "started")
+		if generated_map != null and in_room(): roster_changed.emit()
 		return true
 	guest.stage = Stage.SEATED
 	guest.deadline = 0
@@ -610,7 +685,14 @@ func _receive_seat(guest: Guest, packet: Array) -> bool:
 	return true
 
 func _receive_agree(guest: Guest, packet: Array) -> bool:
-	if guest.stage != Stage.SEATED or packet.size() != 2 or not packet[1] is bool: return false
+	if guest.stage != Stage.SEATED or packet.size() < 2 or not packet[1] is bool: return false
+	if ELFirstRandomMap.is_random_id(_setup.map):
+		# Either player may have moved before this reply arrived. Only a
+		# positive agreement needs to match both castles the guest saw.
+		var castles := _seat_list(packet.slice(2))
+		if castles.size() != 2: return false
+		if packet[1] and (castles[0] != host_player or castles[1] != guest.seat): return true
+	elif packet.size() != 2: return false
 	if _state == State.ROOM and guest.agreed != packet[1]:
 		guest.agreed = packet[1]
 		_refresh_roster()
@@ -980,6 +1062,7 @@ func close() -> void:
 	_early_battle.clear()
 	_emoters.clear()
 	_setup.clear()
+	generated_map = null
 	_bounds = Vector2i.ZERO
 	_ready.clear()
 	_request_sequence = 0
@@ -1010,8 +1093,8 @@ static func _compatible(packet: Array, rules := EDITION) -> bool:
 	return packet[1] is String and packet[1] == PROTOCOL and ELLuaSave._integer(packet[2], VERSION, VERSION) and packet[3] is String and packet[3] == rules
 
 ## The edition and its card balance (ELSecondBalance), which every player must share.
-func _rules_id() -> String:
-	return EDITION + ("+second_balance" if ELSecondBalance.active(_profile) else "")
+func _rules_id(generated := false) -> String:
+	return EDITION + ("+second_balance" if ELSecondBalance.active(_profile) else "") + ("+random" if generated else "")
 
 static func _valid_profile(profile: ELProfile, port: int) -> bool:
 	return profile != null and profile.id == EDITION and port >= 1024 and port <= 65535

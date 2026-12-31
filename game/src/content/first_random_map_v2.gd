@@ -55,7 +55,15 @@ const VARIETY_VERSION := 17
 ## castles; and each player's frontier mines are of the same number and
 ## levels, at similar walking distances over ways the woods leave open, with fewer frozen fire mines.
 const SITE_VALUES_VERSION := 18
-const LATEST_VERSION := SITE_VALUES_VERSION
+## Version 19 uses the same roads, entrances and guarded borders at all
+## three settings. The scenery control widens lanes before the woods grow.
+const SCENERY_BUDGET_VERSION := 19
+const LATEST_VERSION := SCENERY_BUDGET_VERSION
+## Minimal, Normal, Dense. Limit both the share of dry land and the share
+## of the available woodland. The latter keeps the levels distinct on
+## small islands where buildings and ports already take up much of the land.
+const SCENERY_LAND_SHARE := [0.22, 0.34, 0.44]
+const SCENERY_MASS_SHARE := [0.40, 0.62, 0.84]
 ## Version 18: guard levels by kind of site, for sites up to 15, up to 30 and
 ## over 30 steps from the nearest castle. Rounded means of the stock single
 ## and multiplayer missions.
@@ -206,6 +214,7 @@ var _reserved := PackedByteArray()
 var _corridor := PackedByteArray()
 var _anchors: Array[Vector2i] = []
 var _colors: Array[String] = []
+var _climates := PackedByteArray()
 var _starts: Array[Dictionary] = []
 var _next_id := 1
 var _important: Array[int] = []
@@ -273,8 +282,8 @@ var _economy_apron := true
 var _economy_crowded := false
 ## Version 13: derived layout seeds tried when a seed's layout fails.
 const LAYOUT_VARIANTS := 5
-# Rank openings by free prizes and imbalance first, missing optional
-# sites second and shortcuts through the starter gates last.
+# Rank openings by free prizes, imbalance and early access to rivals
+# before missing optional sites and shortcuts to advanced shops.
 const OPENING_PRIORITY := 8
 var _layout_variant := 0
 var _prize_scenery := {}
@@ -350,6 +359,9 @@ var _gate_room := 2
 var _spot_room := true
 ## Entrances of the Rare and Unique buildings placed on this layout.
 var _shop_rims: Array[Rect2i] = []
+var _trade_facing := {}
+## Limits the current starting shop search, including compact fallbacks.
+var _shop_walk: DailyCoverage
 ## Version 18: object counter at the last measurement of homeland paths.
 var _last_home_site := -1
 ## Version 18: how far a home's recruitment scrolls go, as a share of the
@@ -482,10 +494,9 @@ func generate(profile: ELProfile, options: Dictionary = {}) -> ELAdventureMap:
 	var plain: Array[int] = []
 	if _valued() and error == UNFAIR_HOMES and not _ring_mask.is_empty(): plain.append(0)
 	var next_layout := 1
-	# After five layouts, allow two more attempts for an exposed
-	# prize or a large gap, or to rescue an otherwise impossible
-	# start. A missing optional site or a shortcut beyond the first
-	# fight alone does not extend the search.
+	# Two extra attempts for exposed prizes, unequal openings or a
+	# failed start. From version 19 a direct route to a rival through
+	# only starter gates also qualifies.
 	for attempt in range(1, LAYOUT_VARIANTS + 2):
 		if attempt >= LAYOUT_VARIANTS:
 			if not _valued() or (best == null and plain.is_empty()) or (best != null and best_cost < 2 * OPENING_PRIORITY): break
@@ -569,6 +580,7 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 	_important.clear()
 	_starts.clear()
 	_anchors.clear()
+	_climates.clear()
 	_colors.clear()
 	_shop_stocks.clear()
 	_ports.clear()
@@ -593,6 +605,7 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 	_home_back.clear()
 	_home_ways.clear()
 	_shop_rims.clear()
+	_trade_facing.clear()
 	_ring_mask.clear()
 	_compact_homes = false
 	_ring_keep.clear()
@@ -626,7 +639,7 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 		_site_clearance.resize(_map.roads.size())
 		_site_clearance.fill(255)
 		_approach_clearings.resize(_map.roads.size())
-		if config.scenery > 0: _read_prize_scenery()
+		if _has_scenery(): _read_prize_scenery()
 	_network.resize(_map.roads.size())
 	_network.fill(0)
 	_network_points.clear()
@@ -646,6 +659,8 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 		_add_outlying_islands()
 	_make_terrain()
 	if config.naval and not _prepare_naval_terrain(): return null
+	if config.version >= SCENERY_BUDGET_VERSION and config.biome == "mixed" and _scenario.is_empty():
+		_connect_climates()
 	if config.version >= RELIEF_VERSION: _shore = _shore_distance()
 	if config.version >= REGIONAL_LANDSCAPES_VERSION: _build_uplands()
 	if config.version >= LANDSCAPE_VERSION: _weight_landscape_routes()
@@ -668,7 +683,7 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 	var cliff_ids := Vector2i.ZERO
 	if config.version >= LANDSCAPE_VERSION:
 		if not _check_access(true): return null
-		if config.version >= REGIONAL_LANDSCAPES_VERSION and config.scenery > 0:
+		if config.version >= REGIONAL_LANDSCAPES_VERSION and _has_scenery():
 			# Claim room for the mountains before optional sites and encounters
 			# use up their slopes. The opening sites already have clear paths.
 			cliff_ids.x = _next_id
@@ -686,7 +701,7 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 	if config.version >= FRONTIERS_VERSION:
 		_place_frontier_supplies()
 	var first_decoration := _next_id
-	if config.version >= STOCK_LAYOUT_VERSION and config.scenery > 0:
+	if config.version >= STOCK_LAYOUT_VERSION and _has_scenery():
 		# Under the woods' corner rule: a gap between two fixed objects
 		# cannot be reopened by clearing woods.
 		_site_mode = 1
@@ -695,7 +710,7 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 		_strict_corners = false
 		_site_mode = 0
 		if not recorded: return null
-	if config.scenery > 0:
+	if _has_scenery():
 		if config.version == VERSION:
 			_make_legacy_scenery()
 		else:
@@ -703,8 +718,8 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 			if config.version == SCENERY_VERSION and not _check_access(true): return null
 			_make_scenery()
 	if config.version >= GUARDED_PRIZES_VERSION and not _reconnect_landscape(first_decoration, cliff_ids): return null
-	if config.version >= STOCK_LAYOUT_VERSION and config.scenery > 0 and not _open_corner_gaps(first_decoration, cliff_ids): return null
-	if config.version >= STOCK_LAYOUT_VERSION and config.scenery > 0:
+	if config.version >= STOCK_LAYOUT_VERSION and _has_scenery() and not _open_corner_gaps(first_decoration, cliff_ids): return null
+	if config.version >= STOCK_LAYOUT_VERSION and _has_scenery():
 		# The woods closed over the old opening routes. Find them again on
 		# the finished ground so guards still leave every opening site free.
 		_guard_safe.fill(0)
@@ -734,18 +749,21 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 		_strict_corners = false
 		if not opened and not _check_access(true): return null
 		_site_mode = 0
-	if _valued() and config.guards != "none" and config.scenery > 0 and not _wall_zones(): return null
+	if _valued() and config.guards != "none" and _has_zone_woods() and not _wall_zones(): return null
 	if not _check_terrain(): return null
 	if config.version >= GUARD_POSTS_VERSION and config.guards != "none":
 		if not _post_field_guards(): return null
+	# Older recipes filled travel gaps during access repairs, when guards
+	# that were still subject to removal counted as nearby activities.
+	var early_caches: bool = config.version >= RELIEF_VERSION and config.version < SCENERY_BUDGET_VERSION
 	var access_checked := false
-	if config.version >= STOCK_LAYOUT_VERSION and config.scenery > 0:
+	if config.version >= STOCK_LAYOUT_VERSION and _has_scenery():
 		# A creature posted in the only gap to a site closes it; it goes.
 		var carved := false
 		for attempt in 6:
 			_unreached_id = -1
 			var count := _map.objects.size()
-			if _check_access(false, config.version >= RELIEF_VERSION):
+			if _check_access(false, early_caches):
 				# A successful check can add travel caches. Run the final
 				# check again if that happened or guards need resealing.
 				access_checked = _valued() and not carved and count == _map.objects.size()
@@ -767,14 +785,23 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 			if not _ring_mask.is_empty():
 				_seal_rings()
 				_unreached_id = -1
-	if not access_checked and not _check_access(false, config.version >= RELIEF_VERSION): return null
+	if not access_checked and not _check_access(false, early_caches): return null
+	if config.version >= SCENERY_BUDGET_VERSION and config.guards != "none" and _scenario.is_empty():
+		_remove_bypassed_guards()
 	# Validate what survived access repairs, including on a retry.
 	if _valued() and not _zone_fights.is_empty() and not _fair_openings():
 		var balanced := _balance_gates()
 		# On a cramped island several exits can serve the same sites.
 		# Only try the wider search before giving up on the second layout.
 		if not balanced and _compact_homes and _layout_variant > 0: balanced = _balance_gates(6)
-		if not balanced or not _fair_openings(): return _fail(UNFAIR_HOMES)
+		if not balanced: return _fail(UNFAIR_HOMES)
+		if config.version >= SCENERY_BUDGET_VERSION and _scenario.is_empty(): _remove_bypassed_guards()
+		if not _fair_openings(): return _fail(UNFAIR_HOMES)
+	# A removed guard no longer counts as an encounter. Survey travel
+	# after the last removal, while caches can still shape the terrain.
+	if config.version >= SCENERY_BUDGET_VERSION:
+		if not _check_access(false, true): return null
+		if report.daily_caches > 0 and not _zone_fights.is_empty() and not _fair_openings(): return _fail(UNFAIR_HOMES)
 	if _scenario == ELRestoredMissions.SAVAGE_DESERT and not _post_lair_guards(): return null
 	if _scenario == ELRestoredMissions.SAVAGE_DESERT and not _clear_rival(): return null
 	if _scenario == ELRestoredMissions.EVIL_DALE and not _finish_dale(): return null
@@ -790,6 +817,8 @@ func _generate_map(profile: ELProfile, options: Dictionary) -> ELAdventureMap:
 	if config.version >= WILDERNESS_VERSION and config.version < STOCK_LAYOUT_VERSION: _paint_wilderness_detail()
 	if config.version >= RELIEF_VERSION and config.version < STOCK_LAYOUT_VERSION: _shape_relief()
 	if config.version >= SHORE_DECOR_VERSION and _scenario.is_empty(): _place_shore_decor()
+	if config.version >= SCENERY_BUDGET_VERSION and _scenario.is_empty() and not _check_shop_walks():
+		return _fail("No portal is within a day and a half of a shop. Try a different seed.")
 	_map.document.children.append(_node("support", {"last_permanent_id": str(_next_id)}))
 	report.starts = _starts.duplicate(true)
 	if not _ring_gates.is_empty():
@@ -2184,7 +2213,9 @@ func _landform(point: Vector2i) -> int:
 
 func _ground(point: Vector2i, varied := false) -> int:
 	var color := str(config.biome)
-	if color == "mixed":
+	if not _climates.is_empty():
+		color = _colors[_climates[point.y * (_map.width + 1) + point.x] - 1]
+	elif color == "mixed":
 		var sample := point
 		if config.version >= LIVING_WILDS_VERSION:
 			sample = _climate_sample(point)
@@ -2239,6 +2270,57 @@ func _climate_sample(point: Vector2i) -> Vector2i:
 	warp += Vector2(_noise(point.x, point.y, 13.0, 2087) - 0.5, _noise(point.x, point.y, 13.0, 2351) - 0.5) * 18.0
 	warp += Vector2(_noise(point.x, point.y, 4.0, 2089) - 0.5, _noise(point.x, point.y, 4.0, 2357) - 0.5) * 5.0
 	return point + Vector2i((warp * freedom).round())
+
+## Noise bends a border but can also detach pieces of it. Keep each
+## homeland and treasure island connected to its seed. A severed piece
+## belongs to the nearest surviving region by land, never across a lake.
+func _connect_climates() -> void:
+	var stride := _map.width + 1
+	var land := PackedByteArray()
+	land.resize(_map.terrain.size())
+	_climates.resize(land.size())
+	for i in land.size():
+		if _map.terrain[i] in ELTileSet.WATER_KINDS: continue
+		land[i] = _colors.find(ELAdventureArt.terrain_color(_map.terrain[i])) + 1
+	var centers := _anchors.duplicate()
+	for island: Dictionary in _reward_centers: centers.append(Vector2i(island.point))
+	var queue := PackedInt32Array()
+	for center: Vector2i in centers:
+		var i := center.y * stride + center.x
+		if land[i] == 0 or _climates[i] != 0: continue
+		_climates[i] = land[i]
+		queue.append(i)
+	_spread_climates(queue, land, true)
+	_spread_climates(queue, land, false)
+	# Outlying islets without a center each take one climate.
+	for i in land.size():
+		if land[i] == 0 or _climates[i] != 0: continue
+		_climates[i] = land[i]
+		queue.append(i)
+		_spread_climates(queue, land, false, queue.size() - 1)
+	if queue.is_empty():
+		_climates.clear()
+		return
+	# Later causeways and shore edits inherit the closest bank.
+	_spread_climates(queue, PackedByteArray(), false)
+	for i in land.size():
+		if land[i] != 0 and land[i] != _climates[i]:
+			_map.terrain[i] = _ground(Vector2i(i % stride, i / stride), true)
+
+func _spread_climates(queue: PackedInt32Array, land: PackedByteArray, same: bool, head := 0) -> void:
+	var w := _map.width + 1
+	while head < queue.size():
+		var i := queue[head]
+		head += 1
+		var point := Vector2i(i % w, i / w)
+		for direction: Vector2i in CARDINAL:
+			var next := point + direction
+			if next.x < 0 or next.y < 0 or next.x >= w or next.y > _map.height: continue
+			var j := next.y * w + next.x
+			if _climates[j] != 0: continue
+			if not land.is_empty() and (land[j] == 0 or (same and land[j] != _climates[i])): continue
+			_climates[j] = _climates[i]
+			queue.append(j)
 
 func _home_land(point: Vector2) -> bool:
 	# The same coastline budget is rotated around every kingdom. Large
@@ -2493,11 +2575,7 @@ func _shore_pool(anchor: Vector2i, color: String) -> void:
 			if Vector2i(x, y).distance_squared_to(anchor) > setback * setback: _map.terrain[y * (_map.width + 1) + x] = _water
 
 func _sea_cell(point: Vector2i) -> bool:
-	if not _inside(point): return false
-	for dy in 2:
-		for dx in 2:
-			if _map.tile(point.x + dx, point.y + dy) == 16: return true
-	return false
+	return ELFirstNaval.is_water(_map, point)
 
 func _components(sea: bool) -> Dictionary:
 	var labels := PackedInt32Array()
@@ -2618,7 +2696,7 @@ func _weight_landscape_routes() -> void:
 	var wet_weight := 14.0 if not _basins.is_empty() else 5.0
 	# Stock roads run along the lanes between the masses, so they wind
 	# around the blocks instead of cutting across them.
-	if config.version >= STOCK_LAYOUT_VERSION and config.scenery > 0 and not _stock_scenery_mix().is_empty(): _lane_mask = _cell_lanes()
+	if config.version >= STOCK_LAYOUT_VERSION and _has_scenery() and not _stock_scenery_mix().is_empty(): _lane_mask = _cell_lanes()
 	# Evil Dale: the dale is the only lane; everything else is cliff and wood.
 	if not _dale.is_empty(): _lane_mask = _dale.duplicate()
 	for y in range(1, _map.height - 1):
@@ -2787,7 +2865,7 @@ func _place_shore_decor() -> void:
 			if not _decor_open(drift, 0): continue
 			items.append({"kind": "flotsam", "name": flotsam[int(_hash(drift.x, drift.y, 1613) * flotsam.size()) % flotsam.size()], "x": drift.x + 0.5, "y": drift.y + 0.5, "turn": int(_hash(drift.x, drift.y, 1615) * 360.0)})
 			_decor_claim(drift, 0)
-	if _valued() and config.scenery > 0: _shore_ice(items)
+	if _valued() and _has_scenery(): _shore_ice(items)
 	var payload := {"version": 1, "items": items}
 	_map.set_meta("first_decor", payload)
 	_map.document.children.append(_node("first_decor", {"data": JSON.stringify(payload, "", true)}))
@@ -3039,6 +3117,14 @@ func _make_routes() -> void:
 				var start: Dictionary = _starts[int(port.owner) - 1]
 				source = Vector2i(start.x, start.y)
 			if source != NO_SPOT: _connect(source, land, 1, true, int(port.owner) > 0)
+		if castle_roads(config):
+			# The next player in turn order may live on a different island.
+			var last := {}
+			for start: Dictionary in _starts:
+				var home := Vector2i(start.x, start.y)
+				if last.has(start.island): _connect(last[start.island], home, 1, true, true)
+				last[start.island] = home
+			return
 		for index in _starts.size():
 			var first := Vector2i(_starts[index].x, _starts[index].y)
 			var next: Dictionary = _starts[(index + 1) % _starts.size()]
@@ -3167,9 +3253,15 @@ func _make_homelands() -> bool:
 					# spread into the places that produce their resources.
 					place = fit_point.call(inward * float(entry.forward) * 0.68 + trade_bank * (5.0 + (_hash(index, int(entry.forward), 893) - 0.5) * 3.0))
 				entry.desired = _habitat_anchor(Vector2i(place.round()), habitat)
+		var portal := NO_SPOT
 		for entry: Dictionary in entries:
 			var desired := Vector2i((fit_point.call(inward * float(entry.forward) + side * float(entry.side)) as Vector2).round())
 			desired = entry.get("desired", desired)
+			if config.version >= SCENERY_BUDGET_VERSION and entry.group == "laboratories" and portal != NO_SPOT:
+				# Use the actual portal. Its intended position may already
+				# have gone to a mine, especially on a narrow coast.
+				desired = portal + Vector2i(Vector2(desired - portal).limit_length(6.0).round())
+				_shop_walk = _portal_routes(_navigation_objects(false), _scenery_land(0))
 			var size: Vector2i = ELAdventureGrid.footprint(entry.row, 0).size
 			_apron_level = 0 if _economy_apron else 2
 			var position := _find_spot(desired, size, 16, index, false, true)
@@ -3183,6 +3275,7 @@ func _make_homelands() -> bool:
 				position = _find_spot(desired, size, 16, index, false, false)
 				if position == NO_SPOT: position = _find_spot(Vector2i(origin), size, 24, index, false, false)
 				_ring_loose = false
+			_shop_walk = null
 			_apron_level = 0
 			if position == NO_SPOT:
 				_economy_crowded = _economy_apron and config.version >= STOCK_LAYOUT_VERSION
@@ -3191,6 +3284,7 @@ func _make_homelands() -> bool:
 			var children: Array = [_node("level", {}, "0")]
 			if entry.group == "laboratories": children.append_array(_shop_stock(entry.row.Type))
 			var item := _place(entry.group, str(entry.name), position, entry.row, 0, color, children)
+			if entry.group == "factories": portal = position
 			start.sites.append(int(item.permanent_id) - 1)
 			_important.append(int(item.permanent_id) - 1)
 			_clear_footprint(position, size)
@@ -3379,6 +3473,15 @@ func _make_frontiers() -> bool:
 func _valued() -> bool:
 	return config.version >= SITE_VALUES_VERSION
 
+## In earlier recipes Minimal meant no blocking scenery or zone gates.
+func _has_scenery() -> bool:
+	return config.scenery > 0 or config.version >= SCENERY_BUDGET_VERSION
+
+## Profiles without the stock trees and small fillers have no lane network
+## to close. Use the site and pass guards on that open ground.
+func _has_zone_woods() -> bool:
+	return _has_scenery() and (config.version < SCENERY_BUDGET_VERSION or not _lane_mask.is_empty())
+
 ## Land steps from each home along the cheapest way, with the ground off the
 ## planned lanes three times as dear: the walk once the woods have grown. A
 ## straight line says little about it, since the lanes wind.
@@ -3408,6 +3511,13 @@ func _measure_homes() -> void:
 			for x in range(front.position.x, front.end.x):
 				var i := y * w + x
 				if dry[i] != 0: dry[i] += 5
+	# Keep the original direction order: it decides the first route
+	# among equally cheap walks. Check row wraps only for new cells.
+	var deltas := PackedInt32Array()
+	for direction: Vector2i in ELInterception.DIRECTIONS:
+		deltas.append(direction.y * w + direction.x)
+	var ring := not _ring_mask.is_empty()
+	var naval: bool = config.naval
 	for start: Dictionary in _starts:
 		var steps := PackedInt32Array()
 		steps.resize(area)
@@ -3423,16 +3533,17 @@ func _measure_homes() -> void:
 		var cost := 0
 		while cost < buckets.size():
 			for offset: int in buckets[cost]:
-				var at := Vector2i(offset % w, offset / w)
-				for delta: Vector2i in ELInterception.DIRECTIONS:
-					var next := at + delta
-					if next.x < 0 or next.y < 0 or next.x >= w or next.y >= h: continue
-					var cell := next.y * w + next.x
-					if steps[cell] >= 0 or dry[cell] == 0: continue
+				var x := offset % w
+				for delta: int in deltas:
+					var cell := offset + delta
+					if cell < 0 or cell >= area or steps[cell] >= 0 or dry[cell] == 0: continue
+					var dx := cell % w - x
+					if absi(dx) > 1: continue
 					# A diagonal reserves side cells too. Several diagonal
 					# trails can turn one gap into a wide unguardable clearing.
-					if delta.x != 0 and delta.y != 0 and not _ring_mask.is_empty() and (_ring_mask[offset] != 0 or _ring_mask[cell] != 0): continue
-					if config.naval and delta.x != 0 and delta.y != 0 and (dry[offset + delta.x] == 0 or dry[offset + delta.y * w] == 0): continue
+					if dx != 0 and dx != delta: # neither vertical nor horizontal
+						if ring and (_ring_mask[offset] != 0 or _ring_mask[cell] != 0): continue
+						if naval and (dry[offset + dx] == 0 or dry[cell - dx] == 0): continue
 					var total := cost + dry[cell]
 					steps[cell] = steps[offset] + 1
 					back[cell] = offset
@@ -3482,47 +3593,69 @@ func _frontier_spot(home: int, wish: Dictionary, reach: int, kind: FrontierSite)
 	_ring_loose = false
 	return near
 
-func _spot_beyond(room: int, gap: int, home: int, wish: Dictionary, reach: int, allow_tight: bool) -> Vector2i:
+func _spot_beyond(room: int, gap: int, home: int, wish: Dictionary, reach: int, allow_tight: bool, check_ports := false) -> Vector2i:
 	var size: Vector2i = wish.size
 	var steps := _home_steps[home]
 	var origin := Vector2i(_starts[home].x, _starts[home].y)
 	var region := _region_at(origin)
 	var keep_clear: bool = _valued() and not allow_tight and _compact_homes and not config.naval
-	var choices: Array[Dictionary] = []
+	var w := _map.width
+	var desired: Vector2i = wish.desired
+	var portal: bool = config.version >= SCENERY_BUDGET_VERSION and wish.has("portal")
+	var mine: bool = wish.get("mine", false)
+	var matching := wish.has("match_steps")
+	var habitat := str(wish.get("habitat", ""))
+	var routes: DailyCoverage = wish.get("routes")
+	var best := NO_SPOT
+	var best_score := INF
 	for y in range(3, _map.height - 3 - size.y):
-		for x in range(3, _map.width - 3 - size.x):
-			var at := Vector2i(x, y)
-			var offset := _index(at)
+		for x in range(3, w - 3 - size.x):
+			var offset := y * w + x
 			if steps[offset] < room or _reserved[offset] != 0 or _corridor[offset] != 0: continue
+			var at := Vector2i(x, y)
+			var score := absf(steps[offset] - reach) * 2.0 + at.distance_to(desired) * 0.5
+			if portal:
+				# Both kinds of shop share one portal. A distant site on
+				# the same contour can be several days away by land.
+				score += 4.0 * at.distance_to(wish.portal)
+			var field := offset + y # Terrain rows have one extra corner.
+			var bonus := 0.0
+			match habitat:
+				"woods": bonus = _canopy[field] * 4.0
+				"bank": bonus = 4.0 - 4.0 * smoothstep(2.0, 11.0, float(_shore[field]))
+				"ridge": bonus = _rock[field] * 4.0
+			# All remaining terms are penalties. Scanning by cell index
+			# keeps the first plot on equal scores.
+			if score - bonus >= best_score: continue
 			var middle := at + size / 2
 			if middle.distance_squared_to(_anchors[home]) < room * room: continue
 			# The hero may start on the frontier side of a castle. Keep
 			# optional rare shops beyond the hero's first clearing too.
 			if keep_clear and middle.distance_squared_to(origin) < 7 * 7: continue
 			if not _nearest_home(home, offset) or (config.naval and _region_at(at) != region) or not _clears_sites(middle, gap): continue
-			var score := absf(steps[offset] - reach) * 2.0 + at.distance_to(wish.desired) * 0.5
 			# A reserved path can circle a wall that later gains a gate.
 			# Favor a mine with some distance from the hero either way.
-			if wish.get("mine", false):
+			if mine:
 				var radius := maxi(absi(x - origin.x), absi(y - origin.y))
 				score += 6.0 * maxf(0, minf(reach * 0.56, 16.0) - radius)
-				if wish.has("match_steps"):
+				if matching:
 					score += 10.0 * absi(_approach_steps(home, at, size) - wish.match_steps)
 					score += 3.0 * maxi(0, 5 - _site_clearance[_index(middle)])
 			if _valued() and not _room_around(at, size):
 				if not allow_tight: continue
-				score += (12.0 if wish.has("match_steps") else 80.0)
-			var field := y * (_map.width + 1) + x
-			match str(wish.get("habitat", "")):
-				"woods": score -= _canopy[field] * 4.0
-				"bank": score -= 4.0 - 4.0 * smoothstep(2.0, 11.0, float(_shore[field]))
-				"ridge": score -= _rock[field] * 4.0
-			choices.append({"at": at, "score": score})
-	choices.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return float(a.score) < float(b.score) if a.score != b.score else _index(a.at) < _index(b.at))
-	for choice: Dictionary in choices:
-		if _fits(choice.at, size, true, true): return choice.at
-	return NO_SPOT
+				score += (12.0 if matching else 80.0)
+			score -= bonus
+			if score >= best_score or not _fits(at, size, true, true, check_ports): continue
+			# Two plots across an inlet can be neighbors on the map but
+			# several days apart on foot. Try another plot on this bank.
+			if routes != null and routes.approach(Rect2i(at, size)) < 0: continue
+			best = at
+			best_score = score
+	# A port path is expensive. Usually the best plot is reachable, so
+	# only check contenders individually if that route actually failed.
+	if best != NO_SPOT and not check_ports and not _port_reachable(best):
+		return _spot_beyond(room, gap, home, wish, reach, allow_tight, true)
+	return best
 
 ## Places the same kind of site for every home, or for none of them: `wishes`
 ## holds each home's {desired, size, habitat}, and `build` places one and
@@ -3621,8 +3754,18 @@ func _keep_home_way(home: int, at: Vector2i, size: Vector2i, shop := false) -> v
 		# A diagonal needs both side cells on naval maps. Elsewhere a
 		# single extra cell keeps the path visible between the trees.
 		if next >= 0:
-			cells.append((offset / _map.width) * _map.width + next % _map.width)
-			if config.naval: cells.append((next / _map.width) * _map.width + offset % _map.width)
+			var first := (offset / _map.width) * _map.width + next % _map.width
+			var second := (next / _map.width) * _map.width + offset % _map.width
+			if not config.naval and config.version >= SCENERY_BUDGET_VERSION and first != offset and first != next:
+				# When both sides fit, walk outside the interaction ring.
+				# An extra approach on the far side can bypass the guard.
+				var horizontal := Vector2i(first % _map.width, first / _map.width)
+				var vertical := Vector2i(second % _map.width, second / _map.width)
+				if _occupied[second] == 0 and _walkable(vertical):
+					if _occupied[first] != 0 or not _walkable(horizontal) or _shop_rims.any(func(rim: Rect2i) -> bool: return rim.has_point(horizontal)):
+						first = second
+			cells.append(first)
+			if config.naval: cells.append(second)
 		for cell: int in cells:
 			if _occupied[cell] != 0 or not _walkable(Vector2i(cell % _map.width, cell / _map.width)): continue
 			# Only a shop's own approach can trade a side for an entrance.
@@ -3635,12 +3778,13 @@ func _keep_home_way(home: int, at: Vector2i, size: Vector2i, shop := false) -> v
 ## The steps every home has room for: the nearest home's farthest land.
 func _frontier_reach() -> int:
 	var shared := 0x7fffffff
+	var w := _map.width
 	for home in _starts.size():
+		var steps := _home_steps[home]
 		var farthest := 0
 		for y in range(4, _map.height - 4):
-			for x in range(4, _map.width - 4):
-				var at := Vector2i(x, y)
-				if _home_steps[home][_index(at)] > farthest and _nearest_home(home, _index(at)): farthest = _home_steps[home][_index(at)]
+			for cell in range(y * w + 4, (y + 1) * w - 4):
+				if steps[cell] > farthest and _nearest_home(home, cell): farthest = steps[cell]
 		shared = mini(shared, farthest)
 	return shared
 
@@ -3717,9 +3861,19 @@ func _make_contested_sites() -> void:
 		if row.is_empty(): continue
 		for wish: Dictionary in wishes: wish.size = Vector2i(ELAdventureGrid.footprint(row, 0).size)
 		var kind := FrontierSite.PORTAL if type == "IngredientShop" else FrontierSite.OPTIONAL
+		if config.version >= SCENERY_BUDGET_VERSION and kind == FrontierSite.OPTIONAL:
+			var routes := _portal_routes(_navigation_objects(false), _scenery_land(0))
+			for wish: Dictionary in wishes: wish.routes = routes
 		var placed := _place_for_all(wishes, mini(42, roundi(shared * 0.95)), "Rare " + type, kind, func(home: int, at: Vector2i) -> Dictionary:
 			# The shops look for a place by the portal.
 			wishes[home].desired = at
+			if config.version >= SCENERY_BUDGET_VERSION:
+				if type == "IngredientShop":
+					wishes[home].portal = at
+				elif wishes[home].has("portal"):
+					var portal: Vector2i = wishes[home].portal
+					_trade_facing[at] = portal - at
+					_trade_facing.get_or_add(portal, at - portal)
 			return _add_rare_shop(home, "Rare", type, at, 0))
 		if kind == FrontierSite.PORTAL: report.rare_portals = not placed.is_empty()
 		if placed.is_empty(): break
@@ -3912,6 +4066,10 @@ func _place_frontier_prize(home: int, desired: Vector2i, group: String, name: St
 			var guard := {}
 			if config.guards != "none":
 				if config.version >= GUARDED_PRIZES_VERSION: guard = _prize_gate(footprint, preferred)
+				# If the only post is behind the prize, try a nearby
+				# alcove first. Always prefer a guarded site to an open one.
+				if config.version >= SCENERY_BUDGET_VERSION and not guard.is_empty() and _rear_row(footprint).has_point(guard.guard):
+					score += 4 * 4
 				if guard.is_empty():
 					guard = _reward_guard(footprint, preferred)
 					if config.version >= GUARDED_PRIZES_VERSION: score += 550.0
@@ -4000,6 +4158,7 @@ func _prize_gate(site: Rect2i, preferred: Vector2i) -> Dictionary:
 	var best_score := INF
 	var stands: Array[Vector2i] = []
 	var ring := site.grow(1)
+	var behind := _rear_row(site) if config.version >= SCENERY_BUDGET_VERSION else Rect2i()
 	for y in range(ring.position.y, ring.end.y):
 		for x in range(ring.position.x, ring.end.x):
 			var point := Vector2i(x, y)
@@ -4031,7 +4190,12 @@ func _prize_gate(site: Rect2i, preferred: Vector2i) -> Dictionary:
 			blocks.append(point)
 		if not legal or approaches.is_empty(): continue
 		var score := float(guard.distance_squared_to(preferred) + blocks.size() * 3)
-		if score >= best_score: continue
+		# A spell pedestal can hide its guard. Use the far side
+		# only if there is no other way to secure the prize.
+		var concealed := behind.has_point(guard)
+		if not best.is_empty() and concealed != behind.has_point(best.guard):
+			if concealed: continue
+		elif score >= best_score: continue
 		var obstacles := {guard: true}
 		for point: Vector2i in blocks: obstacles[point] = true
 		var reach := _expedition_trail(site, obstacles, approaches)
@@ -4071,23 +4235,35 @@ func _homeland_scroll(origin: Vector2i, desired: Vector2i, size: Vector2i, home:
 	var radius := int(ceilf((OPENING_DISTANCE if rank <= 0 else 23) * _scroll_fit))
 	var best_distance := roundi((10 if rank == 0 else (6 if rank < 0 else 18)) * _scroll_fit)
 	var region := _region_at(origin)
-	_route_grid.set_point_solid(origin, false)
-	_port_routes.clear()
-	for y in range(origin.y - radius, origin.y + radius + 1):
-		for x in range(origin.x - radius, origin.x + radius + 1):
+	# Sort by squared distance to the desired cell, then by cell index.
+	# Distance alone is a lower bound before the clearance and path
+	# penalties, so most plots never need a path.
+	var plots: Array[Vector2i] = []
+	for y in range(maxi(0, origin.y - radius), mini(_map.height, origin.y + radius + 1)):
+		for x in range(maxi(0, origin.x - radius), mini(_map.width, origin.x + radius + 1)):
 			var at := Vector2i(x, y)
 			var distance := at.distance_squared_to(origin)
-			if distance > radius * radius or distance < 5 * 5 or (config.naval and _region_at(at) != region): continue
-			var score := float(at.distance_squared_to(desired)) * 0.26
-			# Version 18: room around the scroll, as for other sites.
-			if _valued() and not _room_around(at, size): score += 480.0 if _compact_homes else 120.0
-			if score >= best_score or _owner(at) != home or not _fits(at, size, true, true): continue
-			var path := _route_grid.get_id_path(origin, at)
-			if path.is_empty() or path.size() > radius + 3: continue
-			score += pow(absi(path.size() - best_distance), 2) * 0.8
-			if score >= best_score: continue
-			best = at
-			best_score = score
+			if distance > radius * radius or distance < 5 * 5: continue
+			plots.append(Vector2i(at.distance_squared_to(desired), _index(at)))
+	plots.sort()
+	_route_grid.set_point_solid(origin, false)
+	_port_routes.clear()
+	for plot in plots:
+		var score := float(plot.x) * 0.26
+		if score > best_score: break
+		var at := Vector2i(plot.y % _map.width, plot.y / _map.width)
+		if config.naval and _region_at(at) != region: continue
+		# Version 18: room around the scroll, as for other sites.
+		if _valued() and not _room_around(at, size): score += 480.0 if _compact_homes else 120.0
+		if score > best_score or _owner(at) != home or not _fits(at, size, true, true, false): continue
+		var path := _route_grid.get_id_path(origin, at)
+		if path.is_empty() or path.size() > radius + 3: continue
+		score += pow(absi(path.size() - best_distance), 2) * 0.8
+		# The original row-by-row scan kept the first plot on ties.
+		if score > best_score or (score == best_score and plot.y >= _index(best)): continue
+		if not _port_reachable(at): continue
+		best = at
+		best_score = score
 	_route_grid.set_point_solid(origin, true)
 	_port_routes.clear()
 	return best
@@ -4280,9 +4456,9 @@ func _prepare_starter_lairs() -> void:
 			_ring_loose = true
 			if lair.is_empty(): lair = _add_exploration_site("Dungeon1", Vector2i(start.x, start.y), 27, home)
 			_ring_loose = false
-			if lair.is_empty():
-				# No room for a lair at all: a starter creature takes its place,
-				# past the ring.
+			if lair.is_empty() and config.version < SCENERY_BUDGET_VERSION:
+				# Version 18 added a creature anywhere it fit. Newer layouts
+				# use an actual woodland gate as the starter encounter.
 				var pos := _encounter_cell(Vector2i(start.x, start.y), 27, home, _creature_clearance())
 				if pos != NO_SPOT:
 					var starter: Array = _catalog.monsters.filter(func(row: Dictionary) -> bool: return row.name in STARTER_ENCOUNTERS)
@@ -4310,15 +4486,25 @@ func _post_field_guards() -> bool:
 	if _valued():
 		_hidden_posts = _behind_tall_buildings(grid, objects)
 		spaced = _hidden_posts.duplicate()
-		# Zones need the woods to part the land; open ground has none.
-		if config.scenery > 0: _post_zone_gates(placement, travel, objects, opening)
+		if _has_zone_woods(): _post_zone_gates(placement, travel, objects, opening)
+		# Without wooded exits there can be no starter gate. Apply the same
+		# opening requirement as a ringed home before placing other guards.
+		if config.version >= SCENERY_BUDGET_VERSION and _zone_fights.is_empty():
+			for start: Dictionary in _starts:
+				if not start.has("opening_lair"):
+					error = UNFAIR_HOMES
+					return false
 		_post_valued_guards(placement, travel, objects, opening, spaced, spacing)
 		if not _zone_fights.is_empty(): _tuck_guarded_sites(placement, objects)
-		_post_pass_guards(placement, _site_stands(placement, objects, opening))
-		_post_wilderness_creatures(placement, travel)
+		var stands := _site_stands(placement, objects, opening)
+		_post_pass_guards(placement, stands)
+		# Fill only actual posts. In version 18 each additional clearing
+		# increased a quota of creatures, even with no site or pass.
+		if config.version >= SCENERY_BUDGET_VERSION: _prune_sealed_posts(placement.grid, [])
+		else: _post_wilderness_creatures(placement, travel)
 		if not _zone_fights.is_empty():
 			_prune_idle_guards(placement)
-			_prune_redundant_gates(placement)
+			_prune_redundant_gates(placement, stands)
 			# Creatures dropped or pruned since may have held a lane.
 			_free_openings()
 			_reseal_rivals(false)
@@ -4362,20 +4548,28 @@ func _post_field_guards() -> bool:
 	if config.version >= LIVING_WILDS_VERSION: _post_wilderness_creatures(placement, travel)
 	return true
 
-## From the default camera, a guard directly behind a frozen fire
-## mine or a shop disappears into the building. Forts reach farther.
-## Keep those cells walkable and put the guards beside the entrance.
+## The default camera looks along the map's x axis. Even a small altar
+## can hide the creature on the next cell. Keep this strip walkable.
+static func _rear_row(body: Rect2i, depth := 1) -> Rect2i:
+	return Rect2i(body.position - Vector2i(depth, 0), Vector2i(depth, body.size.y))
+
 func _behind_tall_buildings(grid: ELAdventureGrid, objects: Dictionary) -> PackedByteArray:
 	var hidden := PackedByteArray()
 	hidden.resize(_map.roads.size())
 	for id: int in grid.footprints:
 		var site: Dictionary = objects[id]
-		if site.name != "FFM" and site.group not in ["forts", "laboratories", "factories"]: continue
-		var size: Vector2i = grid.footprints[id].size
-		var reach := 2 if site.group == "forts" else 1
-		for dx in range(1, reach + 1):
-			for dy in size.y:
-				var at := Vector2i(site.x - dx, site.y + dy)
+		var tall: bool = site.name == "FFM" or site.group in ["forts", "laboratories", "factories"]
+		if config.version >= SCENERY_BUDGET_VERSION and site.group in ["mines", "mana_nodes", "additional_buildings", "global_spells", "artefacts"]:
+			tall = true
+		if not tall: continue
+		var body := Rect2i(Vector2i(site.x, site.y), grid.footprints[id].size)
+		var tower: bool = site.group == "forts"
+		if config.version >= SCENERY_BUDGET_VERSION and site.group == "laboratories" and body.size.y >= 3:
+			tower = true
+		var behind := _rear_row(body, 2 if tower else 1)
+		for x in range(behind.position.x, behind.end.x):
+			for y in range(behind.position.y, behind.end.y):
+				var at := Vector2i(x, y)
 				if _inside(at): hidden[_index(at)] = 1
 	return hidden
 
@@ -4385,40 +4579,71 @@ func _behind_tall_buildings(grid: ELAdventureGrid, objects: Dictionary) -> Packe
 func _protect_own_openings(grid: ELAdventureGrid) -> void:
 	_guard_safe.fill(0)
 	_strict_corners = true
+	var w := _map.width
+	var h := _map.height
+	var naval := grid.naval
 	for start: Dictionary in _starts:
 		var origin := Vector2i(start.x, start.y)
+		# Once the nearest possible stands and the player's docks have
+		# paths, the rest of the flood cannot change those paths. If a
+		# stand is cut off, finish the flood and take the nearest reached.
+		var targets: Array[Rect2i] = []
+		var goals := {}
+		for id: int in _opening_targets(start) + [start.castle_id]:
+			var item: Dictionary = _map.objects[id]
+			var body := Rect2i(Vector2i(item.x, item.y), Vector2i(grid.footprints.get(id, {}).get("size", Vector2i.ONE)))
+			targets.append(body)
+			var best := _opening_stand(grid, body, origin)
+			if best >= 0: goals[best] = true
+		for port: Dictionary in _ports:
+			if int(port.owner) == int(start.player): goals[int(port.land[1]) * w + int(port.land[0])] = true
+		goals.erase(_index(origin))
 		var previous := PackedInt32Array()
-		previous.resize(_map.width * _map.height)
+		previous.resize(w * h)
 		previous.fill(-2)
 		previous[_index(origin)] = -1
 		var queue: Array[Vector2i] = [origin]
 		var head := 0
-		while head < queue.size():
+		while head < queue.size() and not goals.is_empty():
 			var at := queue[head]
+			var current := at.y * w + at.x
 			head += 1
 			for delta: Vector2i in ELInterception.DIRECTIONS:
 				var next := at + delta
-				if not grid.contains(next) or previous[_index(next)] != -2 or grid.land.is_point_solid(next): continue
-				if config.naval and not ELFirstNaval.connected(grid, at, next, true, true): continue
-				if _corner_gap(grid, at, next): continue
-				previous[_index(next)] = _index(at)
+				if next.x < 0 or next.y < 0 or next.x >= w or next.y >= h: continue
+				var offset := next.y * w + next.x
+				if previous[offset] != -2 or grid.land.is_point_solid(next): continue
+				if naval and (grid.naval_water[current] != grid.naval_water[offset] or (delta.x != 0 and delta.y != 0)):
+					if not ELFirstNaval.connected(grid, at, next, true, true): continue
+				if delta.x != 0 and delta.y != 0 and _corner_gap(grid, at, next): continue
+				previous[offset] = current
 				queue.append(next)
-		var targets: Array[Rect2i] = []
-		for id: int in _opening_targets(start) + [start.castle_id]:
-			var item: Dictionary = _map.objects[id]
-			targets.append(Rect2i(Vector2i(item.x, item.y), Vector2i(grid.footprints.get(id, {}).get("size", Vector2i.ONE))))
+				goals.erase(offset)
 		_protect_landings(int(start.player), previous)
 		for body: Rect2i in targets:
-			var best := -1
-			var ring := body.grow(1)
-			for y in range(ring.position.y, ring.end.y):
-				for x in range(ring.position.x, ring.end.x):
-					var cell := Vector2i(x, y)
-					if (body.size != Vector2i.ONE and body.has_point(cell)) or not grid.contains(cell) or previous[_index(cell)] == -2: continue
-					if config.naval and _sea_cell(cell): continue
-					if best < 0 or cell.distance_squared_to(origin) < Vector2i(best % _map.width, best / _map.width).distance_squared_to(origin): best = _index(cell)
+			var best := _opening_stand(grid, body, origin, previous)
 			if best >= 0: _protect_route(best, previous, true)
 	_strict_corners = false
+
+## Equal distances keep the first cell in reading order.
+func _opening_stand(grid: ELAdventureGrid, body: Rect2i, origin: Vector2i, previous := PackedInt32Array()) -> int:
+	var best := -1
+	var distance := 0
+	var ring := body.grow(1)
+	for y in range(ring.position.y, ring.end.y):
+		for x in range(ring.position.x, ring.end.x):
+			var cell := Vector2i(x, y)
+			if (body.size != Vector2i.ONE and body.has_point(cell)) or not grid.contains(cell): continue
+			var index := _index(cell)
+			if previous.is_empty():
+				if cell != origin and grid.land.is_point_solid(cell): continue
+			elif previous[index] == -2: continue
+			if grid.naval and grid.naval_water[index] != 0: continue
+			var steps := cell.distance_squared_to(origin)
+			if best < 0 or steps < distance:
+				best = index
+				distance = steps
+	return best
 
 ## Board a ship on the landing itself. An adjacent stand on the
 ## far side of a corner cannot serve as a harbor.
@@ -4635,6 +4860,9 @@ func _free_openings() -> int:
 ## Removes a creature and every mention of it.
 func _drop_creature(id: int) -> void:
 	_map.objects = _map.objects.filter(func(item: Dictionary) -> bool: return int(item.permanent_id) - 1 != id)
+	_forget_guard(id)
+
+func _forget_guard(id: int) -> void:
 	_important.erase(id)
 	for site: int in _reward_guards.keys():
 		if int(_reward_guards[site]) == id:
@@ -4665,7 +4893,7 @@ func _reseal_rivals(check := true) -> bool:
 	report.zones.rival_open = int(report.zones.get("rival_open", 0)) + sealed.y
 	if sealed.x == 0 or not check: return true
 	_unreached_id = -1
-	return _check_access(false, config.version >= RELIEF_VERSION)
+	return _check_access(false, config.version >= RELIEF_VERSION and config.version < SCENERY_BUDGET_VERSION)
 
 ## The castle doors of each home.
 func _castle_rings(placement: RefCounted) -> Array:
@@ -4771,10 +4999,10 @@ func _guard_post_near(placement: RefCounted, travel: PackedInt32Array, objects: 
 					if not spots[at]: continue
 					if not zones.has(at): zones[at] = ELInterception.flood(grid, at, 2)
 					if not target in zones[at]: continue
+					if not crosses.has(at): crosses[at] = not placement.crossing_around(at, zones[at]).is_empty()
+					if not crosses[at]: continue
 					var needs_walk := near_ways == 1 or _near_openings(placement, at)
 					if needs_walk and not checked.get("open", true): continue
-					if not crosses.has(at): crosses[at] = not placement.crossing(at).is_empty()
-					if not crosses[at]: continue
 					if needs_walk:
 						if not stays_free.has(at): stays_free[at] = _openings_stay_free(placement, held, at, walks)
 						if not stays_free[at]:
@@ -4847,6 +5075,9 @@ func _rival_fallback(placement: RefCounted, travel: PackedInt32Array, objects: D
 		var tried := {}
 		var walks := {}
 		var best := NO_SPOT
+		# A wide crossing may need several guards. Look for room both
+		# around existing encounters and around the rest of this plan.
+		var fallback := NO_SPOT
 		for target: Vector2i in order:
 			for delta: Vector2i in [Vector2i.ZERO] + ELInterception.DIRECTIONS:
 				var at := target + delta
@@ -4857,10 +5088,17 @@ func _rival_fallback(placement: RefCounted, travel: PackedInt32Array, objects: D
 				if posts.any(func(other: Vector2i) -> bool: return maxi(absi(other.x - at.x), absi(other.y - at.y)) <= 2): continue
 				if _crowded(grid, at) or not placement._body_leaves_route(at): continue
 				if not target in ELInterception.flood(grid, at, 2): continue
+				var close: bool = config.version >= SCENERY_BUDGET_VERSION and (_crowded(grid, at, 3)
+					or posts.any(func(other: Vector2i) -> bool: return maxi(absi(other.x - at.x), absi(other.y - at.y)) <= 3))
+				if close and fallback != NO_SPOT: continue
 				if not _openings_stay_free(placement, blocked, at, walks): continue
+				if close:
+					fallback = at
+					continue
 				best = at
 				break
 			if best != NO_SPOT: break
+		if best == NO_SPOT: best = fallback
 		if best == NO_SPOT: return false
 		posts.append(best)
 		for cell: Vector2i in ELInterception.flood(grid, best, 2): blocked[_index(cell)] = 1
@@ -4880,9 +5118,13 @@ func _rival_fallback(placement: RefCounted, travel: PackedInt32Array, objects: D
 	return true
 
 ## For each cell, the fewest creature zones a walk from a castle enters to
-## reach it; -1 where none reaches.
-func _fights_from_castles(placement: RefCounted, held: PackedByteArray) -> PackedInt32Array:
+## reach it, or -1 where none reaches. When testing a change to the
+## guards, return an empty array as soon as a site becomes easier.
+func _fights_from_castles(placement: RefCounted, held: PackedByteArray, beside := PackedByteArray(), lowest := PackedInt32Array()) -> PackedInt32Array:
 	var grid: ELAdventureGrid = placement.grid
+	var width := _map.width
+	var height := _map.height
+	var naval := grid.naval
 	var cost := PackedInt32Array()
 	cost.resize(_map.width * _map.height)
 	cost.fill(-1)
@@ -4903,15 +5145,23 @@ func _fights_from_castles(placement: RefCounted, held: PackedByteArray) -> Packe
 			level += 1
 		var at: Vector2i = front[head]
 		head += 1
-		if cost[_index(at)] != level: continue
+		var offset_at := at.y * width + at.x
+		if cost[offset_at] != level: continue
+		var free_here := held[offset_at] == 0
 		for delta: Vector2i in ELInterception.DIRECTIONS:
 			var next := at + delta
-			if next.x < 0 or next.y < 0 or next.x >= _map.width or next.y >= _map.height: continue
-			var offset := next.y * _map.width + next.x
-			var step := int(held[offset] != 0 and held[_index(at)] == 0)
+			if next.x < 0 or next.y < 0 or next.x >= width or next.y >= height: continue
+			var offset := next.y * width + next.x
+			var step := int(held[offset] != 0 and free_here)
 			if cost[offset] >= 0 and cost[offset] <= level + step: continue
-			if not placement._land(next): continue
-			if config.naval and not ELFirstNaval.connected(grid, at, next, true, true): continue
+			if grid.land.is_point_solid(next): continue
+			if naval:
+				if grid.naval_water[offset] != 0: continue
+				if (grid.naval_water[offset_at] != 0 or (delta.x != 0 and delta.y != 0)) and not ELFirstNaval.connected(grid, at, next, true, true): continue
+			# A cheaper path to even one protected approach rules
+			# out the proposed move, regardless of the remaining flood.
+			if not lowest.is_empty() and beside[offset] != 0 and lowest[offset] > level + step:
+				return PackedInt32Array()
 			cost[offset] = level + step
 			(back if step == 1 else front).append(next)
 	return cost
@@ -4920,6 +5170,9 @@ func _fights_from_castles(placement: RefCounted, held: PackedByteArray) -> Packe
 ## as {path, fights}, or {} when none.
 func _fewest_fights(placement: RefCounted, held: PackedByteArray, from: Array, to: Array, limit := 0x7fff) -> Dictionary:
 	var grid: ELAdventureGrid = placement.grid
+	var width := _map.width
+	var height := _map.height
+	var naval := grid.naval
 	var area := _map.width * _map.height
 	var cost := PackedInt32Array()
 	cost.resize(area)
@@ -4945,28 +5198,29 @@ func _fewest_fights(placement: RefCounted, held: PackedByteArray, from: Array, t
 			if level > limit: break
 		var at: Vector2i = front[head]
 		head += 1
-		var here := cost[_index(at)]
+		var offset_at := at.y * width + at.x
+		var here := cost[offset_at]
 		if here != level: continue
-		if goal.has(_index(at)):
+		if goal.has(offset_at):
 			var path: Array[Vector2i] = []
-			var offset := _index(at)
+			var offset := offset_at
 			while offset >= 0:
 				path.append(Vector2i(offset % _map.width, offset / _map.width))
 				offset = previous[offset]
 			path.reverse()
 			return {"path": path, "fights": here}
-		var width := _map.width
-		var offset_at := at.y * width + at.x
 		var free_here := held[offset_at] == 0
 		for delta: Vector2i in ELInterception.DIRECTIONS:
 			var next := at + delta
-			if next.x < 0 or next.y < 0 or next.x >= width or next.y >= _map.height: continue
+			if next.x < 0 or next.y < 0 or next.x >= width or next.y >= height: continue
 			var offset := next.y * width + next.x
 			var step := int(held[offset] != 0 and free_here)
 			var total := here + step
 			if total > limit or (cost[offset] >= 0 and cost[offset] <= total): continue
-			if not placement._land(next): continue
-			if config.naval and not ELFirstNaval.connected(grid, at, next, true, true): continue
+			if grid.land.is_point_solid(next): continue
+			if naval:
+				if grid.naval_water[offset] != 0: continue
+				if (grid.naval_water[offset_at] != 0 or (delta.x != 0 and delta.y != 0)) and not ELFirstNaval.connected(grid, at, next, true, true): continue
 			cost[offset] = total
 			previous[offset] = offset_at
 			(back if step == 1 else front).append(next)
@@ -5288,13 +5542,29 @@ func _opening_walk(placement: RefCounted, blocked: PackedByteArray, start: Dicti
 ## Version 18: whether another creature or a hero stands within two cells.
 ## In the stock missions no creature stands that near another, so their
 ## zones never overlap; three cells apart they still meet edge to edge.
-func _crowded(grid: ELAdventureGrid, at: Vector2i) -> bool:
+func _crowded(grid: ELAdventureGrid, at: Vector2i, radius := -1) -> bool:
 	if not _valued(): return false
-	for y in range(at.y - _gate_room, at.y + _gate_room + 1):
-		for x in range(at.x - _gate_room, at.x + _gate_room + 1):
-			var cell := Vector2i(x, y)
-			if cell != at and grid.contains(cell) and grid.actor_blockers[_index(cell)] > 0: return true
+	if radius < 0: radius = _gate_room
+	var w := _map.width
+	var center := _index(at)
+	var left := maxi(0, at.x - radius)
+	var right := mini(w, at.x + radius + 1)
+	for y in range(maxi(0, at.y - radius), mini(_map.height, at.y + radius + 1)):
+		for i in range(y * w + left, y * w + right):
+			if i != center and grid.actor_blockers[i] > 0: return true
 	return false
+
+## Prefer space between encounters. A narrow isthmus can still require
+## two neighboring posts, so retain every legal fallback in score order.
+func _spaced_posts(grid: ELAdventureGrid, spots: Array) -> Array:
+	if config.version < SCENERY_BUDGET_VERSION or _gate_room >= 3: return spots
+	var roomy := []
+	var close := []
+	for at: Vector2i in spots:
+		if _crowded(grid, at, 3): close.append(at)
+		else: roomy.append(at)
+	roomy.append_array(close)
+	return roomy
 
 ## Whether a gate guard may stand here: open ground off the opening ways
 ## and harbors, where the hero can walk around its tile, and whose zone
@@ -5583,7 +5853,7 @@ func _post_gate(placement: RefCounted, travel: PackedInt32Array, objects: Dictio
 		for id: int in stands.get(cell, []):
 			if not id in held and not _reward_guards.has(id):
 				held.append(id)
-				level = maxi(level, _site_level(objects[id], _steps_at(travel, at)))
+	level = maxi(level, _post_level(held, objects, _steps_at(travel, at)))
 	var guard := _station_guard(placement.grid, at, level, _owner(at))
 	for id: int in held: _reward_guards[id] = guard
 	report.get_or_add("zone_gates", []).append(guard)
@@ -5601,11 +5871,15 @@ func _post_valued_guards(placement: RefCounted, travel: PackedInt32Array, object
 		if not objects.has(_reward_guards[id]): continue
 		var guard: Dictionary = objects[_reward_guards[id]]
 		var at := Vector2i(guard.x, guard.y)
+		var sites_held: Array[int] = [id]
 		# A prize's guard also holds any site its zone touches.
 		for cell: Vector2i in ELInterception.flood(placement.grid, at, 2):
 			for other: int in stands.get(cell, []):
-				if not _reward_guards.has(other): _reward_guards[other] = int(guard.uid)
-		_name_guard(int(guard.uid), _regional_guard(at, [], _site_level(objects[id], _steps_at(travel, at))))
+				if not _reward_guards.has(other):
+					_reward_guards[other] = int(guard.uid)
+					if config.version >= SCENERY_BUDGET_VERSION: sites_held.append(other)
+		var value := _post_level(sites_held, objects, _steps_at(travel, at))
+		_name_guard(int(guard.uid), _post_creature(placement.grid, at, value))
 	# Leave more space around optional posts where many sites share a
 	# small area. Otherwise one short path can feel like a line of guards.
 	var minimum := 3 if _compact_homes else 2
@@ -5699,6 +5973,12 @@ func _guard_frontier(placement: RefCounted, travel: PackedInt32Array, objects: D
 	var prizes: Array[int] = []
 	for id: int in grid.footprints:
 		if _advanced_shop(objects[id]) or objects[id].group == "artefacts": prizes.append(id)
+	# A shortcut into the interior can otherwise expose several frozen
+	# fire mines after just the starter fight. Leave home mines alone.
+	if config.version >= SCENERY_BUDGET_VERSION:
+		for id: int in grid.footprints:
+			if not opening.has(id) and objects[id].group == "mines" and _site_kind(objects[id]) == "frozen_fire":
+				prizes.append(id)
 	for home in _starts.size():
 		var reached := _free_ground(placement, outside, rings[home])
 		for id: int in prizes:
@@ -5709,7 +5989,7 @@ func _guard_frontier(placement: RefCounted, travel: PackedInt32Array, objects: D
 			for cell: Vector2i in placement._cells(body.grow(1)):
 				if not body.has_point(cell) and reached[_index(cell)] != 0: side.append(cell)
 			var at := _frontier_crossing(placement, item, stands, outside, rings[home], side, reached)
-			if at == NO_SPOT: at = _narrow_shop(placement, body, side, outside)
+			if at == NO_SPOT: at = _narrow_site(placement, body, side, outside)
 			if at == NO_SPOT: continue
 			_post_gate(placement, travel, objects, stands, at, _site_level(item, _steps_at(travel, at)))
 			for cell: Vector2i in ELInterception.flood(grid, at, 2): outside[_index(cell)] = 1
@@ -5729,7 +6009,7 @@ func _frontier_crossing(placement: RefCounted, item: Dictionary, stands: Diction
 			var cell := center + delta
 			if _inside(cell) and reached[_index(cell)] != 0: spots[cell] = true
 	var tries := 0
-	for at: Vector2i in spots:
+	for at: Vector2i in _spaced_posts(grid, spots.keys()):
 		if tries >= 12: break
 		if not _gate_spot(placement, at, stands, true): continue
 		tries += 1
@@ -5739,11 +6019,11 @@ func _frontier_crossing(placement: RefCounted, item: Dictionary, stands: Diction
 		if _keeps_opening_routes(placement, blocked): return at
 	return NO_SPOT
 
-## At a shop with two open sides a guard can be bypassed along the
+## At a site with two open sides a guard can be bypassed along the
 ## other wall. Close only the exposed rim, never a road, landing or
-## starting route. Check that the short detour around the shop remains
+## starting route. Check that the short detour around the site remains
 ## connected and every starting item still has an approach.
-func _narrow_shop(placement: RefCounted, body: Rect2i, side: Array[Vector2i], outside: PackedByteArray) -> Vector2i:
+func _narrow_site(placement: RefCounted, body: Rect2i, side: Array[Vector2i], outside: PackedByteArray) -> Vector2i:
 	var grid: ELAdventureGrid = placement.grid
 	var fixed: Array[Vector2i] = []
 	for cell: Vector2i in side:
@@ -5872,6 +6152,7 @@ func _fair_openings() -> bool:
 	report.free_prizes = 0
 	var visits: Array[int] = []
 	var exposed := 0
+	var shortcuts := 0
 	for home in _starts.size():
 		var start: Dictionary = _starts[home]
 		var reached := _free_ground(placement, held, rings[home])
@@ -5896,9 +6177,15 @@ func _fair_openings() -> bool:
 			if _ring_gates.is_empty(): return false
 			if cleared.is_empty(): cleared = _free_ground(placement, outside, rings[home])
 			if not _beside_free(grid, cleared, objects[id]): return false
+		# A castle can have all its own sites in reach yet connect to
+		# a rival once its starting gates are cleared.
+		if config.version >= SCENERY_BUDGET_VERSION and cleared.is_empty() and not _ring_gates.is_empty():
+			cleared = _free_ground(placement, outside, rings[home])
 		if not cleared.is_empty():
 			for other in range(home + 1, _starts.size()):
-				if rings[other].any(func(at: Vector2i) -> bool: return cleared[_index(at)] != 0): exposed += 2
+				if not rings[other].any(func(at: Vector2i) -> bool: return cleared[_index(at)] != 0): continue
+				if config.version >= SCENERY_BUDGET_VERSION: shortcuts += 1
+				else: exposed += 2
 			for site: Dictionary in sites:
 				if (site.group == "artefacts" or _advanced_shop(site)) and _beside_free(grid, cleared, site):
 					exposed += 1
@@ -5920,6 +6207,9 @@ func _fair_openings() -> bool:
 	report.free_visits = visits
 	var excess := maxi(0, visits.max() - visits.min() - 3)
 	report.opening_cost = 2 * (report.free_prizes + excess)
+	if config.version >= SCENERY_BUDGET_VERSION:
+		report.rival_shortcuts = shortcuts
+		report.opening_cost = report.opening_cost * (1 + _starts.size() * (_starts.size() - 1) / 2) + 2 * shortcuts
 	# Prefer a complete set of rare portals and at least one matched
 	# frontier mine beyond the neutral ether source on crowded maps.
 	if not report.get("rare_portals", true) or _starts[0].get("frontier_sites", []).size() < 2:
@@ -5986,7 +6276,7 @@ func _guard_free_starts(placement: RefCounted, travel: PackedInt32Array, objects
 			var strait: bool = (_compact_homes or (config.naval and _map.width >= 96)) and free.size() > 2
 			if _compact_homes and _layout_variant > 0 and free.size() > 1: strait = true
 			_gate_room = 2 if strait or (exposed and (_map.width >= 96 or _layout_variant > 0)) else 3
-			for at: Vector2i in spots:
+			for at: Vector2i in _spaced_posts(grid, spots):
 				if not _gate_spot(placement, at, stands, true): continue
 				tried += 1
 				if tried > 32: break
@@ -6003,11 +6293,81 @@ func _guard_free_starts(placement: RefCounted, travel: PackedInt32Array, objects
 				best_count = left
 				if left <= 1: break
 			_gate_room = 2
-			if best == NO_SPOT: break
+			if best == NO_SPOT:
+				if config.version >= SCENERY_BUDGET_VERSION:
+					var paired := _shared_exits(placement, stands, held, home, rings[home], free, objects)
+					for at: Vector2i in paired:
+						_post_gate(placement, travel, objects, stands, at, 1)
+						for cell: Vector2i in ELInterception.flood(grid, at, 2): held[_index(cell)] = 1
+						posted += 1
+				break
 			_post_gate(placement, travel, objects, stands, best, 1)
 			for cell: Vector2i in ELInterception.flood(grid, best, 2): held[_index(cell)] = 1
 			posted += 1
 	return posted
+
+## A ring can have two parallel ways out. Closing either alone still
+## leaves every site reachable through the other. Follow each remaining
+## shortcut in turn, then discard any guard whose absence changes nothing.
+func _shared_exits(placement: RefCounted, stands: Dictionary, held: PackedByteArray, home: int, ring: Array, free: Array[int], objects: Dictionary) -> Array[Vector2i]:
+	var grid: ELAdventureGrid = placement.grid
+	var targets: Array[Vector2i] = []
+	for uid: int in free:
+		var item: Dictionary = objects[uid]
+		var body := Rect2i(Vector2i(item.x, item.y), grid.footprints[uid].size)
+		var sides: Array[Vector2i] = []
+		for at: Vector2i in placement._cells(body.grow(1)):
+			if body.has_point(at) or not placement._land(at): continue
+			if _ring_home[_index(at)] == home + 1:
+				sides.clear()
+				break
+			sides.append(at)
+		targets.append_array(sides)
+	if targets.is_empty(): return []
+	var plan: Array[Vector2i] = []
+	var blocked := held.duplicate()
+	for step in 4:
+		var route := _fewest_fights(placement, blocked, ring, targets, 0)
+		if route.is_empty(): break
+		var spot := _exit_guard(placement, stands, blocked, route.path, plan)
+		if spot == NO_SPOT: return []
+		for cell: Vector2i in ELInterception.flood(grid, spot, 2): blocked[_index(cell)] = 1
+		plan.append(spot)
+	if not _fewest_fights(placement, blocked, ring, targets, 0).is_empty(): return []
+	for i in range(plan.size() - 1, -1, -1):
+		var fewer := held.duplicate()
+		for other: Vector2i in plan:
+			if other == plan[i]: continue
+			for p: Vector2i in ELInterception.flood(grid, other, 2): fewer[_index(p)] = 1
+		if _fewest_fights(placement, fewer, ring, targets, 0).is_empty(): plan.remove_at(i)
+	return plan
+
+## Prefer a legal post that covers the most unguarded woodland crossings
+## on this walk. The earlier posts in the plan do not exist on the grid yet.
+func _exit_guard(placement: RefCounted, stands: Dictionary, blocked: PackedByteArray, path: Array, plan: Array[Vector2i]) -> Vector2i:
+	var grid: ELAdventureGrid = placement.grid
+	var choices := {}
+	for cell: Vector2i in path:
+		if _ring_mask[_index(cell)] == 0: continue
+		for delta: Vector2i in [Vector2i.ZERO] + ELInterception.DIRECTIONS:
+			var at := cell + delta
+			if choices.has(at) or not _inside(at): continue
+			if plan.any(func(other: Vector2i) -> bool: return maxi(absi(at.x - other.x), absi(at.y - other.y)) <= _gate_room): continue
+			if not _gate_spot(placement, at, stands, true): continue
+			var zone := ELInterception.flood(grid, at, 2)
+			if cell not in zone: continue
+			var score := 0
+			for p: Vector2i in zone:
+				if _ring_mask[_index(p)] != 0 and blocked[_index(p)] == 0: score += 1
+			choices[at] = score
+	var spots := choices.keys()
+	spots.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return choices[a] > choices[b] if choices[a] != choices[b] else _index(a) < _index(b))
+	var opening_paths := {}
+	for at: Vector2i in _spaced_posts(grid, spots):
+		if not _openings_stay_free(placement, blocked, at, opening_paths): continue
+		return at
+	return NO_SPOT
 
 ## Walk the free ground once for all the sites of a home. A change to
 ## the guards invalidates the walk.
@@ -6063,17 +6423,16 @@ func _held_cells(grid: ELAdventureGrid, objects: Dictionary, outside_ring := fal
 func _tuck_guarded_sites(placement: RefCounted, objects: Dictionary) -> void:
 	var grid: ELAdventureGrid = placement.grid
 	var fillers := _single_fillers()
-	var stands := _site_stands(placement, objects, {})
+	var guards := {}
+	for item: Dictionary in _map.objects:
+		if item.group == "np_heroes": guards[int(item.permanent_id) - 1] = Vector2i(item.x, item.y)
 	var tucks: Array[Dictionary] = []
 	var sites: Array = _reward_guards.keys()
 	sites.sort()
 	for site: int in sites:
-		if not objects.has(site) or _map.objects.all(func(item: Dictionary) -> bool: return int(item.permanent_id) - 1 != int(_reward_guards[site])): continue
 		var guard_id: int = _reward_guards[site]
-		var guard_at := Vector2i(-1, -1)
-		for item: Dictionary in _map.objects:
-			if int(item.permanent_id) - 1 == guard_id: guard_at = Vector2i(item.x, item.y)
-		var zone := ELInterception.flood(grid, guard_at, 2)
+		if not objects.has(site) or not guards.has(guard_id): continue
+		var zone := ELInterception.flood(grid, guards[guard_id], 2)
 		var body := Rect2i(Vector2i(objects[site].x, objects[site].y), grid.footprints[site].size)
 		var fill: Array[Vector2i] = []
 		var fits := true
@@ -6123,6 +6482,120 @@ func _tuck_guarded_sites(placement: RefCounted, objects: Dictionary) -> void:
 	error = ""
 	report.tucked_sites = tucks.size()
 
+## A site with two entrances can sit on a border. One guard may
+## close the route from the homes while the far side is reached
+## through another guarded exit. Test starter gates from the initial
+## map and the next line of guards with all starter gates cleared.
+func _approach_gates(placement: RefCounted, stands: Dictionary, zones: Dictionary, closed: Dictionary, guarded: Dictionary) -> Dictionary:
+	var grid: ELAdventureGrid = placement.grid
+	var gates := {}
+	for starter: bool in [true, false]:
+		if starter and _ring_gates.is_empty(): continue
+		var held := PackedByteArray()
+		held.resize(_map.width * _map.height)
+		for cell: Vector2i in closed:
+			if starter or not _ring_gates.has(closed[cell]): held[_index(cell)] = 1
+		if not starter: _open_posts(grid)
+		var doors: Array[Vector2i] = []
+		for ring: Array in _castle_rings(placement): doors.append_array(ring)
+		var free := _free_ground(placement, held, doors)
+		var open := {}
+		for cell: Vector2i in stands:
+			if free[_index(cell)] != 0:
+				for site: int in stands[cell]: open[site] = true
+		for cell: Vector2i in stands:
+			if not closed.has(cell): continue
+			var uid: int = closed[cell]
+			if gates.has(uid) or _ring_gates.has(uid) != starter: continue
+			for site: int in stands[cell]:
+				if guarded.has(site) or open.has(site): continue
+				if placement.opens_approach(grid.occupied[uid], zones[uid], cell, free):
+					gates[uid] = site
+					break
+	for uid: int in _ring_gates:
+		if grid.occupied.has(uid): grid.land.set_point_solid(grid.occupied[uid], true)
+	return gates
+
+## An open approach is a real bypass only when it also leads back to
+## the same side of the pass. Check after the last woods and routes
+## have been repaired, with the other creatures on duty.
+func _remove_bypassed_guards() -> void:
+	var objects := _navigation_objects()
+	var grid := _layout_grid()
+	if not grid.build(_map, objects): return
+	var placement := EncounterPlacement.new(grid, _guard_safe, _scenery_paths)
+	var zones := {}
+	var closed := {}
+	var posts := {}
+	for uid: int in grid.occupied:
+		if objects[uid].type != "monster": continue
+		posts[grid.occupied[uid]] = true
+		var zone := ELInterception.flood(grid, grid.occupied[uid], 2)
+		zones[uid] = zone
+		for cell: Vector2i in zone: closed[cell] = uid
+	var removed := {}
+	var check := zones.keys()
+	# All posts are walkable once cleared. A creature standing in the
+	# doorway may be the only thing between a hero and the building.
+	var stands := _site_stands(placement, objects, {}, posts)
+	var guarded := EncounterPlacement.guarded_sites(stands, closed)
+	var defenders := {}
+	for site: int in guarded:
+		if not defenders.has(guarded[site]): defenders[guarded[site]] = [] as Array[int]
+		defenders[guarded[site]].append(site)
+	var entries := _approach_gates(placement, stands, zones, closed, guarded)
+	while not check.is_empty():
+		var nearby := {}
+		var before := removed.size()
+		for uid: int in check:
+			if removed.has(uid): continue
+			var at: Vector2i = grid.occupied[uid]
+			if defenders.has(uid) or entries.has(uid) or placement.controls_crossing(at, zones[uid], closed, stands): continue
+			# Remove one at a time. Two posts can be alternatives to
+			# one another, but removing both might open a shortcut.
+			for cell: Vector2i in zones[uid]: closed.erase(cell)
+			removed[uid] = true
+			grid.update_actor({"uid": uid, "x": at.x, "y": at.y, "type": "monster", "alive": false, "visible": false})
+			var box := Rect2i(at - Vector2i.ONE * 7, Vector2i.ONE * 15)
+			for other: int in zones:
+				if not removed.has(other) and box.has_point(grid.occupied[other]): nearby[other] = true
+		# Removing a post can open a route to the far side of the map.
+		if removed.size() != before and not entries.is_empty():
+			var after := _approach_gates(placement, stands, zones, closed, guarded)
+			for id: int in entries:
+				if not after.has(id): nearby[id] = true
+			entries = after
+		check = nearby.keys()
+	report.approach_gates = entries
+	if not removed.is_empty():
+		_map.objects = _map.objects.filter(func(item: Dictionary) -> bool: return not removed.has(int(item.permanent_id) - 1))
+		for uid: int in removed: _forget_guard(uid)
+		report.bypassed_guards = int(report.get("bypassed_guards", 0)) + removed.size()
+	# The terrain and guards can change after the initial assignments.
+	# Rate each surviving post only for what it actually protects.
+	var changed := {}
+	for site: int in _reward_guards:
+		var old: int = _reward_guards[site]
+		if guarded.get(site, -1) != old:
+			_gated_prizes.erase(site)
+			changed[old] = true
+	for site: int in guarded:
+		if _reward_guards.get(site, -1) != guarded[site]: changed[guarded[site]] = true
+	_reward_guards = guarded
+	var travel := PackedInt32Array()
+	var gates: Array = report.get_or_add("zone_gates", [])
+	for uid: int in changed:
+		if uid in gates or not grid.occupied.has(uid): continue
+		var at: Vector2i = grid.occupied[uid]
+		var level := 4 if config.guards == "strong" else 3
+		if defenders.has(uid):
+			if travel.is_empty(): travel = _home_travel(placement)
+			level = _post_level(defenders[uid], objects, _steps_at(travel, at))
+		else:
+			gates.append(uid)
+			if entries.has(uid): continue
+		_name_guard(uid, _post_creature(grid, at, level))
+
 ## Version 18: a site guard every castle can walk past to the site guards
 ## nothing; it goes. Zone gates stay, as they hold lanes.
 func _prune_idle_guards(placement: RefCounted) -> void:
@@ -6130,8 +6603,12 @@ func _prune_idle_guards(placement: RefCounted) -> void:
 	var held := PackedByteArray()
 	held.resize(_map.width * _map.height)
 	var positions := {}
+	var sites := {}
 	for item: Dictionary in _map.objects:
-		if item.group != "np_heroes": continue
+		if item.group != "np_heroes":
+			var id := int(item.permanent_id) - 1
+			if _reward_guards.has(id): sites[id] = item
+			continue
 		positions[int(item.permanent_id) - 1] = Vector2i(item.x, item.y)
 		for cell: Vector2i in ELInterception.flood(grid, Vector2i(item.x, item.y), 2): held[_index(cell)] = 1
 	var fights := _fights_from_castles(placement, held)
@@ -6143,9 +6620,9 @@ func _prune_idle_guards(placement: RefCounted) -> void:
 		if guard in gates or not positions.has(guard): continue
 		var open := true
 		for site: int in claims[guard]:
-			var item := _map.objects.filter(func(other: Dictionary) -> bool: return int(other.permanent_id) - 1 == site)
-			if item.is_empty(): continue
-			var body := Rect2i(Vector2i(item[0].x, item[0].y), grid.footprints.get(site, {}).get("size", Vector2i.ONE))
+			if not sites.has(site): continue
+			var item: Dictionary = sites[site]
+			var body := Rect2i(Vector2i(item.x, item.y), grid.footprints.get(site, {}).get("size", Vector2i.ONE))
 			var free := false
 			for y in range(body.position.y - 1, body.end.y + 1):
 				for x in range(body.position.x - 1, body.end.x + 1):
@@ -6171,15 +6648,18 @@ func _prune_idle_guards(placement: RefCounted) -> void:
 ## fights, and every two castles still meet three creatures on the way (or
 ## as many as they did): the other creatures already hold what it held. In
 ## the stock missions creatures stand about six cells apart.
-func _prune_redundant_gates(placement: RefCounted) -> void:
+func _prune_redundant_gates(placement: RefCounted, stands: Dictionary) -> void:
 	var grid: ELAdventureGrid = placement.grid
 	var count := PackedInt32Array()
 	count.resize(_map.width * _map.height)
 	var positions := {}
+	var creatures := {}
 	for item: Dictionary in _map.objects:
 		if item.group != "np_heroes": continue
 		var at := Vector2i(item.x, item.y)
-		positions[int(item.permanent_id) - 1] = at
+		var id := int(item.permanent_id) - 1
+		positions[id] = at
+		creatures[id] = item
 		for cell: Vector2i in ELInterception.flood(grid, at, 2): count[_index(cell)] += 1
 	# Most routes have nothing to prune. Only measure rival paths if
 	# a gate or reward guard is actually close to another creature.
@@ -6223,25 +6703,14 @@ func _prune_redundant_gates(placement: RefCounted) -> void:
 		for cell: Vector2i in zone:
 			count[_index(cell)] -= 1
 			held[_index(cell)] = 1 if count[_index(cell)] > 0 else 0
-		var after := _fights_from_castles(placement, held)
-		var spare := true
-		for index in after.size():
-			if beside[index] != 0 and fights[index] >= 0 and after[index] < fights[index]:
-				spare = false
-				break
-		if spare:
-			for pair: Vector2i in needed:
-				var walk := _fewest_fights(placement, held, rings[pair.x], rings[pair.y])
-				if not walk.is_empty() and int(walk.fights) < int(needed[pair]):
-					spare = false
-					break
-		if not spare:
+		var after := _preserved_fights(placement, held, beside, fights, rings, needed)
+		if after.is_empty():
 			# A gate that holds no site of its own may move up to four cells
 			# instead, to a spot three cells clear of every creature that
 			# holds as much.
 			var moved := NO_SPOT
 			if gate in report.get("zone_gates", []) and not gate in _reward_guards.values():
-				moved = _move_gate(placement, gate, at, positions, count, held, fights, beside, rings, needed)
+				moved = _move_gate(placement, creatures[gate], stands, positions, count, held, fights, beside, rings, needed)
 			if moved != NO_SPOT:
 				fights = _fights_from_castles(placement, held)
 				report.moved_gates = int(report.get("moved_gates", 0)) + 1
@@ -6257,12 +6726,30 @@ func _prune_redundant_gates(placement: RefCounted) -> void:
 		dropped += 1
 	report.redundant_gates = dropped
 
+## Moving or removing a guard must keep every approach reachable with
+## at least its old number of fights. For rival castles only search far
+## enough to disprove the minimum. The actual longer path is immaterial.
+func _preserved_fights(placement: RefCounted, held: PackedByteArray, beside: PackedByteArray, fights: PackedInt32Array, rings: Array, needed: Dictionary) -> PackedInt32Array:
+	var after := _fights_from_castles(placement, held, beside, fights)
+	if after.is_empty(): return after
+	for index in after.size():
+		if beside[index] != 0 and fights[index] >= 0 and after[index] < fights[index]: return PackedInt32Array()
+	for pair: Vector2i in needed:
+		var minimum := int(needed[pair])
+		if minimum == 0: continue
+		if not _fewest_fights(placement, held, rings[pair.x], rings[pair.y], minimum - 1).is_empty(): return PackedInt32Array()
+	return after
+
 ## Version 18: moves a gate whose zone has been taken off `count` and
 ## `held` to the nearest spot within four cells that stands three cells clear
 ## of every other creature and leaves every site, castle walk and opening
 ## economy as it was; the spot, or NO_SPOT with nothing changed.
-func _move_gate(placement: RefCounted, gate: int, at: Vector2i, positions: Dictionary, count: PackedInt32Array, held: PackedByteArray, fights: PackedInt32Array, beside: PackedByteArray, rings: Array, needed: Dictionary) -> Vector2i:
+func _move_gate(placement: RefCounted, guard: Dictionary, stands: Dictionary, positions: Dictionary, count: PackedInt32Array, held: PackedByteArray, fights: PackedInt32Array, beside: PackedByteArray, rings: Array, needed: Dictionary) -> Vector2i:
 	var grid: ELAdventureGrid = placement.grid
+	var gate := int(guard.permanent_id) - 1
+	var at: Vector2i = positions[gate]
+	if config.version < SCENERY_BUDGET_VERSION: stands = {}
+	var level := int(ELFirstMonsters.definition(_profile, guard.name, 0).get("Level", 0))
 	var spots: Array[Vector2i] = []
 	for dy in range(-4, 5):
 		for dx in range(-4, 5):
@@ -6277,34 +6764,23 @@ func _move_gate(placement: RefCounted, gate: int, at: Vector2i, positions: Dicti
 		var clear := true
 		for other: int in positions:
 			if other != gate and maxi(absi(positions[other].x - spot.x), absi(positions[other].y - spot.y)) <= 3: clear = false
-		if not clear or not _gate_refusal(placement, spot, {}).is_empty(): continue
+		if not clear or not _gate_refusal(placement, spot, stands).is_empty(): continue
+		# Moving keeps the original creature. Check the destination before
+		# spending a route search on a post it is too strong to hold.
+		var zone := ELInterception.flood(grid, spot, 2)
+		var cap := _road_guard_cap(zone)
+		if cap > 0 and level > cap: continue
 		tries += 1
 		if tries > 12: break
-		var zone := ELInterception.flood(grid, spot, 2)
 		for cell: Vector2i in zone:
 			count[_index(cell)] += 1
 			held[_index(cell)] = 1
-		var works := true
-		var after := _fights_from_castles(placement, held)
-		for index in after.size():
-			if beside[index] != 0 and fights[index] >= 0 and after[index] < fights[index]:
-				works = false
-				break
-		if works:
-			for pair: Vector2i in needed:
-				var walk := _fewest_fights(placement, held, rings[pair.x], rings[pair.y])
-				if not walk.is_empty() and int(walk.fights) < int(needed[pair]):
-					works = false
-					break
-		if works: works = _openings_stay_free(placement, held, NO_SPOT)
-		if works:
+		if not _preserved_fights(placement, held, beside, fights, rings, needed).is_empty() and _openings_stay_free(placement, held, NO_SPOT):
 			_gate_room = 2
-			for item: Dictionary in _map.objects:
-				if int(item.permanent_id) - 1 == gate:
-					item.x = spot.x
-					item.y = spot.y
-					item.node.children[0].attrs.x = str(spot.x)
-					item.node.children[0].attrs.y = str(spot.y)
+			guard.x = spot.x
+			guard.y = spot.y
+			guard.node.children[0].attrs.x = str(spot.x)
+			guard.node.children[0].attrs.y = str(spot.y)
 			grid.update_actor({"uid": gate, "x": spot.x, "y": spot.y, "type": "monster", "alive": true, "visible": true})
 			_reserved[_index(spot)] = 1
 			positions[gate] = spot
@@ -6431,7 +6907,7 @@ func _confirm_reward_guards() -> void:
 		_gated_prizes.erase(site)
 
 ## The sites whose approaches each cell belongs to, the openings left out.
-func _site_stands(placement: RefCounted, objects: Dictionary, opening: Dictionary) -> Dictionary:
+func _site_stands(placement: RefCounted, objects: Dictionary, opening: Dictionary, posts := {}) -> Dictionary:
 	var stands := {}
 	for id: int in objects:
 		if opening.has(id) or _site_kind(objects[id]).is_empty(): continue
@@ -6440,21 +6916,20 @@ func _site_stands(placement: RefCounted, objects: Dictionary, opening: Dictionar
 		for y in range(ring.position.y, ring.end.y):
 			for x in range(ring.position.x, ring.end.x):
 				var at := Vector2i(x, y)
-				if not body.has_point(at) and placement._land(at): stands.get_or_add(at, []).append(id)
+				if not body.has_point(at) and (placement._land(at) or posts.has(at)): stands.get_or_add(at, []).append(id)
 	return stands
 
 ## Posts a guard at `at` over every site its zone touches and returns its id;
 ## -1 when one of them already has a guard, -2 when it touches no site.
 func _guard_sites(placement: RefCounted, stands: Dictionary, objects: Dictionary, travel: PackedInt32Array, at: Vector2i) -> int:
 	var held: Array[int] = []
-	var level := 0
 	for cell: Vector2i in ELInterception.flood(placement.grid, at, 2):
 		for id: int in stands.get(cell, []):
 			if _reward_guards.has(id): return -1
 			if id in held: continue
 			held.append(id)
-			level = maxi(level, _site_level(objects[id], _steps_at(travel, at)))
 	if held.is_empty(): return -2
+	var level := _post_level(held, objects, _steps_at(travel, at))
 	var guard := _station_guard(placement.grid, at, level, _owner(at))
 	for id: int in held: _reward_guards[id] = guard
 	return guard
@@ -6490,6 +6965,26 @@ func _site_level(item: Dictionary, steps: int) -> int:
 		level = maxi(level, _catalog.shop_levels[item.name])
 	if item.group in ["mines", "factories", "laboratories"] and int(ELXml.value(item.node, "level", "0")) > 0: level += 1
 	return level + (1 if config.guards == "strong" else 0)
+
+## One post can cover several interaction rings. Sum their worth once
+## per site. Doubling a reward raises its guard by one level. A mine's
+## nearby supplies are already part of its yield and add no extra levels.
+func _post_level(held: Array[int], objects: Dictionary, steps: int) -> int:
+	var highest := 0
+	var worth := 0
+	var mine := false
+	var building := 0
+	for id: int in held:
+		var site: Dictionary = objects[id]
+		var level := _site_level(site, steps)
+		highest = maxi(highest, level)
+		if config.version < SCENERY_BUDGET_VERSION: continue
+		if site.group == "mines" and _site_kind(site) != "frozen_fire": mine = true
+		if site.group != "resource_cuts": building = maxi(building, level)
+		worth += 1 << level
+	if mine: return building
+	if held.size() < 2 or config.version < SCENERY_BUDGET_VERSION: return highest
+	return roundi(log(float(worth)) / log(2.0))
 
 func _name_guard(id: int, name: String) -> void:
 	for item: Dictionary in _map.objects:
@@ -6617,20 +7112,23 @@ func _post_wilderness_creatures(placement: RefCounted, travel: PackedInt32Array)
 		# A radius of three still admits (3, 1) and (3, 3) on strong maps.
 		if _valued(): _mark_square(spaced, at, 3)
 		placed += 1
-	if config.version >= STOCK_LAYOUT_VERSION:
-		var watched: Array[int] = roaming.duplicate()
-		for id: int in report.get("passage_guards", {}): watched.append(id)
-		# A prize guard can stand in a pocket that another guard closes.
-		for site: int in _reward_guards: if not int(_reward_guards[site]) in watched: watched.append(int(_reward_guards[site]))
-		var dropped := _drop_sealed_creatures(placement.grid, watched)
-		roaming.assign(roaming.filter(func(id: int) -> bool: return not dropped.has(id)))
-		for id: int in dropped: report.passage_guards.erase(id)
-		if report.has("zone_gates"): report.zone_gates = report.zone_gates.filter(func(id: int) -> bool: return not dropped.has(id))
-		for site: int in _reward_guards.keys():
-			if dropped.has(int(_reward_guards[site])):
-				_reward_guards.erase(site)
-				_gated_prizes.erase(site)
+	if config.version >= STOCK_LAYOUT_VERSION: _prune_sealed_posts(placement.grid, roaming)
 	report.roaming_creatures = roaming
+
+## A prize guard can stand in a pocket that another guard closes.
+func _prune_sealed_posts(grid: ELAdventureGrid, roaming: Array[int]) -> void:
+	var watched: Array[int] = roaming.duplicate()
+	for id: int in report.get("passage_guards", {}): watched.append(id)
+	for site: int in _reward_guards:
+		if not int(_reward_guards[site]) in watched: watched.append(int(_reward_guards[site]))
+	var dropped := _drop_sealed_creatures(grid, watched)
+	roaming.assign(roaming.filter(func(id: int) -> bool: return not dropped.has(id)))
+	for id: int in dropped: report.passage_guards.erase(id)
+	if report.has("zone_gates"): report.zone_gates = report.zone_gates.filter(func(id: int) -> bool: return not dropped.has(id))
+	for site: int in _reward_guards.keys():
+		if dropped.has(int(_reward_guards[site])):
+			_reward_guards.erase(site)
+			_gated_prizes.erase(site)
 
 func _open_field(placement: RefCounted, at: Vector2i) -> bool:
 	for y in range(at.y - 2, at.y + 3):
@@ -6726,10 +7224,25 @@ func _post_pass_guards(placement: RefCounted, stands := {}) -> void:
 		_mark_radius(spaced, at, 12)
 	report.passage_guards = passes
 
+## A hero can be intercepted from the shoulder of a road as well as
+## from its center. Choose the template within the cap even if the usual
+## preference for a new creature would pick a higher neighboring level.
+func _road_guard_cap(zone: Array[Vector2i]) -> int:
+	if config.version < SCENERY_BUDGET_VERSION or not config.roads: return 0
+	for cell: Vector2i in zone:
+		if _map.roads[_index(cell)] in [5, 6, 7, 8]: return 4 if config.guards == "strong" else 3
+	return 0
+
+func _post_creature(grid: ELAdventureGrid, at: Vector2i, level: int) -> String:
+	var cap := 0
+	if config.version >= SCENERY_BUDGET_VERSION and config.roads:
+		cap = _road_guard_cap(ELInterception.flood(grid, at, 2))
+	return _regional_guard(at, [], level, cap)
+
 func _station_guard(grid: ELAdventureGrid, at: Vector2i, level: int, home: int) -> int:
 	# Version 18: a ring's gate is the starting hero's first fight, from the
 	# same starter creatures as the opening encounter.
-	var name := _regional_guard(at, [], level)
+	var name := _post_creature(grid, at, level)
 	if _ring_gating: name = _regional_guard(at, _catalog.monsters.filter(func(row: Dictionary) -> bool: return row.name in STARTER_ENCOUNTERS), 1)
 	var id := _place_guard(at, name, home, false)
 	grid.update_actor({"uid": id, "x": at.x, "y": at.y, "type": "monster", "alive": true, "visible": true})
@@ -6950,14 +7463,19 @@ func _populate_roaming_creatures(journey: Array, wilderness: Array) -> void:
 		_place_guard(close, _regional_guard(close, wilderness if strong else journey, 3 if strong else 2), _owner(close))
 		points.append(close)
 
-func _regional_guard(pos: Vector2i, choices: Array, level: int) -> String:
+func _regional_guard(pos: Vector2i, choices: Array, level: int, cap := 0) -> String:
 	if _scenario in [ELRestoredMissions.SAVAGE_DESERT, ELRestoredMissions.EVIL_DALE, ELRestoredMissions.SNOWFLAKE_MAZE]:
 		var native := _native_guard(pos, choices, level)
 		if not native.is_empty(): return native
 	if choices.is_empty():
-		var best := absi(int(_catalog.monsters[0].level) - level)
-		for row: Dictionary in _catalog.monsters: best = mini(best, absi(int(row.level) - level))
-		choices = _catalog.monsters.filter(func(row: Dictionary) -> bool: return absi(int(row.level) - level) == best)
+		var pool: Array = _catalog.monsters
+		if cap > 0:
+			var allowed := pool.filter(func(row: Dictionary) -> bool: return int(row.level) <= cap)
+			if not allowed.is_empty(): pool = allowed
+			level = mini(level, cap)
+		var best := absi(int(pool[0].level) - level)
+		for row: Dictionary in pool: best = mini(best, absi(int(row.level) - level))
+		choices = pool.filter(func(row: Dictionary) -> bool: return absi(int(row.level) - level) == best)
 		if config.version >= STOCK_LAYOUT_VERSION:
 			# Stock maps rarely repeat a creature within ten tiles (3% of
 			# creatures). Take the next level band before a repeat.
@@ -6965,7 +7483,7 @@ func _regional_guard(pos: Vector2i, choices: Array, level: int) -> String:
 			for item: Dictionary in _map.objects:
 				if item.group == "np_heroes" and pos.distance_squared_to(Vector2i(item.x, item.y)) <= 100: nearby[_creature_kind(str(item.name)) if _varied_creatures() else str(item.name)] = true
 			for spread in [best, best + 1]:
-				var fresh: Array = _catalog.monsters.filter(func(row: Dictionary) -> bool: return absi(int(row.level) - level) <= spread and not nearby.has(_creature_kind(str(row.name)) if _varied_creatures() else str(row.name)))
+				var fresh: Array = pool.filter(func(row: Dictionary) -> bool: return absi(int(row.level) - level) <= spread and not nearby.has(_creature_kind(str(row.name)) if _varied_creatures() else str(row.name)))
 				if fresh.is_empty(): continue
 				var exact: Array = fresh.filter(func(row: Dictionary) -> bool: return absi(int(row.level) - level) == best)
 				choices = exact if not exact.is_empty() else fresh
@@ -7136,6 +7654,9 @@ func _fill_wilderness() -> void:
 		if item.group in ["buildings", "additional_buildings", "artefacts", "mines", "global_spells", "laboratories"]:
 			origins.append(Vector2i(item.x, item.y))
 		if item.group == "additional_buildings": variety.get_or_add(item.name, []).append(Vector2i(item.x, item.y))
+	# Roads to new services can raise land across an inlet.
+	var follow_roads: bool = config.version >= SCENERY_BUDGET_VERSION and not config.naval and config.roads
+	var terrain := _map.terrain.duplicate() if follow_roads else PackedByteArray()
 	_spread_wilderness(distance, origins, dry)
 	var candidates: Array[Vector2i] = []
 	for y in range(3, _map.height - 3):
@@ -7206,7 +7727,22 @@ func _fill_wilderness() -> void:
 		else:
 			paths_dirty = true
 			variety.get_or_add(site.name, []).append(Vector2i(site.x, site.y))
-			_spread_wilderness(distance, [Vector2i(site.x, site.y)], dry)
+			var queue: Array[Vector2i] = [Vector2i(site.x, site.y)]
+			if follow_roads and site.name in ROAD_SERVICES and terrain != _map.terrain:
+				# Extend the existing distances from both banks of every
+				# new crossing. No other old distances can get longer.
+				for i in terrain.size():
+					if terrain[i] == _map.terrain[i]: continue
+					var corner := Vector2i(i % (_map.width + 1), i / (_map.width + 1))
+					for delta: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.LEFT, -Vector2i.ONE]:
+						var cell := corner + delta
+						if not _inside(cell) or dry[_index(cell)] != 0 or not _walkable(cell): continue
+						dry[_index(cell)] = 1
+						for step: Vector2i in ELInterception.DIRECTIONS:
+							var bank := cell + step
+							if _inside(bank) and distance[_index(bank)] < 0x7fff: queue.append(bank)
+				terrain = _map.terrain.duplicate()
+			_spread_wilderness(distance, queue, dry, 1)
 	var farthest := 0
 	for y in range(3, _map.height - 3):
 		for x in range(3, _map.width - 3):
@@ -7215,8 +7751,8 @@ func _fill_wilderness() -> void:
 				farthest = maxi(farthest, distance[index])
 	report.wilderness_distance = farthest
 
-func _spread_wilderness(distance: PackedInt32Array, origins: Array[Vector2i], dry: PackedByteArray) -> void:
-	for at: Vector2i in origins: distance[at.y * _map.width + at.x] = 0
+func _spread_wilderness(distance: PackedInt32Array, origins: Array[Vector2i], dry: PackedByteArray, new_stops := -1) -> void:
+	for i in (origins.size() if new_stops < 0 else new_stops): distance[_index(origins[i])] = 0
 	var directions := ELInterception.DIRECTIONS if config.version >= RELIEF_VERSION and not config.naval else CARDINAL
 	var cursor := 0
 	while cursor < origins.size():
@@ -7489,10 +8025,13 @@ func _thin_snow_stands(order: Array[Vector2i], open: PackedByteArray) -> void:
 ## already serving it so the guard can watch the whole approach.
 func _shop_front(body: Rect2i, land: PackedByteArray, open: PackedByteArray, kept: PackedByteArray) -> bool:
 	var center := body.get_center()
+	var facing := Vector2(_trade_facing.get(body.position, Vector2i.ZERO)).normalized()
 	var door := NO_SPOT
 	var best := -1
 	for d: Vector2i in CARDINAL:
-		var step := center + d * 2
+		var step := center
+		if d.x != 0: step.x = body.position.x - 1 if d.x < 0 else body.end.x
+		else: step.y = body.position.y - 1 if d.y < 0 else body.end.y
 		var street := step + d
 		if not _inside(street) or land[_index(street)] == 0 or _occupied[_index(street)] != 0: continue
 		var score := 0
@@ -7504,6 +8043,9 @@ func _shop_front(body: Rect2i, land: PackedByteArray, open: PackedByteArray, kep
 			score += 2 + open[idx] + 8 * int(_reserved_route(idx) or kept[idx] != 0)
 		if score == 0: continue
 		score += 3 * open[_index(street)]
+		# Two nearby buildings can be a long walk apart if both doors
+		# face away from the path between them.
+		score += roundi(24.0 * maxf(0.0, facing.dot(Vector2(d))))
 		if score > best:
 			best = score
 			door = street
@@ -7613,7 +8155,7 @@ func _make_vein_scenery(land: PackedByteArray, pools: Dictionary) -> void:
 		var size := Vector2i.ONE if item.group == "heroes" else Vector2i(ELAdventureGrid.footprint(art.resolve(item).get("row", {}), int(item.rotation)).size)
 		var body := Rect2i(Vector2i(item.x, item.y), size)
 		if _valued() and config.guards != "none" and not lanes.is_empty() and _advanced_shop(item):
-			if size == Vector2i(3, 3) and _shop_front(body, land, open, kept): continue
+			if (config.version >= SCENERY_BUDGET_VERSION or size == Vector2i(3, 3)) and _shop_front(body, land, open, kept): continue
 		var margin := 2 if not lanes.is_empty() and item.group == "heroes" else 1
 		if _valued() and margin == 2 and _cell_ground(body.position) in ["Red", "Black"]: margin = 1
 		var area := body.grow(margin).intersection(Rect2i(0, 0, w, h))
@@ -7640,6 +8182,7 @@ func _make_vein_scenery(land: PackedByteArray, pools: Dictionary) -> void:
 				kept[int(item.y) * w + int(item.x)] = 1
 		if _valued(): _home_woods_ring(open, land, kept)
 		_narrow_open_ground(open, land, kept)
+	if config.version >= SCENERY_BUDGET_VERSION: _widen_clearings(open, land, art)
 	var fill := PackedByteArray()
 	fill.resize(w * h)
 	var order: Array[Vector2i] = []
@@ -7727,9 +8270,17 @@ func _make_vein_scenery(land: PackedByteArray, pools: Dictionary) -> void:
 			for color: String in mixes:
 				ranks[color] = []
 				for choices: Array in mixes[color]:
+					# Different models or rotations can occupy exactly the same
+					# cells. Include the bounds because they must fit the map.
+					var keys := {}
 					for entry: Dictionary in choices:
 						entry.shapes = []
-						for turn in 4: entry.shapes.append(ELAdventureGrid.footprint(entry.row, turn * 4))
+						for turn in 4:
+							var shape := ELAdventureGrid.footprint(entry.row, turn * 4)
+							var cells: Array = shape.cells.duplicate()
+							cells.sort()
+							shape.probe = keys.get_or_add([shape.size, cells], keys.size())
+							entry.shapes.append(shape)
 					ranks[color].append([_rank_props(choices, false), _rank_props(choices, true)])
 		for tier in 5:
 			if tier == 3 and not lanes.is_empty():
@@ -8196,6 +8747,141 @@ func _narrow_open_ground(open: PackedByteArray, land: PackedByteArray, kept: Pac
 		if _valued() and depth[i] < SNOW_FIELD_DEPTH and _cell_ground(Vector2i(i % w, i / w)) == "Blue": continue
 		open[i] = 0
 
+## Work back from all portals once for the whole set of shops. Use the
+## slowest starting hero's movement allowance, including rough terrain.
+func _portal_routes(objects: Dictionary, ground: PackedByteArray, keep_routes := true) -> DailyCoverage:
+	var portals := {}
+	var day := 100000
+	for item: Dictionary in objects.values():
+		match item.group:
+			"factories": portals[item.uid] = item
+			"heroes": day = mini(day, int(_profile.table("HeroTemplates")[item.name].Sight))
+	if portals.is_empty() or day == 100000: return null
+	var grid := _layout_grid()
+	if not grid.build(_map, objects): return null
+	var routes := DailyCoverage.new()
+	routes.build(_map, grid, portals, ground, day + day / 2, false, keep_routes)
+	return routes
+
+## A later building, terrain change or narrowed doorway can invalidate
+## an early estimate. Check the finished board after clearing the actors.
+func _check_shop_walks() -> bool:
+	var objects := _navigation_objects(false)
+	var routes := _portal_routes(objects, _scenery_land(0), false)
+	if routes == null: return false
+	for shop: Dictionary in objects.values():
+		if shop.group != "laboratories" or str(shop.name).begins_with("Unique"): continue
+		var body := Rect2i(Vector2i(shop.x, shop.y), routes.grid.footprints[shop.uid].size)
+		if routes.approach(body) < 0: return false
+	return true
+
+## Favor an existing gate. On compact coasts a shop can face the
+## woodland ring on every side. Reserve a walk through the ring before
+## its exits are guarded, keeping the backs of rare shops closed.
+func _trade_paths(open: PackedByteArray, land: PackedByteArray, available: PackedByteArray) -> void:
+	var objects := _navigation_objects(false)
+	var ground := land.duplicate()
+	for i in land.size():
+		if open[i] == 0 and available[i] == 0: ground[i] = 0
+	var routes := _portal_routes(objects, ground)
+	if routes == null: return
+	var crossing: DailyCoverage
+	var direct: DailyCoverage
+	if _home_ways.is_empty(): _home_ways.resize(land.size())
+	for shop: Dictionary in objects.values():
+		if shop.group != "laboratories" or str(shop.name).begins_with("Unique"): continue
+		var body := Rect2i(Vector2i(shop.x, shop.y), routes.grid.footprints[shop.uid].size)
+		var walk := routes
+		var cell := walk.approach(body)
+		if cell < 0 and not _ring_mask.is_empty():
+			if crossing == null:
+				for i in land.size():
+					if land[i] == 0 or ground[i] != 0 or _ring_mask[i] == 0: continue
+					var at := Vector2i(i % _map.width, i / _map.width)
+					if not _shop_rims.any(func(rim: Rect2i) -> bool: return rim.has_point(at)): ground[i] = 1
+				crossing = _portal_routes(objects, ground)
+			if crossing != null:
+				walk = crossing
+				cell = walk.approach(body)
+		# The nearest portal by movement cost may be across a different
+		# wall from the nearest one by sight. Keep the actual contact cell
+		# before the guards narrow the shop to a single entrance.
+		if cell < 0:
+			if direct == null: direct = _portal_routes(objects, land)
+			if direct == null: continue
+			walk = direct
+			cell = walk.approach(body)
+		while cell >= 0:
+			var next := walk.next_step[cell]
+			var path := [cell]
+			if next >= 0 and cell % _map.width != next % _map.width and cell / _map.width != next / _map.width:
+				var a := cell / _map.width * _map.width + next % _map.width
+				var b := next / _map.width * _map.width + cell % _map.width
+				if walk.costs[a] > 0: path.append(a)
+				if walk.costs[b] > 0 and (config.naval or path.size() == 1): path.append(b)
+			for i: int in path:
+				open[i] = 1
+				available[i] = 0
+				_home_ways[i] = 2
+			cell = next
+
+## Open adjoining ground from the existing lanes, never isolated holes
+## inside a cliff. Nearby cells have similar costs, so the cheapest strips
+## form glades and broad shoulders while whole stands remain in between.
+## This runs before placing the large models. Subsequent access repairs,
+## zone walls and guards still have the final say over every crossing.
+func _widen_clearings(open: PackedByteArray, land: PackedByteArray, art: ELAdventureArt) -> void:
+	var w := _map.width
+	var available := PackedByteArray()
+	available.resize(land.size())
+	var planned := 0
+	for item: Dictionary in _map.objects:
+		if item.group != "terrain_objects": continue
+		var shape := ELAdventureGrid.footprint(art.resolve(item).get("row", {}), int(item.rotation))
+		planned += shape.cells.size()
+	for i in land.size():
+		if land[i] == 0 or _occupied[i] != 0 or open[i] != 0: continue
+		if _ring_mask.is_empty() or _ring_mask[i] == 0: available[i] = 1
+	# Keep the approach selected for a valuable shop the only entrance.
+	for rim: Rect2i in _shop_rims:
+		for y in range(maxi(0, rim.position.y), mini(_map.height, rim.end.y)):
+			for x in range(maxi(0, rim.position.x), mini(w, rim.end.x)):
+				available[y * w + x] = 0
+	_trade_paths(open, land, available)
+	var frontier: Array[int] = []
+	for i in land.size():
+		if land[i] == 0 or _occupied[i] != 0: continue
+		if open[i] == 0: planned += 1
+		else: frontier.append(i)
+	var target := roundi(minf(land.count(1) * SCENERY_LAND_SHARE[config.scenery], planned * SCENERY_MASS_SHARE[config.scenery]))
+	# With no stock mix the noise field already leaves gaps, and whole
+	# props cannot fill a thin strip along the edge of a clearing.
+	if _lane_mask.is_empty(): target = roundi(planned * [0.68, 0.84, 1.0][config.scenery])
+	var remaining := planned - target
+	# Each step charges only for the destination. Visiting in cost order
+	# means the first neighbor to reach a cell always gives its lowest cost.
+	var buckets: Array = [frontier]
+	var cost := 0
+	while cost < buckets.size() and remaining > 0:
+		for i: int in buckets[cost]:
+			if cost > 0:
+				open[i] = 1
+				remaining -= 1
+				if remaining == 0: break
+			var point := Vector2i(i % w, i / w)
+			for step: Vector2i in CARDINAL:
+				var next := point + step
+				if not _inside(next): continue
+				var index := _index(next)
+				if available[index] == 0: continue
+				available[index] = 0
+				var effort := 3 + int(18.0 * _noise(next.x, next.y, 7.0, 15737))
+				var level := cost + effort
+				while buckets.size() <= level: buckets.append([])
+				buckets[level].append(index)
+		cost += 1
+	report.scenery_plan = {"before": planned, "target": target, "retained": target + remaining, "land": land.count(1)}
+
 ## Every pocket of open ground (a site apron, a creature, a yard behind
 ## closed borders) gets a winding path two tiles wide to the nearest open
 ## ground already joined to a castle or harbor on its island, before the
@@ -8469,6 +9155,7 @@ func _single_fillers() -> Dictionary:
 ## The default camera looks across the map from the positive X side.
 ## Keep tall props out of that view without opening a path through them.
 func _low_foreground_cells(sightlines: Array[Rect2i], figures: Array[Rect2i]) -> Dictionary:
+	var art := ELAdventureArt.new(_map)
 	var ids := {}
 	for start: Dictionary in _starts:
 		for id: int in _free_pickups(start):
@@ -8477,9 +9164,32 @@ func _low_foreground_cells(sightlines: Array[Rect2i], figures: Array[Rect2i]) ->
 	for item: Dictionary in _map.objects:
 		if item.group == "terrain_objects": continue
 		var point := Vector2i(item.x, item.y)
+		if config.version >= SCENERY_BUDGET_VERSION and item.group in ["heroes", "np_heroes"]:
+			# Overhanging branches can hide the rider or a small guard
+			# even when there is a gap in the middle of the grove.
+			var reach := 3 if item.group == "heroes" else 2
+			sightlines.append(Rect2i(point + Vector2i.UP, Vector2i(reach + 1, 3)))
+			# A cliff can project beyond the two rows of low growth.
+			# Keep its high central face out of the guard's line of sight.
+			figures.append(Rect2i(point, Vector2i(5, 1)))
+			for dx in range(1, reach + 1):
+				for dy in range(-1, 2):
+					var cell := point + Vector2i(dx, dy)
+					if _inside(cell): front[_index(cell)] = true
+			continue
+		if config.version >= SCENERY_BUDGET_VERSION and item.group in ["mines", "mana_nodes", "factories", "laboratories", "forts", "additional_buildings"]:
+			var shape := ELAdventureGrid.footprint(art.resolve(item).get("row", {}), int(item.rotation))
+			var body := Rect2i(point, shape.size)
+			figures.append(Rect2i(point, shape.size + Vector2i(3, 0)))
+			for y in range(body.position.y - 1, body.end.y + 1):
+				for dx in 2:
+					var cell := Vector2i(body.end.x + dx, y)
+					if _inside(cell): front[_index(cell)] = true
 		# Use lower growth in front of small figures and loose rewards.
 		# Large buildings rise above most cover on their own.
-		if item.group != "artefacts" and not ids.has(int(item.permanent_id) - 1):
+		var small_reward: bool = item.group == "artefacts" or ids.has(int(item.permanent_id) - 1)
+		if config.version >= SCENERY_BUDGET_VERSION and item.group == "resource_cuts": small_reward = true
+		if not small_reward:
 			var reach := 0
 			match item.group:
 				"np_heroes": reach = 1
@@ -8490,7 +9200,7 @@ func _low_foreground_cells(sightlines: Array[Rect2i], figures: Array[Rect2i]) ->
 				var at := point + Vector2i(dx, 0)
 				if _inside(at): front[_index(at)] = true
 			continue
-		# Artifacts and the first supplies also need a clear view over
+		# Artifacts and supplies also need a clear view over
 		# the higher ridges, including gaps in each cliff's footprint.
 		sightlines.append(Rect2i(point, Vector2i(4, 1)))
 		# Any neighboring face can hide a small pile up close.
@@ -8778,14 +9488,22 @@ func _rank_props(choices: Array, rocky: bool) -> Array:
 	return ranked
 
 func _place_largest_prop(point: Vector2i, ranked: Array, fill: PackedByteArray, climate: String) -> bool:
+	const NUDGES := [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]
+	var tried := {}
 	for item: Array in ranked:
 		var entry: Dictionary = item[2]
+		# Always draw the starting turn, even for an identical shape.
+		# Only failed placements can repeat at this point.
 		var first := _next(4)
 		for turn in 4:
 			var rotation := ((first + turn) % 4) * 4
 			var shape: Dictionary = entry.shapes[rotation >> 2] if entry.has("shapes") else ELAdventureGrid.footprint(entry.row, rotation)
-			for nudge: Vector2i in [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
-				var origin: Vector2i = point - shape.size / 2 + nudge
+			if shape.has("probe"):
+				if tried.has(shape.probe): continue
+				tried[shape.probe] = true
+			var base: Vector2i = point - shape.size / 2
+			for nudge: Vector2i in NUDGES:
+				var origin: Vector2i = base + nudge
 				if not _stock_prop_fits(origin, shape, fill, climate): continue
 				_place("terrain_objects", entry.name, origin, entry.row, 0, "", [], {}, rotation)
 				return true
@@ -8875,7 +9593,9 @@ func _make_regional_scenery(land: PackedByteArray, pools: Dictionary) -> void:
 	_scatter_ground_detail(land, pools)
 
 func _place_regional_cliffs(land: PackedByteArray, pools: Dictionary) -> void:
-	var dense: bool = config.scenery == 2
+	# Keep the initial landmarks and the sites that follow them independent
+	# of the density setting. Version 19 adjusts the space between them.
+	var dense: bool = config.scenery == 2 and config.version < SCENERY_BUDGET_VERSION
 	for summit: Vector2i in _summits:
 		var search := Rect2i(summit - Vector2i.ONE * 12, Vector2i.ONE * 25).intersection(Rect2i(2, 2, _map.width - 4, _map.height - 4))
 		var candidates: Array[Dictionary] = []
@@ -9291,7 +10011,9 @@ func _walkable(point: Vector2i) -> bool:
 	return _walk_tiles[tiles[corner]] != 0 and _walk_tiles[tiles[corner + 1]] != 0 \
 			and _walk_tiles[tiles[corner + stride]] != 0 and _walk_tiles[tiles[corner + stride + 1]] != 0
 
-func _fits(at: Vector2i, size: Vector2i, require_land: bool, avoid_roads: bool) -> bool:
+## Frontier searches can defer the port path until a plot leads on score.
+## The served-island check still applies to every plot.
+func _fits(at: Vector2i, size: Vector2i, require_land: bool, avoid_roads: bool, check_ports := true) -> bool:
 	if at.x < 2 or at.y < 2 or at.x + size.x >= _map.width - 2 or at.y + size.y >= _map.height - 2: return false
 	if not _dale.is_empty():
 		# Evil Dale: sites stand in the dale, none in the ruins at its end.
@@ -9316,6 +10038,9 @@ func _fits(at: Vector2i, size: Vector2i, require_land: bool, avoid_roads: bool) 
 				if _ring_mask[offset] != 0: return false
 				if not _ring_loose: return false
 			if (require_land or config.naval) and not _walkable(Vector2i(x, y)): return false
+	return not check_ports or _port_reachable(at)
+
+func _port_reachable(at: Vector2i) -> bool:
 	return not config.naval or _ports.is_empty() or not _port_route(at).is_empty()
 
 func _port_route(at: Vector2i) -> Array[Vector2i]:
@@ -9370,6 +10095,7 @@ func _spot_search(near: Vector2i, size: Vector2i, radius: int, home: int, requir
 				if region >= 0 and _region_at(point + size / 2) != region: continue
 				if not _fits(point, size, require_land, avoid_roads): continue
 				if roomy and not _room_around(point, size): continue
+				if _shop_walk != null and _shop_walk.approach(Rect2i(point, size)) < 0: continue
 				if expedition and _expedition_trail(Rect2i(point, size)) < 0:
 					_missed_trail = true
 					continue
@@ -9449,10 +10175,9 @@ func _connect(from: Vector2i, to: Vector2i, width: int, road: bool, trunk := fal
 				if guard_route and not _guard_safe.is_empty(): _guard_safe[cell] = 1
 	return not path.is_empty()
 
-## Stock roads have no drawn surface. Their tiles carry the climate's path
-## ground (green 0, snow 4, red 8, tan 12) on every corner, and the tile
-## blending turns that into a soft band. Corners whose transition the
-## installed tileset cannot draw keep their ground.
+## Road tiles carry the climate's path ground (green 0, snow 4, red 8,
+## tan 12) on every corner. The tile blending makes a soft band under
+## the paving. Corners the installed tileset cannot draw keep their ground.
 func _paint_road_ground() -> void:
 	var stride := _map.width + 1
 	var changed := {}
@@ -9570,11 +10295,14 @@ func _paint_object_ground() -> void:
 			if _valued():
 				if chosen == "castle": choices = TOWER_GROUND[color]
 				elif chosen == "rock" and STONE_GROUND.has(color): choices = STONE_GROUND[color]
-			# Version 18 uses dark soil under snowy cliffs and pines,
-			# as in the original missions. Pick the models while the
-			# whole patch still has its native snow climate.
-			if chosen == "tree" and color == "Blue" and config.version >= CLIMATE_PROPS_VERSION:
-				choices = PINE_GROUND if _valued() else SNOW_TREE_GROUND
+			# In version 18, dark earth under pine and rock models could
+			# turn a snow region into another faction's land. These tiles
+			# also decide the color of neutral ether sources.
+			if color == "Blue" and config.version >= CLIMATE_PROPS_VERSION:
+				if chosen == "tree":
+					choices = PINE_GROUND if config.version == SITE_VALUES_VERSION else SNOW_TREE_GROUND
+				elif chosen == "rock" and config.version >= SCENERY_BUDGET_VERSION:
+					choices = OBJECT_GROUND.rock.Blue
 			# Smooth noise bunches around the middle; stretch it so each
 			# kind gets about its stock share.
 			var roll := clampf(0.5 + (_noise(x, y, 4.0, 7717) - 0.5) * 2.6, 0.0, 0.999) * 100.0
@@ -9583,16 +10311,14 @@ func _paint_object_ground() -> void:
 				pick = int(entry[0])
 				roll -= float(entry[1])
 				if roll < 0.0: break
-			# Ice around a Kinet tower gives way to dark earth on
-			# the outer paths, as on the original snow approaches.
-			# Extend the dark patches into the surrounding paths without
-			# repainting the ground already chosen under the scenery.
+			# Ice around a Kinet tower fades to snow. Only old recipes
+			# extend dark earth into the paths around it.
 			if _valued() and color == "Blue" and (counts.is_empty() or (counts.size() == 1 and counts.has("site"))):
 				var at := Vector2i(x, y)
 				var reach := 22.0
 				for tower: Vector2 in towers: reach = minf(reach, Vector2(at).distance_to(tower))
 				var edge := smoothstep(5.5, 9.5, reach)
-				if config.biome == "mixed" and _anchors[_owner(at)].distance_squared_to(at) < 22 * 22 and _noise(x, y, 6.0, 8563) < lerpf(0.21, 0.45, edge):
+				if config.version < SCENERY_BUDGET_VERSION and config.biome == "mixed" and _anchors[_owner(at)].distance_squared_to(at) < 22 * 22 and _noise(x, y, 6.0, 8563) < lerpf(0.21, 0.45, edge):
 					pick = 11 if _noise(x, y, 14.0, 8569) > 0.35 else 15
 				elif edge < 1.0 and _noise(x, y, 6.0, 8731) < 0.66 - edge:
 					pick = 18
@@ -9685,12 +10411,61 @@ func _path_kind(kind: int) -> int:
 		"Black": return 12
 	return -1
 
+## Version 19 connects castles with the same paved roads as authored maps.
+static func castle_roads(recipe: Dictionary) -> bool:
+	return int(recipe.get("version", 0)) >= SCENERY_BUDGET_VERSION and recipe.get("roads", false) and not recipe.has("scenario")
+
+## The trunk starts at the hero, often several cells from the wall.
+## Reach the gate or stairs across the yard. If neither entrance is
+## accessible, use the nearest open cell beside a wall.
+func _castle_road_end(start: Dictionary, hero: Vector2i) -> Vector2i:
+	var castle: Dictionary = _map.objects[start.castle_id]
+	var size: Vector2i = ELAdventureGrid.footprint(_catalog.castles[start.color], castle.rotation).size
+	var body := Rect2i(Vector2i(castle.x, castle.y), size)
+	var yard := body.grow(CASTLE_APRON).expand(hero).grow(1)
+	var gate := _castle_front(castle, size, 1, 0)[3]
+	var stairs := _castle_front(castle, size, 1, 3)[3]
+	var door := NO_SPOT
+	var queue: Array[Vector2i] = [hero]
+	var previous := {hero: NO_SPOT}
+	var head := 0
+	while head < queue.size():
+		var at := queue[head]
+		head += 1
+		if at == gate or at == stairs:
+			door = at
+			break
+		for step: Vector2i in CARDINAL:
+			var next := at + step
+			if body.has_point(next):
+				if door == NO_SPOT: door = at
+				continue
+			if previous.has(next) or not yard.has_point(next) or not _walkable(next) or _occupied[_index(next)] != 0: continue
+			previous[next] = at
+			queue.append(next)
+	var road := door
+	while road != NO_SPOT and road != hero:
+		_map.roads[_index(road)] = 5
+		road = previous[road]
+	return door
+
 ## Stock roads are one tile wide. Thin the blocks where merged routes
 ## run side by side, without cutting the network, and drop fragments of
 ## fewer than four road tiles.
 func _tidy_roads() -> void:
 	var w := _map.width
 	var h := _map.height
+	var connected := castle_roads(config)
+	var ends := {}
+	if connected:
+		for start: Dictionary in _starts:
+			var hero := Vector2i(start.x, start.y)
+			if _map.roads[_index(hero)] == 0: continue
+			ends[hero] = true
+			var door := _castle_road_end(start, hero)
+			if door != NO_SPOT: ends[door] = true
+		for port: Dictionary in _ports:
+			ends[Vector2i(port.land[0], port.land[1])] = true
 	var road := func(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < w and y < h and _map.roads[y * w + x] != 0
 	for sweep in 3:
 		var changed := false
@@ -9698,13 +10473,15 @@ func _tidy_roads() -> void:
 			for x in range(w - 1):
 				if not (road.call(x, y) and road.call(x + 1, y) and road.call(x, y + 1) and road.call(x + 1, y + 1)): continue
 				for cell: Vector2i in [Vector2i(x, y), Vector2i(x + 1, y + 1), Vector2i(x + 1, y), Vector2i(x, y + 1)]:
-					if _road_cell_removable(cell):
+					if not ends.has(cell) and _road_cell_removable(cell):
 						_map.roads[cell.y * w + cell.x] = 0
 						changed = true
 						break
 		if not changed: break
 	var seen := PackedByteArray()
 	seen.resize(w * h)
+	# Roads join only across a shared edge in the terrain tiles.
+	var directions := CARDINAL if connected else ELInterception.DIRECTIONS
 	for y in h:
 		for x in w:
 			if seen[y * w + x] != 0 or _map.roads[y * w + x] == 0: continue
@@ -9714,15 +10491,15 @@ func _tidy_roads() -> void:
 			while head < piece.size():
 				var at := piece[head]
 				head += 1
-				for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+				for step: Vector2i in directions:
 					var next: Vector2i = at + step
 					if not road.call(next.x, next.y) or seen[next.y * w + next.x] != 0: continue
 					seen[next.y * w + next.x] = 1
 					piece.append(next)
-			if piece.size() < 4:
+			if piece.size() < 4 and not piece.any(func(point: Vector2i) -> bool: return ends.has(point)):
 				for at: Vector2i in piece: _map.roads[at.y * w + at.x] = 0
-	_split_roads()
-	_prune_road_spurs()
+	if not connected: _split_roads()
+	_prune_road_spurs(ends)
 
 ## Older recipes break the network about every 20 tiles. Most of the
 ## separate pieces in the stock missions are actually single cells.
@@ -9810,13 +10587,14 @@ func _road_gap_allowed(at: Vector2i, across: Vector2i, near: PackedByteArray) ->
 
 ## Stock roads branch rarely: about 3% of their tiles are junctions. Drop
 ## spurs of up to three tiles that leave a road and end away from any site.
-func _prune_road_spurs() -> void:
+func _prune_road_spurs(ends: Dictionary) -> void:
 	var w := _map.width
 	var sites := PackedByteArray()
 	sites.resize(w * _map.height)
 	for item: Dictionary in _map.objects:
 		if item.group == "terrain_objects": continue
 		_mark_radius(sites, Vector2i(item.x, item.y), 3)
+	for endpoint: Vector2i in ends: sites[_index(endpoint)] = 1
 	var orthogonal: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	var links := func(at: Vector2i) -> Array[Vector2i]:
 		var out: Array[Vector2i] = []
@@ -9840,7 +10618,7 @@ func _prune_road_spurs() -> void:
 					if next.size() >= 3:
 						junction = true
 						break
-					if next.size() != 2: break
+					if next.size() != 2 or ends.has(at): break
 					spur.append(at)
 					var forward: Vector2i = next[0] if next[1] == previous else next[1]
 					previous = at

@@ -125,6 +125,14 @@ func _capture(scene: ELAdventureScene, map: ELAdventureMap, job: String, result:
 				lowest = fraction
 				frames[key] = {"at": Vector2(item.x, item.y), "color": "%d_%d" % [item.x, item.y]}
 	for key: String in _views:
+		# Compare the same spot even if the guard or the most
+		# obstructed subject has moved between generations.
+		if key.begins_with("cell_"):
+			var parts := key.split("_")
+			if parts.size() == 3 and parts[1].is_valid_int() and parts[2].is_valid_int():
+				var cell := Vector2i(int(parts[1]), int(parts[2]))
+				if Rect2i(0, 0, map.width, map.height).has_point(cell):
+					frames[key] = {"at": Vector2(cell), "color": "detail"}
 		if not frames.has(key):
 			printerr("Missing view ", key, " on ", job)
 			return false
@@ -190,7 +198,7 @@ func _shops(map: ELAdventureMap) -> Array:
 func _objects(map: ELAdventureMap) -> Array:
 	var targets := []
 	for item: Dictionary in map.objects:
-		if item.group in ["terrain_objects", "heroes"]: continue
+		if item.group == "terrain_objects": continue
 		if item.x < 0 or item.x >= map.width or item.y < 0 or item.y >= map.height: continue
 		if not ELXml.child(item.node, "hidden").is_empty(): continue
 		targets.append(item)

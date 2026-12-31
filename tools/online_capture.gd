@@ -5,7 +5,8 @@ extends SceneTree
 ## Parts: rated (account, search, a rated duel), rated_first (the same in
 ## Etherlords I), table (a private table of
 ## four with one guest and computers), rated_table (the server's table),
-## return (a dropped connection), join (a table's code typed into the lobby),
+## return (a dropped connection), round_return (a guest who rejoins between
+## rounds), join (a table's code typed into the lobby),
 ## computer (the modes of the rated games against the computer, without a
 ## server; computer_first in Etherlords I), cancel (every way out of a search
 ## and of a duel that waits),
@@ -381,30 +382,103 @@ func _return() -> void:
 	# The client is there first, before the room is open.
 	online._match_ready({"match": 0, "mode": "same", "room": link.relay_room, "role": "guest", "name": "Rival"})
 	await create_timer(3.0).timeout
-	want(online.active() and view.network_duel == null or not view.network_duel.live, "the client waits for the room")
-	link.sealed_dealt.connect(func(): link.confirm_sealed.call_deferred())
+	want(online.active() and (view.network_duel == null or not view.network_duel.live), "the client waits for the room")
+	link.sealed_dealt.connect(func(): link.confirm_sealed.call_deferred(), CONNECT_ONE_SHOT)
 	link.host(view.profiles.el2, ELNetworkDuel.PORT, "", ELDuelMatch.arenas(view.profiles.el2)[0], ELRatedWindow.resource_level(view.profiles[edition]), ELSealed.ROUNDS, false, ELSealed.TURN_SECONDS, ELSealed.DECK_SECONDS, ELSealed.SAME)
 	polls.append(link.poll.bind(true))
 	want(await until(func() -> bool: return view._round_deck != null, 30.0), "and gets in when it opens")
 	if view._round_deck != null: view._round_deck.accept()
-	want(await until(func() -> bool: return link.live and view.network_duel != null and view.network_duel.live), "the duel starts")
+	if not want(await until(func() -> bool: return link.live and view.network_duel != null and view.network_duel.live), "the duel starts"): return
 	await frames(60)
-	view.network_duel._peer.close()
-	want(await until(func() -> bool: return view.network_duel == null, 10.0), "the client's line drops")
+	# The game keeps the duel while the connection itself is replaced.
+	var own: ELNetworkDuel = view.network_duel
+	own._peer.close()
+	if not want(await until(own.returning, 10.0), "the client's line drops"): return
 	await shot("return-1-lost")
-	want(await until(func() -> bool: return view.network_duel != null and view.network_duel.live, 40.0), "the client returns to the duel by itself")
+	var back := func() -> bool: return view.network_duel == own and own.live and not own.returning() and link._rejoin_deadline == 0
+	if not want(await until(back, 40.0), "the client returns to the duel by itself"): return
 	await frames(60)
 	want(view.duel != null and view.duel == view.network_duel.duel and view.network_duel._digest() == link._digest(), "in the same state as the other player")
 	want(not view.front_menu.is_visible_in_tree() and not online.window.visible, "with nothing over the battlefield")
 	await shot("return-2-back")
+	# Lose the room while the guest is waiting at the round result.
+	(own if own.duel.active_side() == own.local_side else link).surrender()
+	if not want(await until(func() -> bool: return view.match_result_shown and own.can_continue_round() and link.can_continue_round()), "the first round ends"): return
+	view.front_menu.duel_round_closed.emit(true)
+	if not want(await until(func() -> bool: return view._round_deck != null), "the guest can change decks"): return
+	view._round_deck.accept()
+	if not want(await until(func() -> bool: return link._remote_ready and own.waiting_for_round()), "the guest waits for round two"): return
 	# Without the goodbye, which can be lost with the connection.
 	link._peer.close()
-	link._peer = null
-	want(await until(func() -> bool: return not online.active(), 25.0), "the other player's leaving ends the duel")
+	link.close()
+	if not want(await until(own.returning), "the guest tries to recover the lost room"): return
+	own._return_deadline = Time.get_ticks_msec() - 1
+	want(await until(func() -> bool: return not online.active(), 5.0), "an absent host ends the duel after the return time")
 	await shot("return-3-left")
 	want(online.window.visible and view.network_duel == null, "and the rated window says so")
+	online.window.hide()
+	want(view.front_menu.screen == "mp_start" and not view.is_in_group(&"live_network_duel"), "closing the window leaves the multiplayer menu, with no stranded round result")
 	online.ladder.forget()
 	await frames(30)
+
+## A guest who already sent a choice returns to the round result (#511).
+func _round_return() -> void:
+	var profile: ELProfile = view.profiles.el2
+	var host := ELNetworkDuel.new()
+	var guest := ELNetworkDuel.new()
+	host.relay_room = ELRelayPeer.new_code()
+	guest.relay_room = host.relay_room
+	host.host(profile, ELNetworkDuel.PORT, "", ELDuelMatch.arenas(profile)[0], 1, 3, false, 0, 0, ELSealed.SAME)
+	var host_poll := host.poll.bind(true)
+	polls.append(host_poll)
+	var hosted := func() -> bool:
+		return host._peer != null and host._peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+	if not want(await until(hosted), "the local room opens"): return
+	guest.join(profile, "", ELNetworkDuel.PORT)
+	polls.append(guest.poll.bind(true))
+	if not want(await until(func() -> bool: return host.building_sealed() and guest.building_sealed()), "both decks are dealt"): return
+	host.confirm_sealed()
+	guest.confirm_sealed()
+	if not want(await until(func() -> bool: return host.live and guest.live), "the first round starts"): return
+	(host if host.duel.active_side() == 0 else guest).surrender()
+	if not want(await until(func() -> bool: return host.can_continue_round() and guest.can_continue_round()), "the first round ends"): return
+	guest.continue_round()
+	if not want(await until(func() -> bool: return host._remote_ready), "the host has the guest's deck"): return
+	guest._peer.close()
+	guest.close()
+	if not want(await until(func() -> bool: return host._rejoin_deadline > 0), "the host waits for a new connection"): return
+	view._open_network_lobby()
+	var lobby: ELNetworkLobby = view._network_lobby
+	lobby._way.select(1)
+	lobby._way.item_selected.emit(1)
+	lobby._address.text = host.relay_room
+	lobby._join.pressed.emit()
+	if not want(await until(func() -> bool: return view.match_result_shown and view.front_menu.screen == "duel_round", 45.0), "the returning guest sees the round result"): return
+	await shot("return-round-1")
+	var menu: ELFrontMenu = view.front_menu
+	want(menu.duel_ui.round_info.get("waiting", false) and menu.buttons.RROK.disabled and not menu.buttons.RRCancel.disabled,
+		"a ready guest can leave but cannot change the confirmed deck")
+	await _press("RROK")
+	want(view._round_deck == null and menu.is_visible_in_tree(), "pressing OK cannot hide the waiting panel")
+	var back: ELNetworkDuel = view.network_duel
+	polls.erase(host_poll)
+	back._peer.close()
+	if not want(await until(back.returning), "the connection drops again"): return
+	await shot("return-round-reconnecting")
+	var caption: Label = menu.labels.RRCaption
+	want(caption.text.begins_with(menu.tr("Reconnecting…")) and caption.text.contains(":"), "the waiting panel counts down the return time")
+	polls.append(host_poll)
+	if not want(await until(func() -> bool: return back.live and not back.returning() and host._rejoin_deadline == 0), "the guest returns automatically"): return
+	want(caption.text == menu.tr("Waiting for the other player…"), "the waiting caption returns with the connection")
+	host.continue_round()
+	if not want(await until(func() -> bool: return host._round_index == 1 and back._round_index == 1), "the second round starts without another guest action"): return
+	await shot("return-round-2")
+	want(not menu.is_visible_in_tree() and view._round_deck == null and host._digest() == back._digest(), "both players have the same second round and the battlefield is clear")
+	# Close the client here. Opening the main menu would start loading
+	# its 3D figure just as this test exits.
+	view.queue_free()
+	host.close()
+	await frames(5)
 
 ## A button of the rated games' window by its text; null when it is not shown.
 func _shown(text: String) -> Button:
@@ -652,6 +726,7 @@ func _run() -> void:
 		"rated", "rated_first": await _rated()
 		"rated_table": await _rated_table()
 		"return": await _return()
+		"round_return": await _round_return()
 		"join": await _join()
 		"computer", "computer_first": await _computer()
 		"cancel": await _cancel()

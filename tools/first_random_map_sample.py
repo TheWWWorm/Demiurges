@@ -28,7 +28,7 @@ CASES = (
 QUICK_CASES = ("frontier:sweep-6:64", "delta:sweep-8:64", "archipelago:sweep-7:96")
 
 
-def sample(args, case, log):
+def sample(args, case, log, reference=None):
     command = [
         args.godot, "--headless", "--path", "game", "--log-file", str(log),
         "--script", "../tools/first_random_map_check.gd", "--",
@@ -38,6 +38,17 @@ def sample(args, case, log):
         command.append("--el1=" + str(args.el1.resolve()))
     if args.repeat:
         command.append("--repeat")
+    version, scenery = args.version, args.scenery
+    if reference is not None:
+        # Older reports came from the sampler that always used v18.
+        if version is None:
+            version = reference.get("version", 18)
+        if scenery is None:
+            scenery = reference.get("scenery")
+    if version is not None:
+        command.append(f"--version={version}")
+    if scenery is not None:
+        command.append(f"--scenery={scenery}")
     result = subprocess.run(
         command, cwd=ROOT, timeout=args.timeout, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
@@ -51,6 +62,8 @@ def sample(args, case, log):
         raise ValueError(output.strip() or f"Godot exited with {result.returncode}")
     row = json.loads(records[0])
     if (row["case"] != case or not row["hash"] or not row["cells"]
+            or (version is not None and row["version"] != version)
+            or (scenery is not None and row["scenery"] != scenery)
             or len(row["cells"]) != len(row["visits"]) or len(row["free"]) != len(row["visits"])
             or not row["creatures"] or not row["sites"] or "mine_gap" not in row):
         raise ValueError("Missing or incomplete map report")
@@ -67,9 +80,11 @@ def main():
     parser.add_argument("cases", nargs="*", metavar="preset:seed:size",
                         help="Override the default samples")
     parser.add_argument("--godot", default=os.environ.get("GODOT", "godot"),
-                        help="Godot 4.7 executable (use the console binary on Windows)")
+                        help="Godot executable (use the console binary on Windows)")
     parser.add_argument("--el1", type=Path, help="Override the installed EL1 profile")
     parser.add_argument("--jobs", type=int, default=len(CASES))
+    parser.add_argument("--version", type=int, help="Generator version, defaults to the current release")
+    parser.add_argument("--scenery", choices=(0, 1, 2), type=int, help="Override the preset's scenery level")
     parser.add_argument("--quick", action="store_true",
                         help="Check three short land, river and island recipes")
     parser.add_argument("--repeat", action="store_true",
@@ -101,6 +116,8 @@ def main():
             baseline = {r["case"]: r for r in previous}
             if (not baseline or len(baseline) != len(previous)
                     or not all(isinstance(case, str) and case and r["hash"] and r["ms"] > 0
+                               and type(r.get("version", 18)) is int and r.get("version", 18) >= 18
+                               and type(r.get("scenery", 1)) is int and r.get("scenery", 1) in (0, 1, 2)
                                for case, r in baseline.items())):
                 raise ValueError("expected one measurement per recipe")
         except (OSError, ValueError, TypeError, KeyError) as exc:
@@ -114,7 +131,7 @@ def main():
     rows = []
     start = time.monotonic()
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(args.jobs) as pool:
-        tasks = {pool.submit(sample, args, case, Path(folder) / f"{i}.log"): case
+        tasks = {pool.submit(sample, args, case, Path(folder) / f"{i}.log", baseline.get(case)): case
                  for i, case in enumerate(cases)}
         for task in as_completed(tasks):
             try:
@@ -128,7 +145,9 @@ def main():
                 continue
             rows.append(row)
             docks = f"  harbors {row['harbors']}" if row["harbors"] else ""
+            cover = f"  cover {row['cover']:.1f}%" if "cover" in row else ""
             print(f"{row['case']:<30} {row['ms'] / 1000:5.1f}s  {row['hash'][:12]}  "
+                  f"v{row['version']}  scenery {row['scenery']}{cover}  "
                   f"gates {row['gates']:2}  mine gap {row['mine_gap']:2}  "
                   f"free prizes {row['free_prizes']}  rare portals {row['rare_portals']}  "
                   f"home {row['free']}  all {row['visits']}  cells {row['cells']}{docks}", flush=True)

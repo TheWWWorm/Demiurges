@@ -37,9 +37,23 @@ func build(source: ELProfile, connection: ELNetworkStrategy, start_match: Callab
 	var fields := VBoxContainer.new()
 	fields.add_theme_constant_override("separation", 8)
 	add_child(fields)
-	var entry := ELSingleScenario.read_header(profile, link._setup.map)
-	_captions = ELStrategicLobby.seat_captions(profile, entry)
-	fields.add_child(ELNetworkLobby.heading(ELSingleScenario.title(profile, entry)))
+	var map_title := ""
+	if link.generated_map != null:
+		map_title = ELSaveSlots.random_title(profile, ELFirstRandomMap.configuration(link.generated_map))
+		for slot: Dictionary in link.generated_map.players:
+			var seat := int(slot.attrs.id)
+			var color := ELXml.value(slot, "color")
+			for faction: Array in ELFirstRandomMapScreen.FACTIONS:
+				if faction[0] == color: _captions[seat] = "%d · %s" % [seat, t(faction[1])]
+	else:
+		var entry := ELSingleScenario.read_header(profile, link._setup.map)
+		_captions = ELStrategicLobby.seat_captions(profile, entry)
+		map_title = ELSingleScenario.title(profile, entry)
+	var heading := ELNetworkLobby.heading(map_title)
+	heading.clip_text = true
+	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading.tooltip_text = map_title
+	fields.add_child(heading)
 	_code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	fields.add_child(_code)
 	var columns := HBoxContainer.new()
@@ -131,7 +145,11 @@ func refresh() -> void:
 	if link == null or not link.in_room(): return
 	_code.visible = link.is_host and not link.relay_room.is_empty()
 	_code.text = t("Room code: %s") % link.relay_room
-	for child: Node in _castles.get_children(): child.free()
+	# Take and Remove refresh the roster inside the button's pressed signal.
+	# Release each row's names now, but let the sender finish its signal.
+	for child: Node in _castles.get_children():
+		_castles.remove_child(child)
+		child.queue_free()
 	# The map's own order, whoever sits first.
 	var order := link.seats.duplicate()
 	order.sort()
@@ -140,7 +158,8 @@ func refresh() -> void:
 	_agree.set_pressed_no_signal(own.get("agreed", false))
 	_start.disabled = not link.can_begin()
 	if link.is_host:
-		if link.roster.size() < 2: say("Waiting for players. The computer leads the castles nobody takes.")
+		if link.waiting_for_map(): say("A player is generating the map…")
+		elif link.roster.size() < 2: say("Waiting for players. The computer leads the castles nobody takes.")
 		elif link.can_begin(): say("Everyone agrees. You can start, or wait for more players.")
 		else: say("Waiting until everyone agrees.")
 	else: say("Waiting for the host to start the match." if own.get("agreed", false) else "Choose a castle, then tick your agreement.")
@@ -149,6 +168,7 @@ func _add_castle(seat: int) -> void:
 	var row := link.seat_of(seat)
 	var castle := Label.new()
 	castle.text = caption(seat)
+	castle.tooltip_text = castle.text
 	castle.clip_text = true
 	castle.custom_minimum_size.x = 110
 	_castles.add_child(castle)
