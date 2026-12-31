@@ -6,18 +6,22 @@ Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html)
 
 ### Etherlords I
 
-- Host a strategic multiplayer match on a random map. Both players check the map and castle choices before play and can resume a saved match.
-- Random map previews show land routes and the space occupied by scenery. Roads reach castle gates and harbors, and guards are easier to spot near the sites they protect.
-- Changing map settings discards old previews sooner. Taking or removing a seat now works while the roster refreshes.
+- Host a random map for two to four players in strategic multiplayer. Players confirm the map and castle choices before starting and can resume a saved match. [#512](https://github.com/TheWWWorm/Demiurges/issues/512)
+- Taking a seat during a lobby refresh no longer crashes the game. [#513](https://github.com/TheWWWorm/Demiurges/issues/513)
+- Map previews show roads and occupied terrain. Roads reach castle gates and harbors, and guards are easier to see near the sites they protect. Changing settings discards old previews sooner.
 
 ### Both games
 
-- Online duels confirm the final result after a connection loss. A returning LAN guest can retrieve the result while the room stays open.
-- Queued spells wait for summons and traps to finish. Creatures can rest after using abilities, and damage and healing follow the health marker.
+- Fixed a battle stall in the Chapter 3 encounter with three Vital Bee Hives. Queued spells now wait for traps and summons to finish. [#509](https://github.com/TheWWWorm/Demiurges/issues/509), [#510](https://github.com/TheWWWorm/Demiurges/issues/510)
+- Online duels recover missed moves after a disconnect and confirm the final result. Returning LAN guests can retrieve the result while the room stays open. [#511](https://github.com/TheWWWorm/Demiurges/issues/511)
 
 ### Etherlords II
 
-- The minimap arrow now follows the terrain in view as the map panel changes size.
+- The minimap arrow follows the map view, and visible monsters appear on the minimap again. [#514](https://github.com/TheWWWorm/Demiurges/issues/514), [#521](https://github.com/TheWWWorm/Demiurges/issues/521)
+- The Cyclops settles back to sleep after throwing a rock. [#515](https://github.com/TheWWWorm/Demiurges/issues/515)
+- Damage and healing numbers start at the health marker. Hovering over a phase button leaves it raised until clicked. [#516](https://github.com/TheWWWorm/Demiurges/issues/516), [#517](https://github.com/TheWWWorm/Demiurges/issues/517)
+- Glows follow the creature during movement and summoning. [#518](https://github.com/TheWWWorm/Demiurges/issues/518)
+- Bridge spans stay above riverbanks, and fallen monsters remain on their encounter tiles. [#519](https://github.com/TheWWWorm/Demiurges/issues/519), [#520](https://github.com/TheWWWorm/Demiurges/issues/520)
 
 ## 0.62.0
 
