@@ -8,9 +8,12 @@ extends RefCounted
 ## the enemy who ended the journey (ELExpeditionLegacy).
 
 const ID := "former self"
-## Of so many gates, one is held by a former self and one by another player's
-## hero (rivals.gd), where there is one to hold it.
-const ONE_IN := 6
+## Every second gate is held by somebody who came through it before: of
+## ONE_IN gates, so many by another player's hero (rivals.gd) and so many by a
+## former self. Where one of them is missing, the other comes.
+const ONE_IN := 10
+const GUESTS := 3
+const SELVES := 2
 ## What an opponent of this kind has beyond the usual fields.
 const KEYS: Array[String] = ["book", "relics", "powers", "opening", "keepsake", "field", "charges", "player"]
 
@@ -31,11 +34,15 @@ static func make(run: ELExpeditionRun) -> Dictionary:
 
 static func is_one(foe: Dictionary) -> bool: return str(foe.get("id", "")) == ID
 
-## Who holds the act's gate on this road: "selves", "guests" or nobody ("").
-static func comer(run_seed: int, act: int) -> String:
+## Who may hold the act's gate on this road, the likelier first: "guests" and
+## "selves", or nobody.
+static func comers(run_seed: int, act: int) -> Array[String]:
 	var random := RandomNumberGenerator.new()
 	random.seed = (run_seed ^ 0x5e1f17) + act * 7919
-	return ["selves", "guests", "", "", "", ""][random.randi_range(0, ONE_IN - 1)]
+	var roll := random.randi_range(0, ONE_IN - 1)
+	if roll < GUESTS: return ["guests", "selves"]
+	if roll < GUESTS + SELVES: return ["selves", "guests"]
+	return []
 
 ## The player's name and nothing more: whose hero it is, is for the player to see.
 static func title(profile: ELProfile, foe: Dictionary) -> String:

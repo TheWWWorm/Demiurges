@@ -250,6 +250,19 @@ const FINALS := [
 ]
 ## Beyond the last gate: the keeper of the Portal, and the Pale before her.
 const KEEPER := {"source": ["e2mission34_44_54", "m44 - Diamanda"], "level": 7, "life": 40}
+## Rules 19: the Lady of Dragons. Her campaign script gives every creature she
+## summons to her enemy and her campaign book holds none that attack, so finished
+## books beat her nearly unhurt. She brings a book of her own instead, with the
+## great dragons of all four colours and creatures from beyond the Portal. She is
+## the hidden last duel: a finished book should lose to her far more often than
+## it wins. Her Unsummons and Aviaks hurt every enemy creature because books of
+## many cheap creatures otherwise ran her down before the fifth round. Each trial
+## makes her stronger (ELExpeditionTrials.harden).
+const LADY_ID := "m44 - Diamanda (dragons)"
+const LADY := {"level": 12, "life": 75,
+	"cards": ["AVAS", "AVAS", "AVAS", "AVAS", "OUD2", "OUD2", "OUD2", "OUD2", "SMWB", "SMWB", "BUDG", "RDDG", "BLDG", "GRDG", "UNSM", "UNSM", "UNSM", "UNSM", "BNSH"],
+	"marks": {"OUD2": ["cast:insight"], "AVAS": ["cast:quake"], "BUDG": ["cast:quake"], "RDDG": ["cast:quake"], "UNSM": ["cast:burst", "cast:sting"]},
+	"champion": {"card": "OUD2", "power": 2, "toughness": 2, "flags": ["Trample", "NSS"]}}
 const PALE_LEVEL := 7
 const PALE_LIFE := 34
 ## Guardians whose battle script listens to the difficulty of the game.
@@ -420,7 +433,18 @@ static func finale_of(run_seed: int, faction: String) -> int:
 static func finale(profile: ELProfile, run_seed: int, faction: String, arena_roll: int) -> Dictionary:
 	return _named(profile, FINALS[finale_of(run_seed, faction)], arena_roll)
 
-static func keeper(profile: ELProfile, arena_roll: int) -> Dictionary: return _named(profile, KEEPER, arena_roll)
+## `lady`: rules 19, with her own book in place of the campaign's.
+static func keeper(profile: ELProfile, arena_roll: int, lady := true) -> Dictionary:
+	var result := _named(profile, KEEPER, arena_roll)
+	if result.is_empty() or not lady: return result
+	if LADY.cards.any(func(code: String) -> bool: return ELCatalog.rule(profile, code).is_empty()): return result
+	result.id = LADY_ID
+	result.level = LADY.level
+	result.health = LADY.life
+	result.cards.assign(LADY.cards)
+	for key: String in ["marks", "champion"]: result[key] = LADY[key].duplicate(true)
+	for key: String in ["scripts", "script_difficulty"]: result.erase(key)
+	return result
 
 static func _named(profile: ELProfile, entry: Dictionary, arena_roll: int) -> Dictionary:
 	var guardian := _opponent(profile, entry.source, arena_roll, entry if entry.has("cards") else {})

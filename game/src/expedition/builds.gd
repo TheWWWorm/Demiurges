@@ -238,7 +238,9 @@ static func arm(profile: ELProfile, opponent: Dictionary, kind: String, act: int
 	cards.sort()
 	var faction := str(opponent.faction)
 	var marks: Dictionary = opponent.get("marks", {})
-	for number in int(FOE_MARKS[kind][at]) + more:
+	# Who brings a champion of their own has inscribed the book as well.
+	var armed := opponent.has("champion")
+	for number in (0 if armed else int(FOE_MARKS[kind][at])) + more:
 		# The more copies of a page, the likelier it is the one.
 		var pool: Array[String] = []
 		for card: String in cards:
@@ -251,7 +253,7 @@ static func arm(profile: ELProfile, opponent: Dictionary, kind: String, act: int
 		marks[card].append(keys_now[random.randi_range(0, keys_now.size() - 1)])
 	if not marks.is_empty(): opponent.marks = marks
 	var size := int(FOE_CHAMPION[kind][at])
-	if size == 0: return
+	if size == 0 or armed: return
 	var best := ""
 	for card: String in cards:
 		if not is_creature(profile, card) or "NoAttack" in ELCatalog.flags(profile.table("CombatCreatures")[card]): continue

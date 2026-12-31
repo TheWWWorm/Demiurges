@@ -58,6 +58,8 @@ In Etherlords II, use **New hero** or **Edit hero** from the network lobby to op
 
 In Etherlords II, the host can set **Turn limit (s)** to 10–3600 seconds, or leave it at 0 for unlimited play. Attack and defence each get a fresh clock. At zero, the active player ends the phase with their current attack or defence choices.
 
+If the connection drops during a duel by room code, the game reconnects by itself for up to about two minutes and the duel goes on where it stopped. Both players can leave the game open and wait.
+
 Between Etherlords II rounds, select **Change deck** on the score screen if your hero has reserve spells. Select one spell in each column and swap them. The deck stays at 16 spells, with up to four copies of each spell. The host can set a separate **Deck change (s)** limit of 10–3600 seconds, or 0 for unlimited. When time runs out, your staged deck is confirmed for the next round.
 
 ### Rated games
@@ -73,7 +75,7 @@ Between Etherlords II rounds, select **Change deck** on the score screen if your
 - Only the first five rated games a day between the same two players count.
 - **Copy key** lets you use the same account on another device. Whoever has the key has the account. **Delete account** removes the nickname and its ratings for good.
 
-The server keeps the nickname, the ratings and the results, and for the Ether Expedition the choices of your last journey to beat each act's guardian. **Delete account** removes those too. Games by room code, on a LAN or by address are never rated, and neither are strategic games.
+The server keeps the nickname, the ratings and the results, and for the Ether Expedition the choices of your last journey to beat each act's guardian and of your best results on the scoreboards. **Delete account** removes those too. Games by room code, on a LAN or by address are never rated, and neither are strategic games.
 
 ### Round Table
 
@@ -144,7 +146,7 @@ The top bar shows the run seed. To replay a route, enter that number in **Seed**
 
 Open **Journey log** on the route or results screen to see which rooms you visited in each act. The log survives a checkpoint reload. Earlier acts in older checkpoints may lack room details.
 
-The results screen lets you inspect your last opponent and review the round and remaining enemy life when recorded. **Retry this seed** starts a fresh run with the same starter, seed, and route rules after you confirm. Your new choices still shape the run.
+The results screen lets you inspect your last opponent and review the round and remaining enemy life when recorded. **Retry this seed** starts a fresh run with the same starter, seed, and route rules. Your new choices still shape the run.
 
 Seven difficulty levels stand on the start screen, from **Traveller** to **Trial VI**. Each trial keeps the rules of those before it and adds a rule: opponents at full life, dearer merchants with shorter rests, hardier opponents, more experienced ones, stronger guardians and, last, the final guardians at full strength. On Traveller, opponents of the first two acts have 20% less life. All levels are open from the start. A win turns the level's medal gold for that hero.
 
@@ -156,9 +158,11 @@ The opponent who defeats you, or to whom you concede, waits in your **next journ
 
 Whoever beats an act's guardian may hold that gate on a later road, with the book, inscriptions, champion, relics, powers and life they had at that moment. This can be your own hero or **another player's**; both bear their player's name. The scout shows everything they bring. When you first enter the Expedition, the game asks for a nickname, the same one the rated games use. Without a connection you can play at once: the name is registered later, and only heroes already received can come. **Rivals** on the start screen explains this and shows your name.
 
-Three **Portal Shards** can be found on the way: one at a camp instead of resting, one in a treasure room instead of a relic, one with an elite who fights stronger for it. With all three, a **Portal** opens behind the last guardian. The journey counts as won even if you stop there. Beyond wait a camp and a merchant, an elite of the [Pale](pale), and [Diamanda](diamanda), who keeps the Portal.
+Three **Portal Shards** can be found on the way: one at a camp instead of resting, one in a treasure room instead of a relic, one with an elite who fights stronger for it. With all three, a **Portal** opens behind the last guardian. The journey counts as won even if you stop there. Beyond wait a camp and a merchant, an elite of the [Pale](pale), and [Diamanda](diamanda), who keeps the Portal. She is the hardest duel of the Expedition: she fights with creatures of the Pale and the four great dragons, rises once after death and grows stronger with every trial.
 
-The **daily road** on the start screen is the same for every player until midnight UTC: hero, spellbook, route, level and two rules of the day. You can take it as often as you like. It opens no books, earns no medals and has neither a returning enemy nor other players' heroes. Results are not sent anywhere; share the date and the result yourself.
+The **daily road** on the start screen is the same for every player until midnight UTC: hero, spellbook, route, level and two rules of the day. You can take it as often as you like. It opens no books, earns no medals and has neither a returning enemy nor other players' heroes. Your best result of the day goes to the day's scoreboard.
+
+Every journey earns **points**: 10 for a room passed, 40 for a duel won and up to 28 more for a quick one, 30 for an elite, 150, 300 and 450 for the guardians and 500 for the whole road. Each trial adds 20%. The results screen shows how they add up. **Records** on the start screen has today's scoreboard, the best journeys of all players, and **My daily roads**: the date, how far you came, your points and who stopped you. Scoreboards need a connection and a nickname; a result earned offline is sent later.
 
 **Past journeys** lists your last 50, with the book, the relics and the seed of each.
 
@@ -188,7 +192,7 @@ Press **Esc** to step back from the deck or spell comparison. From the list of s
 
 The game saves when you enter a room, make a choice, or finish a combat action. If saving a battle result fails, choose **Retry save** to keep the result before continuing. **Resume expedition** restores the current room, including the battlefield, hands, and phase of an unfinished duel. Older room-only saves resume from the duel's opening.
 
-If you already have a saved run, **Begin expedition** asks before replacing it. Choose **Keep saved expedition** to return to the starter and seed you entered.
+If you have an unfinished run, **Begin expedition** asks before replacing it. Choose **Keep saved expedition** to return to the starter and seed you entered.
 
 ## Replays
 

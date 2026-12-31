@@ -226,14 +226,20 @@ func _draw_entry(target: Control, entry: String, rect: Rect2) -> void:
 	if sheet == null or icon < 0: return
 	target.draw_texture_rect_region(sheet, rect, Rect2((icon / 5) * 50, (icon % 5) * 50, 50, 50))
 	target.draw_rect(rect, TAN, false, 1.0)
+	# The picture is the same at every level, so the level stands on it.
+	var level := RANKS[clampi(ELTableDraft.skill_rank(entry), 0, 2)]
+	var wide := serif_bold.get_string_size(level, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 8.0
+	var plate := Rect2(rect.end - Vector2(wide, 20), Vector2(wide, 20))
+	target.draw_rect(plate, Color(0.05, 0.04, 0.03, 0.88))
+	target.draw_rect(plate, TAN, false, 1.0)
+	target.draw_string(serif_bold, Vector2(plate.position.x, plate.end.y - 4), level, HORIZONTAL_ALIGNMENT_CENTER, wide, 17, WHITE)
 
 func tooltip_at(at: Vector2) -> String:
 	var target := hit(at)
 	if target[1] < 0: return ""
 	var entry := _entries(target[0])[target[1]]
 	if not ELTableDraft.is_skill(entry): return card_tooltip(entry)
-	var row := ELHeroSkills.definition(profile, ELTableDraft.skill_code(entry), ELTableDraft.skill_rank(entry))
-	return "%s\n%s" % [profile.text(str(row.get("Name", entry))), profile.text(str(row.get("Desc", "")))]
+	return ELHeroSkills.tooltip(profile, ELTableDraft.skill_code(entry), ELTableDraft.skill_rank(entry))
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or not event.is_pressed() or (event as InputEventKey).keycode not in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]: return

@@ -352,7 +352,7 @@ func _link_closed(reason: String) -> void:
 	view.network_duel = null
 	if not active(): return
 	var now := Time.get_ticks_msec()
-	if ending == "left": return _finish(1, reason)
+	if ending == "left" or (link.gave_up and not meeting.has("returning")): return _finish(1, reason)
 	if meeting.live and ending == "lost" and meeting.role == "guest" and not meeting.has("returning"):
 		meeting.returning = 0
 		meeting.until = now + RETURN_MSEC

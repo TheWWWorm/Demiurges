@@ -258,9 +258,62 @@ func _duel(profile: ELProfile, port: int) -> void:
 		await _clock_authority(host, guest, polls, tag)
 	for l in log: print("  ", l)
 	check(log.is_empty(), "%s duel no disconnects/desync" % tag)
+	if host.live and guest.live and not _room.is_empty(): await _broken_lines(host, guest, polls, tag, log)
 	if host.live and guest.live:
 		await _duel_rejoin(profile, port, tag, host, guest, log)
 	guest.close(); host.close()
+
+## Breaks a player's line to the relay, which then knows of it or does not.
+func _cut(link: ELNetworkDuel, is_host: bool, silently: bool) -> void:
+	var peer := link._peer as ELRelayPeer
+	if _local_relay == null:
+		# A real server: the connection is left open and forgotten, or let go.
+		if silently: _forgotten.append(peer._socket)
+		peer._socket = WebSocketPeer.new()
+		peer._drop_all()
+		return
+	_local_relay.cut(_room, is_host, silently)
+	if not silently: return
+	# As if the silence had already lasted.
+	peer._answers = true
+	peer._heard_at = Time.get_ticks_msec() - ELRelayPeer.SILENCE_MSEC
+
+var _forgotten: Array[WebSocketPeer] = []
+
+## A line that breaks under a running duel is mended by the game itself,
+## whichever side it was and also when nobody was told that it broke.
+func _broken_lines(host: ELNetworkDuel, guest: ELNetworkDuel, polls: Array[Callable], tag: String, log: Array) -> void:
+	var mended := func() -> bool: return not host.returning() and not guest.returning() and host._rejoin_deadline == 0 and host._remote != 0 and guest._remote != 0 and host._digest() == guest._digest() and host._sequence == guest._sequence
+	for what: String in ["guest", "host", "guest silently", "host silently"]:
+		var is_host := what.begins_with("host")
+		var broken := host if is_host else guest
+		var board := guest.duel
+		_cut(broken, is_host, what.ends_with("silently"))
+		var noticed: bool = await _wait(func(): return broken.returning(), polls, 10.0)
+		var back: bool = await _wait(mended, polls, 20.0)
+		check(noticed and back and host.live and guest.live and guest.duel == board, "%s duel goes on after the %s was cut off (%s)" % [tag, what, [noticed, back, guest.duel == board, log]])
+		if not back: return
+		var steps: int = await _phases(host, guest, polls, 2)
+		check(steps >= 1 and host._digest() == guest._digest(), "%s duel plays on in sync after that (%d phases)" % [tag, steps])
+	# Something the guest did that never arrived: the host's state counts.
+	var guard := 0
+	while host.duel.phase != ELDuel.Phase.FINISHED and host.duel.active_side() == 0 and guard < 6:
+		guard += 1
+		host.duel.end_phase()
+		var target := host._sequence
+		await _wait(func(): return guest._sequence == target and guest._pending.is_empty(), polls, 5.0)
+	if host.duel.active_side() == 1 and _local_relay != null:
+		_local_relay.cut(_room, false, true)
+		guest.duel.end_phase()
+		await _wait(func(): return false, polls, 0.3)
+		(guest._peer as ELRelayPeer)._answers = true
+		(guest._peer as ELRelayPeer)._heard_at = Time.get_ticks_msec() - ELRelayPeer.SILENCE_MSEC
+		await _wait(func(): return guest.returning(), polls, 10.0)
+		var back: bool = await _wait(mended, polls, 20.0)
+		check(back and host._digest() == guest._digest(), "%s duel takes the host's state when an action was lost" % tag)
+		var steps: int = await _phases(host, guest, polls, 2)
+		check(steps >= 1 and host._digest() == guest._digest(), "%s duel plays on after a lost action (%d phases)" % [tag, steps])
+	check(log.is_empty(), "%s duel nobody was thrown out by a broken line %s" % [tag, log])
 
 ## The host owns the turn clock: a guest that never ends its timed-out
 ## phase (here it keeps no clock at all) has it ended by the host.
@@ -953,16 +1006,21 @@ class LocalRelay:
 			return
 		var host := _peer(room, 1)
 		var id := 1
+		var seat := String(query.get("seat", ""))
 		if role == "host":
 			if not host.is_empty():
-				ws.close(4409, "This room is already hosted.")
-				return
+				if not _sits(host, seat):
+					ws.close(4409, "This room is already hosted.")
+					return
+				_replace(host)
 			_rooms[room] = {"max": clampi(int(query.get("max", "1")), 1, 8), "refuse": false, "next": 2}
 		else:
 			if host.is_empty():
 				ws.close(4404, "No game is hosted in this room.")
 				return
 			var settings: Dictionary = _rooms[room]
+			for other: Dictionary in _in_room(room):
+				if int(other.id) > 1 and _sits(other, seat): _replace(other)
 			if settings.refuse or _in_room(room).size() - 1 >= int(settings.max):
 				ws.close(4403, "This room is full.")
 				return
@@ -970,10 +1028,28 @@ class LocalRelay:
 			settings.next = id + 1
 		s.room = room
 		s.id = id
+		s.seat = seat
 		ws.send_text(JSON.stringify({"t": "welcome", "id": id}))
 		if id != 1: host.ws.send_text(JSON.stringify({"t": "join", "id": id}))
 
+	func _sits(s: Dictionary, seat: String) -> bool:
+		return not seat.is_empty() and s.get("seat", "") == seat
+
+	func _replace(s: Dictionary) -> void:
+		_left(s)
+		s.ws.close(4002, "Replaced by a new connection.")
+
+	## Breaks a player's line: at once, or so that nobody is told of it.
+	func cut(room: String, host: bool, silently := false) -> void:
+		for s: Dictionary in _in_room(room):
+			if (int(s.id) == 1) != host: continue
+			if silently: s.deaf = true
+			else: s.ws.close(4999, "Cut by the check.")
+
 	func _control(s: Dictionary, text: String) -> void:
+		if text == ELRelayPeer.PING:
+			if not s.get("deaf", false): s.ws.send_text(ELRelayPeer.PONG)
+			return
 		if int(s.id) != 1: return
 		var control: Variant = JSON.parse_string(text)
 		if not control is Dictionary: return
@@ -983,13 +1059,14 @@ class LocalRelay:
 			if not guest.is_empty() and int(guest.id) > 1: guest.ws.close(4000, "Removed by the host.")
 
 	func _route(s: Dictionary, bytes: PackedByteArray) -> void:
-		if bytes.size() < ELRelayPeer.HEADER: return
+		if bytes.size() < ELRelayPeer.HEADER or s.get("deaf", false): return
 		var target := bytes.decode_u32(0)
 		var from := int(s.id)
 		bytes.encode_u32(0, from)
 		for other: Dictionary in _in_room(s.room):
 			if other == s: continue
 			var to := int(other.id)
+			if other.get("deaf", false): continue
 			if (from != 1 and to == 1 and target == 1) or (from == 1 and (target == 0 or target == to)):
 				other.ws.put_packet(bytes)
 

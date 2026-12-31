@@ -138,6 +138,39 @@ func _show_finale(screen: ELExpeditionScreen, profile: ELProfile, preset: String
 
 var _own_name: Array = []
 
+## The scoreboards with made-up players, and a few days of one's own.
+func _show_records(screen: ELExpeditionScreen, profile: ELProfile, board: String) -> void:
+	ELExpeditionLegacy.path = "user://expedition-legacy-capture.json"
+	DirAccess.remove_absolute(ELExpeditionLegacy.path)
+	for back in 9:
+		var date := Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system()) - back * 86400)
+		for attempt in 1 + back % 2:
+			var run := ELExpeditionDaily.create(profile, date)
+			run.begun = back * 10 + attempt
+			while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
+			for room in 1 + (back * 3) % 7:
+				run.choose_node(run.available()[0])
+				if room < (back * 3) % 7 and not _settle_room(run): break
+			_lose(run)
+			ELExpeditionLegacy.note(run)
+	var rivals := ELExpeditionRivals.new()
+	rivals.profile = profile
+	root.add_child(rivals)
+	var books := ELExpeditionRun.books(profile)
+	for day: String in [ELExpeditionDaily.today(), ELExpeditionRivals.ROADS]:
+		var rows := []
+		for index in 14:
+			rows.append({"name": ["Konnar", "Мирабель", "Steel-100", "Eileen of Vern", "Diamanda", "Странник"][index % 6] + ("" if index < 6 else str(index)), "score": 3620 - index * 241, "act": 4 if index == 0 else clampi(4 - index / 3, 1, 3), "floor": 3 if index == 0 else 8 - index % 8, "won": index < 3, "beyond": index == 0,
+				"trial": index % 7, "preset": str(books[index % books.size()].id), "you": index == 4})
+		rivals.boards[day] = {"rows": rows, "total": 37, "own": {"place": 5, "score": rows[4].score}}
+		rivals._boards_at[day] = Time.get_ticks_msec() + 3600000
+	screen.rivals = rivals
+	if ELExpeditionRivals.saved_name().is_empty(): ELLadder.keep_name("Diamanda", true)
+	screen.show_run(null)
+	screen._open_view("daily" if board.is_empty() else "board")
+	screen._board = board
+	screen._refresh()
+
 func _show_rivals(screen: ELExpeditionScreen, nickname: String) -> void:
 	var rivals := ELExpeditionRivals.new()
 	rivals.profile = screen.profile
@@ -465,6 +498,10 @@ func _run() -> void:
 			screen.show_run(null)
 			screen._open_view("history")
 			screen._refresh(),
+		"records-today": func(): _show_records(screen, profile, "today"),
+		"records-roads": func(): _show_records(screen, profile, "roads"),
+		"records-days": func(): _show_records(screen, profile, "days"),
+		"daily-board": func(): _show_records(screen, profile, ""),
 		"returning": func(): screen.show_run(_haunted(profile, preset, "fight")),
 		"returning-room": func():
 			var run := _haunted(profile, preset, "fight")
@@ -508,6 +545,9 @@ func _run() -> void:
 			screen.show_run(run),
 		"portal": func(): screen.show_run(_beyond(profile, preset, false)),
 		"portal-road": func(): screen.show_run(_beyond(profile, preset, true)),
+		"portal-keeper": func():
+			screen.show_run(_beyond(profile, preset, true))
+			screen._show_guardian(4),
 		"portal-lost": func():
 			var run := _beyond(profile, preset, true)
 			_enter_kind(run, "boss")

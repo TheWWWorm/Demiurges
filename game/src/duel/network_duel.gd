@@ -16,7 +16,7 @@ signal chat_posted(side: int, text: String)
 ## player's; what this player sends with send_emote is not announced here.
 signal emote_received(side: int, id: String)
 signal closed(reason: String)
-## Shown over a running duel: the guest dropped, or came back.
+## Shown over a running duel: a player dropped, or came back.
 signal connection_notice(text: String)
 
 const PORT := 27184
@@ -25,6 +25,12 @@ const MAX_PACKET := 4096
 ## A rejoining guest receives the whole match in one message.
 const MAX_RESUME := 512 * 1024
 const REJOIN_SECONDS := 120
+## How long this side tries to get back into a room of the relay by itself
+## when its own line breaks. The other side waits REJOIN_SECONDS for it.
+const RETURN_SECONDS := 110
+const RETURN_PAUSE_MSEC := 2000
+## An attempt that has not led back into the duel by then is given up.
+const RETURN_ATTEMPT_MSEC := 15000
 const TOKEN_PATH := "user://network_token.txt"
 const MAX_PENDING := 128
 const MAX_CHAT_LENGTH := 240
@@ -149,6 +155,15 @@ var _discovery: ELNetworkDiscovery
 var _guest_token := ""
 ## While above zero the host keeps the duel for a guest whose connection dropped.
 var _rejoin_deadline := 0
+## While above zero this side's own line is broken and it is on its way back.
+var _return_deadline := 0
+var _return_at := 0
+## It looked for the way back all that time, in vain.
+var gave_up := false
+## This player's secret in the relay's room (ELRelayPeer.new_seat).
+var _seat := ""
+## The host's state of the duel, until the last commands have been shown.
+var _resume_state := {}
 ## Connections of ended duels whose goodbye is still on its way.
 static var _parting: Array[ENetMultiplayerPeer] = []
 ## The peer whose connection ended in this poll, until its last packets are read.
@@ -197,7 +212,7 @@ func host(data: ELProfile, port: int, deck: String, arena: String, resource_leve
 	_rounds = rounds
 	_turn_seconds = turn_seconds
 	_deck_seconds = deck_seconds
-	var result := (_peer as ELRelayPeer).host_room(relay_room, 1) if _peer is ELRelayPeer else (_peer as ENetMultiplayerPeer).create_server(port, 1)
+	var result := (_peer as ELRelayPeer).host_room(relay_room, 1, _seat) if _peer is ELRelayPeer else (_peer as ENetMultiplayerPeer).create_server(port, 1)
 	if result != OK:
 		close()
 		return result
@@ -216,7 +231,7 @@ func join(data: ELProfile, address: String, port: int) -> Error:
 		if ELRelayPeer.clean_code(relay_room) != relay_room: return ERR_INVALID_PARAMETER
 	elif address.is_empty() or address.length() > 253 or port < 1024 or port > 65535: return ERR_INVALID_PARAMETER
 	_open(data, 1)
-	var result := (_peer as ELRelayPeer).join_room(relay_room) if _peer is ELRelayPeer else (_peer as ENetMultiplayerPeer).create_client(address, port)
+	var result := (_peer as ELRelayPeer).join_room(relay_room, _seat) if _peer is ELRelayPeer else (_peer as ENetMultiplayerPeer).create_client(address, port)
 	if result != OK: close()
 	else:
 		_remote = MultiplayerPeer.TARGET_PEER_SERVER
@@ -304,6 +319,10 @@ func _open(data: ELProfile, side: int) -> void:
 	local_side = side
 	recording = ELDuelRecording.new() if data.id == "el2" else null
 	if recording != null: recording.local_side = side
+	_seat = ELRelayPeer.new_seat() if not relay_room.is_empty() else ""
+	_make_peer()
+
+func _make_peer() -> void:
 	_peer = ELRelayPeer.new() if not relay_room.is_empty() else ENetMultiplayerPeer.new()
 	_peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE
 	_peer.peer_connected.connect(_connected)
@@ -312,6 +331,8 @@ func _open(data: ELProfile, side: int) -> void:
 func _connected(id: int) -> void:
 	if local_side != 0: return
 	_stop_discovery()
+	# The guest is back before anybody noticed that they were gone.
+	if live and _remote != 0 and _remote != id: _lost = _remote
 	_settle_loss()
 	_remote = id
 	_ready_deadline = Time.get_ticks_msec() + 15000
@@ -341,6 +362,62 @@ func _settle_loss() -> void:
 		_departure = "The other player disconnected."
 		ending = "left" if local_side == 0 else "lost"
 
+## Whether the duel outlives this side's own connection.
+func _can_return() -> bool:
+	return live and _peer is ELRelayPeer and _failure.is_empty() and _departure.is_empty() and match_state != null and not match_state.finished()
+
+## Whether this side's own line is broken and being mended.
+func returning() -> bool: return _return_deadline > 0
+
+func _begin_return() -> void:
+	var now := Time.get_ticks_msec()
+	_lost = 0
+	_remote = 0
+	_remote_emotes = false
+	_joining = false
+	_resuming = false
+	_resume_due = false
+	_resume_state = {}
+	_turning_away = false
+	_ready_deadline = 0
+	_peer.close()
+	_return_at = now + RETURN_PAUSE_MSEC
+	if _return_deadline == 0:
+		_return_deadline = now + RETURN_SECONDS * 1000
+		_return_at = now
+	# Whoever hosts keeps the duel for the guest, who has lost the room too.
+	if local_side == 0: _rejoin_deadline = maxi(_rejoin_deadline, now + REJOIN_SECONDS * 1000)
+	connection_notice.emit("The connection was lost. Trying to return to the duel…")
+
+## The next step on the way back into the room.
+func _step_return() -> void:
+	var now := Time.get_ticks_msec()
+	if now > _return_deadline:
+		_return_deadline = 0
+		gave_up = true
+		_departure = "The connection to the other player closed."
+		ending = "lost"
+		return
+	match _peer.get_connection_status():
+		MultiplayerPeer.CONNECTION_DISCONNECTED:
+			if _remote != 0 or _joining: return _begin_return()
+			if now < _return_at: return
+			_return_at = now + RETURN_PAUSE_MSEC
+			_ready_deadline = now + RETURN_ATTEMPT_MSEC
+			_make_peer()
+			if local_side == 0: (_peer as ELRelayPeer).host_room(relay_room, 1, _seat)
+			else:
+				_remote = MultiplayerPeer.TARGET_PEER_SERVER
+				_joining = true
+				_resuming = true
+				(_peer as ELRelayPeer).join_room(relay_room, _seat)
+		MultiplayerPeer.CONNECTION_CONNECTED:
+			if local_side != 0: return
+			_return_deadline = 0
+			_rejoin_deadline = now + REJOIN_SECONDS * 1000
+			if _remote == 0: _ready_deadline = 0
+			connection_notice.emit("The connection is back. Waiting for the other player.")
+
 func poll(allow_action: bool, advance_phase := Callable()) -> void:
 	if _peer == null: return
 	_peer.poll()
@@ -352,7 +429,8 @@ func poll(allow_action: bool, advance_phase := Callable()) -> void:
 	if _joining and connection == MultiplayerPeer.CONNECTION_CONNECTED:
 		_joining = false
 		_send(["hello", VERSION, rules_id(profile), player_token()])
-	if connection == MultiplayerPeer.CONNECTION_DISCONNECTED and _departure.is_empty():
+	var broken := connection == MultiplayerPeer.CONNECTION_DISCONNECTED and _can_return()
+	if connection == MultiplayerPeer.CONNECTION_DISCONNECTED and _departure.is_empty() and not broken:
 		var reason: String = (_peer as ELRelayPeer).close_reason if _peer is ELRelayPeer else ""
 		if local_side == 1 and live: reason = "The connection to the other player closed. Join the host again to continue the duel."
 		_departure = reason if not reason.is_empty() else "The connection to the other player closed."
@@ -367,12 +445,17 @@ func poll(allow_action: bool, advance_phase := Callable()) -> void:
 		elif _rejoin_deadline > 0: _drop_rejoiner()
 		else: _failure = "Invalid network message."
 		if not _failure.is_empty() or _peer == null: break
+	# A goodbye read just now ends the duel; a line that only broke does not.
+	if broken and _return_deadline == 0 and _can_return(): _begin_return()
+	if _return_deadline > 0 and _failure.is_empty() and _departure.is_empty(): _step_return()
 	_settle_loss()
 	if _ready_deadline > 0 and Time.get_ticks_msec() > _ready_deadline:
-		if _rejoin_deadline > 0: _drop_rejoiner()
+		if _return_deadline > 0: _begin_return()
+		elif _rejoin_deadline > 0: _drop_rejoiner()
 		else: _failure = "The other player did not finish connecting."
 	if _failure.is_empty() and _departure.is_empty() and building_sealed() and sealed_deck.closed(): confirm_sealed()
-	if _rejoin_deadline > 0 and _failure.is_empty():
+	if not _resume_state.is_empty() and _pending.is_empty() and allow_action and _failure.is_empty(): _take_resume()
+	if _rejoin_deadline > 0 and _return_deadline == 0 and _failure.is_empty():
 		if _resume_due and _pending.is_empty(): _send_resume()
 		elif Time.get_ticks_msec() > _rejoin_deadline:
 			_failure = "The other player did not rejoin."
@@ -383,7 +466,7 @@ func poll(allow_action: bool, advance_phase := Callable()) -> void:
 			if command[0] == "next": _receive_round_ready(command)
 			elif command[0] == "timeout": _apply_timeout(command)
 			else: _apply_remote(command)
-		elif _departure.is_empty(): _tick_turn_clock(advance_phase)
+		elif _departure.is_empty() and (local_side == 0 or _return_deadline == 0): _tick_turn_clock(advance_phase)
 		if _failure.is_empty() and _deck_deadline > 0 and Time.get_ticks_msec() >= _deck_deadline:
 			continue_round()
 		if _failure.is_empty() and _departure.is_empty() and _local_ready and _remote_ready:
@@ -457,8 +540,13 @@ func _receive(packet: Array) -> void:
 			offer_received.emit(_resource_level, _arena, _rounds, _turn_seconds, _deck_seconds)
 			_enable_chat()
 		"resume":
-			if local_side != 1 or not _resuming or duel != null or packet.size() != 2 or not packet[1] is Dictionary: return _invalid()
+			if local_side != 1 or not _resuming or (duel != null and _return_deadline == 0) or packet.size() != 2 or not packet[1] is Dictionary: return _invalid()
 			_resuming = false
+			if _return_deadline > 0:
+				# What the host had already done is shown to its end first.
+				_ready_deadline = Time.get_ticks_msec() + RETURN_ATTEMPT_MSEC
+				_resume_state = packet[1]
+				return
 			if not _restore(packet[1]):
 				_failure = "Could not continue the duel. Use the same Demiurges version and game edition."
 				return
@@ -562,6 +650,37 @@ func _send_resume() -> void:
 	_peer.set_target_peer(_remote)
 	if _peer.put_packet(bytes) != OK: _drop_rejoiner()
 
+## Back in the room after this side's line broke. The duel on the screen goes
+## on where nothing was missed; otherwise the host's state takes its place.
+func _take_resume() -> void:
+	var state := _resume_state
+	_resume_state = {}
+	var ready := _local_ready
+	var same: bool = state.get("digest") == _digest() and state.get("sequence") is float and int(state.sequence) == _sequence and state.get("round_index") is float and int(state.round_index) == _round_index
+	if same:
+		var clock: Variant = state.get("clock")
+		if clock is Array and clock.size() == 3 and ELLuaSave._integer(clock[2], 0, MAX_TURN_SECONDS * 1000) and clock[0] == duel.turn_serial and clock[1] == duel.phase:
+			_clock_phase = Vector2i(duel.turn_serial, duel.phase)
+			_clock_deadline = Time.get_ticks_msec() + int(clock[2])
+		var next: Variant = state.get("next")
+		if state.get("ready") is Array and state.ready.size() == 2 and state.ready[0] == true and next is Array and next.size() == 2:
+			_remote_ready = true
+			if next[0] != null: _next_presets[0] = _next_preset(0, next[0])
+	else:
+		if duel.gate == self: duel.gate = null
+		if not _restore(state):
+			_failure = "Could not continue the duel. Use the same Demiurges version and game edition."
+			return
+	_return_deadline = 0
+	_ready_deadline = 0
+	_send(["resumed", _digest()])
+	_enable_chat()
+	if not same: _start()
+	elif ready and state.get("ready") is Array and state.ready.size() == 2 and state.ready[1] == false:
+		# The word that this player goes on to the next round was lost.
+		_send(["next", match_state.played, _sequence, _digest(), _next_choice(local_side)])
+	connection_notice.emit("The connection is back.")
+
 func _restore(state: Dictionary) -> bool:
 	for key in ["match", "duel", "sequence", "round_index", "first_attacker", "settings", "ready", "next", "digest"]:
 		if not state.has(key): return false
@@ -636,7 +755,7 @@ func _enable_chat() -> void:
 	chat_opened.emit()
 
 func can_chat() -> bool:
-	return _chat_enabled and _failure.is_empty() and _departure.is_empty()
+	return _chat_enabled and _failure.is_empty() and _departure.is_empty() and _return_deadline == 0
 
 func send_chat(value: String) -> bool:
 	if not can_chat() or value.length() > MAX_CHAT_LENGTH: return false
@@ -885,12 +1004,16 @@ func _send(packet: Array) -> void:
 	if _peer == null or _remote == 0: return
 	_peer.set_target_peer(_remote)
 	if _peer.put_packet(JSON.stringify(packet).to_utf8_buffer()) != OK:
-		_failure = "The network message could not be sent."
+		# The next poll finds the line closed and mends it.
+		if _can_return(): _peer.close()
+		else: _failure = "The network message could not be sent."
 
 ## Rule calls from the UI use the same gate as commands received from the
 ## other peer. Neither peer can apply a command on behalf of the other.
 func gate_check(target: ELDuel, action: Dictionary) -> bool:
 	var side := (_applying_side if _applying_side >= 0 else 1 - local_side) if _applying else local_side
+	# What a guest does without a line would be lost: the host's state counts.
+	if not _applying and local_side == 1 and _return_deadline > 0: return false
 	return live and (_applying or _departure.is_empty()) and target == duel and action.get("side") == side and FIELDS.has(action.get("kind")) and duel.active_side() == side
 
 func gate_done(target: ELDuel, action: Dictionary, ok: bool) -> void:
@@ -992,6 +1115,9 @@ func close(at_exit := false) -> void:
 	_departure = ""
 	_guest_token = ""
 	_rejoin_deadline = 0
+	_return_deadline = 0
+	_resume_state = {}
+	_seat = ""
 	_resume_due = false
 	_resuming = false
 	_resume_digest = ""

@@ -31,6 +31,17 @@ const MAX_BUFFERED := 48 * 1024 * 1024
 const PARTIAL_MSEC := 60000
 ## Frames read per poll; the rest wait for the next one.
 const FRAMES_PER_POLL := 512
+## A line on which nobody says anything is ended on the way after a minute or
+## two, and a player may well think that long. So this word goes out now and
+## then, and the relay answers it. (WebSocketPeer has a heartbeat of its own,
+## but not in a browser, and it takes a long loading screen for a dead line.)
+const PING := "ping"
+const PONG := "pong"
+const PING_MSEC := 20000
+## A relay that has answered before and is not heard for this long is gone.
+const SILENCE_MSEC := 50000
+## Time in which the game did not look at the line does not count as silence.
+const STALL_MSEC := 1000
 
 var close_reason := ""
 var _socket := WebSocketPeer.new()
@@ -49,6 +60,11 @@ var _left: Array[int] = []
 var _partial := {}
 var _buffered := 0
 var _queued_by := {}
+var _ping_at := 0
+var _heard_at := 0
+var _polled_at := 0
+## Older relays do not answer.
+var _answers := false
 
 ## The relay address; DEMIURGES_RELAY overrides it for a local test server.
 static func relay_url() -> String:
@@ -69,13 +85,18 @@ static func clean_code(text: String) -> String:
 		if not CODE_LETTERS.contains(letter): return ""
 	return code
 
-func host_room(code: String, max_guests: int) -> Error:
+## `seat` is this player's secret for the room (new_seat), the same each time
+## they come back to it: a new connection then takes the place of an old one
+## that the relay still believes to be alive.
+func host_room(code: String, max_guests: int, seat := "") -> Error:
 	_server = true
-	return _connect("%s?room=%s&role=host&max=%d&v=%d" % [relay_url(), code, max_guests, VERSION])
+	return _connect("%s?room=%s&role=host&max=%d&v=%d%s" % [relay_url(), code, max_guests, VERSION, "" if seat.is_empty() else "&seat=" + seat])
 
-func join_room(code: String) -> Error:
+func join_room(code: String, seat := "") -> Error:
 	_server = false
-	return _connect("%s?room=%s&role=guest&v=%d" % [relay_url(), code, VERSION])
+	return _connect("%s?room=%s&role=guest&v=%d%s" % [relay_url(), code, VERSION, "" if seat.is_empty() else "&seat=" + seat])
+
+static func new_seat() -> String: return Crypto.new().generate_random_bytes(16).hex_encode()
 
 func _connect(url: String) -> Error:
 	_socket.inbound_buffer_size = BUFFER
@@ -99,14 +120,28 @@ func _poll() -> void:
 	while _socket.get_available_packet_count() > 0 and read < FRAMES_PER_POLL and _status != CONNECTION_DISCONNECTED:
 		read += 1
 		var bytes := _socket.get_packet()
+		_heard_at = Time.get_ticks_msec()
 		if _socket.was_string_packet(): _control(bytes.get_string_from_utf8())
 		else: _frame(bytes)
 	_expire(Time.get_ticks_msec())
+	_keep_alive(Time.get_ticks_msec())
 	if _socket.get_available_packet_count() > 0 and _status != CONNECTION_DISCONNECTED: return
 	if _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED and _status != CONNECTION_DISCONNECTED:
 		close_reason = _socket.get_close_reason()
 		if close_reason.is_empty() and _id == 0: close_reason = "Could not reach the room. Check the code."
 		_drop_all()
+
+func _keep_alive(now: int) -> void:
+	var stalled := now - _polled_at
+	_polled_at = now
+	if _status != CONNECTION_CONNECTED or _socket.get_ready_state() != WebSocketPeer.STATE_OPEN: return
+	if stalled > STALL_MSEC: _heard_at += stalled
+	if now >= _ping_at:
+		_ping_at = now + PING_MSEC
+		_socket.send_text(PING)
+	if not _answers or now - _heard_at < SILENCE_MSEC: return
+	_socket.close()
+	_drop_all()
 
 func _drop_left() -> void:
 	var gone := _left
@@ -117,6 +152,9 @@ func _drop_left() -> void:
 		peer_disconnected.emit(id)
 
 func _control(text: String) -> void:
+	if text == PONG:
+		_answers = true
+		return
 	var message: Variant = JSON.parse_string(text)
 	if not message is Dictionary: return
 	var id := int(message.get("id", 0))
@@ -124,6 +162,7 @@ func _control(text: String) -> void:
 		"welcome":
 			_id = id
 			_status = CONNECTION_CONNECTED
+			_heard_at = Time.get_ticks_msec()
 			if not _server:
 				_peers[1] = true
 				peer_connected.emit(1)

@@ -4,12 +4,14 @@ extends RefCounted
 ## and the opponent who ended the latest one. That opponent waits on the next
 ## road with the fallen hero's book beside them. And, for each act, the hero who
 ## last beat its guardian (past_self.gd), and other players' heroes who were
-## fetched to hold one (rivals.gd).
+## fetched to hold one (rivals.gd). And how far each daily road was walked.
 
 const FORMAT := "etherlords-expedition-legacy"
 const KEPT := 50
 ## Other players' heroes already met, so that they do not come again soon.
 const SEEN := 60
+## Daily roads remembered: a year and a bit.
+const DAYS := 400
 const MAX_BYTES := 1024 * 1024
 const FOE_KEYS := ["id", "title", "faction", "hero", "shape", "kind", "cards", "skills", "specialization", "arena", "level", "health",
 	"scripts", "script_variables", "script_difficulty", "strategy_id", "strategy_title", "strategy_hint", "marks", "champion"]
@@ -17,7 +19,7 @@ const FOE_KEYS := ["id", "title", "faction", "hero", "shape", "kind", "cards", "
 static var path := "user://expedition-legacy.json"
 
 static func _file() -> Dictionary:
-	var result := {"history": [], "nemesis": {}, "selves": {}, "guests": {}, "seen": [], "fallen": {}, "outbox": {}}
+	var result := {"history": [], "nemesis": {}, "selves": {}, "guests": {}, "seen": [], "fallen": {}, "outbox": {}, "days": {}, "scores": {}}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null or file.get_length() > MAX_BYTES: return result
 	var raw: Variant = JSON.parse_string(file.get_as_text())
@@ -25,8 +27,15 @@ static func _file() -> Dictionary:
 	raw = ELMatchSave._integers(raw)
 	if raw.get("history") is Array: result.history = raw.history.filter(func(row: Variant) -> bool: return valid_entry(row))
 	if raw.get("nemesis") is Dictionary: result.nemesis = raw.nemesis
-	for key: String in ["selves", "guests", "outbox", "fallen"]:
+	for key: String in ["selves", "guests", "outbox", "fallen", "scores"]:
 		if raw.get(key) is Dictionary: result[key] = raw[key]
+	if raw.get("days") is Dictionary:
+		for date: Variant in raw.days:
+			if ELExpeditionDaily.valid_date(date) and _valid_day(raw.days[date]): result.days[date] = raw.days[date]
+	else:
+		# Daily roads walked before they had a table of their own.
+		for row: Dictionary in result.history:
+			if ELExpeditionDaily.valid_date(row.daily): _note_day(result.days, row)
 	if raw.get("seen") is Array: result.seen = raw.seen.filter(func(id: Variant) -> bool: return id is String)
 	return result
 
@@ -74,6 +83,49 @@ static func sent(act: String, account: Dictionary) -> void:
 	if JSON.stringify(data.outbox.get(act)) != JSON.stringify(account): return
 	data.outbox.erase(act)
 	_write(data)
+
+## The daily roads walked, the latest first: {date, tries, score (-1 where it was
+## not counted), act, floor, won, beyond, preset, difficulty, foe} of the best try.
+static func days() -> Array:
+	var kept: Dictionary = _file().days
+	var dates := kept.keys()
+	dates.sort()
+	dates.reverse()
+	return dates.map(func(date: String) -> Dictionary: return {"date": date}.merged(kept[date]))
+
+static func _note_day(kept: Dictionary, row: Dictionary) -> void:
+	var before: Dictionary = kept.get(row.daily, {})
+	var now := {"tries": int(before.get("tries", 0)) + 1, "score": int(row.get("score", -1))}
+	for key: String in ["act", "floor", "won", "beyond", "preset", "difficulty", "foe"]: now[key] = row[key]
+	var rank := func(day: Dictionary) -> Array: return [int(day.score), int(day.beyond), int(day.won), int(day.act), int(day.floor)]
+	if not before.is_empty() and rank.call(before) >= rank.call(now):
+		before.tries = now.tries
+		return
+	kept[row.daily] = now
+	if kept.size() > DAYS: kept.erase(kept.keys().min())
+
+static func _valid_day(row: Variant) -> bool:
+	if row is not Dictionary: return false
+	for key: String in ["tries", "score", "act", "floor"]:
+		if row.get(key) is not int: return false
+	for key: String in ["preset", "difficulty", "foe"]:
+		if row.get(key) is not String: return false
+	return row.get("won") is bool and row.get("beyond") is bool and row.difficulty in ELExpeditionTrials.LEVELS
+
+## Results still to be told to the server, {the day, or "" for an ordinary
+## journey: {points, told}}: of each only the best.
+static func scores() -> Dictionary: return _file().scores
+
+static func score_sent(board: String, points: int) -> void:
+	var data := _file()
+	if int(data.scores.get(board, {}).get("points", -1)) != points: return
+	data.scores.erase(board)
+	_write(data)
+
+## Whether anything waits to be told to the server.
+static func owes() -> bool:
+	var data := _file()
+	return not data.outbox.is_empty() or not data.scores.is_empty()
 
 static func _at_gates(profile: ELProfile, saved: Dictionary) -> Dictionary:
 	var result := {}
@@ -125,6 +177,9 @@ static func note(run: ELExpeditionRun) -> void:
 		if not data.history.any(func(row: Dictionary) -> bool: return row.id == entry.id):
 			data.history.push_front(entry)
 			data.history = data.history.slice(0, KEPT)
+			if not run.daily.is_empty(): _note_day(data.days, entry)
+			if entry.has("score") and entry.score > int(data.scores.get(run.daily, {}).get("points", 0)):
+				data.scores[run.daily] = {"points": entry.score, "told": ELExpeditionScore.told(run)}
 			var grudge := run.grudge()
 			if not grudge.is_empty():
 				data.nemesis = grudge
@@ -138,10 +193,13 @@ static func note(run: ELExpeditionRun) -> void:
 static func entry_of(run: ELExpeditionRun) -> Dictionary:
 	var foe := run.opponent_at(run.current)
 	var room: Dictionary = run._nodes.get(run.current, {})
-	return {"id": "%d-%d" % [run.begun, run.seed_value], "when": int(Time.get_unix_time_from_system()), "preset": str(run.preset.id), "difficulty": run.difficulty,
+	var score := ELExpeditionScore.of(run)
+	var result := {"id": "%d-%d" % [run.begun, run.seed_value], "when": int(Time.get_unix_time_from_system()), "preset": str(run.preset.id), "difficulty": run.difficulty,
 		"won": run.phase == "won" or run.act > ELExpeditionRun.ACTS, "beyond": run.act > ELExpeditionRun.ACTS and run.phase == "won", "act": run.act, "floor": int(room.get("floor", 0)), "seed": run.seed_value,
 		"foe": str(foe.get("title", "")), "relics": run.relics.duplicate(), "champion": run._champion_text(), "deck": run.deck.duplicate(),
 		"marks": run.engravings.duplicate(true), "daily": run.daily, "shards": run.shards.size()}
+	if not score.is_empty(): result.score = int(score.points)
+	return result
 
 static func valid_entry(row: Variant) -> bool:
 	if row is not Dictionary: return false
@@ -151,6 +209,7 @@ static func valid_entry(row: Variant) -> bool:
 		if row.get(key) is not bool: return false
 	for key: String in ["when", "act", "floor", "seed", "shards"]:
 		if row.get(key) is not int: return false
+	if row.get("score", 0) is not int: return false
 	for key: String in ["relics", "deck"]:
 		if row.get(key) is not Array or not row[key].all(func(id: Variant) -> bool: return id is String): return false
 	return row.difficulty in ELExpeditionTrials.LEVELS and row.get("marks") is Dictionary and row.deck.size() <= ELExpeditionRun.MAX_DECK

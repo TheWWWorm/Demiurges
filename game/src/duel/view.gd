@@ -1044,7 +1044,8 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 	# with Buttons/Combat02.wav on the effects volume, once, as the battle is
 	# set up; a loaded or replayed battle does not repeat it, and the menu's
 	# background battle is silent (its audio is paused).
-	if (restored == null or kind == "campaign") and duel.turn_serial <= 1 and duel.phase != ELDuel.Phase.FINISHED and not duel.has_meta("start_sound"):
+	var opening := restored == null or kind == "campaign" or duel.has_meta("opens")
+	if opening and duel.turn_serial <= 1 and duel.phase != ELDuel.Phase.FINISHED and not duel.has_meta("start_sound"):
 		if not preview:
 			duel.set_meta("start_sound", true)
 			battle_audio.play(BATTLE_START_SOUND)
@@ -1058,7 +1059,7 @@ func _start(edition: String, options: Dictionary = {}, restored: ELDuel = null, 
 					elif entry.kind == "spec": _specialisation_notice(int(entry.side), String(entry.spec))
 		_opening_script_summons()
 		if edition == "el1" and not preview: _opening_global_spells()
-	_begin_emotes((restored == null or kind == "campaign") and duel.turn_serial <= 1)
+	_begin_emotes(opening and duel.turn_serial <= 1)
 
 var _melee_shown := false
 var _tutorial_end_clock := 0.0
@@ -9716,6 +9717,7 @@ func _discord_activity() -> Dictionary:
 
 func _preview_volumes(values: Dictionary) -> void:
 	if is_instance_valid(_arena_screen): _arena_screen.apply_volumes(values)
+	if is_instance_valid(_expedition_screen): _expedition_screen.apply_volumes(values)
 	if is_instance_valid(battle_audio): battle_audio.apply_volumes(values)
 	if is_instance_valid(_autochess_screen): _autochess_screen.apply_volumes(values)
 	if front_menu != null: front_menu.apply_volumes(values)
@@ -12543,8 +12545,9 @@ func _show_expedition() -> void:
 	ELCrashReport.where("expedition")
 	_expedition_screen.show_run(expedition_run, _expedition_save_error)
 	_expedition_screen.show()
-	if expedition_run == null or not ELExpeditionLegacy.outbox().is_empty(): _expedition_rivals.refresh(_expedition_screen.trial())
+	if expedition_run == null or ELExpeditionLegacy.owes(): _expedition_rivals.refresh(_expedition_screen.trial())
 	_pause_battle_audio(true)
+	_expedition_screen.apply_volumes(settings.values)
 	if expedition_run != null and expedition_run.refined() and not _expedition_save_error.is_empty():
 		if menu != null: menu.hide()
 		if esc_menu != null: esc_menu.hide()
@@ -12568,6 +12571,7 @@ func _expedition_checkpoint(previous: Dictionary = {}) -> bool:
 
 func _start_expedition_battle(fresh := false) -> void:
 	if expedition_run != null and expedition_run.refined() and not _expedition_save_error.is_empty(): return
+	var opens := expedition_run._battle_checkpoint.is_empty()
 	var battle := expedition_run.build_battle(fresh)
 	if battle == null:
 		_expedition_screen.message(expedition_run.error)
@@ -12579,7 +12583,10 @@ func _start_expedition_battle(fresh := false) -> void:
 	_expedition_screen.hide()
 	demo = false
 	mode_select.select(0)
+	# A new duel of the road opens like any other, with its sound and signs.
+	if opens: battle.set_meta("opens", true)
 	_start("el2", {}, battle)
+	_pause_battle_audio(false)
 	var battle_id := battle.get_instance_id()
 	battle.changed.connect(_save_expedition_battle.bind(battle_id), CONNECT_DEFERRED)
 	_save_expedition_battle(battle_id)

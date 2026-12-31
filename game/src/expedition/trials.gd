@@ -29,6 +29,11 @@ const FRESH_LIFE := [1.0, 1.1, 1.25, 1.0]
 const FOE_LIFE := [1.15, 1.2, 1.25]
 const GUARDIAN_LIFE := 1.25
 const WRATH := 2
+## What every trial adds to the Lady of Dragons beyond the Portal: whoever gets
+## to her on a high trial brings a far stronger book.
+const LADY_LEVEL := 1
+const LADY_LIFE := 8
+const LADY_CHAMPION := 2
 
 const NAMES := [["Traveller", "Путник"], ["Trial I", "Испытание I"], ["Trial II", "Испытание II"], ["Trial III", "Испытание III"],
 	["Trial IV", "Испытание IV"], ["Trial V", "Испытание V"], ["Trial VI", "Испытание VI"]]
@@ -67,6 +72,10 @@ static func harden(opponent: Dictionary, kind: String, trial: int, act: int) -> 
 	if not (kind == "boss" and act >= ELExpeditionRun.ACTS): opponent.health = ceili(int(opponent.health) * float(FRESH_LIFE[clampi(act, 1, 4) - 1]))
 	if trial < FULL_START and act <= GENTLE_ACTS: opponent.health = ceili(int(opponent.health) * GENTLE_LIFE)
 	if kind == "boss":
+		if str(opponent.id) == ELExpeditionEncounters.LADY_ID:
+			opponent.level = mini(20, int(opponent.level) + LADY_LEVEL * trial)
+			opponent.health = int(opponent.health) + LADY_LIFE * trial
+			for key: String in ["power", "toughness"]: opponent.champion[key] += trial / LADY_CHAMPION
 		if trial >= MIGHTY_GUARDIANS: opponent.health = ceili(int(opponent.health) * GUARDIAN_LIFE)
 		if trial >= LORDS_WRATH and act >= ELExpeditionRun.ACTS:
 			if str(opponent.id) in ELExpeditionEncounters.WRATHFUL: opponent.script_difficulty = WRATH

@@ -2,6 +2,22 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.62.0
+
+### Both games
+
+- **Online duels survive a dropped connection.** If a duel by room code or a rated duel loses its connection, both players now stay on the battlefield while the game reconnects for up to about two minutes, then the duel goes on from the same place. The game also notices a dead connection sooner and keeps quiet ones open. Both players need this version.
+
+### Etherlords II
+
+- **Ether Expedition: music and sound.** The road has background music, and its duels open with the same sounds as other duels.
+- **Ether Expedition: scores.** Every journey now earns points for rooms, duels, quick wins, elites and guardians, and harder levels are worth more. The results screen shows how they add up.
+- **Ether Expedition: Records.** A new page holds today's online scoreboard for the daily road, the best journeys of all players, and a table of your own daily roads with the date, how far you came and your points.
+- **Ether Expedition: more rivals.** Heroes of other players, and your own earlier ones, hold the gates more often.
+- **Ether Expedition: a harder Diamanda.** The keeper of the Portal hardly attacked, and strong decks beat her almost unhurt. She is now the hardest duel of the Expedition, with a deck of her own: aviaks, creatures of the Pale, a champion that attacks at once and the four great dragons. She grows stronger with every trial. Journeys already under way keep the old duel.
+- Starting a new Expedition after one has ended no longer asks whether to replace it.
+- The Round Table draft shows the level of every skill, I to III, and so does the deck screen between rounds.
+
 ## 0.61.0
 
 ### Both games

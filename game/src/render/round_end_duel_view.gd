@@ -58,6 +58,8 @@ var canvas: Control
 var surface: Control
 var labels: Dictionary = {}
 var buttons: Dictionary = {}
+## The levels of a skill, basic, advanced and expert.
+const RANKS: Array[String] = ["I", "II", "III"]
 var serif_bold: Font
 var _paths: Dictionary = {}
 var _controls: Dictionary = {}
@@ -167,7 +169,7 @@ func build(source: ELProfile, shown: Dictionary, reserve: Dictionary, title: Str
 		var text := ""
 		if index < skills.size():
 			var code := str(skills[index])
-			text = profile.text(str(ELHeroSkills.definition(profile, code, int(shown.skills[code])).get("Name", code)))
+			text = skill_name(code, int(shown.skills[code]))
 		_label("RED_Skill%d" % (index + 1), text, 16, HORIZONTAL_ALIGNMENT_LEFT, WHITE)
 	for control: String in button_names:
 		var button := PieceButton.make(self, control)
@@ -413,6 +415,10 @@ func hit(at: Vector2) -> Array:
 			if cell_rect("race", index).has_point(at): return ["race", index]
 	return ["", -1]
 
+## A skill with its level: name and picture are the same at every one.
+func skill_name(code: String, rank: int) -> String:
+	return profile.text(str(ELHeroSkills.definition(profile, code, rank).get("Name", code))) + " " + RANKS[clampi(rank, 0, 2)]
+
 func artifacts() -> Array:
 	var items: Array = hero.get("artifacts", [])
 	return items.slice(0, 2 * ARTIFACT_COLUMNS)
@@ -491,7 +497,7 @@ func tooltip_at(at: Vector2) -> String:
 	for index in mini(5, skills.size()):
 		if design("RED_Skill%d" % (index + 1)).has_point(at):
 			var code := str(skills[index])
-			return profile.text(str(ELHeroSkills.definition(profile, code, int(hero.skills[code])).get("Desc", "")))
+			return ELHeroSkills.tooltip(profile, code, int(hero.skills[code]))
 	var spec := str(hero.get("spec", "NONE"))
 	if design("RED_ActiveSpec").has_point(at) and spec != "NONE":
 		return profile.text(str(profile.table("HeroesSpecs").get(spec, {}).get("Desc", "")))

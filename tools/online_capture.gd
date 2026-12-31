@@ -199,6 +199,10 @@ func _draft(tables: Array) -> void:
 	var online: ELOnlineGames = view.online
 	want(await until(func() -> bool: return online.draft_view != null), "the draft screen opens")
 	await shot("draft-1")
+	# The skills of the pack lie below its cards.
+	online.draft_view.scroll("pack", 99)
+	await shot("draft-1-skills")
+	online.draft_view.scroll("pack", -99)
 	if not want(online.table != null, "the table stays open"): return
 	var screen := online.draft_view
 	var click := InputEventMouseButton.new()

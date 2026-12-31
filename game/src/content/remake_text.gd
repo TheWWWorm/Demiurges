@@ -739,6 +739,8 @@ const RU := {
 	"This hero preset is no longer available for this match.": "Этот герой больше не подходит для этой игры.",
 	"Waiting for %s…": "Ждём игрока %s…",
 	"The connection was lost. Trying to return to the duel…": "Связь потеряна. Возвращаемся в дуэль…",
+	"The connection is back. Waiting for the other player.": "Связь восстановлена. Ждём второго игрока.",
+	"The connection is back.": "Связь восстановлена.",
 	"The other player did not come.": "Другой игрок не пришёл.",
 	"Blind duels": "Втемную и вслепую",
 	"Rated games": "Рейтинговые игры",

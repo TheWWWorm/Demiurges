@@ -33,3 +33,13 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
 not_found_handling = "none"
+
+# Keeps what the Worker writes with console.log for a few days (the relay's
+# connections and why they ended). Requests themselves are not kept: most are
+# files of the game, and addresses are nobody's business.
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false

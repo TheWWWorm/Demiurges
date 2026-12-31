@@ -53,8 +53,8 @@ var _compact := false
 var _stage_rect := Rect2()
 var _info_rect := Rect2()
 ## What the stage shows over the run's own phase: "" (the phase), "book",
-## "guardian", "opponent" or "journey"; before a journey "daily", "history" or
-## "rivals".
+## "guardian", "opponent" or "journey"; before a journey "daily", "history",
+## "board" or "rivals".
 var _view := ""
 var _view_act := 0
 var _view_room := ""
@@ -84,7 +84,13 @@ var _records := {}
 var rivals: ELExpeditionRivals:
 	set(value):
 		rivals = value
-		if value != null: value.changed.connect(func(): if visible and run == null and _view in ["", "rivals"]: _refresh())
+		if value != null: value.changed.connect(func(): if visible and run == null and _view in ["", "rivals", "board", "daily"]: _refresh())
+## The scoreboard shown: "today", "roads" or the player's own "days".
+var _board := "today"
+var _music: AudioStreamPlayer
+var _track := ""
+## Where each track stopped when a duel began.
+var _track_at := {}
 var _wanted_name := ""
 var _seed := ""
 var _return_focus := {}
@@ -162,10 +168,43 @@ func build(data: ELProfile) -> void:
 	_dialog.hide()
 	_starters = ELExpeditionRun.starters(profile)
 	_find_books()
+	_music = AudioStreamPlayer.new()
+	_music.name = "ExpeditionMusic"
+	add_child(_music)
+	apply_volumes({})
+	visibility_changed.connect(_sync_music)
 	get_viewport().size_changed.connect(_fit)
 	resized.connect(_resized)
 	_fit()
 	show_run(null)
+
+func apply_volumes(values: Dictionary) -> void:
+	_music.volume_db = linear_to_db(maxf(0.0001, ELAudio.option_gain(float(values.get("music", 0.8)), profile.id))) - 6.0
+
+## The road has the adventure map's music: that of the hero's people, in the
+## last act the Pale's and beyond the Portal Diamanda's. The start page has the
+## menu's.
+func _track_wanted() -> String:
+	if run == null: return "interface"
+	if run.act > ELExpeditionRun.ACTS: return "ad_Diamanda"
+	if run.act == ELExpeditionRun.ACTS: return "ad_Colorless"
+	return "ad_%s01" % str(run.preset.get("faction", "Blue"))
+
+func _sync_music() -> void:
+	if _music == null: return
+	var wanted := _track_wanted() if is_visible_in_tree() else ""
+	if wanted == _track: return
+	if _music.playing: _track_at[_track] = _music.get_playback_position()
+	_music.stop()
+	_track = wanted
+	if wanted.is_empty(): return
+	var path := profile.file("Resources/Music/" + wanted + ".mp3")
+	if path.is_empty(): path = profile.file("Resources/Music/interface.mp3")
+	var stream := AudioStreamMP3.load_from_file(path) if not path.is_empty() else null
+	if stream == null: return
+	stream.loop = true
+	_music.stream = stream
+	_music.play(float(_track_at.get(wanted, 0.0)))
 
 ## The screen is laid out for 1280 x 720 (1024 x 768 on a squarer window) and
 ## scaled up from there, so text and targets keep their size on the screen.
@@ -208,6 +247,7 @@ func show_run(active: ELExpeditionRun, save_error := "") -> void:
 	if active != run or room != _shown_room: _return_focus = {}
 	_shown_room = room
 	run = active
+	_sync_music()
 	_save_error = save_error
 	_view = ""
 	_group = ""
@@ -423,6 +463,7 @@ func _refresh() -> void:
 			"daily": _stage_daily()
 			"history": _stage_history()
 			"rivals": _stage_rivals()
+			"board": _stage_board()
 			_: _stage_start()
 	else:
 		match _view:
@@ -643,7 +684,7 @@ func _draw_bar() -> void:
 	bar.right = menu.position.x - 12.0
 	if run == null and not _starters.is_empty() and not _unnamed():
 		var end := menu.position.x - 8.0
-		for entry: Array in [["history", _text("Past journeys", "Прошлые походы")], ["daily", _text("Daily road", "Дорога дня")], ["rivals", _text("Rivals", "Соперники")]]:
+		for entry: Array in [["history", _text("Past journeys", "Прошлые походы")], ["daily", _text("Daily road", "Дорога дня")], ["board", _text("Records", "Рекорды")], ["rivals", _text("Rivals", "Соперники")]]:
 			var other := _button(entry[1], "Open_" + entry[0], func():
 				if _view == entry[0]: _close_view()
 				else:
@@ -651,10 +692,10 @@ func _draw_bar() -> void:
 					_open_view(entry[0])
 					_refresh(), 15)
 			_bar.add_child(other)
-			var needed := other.get_combined_minimum_size().x + 14.0
+			var needed := other.get_combined_minimum_size().x + (2.0 if _compact else 14.0)
 			other.size = Vector2(needed, 38)
 			other.position = Vector2(end - needed, 9)
-			end -= needed + 8.0
+			end -= needed + (4.0 if _compact else 8.0)
 	if run != null and _save_error.is_empty():
 		var journey := _button(_text("Journey", "Путь"), "OpenJourney", func(): _show_journey(_view != "journey"), 15)
 		_bar.add_child(journey)
@@ -1346,7 +1387,7 @@ func _stage_start() -> void:
 	_find_books()
 	_suggest_trial()
 	var top := 48.0
-	var saved := ELExpeditionRun.has_save()
+	var saved := ELExpeditionRun.has_open_save()
 	if saved:
 		var resume := ELExpeditionOffer.line(profile, {"title": _text("Resume expedition", "Продолжить экспедицию"), "body": _text("Return to your saved journey.", "Вернуться к сохранённому походу."), "sign": "rest", "ink": ELExpeditionLook.GOLD})
 		resume.name = "ResumeExpedition"
@@ -1441,7 +1482,7 @@ func _stage_daily() -> void:
 	_put(card, Rect2(0, top, side, _stage.size.y - top))
 	var left := side + 14.0
 	var wide := _stage.size.x - left
-	var tall := clampf((_stage.size.y - top) * 0.24, 66.0, 110.0)
+	var tall := clampf((_stage.size.y - top) * 0.16, 60.0, 76.0)
 	var y := top
 	for twist: String in _day.twists:
 		var gift := twist in ELExpeditionDaily.GIFTS
@@ -1451,18 +1492,133 @@ func _stage_daily() -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_put(row, Rect2(left, y, wide, tall))
 		y += tall + 10.0
-	var lines := _text_panel(Rect2(left, y, wide, _stage.size.y - y), "DailyRules")
-	lines.add_child(ELExpeditionLook.heading(_text("The same road for everyone", "Одна дорога для всех"), 19))
-	lines.add_child(ELExpeditionLook.label(_text("The hero, the route, the opponents and the day's rules are the same for every player until midnight UTC. The daily road opens no decks and earns no medals.", "Герой, маршрут, соперники и правила дня одинаковы у всех игроков до полуночи по UTC. Дорога дня не открывает колоды и не приносит медалей."), 15))
+	var half := (wide - 10.0) * 0.4
+	var lines := _text_panel(Rect2(left, y, half, _stage.size.y - y), "DailyRules")
 	var tries := ELExpeditionLegacy.history().filter(func(row: Dictionary) -> bool: return row.daily == _day.date)
 	if not tries.is_empty():
 		lines.add_child(ELExpeditionLook.heading(_text("Your results today", "Ваши результаты сегодня"), 17))
-		for row: Dictionary in tries: lines.add_child(ELExpeditionLook.label(_past_result(row), 15, ELExpeditionLook.GOLD if row.won else ELExpeditionLook.MUTED))
+		for row: Dictionary in tries: lines.add_child(ELExpeditionLook.label(_past_result(row) + _points_after(row), 15, ELExpeditionLook.GOLD if row.won else ELExpeditionLook.MUTED))
+	lines.add_child(ELExpeditionLook.heading(_text("The same road for everyone", "Одна дорога для всех"), 17))
+	lines.add_child(ELExpeditionLook.label(_text("The hero, the route, the opponents and the day's rules are the same for every player until midnight UTC. The daily road opens no decks and earns no medals.", "Герой, маршрут, соперники и правила дня одинаковы у всех игроков до полуночи по UTC. Дорога дня не открывает колоды и не приносит медалей."), 15))
+	var board := _text_panel(Rect2(left + half + 10.0, y, wide - half - 10.0, _stage.size.y - y), "DailyBoard")
+	board.add_child(ELExpeditionLook.heading(_text("Today's scoreboard", "Таблица дня"), 17))
+	_board_rows(board, str(_day.date), true)
+
+func _points_after(row: Dictionary) -> String:
+	return " · " + _text("%s points", "очки: %s") % ELExpeditionScore.text(int(row.score)) if int(row.get("score", -1)) >= 0 else ""
+
+## How far somebody came, in few words.
+func _reached(row: Dictionary) -> String:
+	if row.beyond: return _text("Won the Portal", "Портал пройден")
+	if row.won: return _text("Won, then fell", "Победа и гибель") if row.act > ELExpeditionRun.ACTS else _text("Won", "Победа")
+	return _text("Act %d, room %d", "Акт %d, комната %d") % [row.act, row.floor]
+
+## A line of cells, each [text, share of the width, ink, right-aligned].
+func _table_row(cells: Array, own := false, points := 15) -> Control:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.add_theme_stylebox_override("panel", ELExpeditionLook.plate(Color("3a2b14") if own else Color.TRANSPARENT, ELExpeditionLook.GOLD if own else Color.TRANSPARENT, 4))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	panel.add_child(row)
+	for cell: Array in cells:
+		var label := ELExpeditionLook.label(str(cell[0]), points, cell[2], false)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.size_flags_stretch_ratio = cell[1]
+		label.custom_minimum_size.x = 1
+		label.clip_text = true
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		# Points are never cut short.
+		if cell.size() > 3 and cell[3]:
+			label.custom_minimum_size.x = 46
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(label)
+	return panel
+
+## A scoreboard of the server as rows of `into`; a short one beside the day's road.
+func _board_rows(into: VBoxContainer, day: String, short := false) -> void:
+	var told: Dictionary = rivals.board(day) if rivals != null else {"error": true}
+	var note := ""
+	if told.has("error"): note = _text("The scoreboard cannot be reached now. Your results are kept and go out later.", "Таблица сейчас недоступна. Ваши результаты сохранены и отправятся позже.")
+	elif told.is_empty(): note = _text("Asking the server…", "Запрос к серверу…")
+	elif told.rows.is_empty(): note = _text("Nobody has finished this road yet. Be the first.", "Этот путь ещё никто не завершил. Станьте первым.") if not day.is_empty() else _text("No finished journeys yet.", "Завершённых походов пока нет.")
+	if not note.is_empty():
+		var line := ELExpeditionLook.label(note, 15, ELExpeditionLook.MUTED)
+		line.name = "BoardNote"
+		into.add_child(line)
+		return
+	into.add_theme_constant_override("separation", 1)
+	if not short:
+		into.add_child(_table_row([["№", 0.5, ELExpeditionLook.MUTED], [_text("Player", "Игрок"), 2.2, ELExpeditionLook.MUTED], [_text("Points", "Очки"), 1.0, ELExpeditionLook.MUTED, true], [_text("How far", "Докуда"), 2.6, ELExpeditionLook.MUTED], [_text("Deck", "Колода"), 2.8, ELExpeditionLook.MUTED], [_text("Difficulty", "Сложность"), 1.6, ELExpeditionLook.MUTED]], false, 13))
+	for index in told.rows.size():
+		var row: Dictionary = told.rows[index]
+		var ink := ELExpeditionLook.GOLD if row.won else ELExpeditionLook.INK
+		var cells := [[str(index + 1), 0.6 if short else 0.5, ELExpeditionLook.MUTED], [row.name, 2.6 if short else 2.2, ELExpeditionLook.INK], [ELExpeditionScore.text(row.score), 1.0, ink, true], [_reached(row), 2.6, ink]]
+		if not short: cells.append_array([[_past_name(row), 2.8, ELExpeditionLook.INK], [ELExpeditionTrials.title(profile, str(ELExpeditionTrials.LEVELS[row.trial])), 1.6, ELExpeditionLook.MUTED]])
+		var line := _table_row(cells, row.you)
+		line.name = "Row_%d" % index
+		into.add_child(line)
+	if not told.own.is_empty() and told.own.place > told.rows.size():
+		into.add_child(_table_row([[str(told.own.place), 0.5, ELExpeditionLook.MUTED], [ELExpeditionRivals.saved_name(), 2.2, ELExpeditionLook.INK], [ELExpeditionScore.text(told.own.score), 1.0, ELExpeditionLook.GOLD, true], ["", 2.6 if short else 7.0, ELExpeditionLook.INK]], true))
+
+func _stage_board() -> void:
+	_stage_title(_text("Records", "Рекорды"), {"title": _text("Back", "Назад"), "action": _close_view})
+	var at := 0.0
+	var tabs := [["today", _text("Today's road", "Дорога дня")], ["roads", _text("Best journeys", "Лучшие походы")], ["days", _text("My daily roads", "Мои дороги дня")]]
+	for tab: Array in tabs:
+		var button := _button(tab[1], "Board_" + tab[0], func():
+			_board = tab[0]
+			_refresh(), 16)
+		if tab[0] == _board:
+			button.add_theme_color_override("font_color", ELExpeditionLook.GOLD)
+			button.add_theme_stylebox_override("normal", ELExpeditionLook.plate(Color("3a2b14"), ELExpeditionLook.GOLD, 10))
+		var wide := (_stage.size.x - 20.0) / tabs.size()
+		_put(button, Rect2(at, 48, wide, 38))
+		at += wide + 10.0
+	var lines := _text_panel(Rect2(0, 96, _stage.size.x, _stage.size.y - 96), "BoardPanel")
+	if _board != "days":
+		_board_rows(lines, ELExpeditionDaily.today() if _board == "today" else ELExpeditionRivals.ROADS)
+		return
+	var days := ELExpeditionLegacy.days()
+	if days.is_empty():
+		lines.add_child(ELExpeditionLook.label(_text("You have not finished a daily road yet. Every day you walk one, it is entered here with how far you came.", "Вы ещё не завершили ни одной дороги дня. Каждый такой поход появится здесь: дата и докуда вы дошли."), 16, ELExpeditionLook.MUTED))
+		return
+	lines.add_theme_constant_override("separation", 1)
+	lines.add_child(_table_row([[_text("Date", "Дата"), 1.3, ELExpeditionLook.MUTED], [_text("How far", "Докуда"), 2.5, ELExpeditionLook.MUTED], [_text("Points", "Очки"), 0.9, ELExpeditionLook.MUTED, true], [_text("Tries", "Попытки"), 0.9, ELExpeditionLook.MUTED, true], [_text("Deck", "Колода"), 2.6, ELExpeditionLook.MUTED], [_text("Stopped by", "Кто остановил"), 2.4, ELExpeditionLook.MUTED]], false, 13))
+	for index in days.size():
+		var day: Dictionary = days[index]
+		var ink := ELExpeditionLook.GOLD if day.won else ELExpeditionLook.INK
+		var line := _table_row([[_date_text(day.date), 1.3, ELExpeditionLook.INK], [_reached(day), 2.5, ink], [ELExpeditionScore.text(day.score) if day.score >= 0 else "—", 0.9, ink, true], [str(day.tries), 0.9, ELExpeditionLook.MUTED, true], [_past_name(day), 2.6, ELExpeditionLook.INK], ["—" if day.beyond or (day.won and day.act <= ELExpeditionRun.ACTS) else day.foe, 2.4, ELExpeditionLook.MUTED]], day.date == ELExpeditionDaily.today())
+		line.name = "Day_%d" % index
+		lines.add_child(line)
+
+func _info_board() -> void:
+	var days := ELExpeditionLegacy.days()
+	if _board == "days":
+		_title(_text("My daily roads", "Мои дороги дня"))
+		var best := {}
+		for day: Dictionary in days:
+			if best.is_empty() or day.score > best.score: best = day
+		_say(_text("Days on the road: %d", "Дней в пути: %d") % days.size(), 16)
+		_say(_text("Roads won: %d", "Побед: %d") % days.filter(func(day: Dictionary) -> bool: return day.won).size(), 16)
+		if not best.is_empty() and best.score >= 0: _say(_text("Best result: %s points, %s", "Лучший результат: %s, %s") % [ELExpeditionScore.text(best.score), _date_text(best.date)], 16, ELExpeditionLook.GOLD)
+		_say(_text("Each day shows your best try.", "Для каждого дня показана лучшая попытка."), 14, ELExpeditionLook.MUTED)
+	else:
+		var told: Dictionary = rivals.board(ELExpeditionDaily.today() if _board == "today" else ELExpeditionRivals.ROADS) if rivals != null else {}
+		_title(_text("Daily road · %s", "Дорога дня · %s") % _date_text(ELExpeditionDaily.today()) if _board == "today" else _text("Best journeys", "Лучшие походы"))
+		if not told.get("own", {}).is_empty(): _say(_text("Your place: %d of %d", "Ваше место: %d из %d") % [told.own.place, maxi(told.own.place, told.total)], 18, ELExpeditionLook.GOLD, "OwnPlace")
+		elif told.has("rows"): _say(_text("Players: %d. You are not among them yet.", "Игроков: %d. Вас среди них пока нет.") % told.total, 16)
+		_say(_text("Only your best result counts. A journey enters the table when it ends, won or lost.", "Считается только ваш лучший результат. Поход попадает в таблицу, когда завершён, победой или поражением."), 15)
+	_say(_text("Points: %d for a room passed, %d for a duel won and up to %d more for a quick one, %d for an elite, %d, %d and %d for the guardians, %d for the whole road. Every trial adds %d%%.", "Очки: %d за пройденную комнату, %d за выигранный бой и до %d сверху за быструю победу, %d за элиту, %d, %d и %d за стражей, %d за весь путь. Каждое испытание добавляет %d%%.")
+		% [ELExpeditionScore.ROOM, ELExpeditionScore.WIN, (ELExpeditionScore.SWIFT_ROUNDS - 1) * ELExpeditionScore.SWIFT, ELExpeditionScore.ELITE, ELExpeditionScore.GUARDIAN, ELExpeditionScore.GUARDIAN * 2, ELExpeditionScore.GUARDIAN * 3, ELExpeditionScore.ROAD, ELExpeditionScore.TRIAL_PERCENT], 14, ELExpeditionLook.MUTED, "ScoreRules")
+	if _board != "roads": _act(_text("Go to the daily road", "К дороге дня"), "GoDaily", func():
+		_view = "daily"
+		_refresh(), true)
 
 func _begin_daily() -> void:
 	if run != null or _day.is_empty() or _dialog.visible: return
 	var launch := func(): daily_started.emit(str(_day.date))
-	if not ELExpeditionRun.has_save():
+	if not ELExpeditionRun.has_open_save():
 		launch.call()
 		return
 	_ask(_text("Take the daily road?", "Отправиться по дороге дня?"), _text("This replaces your saved expedition.", "Новая экспедиция заменит сохранённую."),
@@ -1490,7 +1646,7 @@ func _stage_rivals() -> void:
 	state.name = "RivalsState"
 	lines.add_child(state)
 	if rivals != null and rivals.nickname.is_empty(): lines.add_child(ELExpeditionLook.label(_text("The server has not confirmed it yet. Your heroes go out once it has.", "Сервер его ещё не подтвердил. Ваши герои отправятся в путь после этого."), 16, ELExpeditionLook.MUTED))
-	else: lines.add_child(ELExpeditionLook.label(_text("It is the nickname of the rated games. Deleting it there removes your heroes from the server too.", "Это имя из рейтинговых игр. Если удалить его там, с сервера исчезнут и ваши герои."), 16, ELExpeditionLook.MUTED))
+	else: lines.add_child(ELExpeditionLook.label(_text("It is the nickname of the rated games. Deleting it there removes your heroes and results from the server too.", "Это имя из рейтинговых игр. Если удалить его там, с сервера исчезнут и ваши герои, и результаты."), 16, ELExpeditionLook.MUTED))
 
 func _unnamed() -> bool: return run == null and rivals != null and rivals.needs_name()
 
@@ -1499,7 +1655,7 @@ func _stage_name() -> void:
 	_stage_title(_text("What is your name, traveller?", "Как вас зовут, путник?"))
 	var lines := _text_panel(Rect2(0, 48, _stage.size.x, _stage.size.y - 48), "NamePanel")
 	lines.add_theme_constant_override("separation", 14)
-	lines.add_child(ELExpeditionLook.label(_text("Your heroes who beat an act's guardian will appear to other players under this name, and theirs may stand in your way.", "Ваши герои, победившие стража акта, будут встречаться другим игрокам под этим именем, а их герои могут встать на вашем пути."), 18))
+	lines.add_child(ELExpeditionLook.label(_text("Your heroes who beat an act's guardian will appear to other players under this name, and theirs may stand in your way. Your results enter the scoreboard under it too.", "Ваши герои, победившие стража акта, будут встречаться другим игрокам под этим именем, а их герои могут встать на вашем пути. Под ним же ваши результаты попадут в таблицу рекордов."), 18))
 	var state := ELExpeditionLook.label(rivals.refused if not rivals.refused.is_empty() else _text("3 to 16 letters and digits. The rated games use the same name.", "От 3 до 16 букв и цифр. Это же имя используется в рейтинговых играх."), 16, ELExpeditionLook.MUTED if rivals.refused.is_empty() else ELExpeditionLook.WARN)
 	state.name = "NameState"
 	if _wanted_name.is_empty(): _wanted_name = ELExpeditionRivals.clean_name(ELLadder.table_name())
@@ -1554,7 +1710,7 @@ func _stage_history() -> void:
 	for index in _past.size():
 		var row: Dictionary = _past[index]
 		var preset := ELDuelPresets.find(ELExpeditionRun.books(profile), row.preset)
-		var line := ELExpeditionOffer.line(profile, {"title": _past_name(row) + " · " + _difficulty_name(row.difficulty), "body": (_text("Daily road", "Дорога дня") + " · " if not row.daily.is_empty() else "") + _date_text(Time.get_date_string_from_unix_time(row.when)) + " · " + _past_result(row), "sign": "win" if row.won else "fight",
+		var line := ELExpeditionOffer.line(profile, {"title": _past_name(row) + " · " + _difficulty_name(row.difficulty), "body": (_text("Daily road", "Дорога дня") + " · " if not row.daily.is_empty() else "") + _date_text(Time.get_date_string_from_unix_time(row.when)) + " · " + _past_result(row) + _points_after(row), "sign": "win" if row.won else "fight",
 			"ink": ELExpeditionLook.FACTION.get(str(preset.get("faction", "")), ELExpeditionLook.TITLE)})
 		line.name = "Past_%d" % index
 		line.picked = index == _past_at
@@ -1576,6 +1732,7 @@ func _info_past() -> void:
 		return
 	_title(_past_name(row), ELExpeditionLook.TITLE, null, _difficulty_name(row.difficulty))
 	_say(_past_result(row), 16, ELExpeditionLook.GOLD if row.won else ELExpeditionLook.WARN, "PastResult")
+	if row.has("score"): _say(_text("Score: %s", "Счёт: %s") % ELExpeditionScore.text(row.score), 16, ELExpeditionLook.GOLD)
 	var reader := ELExpeditionRun.new()
 	reader.profile = profile
 	var grown := reader._read_champion(row.champion)
@@ -1589,7 +1746,7 @@ func _info_past() -> void:
 	else: _act(_text("Copy the seed", "Скопировать сид"), "CopySeed", func(): DisplayServer.clipboard_set(str(row.seed)))
 
 func _shared_result(row: Dictionary) -> String:
-	return "\n".join([_text("Ether Expedition, daily road %s", "Эфирная экспедиция, дорога дня %s") % _date_text(row.daily), "%s · %s" % [_past_name(row), _difficulty_name(row.difficulty)], _past_result(row)])
+	return "\n".join([_text("Ether Expedition, daily road %s", "Эфирная экспедиция, дорога дня %s") % _date_text(row.daily), "%s · %s" % [_past_name(row), _difficulty_name(row.difficulty)], _past_result(row) + _points_after(row)])
 
 func _best_trial() -> int:
 	return ELExpeditionTrials.best_of(str(_starters[_starter].id)) if _starter < _starters.size() else -1
@@ -1671,7 +1828,7 @@ func _begin() -> void:
 	var number := _read_seed(_seed)
 	if number == INVALID_SEED: return
 	var launch := func(): started.emit(str(_preset().id), number, _difficulty)
-	if not ELExpeditionRun.has_save():
+	if not ELExpeditionRun.has_open_save():
 		launch.call()
 		return
 	_ask(_text("Start a new expedition?", "Начать новую экспедицию?"), _text("This replaces your saved expedition.", "Новая экспедиция заменит сохранённую."),
@@ -2044,11 +2201,14 @@ func _stage_result() -> void:
 		var grudge := ELExpeditionLook.label(_text("%s will wait for your next hero, with this deck beside them.", "%s встретит вашего следующего героя, и эта колода будет лежать рядом.") % str(foe.get("title", "")), 16, ELExpeditionRoad.RETURNING.lightened(0.35))
 		grudge.name = "Grudge"
 		lines.add_child(grudge)
+	var score := ELExpeditionScore.of(run)
+	if not score.is_empty():
+		var total := ELExpeditionLook.heading(_text("Score: %s", "Счёт: %s") % ELExpeditionScore.text(score.points), 24, ELExpeditionLook.GOLD, false)
+		total.name = "Score"
+		lines.add_child(total)
+		for row: Array in ELExpeditionScore.lines(profile, score, run.trial()):
+			lines.add_child(_table_row([[row[0], 3.0, ELExpeditionLook.INK], ["+" + ELExpeditionScore.text(row[1]), 1.0, ELExpeditionLook.GOLD, true]]))
 	_trail(lines)
-
-func _ask_retry() -> void:
-	_ask(_text("Retry this seed?", "Повторить сид?"), _text("Start again with seed %d and the same starting deck. This replaces the saved expedition.", "Начните заново с сидом %d и той же стартовой колодой. Новый поход заменит сохранённую экспедицию.") % run.seed_value,
-		_text("Begin retry", "Начать заново"), _text("Back to results", "К итогам"), func(): retried.emit())
 
 # --- The inspector -----------------------------------------------------------
 
@@ -2083,6 +2243,7 @@ func _draw_info(glance := {}) -> void:
 	if run == null:
 		if _unnamed(): return
 		if _view == "history": _info_past()
+		elif _view == "board": _info_board()
 		else: _info_start()
 		return
 	var what := glance if not glance.is_empty() else _selected
@@ -2487,7 +2648,7 @@ func _commit_text(option: Dictionary) -> String:
 func _result_actions() -> void:
 	if not run.daily.is_empty(): _act(_text("Copy the result", "Скопировать результат"), "CopyResult", func(): DisplayServer.clipboard_set(_shared_result(ELExpeditionLegacy.entry_of(run))))
 	_act(_text("Copy the seed", "Скопировать сид"), "CopySeed", func(): DisplayServer.clipboard_set(str(run.seed_value)))
-	_act(_text("Retry this seed", "Повторить сид"), "RetryRoute", _ask_retry)
+	_act(_text("Retry this seed", "Повторить сид"), "RetryRoute", func(): retried.emit())
 	_act(_text("New expedition", "Новая экспедиция"), "NewExpedition", func(): show_run(null), true)
 
 func _info_start() -> void:

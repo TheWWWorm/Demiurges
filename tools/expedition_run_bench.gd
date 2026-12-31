@@ -23,7 +23,7 @@ extends SceneTree
 ##     --keep=<file>  saves each journey as it stands before the last guardian;
 ##     --replay=<file> --finales=0,1,2,3,4,keeper [--strength=<level>:<life>]  plays only what follows from there,
 ##     against each of ELExpeditionEncounters.FINALS or beyond the Portal
-##     [--shard=0/1] [--nodes=4000] [--version=18]
+##     [--shard=0/1] [--nodes=4000] [--version=19]
 ##
 ## One line of JSON for each journey: how far it came, and with what.
 
@@ -88,7 +88,7 @@ func _journey(plan: String, trial: int, number: int) -> Dictionary:
 	var starters := ELExpeditionRun.starters(profile).filter(func(row: Dictionary) -> bool: return heroes.is_empty() or str(row.faction) in heroes.split(","))
 	if not _arg("book").is_empty(): starters = ELExpeditionRun.books(profile).filter(func(row: Dictionary) -> bool: return str(row.id) == _arg("book"))
 	if starters.is_empty(): return {"error": "no such book"}
-	var version := int(_arg("version", "18"))
+	var version := int(_arg("version", "19"))
 	var difficulty: String = ELExpeditionTrials.LEVELS[trial] if version >= 17 else ["standard", "veteran"][trial]
 	var run := ELExpeditionRun.new()
 	if not run.create(profile, str(starters[number % starters.size()].id), 40009 + number * 7919, version, difficulty, {"nemesis": _returning}.merged(_waiting(trial, number))): return {"error": run.error}
@@ -184,7 +184,7 @@ func _witness(run: ELExpeditionRun) -> void:
 
 func _travel(run: ELExpeditionRun, plan: String, trial: int, number: int) -> Dictionary:
 	_told = []
-	var version := int(_arg("version", "18"))
+	var version := int(_arg("version", "19"))
 	var duels := 0
 	var met := run.phase == "haven"
 	for step in 400:

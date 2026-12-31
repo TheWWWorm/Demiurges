@@ -13,7 +13,7 @@ import { DurableObject } from 'cloudflare:workers';
 import parts from './parts.json';
 import { admit, newBudget } from './relay_limits.js';
 import { Ladder } from './ladder.js';
-import { Heroes, MAX_BODY } from './heroes.js';
+import { Heroes, MAX_BODY, dayName } from './heroes.js';
 
 // Online play relay: /relay?room=CODE&role=host|guest lets players meet
 // without opening ports. One Durable Object per room passes binary frames
@@ -25,9 +25,17 @@ import { Heroes, MAX_BODY } from './heroes.js';
 // Every connection may send frames up to one game frame in size, within a
 // budget of frames and bytes per second (relay_limits.js); beyond that it
 // is closed.
+//
+// A quiet connection is ended somewhere on the way after a minute or two, so
+// the games send the text "ping" now and then; it is answered with "pong"
+// without waking the room. A line can also die without a word. A player who
+// comes back with the same `seat` (a secret of their own, made anew for every
+// room) takes the place of their dead connection at once.
 const ROOM_CODE = /^[A-Z2-9]{6}$/;
 const RELAY_VERSION = '1';
 const MAX_GUESTS = 8;
+const SEAT = /^[0-9a-f]{32}$/;
+const REPLACED = 4002;
 
 export class RelayRoom extends DurableObject {
   constructor(ctx, env) {
@@ -35,37 +43,83 @@ export class RelayRoom extends DurableObject {
     // Per-connection send budgets; they start full again after the room
     // wakes from hibernation.
     this.budgets = new Map();
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
   async fetch(request) {
     const url = new URL(request.url);
     const role = url.searchParams.get('role');
-    const sockets = this.ctx.getWebSockets();
-    const host = sockets.find((ws) => ws.deserializeAttachment()?.id === 1);
+    const seat = SEAT.test(url.searchParams.get('seat') || '') ? url.searchParams.get('seat') : '';
+    let host = this._peer(1);
     let id;
     if (role === 'host') {
-      if (host) return new Response('This room is already hosted.', { status: 409 });
+      if (host && !this._sits(host, seat)) return this._refuse(role, 409, 'This room is already hosted.');
+      if (host) this._replace(host);
       const max = Number(url.searchParams.get('max') || '1');
       await this.ctx.storage.put({ max: Math.max(1, Math.min(MAX_GUESTS, Math.floor(max) || 1)), refuse: false, next: 2 });
       id = 1;
     } else {
-      if (!host) return new Response('No game is hosted in this room.', { status: 404 });
+      if (!host) return this._refuse(role, 404, 'No game is hosted in this room.');
       const settings = await this.ctx.storage.get(['max', 'refuse', 'next']);
-      const guests = sockets.length - 1;
-      if (settings.get('refuse') || guests >= (settings.get('max') || 1)) return new Response('This room is full.', { status: 403 });
+      const before = this._guests().find((ws) => this._sits(ws, seat));
+      if (before) this._replace(before);
+      if (settings.get('refuse') || this._guests().length >= (settings.get('max') || 1)) return this._refuse(role, 403, 'This room is full.');
       id = settings.get('next') || 2;
       await this.ctx.storage.put('next', id + 1);
+      // The host may have left while the room was looked up.
+      host = this._peer(1);
+      if (!host) return this._refuse(role, 404, 'No game is hosted in this room.');
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ id });
-    server.send(JSON.stringify({ t: 'welcome', id }));
-    if (id !== 1) host.send(JSON.stringify({ t: 'join', id }));
+    server.serializeAttachment({ id, seat, since: Date.now() });
+    this._send(server, JSON.stringify({ t: 'welcome', id }));
+    if (id !== 1) this._send(host, JSON.stringify({ t: 'join', id }));
+    this._log('open', { id });
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // One line for the Worker's logs. A room is told apart by a piece of its
+  // object's id; codes, names and addresses stay out.
+  _log(what, more) {
+    console.log(JSON.stringify({ relay: what, room: this.ctx.id.toString().slice(0, 10), ...more }));
+  }
+
+  _refuse(role, status, reason) {
+    this._log('refused', { role, status });
+    return new Response(reason, { status });
   }
 
   _peer(id) {
     return this.ctx.getWebSockets().find((ws) => ws.deserializeAttachment()?.id === id);
+  }
+
+  _guests() {
+    return this.ctx.getWebSockets().filter((ws) => ws.deserializeAttachment()?.id > 1);
+  }
+
+  _sits(ws, seat) {
+    return Boolean(seat) && ws.deserializeAttachment()?.seat === seat;
+  }
+
+  _send(ws, message) {
+    try { ws?.send(message); } catch { /* it is closing: its end is told by webSocketClose */ }
+  }
+
+  _close(ws, code, reason) {
+    try { ws.close(code, reason); } catch { /* it is closed */ }
+  }
+
+  // The same player is here again: their connection before has died unnoticed.
+  _replace(ws) {
+    this._log('replaced', this._facts(ws));
+    this._left(ws);
+    this._close(ws, REPLACED, 'Replaced by a new connection.');
+  }
+
+  _facts(ws) {
+    const { id = 0, since = 0 } = ws.deserializeAttachment() ?? {};
+    return { id, seconds: since ? Math.round((Date.now() - since) / 1000) : -1 };
   }
 
   async webSocketMessage(ws, message) {
@@ -79,7 +133,8 @@ export class RelayRoom extends DurableObject {
     }
     const refused = admit(budget, text ? message.length : message.byteLength ?? 0, text, Date.now());
     if (refused) {
-      ws.close(refused.code, refused.reason);
+      this._log('cut off', { ...this._facts(ws), ...refused });
+      this._close(ws, refused.code, refused.reason);
       this._left(ws);
       return;
     }
@@ -88,7 +143,10 @@ export class RelayRoom extends DurableObject {
       let control;
       try { control = JSON.parse(message); } catch { return; }
       if (control?.t === 'refuse') await this.ctx.storage.put('refuse', Boolean(control.on));
-      else if (control?.t === 'kick' && Number.isInteger(control.id) && control.id > 1) this._peer(control.id)?.close(4000, 'Removed by the host.');
+      else if (control?.t === 'kick' && Number.isInteger(control.id) && control.id > 1) {
+        const guest = this._peer(control.id);
+        if (guest) this._close(guest, 4000, 'Removed by the host.');
+      }
       return;
     }
     if (!(message instanceof ArrayBuffer) || message.byteLength < 6) return;
@@ -96,19 +154,21 @@ export class RelayRoom extends DurableObject {
     const target = view.getUint32(0, true);
     view.setUint32(0, from, true);
     if (from !== 1) {
-      if (target === 1) this._peer(1)?.send(message);
+      if (target === 1) this._send(this._peer(1), message);
     } else if (target === 0) {
-      for (const peer of this.ctx.getWebSockets()) if (peer !== ws) peer.send(message);
+      for (const peer of this._guests()) this._send(peer, message);
     } else {
-      this._peer(target)?.send(message);
+      this._send(this._peer(target), message);
     }
   }
 
-  async webSocketClose(ws) {
+  async webSocketClose(ws, code, reason, clean) {
+    if (ws.deserializeAttachment()?.id) this._log('closed', { ...this._facts(ws), code, clean });
     this._left(ws);
   }
 
-  async webSocketError(ws) {
+  async webSocketError(ws, error) {
+    if (ws.deserializeAttachment()?.id) this._log('failed', { ...this._facts(ws), error: String(error?.message ?? error).slice(0, 200) });
     this._left(ws);
   }
 
@@ -117,10 +177,12 @@ export class RelayRoom extends DurableObject {
     const id = ws.deserializeAttachment()?.id;
     if (!id) return;
     ws.serializeAttachment({ id: 0 });
-    for (const peer of this.ctx.getWebSockets()) {
-      if (peer === ws) continue;
-      if (id === 1) peer.close(4001, 'The host left.');
-      else if (peer.deserializeAttachment()?.id === 1) peer.send(JSON.stringify({ t: 'leave', id }));
+    if (id !== 1) return this._send(this._peer(1), JSON.stringify({ t: 'leave', id }));
+    // Nobody holds a seat of a room without its host.
+    for (const guest of this._guests()) {
+      guest.serializeAttachment({ id: 0 });
+      this.budgets.delete(guest);
+      this._close(guest, 4001, 'The host left.');
     }
   }
 }
@@ -147,6 +209,7 @@ export class LadderRoom extends DurableObject {
     super(ctx, env);
     this.budgets = new Map();
     this.visitors = new Map();
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.ladder = new Ladder({
       // Tests make many names: wrangler dev --var LADDER_NAMES:1000
       names: Number(env.LADDER_NAMES) || undefined,
@@ -192,7 +255,9 @@ export class LadderRoom extends DurableObject {
     try { packet = JSON.parse(body); } catch { return json({ error: 'request' }, 400); }
     if (!packet || typeof packet !== 'object') return json({ error: 'request' }, 400);
     if ('key' in packet) packet.key = typeof packet.key === 'string' && /^[0-9a-f]{64}$/.test(packet.key) ? await hash(packet.key) : '';
-    return json(this.heroes.answer(packet, source));
+    const day = packet.t === 'score' && typeof packet.board === 'string' && packet.board.length === 10 ? packet.board : '';
+    const digest = day ? new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(dayName(day)))) : null;
+    return json(this.heroes.answer(packet, source, digest));
   }
 
   async webSocketMessage(ws, message) {

@@ -971,7 +971,7 @@ func _guests() -> void:
 		check((await rivals.receive(broken)).is_empty(), "  %s is turned away" % damage[0])
 	ELExpeditionLegacy.keep_guest(guest)
 	var seed_value := 0
-	while ELExpeditionPastSelf.comer(seed_value, 1) != "guests": seed_value += 1
+	while ELExpeditionPastSelf.comers(seed_value, 1).find("guests") != 0: seed_value += 1
 	for wins: bool in [true, false]:
 		ELExpeditionLegacy.keep_guest(guest)
 		var road := ELExpeditionRun.new()
@@ -1039,15 +1039,16 @@ func _selves() -> void:
 	check(run.phase == "won" and kept.size() == 3, "Three gates, three heroes")
 	var selves := ELExpeditionLegacy.selves(source)
 	check(selves.size() == 3 and JSON.stringify(selves, "", true) == JSON.stringify(ELMatchSave._integers(kept), "", true), "They come back from the file as they were")
-	# They hold about one gate in six, the seed deciding.
+	# They hold every second gate together, the seed deciding.
 	for who: String in ["selves", "guests"]:
+		var share := ELExpeditionPastSelf.SELVES if who == "selves" else ELExpeditionPastSelf.GUESTS
 		for act in [1, 2, 3]:
 			var held := 0
-			for seed_value in 400: held += int(ELExpeditionPastSelf.comer(seed_value, act) == who)
-			check(held > 42 and held < 92, "  %s, act %d: %d gates of 400" % [who, act, held])
+			for seed_value in 400: held += int(ELExpeditionPastSelf.comers(seed_value, act).find(who) == 0)
+			check(absi(held - 400 * share / ELExpeditionPastSelf.ONE_IN) < 30, "  %s, act %d: %d gates of 400" % [who, act, held])
 	for act in [1, 2, 3]:
 		var seed_value := 0
-		while ELExpeditionPastSelf.comer(seed_value, act) != "selves": seed_value += 1
+		while ELExpeditionPastSelf.comers(seed_value, act).find("selves") != 0: seed_value += 1
 		var road := ELExpeditionRun.new()
 		check(road.create(source, hero, seed_value, 17, "trial_1", {"selves": selves}), "  a road with a former self begins")
 		check(ELExpeditionPastSelf.is_one(road.guardian_at(act)) and road.guardian_at(act).cards == kept[str(act)].foe.cards, "Act %d: the former self is scouted" % act)

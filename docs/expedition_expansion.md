@@ -472,7 +472,7 @@ adds to them:
 | Trial III | Ordinary and elite opponents have 15% more life, 20% in Act II and 25% in Act III. |
 | Trial IV | Ordinary and elite opponents without special scripts are one level higher. |
 | Trial V | Guardians have 25% more life. |
-| Trial VI | The last guardians fight at full strength: White Lord and Diamanda use the hardest setting of their own battle scripts, the others are two levels higher. |
+| Trial VI | The last guardians fight at full strength: White Lord uses the hardest setting of his own battle script, the others are two levels higher. |
 
 Every level can be chosen from the start. A win is remembered for its book and hero, its medal
 turns gold for the hero, and the start screen then suggests the next level. The record lives in
@@ -486,8 +486,8 @@ nothing carries power from one run to the next, except the one page a
 
 Book after book grew through the road while the opponents of Act III stayed as printed, and a
 hero who entered it rarely lost before the last duel. In Act III ordinary opponents now carry one
-inscription, elites two and a champion with +2/+2. In the fourth act it is two, three with +3/+3,
-and three with +4/+4 for the keeper. Marks and champion come from the room's seed and are fixed
+inscription, elites two and a champion with +2/+2. In the fourth act it is two, and three with +3/+3; the
+keeper has her own. Marks and champion come from the room's seed and are fixed
 before the hero sees them. The scout lists them, the duel marks them as it marks the hero's own.
 
 ### Life
@@ -543,8 +543,29 @@ the earlier rooms of rules 17.
 
 With all three, a Portal opens once the last guardian has fallen. The journey counts as won at that
 moment, with its medal; the hero may stop there. Beyond lie a camp or a merchant, an elite of the Pale
-(level 7, 34 life before their champion and inscriptions) and Diamanda, the keeper (7, 40). There are
+(level 7, 34 life before their champion and inscriptions) and Diamanda, the keeper. There are
 no more shards there and no Haven.
+
+**The Lady of Dragons.** Until rules 19 Diamanda (7, 40) kept her campaign book and script. The book has no
+creature that attacks and the script gives whatever she summons to her enemy, so a finished book beat her nearly
+unhurt. She is the hidden last duel, so a finished book should now lose to her far more often than it wins. She
+brings four Aviaks, four Pale Reapers and two Pale Knights, the great dragons of all four colours, four Unsummons and
+a Dissolution, at level 12 with 75 life, and still rises once after death. Her champion is the Pale Reaper (+2/+2,
+Trample, Haste). Aviaks and two of the dragons deal 2 damage to every enemy creature as they come, each Unsummon
+deals 1, and each Reaper draws a card. Every trial gives her a level (20 at most) and 8 life, every second her
+champion +1/+1, besides what trials V and VI do to guardians. The computer played both sides:
+
+| Book | Beat the old keeper | Beat the Lady |
+| --- | ---: | ---: |
+| A player's finished book, Traveller | 23 of 29 | 7 of 56 |
+| A player's finished book, Trial VI | 29 of 30 | 9 of 55 |
+| Players' books from acts I and II | | 0 of 14 |
+| Bench books of Synthets, Traveller | | 32 of 94 |
+
+Only two finished books of players were at hand, and a person plays better than the computer. A little stronger (level
+13, 85 life, champion +3/+3) she lost 5 of 100 to the two finished books and 12 of 94 to the same Synthets, which was
+judged too much. Before Unsummon and the Aviaks hurt every creature, books of many small creatures ran her down by the
+eighth round in half their duels; they are still the best answer to her. Journeys begun under rules 18 keep the old duel.
 
 ### The returning enemy
 
@@ -561,8 +582,8 @@ Act III as an elite, weakened. Daily roads neither leave nor meet one.
 Whoever beats an act's guardian leaves their hero behind as they were at that moment
 ([past_self.gd](../game/src/expedition/past_self.gd)): book and charges, inscriptions, champion, relics,
 prepared powers, rehearsed spell, artifacts, level and full life. On a later road that hero may hold
-the same act's gate. Of six gates one goes to the player's own hero and one to another player's, where
-there is one. Only the latest of each act is kept, and they come once: beaten, the new victor takes
+the same act's gate. On average every second gate is held: three in ten by another player's hero and two in
+ten by the player's own, and where one kind is missing the other takes its share. Only the latest of each act is kept, and they come once: beaten, the new victor takes
 their place; victorious, they are the returning enemy. They are shown under their player's name, with no
 word about whose hero it is. The level's rules for guardians do not change them. Daily roads have none.
 
@@ -593,7 +614,24 @@ books, one of the first four levels and two rules: one gift for the day and one 
 | Day of Heirlooms | The first gift is a rare relic | | |
 
 All twelve books can come up, opened or not. The road gives no medals, opens nothing and can be
-repeated. There is no ranking: nothing about it is sent anywhere.
+repeated. The best try of a day goes to that day's scoreboard, and the game keeps a table of the days played.
+
+### Points
+
+[score.gd](../game/src/expedition/score.gd) counts them from the account of the journey alone, and `heroes.js` counts
+the same on the server:
+
+| For | Points |
+| --- | --- |
+| A room passed | 10 |
+| A duel won | 40, and 2 for each round under 15 |
+| An elite beaten | 30 more |
+| The guardian of an act | 150 × the act |
+| The whole road | 500 |
+| Each trial | 20% of all this |
+
+There are two kinds of scoreboard: one for each day and one for all other journeys. A player stands on each with their
+best result only.
 
 `user://expedition-legacy.json` keeps the last 50 finished journeys, the returning enemy and the heroes who may hold a gate, apart
 from the run. Losing it costs only those. A damaged entry is left out.

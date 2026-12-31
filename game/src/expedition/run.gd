@@ -5,7 +5,7 @@ extends RefCounted
 
 const SAVE_PATH := "user://expedition-el2.json"
 const SAVE_FORMAT := "etherlords-el2-expedition"
-const SAVE_VERSION := 18
+const SAVE_VERSION := 19
 const MAX_SAVE_BYTES := 2 * 1024 * 1024
 const ACTS := 3
 const FLOORS := 6
@@ -204,6 +204,11 @@ func building() -> bool:
 ## toxins as well (ELBattleBoons, `venom`). Everything on the road is as before.
 func venomous() -> bool:
 	return _version >= 18
+
+## Rules 19: Diamanda keeps the Portal with a book of her own
+## (ELExpeditionEncounters.LADY). The road up to her is as before.
+func dragons() -> bool:
+	return _version >= 19
 
 ## How many trials are laid on the run (ELExpeditionTrials): each adds one rule
 ## to those before it.
@@ -931,8 +936,11 @@ func create(source: ELProfile, preset_id: String, run_seed: int, rules_version :
 	journal.clear()
 	if rules_version >= 17 and not extra.has("daily"):
 		for gate in range(1, ACTS + 1):
-			var who: Dictionary = extra.get(ELExpeditionPastSelf.comer(run_seed & 0xffffffff, gate), {}).get(str(gate), {})
-			if not who.is_empty(): selves[str(gate)] = who.duplicate(true)
+			for kind: String in ELExpeditionPastSelf.comers(run_seed & 0xffffffff, gate):
+				var who: Dictionary = extra.get(kind, {}).get(str(gate), {})
+				if who.is_empty(): continue
+				selves[str(gate)] = who.duplicate(true)
+				break
 	daily = str(extra.get("daily", "")) if rules_version >= 17 else ""
 	twists.clear()
 	if rules_version >= 17: twists.assign(extra.get("twists", []))
@@ -1201,7 +1209,7 @@ func _builder_opponent(id: String, kind: String, room_seed: int) -> Dictionary:
 	if returns_at(id): return ELExpeditionPastSelf.arrive(profile, nemesis.foe)
 	if kind == "boss" and selves.has(str(act)): return ELExpeditionPastSelf.arrive(profile, selves[str(act)].foe)
 	var arena_roll := room_seed >> 9
-	if act > ACTS: return ELExpeditionEncounters.keeper(profile, arena_roll) if kind == "boss" else ELExpeditionEncounters.pale(profile, seed_value, _duel_number(id, kind), arena_roll)
+	if act > ACTS: return ELExpeditionEncounters.keeper(profile, arena_roll, dragons()) if kind == "boss" else ELExpeditionEncounters.pale(profile, seed_value, _duel_number(id, kind), arena_roll)
 	return ELExpeditionEncounters.finale(profile, seed_value, str(preset.faction), arena_roll) if kind == "boss" and act == ACTS else {}
 
 ## Whether the room holds the opponent who ended the last journey. They wait
@@ -2308,7 +2316,7 @@ func choose(id: String) -> bool:
 ## A look at an offer that was stepped back from is no part of the journey. One
 ## told at too great a length is kept no longer: it can go on, not be shared.
 func _note_step(step: String) -> void:
-	if not building() or not daily.is_empty() or journal == [UNTOLD]: return
+	if not building() or journal == [UNTOLD]: return
 	if step == "c:back" and not journal.is_empty() and journal[-1].begins_with("c:"): journal.pop_back()
 	elif journal.size() >= ELExpeditionWitness.LONGEST: journal.assign([UNTOLD])
 	else: journal.append(step)
@@ -3313,6 +3321,16 @@ func _complete_room() -> void:
 
 static func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
+
+## Whether the saved journey is still under way: only that one can be resumed,
+## and only that one is worth a question before another takes its place. A file
+## that cannot be read may be one.
+static func has_open_save() -> bool:
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null: return has_save()
+	if file.get_length() > MAX_SAVE_BYTES: return true
+	var raw: Variant = JSON.parse_string(file.get_as_text())
+	return raw is not Dictionary or raw.get("phase") not in ["won", "lost"]
 
 func snapshot() -> Dictionary:
 	var data := {"format": SAVE_FORMAT, "version": _version, "seed": seed_value, "act": act,

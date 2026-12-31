@@ -1020,10 +1020,7 @@ func _view_checks(screen: ELExpeditionScreen, profile: ELProfile, language: Stri
 	screen.retried.connect(count)
 	_named(screen, "RetryRoute").pressed.emit()
 	await _frames()
-	check(screen._dialog.visible and tries.is_empty(), language + ": repeating a seed asks first")
-	_check_dialog(screen, language + ": repeating a seed")
-	_named(screen, "DialogConfirm").pressed.emit()
-	check(tries.size() == 1, language + ": the confirmed retry is sent once")
+	check(not screen._dialog.visible and tries.size() == 1, language + ": a finished journey's seed is repeated without a question")
 	screen.retried.disconnect(count)
 	run.phase = "map"
 	check(_enter_kind(run, "fight") and run.phase == "battle", language + ": a fight can be entered from the map")
@@ -1142,7 +1139,7 @@ func _wandering_checks(screen: ELExpeditionScreen, profile: ELProfile, language:
 				check(_commit(screen).text == daily_title, language + ": daily action survives " + pattern)
 			var dates: Array[String] = []
 			screen.daily_started.connect(func(date: String): dates.append(date), CONNECT_ONE_SHOT)
-			if ELExpeditionRun.has_save(): check(not _commit(screen).disabled, language + ": the daily road can be taken")
+			if ELExpeditionRun.has_open_save(): check(not _commit(screen).disabled, language + ": the daily road can be taken")
 			else:
 				_commit(screen).pressed.emit()
 				check(dates == [ELExpeditionDaily.today()], language + ": the daily road starts for today")

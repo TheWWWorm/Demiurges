@@ -538,6 +538,8 @@ const TEXTS := {
 	"This hero preset is no longer available for this match.": "Ce héros n'est plus disponible pour cette partie.",
 	"Waiting for %s…": "En attente de %s…",
 	"The connection was lost. Trying to return to the duel…": "Connexion perdue. Retour au duel…",
+	"The connection is back. Waiting for the other player.": "Connexion rétablie. En attente de l'autre joueur.",
+	"The connection is back.": "Connexion rétablie.",
 	"The other player did not come.": "L'autre joueur n'est pas venu.",
 	"Blind duels": "Duels à réserve",
 	"Rated games": "Parties classées",

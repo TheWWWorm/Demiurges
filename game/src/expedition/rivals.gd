@@ -26,7 +26,16 @@ const ERRORS := {
 	"taken": ["This nickname is taken.", "Это имя уже занято."],
 }
 
+## A scoreboard is asked for again after so long (milliseconds).
+const BOARD_PAUSE := 60 * 1000
+## The scoreboard of ordinary journeys; the others are named by their day.
+const ROADS := ""
+
 var profile: ELProfile
+## Scoreboards as last told, {day or ROADS: {rows, total, own}}. One that
+## could not be had is {"error": true}.
+var boards := {}
+var _boards_at := {}
 ## Why the server turned down a name that had waited for it, or "".
 var refused := ""
 ## The nickname the server knows this player by, or "".
@@ -153,6 +162,34 @@ func receive(told: Dictionary, fallen := false) -> Dictionary:
 	foe.player = str(told.name)
 	return ELExpeditionPastSelf.checked(profile, {"id": "p" + str(told.id), "act": int(act), "foe": foe}, int(act))
 
+## The scoreboard of a day or of ordinary journeys, {} while it is on its way.
+## `changed` tells when it has come.
+func board(day: String) -> Dictionary:
+	if Time.get_ticks_msec() - int(_boards_at.get(day, -BOARD_PAUSE)) >= BOARD_PAUSE:
+		_boards_at[day] = Time.get_ticks_msec()
+		_fetch_board.call_deferred(day)
+	return boards.get(day, {})
+
+func _fetch_board(day: String) -> void:
+	var answer: Dictionary = await _ask({"t": "board", "board": day}.merged(_key()))
+	var told := clean_board(answer)
+	if not told.is_empty(): boards[day] = told
+	elif boards.get(day, {}).get("rows") == null: boards[day] = {"error": true}
+	changed.emit()
+
+## A board as the screen can show it, or {}. It comes from outside.
+static func clean_board(answer: Dictionary) -> Dictionary:
+	if answer.get("rows") is not Array: return {}
+	var raw: Dictionary = ELMatchSave._integers(answer)
+	var rows := []
+	for row: Variant in raw.rows.slice(0, 100):
+		if row is not Dictionary or row.get("name") is not String or clean_name(row.name).is_empty() or row.get("preset") is not String or row.get("won") is not bool or row.get("beyond") is not bool: continue
+		if not ELLuaSave._integer(row.get("score"), 0, 1000000) or not ELLuaSave._integer(row.get("act"), 1, 4) or not ELLuaSave._integer(row.get("floor"), 0, 8) or not ELLuaSave._integer(row.get("trial"), 0, ELExpeditionTrials.LEVELS.size() - 1): continue
+		rows.append({"name": row.name, "score": row.score, "act": row.act, "floor": row.floor, "won": row.won, "beyond": row.beyond, "trial": row.trial, "preset": row.preset, "you": row.get("you") == true})
+	var own: Variant = raw.get("own")
+	return {"rows": rows, "total": maxi(rows.size(), int(raw.total) if raw.get("total") is int else 0),
+		"own": {"place": own.place, "score": own.score} if own is Dictionary and own.get("place") is int and own.get("score") is int else {}}
+
 func _send_all() -> void:
 	if _sending or not online() or _key().is_empty(): return
 	_sending = true
@@ -177,4 +214,22 @@ func _send_all() -> void:
 			changed.emit()
 		elif error != "wait": break
 		if not ELExpeditionLegacy.outbox().is_empty(): await get_tree().create_timer(SEND_PAUSE).timeout
+	while not nickname.is_empty():
+		var results := ELExpeditionLegacy.scores()
+		if results.is_empty(): break
+		var day := str(results.keys()[0])
+		var result: Variant = results[day]
+		var points := int(result.get("points", -1)) if result is Dictionary else -1
+		var answer: Dictionary = await _ask({"t": "score", "board": day, "rules": ELExpeditionRun.SAVE_VERSION, "told": result.get("told") if result is Dictionary else null}.merged(_key()))
+		var error := str(answer.get("error", ""))
+		# A day long past takes no more results, and a wrong one never will be right.
+		if answer.get("ok") == true or error in ["late", "score"]:
+			ELExpeditionLegacy.score_sent(day, points)
+			_boards_at.erase(day)
+			changed.emit()
+			continue
+		if error == "account":
+			ELLadder.keep_name("")
+			changed.emit()
+		break
 	_sending = false
