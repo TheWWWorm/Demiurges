@@ -1,0 +1,23 @@
+name: Receive signed release
+on:
+  push:
+    branches: ['release-transfer-*']
+permissions:
+  contents: write
+jobs:
+  receive:
+    if: github.repository == 'TheWWWorm/Demiurges'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify package hashes and publish the prepared tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_HANDOFF: ${{ secrets.RELEASE_HANDOFF }}
+        run: |
+          set -euo pipefail
+          python3 .github/receive.py

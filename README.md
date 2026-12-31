@@ -19,11 +19,14 @@ Captured in the engine at 3840×2160 with path tracing, sharper icons, interface
 
 ![A round of Autochess: two full armies clash in the desert](docs/screenshots/autochess.jpg)
 
-## What's new in 0.36.0
+## What's new in [0.63.0](https://github.com/TheWWWorm/Demiurges/releases/tag/v0.63.0)
 
-- **Windows launcher.** Install the game, download updates, choose startup graphics settings and launch in one place. The EN/RU interface checks graphics automatically, remembers the results, and prefers the discrete GPU on laptops.
-- **Weekly events per mission.** Etherlords I mission setup now has a weekly-events checkbox, starting from your global preference and using controls that match the original interface.
-- **Moving daylight and moonlight.** The sun and moon rise and set gradually, changing the direction and length of outdoor shadows. [Full changelog](CHANGELOG.md#0360)
+- **Etherlords I multiplayer.** Host a random map for two to four players, check castle choices together and resume a saved match. Taking a seat during a lobby refresh no longer crashes the game. Map previews show roads and terrain more clearly.
+- **Online duels.** After a disconnect, players can recover missed moves and confirm the result even if the duel has just ended.
+- **Battles.** Queued spells now wait for traps and summons to finish. This fixes a stall in the Chapter 3 fight with three Vital Bee Hives. Hovering over a phase button leaves it raised. Damage and healing numbers start at the health marker, glows follow moving creatures, and the Cyclops settles back to sleep after throwing a rock.
+- **Etherlords II maps.** Visible monsters appear on the minimap again, and the arrow follows the map view. Bridges stay above riverbanks, and fallen monsters remain on their encounter tiles.
+
+[Full changelog](CHANGELOG.md#0630)
 
 ## Play in your browser
 

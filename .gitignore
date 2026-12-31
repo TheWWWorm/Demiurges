@@ -6,6 +6,10 @@ game/.local_profiles.json
 build/
 builds/
 release/
+!tools/release/
+*.keystore
+*.jks
+*private-key*.xml
 *.tmp
 *.log
 *.zip
