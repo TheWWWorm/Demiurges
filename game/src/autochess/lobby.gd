@@ -4,15 +4,21 @@ extends Control
 ## over the hero's own battlefield, with the mode tabs, the title, how to
 ## start on the left and the hero's bust and choice on the right. "Play
 ## online" turns the panel into the online page: host or join, the address,
-## and the nine seats.
+## and the nine seats, or the four castles of Four Thrones.
 
 signal begin(game: ELAutochessMatch, seat: int, online: ELAutochessOnline)
 signal left
+## Four Thrones: a new war, or the saved one.
+signal thrones(game: ELThronesGame)
 signal hero_changed(id: String)
 
 const H := preload("res://src/autochess/hud.gd")
 const SETTINGS := "user://autochess.cfg"
 const SEATS := 9
+## What the online page says for each of the two ways to play.
+const ONLINE_TEXTS := {
+	false: {"title": "Online autochess", "about": "Host or join a nine-hero tournament. Computers fill empty seats.", "room": "Create a tournament and share its room code with friends.", "address": "Create a tournament and share your address with friends."},
+	true: {"title": "Four Thrones online", "about": "Two, three or four people at one war. Computers lead the castles nobody takes.", "room": "Open a room and share its code with friends.", "address": "Open a room and share your address with friends."}}
 
 var profile: ELProfile
 var hero := ""
@@ -32,6 +38,8 @@ var _relay := true
 var _status: Label
 var _roster: VBoxContainer
 var _online_page := false
+## Four Thrones is shown instead of the tournament.
+var _thrones_page := false
 var _join_mode := false
 var _choices: Array[String] = []
 
@@ -117,6 +125,8 @@ func open() -> void:
 	show()
 	_status.text = ""
 	_online_page = false
+	# A game that was played is over by now, and its connection with it.
+	_close_online()
 	_rebuild()
 
 func _remember() -> void:
@@ -150,7 +160,7 @@ func _clear() -> void:
 func _rebuild() -> void:
 	_clear()
 	_build_modes()
-	var title := H.wrap(_body, _t("Online autochess") if _online_page else _t("Autochess"), 46, H.PAPER)
+	var title := H.wrap(_body, _t(String(ONLINE_TEXTS[_thrones_page].title)) if _online_page else _t("Four Thrones (beta)") if _thrones_page else _t("Autochess"), 46, H.PAPER)
 	title.add_theme_font_override("font", H.serif())
 	_rule(_body)
 	var columns := HBoxContainer.new()
@@ -162,15 +172,29 @@ func _rebuild() -> void:
 	left_column.add_theme_constant_override("separation", 16)
 	columns.add_child(left_column)
 	if _online_page: _build_online(left_column)
+	elif _thrones_page: _build_thrones(left_column)
 	else: _build_solo(left_column)
 	_build_showcase(columns)
 	_pick(hero, false)
 
-## The top row: only Back, on the right (the other modes have their own
-## entries on the main menu).
+## The top row: the two ways to play, and Back on the right (the other modes
+## have their own entries on the main menu).
 func _build_modes() -> void:
 	var row := HBoxContainer.new()
 	_body.add_child(row)
+	row.add_theme_constant_override("separation", 8)
+	# The browser has no fast fight, and a war of four armies needs it.
+	if not _online_page and not OS.has_feature("web"):
+		for index in 2:
+			var tab := H.button(row, _t("Tournament") if index == 0 else _t("Four Thrones (beta)"), func():
+				_thrones_page = index == 1
+				_status.text = ""
+				_rebuild())
+			tab.toggle_mode = true
+			tab.set_pressed_no_signal(_thrones_page == (index == 1))
+			tab.custom_minimum_size = Vector2(170, 40)
+			tab.add_theme_stylebox_override("pressed", H.style(Color("424033"), H.GOLD, Vector2(8, 4)))
+			tab.add_theme_stylebox_override("normal", H.style(Color("202726"), Color("4b5143"), Vector2(8, 4)))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
@@ -205,9 +229,46 @@ func _build_solo(column: VBoxContainer) -> void:
 	play_online.custom_minimum_size.y = 44
 	column.add_child(_status)
 
+## The other way to play: four castles on one island, fought out in real time.
+func _build_thrones(column: VBoxContainer) -> void:
+	H.wrap(column, _t("Be the last whose castle stands."), 28, H.GOLD).add_theme_font_override("font", H.serif())
+	H.wrap(column, _t("Four castles, three roads each, waves that never stop. Fill your barracks, send your hero and be the last one standing. About 25 minutes."), 17, H.PAPER)
+	H.wrap(column, _t("You against three computers. Your hero decides the race you lead."), 16, H.MUTED)
+	var saved := ELThronesGame.saved()
+	if not saved.is_empty():
+		var resume := H.button(column, _t("Continue the war · wave %d") % int(saved.get("wave", 1)), _resume_thrones, true)
+		resume.custom_minimum_size.y = 44
+	var start := H.button(column, _t("Start a war"), _new_thrones, saved.is_empty())
+	start.custom_minimum_size.y = 48
+	start.add_theme_font_size_override("font_size", 20)
+	if not saved.is_empty(): start.tooltip_text = _t("Starts a new war; the saved one is replaced.")
+	var play_online := H.button(column, _t("Play with friends"), func():
+		_online_page = true
+		_join_mode = false
+		_rebuild())
+	play_online.tooltip_text = _t(String(ONLINE_TEXTS[true].about))
+	play_online.custom_minimum_size.y = 44
+	column.add_child(_status)
+
+func _new_thrones() -> void:
+	_remember()
+	var game := ELThronesGame.new()
+	game.begin(profile, _seed_value(), hero)
+	thrones.emit(game)
+
+func _resume_thrones() -> void:
+	var game := ELThronesGame.new()
+	if not game.load_saved(profile):
+		_status.text = _t("The saved war could not be read.")
+		ELThronesGame.delete_save()
+		_rebuild()
+		return
+	thrones.emit(game)
+
 func _build_online(column: VBoxContainer) -> void:
 	var connected := online != null
-	H.wrap(column, _t("Host or join a nine-hero tournament. Computers fill empty seats."), 16, H.MUTED)
+	var texts: Dictionary = ONLINE_TEXTS[_thrones_page]
+	H.wrap(column, _t(String(texts.about)), 16, H.MUTED)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	column.add_child(tabs)
@@ -241,9 +302,9 @@ func _build_online(column: VBoxContainer) -> void:
 			way.add_theme_stylebox_override("pressed", H.style(Color("33403f"), H.GOLD, Vector2(8, 3)))
 			way.add_theme_stylebox_override("normal", H.style(Color("1b2221"), Color("3d4339"), Vector2(8, 3)))
 	if _relay:
-		H.wrap(column, _t("Enter the room code your host shared.") if _join_mode else _t("Create a tournament and share its room code with friends."), 15, H.PAPER)
+		H.wrap(column, _t("Enter the room code your host shared.") if _join_mode else _t(String(texts.room)), 15, H.PAPER)
 	else:
-		H.wrap(column, _t("Enter a friend's address and compete with your own army.") if _join_mode else _t("Create a tournament and share your address with friends."), 15, H.PAPER)
+		H.wrap(column, _t("Enter a friend's address and compete with your own army." if not _thrones_page else "Enter the address of your host.") if _join_mode else _t(String(texts.address)), 15, H.PAPER)
 	_field(column, _t("Your name"), _name)
 	if _join_mode: _field(column, _t("Room code") if _relay else _t("Host's address"), _room if _relay else _address)
 	elif not _relay: _field(column, _t("Port"), _port)
@@ -293,12 +354,16 @@ func _build_showcase(columns: HBoxContainer) -> void:
 	_bust.custom_minimum_size = Vector2(330, 170) if _online_page else Vector2(330, 220)
 	showcase.add_child(_bust)
 	showcase.add_child(_picker)
-	_picker.disabled = online != null
+	# In a room for Four Thrones the hero may still change, if the race is free.
+	_picker.disabled = online != null and not online is ELThronesOnline
 	showcase.add_child(_faction)
 	_rule(showcase)
 	if _online_page:
 		_roster_rows()
 		showcase.add_child(_roster)
+		return
+	if _thrones_page:
+		H.wrap(showcase, _t("You lead the race of this hero. The hero rides out at your word, leaps down to fight and grows with every battle."), 16, H.PAPER).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return
 	var facts := H.wrap(showcase, _t("Face eight other heroes. The last hero standing wins."), 16, H.PAPER)
 	facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -318,20 +383,21 @@ func _roster_rows() -> void:
 		_roster.remove_child(child)
 		child.queue_free()
 	var rows: Array = online.lobby if online != null else []
-	H.label(_roster, _t("Players: %d / %d") % [maxi(1, rows.size()), SEATS], 16, H.PAPER)
-	for seat in SEATS:
+	var seats := ELThronesOnline.SIDES if _thrones_page else SEATS
+	H.label(_roster, _t("Players: %d / %d") % [maxi(1, rows.size()), seats], 16, H.PAPER)
+	for seat in seats:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 6)
 		_roster.add_child(line)
 		var member: Dictionary = rows[seat] if seat < rows.size() else {}
 		if seat == 0 and member.is_empty(): member = {"name": _player_name(), "character": hero}
 		var picture := TextureRect.new()
-		picture.custom_minimum_size = Vector2(26, 20)
+		picture.custom_minimum_size = Vector2(26, 20) if not _thrones_page else Vector2(46, 36)
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		picture.texture = ELAutochessCharacters.portrait(profile, String(member.character)) if not member.is_empty() else null
 		line.add_child(picture)
-		var name := H.label(line, "%d. %s" % [seat + 1, String(member.name) if not member.is_empty() else _t("Computer")], 14, Color("f2b36f") if not member.is_empty() else H.MUTED)
+		var name := H.label(line, "%d. %s" % [seat + 1, String(member.name) if not member.is_empty() else _t("Computer")], 14 if not _thrones_page else 16, Color("f2b36f") if not member.is_empty() else H.MUTED)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name.clip_text = true
 		if not member.is_empty(): H.label(line, ELAutochessCharacters.shown(profile, ELAutochessCharacters.title(profile, String(member.character))), 13, H.MUTED)
@@ -348,7 +414,8 @@ func _pick(id: String, announce := true) -> void:
 	if announce:
 		H.play_sound("Buttons/ChooseHero.wav")
 		_remember()
-		if online != null: _roster_rows()
+		if online is ELThronesOnline: (online as ELThronesOnline).choose_hero(id)
+		elif online != null or _online_page: _roster_rows()
 
 func _saved_round() -> int:
 	if not ELAutochessMatch.has_save(): return 0
@@ -384,7 +451,7 @@ func _resume() -> void:
 func _host() -> void:
 	_close_online()
 	_remember()
-	online = ELAutochessOnline.new()
+	online = ELThronesOnline.new() if _thrones_page else ELAutochessOnline.new()
 	if _relay: online.relay_room = ELRelayPeer.new_code()
 	_connect_online()
 	if online.host(profile, _port_number(), _player_name(), hero) != OK:
@@ -406,7 +473,7 @@ func _join() -> void:
 	var target := ELAutochessOnline.parse_address(address)
 	address = String(target[0])
 	var port := int(target[1])
-	online = ELAutochessOnline.new()
+	online = ELThronesOnline.new() if _thrones_page else ELAutochessOnline.new()
 	if _relay: online.relay_room = room
 	_connect_online()
 	if online.join(profile, address, port, _player_name(), hero) != OK:
@@ -417,20 +484,34 @@ func _join() -> void:
 
 func _connect_online() -> void:
 	online.message.connect(func(text: String): _status.text = _t(text))
-	online.lobby_changed.connect(_roster_rows)
+	online.lobby_changed.connect(_show_lobby)
+	if online is ELThronesOnline: (online as ELThronesOnline).war_started.connect(func(table: ELThronesGame): thrones.emit(table))
 	online.closed.connect(func(reason: String):
 		_status.text = _t(reason)
 		online = null
 		if visible and _online_page: _rebuild())
 	online.started.connect(func(game: ELAutochessMatch, seat: int): begin.emit(game, seat, online))
 
+## Who is in the room. A race leads one castle only, so the room may have given
+## this player another hero than they came with.
+func _show_lobby() -> void:
+	var war := online as ELThronesOnline
+	if war != null:
+		for index in _choices.size(): _picker.set_item_disabled(index, not war.may_lead(ELAutochessCharacters.color(profile, _choices[index])))
+		if war.mine < war.lobby.size() and String(war.lobby[war.mine].character) != hero: _pick(String(war.lobby[war.mine].character), false)
+	_roster_rows()
+
 func _start_hosted() -> void:
 	if online == null or not online.is_host: return
+	if online is ELThronesOnline:
+		(online as ELThronesOnline).start_war(_seed_value())
+		return
 	online.start_match(_seed_value())
 
 func _close_online() -> void:
 	if online != null: online.close()
 	online = null
+	for index in _picker.item_count: _picker.set_item_disabled(index, false)
 
 func _back() -> void:
 	if _online_page:
@@ -447,4 +528,4 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
-	if online != null and online.game == null: online.poll(delta)
+	if online != null and not online.running(): online.poll(delta)

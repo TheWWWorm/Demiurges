@@ -850,27 +850,49 @@ func _load_step() -> void:
 
 const WARM_CLIPS := ["crun", "cwalk", "uattack", "uhit", "udeath", "usummon", "uinstant", "uvictory", "cidle"]
 
+## The clips of these prepared models that are not decoded yet.
+static func clip_jobs(source: ELProfile, models: Array, clips: Array) -> Array:
+	var jobs := []
+	var seen := {}
+	for model: String in models:
+		var template := ELArchive.key(model)
+		if seen.has(template): continue
+		seen[template] = true
+		var resources: Dictionary = source.model_resources.get(template, {})
+		if resources.is_empty() or resources.animations == null: continue
+		for clip: String in clips:
+			if resources.clips.has(clip) or not resources.animations.has(clip): continue
+			jobs.append({"resources": resources, "clip": clip, "animations": resources.animations, "links": resources.links})
+	return jobs
+
+## Decodes the clips and builds their deforming parts on worker threads;
+## returns the group task (-1: nothing to do).
+static func decode_clips(jobs: Array) -> int:
+	if jobs.is_empty(): return -1
+	# Without a display meshes cannot be made beside the main thread.
+	var plain := DisplayServer.get_name() == "headless"
+	return WorkerThreadPool.add_group_task(func(index: int) -> void:
+		var job: Dictionary = jobs[index]
+		job.tracks = ELModel.decode_clip(job.animations, job.clip, job.links)
+		if not plain: job.meshes = ELModel.clip_meshes(job.resources.figures, job.clip, job.tracks), jobs.size(), -1, true)
+
+static func store_clips(jobs: Array) -> void:
+	for job: Dictionary in jobs:
+		if job.has("tracks") and not job.resources.clips.has(job.clip): job.resources.clips[job.clip] = job.tracks
+		for key: String in job.get("meshes", {}):
+			if not job.resources.meshes.has(key): job.resources.meshes[key] = job.meshes[key]
+
 ## Decodes every prepared creature's clips on worker threads.
 func _start_clips() -> void:
-	_clip_jobs = []
-	for code: String in _all_codes():
-		var template := ELArchive.key(String(profile.table("CombatCreatures").get(code, {}).get("Model", "")))
-		var resources: Dictionary = profile.model_resources.get(template, {})
-		if resources.is_empty() or resources.animations == null: continue
-		for clip: String in WARM_CLIPS:
-			if resources.clips.has(clip) or not resources.animations.has(clip): continue
-			if _clip_jobs.any(func(job: Dictionary) -> bool: return job.resources == resources and job.clip == clip): continue
-			_clip_jobs.append({"resources": resources, "clip": clip, "animations": resources.animations, "links": resources.links})
-	var jobs := _clip_jobs
-	_clip_task = WorkerThreadPool.add_group_task(func(index: int): jobs[index].tracks = ELModel.decode_clip(jobs[index].animations, jobs[index].clip, jobs[index].links), jobs.size()) if not jobs.is_empty() else -1
+	_clip_jobs = clip_jobs(profile, _all_codes().map(func(code: String) -> String: return String(profile.table("CombatCreatures").get(code, {}).get("Model", ""))), WARM_CLIPS)
+	_clip_task = decode_clips(_clip_jobs)
 
 func _clips_finished() -> bool:
 	if _clip_task >= 0:
 		if not WorkerThreadPool.is_group_task_completed(_clip_task): return false
 		WorkerThreadPool.wait_for_group_task_completion(_clip_task)
 		_clip_task = -1
-	for job: Dictionary in _clip_jobs:
-		if job.has("tracks") and not job.resources.clips.has(job.clip): job.resources.clips[job.clip] = job.tracks
+	store_clips(_clip_jobs)
 	_clip_jobs = []
 	return true
 
@@ -1479,7 +1501,7 @@ func _inspect(line: int, rank: int, entry: Dictionary, offer := -1) -> void:
 	stars.color = accent
 	details.add_child(stars)
 	_rule(_rail_box)
-	H.wrap(_rail_box, _t(String(values.role)), 13, H.MUTED)
+	H.wrap(_rail_box, _t("Wall" if ELAutochessRules.is_wall(line) else String(values.role)), 13, H.MUTED)
 	# Every evolution's values, the shown one in bold, as in the Cursed
 	# Lands autochess.
 	var tiers: Array[Dictionary] = []
@@ -1496,6 +1518,8 @@ func _inspect(line: int, rank: int, entry: Dictionary, offer := -1) -> void:
 	if int(values.regen) > 0 and not flags.has("Regeneration"): flags.append("Regeneration")
 	# Its own poisoning ability, described below, takes Poisonous's place.
 	if String((values.ability as Dictionary).get("kind", "")) in ["poison", "venom"]: flags.erase("Destroy")
+	# A fingus walks and spits here.
+	if not ELAutochessRules.is_wall(line): flags.erase("NoAttack")
 	for flag: String in flags:
 		var help := String(FLAG_HELP.get(flag, ""))
 		H.wrap(_rail_box, _t(_flag_name(flag)) + (" (%s)" % _t(help) if not help.is_empty() else ""), 13, H.GOLD)
@@ -1588,14 +1612,15 @@ const FLAG_HELP := {
 	"NoTarget": "enemy single-target abilities and artifacts cannot select it",
 	"NoAffect": "blocks area abilities, poison and on-hit debuffs",
 	"Outerplanar": "takes 25% less damage from abilities and artifacts",
+	"NoAttack": "holds its place and strikes only an enemy beside it that has just struck it",
 	"Regeneration": "recovers health after two seconds without taking damage",
 }
 
-func _flag_name(flag: String) -> String:
+static func _flag_name(flag: String) -> String:
 	return {"Fly": "Flying", "FS": "First strike", "Trample": "Trample", "Berserk": "Bloodthirsty", "Restless": "Tireless",
 		"Lifetap": "Vampire", "Elusive": "Evasive", "UB": "Unblockable", "Disenchant": "Breaks enchantments",
 		"TeamAttack": "Guard", "NoUntap": "Lazy", "Destroy": "Poisonous", "NSS": "Swift", "NoTarget": "Ether protection",
-		"NoAffect": "Magic screen", "Outerplanar": "Colorless"}.get(flag, flag)
+		"NoAffect": "Magic screen", "Outerplanar": "Colorless", "NoAttack": "Wall"}.get(flag, flag)
 
 # --- Modals ---------------------------------------------------------------------
 
@@ -2430,7 +2455,7 @@ const FLAG_ROW := 17.0
 ## Ability flags with the duel's state icon bit for each (ELCombatSymbols
 ## ICON_CODES, as the duel's creature_icons orders them). Flags with no
 ## no original icon are left out.
-const FLAG_ICONS := {"Fly": 3, "FS": 4, "Trample": 5, "Restless": 6, "Lifetap": 7, "Regeneration": 8, "Regen": 8,
+const FLAG_ICONS := {"NoAttack": 2, "Fly": 3, "FS": 4, "Trample": 5, "Restless": 6, "Lifetap": 7, "Regeneration": 8, "Regen": 8,
 	"Disenchant": 10, "Destroy": 11, "UB": 13, "NSS": 14, "Berserk": 15, "TeamAttack": 16, "Elusive": 17, "Outerplanar": 18}
 
 ## Under a preparing creature's bar: its abilities in the duel's original

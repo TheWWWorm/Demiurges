@@ -411,9 +411,9 @@ func _case(index: int, random: RandomNumberGenerator, pool: Array[String], army:
 						var standing_card: String = spells[random.randi() % spells.size()]
 						var standing_rule := ELCatalog.rule(profile, standing_card)
 						# With boons, gases and toxins stand as strong as some spell potency left them.
-						if _arg("boons", "") == "1" and standing_card in ELBattleBoons.GASES:
+						if _arg("boons", "") == "1" and standing_card in ELBattleBoons.GASES + ELBattleBoons.REUSED:
 							duel.setup.boons = [{}, {}]
-							standing_rule = ELBattleBoons.raised(standing_rule, random.randi_range(0, 3), standing_card)
+							standing_rule = ELBattleBoons.raised(standing_rule, random.randi_range(0, 3), standing_card, true)
 							if not standing_rule.get("self", false):
 								duel._enchant(standing_card, side, 1 - side, standing_rule)
 								continue
@@ -949,7 +949,7 @@ func _give_boons(duel: ELDuel, random: RandomNumberGenerator) -> void:
 			var call: Array = calls[random.randi() % calls.size()]
 			var hit := random.randi() % 3 == 0
 			answers.append({"on": on, "cards": [from[random.randi() % from.size()]], "hurts": random.randi_range(1, 4) if hit else 0, "whom": random.randi() % 2, "casts": [] if hit else [call]})
-		boons.append({"potency": random.randi_range(0, 3), "venom": random.randi() % 2 == 0, "armies": armies, "answers": answers})
+		boons.append({"potency": random.randi_range(0, 3), "venom": random.randi() % 2 == 0, "reuse": random.randi() % 2 == 0, "armies": armies, "answers": answers})
 	var problem := ELBattleBoons.problem(profile, boons)
 	if not problem.is_empty(): printerr("BOONS: ", problem)
 	duel.setup.boons = boons
@@ -1104,7 +1104,8 @@ func _play_case(index: int, duel: ELDuel, random: RandomNumberGenerator, attacke
 			# And what the hero itself may do through its enchantments.
 			var gifts: Array = []
 			for ability: Dictionary in duel.abilities(duel.active_side()):
-				if ELCombatBrain.HERO_KEYS.has(String(ability.get("effect", ""))) and duel.can_use_ability(duel.active_side(), String(ability.key)): gifts.append(ability)
+				# Of equal ones, which may be unlike in strength, the model uses the first unused.
+				if ELCombatBrain.HERO_KEYS.has(String(ability.get("effect", ""))) and not gifts.any(func(first: Dictionary) -> bool: return first.effect == ability.effect) and duel.can_use_ability(duel.active_side(), String(ability.key)): gifts.append(ability)
 			if not gifts.is_empty() and (able.is_empty() or random.randi() % 2 == 0):
 				var gift: Dictionary = gifts[random.randi() % gifts.size()]
 				var hero_side := duel.active_side()

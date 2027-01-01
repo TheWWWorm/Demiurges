@@ -429,6 +429,7 @@ static func _ask(ctx: ELCombatSearch.Context, s: ELDuel, turns: int, budget: int
 	state[24] = int(ctx.w[7] * 1000.0)
 	state[25] = int(ctx.w[8] * 1000.0)
 	state[26] = 1 if ELCombatSearch.smart_engine_answer and (mode == 5 or mode == 7) else 0
+	if reading: state[26] |= clampi(roundi(ELCombatSearch.smart_engine_gift * 100.0), 0, 1023) << 16
 	if mode == 5 and supports_workers:
 		# A normal timed turn may use spare cores for one additional reply
 		# search with the same node allowance and the same wall-clock deadline.

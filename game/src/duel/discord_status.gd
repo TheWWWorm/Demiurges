@@ -218,6 +218,9 @@ static func _battle(view: Node, duel: ELDuel, t: Callable, game: String) -> Dict
 ## Autochess (Etherlords II): the landing, loading, or a match with its round
 ## and the heroes still in it.
 static func _autochess(view: Node, t: Callable, game: String) -> Dictionary:
+	var thrones: ELThronesScreen = view.get("_thrones_screen")
+	if thrones != null and thrones.visible and thrones.war != null:
+		return {"details": [game, ELAutochessText.t(thrones.profile, "Four Thrones")], "state": [ELAutochessText.t(thrones.profile, "Wave %d") % maxi(1, thrones.war.wave)], "scene": "thrones:%d" % thrones.game.get_instance_id(), "parent": "autochess"}
 	var lobby: Control = view.get("_autochess_lobby")
 	var screen: ELAutochessScreen = view.get("_autochess_screen")
 	var online := (lobby != null and lobby.visible and bool(lobby.get("_online_page"))) or (screen != null and screen.online != null)

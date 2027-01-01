@@ -11,6 +11,8 @@ const PROFILES := [
 	{"bank": 40, "level": -1, "rolls": 7, "upgrades": 1.5},
 	{"bank": 20, "level": 0, "rolls": 4, "upgrades": 1.15},
 ]
+## Walls and finguses in one army.
+const MOST_WALLS := 2
 const STYLES := ["chaots", "kinets", "vitals", "synthets", "flyers", "strikers"]
 
 static var _powers := {}
@@ -29,6 +31,8 @@ static func power(profile: ELProfile, line: int, rank: int) -> float:
 	if ELAutochessAbilities.active(String(values.code)):
 		var a: Dictionary = values.ability
 		rate += float(values.ability_power) * float(a.get("scale", 0.6)) / maxf(3.0, float(a.get("cooldown", 8.0)))
+	# A wall strikes only those who strike it, and archers never pay for it.
+	if ELAutochessRules.is_wall(line): rate *= 0.5
 	var survival := float(values.health) + float(values.defense) * 12.0
 	var value := sqrt(survival * rate) * 10.0
 	if String(values.role) == "Ranged": value *= 1.15
@@ -142,6 +146,7 @@ static func arrange(bot: ELAutochessCompany, style: String) -> void:
 	var chosen: Array = []
 	var lines := {}
 	var counts := {}
+	var walls := 0
 	while chosen.size() < bot.capacity() and not remaining.is_empty():
 		var best: Dictionary = {}
 		var value := -INF
@@ -153,28 +158,28 @@ static func arrange(bot: ELAutochessCompany, style: String) -> void:
 					if ELAutochessAlliances.rank(key, count + 1) > ELAutochessAlliances.rank(key, count): score *= 1.18
 					if key == style: score *= 1.08
 			else: score *= 0.9
+			# Walls win no battle alone: two hold the line, the rest must strike.
+			if ELAutochessRules.is_wall(int(entry.family)) and walls >= MOST_WALLS: score *= 0.4
 			if score > value:
 				best = entry
 				value = score
 		chosen.append(best)
+		if ELAutochessRules.is_wall(int(best.family)): walls += 1
 		remaining.erase(best)
 		if not lines.has(best.family):
 			lines[best.family] = true
 			for key: String in ELAutochessAlliances.traits(bot.profile, int(best.family)): counts[key] = int(counts.get(key, 0)) + 1
-	var front := 0
-	var back := 0
+	var rows := {}
 	for entry: Dictionary in bot.army: entry.deployed = false
 	chosen.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var pa := entry_power(bot.profile, a)
 		var pb := entry_power(bot.profile, b)
 		return pa > pb if not is_equal_approx(pa, pb) else int(a.uid) < int(b.uid))
 	for entry: Dictionary in chosen:
-		var ranged := String(ELAutochessRules.family(int(entry.family)).get("role", "Melee")) == "Ranged"
-		var number := back if ranged else front
+		var row := ELAutochessRules.row_of(int(entry.family))
 		entry.deployed = true
-		entry.point = [(-10.5 if ranged else -5.0) - (2.5 if number >= 5 else 0.0), [0.0, -3.5, 3.5, -7.0, 7.0][number % 5]]
-		if ranged: back += 1
-		else: front += 1
+		entry.point = ELAutochessRules.place(int(entry.family), int(rows.get(row, 0)))
+		rows[row] = int(rows.get(row, 0)) + 1
 	bot.reserve_slots()
 
 static func equip(bot: ELAutochessCompany) -> void:

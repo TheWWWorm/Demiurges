@@ -27,6 +27,12 @@ const BROOD := {"Red": "STRT", "Green": "BEWR", "Blue": "AVSC", "Black": "MCWO"}
 ## Inscribed effects a run may hold, and how many of one timing a spell takes.
 const LIMIT := 10
 const PER_TIMING := 2
+## Rules 20: one Cast and one Death inscription for a spell. Four copies of a
+## three-ether creature with two damaging Cast inscriptions under the Echoing
+## Bell hurt the enemy hero by 12 each time one came: the last guardians fell in
+## four or five rounds, with a champion or without one. The relics that repeat
+## inscriptions repeat every one of them.
+const FAIR_RULES := 20
 const TRAITS := {"FS": ["First Strike", "Первый удар"], "Fly": ["Flying", "Летающий"], "Trample": ["Trample", "Кровожадный"],
 	"Lifetap": ["Lifetap", "Вампир"], "NSS": ["Haste", "Готовность"]}
 const CHAMPION_START := 1
@@ -87,9 +93,9 @@ static func called(faction: String, key: String) -> String:
 	return str(BROOD.get(faction, "")) if mark(key) == "brood" else str(MARKS[mark(key)].get("card", ""))
 
 ## Whether `card` can take the inscription beside those it already has.
-static func fits(profile: ELProfile, faction: String, card: String, key: String, borne: Array) -> bool:
+static func fits(profile: ELProfile, faction: String, card: String, key: String, borne: Array, rules := ELExpeditionRun.SAVE_VERSION) -> bool:
 	if not valid(key) or key in borne: return false
-	if borne.filter(func(other: String) -> bool: return timing(other) == timing(key)).size() >= PER_TIMING: return false
+	if borne.filter(func(other: String) -> bool: return timing(other) == timing(key)).size() >= (1 if rules >= FAIR_RULES else PER_TIMING): return false
 	if timing(key) == "death" and not is_creature(profile, card): return false
 	if cost(profile, card) < int(MARKS[mark(key)].least): return false
 	var spell := called(faction, key)
@@ -101,9 +107,9 @@ static func keys() -> Array[String]:
 		for when: String in MARKS[id].on: result.append(when + ":" + id)
 	return result
 
-static func fitting(profile: ELProfile, faction: String, card: String, borne: Array) -> Array[String]:
+static func fitting(profile: ELProfile, faction: String, card: String, borne: Array, rules := ELExpeditionRun.SAVE_VERSION) -> Array[String]:
 	var result := keys()
-	result.assign(result.filter(func(key: String) -> bool: return fits(profile, faction, card, key, borne)))
+	result.assign(result.filter(func(key: String) -> bool: return fits(profile, faction, card, key, borne, rules)))
 	return result
 
 static func effect(profile: ELProfile, faction: String, key: String) -> String:
@@ -166,9 +172,11 @@ static func clasped(deck: Array[String], relics: Array[String]) -> bool:
 static func tiny(deck: Array[String], relics: Array[String]) -> bool:
 	return "restless_hourglass" in relics and deck.size() <= TINY_BOOK
 
-## Charges every page has beyond the usual ones.
-static func extra_charges(deck: Array[String], relics: Array[String]) -> int:
+## Charges every page has beyond the usual ones. Since rules 20 a thin book has
+## none: more charges were more copies of its few best pages.
+static func extra_charges(deck: Array[String], relics: Array[String], rules := ELExpeditionRun.SAVE_VERSION) -> int:
 	var result := 0
+	if rules >= FAIR_RULES: return result
 	if clasped(deck, relics): result += CLASP_CHARGES
 	if tiny(deck, relics): result += HOURGLASS_CHARGES
 	return result
@@ -205,7 +213,7 @@ static func answers(faction: String, deck: Array[String], relics: Array[String],
 			var spell := called(faction, key)
 			if not spell.is_empty(): row.casts.append([spell, 0 if MARKS[mark(key)].get("self", false) else -1])
 			result.append(row)
-			if (timing(key) == "cast" and "echoing_bell" in relics) or (timing(key) == "death" and "tomb_lantern" in relics): result.append(row.duplicate(true))
+			if ("echoing_bell" if timing(key) == "cast" else "tomb_lantern") in relics: result.append(row.duplicate(true))
 	return result.slice(0, ANSWERS)
 
 static func boons(profile: ELProfile, faction: String, deck: Array[String], relics: Array[String], champion: Dictionary, engravings: Dictionary, foe := {}, twists: Array[String] = []) -> Array:
@@ -213,12 +221,17 @@ static func boons(profile: ELProfile, faction: String, deck: Array[String], reli
 		"answers": answers(faction, deck, relics, engravings)}, _foe_boons(foe, profile)]
 	for side: Dictionary in result:
 		if "surge" in twists: side.potency = int(side.get("potency", 0)) + DAY_POTENCY
-		if "might" in twists or "haste" in twists:
+		for omen: String in twists:
+			if not OMENS.has(omen): continue
 			if not side.has("armies"): side.armies = []
-			side.armies.append({"power": int("might" in twists), "toughness": int("might" in twists), "flags": ["NSS"] if "haste" in twists else []})
+			side.armies.append(OMENS[omen].duplicate(true))
 	return result
 
 const DAY_POTENCY := 2
+## What a day's omen gives to the creatures of both heroes (ELExpeditionDaily).
+const OMENS := {"might": {"power": 1, "toughness": 1, "flags": []}, "haste": {"power": 0, "toughness": 0, "flags": ["NSS"]},
+	"wings": {"power": 0, "toughness": 0, "flags": ["Fly"]}, "thirst": {"power": 0, "toughness": 0, "flags": ["Lifetap"]},
+	"blades": {"power": 2, "toughness": -1, "flags": []}}
 ## The most Cast and Death effects one side brings.
 const ANSWERS := 28
 ## Rules 17: opponents build books too. How many inscriptions and how large a
@@ -228,7 +241,7 @@ const FOE_CHAMPION := {"fight": [0, 0, 0, 0], "elite": [0, 0, 2, 3], "boss": [0,
 
 ## Gives an opponent the inscriptions and the champion of their act, as
 ## `marks` and `champion`; the seed alone decides which.
-static func arm(profile: ELProfile, opponent: Dictionary, kind: String, act: int, seed: int, more := 0) -> void:
+static func arm(profile: ELProfile, opponent: Dictionary, kind: String, act: int, seed: int, more := 0, rules := ELExpeditionRun.SAVE_VERSION, crown := 0) -> void:
 	var at := clampi(act, 1, 4) - 1
 	var random := RandomNumberGenerator.new()
 	random.seed = seed ^ 0x17a53d
@@ -244,15 +257,17 @@ static func arm(profile: ELProfile, opponent: Dictionary, kind: String, act: int
 		# The more copies of a page, the likelier it is the one.
 		var pool: Array[String] = []
 		for card: String in cards:
-			if not fitting(profile, faction, card, marks.get(card, [])).is_empty():
+			if not fitting(profile, faction, card, marks.get(card, []), rules).is_empty():
 				for copy in opponent.cards.count(card): pool.append(card)
 		if pool.is_empty(): break
 		var card := pool[random.randi_range(0, pool.size() - 1)]
-		var keys_now := fitting(profile, faction, card, marks.get(card, []))
+		var keys_now := fitting(profile, faction, card, marks.get(card, []), rules)
 		if not marks.has(card): marks[card] = []
 		marks[card].append(keys_now[random.randi_range(0, keys_now.size() - 1)])
 	if not marks.is_empty(): opponent.marks = marks
-	var size := int(FOE_CHAMPION[kind][at])
+	var size := int(FOE_CHAMPION[kind][at]) + (crown if kind != "fight" else 0)
+	if armed:
+		for key: String in ["power", "toughness"]: opponent.champion[key] += crown
 	if size == 0 or armed: return
 	var best := ""
 	for card: String in cards:
@@ -291,6 +306,26 @@ static func foe_lines(profile: ELProfile, foe: Dictionary, card := "") -> Array[
 		if not card.is_empty() and page != card: continue
 		for key: String in foe.marks[page]: result.append(("" if not card.is_empty() else ELEncyclopaedia.name(profile, page) + " · ") + line(profile, str(foe.faction), key, page))
 	return result
+
+## Whether relic `id` does something for `card`: what its description is about,
+## shown on the cards themselves while the pointer rests on it.
+static func reaches(profile: ELProfile, id: String, card: String, run: ELExpeditionRun) -> bool:
+	var creature := is_creature(profile, card)
+	match id:
+		"harmony_fork", "burning_lens", "inkwell": return ELBattleBoons.can_raise(profile, card, run.venomous(), run.fair())
+		"motley_cover", "book_clasp", "restless_hourglass": return creature or ELBattleBoons.can_raise(profile, card, run.venomous(), run.fair())
+		"clan_banner", "elder_mask": return creature and str(profile.table("CombatCreatures")[card].get("Race", "")) == leading_race(profile, run.deck)
+		"handlers_whistle", "war_drum": return creature and cost(profile, card) <= CHEAP
+		"ogre_belt": return creature and cost(profile, card) >= DEAR
+		"spiked_gauntlet": return creature
+		"beast_collar": return card == str(run.champion.get("card", ""))
+		"echoing_bell", "tomb_lantern":
+			return run.card_engravings(card).any(func(key: String) -> bool: return timing(key) == ("cast" if id == "echoing_bell" else "death"))
+	return false
+
+## Relics that act on some cards and not on others.
+const REACHING: Array[String] = ["harmony_fork", "burning_lens", "inkwell", "motley_cover", "book_clasp", "restless_hourglass", "clan_banner", "elder_mask",
+	"handlers_whistle", "war_drum", "ogre_belt", "spiked_gauntlet", "beast_collar", "echoing_bell", "tomb_lantern"]
 
 ## Whether a relic could do anything for this book, now or a few pages later.
 static func useful(profile: ELProfile, id: String, deck: Array[String], champion: Dictionary, engravings: Dictionary) -> bool:

@@ -739,10 +739,11 @@ func book_free(side: int) -> Array[bool]:
 	return ELFirstResearch.free_slots(state, state.object(heroes[side]), book_cards(side)) if side < heroes.size() else ([] as Array[bool])
 
 func _free_mark(rect: Rect2, font: Font) -> void:
-	# A dark plate in the cell's top left corner, the mark on it in the rune
-	# digits' size, and the cell ringed in the same ink.
+	# A dark plate in the cell's top right corner (the rarity dashes have the
+	# left one), the mark on it in the rune digits' size, and the cell ringed
+	# in the same ink.
 	var width := font.get_string_size(ELFirstResearch.FREE_MARK, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	var plate := Rect2(rect.position, Vector2(width + 6, 17))
+	var plate := Rect2(rect.end.x - width - 6, rect.position.y, width + 6, 17)
 	sheet.draw_rect(plate, Color(0.02, 0.07, 0.02, 0.92))
 	sheet.draw_rect(rect.grow(-0.5), ELFirstResearch.FREE_INK, false, 1.0)
 	sheet.draw_string(font, plate.position + Vector2(3, 14), ELFirstResearch.FREE_MARK, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ELFirstResearch.FREE_INK)

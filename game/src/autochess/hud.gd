@@ -13,6 +13,10 @@ const ACCENT := Color("9bfff0")
 const WIN := Color("4fbf63")
 const LOSS := Color("e0525e")
 const ETHER := Color("8fd3ff")
+## Gold as money (Four Thrones), brighter than the gold of frames and titles.
+const COIN := Color("ffd23f")
+## A price that cannot be paid.
+const SHORT := Color("d8806f")
 const FACTION := {"Red": Color("ed8b74"), "Blue": Color("8fc0ee"), "Green": Color("a5d99a"), "Black": Color("c2a7e6"), "White": Color("efe8da")}
 const ALLIANCE := {"chaots": Color("ed8b74"), "kinets": Color("8fc0ee"), "vitals": Color("a5d99a"), "synthets": Color("c2a7e6"), "flyers": Color("e2d08a"), "strikers": Color("f2b36f")}
 
@@ -443,7 +447,7 @@ class Offer extends Button:
 		stars.queue_redraw()
 		title.text = ELAutochessRules.title(profile, code)
 		ELAutochessHud.fit(title, title.text, size.x + 24, 14, 10)
-		figure.modulate = Color(0.78, 0.78, 0.78, 0.8) if disabled else Color.WHITE
+		figure.dull = disabled
 		if upgrade: figure.set_glow(ELAutochessHud.ACCENT, 0.95, true)
 		elif tier >= 4: figure.set_glow(accent, 0.25, false)
 		else: figure.set_glow(Color.WHITE, 0.0, false)

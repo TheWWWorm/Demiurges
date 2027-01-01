@@ -567,6 +567,16 @@ Only two finished books of players were at hand, and a person plays better than 
 judged too much. Before Unsummon and the Aviaks hurt every creature, books of many small creatures ran her down by the
 eighth round in half their duels; they are still the best answer to her. Journeys begun under rules 18 keep the old duel.
 
+Rules 20 make her a little stronger: level 13 and 80 life, everything else as above. The computer again played both
+sides of the same duels:
+
+| Books | Beat her under rules 19 | Under rules 20 |
+| --- | ---: | ---: |
+| Two finished books of players | 16 of 166 | 12 of 150 |
+| Finished books of the bench | 15 of 80 | 8 of 66 |
+
+A stronger champion as well (+3/+3) let 1 of 56 past, which is too few. Journeys begun under rules 19 keep her as she was.
+
 ### The returning enemy
 
 Whoever defeats the hero, or is conceded to, waits in the next journey: in the same act, in the
@@ -576,6 +586,13 @@ victory the body of the last hero is found there, and any one page of that book 
 inscriptions this hero's book has room for. The usual reward follows. An enemy who was not met, or not
 beaten, keeps waiting; the next one to end a journey takes their place. A keeper or elite from beyond the Portal comes to
 Act III as an elite, weakened. Daily roads neither leave nor meet one.
+
+**The third defeat.** The record counts how often the same enemy has won on their return (`losses`, not
+the first defeat). After three (`ADVICE_AFTER`) a journey of version 20 has nobody waiting on the road. Once the hero has packed,
+the enemy comes to meet them instead: advice about the deck that lost last (too many cards, too few creatures, too
+expensive, or no plan), one of three of their own cards, and 10 maximum life. The record is then closed. If they end a
+later journey, they are a new returning enemy. The count travels with the enemy, so a shared
+journey is walked again with the same gift.
 
 ### Heroes who won before
 
@@ -602,7 +619,7 @@ spread over frames. A journey of more than 400 steps is not shared.
 ### The daily road and past journeys
 
 [daily.gd](../game/src/expedition/daily.gd) turns the date (UTC) into a seed, one of the twelve
-books, one of the first four levels and two rules: one gift for the day and one burden.
+books, one of the first four levels and the rules of the day. Under versions 17 to 19 these were one gift and one burden:
 
 | Gift | Rule | Burden | Rule |
 | --- | --- | --- | --- |
@@ -612,6 +629,24 @@ books, one of the first four levels and two rules: one gift for the day and one 
 | Day of Ink | Every spell found after a battle is inscribed | Schooled Opponents | Opponents have one more inscription |
 | Day of Strangers | Every battle offers a spell of another race | | |
 | Day of Heirlooms | The first gift is a rare relic | | |
+
+Since version 20 a day has three rules, and 24 decks of [day_decks.gd](../game/src/expedition/day_decks.gd) join the twelve
+books in the draw, so two days of three deal a deck nobody can otherwise start with. Each has 16 cards on one of the four heroes,
+some with pages of other races or an inscription.
+
+| For both heroes | In your favour | Against you |
+| --- | --- | --- |
+| Might, Haste, Storms as above | Ink, Strangers, Heirlooms as above | Cold Camps, Lean Markets, Hardy and Schooled Opponents as above |
+| Day of Wings: all creatures fly | Full Purse: 100 more gold | Ambushes: opponents act first |
+| Day of Blood: all creatures are Vampires | Born Leader: the deck's most frequent creature is a champion with +2/+2 | Champions Abroad: elites and guardians bring a stronger champion |
+| Day of Blades: +2 power, −1 health | Seasoned Hero: two levels higher in duels | Poor Spoils: half the gold from victories |
+| Day of Springs: one more ether channel | | Strong Gates: guardians have 30% more life |
+| | | Skilled Opponents: one level higher |
+
+The bench played 12 Traveller journeys with each day deck, without rules of the day. The decks won 17% of them together, from
+none to 33%, and every deck reached the second act on average. Twelve journeys cannot rank the decks; the four weakest then got an
+inscription. Of 260 whole daily roads from 2 January 2027 on, with their own levels and rules, the computer won 37; no rule
+of the day decided them alone (4% to 34% won with each). The server works out only the seed and the level of a day, which are as before.
 
 All twelve books can come up, opened or not. The road gives no medals, opens nothing and can be
 repeated. The best try of a day goes to that day's scoreboard, and the game keeps a table of the days played.
@@ -722,7 +757,7 @@ the spell or creature is played from the hand, **Death** when the creature dies.
 | Return the last creature from your graveyard, 1 damage to the enemy hero | | yes | 3 |
 
 The lowest cost keeps cheap pages from feeding themselves. A spell takes two
-inscriptions of each kind and a run holds ten. Inscriptions of spells that left the book
+inscriptions of each kind (one of each since version 20, see below) and a run holds ten. Inscriptions of spells that left the book
 make room when it is needed. Sources: two thirds of ordinary spell rewards and
 every elite and guardian reward have one inscribed spell; merchants sell a marked
 page for 15 gold more, or inscribe a page for 36; the Page Engraver
@@ -733,6 +768,37 @@ graveyard and the creature's tooltip. A creature with a Death effect bears a gra
 row of ability icons under its numbers, until it falls. When an inscription works, a sign
 shows at the creature (or the caster), damage to a hero flies there as a bolt, and a spell it
 casts plays that spell's own effect. The results wait for what is seen.
+
+**Version 20** bounds what one creature can carry. A player's book of eight pages with four Aviak
+Assassins (3 ether, two damaging Cast inscriptions, Echoing Bell, Restless Hourglass, champion +6/+6)
+hurt the enemy hero by 12 with each copy played. The computer played it on both sides against the
+last guardians, 16 to 24 duels a row:
+
+| Book | Won | Rounds |
+| --- | ---: | ---: |
+| As the player had it | 100% | 4.6 |
+| The same, champion not grown | 100% | 5.3 |
+| The same without the Bell | 100% | 5.3 |
+| The same without inscriptions | 75% | 18.8 |
+| Version 20, Cast: 4 damage, Death: 2 ether | 80% | 6.4 |
+| The same without the Bell | 80% | 9.3 |
+| Version 20, Cast: small creature, Death: 4 damage | 85% | 8.7 |
+| Version 20, Cast: 2 damage to every enemy creature, Death: 4 damage | 80% | 9.9 |
+| Version 20, Cast: 2 ether, Death: 4 damage | 70% | 11.8 |
+
+So the damage was in the inscriptions stacked on one cheap creature, and the champion is as it was. A
+spell takes one Cast and one Death inscription. The Echoing Bell and the Tomb Lantern repeat every
+inscription, without exceptions: they make the duel shorter, not surer. On the same 60 roads, Traveller, whole journeys under versions 19 and 20 were
+won about equally: 28% and 27% with the inscription plan, 38% and 42% with the champion (measured with a
+weaker Bell and Lantern).
+
+The Heavy Clasp and the Restless Hourglass used to give each card 3 and 9 more charges, which made a tiny book of the
+best pages the answer to everything. Since version 20 they give none; the extra draw every second turn, the stronger creatures and
+spell potency stay. In 60 journeys each the small-book plan won 22% under version 19 and 30% under version 20, which is the same within the error.
+
+A road of version 20 offers other inscriptions, so its heroes are kept apart on the server
+(`ELExpeditionRivals.HERO_RULES`). A game asks for heroes of version 20 first and then, for gates still
+empty, for the older ones, whose journeys it walks again under version 19.
 
 ### The champion
 
@@ -757,8 +823,8 @@ merchant or as a starting gift.
 | Handler's Whistle | 70 | Creatures that cost 2 or less get +1/+1. |
 | War Drum | rare | Creatures that cost 2 or less have Haste. |
 | Ogre's Belt | 75 | Creatures that cost 6 or more get +2/+2 and Trample. |
-| Heavy Clasp | 60 | With 12 pages or fewer, 3 more charges on every page, one more card every second turn, creatures +1/+1 and spell potency +1. A spell reward can be traded for cutting out up to two copies of a spell. |
-| Restless Hourglass | rare | The book may shrink to 5 pages. With 8 or fewer, 9 more charges on every page, one more card every second turn, creatures +2/+2 and spell potency +2. The same cutting. |
+| Heavy Clasp | 60 | With 12 pages or fewer, 3 more charges on every page (none since version 20), one more card every second turn, creatures +1/+1 and spell potency +1. A spell reward can be traded for cutting out up to two copies of a spell. |
+| Restless Hourglass | rare | The book may shrink to 5 pages. With 8 or fewer, 9 more charges on every page (none since version 20), one more card every second turn, creatures +2/+2 and spell potency +2. The same cutting. |
 | Echoing Bell | rare | Cast inscriptions work twice. |
 | Tomb Lantern | rare | Death inscriptions work twice. |
 | Engraver's Burin | 65 | Every spell offered as a reward is inscribed; merchants inscribe for half the price. |
@@ -770,6 +836,11 @@ merchant or as a starting gift.
 **Spell potency** raises what spells cast from the hand do: damage and healing by its
 amount, and the power and toughness an enchantment gives or takes. It does not change
 artifacts, creature abilities or inscriptions.
+
+**Version 20** lets potency reach the five enchantments with Recycling, which are cast once and used once a turn. Each use
+does as much more as potency was when the enchantment was cast: Fireball, Rain of Stones and Burnout deal more
+damage, Lesser Healing gives more life, and Repair Station hurts the other hero more. A Burnout that a hero
+brings along as a power was never cast, so it stays as printed.
 
 **Version 18** lets potency reach the spells whose strength is not a printed number. Each point:
 

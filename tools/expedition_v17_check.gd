@@ -980,6 +980,16 @@ func _guests() -> void:
 		check(road.guardian_at(1).title == "Анна", "The guest is scouted by name")
 		_walk_to_gate(road, 1)
 		check(road.build_battle() != null and road.build_battle().heroes[1].title == "Анна" and _again(road) != null, "  fights under it, and the road can be reopened")
+		var again := _again(road)
+		check(again != null and again.opponent_at(again.current).title == "Анна" and again.build_battle().heroes[1].title == "Анна", "  a reopened road still knows the name")
+		var map := ELExpeditionRoad.new()
+		map.profile = source
+		map.size = Vector2(900, 500)
+		root.add_child(map)
+		map.show_run(source, road, true, road.upcoming(), "", Vector2(700, 120))
+		var gate: Node = map.find_child("Room_" + str(road.current), true, false)
+		check(gate != null and gate.caption() == "Анна", "  the map names them")
+		map.free()
 		if wins: _win(road)
 		else: _lose(road)
 		ELExpeditionLegacy.note(road)
@@ -1116,10 +1126,10 @@ func _daily() -> void:
 	var seen := {}
 	for day in 120:
 		var date := Time.get_date_string_from_unix_time(1767225600 + day * 86400)
-		var road := ELExpeditionDaily.road(source, date)
-		check(road == ELExpeditionDaily.road(source, date) and road.twists.size() == 2, "  %s has one road" % date)
+		var road := ELExpeditionDaily.road(source, date, 17)
+		check(road == ELExpeditionDaily.road(source, date, 17) and road.twists.size() == 2, "  %s has one road" % date)
 		for what: String in [road.preset, road.difficulty] + road.twists: seen[what] = true
-	check(seen.size() == 12 + ELExpeditionDaily.LEVELS + ELExpeditionDaily.TWISTS.size(), "Every book, level and rule has its day (%d)" % seen.size())
+	check(seen.size() == 12 + ELExpeditionDaily.LEVELS + ELExpeditionDaily.GIFTS.size() + ELExpeditionDaily.BURDENS.size(), "Every book, level and rule has its day (%d)" % seen.size())
 	check(ELExpeditionDaily.road(source, "2026-13-40").is_empty() and not ELExpeditionDaily.valid_date(7), "A false date has none")
 	for gift: String in ELExpeditionDaily.GIFTS:
 		for burden: String in ELExpeditionDaily.BURDENS:

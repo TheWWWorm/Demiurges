@@ -45,6 +45,8 @@ func _run() -> void:
 	_check_ally_support(profile)
 	_check_mantis_fright(profile)
 	_check_mirror(profile)
+	_check_walls(profile)
+	_check_ways_round(profile)
 	_check_lines(profile)
 	_check_items(profile)
 	_check_combat_purchases(profile)
@@ -214,6 +216,87 @@ func _check_mirror(profile: ELProfile) -> void:
 	report["mirror"] = {"draws": wins[0], "home": wins[1], "visitor": wins[2]}
 	var decided: int = wins[1] + wins[2]
 	check(decided == 0 or absf(float(wins[1]) / decided - 0.5) < 0.2, "mirror fights are side-neutral (%d/%d)" % [wins[1], wins[2]])
+
+## Walls hold their place, never strike first and answer each blow once; a shot
+## from afar goes unanswered, and two walls have nothing to settle.
+func _check_walls(profile: ELProfile) -> void:
+	var walls := range(ELAutochessRules.FAMILIES.size()).filter(func(line: int) -> bool: return ELAutochessRules.is_wall(line))
+	check(walls.size() == 5, "five lines of walls can be recruited")
+	for line in ELAutochessRules.FAMILIES.size():
+		for rank in 3:
+			check(("NoAttack" in ELAutochessRules.flags(profile, ELAutochessRules.form(line, rank)) and line != _line("finguses")) == ELAutochessRules.is_wall(line), "%s %d is a wall exactly if it cannot attack" % [ELAutochessRules.FAMILIES[line].key, rank])
+	for line: int in walls:
+		var key := String(ELAutochessRules.FAMILIES[line].key)
+		for foe: String in ["treants", "bats", "aviaks"]:
+			var battle := ELAutochessBattle.new()
+			battle.setup(profile, [_unit_at(line, 1, Vector2(-3, 0), 1)], [_unit_at(_line(foe), 0, Vector2(5, 0), 101), _unit_at(_line(foe), 0, Vector2(5, 3), 102)], 11)
+			var wall := battle.units[0]
+			var place := wall.pos
+			battle.run_to_end()
+			var answers := battle.events.filter(func(e: Dictionary) -> bool: return e.k == "attack" and int(e.u) == wall.id)
+			var blows := battle.events.filter(func(e: Dictionary) -> bool: return e.k == "hit" and int(e.u) == wall.id and e.get("kind", "attack") == "attack")
+			check(wall.pos == place, "%s holds its place against %s" % [key, foe])
+			check(not blows.is_empty() and answers.size() <= blows.size() and (answers.is_empty() or float(answers[0].time) >= float(blows[0].time)), "%s answers %s, %d blows for %d" % [key, foe, answers.size(), blows.size()])
+			check(answers.is_empty() == (foe == "aviaks"), "%s strikes back at melee and not at archers (%s)" % [key, foe])
+		var still := _fight(profile, _place(line, 0, 2, 0), _place(line, 0, 2, 1), 5)
+		check(still.winner == -1 and still.events.all(func(e: Dictionary) -> bool: return e.k != "attack"), "%s and its like leave each other alone" % key)
+	# Finguses could not attack in the original either, but here they walk and spit.
+	var fingus := _line("finguses")
+	for rank in 3:
+		var battle := ELAutochessBattle.new()
+		battle.native = false
+		battle.setup(profile, [_unit_at(fingus, rank, Vector2(-10, 0), 1)], [_unit_at(_line("treants"), rank, Vector2(11, 0), 101)], 7)
+		var shooter := battle.units[0]
+		var start := shooter.pos
+		var far := true
+		for i in 2400:
+			if battle.finished: break
+			battle._tick()
+			if shooter.action != "" and shooter.pos.distance_to(battle.units[1].pos) > shooter.reach + 1.5: far = false
+		var spits := battle.events.filter(func(e: Dictionary) -> bool: return e.k == "attack" and int(e.u) == shooter.id)
+		var blows := battle.events.filter(func(e: Dictionary) -> bool: return e.k == "hit" and int(e.u) == shooter.id)
+		check(not shooter.wall and shooter.pos.distance_to(start) > 1.0 and far and not spits.is_empty() and (blows.is_empty() or float(spits[0].time) < float(blows[0].time)), "a %d-star fingus walks up and spits first, within reach" % (rank + 1))
+		if rank == 0 and shooter.dead: check(battle.events.any(func(e: Dictionary) -> bool: return e.k == "ability" and e.a == "spores"), "a dying Spitting Fingus bursts")
+
+## Player report: a mantis and other big creatures walked on the spot against
+## the backs of fighting friends. It must go round them, and where there is no
+## gap wide enough it must not squeeze into one.
+func _check_ways_round(profile: ELProfile) -> void:
+	var mantis := _line("mantises")
+	var wall := _line("stonewalls")
+	# A row of walls with a gap a smaller creature fits through, open at one end.
+	for rank in 3:
+		for side: float in [1.0, -1.0]:
+			var home := [_unit_at(mantis, rank, Vector2(-7, 0), 1)]
+			for i in 6: home.append(_unit_at(wall, 0, Vector2(0, (-5.0 + i * 1.9) * side), 2 + i))
+			var battle := ELAutochessBattle.new()
+			battle.native = false
+			battle.setup(profile, home, [_unit_at(wall, 0, Vector2(7, 0), 101)], 3)
+			var walker := battle.units[0]
+			while not battle.finished and walker.action != "attack" and battle.time < 20.0: battle._tick()
+			check(walker.action == "attack" and battle.time < 9.0, "a %d-star mantis goes round a row of walls (%.1f s)" % [rank + 1, battle.time])
+	# A crowd of big ones: little of their time may go on walking on the spot.
+	var lines := [mantis, _line("ogres"), _line("treants"), _line("wolves"), _line("hoppers")]
+	var lived := 0
+	var lost := 0
+	for seed_value in 4:
+		var sides := [[], []]
+		for team in 2:
+			for i in 20:
+				var point := Vector2(-3.0 - 2.2 * (i / 5), -7.0 + 3.5 * (i % 5)) * (1.0 if team == 0 else -1.0)
+				sides[team].append(_unit_at(lines[(i * 7 + seed_value + team) % 5], 1, point, i + 1))
+		var battle := ELAutochessBattle.new()
+		battle.setup(profile, sides[0], sides[1], 60 + seed_value)
+		var past := {}
+		while not battle.advance(1.0):
+			for u: ELAutochessBattle.Fighter in battle.units:
+				var walking := not u.dead and u.moving and u.stunned <= 0.0
+				if not u.dead and u.radius >= 0.95: lived += 1
+				if walking and u.radius >= 0.95 and past.has(u.id) and u.pos.distance_to(past[u.id]) < u.speed * 0.3: lost += 1
+				if walking: past[u.id] = u.pos
+				else: past.erase(u.id)
+	report["ways_round"] = {"lived": lived, "lost": lost}
+	check(lost < lived * 0.1, "big creatures in a crowd keep moving (%d of %d seconds lost)" % [lost, lived])
 
 ## Equal-investment round robin per price at every star level, and a
 ## two-star against three one-stars of the same line.

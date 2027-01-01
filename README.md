@@ -19,14 +19,15 @@ Captured in the engine at 3840×2160 with path tracing, sharper icons, interface
 
 ![A round of Autochess: two full armies clash in the desert](docs/screenshots/autochess.jpg)
 
-## What's new in [0.63.0](https://github.com/TheWWWorm/Demiurges/releases/tag/v0.63.0)
+## What's new in [0.64.0](https://github.com/TheWWWorm/Demiurges/releases/tag/v0.64.0)
 
-- **Etherlords I multiplayer.** Host a random map for two to four players, check castle choices together and resume a saved match. Taking a seat during a lobby refresh no longer crashes the game. Map previews show roads and terrain more clearly.
-- **Online duels.** After a disconnect, players can recover missed moves and confirm the result even if the duel has just ended.
-- **Battles.** Queued spells now wait for traps and summons to finish. This fixes a stall in the Chapter 3 fight with three Vital Bee Hives. Hovering over a phase button leaves it raised. Damage and healing numbers start at the health marker, glows follow moving creatures, and the Cyclops settles back to sleep after throwing a rock.
-- **Etherlords II maps.** Visible monsters appear on the minimap again, and the arrow follows the map view. Bridges stay above riverbanks, and fallen monsters remain on their encounter tiles.
+- **Four Thrones.** A second way to play Autochess: lead one of four castles on a large forest island, fill your barracks with creatures, send out heroes and research upgrades until only one castle stands. Play alone against computers or online with up to four people. Desktop and Android.
+- **Autochess.** Walls and finguses join the roster, big creatures find their way round others, and large fights no longer stutter.
+- **Ether Expedition.** Daily roads bring 24 new decks and three rules a day. Pointing at a relic lights up the cards it works on, and Alt explains the underlined terms. A spell now holds one Cast and one Death inscription. An enemy who beats you again and again comes to help instead.
+- **Smarter AI.** It summons creatures of the Pale instead of keeping them in hand.
+- **Wiki.** Creature pages show the game's ability icons.
 
-[Full changelog](CHANGELOG.md#0630)
+[Full changelog](CHANGELOG.md#0640)
 
 ## Play in your browser
 
@@ -119,7 +120,7 @@ Creature pages in the in-game wiki can play the installed game's attack, death, 
 
 With Etherlords II installed, select **Expedition** on the main menu for a three-act deck-building run. Choose your route through fights, merchants, camps and twenty-two encounters. Each hero opens two more starting books by defeating guardians. A starting relic and a faction study path help shape your book; elite opponents offer stronger rewards, and guardians teach combat powers such as sacrifice for ether, graveyard revival and spell-driven draws. Encounters and descriptions draw on the repository’s Etherlords wiki in English and Russian. The Mirror, Forge and Anvil let you inspect spell exchanges before paying.
 
-New runs use **rules version 18**. Seven difficulty levels, from Traveller to Trial VI, each add a rule. White Lord or a rival hero of another race waits at the end, and three shards found on the way open a fourth act beyond. The opponent who ends a journey returns in the next one, guarding the book you lost. An act's gate may also be held by a hero who beat its guardian before, your own or another player's, with everything they had then; the game asks for a nickname on your first visit. Everyone shares one **daily road** with its own two rules, and **Past journeys** keeps the last 50. You start every duel at full life; the road raises or lowers your maximum life. Inscribe spells with **Cast** and **Death** effects, raise a champion, gather pages of all four races or a book of a single theme, strengthen your sorceries with spell potency, or shrink the book to a few pages that keep coming back.
+New runs use **rules version 20**. Seven difficulty levels, from Traveller to Trial VI, each add a rule. White Lord or a rival hero of another race waits at the end, and three shards found on the way open a fourth act beyond. The opponent who ends a journey returns in the next one, guarding the book you lost. An act's gate may also be held by a hero who beat its guardian before, your own or another player's, with everything they had then; the game asks for a nickname on your first visit. Everyone shares one **daily road** with its own deck and three rules, and **Past journeys** keeps the last 50. You start every duel at full life; the road raises or lowers your maximum life. Inscribe spells with **Cast** and **Death** effects, raise a champion, gather pages of all four races or a book of a single theme, strengthen your sorceries with spell potency, or shrink the book to a few pages that keep coming back.
 
 The **Artifact Constructor** offers unfinished projects: take one to assemble at a later camp, or earn 12 gold sorting salvage. Keep one completed artifact with two charges that persist across duels. An elite reward can supply a finished artifact instead of a relic. Camp assembly or a one-charge refill uses the main action; the final Haven can assemble a project for 28 gold, and merchants recharge one charge for 20, before price modifiers. The damaged Recharger takes maximum life for missing charges. These tools use original spells and the shared artifact-use limit; they do not refill after every battle.
 
@@ -135,7 +136,7 @@ Open **Options → Gameplay → Twitch · Adopt a Creature** to add up to five n
 
 ## Autochess
 
-With Etherlords II installed, select **Autochess** on the main menu. Nine heroes recruit Etherlords II creatures from one shared pool, evolve three copies into stronger forms, combine faction alliances and fight real-time battles on the game's battlefields; the last hero standing wins. Creature stats come from the originals' Power and Toughness, their abilities are adapted to real time, and rewards after neutral rounds are the game's own enchantments and artifacts. Play against eight computer heroes or online with a room code or by address. See [Autochess](https://demiurges.wwworm.com/wiki/en/autochess) in the wiki.
+With Etherlords II installed, select **Autochess** on the main menu. Nine heroes recruit Etherlords II creatures from one shared pool, evolve three copies into stronger forms, combine faction alliances and fight real-time battles on the game's battlefields; the last hero standing wins. Creature stats come from the originals' Power and Toughness, their abilities are adapted to real time, and rewards after neutral rounds are the game's own enchantments and artifacts. Play against eight computer heroes or online with a room code or by address. The **Four Thrones** tab is a longer war for one to four people, without a browser version. See [Autochess](https://demiurges.wwworm.com/wiki/en/autochess) in the wiki.
 
 ## Multiplayer
 

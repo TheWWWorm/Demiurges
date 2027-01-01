@@ -2,9 +2,10 @@
 """Build the native libraries for every exported platform: the installer
 decoder (el_lzma.c), the asset decoders (el_assets.c), the Lua 4.0 compiler
 for custom maps' scripts (el_lua.c, with the Lua 4.0.1 core in lua40/), the
-computer opponent's combat lookahead (el_duel_brain.c), the path tracer's
-per-frame helpers on Windows and Linux (el_path_trace.c) and, on desktop, the
-local Discord activity link (el_discord.c).
+computer opponent's combat lookahead (el_duel_brain.c), the real-time fights
+(el_battle.c), the path tracer's per-frame helpers on Windows and Linux
+(el_path_trace.c) and, on desktop, the local Discord activity link
+(el_discord.c).
 
   python3 native/build.py [--zig ZIG] [--ndk NDK] [linux windows macos android]
 
@@ -26,10 +27,10 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 BIN = HERE / "bin"
 # Each library and the platforms it is built for.
-LIBRARIES = {"el_lzma": ("linux", "windows", "macos", "android"), "el_assets": ("linux", "windows", "macos", "android"), "el_lua": ("linux", "windows", "macos", "android"), "el_duel_brain": ("linux", "windows", "macos", "android"), "el_discord": ("linux", "windows", "macos"), "el_path_trace": ("linux", "windows")}
-# Per-library flags. The path tracer's helpers must match GDScript's float
-# arithmetic bit for bit, so no fused multiply-add.
-EXTRA = {"el_path_trace": ["-ffp-contract=off"]}
+LIBRARIES = {"el_lzma": ("linux", "windows", "macos", "android"), "el_assets": ("linux", "windows", "macos", "android"), "el_lua": ("linux", "windows", "macos", "android"), "el_duel_brain": ("linux", "windows", "macos", "android"), "el_discord": ("linux", "windows", "macos"), "el_path_trace": ("linux", "windows"), "el_battle": ("linux", "windows", "macos", "android")}
+# Per-library flags. The path tracer's helpers and the real-time fights must
+# match GDScript's float arithmetic bit for bit, so no fused multiply-add.
+EXTRA = {"el_path_trace": ["-ffp-contract=off"], "el_battle": ["-ffp-contract=off"]}
 # Paths of the build machine are kept out of the libraries.
 FLAGS = ["-std=c11", "-O2", "-Wall", "-Wextra", "-Wno-cast-function-type", "-fvisibility=hidden", "-shared",
          f"-ffile-prefix-map={HERE}=native", "-g0"]
@@ -120,7 +121,7 @@ def android(zig, ndk, name):
         # 16 KB pages: required by recent Android devices. libm is linked
         # explicitly: Godot opens the library with every symbol resolved at
         # once, and the maths functions (sincos) are not in libc.
-        run([clang, *FLAGS, "-fPIC", "-s", "-Wl,-z,max-page-size=16384", "-o", BIN / f"lib{name}.android.{arch}.so", HERE / f"{name}.c", "-lm"])
+        run([clang, *FLAGS, *EXTRA.get(name, []), "-fPIC", "-s", "-Wl,-z,max-page-size=16384", "-o", BIN / f"lib{name}.android.{arch}.so", HERE / f"{name}.c", "-lm"])
 
 
 PLATFORMS = {"linux": linux, "windows": windows, "macos": macos, "android": android}

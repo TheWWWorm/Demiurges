@@ -42,6 +42,9 @@ const CLIP_LABELS := {
 ## The installed games ({edition: ELProfile}), set by the main menu. Their
 ## encyclopedia pages (ELWikiCatalog) are built from the player's own copy.
 static var profiles: Dictionary = {}
+## The installed games' ability symbols, kept in the resource cache under the
+## names the article text asks for (ELWikiHtml.sign_path).
+static var _symbols: Array[AtlasTexture] = []
 ## The page last read this session ({page, scroll, search, history, future,
 ## list}), in memory only.
 static var _session: Dictionary = {}
@@ -415,7 +418,18 @@ func set_language(lang: String) -> void:
 	config.save(SETTINGS)
 	_show(keep)
 
+static func _load_symbols() -> void:
+	if not _symbols.is_empty(): return
+	for edition: String in ["el2", "el1"]:
+		if not profiles.has(edition) or profiles[edition] == null: continue
+		for entry: Array in ELEncyclopaedia.ABILITY_ICONS:
+			var symbol := ELEncyclopaedia.ability_symbol(profiles[edition], entry[0])
+			if symbol == null or ResourceLoader.has_cached(ELWikiHtml.sign_path(entry[0])): continue
+			symbol.take_over_path(ELWikiHtml.sign_path(entry[0]))
+			_symbols.append(symbol)
+
 func _show(scroll: float) -> void:
+	_load_symbols()
 	var row := _entry(page)
 	_article.clear()
 	var code := ELWikiHtml.to_bbcode(ELWikiHtml.fill_game_texts(str(row.get("html", "")), profiles))

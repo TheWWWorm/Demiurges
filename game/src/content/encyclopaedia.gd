@@ -106,6 +106,20 @@ static func ability_icons(profile: ELProfile, code: String) -> Array[int]:
 		if names.has(str(entry[0])): result.append(int(entry[1]))
 	return result
 
+## The combat screen's symbol of an ability flag ("Fly", "Regen(2)"), null for
+## one without a symbol or a game without the sheet.
+static func ability_symbol(profile: ELProfile, flag: String) -> AtlasTexture:
+	for entry: Array in ABILITY_ICONS:
+		if entry[0] != flag.get_slice("(", 0): continue
+		var sheet := profile.texture("Interface/combatsymbols")
+		if sheet == null: return null
+		var symbol := AtlasTexture.new()
+		symbol.atlas = sheet
+		symbol.region = ELCombatSymbols.cell_rect(ELCombatSymbols.ICON_CODES[entry[1]])
+		symbol.filter_clip = true
+		return symbol
+	return null
+
 static func name(profile: ELProfile, code: String) -> String:
 	return profile.text(str(profile.table("CombatSpells").get(code, {}).get("Name", code)))
 

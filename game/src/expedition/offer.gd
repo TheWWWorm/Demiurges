@@ -17,6 +17,7 @@ extends Button
 ##   gold, life      its price; `gold` -1 is no price at all
 ##   disabled, reason, sold
 ##   scale_group     figures that keep one scale (ELAutochessFigure)
+##   words           an item: the words of its text that can be explained are underlined
 
 const TITLE_SIZE := 17
 const BODY_SIZE := 14
@@ -42,6 +43,14 @@ var _figure: ELAutochessFigure
 ## The price in ether and the tag lie over a live figure.
 var _over: Control
 var _picture := Rect2()
+## The item under the pointer works on this spell.
+var reached := false:
+	set(value):
+		if reached == value: return
+		reached = value
+		queue_redraw()
+## The underlined words of an item: [area, id] (ELExpeditionKeywords).
+var _words: Array = []
 
 static func card(source: ELProfile, details: Dictionary) -> ELExpeditionOffer: return _make(source, details, false)
 static func line(source: ELProfile, details: Dictionary) -> ELExpeditionOffer: return _make(source, details, true)
@@ -69,7 +78,13 @@ func spoken() -> String:
 	if closed and not str(spec.get("reason", "")).is_empty(): lines.append(str(spec.reason))
 	return "\n".join(lines)
 
+func words_at(at: Vector2) -> Array[String]: return ELExpeditionKeywords.pick(_words, get_global_transform().affine_inverse() * at)
+
+func _mark_words(text: String, paragraph: TextParagraph, at: Vector2) -> void:
+	if bool(spec.get("words", false)): _words.append_array(ELExpeditionKeywords.mark(self, profile, text, paragraph, at))
+
 func _ready() -> void:
+	if bool(spec.get("words", false)): add_to_group(ELExpeditionKeywords.GROUP)
 	for event: Signal in [mouse_entered, mouse_exited, focus_entered, focus_exited]: event.connect(queue_redraw)
 	resized.connect(_settle)
 	if not row:
@@ -169,6 +184,7 @@ func _settle() -> void:
 func _tint() -> Color: return spec.get("ink", ELExpeditionLook.TITLE)
 
 func _draw() -> void:
+	_words.clear()
 	var lit := not closed and (is_hovered() or has_focus(true))
 	var frame := Rect2(Vector2.ZERO, size)
 	draw_style_box(ELExpeditionLook.plate(Color("1a1712f2") if not lit else Color("272119f6"), Color("000000c0"), 0.0, 1, 5), frame)
@@ -184,6 +200,7 @@ func _draw() -> void:
 	if row: _draw_row()
 	var edge := ELExpeditionLook.GOLD if picked or lit else ELExpeditionLook.LINE
 	draw_style_box(ELExpeditionLook.plate(Color.TRANSPARENT, edge, 0.0, 3 if picked else (2 if lit else 1), 5), frame)
+	if reached: ELExpeditionLook.draw_reached(self, frame.grow(-1))
 	if has_focus(true) and not picked: draw_style_box(ELExpeditionLook.plate(Color.TRANSPARENT, Color("fff4d6"), 0.0, 2, 7), frame.grow(3))
 	if picked:
 		for corner: Vector2 in [Vector2.ZERO, Vector2(size.x, 0), Vector2(0, size.y), size]:
@@ -219,6 +236,7 @@ func _draw_card() -> void:
 			var whole := _fitting(body, _font(), BODY_SIZE, wide, lines)
 			var text := _paragraph(whole if not whole.is_empty() else body, _font(), BODY_SIZE, wide, lines)
 			text.draw(ink, Vector2(13, y), ELExpeditionLook.INK)
+			_mark_words(whole if not whole.is_empty() else body, text, Vector2(13, y))
 			y += text.get_size().y + 8.0
 	for note: Array in _notes():
 		var room := foot - y
@@ -228,6 +246,7 @@ func _draw_card() -> void:
 		if whole.is_empty(): continue
 		var text := _paragraph(whole, _font(), NOTE_SIZE, wide)
 		text.draw(ink, Vector2(13, y), note[1])
+		_mark_words(whole, text, Vector2(13, y))
 		y += text.get_size().y + 4.0
 	if bool(spec.get("sold", false)): return
 	_draw_price(Vector2(size.x - 12.0, size.y - 21.0))
@@ -365,13 +384,17 @@ func _draw_row() -> void:
 	var title := _paragraph(name_line, ELExpeditionLook.serif(), 14 if long else 16, wide)
 	if title.get_line_count() > 2: title = _paragraph(name_line, ELExpeditionLook.serif(), 13, wide, 3)
 	var text: TextParagraph = null
+	var said := ""
 	var tall := title.get_size().y
 	if not under.is_empty() and room - tall + 3.0 >= step:
 		var whole := _fitting(under, _font(), NOTE_SIZE, wide, maxi(1, int((room - tall + 3.0) / step)))
 		if not whole.is_empty():
 			text = _paragraph(whole, _font(), NOTE_SIZE, wide)
+			said = whole
 			tall += text.get_size().y
 	var y := (size.y - tall) * 0.5
 	title.draw(ink, Vector2(left, y), _tint().darkened(0.2) if closed else _tint().lightened(0.2))
-	if text != null: text.draw(ink, Vector2(left, y + title.get_size().y), shade)
+	if text != null:
+		text.draw(ink, Vector2(left, y + title.get_size().y), shade)
+		_mark_words(said, text, Vector2(left, y + title.get_size().y))
 	if not bool(spec.get("sold", false)): _draw_price(Vector2(size.x - 10.0, size.y * 0.5))

@@ -156,17 +156,21 @@ In the third act opponents bring inscriptions of their own, and elites a champio
 
 The opponent who defeats you, or to whom you concede, waits in your **next journey**, marked in red on the road as a **returning enemy**. After beating them you find the body of your last hero and may take any one page of that spellbook, with its inscriptions. Whoever stops you next takes their place.
 
+If the same returning enemy beats you **three times**, they wait at the start of the next journey instead, with advice, one of their cards (you choose from up to three) and 10 maximum life. On that road you do not have to face them. Should they ever defeat you again, they return as an enemy like any other.
+
 Whoever beats an act's guardian may hold that gate on a later road, with the book, inscriptions, champion, relics, powers and life they had at that moment. This can be your own hero or **another player's**; both bear their player's name. The scout shows everything they bring. When you first enter the Expedition, the game asks for a nickname, the same one the rated games use. Without a connection you can play at once: the name is registered later, and only heroes already received can come. **Rivals** on the start screen explains this and shows your name.
 
 Three **Portal Shards** can be found on the way: one at a camp instead of resting, one in a treasure room instead of a relic, one with an elite who fights stronger for it. With all three, a **Portal** opens behind the last guardian. The journey counts as won even if you stop there. Beyond wait a camp and a merchant, an elite of the [Pale](pale), and [Diamanda](diamanda), who keeps the Portal. She is the hardest duel of the Expedition: she fights with creatures of the Pale and the four great dragons, rises once after death and grows stronger with every trial.
 
-The **daily road** on the start screen is the same for every player until midnight UTC: hero, spellbook, route, level and two rules of the day. You can take it as often as you like. It opens no books, earns no medals and has neither a returning enemy nor other players' heroes. Your best result of the day goes to the day's scoreboard.
+The **daily road** on the start screen is the same for every player until midnight UTC: hero, deck, route, level and three rules of the day: one for both heroes, one in your favour and one against you. On two days of three the deck is made for that day and cannot be had otherwise. You can take it as often as you like. It opens no books, earns no medals and has neither a returning enemy nor other players' heroes. Your best result of the day goes to the day's scoreboard.
 
 Every journey earns **points**: 10 for a room passed, 40 for a duel won and up to 28 more for a quick one, 30 for an elite, 150, 300 and 450 for the guardians and 500 for the whole road. Each trial adds 20%. The results screen shows how they add up. **Records** on the start screen has today's scoreboard, the best journeys of all players, and **My daily roads**: the date, how far you came, your points and who stopped you. Scoreboards need a connection and a nickname; a result earned offline is sent later.
 
 **Past journeys** lists your last 50, with the book, the relics and the seed of each.
 
-A spell can carry an **inscription**. **Cast** works when you play it from your hand, **Death** when the creature dies: draw a card, gain ether, summon a small creature, damage the enemy hero or every enemy creature, and more. Inscriptions come with battle rewards, from merchants, at camps and from the **Page Engraver**. An inscription works on every copy of its spell. Point at a card in a duel to read what it carries.
+A spell can carry an **inscription**. **Cast** works when you play it from your hand, **Death** when the creature dies: draw a card, gain ether, summon a small creature, damage the enemy hero or every enemy creature, and more. Inscriptions come with battle rewards, from merchants, at camps and from the **Page Engraver**. An inscription works on every copy of its spell, and a spell can hold one of each kind. Point at a card in a duel to read what it carries.
+
+Point at a **relic**, yours or one on offer, to light up the cards of your deck that it works on. Underlined words in the texts of items have a meaning of their own: hold **Alt** over one to read it, or keep a finger on it on a touch screen.
 
 A creature with a Death effect bears a small gravestone under its numbers. Point at the creature to read what will happen.
 
@@ -174,7 +178,7 @@ Your book can hold spells of **all four races**. Elites and guardians always off
 
 The **Beast Handler**, or a camp, can make one creature of your book your **champion**. It arrives stronger each time and grows after elites and guardians. A creature that costs more can grow further.
 
-Some relics are made to build a book around. They raise the **potency** of your spells (damage, healing, enchantments on creatures, every kind of Hunger, gases and toxins; a raised number stands between asterisks in the text of the spell), strengthen one race, cheap creatures or great ones, repeat your inscriptions, or reward a book of only a few pages. The rarest come from guardians, and now and then from elites and treasure rooms.
+Some relics are made to build a book around. They raise the **potency** of your spells (damage, healing, enchantments on creatures, every kind of Hunger, gases and toxins, and each use of a spell with Recycling; a raised number stands between asterisks in the text of the spell), strengthen one race, cheap creatures or great ones, repeat your inscriptions, or reward a book of only a few pages. The rarest come from guardians, and now and then from elites and treasure rooms.
 
 Starting in Act II, you can spend a camp visit learning or improving a combat skill. Training lasts for the rest of the run. You can train twice per expedition and review the skills you earned with **Open the book**. Each training choice shows the effect of its next rank.
 

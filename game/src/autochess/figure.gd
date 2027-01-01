@@ -235,13 +235,21 @@ static func free_spares() -> void:
 func act(clip: String) -> void:
 	if is_instance_valid(model) and model.has_clip(clip): model.play(clip)
 
+## Shows somebody who cannot be bought now: dull, never see-through. Set before
+## the glow.
+var dull := false:
+	set(value):
+		dull = value
+		if _glow_material != null: _glow_material.set_shader_parameter("dull", dull)
+
 func set_glow(color: Color, strength: float, pulse: bool) -> void:
-	if strength <= 0.0:
+	if strength <= 0.0 and not dull:
 		material = null
 		return
 	if _glow_material == null:
 		_glow_material = ShaderMaterial.new()
 		_glow_material.shader = GLOW_SHADER
+	_glow_material.set_shader_parameter("dull", dull)
 	_glow_material.set_shader_parameter("glow_color", color)
 	_glow_material.set_shader_parameter("glow_strength", strength)
 	_glow_material.set_shader_parameter("upgrade_pulse", pulse)

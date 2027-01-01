@@ -263,6 +263,10 @@ const LADY := {"level": 12, "life": 75,
 	"cards": ["AVAS", "AVAS", "AVAS", "AVAS", "OUD2", "OUD2", "OUD2", "OUD2", "SMWB", "SMWB", "BUDG", "RDDG", "BLDG", "GRDG", "UNSM", "UNSM", "UNSM", "UNSM", "BNSH"],
 	"marks": {"OUD2": ["cast:insight"], "AVAS": ["cast:quake"], "BUDG": ["cast:quake"], "RDDG": ["cast:quake"], "UNSM": ["cast:burst", "cast:sting"]},
 	"champion": {"card": "OUD2", "power": 2, "toughness": 2, "flags": ["Trample", "NSS"]}}
+## Rules 20: one level and a little life more. Of the same finished books about a
+## quarter fewer get past her; with a stronger champion too, hardly any did,
+## which is too much. Everything else is as in LADY.
+const LADY_ROUSED := {"level": 13, "life": 80}
 const PALE_LEVEL := 7
 const PALE_LIFE := 34
 ## Guardians whose battle script listens to the difficulty of the game.
@@ -433,16 +437,17 @@ static func finale_of(run_seed: int, faction: String) -> int:
 static func finale(profile: ELProfile, run_seed: int, faction: String, arena_roll: int) -> Dictionary:
 	return _named(profile, FINALS[finale_of(run_seed, faction)], arena_roll)
 
-## `lady`: rules 19, with her own book in place of the campaign's.
-static func keeper(profile: ELProfile, arena_roll: int, lady := true) -> Dictionary:
+## `rules`: from 19 on with her own book in place of the campaign's.
+static func keeper(profile: ELProfile, arena_roll: int, rules := ELExpeditionRun.SAVE_VERSION) -> Dictionary:
 	var result := _named(profile, KEEPER, arena_roll)
-	if result.is_empty() or not lady: return result
+	if result.is_empty() or rules < 19: return result
 	if LADY.cards.any(func(code: String) -> bool: return ELCatalog.rule(profile, code).is_empty()): return result
 	result.id = LADY_ID
-	result.level = LADY.level
-	result.health = LADY.life
-	result.cards.assign(LADY.cards)
-	for key: String in ["marks", "champion"]: result[key] = LADY[key].duplicate(true)
+	var lady := LADY.merged(LADY_ROUSED, true) if rules >= 20 else LADY
+	result.level = lady.level
+	result.health = lady.life
+	result.cards.assign(lady.cards)
+	for key: String in ["marks", "champion"]: result[key] = lady[key].duplicate(true)
 	for key: String in ["scripts", "script_difficulty"]: result.erase(key)
 	return result
 

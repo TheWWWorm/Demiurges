@@ -3,6 +3,8 @@ shader_type canvas_item;
 uniform vec4 glow_color : source_color = vec4(0.84, 0.71, 0.43, 1.0);
 uniform float glow_strength = 0.45;
 uniform bool upgrade_pulse = false;
+// What cannot be bought: duller and darker, but as solid as the others.
+uniform bool dull = false;
 varying vec4 modulation;
 void vertex() { modulation = COLOR; }
 void fragment() {
@@ -20,5 +22,10 @@ void fragment() {
 	float edge = min(1.0, halo) * (1.0 - figure.a) * glow_strength * pulse;
 	float alpha = figure.a + edge;
 	vec3 tint = mix(figure.rgb, glow, upgrade_pulse ? 0.04 * pulse : 0.0);
+	if (dull) {
+		tint = mix(tint, vec3(dot(tint, vec3(0.299, 0.587, 0.114))), 0.45) * 0.85;
+		edge *= 0.4;
+		alpha = figure.a + edge;
+	}
 	COLOR = vec4((tint * figure.a + glow * edge) / max(alpha, 0.001), alpha) * modulation;
 }

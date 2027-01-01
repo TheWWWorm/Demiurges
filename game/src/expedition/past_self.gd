@@ -106,9 +106,9 @@ static func artifacts(profile: ELProfile, foe: Dictionary) -> Array:
 
 ## What the relics do that a duel's boons cannot tell, and the powers in play:
 ## the same as ELExpeditionRun.build_battle gives the hero.
-static func equip(duel: ELDuel, foe: Dictionary) -> void:
+static func equip(duel: ELDuel, foe: Dictionary, rules := ELExpeditionRun.SAVE_VERSION) -> void:
 	var hero: Dictionary = duel.heroes[1]
-	var charges := ELExpeditionBuilds.extra_charges(_book(foe), _relics(foe))
+	var charges := ELExpeditionBuilds.extra_charges(_book(foe), _relics(foe), rules)
 	for index in hero.spell_uses.size(): hero.spell_uses[index] += charges
 	if "ether_pump" in foe.relics:
 		hero.channels += 1

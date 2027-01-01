@@ -39,7 +39,7 @@ func _run() -> void:
 	_player("a")
 	var anna := _rivals(source)
 	var run := ELExpeditionRun.new()
-	run.create(source, str(ELExpeditionRun.starters(source)[0].id), 21)
+	run.create(source, str(ELExpeditionRun.starters(source)[0].id), 21, int(_arg("version")) if not _arg("version").is_empty() else ELExpeditionRun.SAVE_VERSION)
 	_walk(run)
 	ELExpeditionLegacy.note(run)
 	var truth: Dictionary = ELExpeditionLegacy.selves(source)["1"].foe

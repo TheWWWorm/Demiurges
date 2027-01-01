@@ -13,6 +13,8 @@ extends RefCounted
 ##   venom    whether potency reaches further: every kind of Hunger hurts by
 ##            that much more, and each gas and toxin takes that much more
 ##            (its enchantment keeps it as `might`).
+##   reuse    whether it reaches the enchantments used once a turn as well:
+##            each use of one cast that strong deals or heals as much more.
 ##   armies   [{cards, race, cheap, dear (which creatures: those named, of the
 ##            race, costing no more or no less; none for all), power,
 ##            toughness, flags}]: how this side's creatures arrive, however
@@ -28,6 +30,8 @@ const EFFECTS := ["damage", "wave", "heal"]
 const ANSWER_LIMIT := 56
 const HUNGERS := ["hunger", "hunger_all", "hunger_both"]
 const GASES := ["DRGS", "DPGS", "FRGS", "SFGS", "WETX", "STTX", "ENVM"]
+## Used again each turn once cast, for damage or for healing.
+const REUSED := ["LSHE", "FRBL", "RNST", "RPST", "BROT"]
 
 static func of(duel: ELDuel, side: int) -> Dictionary:
 	if side not in [0, 1] or not duel.setup.has("boons"): return {}
@@ -40,17 +44,20 @@ static func potency(duel: ELDuel, side: int) -> int:
 static func rule(duel: ELDuel, side: int, card: String) -> Dictionary:
 	var printed := ELCatalog.rule(duel.profile, card)
 	var more := potency(duel, side)
-	return printed if more <= 0 else raised(printed, more, card if venom(duel, side) else "")
+	return printed if more <= 0 else raised(printed, more, card if venom(duel, side) else "", reuse(duel, side))
 
 static func venom(duel: ELDuel, side: int) -> bool: return bool(of(duel, side).get("venom", false))
 
-## `card` names the spell where potency reaches hungers and gases too.
-static func raised(printed: Dictionary, more: int, card := "") -> Dictionary:
+static func reuse(duel: ELDuel, side: int) -> bool: return bool(of(duel, side).get("reuse", false))
+
+## `card` names the spell where potency reaches hungers and gases too, and,
+## with `reused`, what is used again each turn.
+static func raised(printed: Dictionary, more: int, card := "", reused := false) -> Dictionary:
 	if more <= 0 or printed.get("variable", false): return printed
 	var effect := String(printed.get("effect", ""))
 	if not card.is_empty():
 		if effect in HUNGERS: return printed.merged({"amount": more}, true)
-		if card in GASES: return printed.merged({"might": more}, true)
+		if card in GASES or (reused and card in REUSED): return printed.merged({"might": more}, true)
 	if effect in EFFECTS and (printed.has("amount") or printed.has("amount_el2")):
 		var result := printed.duplicate()
 		for key: String in ["amount", "amount_el2"]:
@@ -64,21 +71,24 @@ static func raised(printed: Dictionary, more: int, card := "") -> Dictionary:
 		return result
 	return printed
 
-static func can_raise(profile: ELProfile, card: String, with_venom := false) -> bool:
+static func can_raise(profile: ELProfile, card: String, with_venom := false, reused := false) -> bool:
 	var printed := ELCatalog.rule(profile, card)
-	return not printed.is_empty() and raised(printed, 1, card if with_venom else "") != printed
+	return not printed.is_empty() and raised(printed, 1, card if with_venom else "", reused) != printed
 
 ## The spell's own text with every number potency has raised between asterisks:
 ## "Deals *3* damage". A Hunger prints no number, so what it adds is written
 ## after its text. `more` as cast (0: the printed text).
-static func told(profile: ELProfile, card: String, more: int, with_venom := false) -> String:
+static func told(profile: ELProfile, card: String, more: int, with_venom := false, reused := false) -> String:
 	var text := profile.card_description(card)
-	if more <= 0 or not can_raise(profile, card, with_venom): return text
+	if more <= 0 or not can_raise(profile, card, with_venom, reused): return text
 	var printed := ELCatalog.rule(profile, card)
 	if String(printed.get("effect", "")) in HUNGERS: return "%s *+%d*" % [text.strip_edges().trim_suffix("."), more]
-	var number := RegEx.create_from_string("\\d+").search(text)
+	if card == "BROT": return "%s *+%d*" % [text.strip_edges().trim_suffix("."), more]
+	var numbers := RegEx.create_from_string("\\d+").search_all(text)
+	var number: RegExMatch = null if numbers.is_empty() else numbers[-1 if card in REUSED else 0]
 	# Every such text tells the number that grows first; what follows (a decay,
-	# the least health left) stays as printed.
+	# the least health left) stays as printed. What is used again each turn
+	# tells its price first and what it does last.
 	if number == null: return "%s *+%d*" % [text, more]
 	return text.substr(0, number.get_start()) + "*%d*" % (int(number.get_string()) + more) + text.substr(number.get_end())
 
@@ -150,7 +160,7 @@ static func problem(profile: ELProfile, boons: Variant) -> String:
 	for side: Variant in boons:
 		if side is not Dictionary: return "Invalid duel boons."
 		if not ELLuaSave._integer(side.get("potency", 0), 0, 99): return "Invalid spell potency."
-		if side.get("venom", false) is not bool: return "Invalid spell potency."
+		if side.get("venom", false) is not bool or side.get("reuse", false) is not bool: return "Invalid spell potency."
 		if side.get("armies", []) is not Array or side.get("answers", []) is not Array: return "Invalid duel boons."
 		for army: Variant in side.get("armies", []):
 			if army is not Dictionary or army.get("cards", []) is not Array or army.get("race", "") is not String or army.get("flags", []) is not Array: return "Invalid army boon."

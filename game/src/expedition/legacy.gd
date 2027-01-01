@@ -199,6 +199,7 @@ static func entry_of(run: ELExpeditionRun) -> Dictionary:
 		"foe": str(foe.get("title", "")), "relics": run.relics.duplicate(), "champion": run._champion_text(), "deck": run.deck.duplicate(),
 		"marks": run.engravings.duplicate(true), "daily": run.daily, "shards": run.shards.size()}
 	if not score.is_empty(): result.score = int(score.points)
+	if run.preset.has("day"): result.day_deck = str(run.preset.day)
 	return result
 
 static func valid_entry(row: Variant) -> bool:
@@ -209,7 +210,7 @@ static func valid_entry(row: Variant) -> bool:
 		if row.get(key) is not bool: return false
 	for key: String in ["when", "act", "floor", "seed", "shards"]:
 		if row.get(key) is not int: return false
-	if row.get("score", 0) is not int: return false
+	if row.get("score", 0) is not int or row.get("day_deck", "") is not String: return false
 	for key: String in ["relics", "deck"]:
 		if row.get(key) is not Array or not row[key].all(func(id: Variant) -> bool: return id is String): return false
 	return row.difficulty in ELExpeditionTrials.LEVELS and row.get("marks") is Dictionary and row.deck.size() <= ELExpeditionRun.MAX_DECK
@@ -223,6 +224,7 @@ static func checked(profile: ELProfile, saved: Variant) -> Dictionary:
 	var foe: Variant = raw.get("foe")
 	var hero: Variant = raw.get("hero")
 	if raw.get("id") is not String or raw.get("kind") not in ["fight", "elite", "boss"] or foe is not Dictionary or hero is not Dictionary: return {}
+	if not ELLuaSave._integer(raw.get("losses", 0), 0, 99): return {}
 	if not ELLuaSave._integer(raw.get("act"), 1, ELExpeditionRun.ACTS) or not ELLuaSave._integer(raw.get("floor"), 1, 20): return {}
 	if not _valid_foe(profile, foe) or not _valid_hero(profile, hero): return {}
 	# Who holds the last gate is a matter of today's guardians.

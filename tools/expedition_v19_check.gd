@@ -43,8 +43,8 @@ func _before_her(version := 19, difficulty := "standard") -> ELExpeditionRun:
 	return run
 
 func _lady() -> void:
-	var foe := ELExpeditionEncounters.keeper(source, 1)
-	var old := ELExpeditionEncounters.keeper(source, 1, false)
+	var foe := ELExpeditionEncounters.keeper(source, 1, 19)
+	var old := ELExpeditionEncounters.keeper(source, 1, 18)
 	check(foe.id == ELExpeditionEncounters.LADY_ID and not foe.has("scripts") and old.has("scripts") and old.id != foe.id, "She has a book of her own and no script that gives it away")
 	for key: String in ["title", "shape", "hero", "skills", "specialization", "arena"]: check(foe[key] == old[key], "  her %s is as before" % key)
 	check(foe.specialization == "RVVE", "She still rises once after death")
@@ -64,12 +64,12 @@ func _trials() -> void:
 		if not last.is_empty(): check(int(foe.health) > int(last.health) and int(foe.level) >= int(last.level) and int(foe.level) <= 20 and int(foe.champion.power) >= int(last.champion.power) and int(foe.champion.power) <= 9, "  every trial makes her stronger")
 		last = foe
 	check(int(last.level) == 20 and int(last.health) > 130, "On the last trial she is at her strongest: level %d, %d life" % [last.level, last.health])
-	check(int(ELExpeditionEncounters.keeper(source, 1).champion.power) == int(ELExpeditionEncounters.LADY.champion.power), "The trials leave her own numbers alone")
+	check(int(ELExpeditionEncounters.keeper(source, 1, 19).champion.power) == int(ELExpeditionEncounters.LADY.champion.power), "The trials leave her own numbers alone")
 
 ## The whole road to her, walked and won, so that every part of it can be saved.
 func _walked() -> ELExpeditionRun:
 	var run := ELExpeditionRun.new()
-	check(run.create(source, str(ELExpeditionRun.starters(source)[1].id), 5), "  a journey begins")
+	check(run.create(source, str(ELExpeditionRun.starters(source)[1].id), 5, 19), "  a journey begins")
 	run.shards.assign(ELExpeditionRun.SHARDS)
 	for step in 260:
 		if run.finished(): break

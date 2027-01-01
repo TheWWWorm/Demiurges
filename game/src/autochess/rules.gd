@@ -80,6 +80,21 @@ const FAMILIES := [
 	{"key": "horrors", "cost": 5, "color": "Black", "role": "Melee", "forms": ["WKHR", "WKHR", "WKHR"], "health": 1.0, "damage": 0.95, "defense": 1.0},
 	{"key": "necromancers", "cost": 5, "color": "Black", "role": "Melee", "forms": ["FMFI", "MLFI", "MLFI"], "health": 1.0, "damage": 1.0, "defense": 1.0},
 	{"key": "colorless", "cost": 5, "color": "White", "role": "Melee", "forms": ["SMFX", "SMTG", "SMWB"], "health": 0.98, "damage": 1.02, "defense": 0.97},
+	# The walls ("NoAttack"): they stand where they are placed and only answer
+	# blows, so their price buys more health. Saves and online tables number the
+	# lines: new ones go to the end.
+	{"key": "stonewalls", "cost": 1, "wall": true, "color": "Red", "role": "Melee", "forms": ["WLBR", "SLWL", "RKWL"], "health": 1.5, "damage": 1.4, "defense": 1.4},
+	{"key": "airwalls", "cost": 2, "wall": true, "color": "Blue", "role": "Melee", "forms": ["WLAR", "WLBZ", "WLFC"], "health": 1.6, "damage": 1.5, "defense": 1.3},
+	{"key": "illusionwalls", "cost": 2, "wall": true, "color": "Black", "role": "Melee", "forms": ["WLIL", "PHWL", "WLDT"], "health": 1.6, "damage": 1.6, "defense": 1.4},
+	{"key": "magmawalls", "cost": 3, "wall": true, "color": "Red", "role": "Melee", "forms": ["WLMG", "WLLV", "WLIF"], "health": 1.9, "damage": 1.55, "defense": 1.3},
+	{"key": "bladewalls", "cost": 4, "wall": true, "color": "Black", "role": "Melee", "forms": ["WLDG", "WLBL", "WLBL"], "health": 2.1, "damage": 1.5, "defense": 1.3},
+	# The finguses could not attack in the original; here they walk and spit.
+	{"key": "finguses", "cost": 2, "color": "Green", "role": "Ranged", "forms": ["SPFG", "GIFG", "GRFG"], "health": 0.9, "damage": 1.13, "defense": 1.0},
+]
+## Lines of Four Thrones alone, numbered on from FAMILIES. The Chaots would have
+## no cheap creature that attacks from afar.
+const THRONES_ONLY := [
+	{"key": "shamans", "cost": 2, "color": "Red", "role": "Ranged", "forms": ["KBSH", "KBSH", "KBSH"], "health": 1.0, "damage": 1.1, "defense": 1.0},
 ]
 
 ## Per-price budgets (Cursed Lands Trials values, divided between Power and
@@ -97,7 +112,7 @@ const ABILITY_BUDGET := [16.0, 22.0, 28.0, 34.0, 40.0]
 
 ## Original creature flags kept in battle (see ELAutochessBattle).
 const KEPT_FLAGS := ["Fly", "FS", "Trample", "Berserk", "Restless", "Lifetap", "Elusive", "UB", "Disenchant",
-	"TeamAttack", "NoUntap", "Destroy", "NSS", "NoTarget", "NoAffect", "Outerplanar"]
+	"TeamAttack", "NoUntap", "Destroy", "NSS", "NoTarget", "NoAffect", "Outerplanar", "NoAttack"]
 
 ## Creep rounds (1-3 and every fifth): wild Etherlords creatures at a fixed
 ## price/star budget. Each entry: [code, tier, star].
@@ -116,7 +131,24 @@ const CREEPS := [
 
 
 static func family(index: int) -> Dictionary:
+	if index >= FAMILIES.size() and index < FAMILIES.size() + THRONES_ONLY.size(): return THRONES_ONLY[index - FAMILIES.size()]
 	return FAMILIES[index] if index >= 0 and index < FAMILIES.size() else {}
+
+## A line of walls: it never walks or attacks first.
+static func is_wall(index: int) -> bool:
+	return bool(family(index).get("wall", false))
+
+## The row of `place` a line stands in.
+static func row_of(index: int) -> String:
+	return "Wall" if is_wall(index) else String(family(index).get("role", "Melee"))
+
+## Where the computer and Arrange put the `number`th creature of its row:
+## walls in the first row between the lanes of the melee behind them, as they
+## never walk to the enemy; archers at the back.
+static func place(index: int, number: int) -> Array:
+	if is_wall(index): return [-3.0 - (2.0 if number >= 4 else 0.0), [1.75, -1.75, 5.25, -5.25][number % 4]]
+	var ranged := String(family(index).get("role", "Melee")) == "Ranged"
+	return [(-10.5 if ranged else -5.0) - (2.5 if number >= 5 else 0.0), [0.0, -3.5, 3.5, -7.0, 7.0][number % 5]]
 
 static func tier(index: int) -> int:
 	return int(family(index).get("cost", 1))

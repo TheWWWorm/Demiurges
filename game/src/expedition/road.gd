@@ -71,6 +71,7 @@ func show_run(source: ELProfile, active: ELExpeditionRun, in_russian: bool, reac
 			if room.kind == "boss" or medal.reachable or medal.passed or medal.returning: foe = run.opponent_at(room.id)
 			medal.face = ELExpeditionLook.foe_face(profile, foe) if not foe.is_empty() else null
 			medal.foe = str(foe.get("title", ""))
+			medal.named = ELExpeditionPastSelf.is_one(foe)
 			medal.detour = medal.reachable and run.evolved() and run.is_detour(room.id)
 			var floor_now := 0
 			for earlier: Array in _rows:
@@ -78,7 +79,7 @@ func show_run(source: ELProfile, active: ELExpeditionRun, in_russian: bool, reac
 					if place.id == run.current: floor_now = int(place.floor)
 			medal.missed = not medal.passed and not medal.reachable and int(room.floor) <= floor_now
 			medal.focus_mode = Control.FOCUS_ALL if medal.reachable or room.kind == "boss" else Control.FOCUS_NONE
-			medal.accessibility_name = medal.caption() + (" · " + medal.foe if not medal.foe.is_empty() else "")
+			medal.accessibility_name = medal.caption() + (" · " + medal.foe if not medal.foe.is_empty() and medal.foe != medal.caption() else "")
 			medal.pressed.connect(func(): picked.emit(str(room.id)))
 			add_child(medal)
 	queue_redraw()
@@ -182,6 +183,8 @@ class Medal extends Button:
 	var room := {}
 	var face: Texture2D
 	var foe := ""
+	## A player's hero holds the gate: the map says whose.
+	var named := false
 	var reachable := false
 	var passed := false
 	var missed := false
@@ -205,6 +208,7 @@ class Medal extends Button:
 
 	func caption() -> String:
 		if returning: return "Вернувшийся враг" if road.russian else "Returning enemy"
+		if named and not foe.is_empty(): return foe
 		var kind: Array = ELExpeditionPresenter.KIND.get(room.kind, [room.kind, room.kind])
 		return kind[int(road.russian)]
 

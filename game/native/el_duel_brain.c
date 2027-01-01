@@ -49,7 +49,9 @@
  *   26 bit 0 makes the hero attack at a leaf; bit 1 follows the display's
  *      live worker allowance; bit 2 enables a separate longer reply search.
  *      Bits 8..15 give the worker
- *      limit for timed mode 5 (zero and one both select serial search)
+ *      limit for timed mode 5 (zero and one both select serial search), bits
+ *      16..25 what a channel given up for a pale creature costs beyond its
+ *      worth, in hundredths
  *   27 how much of a line's worth is the position where it stops, as it
  *      stands, in hundredths; the rest is what the fighting to come brings
  *   29 the battle rules: 1 the second game's, which the first game also
@@ -957,6 +959,9 @@ typedef struct {
 	int aborted;
 	int cards;
 	int card_worth, channel_worth;
+	/* What a channel given up to bring a pale creature out of the plane costs
+	 * beyond that, in thousandths. */
+	int gift;
 	int maximum[2]; /* the health each hero began the duel with */
 	int opening[2]; /* ether a hero gets once, at the start of its next turn */
 	/* The ether disturbance: what each of a hero's next turns costs it in
@@ -2076,14 +2081,14 @@ static void forget_hero_record(State *s, int r) {
 	memset(&s->hero_ench[--s->hero_enchs], 0, sizeof(HeroEnch));
 }
 
-/* What one copy on a hero is worth: a poison laid `might` stronger than
- * printed is worth as much more as it takes more. */
+/* What one copy on a hero is worth: a poison, or what is used each turn,
+ * laid `might` stronger than printed is worth as much more as it does more. */
 static int charm_each(const Search *x, int k, int might) {
 	int each = x->charm[k].each;
 	if (might <= 0) return each;
 	if (k == HE_WETX) return each * (1 + might);
 	if (k == HE_STTX) return each * (3 + might) / 3;
-	if (k == HE_ENVM) return each * (2 + might) / 2;
+	if (k == HE_ENVM || k == HE_LSHE || k == HE_FRBL || k == HE_RNST) return each * (2 + might) / 2;
 	return each;
 }
 
@@ -6594,18 +6599,28 @@ static inline int same_move(const Move *a, const Move *b) {
 	return a->kind == b->kind && a->a == b->a && a->b == b->b && a->c == b->c;
 }
 
-/* Passing wins a tie with casting. Search it first so a later cast has to
- * beat its score, even when alpha-beta returns only a bound for the cast. */
-static void pass_before_casts(Move *moves, int count) {
+/* Passing wins a tie with casting a card, which is then kept for a better
+ * moment, but not with summoning a pale creature: it enters the plane, where
+ * it may be worth as much a turn later, and as much again the turn after, so
+ * it stayed in the hand for good. The pass is searched before every other
+ * cast, so that a later command has to beat its score, even when alpha-beta
+ * returns only a bound for it. */
+static void pass_before_casts(const Search *x, const State *s, int side, Move *moves, int count) {
 	int pass_at = -1, cast_at = -1;
 	for (int i = 0; i < count; i++) {
 		if (moves[i].kind == 0) { pass_at = i; break; }
 		if (cast_at < 0 && moves[i].kind == 3) cast_at = i;
 	}
 	if (cast_at < 0 || pass_at < 0) return;
-	Move pass = moves[pass_at];
-	memmove(&moves[cast_at + 1], &moves[cast_at], (size_t)(pass_at - cast_at) * sizeof(*moves));
-	moves[cast_at] = pass;
+	Move pass = moves[pass_at], later[MAX_MOVES];
+	int kept = cast_at, held = 0;
+	for (int i = cast_at; i < pass_at; i++) {
+		const Card *c = moves[i].kind == 3 ? card_at(x, s, side, moves[i].a) : NULL;
+		if (c && c->effect == EFF_SUMMON && c->pale) moves[kept++] = moves[i];
+		else later[held++] = moves[i];
+	}
+	moves[kept++] = pass;
+	for (int i = 0; i < held; i++) moves[kept + i] = later[i];
 }
 
 /* Whether a spell of this card may be aimed at that creature. */
@@ -7264,6 +7279,13 @@ static int least_unit(const State *s, int side) {
 	return best;
 }
 
+/* How much stronger than printed the copy next to be used was cast. */
+static int next_might(const State *s, int side, int k) {
+	for (int r = 0; r < s->hero_enchs; r++)
+		if (s->hero_ench[r].holder == side && s->hero_ench[r].kind == k && !s->hero_ench[r].used) return s->hero_ench[r].might;
+	return 0;
+}
+
 static int hero_ability_fits(const Search *x, const State *s, int k, int target, int extra) {
 	if (k < 0 || k >= HERO_ABILITIES) return 0;
 	int side = s->phase == 0 ? s->attacker : 1 - s->attacker;
@@ -7327,7 +7349,7 @@ static int hero_ability_fits(const Search *x, const State *s, int k, int target,
 
 static int use_hero_ability(const Search *x, State *s, int k, int target, int extra) {
 	if (!hero_ability_fits(x, s, k, target, extra)) return 0;
-	int side = s->phase == 0 ? s->attacker : 1 - s->attacker, amount = x->charm[k].amount, used_id = -1;
+	int side = s->phase == 0 ? s->attacker : 1 - s->attacker, amount = x->charm[k].amount, used_id = -1, might = next_might(s, side, k);
 	/* A sacrifice needs its ether but does not spend it; a second birth
 	 * costs what the creature costs as printed. */
 	int price = k == HE_SACR ? 0 : (k == HE_SCBR ? x->pool[s->graves[side][extra] - 1].printed : x->charm[k].cost);
@@ -7346,7 +7368,7 @@ static int use_hero_ability(const Search *x, State *s, int k, int target, int ex
 	}
 	case HE_BROT: {
 		/* Its power burns whatever was named. */
-		int power = imax(0, s->u[target].power);
+		int power = imax(0, s->u[target].power) + might;
 		/* The burnout's mastery spares what was given up. */
 		if (!spec_roll(s, side, SPEC_RBNO, 1)) kill_unit(s, target);
 		spell_damage(s, extra, power);
@@ -7378,15 +7400,15 @@ static int use_hero_ability(const Search *x, State *s, int k, int target, int ex
 		banish(x, s, extra);
 		break;
 	case HE_LSHE:
-		s->health[side] += amount;
+		s->health[side] += amount + might;
 		break;
 	case HE_FRBL:
-		spell_damage(s, target, amount);
+		spell_damage(s, target, amount + might);
 		break;
 	case HE_RNST: {
 		int n = s->n;
 		for (int i = 0; i < n; i++)
-			if (s->u[i].owner != side) spell_damage(s, i, amount);
+			if (s->u[i].owner != side) spell_damage(s, i, amount + might);
 		break;
 	}
 	case HE_ENRG:
@@ -7408,7 +7430,7 @@ static int use_hero_ability(const Search *x, State *s, int k, int target, int ex
 			best = dearest;
 		}
 		take_back(s, side, unbury(s, side, best));
-		hurt_hero(s, 1 - side, 1, -1);
+		hurt_hero(s, 1 - side, 1 + might, -1);
 		break;
 	}
 	default:
@@ -7569,6 +7591,7 @@ static int use_pale(const Search *x, State *s, int i, int target, int packed) {
 	case PA_FIENDISH:
 		manifest(x, s, i);
 		change_channels(s, side, -1);
+		s->aura_worth[side] -= x->gift;
 		break;
 	case PA_MYSTIC:
 		if (target < 0) dispel(x, s, target, extra, 0);
@@ -7864,10 +7887,10 @@ static int hero_ability_moves(const Search *x, const State *s, Move *out, int co
 		case HE_BROT: {
 			/* The strongest of the hero's own, at the other hero or at a
 			 * creature that would kill. */
-			int given = -1;
+			int given = -1, might = next_might(s, side, k);
 			for (int j = 0; j < s->n; j++) {
 				const Unit *t = &s->u[j];
-				if (t->owner != side || t->power <= 0 || (t->flags & (F_DEAD | F_GONE | F_PLANE)) || t->shielded) continue;
+				if (t->owner != side || t->power + might <= 0 || (t->flags & (F_DEAD | F_GONE | F_PLANE)) || t->shielded) continue;
 				if (given < 0 || t->power > s->u[given].power) given = j;
 			}
 			if (given < 0) break;
@@ -7875,7 +7898,7 @@ static int hero_ability_moves(const Search *x, const State *s, Move *out, int co
 			if (light) break;
 			for (int j = 0; j < s->n; j++) {
 				const Unit *t = &s->u[j];
-				if (t->owner == side || (t->flags & F_NO_AFFECT) || t->toughness - t->damage > s->u[given].power) continue;
+				if (t->owner == side || (t->flags & F_NO_AFFECT) || t->toughness - t->damage > imax(0, s->u[given].power) + might) continue;
 				if (hero_ability_fits(x, s, k, given, j)) count = add_hero_ability(out, count, k, given, j);
 			}
 			break;
@@ -10079,7 +10102,7 @@ static int search_moves(Search *x, State *s, int phases, int steps, int alpha, i
 		}
 		for (int k = 0; k < held; k++) moves[kept + k] = late[k];
 	}
-	if (best != NULL) pass_before_casts(moves, count);
+	if (best != NULL) pass_before_casts(x, s, side, moves, count);
 	/* Commands that already leave the board far worse than the best of them
 	 * are not read at all. With hundreds to choose from, reading every one
 	 * shallowly is worth less than reading the few that can matter deeply.
@@ -10529,6 +10552,7 @@ static int read_state(const int32_t *in, int64_t length, Search *x, State *s, in
 		for (int k = 0; k < 12; k++)
 			x->trim[side][k] = (uint32_t)in[32 + 2 * side + k / 6] >> (5 * (k % 6)) & 31;
 	x->card_worth = in[18];
+	x->gift = ((in[26] >> 16) & 1023) * 10;
 	x->channel_worth = in[19];
 	s->phase = in[17] != 0;
 	s->tax = imax(0, in[8]);
@@ -11266,7 +11290,7 @@ static int run_search_group(const int32_t *in, int64_t length, int32_t *out, con
 		 * reading the clock cut short is told as such. */
 		Move moves[MAX_MOVES];
 		int count = generate(&x, &s, moves, 1, 0, 1, NULL);
-		pass_before_casts(moves, count);
+		pass_before_casts(&x, &s, s.phase == 0 ? s.attacker : 1 - s.attacker, moves, count);
 		int steps = imax(2, imin(in[16], MAX_COMMANDS));
 		double until = in[28] > 0 ? now_ms() + (double)in[28] : 0;
 		if (in[22] & 1) {

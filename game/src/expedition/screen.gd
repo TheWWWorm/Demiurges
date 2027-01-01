@@ -145,6 +145,7 @@ func build(data: ELProfile) -> void:
 	_dock.page_picked.connect(_pick_page)
 	_dock.reserve_picked.connect(_pick_reserve)
 	_dock.gear_picked.connect(func(kind: String, id: String): _select({"kind": "gear", "gear": kind, "id": id}))
+	_dock.gear_pointed.connect(func(kind: String, id: String, here: bool): _light({"kind": "gear", "gear": kind, "id": id} if here else _selected))
 	_dock.dropped.connect(_drop)
 	_dock.book_opened.connect(func(): _show_book(_view != "book"))
 	add_child(_dock)
@@ -159,6 +160,10 @@ func build(data: ELProfile) -> void:
 	_notice.add_theme_stylebox_override("panel", ELExpeditionLook.plate(Color("3a1712f4"), Color("c86f56"), 14))
 	_notice.hide()
 	add_child(_notice)
+	var words := ELExpeditionKeywords.new()
+	words.name = "Keywords"
+	words.profile = profile
+	add_child(words)
 	_dialog = ColorRect.new()
 	_dialog.name = "Dialog"
 	_dialog.color = Color(0, 0, 0, 0.66)
@@ -297,7 +302,7 @@ func _spoken() -> String:
 	return "\n".join(lines)
 
 func _choice_pending() -> bool:
-	return run != null and run.phase in ["event", "rest", "reward", "boon", "relic_reward", "treasure", "shop", "haven", "discipline", "folio", "keystone_reward", "elite_gate", "fallen", "portal"]
+	return run != null and run.phase in ["event", "rest", "reward", "boon", "relic_reward", "treasure", "shop", "haven", "discipline", "folio", "keystone_reward", "elite_gate", "fallen", "adviser", "portal"]
 
 func _option(id: String) -> Dictionary:
 	if run == null: return {}
@@ -476,6 +481,7 @@ func _refresh() -> void:
 				elif not _groups().is_empty(): _stage_placement()
 				elif run.phase == "elite_gate": _stage_gate()
 				elif run.phase == "fallen": _stage_fallen()
+				elif run.phase == "adviser": _stage_adviser()
 				else: _stage_offers()
 	_mark_selected()
 	_draw_dock()
@@ -819,6 +825,7 @@ func _draw_dock() -> void:
 		if not stored.is_empty(): state.reserve_open = stored
 		if not state.open.is_empty(): state.heading = _pick_prompt()
 	_dock.show_state(state)
+	_light(_selected)
 
 func _starting_page_marks(preset: Dictionary) -> Dictionary: return _ink_marks(preset.get("marks", {}))
 
@@ -905,12 +912,14 @@ func _spec(option: Dictionary) -> Dictionary:
 		spec.ink = ELExpeditionLook.FACTION.get(str(profile.table("CombatSpells")[lead].get("Color", "White")), ELExpeditionLook.TITLE)
 	if option.has("relic"):
 		spec.icon = ELExpeditionLook.item_icon(str(option.relic))
+		spec.words = true
 		spec.ink = Color("c9a2ea")
 		spec.sign = "relic"
 		if str(option.relic) in ELExpeditionBuilds.RARE:
 			spec.ink = Color("ffcf6b")
 			spec.tag = _text("Rare find", "Редкая находка")
 	elif option.has("keystone"):
+		spec.words = true
 		spec.ink = Color("f3bd5e")
 		spec.sign = "relic"
 		spec.icon = ELExpeditionLook.item_icon(str(option.keystone))
@@ -927,6 +936,7 @@ func _spec(option: Dictionary) -> Dictionary:
 		spec.ink = Color("f3bd5e")
 	elif option.has("field_recipe"):
 		spec.icon = ELExpeditionLook.item_icon(str(option.field_recipe))
+		spec.words = true
 		spec.ink = Color("8fd3ff")
 		# When it is ready; the rules all artifacts share are in the inspector.
 		if not context.is_empty(): spec.notes = [[context.get_slice(". ", 0).trim_suffix(".") + ".", ELExpeditionLook.GOLD]]
@@ -1024,7 +1034,7 @@ func _rules_text(card: String, foe := {}) -> String:
 	if text == card or run == null: return "" if text == card else text
 	var more := run.spell_potency()
 	if not foe.is_empty(): more = ELExpeditionBuilds.foe_potency(profile, foe, run.twists)
-	return ELBattleBoons.told(profile, card, more, run.venomous())
+	return ELBattleBoons.told(profile, card, more, run.venomous(), run.fair())
 
 func _add_offer(option: Dictionary, rect: Rect2, parent: Control, as_card: bool) -> ELExpeditionOffer:
 	var spec := _spec(option)
@@ -1033,9 +1043,11 @@ func _add_offer(option: Dictionary, rect: Rect2, parent: Control, as_card: bool)
 	offer.name = "Choice_" + id.replace(":", "_")
 	offer.pressed.connect(_pick_offer.bind(id))
 	offer.mouse_entered.connect(func():
-		if _selected.is_empty(): _draw_info({"kind": "choice", "id": id}))
+		if _selected.is_empty(): _draw_info({"kind": "choice", "id": id})
+		else: _light({"kind": "choice", "id": id}))
 	offer.mouse_exited.connect(func():
-		if _selected.is_empty(): _draw_info())
+		if _selected.is_empty(): _draw_info()
+		else: _light(_selected))
 	if id.get_slice(":", 0) in ["card", "buy_card", "library_card"] and not offer.closed: offer.cargo = id
 	_put(offer, rect, parent)
 	_offers[id] = offer
@@ -1073,12 +1085,12 @@ func _exit() -> Dictionary:
 		return {"id": "ui:group_back", "title": _text("Back", "Назад"), "action": _close_group}
 	for option: Dictionary in run.choices():
 		var id := str(option.id)
-		if id not in ["back", "skip", "leave", "enter_guardian", "fallen_leave"]: continue
+		if id not in ["back", "skip", "leave", "enter_guardian", "fallen_leave", "advice_leave"]: continue
 		var title := str(option.title)
 		if id == "leave": title = _text("Leave merchant", "Уйти от торговца") if run.phase == "shop" else _text("Leave", "Уйти")
 		elif id == "back": title = _text("Back", "Назад")
 		# What cannot be taken back is confirmed like any other choice.
-		if id in ["enter_guardian", "skip", "fallen_leave"]:
+		if id in ["enter_guardian", "skip", "fallen_leave", "advice_leave"]:
 			return {"id": id, "title": (_text("To the last duel", "К последнему бою") if run.building() else _text("Face White Lord", "К Белому Лорду")) if id == "enter_guardian" else title, "action": func():
 				_select({"kind": "choice", "id": id})
 				_focus_commit()}
@@ -1203,6 +1215,27 @@ func _stage_fallen() -> void:
 	curve.marks = _ink_marks(run.nemesis.hero.marks)
 	curve.picked.connect(func(card: String): _pick_offer("fallen:" + card))
 	_put(curve, Rect2(side + 12, top + brief + 10, _stage.size.x - side - 12, _stage.size.y - top - brief - 10))
+
+## An enemy who has won too often: they stand on the left and speak, and hold
+## out their cards beneath.
+func _stage_adviser() -> void:
+	_stage_title(_stage_heading(), _exit())
+	var top := 48.0
+	var side := minf(250.0, _stage.size.x * 0.28)
+	var foe := run.adviser()
+	var portrait := ELExpeditionOffer.card(profile, _foe_picture(foe).merged({"title": str(foe.title), "tag": _text("Here to help", "С добрыми намерениями"), "body": str(run.room_summary().gift),
+		"ink": ELExpeditionLook.FACTION.get(str(foe.get("faction", "White")), ELExpeditionLook.TITLE)}))
+	portrait.name = "Adviser"
+	portrait.focus_mode = Control.FOCUS_NONE
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_put(portrait, Rect2(0, top, side, _stage.size.y - top))
+	var offers := run.choices().filter(func(option: Dictionary) -> bool: return option.has("card"))
+	var wide := _stage.size.x - side - 12
+	var speech := 176.0 if not offers.is_empty() else _stage.size.y - top
+	_text_panel(Rect2(side + 12, top, wide, speech), "AdviserStory").add_child(ELExpeditionLook.label(str(run.room_summary().description), 16))
+	var each := minf(300.0, (wide - 12.0 * (offers.size() - 1)) / maxf(1.0, offers.size()))
+	var left := side + 12 + (wide - each * offers.size() - 12.0 * (offers.size() - 1)) * 0.5
+	for index in offers.size(): _add_offer(offers[index], Rect2(left + index * (each + 12.0), top + speech + 10, each, _stage.size.y - top - speech - 10), _stage, true)
 
 func _room_label(text: String, y: float, room: Control, key: String) -> void:
 	var label := ELExpeditionLook.heading(text, 16, ELExpeditionLook.GOLD, false)
@@ -1461,7 +1494,7 @@ func _starter_mix(preset: Dictionary) -> String:
 
 # --- Before a journey: the daily road and the journeys behind ----------------
 
-func _day_preset() -> Dictionary: return ELDuelPresets.find(ELExpeditionRun.books(profile), str(_day.get("preset", "")))
+func _day_preset() -> Dictionary: return ELExpeditionDaily.preset(profile, _day)
 
 func _date_text(date: String) -> String:
 	var parts := date.split("-")
@@ -1474,8 +1507,8 @@ func _stage_daily() -> void:
 	var top := 48.0
 	var side := minf(300.0, _stage.size.x * 0.34)
 	var template := ELDuelPresets.default_template(profile, str(preset.faction))
-	var card := ELExpeditionOffer.card(profile, {"title": ELExpeditionBooks.full_name(profile, preset), "hero": template, "face": ELExpeditionLook.hero_face(profile, template), "sign": "level",
-		"ink": ELExpeditionLook.FACTION.get(str(preset.faction), ELExpeditionLook.TITLE), "tag": _text("Today's hero", "Герой дня"), "body": ELExpeditionBooks.way(profile, str(preset.id))})
+	var card := ELExpeditionOffer.card(profile, {"title": ELExpeditionDaily.deck_title(profile, preset), "hero": template, "face": ELExpeditionLook.hero_face(profile, template), "sign": "level",
+		"ink": ELExpeditionLook.FACTION.get(str(preset.faction), ELExpeditionLook.TITLE), "tag": _text("Today's deck, only today", "Колода дня, только сегодня") if preset.has("day") else _text("Today's hero", "Герой дня"), "body": ELExpeditionDaily.deck_way(profile, preset)})
 	card.name = "DailyHero"
 	card.focus_mode = Control.FOCUS_NONE
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1485,8 +1518,8 @@ func _stage_daily() -> void:
 	var tall := clampf((_stage.size.y - top) * 0.16, 60.0, 76.0)
 	var y := top
 	for twist: String in _day.twists:
-		var gift := twist in ELExpeditionDaily.GIFTS
-		var row := ELExpeditionOffer.line(profile, {"title": ELExpeditionDaily.title(profile, twist), "body": ELExpeditionDaily.rule(profile, twist), "sign": "win" if gift else "warn", "ink": ELExpeditionLook.GOLD if gift else ELExpeditionLook.WARN})
+		var gift := twist not in ELExpeditionDaily.HARDSHIPS
+		var row := ELExpeditionOffer.line(profile, {"title": ELExpeditionDaily.title(profile, twist), "body": ELExpeditionDaily.rule(profile, twist), "sign": "win" if gift else "warn", "words": true, "ink": ELExpeditionLook.GOLD if gift else ELExpeditionLook.WARN})
 		row.name = "Twist_" + twist
 		row.focus_mode = Control.FOCUS_NONE
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1628,6 +1661,8 @@ func _past_entry() -> Dictionary: return _past[_past_at] if _past_at < _past.siz
 
 func _past_name(row: Dictionary) -> String:
 	var preset := ELDuelPresets.find(ELExpeditionRun.books(profile), row.preset)
+	if ELExpeditionDayDecks.DECKS.has(row.get("day_deck", "")) and not preset.is_empty(): preset = ELExpeditionDayDecks.dress(profile, preset, row.day_deck)
+	if preset.has("day"): return ELExpeditionDaily.deck_title(profile, preset)
 	return ELExpeditionBooks.full_name(profile, preset) if not preset.is_empty() else str(row.preset)
 
 func _past_result(row: Dictionary) -> String:
@@ -2198,7 +2233,8 @@ func _stage_result() -> void:
 	if beyond: lines.add_child(ELExpeditionLook.label(_text("You passed the last guardian and defeated the keeper of the Portal. Nothing lies further.", "Вы миновали последнего стража и победили хранительницу Портала. Дальше пути нет.") if run.phase == "won" else _text("You passed all three acts and fell beyond the Portal. The victory remains yours.", "Вы прошли все три акта и пали за Порталом. Победа остаётся за вами."), 17, SHARD))
 	else: lines.add_child(ELExpeditionLook.label(_text("You survived all three acts. The expedition is complete.", "Вы прошли все три акта. Экспедиция завершена.") if won else _text("Your journey ended in this battle.", "Ваш поход закончился в этом бою."), 17))
 	if run.phase == "lost" and run.building() and run.daily.is_empty():
-		var grudge := ELExpeditionLook.label(_text("%s will wait for your next hero, with this deck beside them.", "%s встретит вашего следующего героя, и эта колода будет лежать рядом.") % str(foe.get("title", "")), 16, ELExpeditionRoad.RETURNING.lightened(0.35))
+		var often: bool = int(run.grudge().get("losses", 0)) >= ELExpeditionRun.ADVICE_AFTER
+		var grudge := ELExpeditionLook.label((_text("%s has beaten you often enough. Next time they will come to help.", "%s побеждает вас уже слишком часто. В следующий раз этот враг придёт помочь.") if often else _text("%s will wait for your next hero, with this deck beside them.", "%s встретит вашего следующего героя, и эта колода будет лежать рядом.")) % str(foe.get("title", "")), 16, ELExpeditionRoad.RETURNING.lightened(0.35))
 		grudge.name = "Grudge"
 		lines.add_child(grudge)
 	var score := ELExpeditionScore.of(run)
@@ -2212,8 +2248,53 @@ func _stage_result() -> void:
 
 # --- The inspector -----------------------------------------------------------
 
+## Shows on the deck and the offers which cards `what` works on: an offered or
+## owned relic, the champion, the deck's theme.
+func _light(what: Dictionary) -> void:
+	var test := Callable()
+	if run != null and run.building() and _view.is_empty():
+		var relic := ""
+		match str(what.get("kind", "")):
+			"choice": relic = str(_option(str(what.id)).get("relic", ""))
+			"gear":
+				if what.gear == "relic": relic = str(what.id)
+				elif what.gear == "champion": test = func(card: String) -> bool: return card == str(what.id)
+				elif what.gear == "theme":
+					var kin: Array = ELExpeditionThemes.all(profile).get(str(what.id), [])
+					test = func(card: String) -> bool: return card in kin
+			"": relic = run.pending_relic
+		if relic in ELExpeditionBuilds.REACHING: test = func(card: String) -> bool: return ELExpeditionBuilds.reaches(profile, relic, card, run)
+	_dock.light(test)
+	for id: String in _offers:
+		if not is_instance_valid(_offers[id]): continue
+		var card := str(_offers[id].spec.get("code", ""))
+		_offers[id].reached = test.is_valid() and not card.is_empty() and bool(test.call(card))
+
+## How many of the deck's cards a relic works on.
+func _reach_line(relic: String) -> String:
+	if relic not in ELExpeditionBuilds.REACHING or not run.building(): return ""
+	var count := run.deck.filter(func(card: String) -> bool: return ELExpeditionBuilds.reaches(profile, relic, card, run)).size()
+	return _text("Works on %d of your %d cards, marked in blue below.", "Действует на карты колоды: %d из %d. Они отмечены внизу голубым.") % [count, run.deck.size()]
+
+## A line about an item, its words underlined.
+func _say_item(text: String, points := 15, ink := ELExpeditionLook.INK, key := "") -> void:
+	if text.strip_edges().is_empty(): return
+	var label := ELExpeditionKeywords.Words.new()
+	label.profile = profile
+	label.text = text.strip_edges()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", points)
+	label.add_theme_color_override("font_color", ink)
+	if not key.is_empty(): label.name = key
+	_info_rows.add_child(label)
+
+func _say_hint(text: String) -> void:
+	if not DisplayServer.is_touchscreen_available() and not ELExpeditionKeywords.find(profile, text).is_empty(): _say(ELExpeditionKeywords.hint(profile), 13, ELExpeditionLook.MUTED, "WordsHint")
+
 func _draw_info(glance := {}) -> void:
 	_glancing = not glance.is_empty()
+	_light(glance if _glancing else _selected)
 	for child: Node in _info.get_children():
 		_info.remove_child(child)
 		child.queue_free()
@@ -2341,7 +2422,7 @@ func _info_page(card: String, mine: bool, stored: bool) -> void:
 	_say(_owned_context(card), 14, ELExpeditionLook.GOLD)
 	if run.evolved(): _say(_study_context(card), 14, Color("86bccb"))
 	if stored: _say(_text("In reserve: not drawn in duels. Swap it into your deck for free at a camp or the Last Haven.", "В запасе: не приходит в руку. На привале или Последнем привале её можно бесплатно вернуть в колоду."), 14, ELExpeditionLook.MUTED)
-	else: _say(_text("%d casts per duel from these copies.", "Применений за бой у этих копий: %d.") % (run.deck.count(card) * (run.charges_per_page() + (ELExpeditionBuilds.extra_charges(run.deck, run.relics) if run.building() else 0))), 14, ELExpeditionLook.MUTED)
+	else: _say(_text("%d casts per duel from these copies.", "Применений за бой у этих копий: %d.") % (run.deck.count(card) * (run.charges_per_page() + (ELExpeditionBuilds.extra_charges(run.deck, run.relics, run._version) if run.building() else 0))), 14, ELExpeditionLook.MUTED)
 	if run.practiced() and card == run.opening_spell:
 		var opening := run.opening_details()
 		_say(_text("Opening spell · %s", "Стартовое заклинание · %s") % str(opening.status), 15, ELExpeditionLook.GOOD if bool(opening.active) else ELExpeditionLook.WARN, "OpeningSpellDetails")
@@ -2371,13 +2452,15 @@ func _info_gear(kind: String, id: String) -> void:
 			for item: Dictionary in (run.relic_details() if kind == "relic" else run.keystone_details()):
 				if str(item.id) != id: continue
 				_title(str(item.title), Color("c9a2ea") if kind == "relic" else Color("f3bd5e"), ELExpeditionLook.item_icon(id), _text("Relic", "Реликвия") if kind == "relic" else _text("Guardian's legacy", "Наследие стража"))
-				_say(str(item.description))
-				_say(str(item.get("context", "")), 14, ELExpeditionLook.GOLD)
+				_say_item(str(item.description))
+				_say_item(str(item.get("context", "")), 14, ELExpeditionLook.GOLD)
+				if kind == "relic": _say(_reach_line(id), 14, ELExpeditionLook.REACHED)
+				_say_hint(str(item.description))
 		"power":
 			for power: Dictionary in run.ability_details():
 				if str(power.id) != id: continue
 				_title(str(power.title), Color("f3bd5e"), _power_icon(power), _text("Guardian power", "Сила стража") + " · " + str(power.status))
-				_say(str(power.description))
+				_say_item(str(power.description))
 				_say(str(power.get("context", "")), 14, ELExpeditionLook.MUTED)
 				_say(_text("Prepare or set powers aside for free at a camp or the Last Haven.", "Готовить и откладывать силы можно бесплатно на привале или Последнем привале."), 14, ELExpeditionLook.GOLD)
 		"theme":
@@ -2399,15 +2482,15 @@ func _info_gear(kind: String, id: String) -> void:
 			_artifact_lines(item, int(item.get("charges", -1)))
 		"charm":
 			_title(ELMapPickups.artifact_title(profile, id), Color("8fd3ff"), _spell_icon(str(profile.table("Artefacts").get(id, {}).get("SpellType", ""))), _text("Artifact", "Артефакт"))
-			_say(_charm_text(id))
+			_say_item(_charm_text(id))
 
 func _artifact_lines(item: Dictionary, charges: int) -> void:
 	if item.is_empty(): return
 	_title(str(item.title), Color("8fd3ff"), ELExpeditionLook.item_icon(str(item.id)), _charge_text(item, charges))
-	_say(str(item.description))
+	_say_item(str(item.description))
 	_say(str(item.get("context", "")), 14, ELExpeditionLook.MUTED)
 	_say(str(item.get("completion", "")), 14, ELExpeditionLook.GOLD)
-	_say(_artifact_rules(), 14, ELExpeditionLook.MUTED)
+	_say_item(_artifact_rules(), 14, ELExpeditionLook.MUTED)
 	_say(_artifact_cast_rules(), 14, ELExpeditionLook.WARN)
 	var gap := int(item.get("gap", 1))
 	_say(_text("Ready again next round after use.", "После применения снова доступен в следующем раунде.") if gap == 1 else _text("Ready again %d rounds after use.", "После применения снова доступен через %d раунда.") % gap, 14, ELExpeditionLook.MUTED)
@@ -2509,13 +2592,14 @@ func _info_idle() -> void:
 		_say(_group_text(_group, service))
 		if service.has("cost"): _say(_text("Gold %d → %d", "Золото %d → %d") % [run.gold, run.gold - int(service.cost)], 17, ELExpeditionLook.GOLD)
 		if int(service.get("life_cost", 0)) > 0: _say((_text("Maximum life %d → %d", "Максимум здоровья %d → %d") if run.building() else _text("Life %d → %d", "Здоровье %d → %d")) % [run.health, run.health - int(service.life_cost)], 17, ELExpeditionLook.LIFE)
-	elif _stage.find_child("Scene", true, false) == null and _stage.find_child("PlacementStory", true, false) == null: _say(str(summary.get("description", "")))
+	elif ["Scene", "PlacementStory", "AdviserStory"].all(func(key: String) -> bool: return _stage.find_child(key, true, false) == null): _say(str(summary.get("description", "")))
 	var foe := run.opponent_at(run.current) if not placing and run.phase in ["haven", "elite_gate", "event"] else {}
 	if not placing and foe.is_empty() and not _compact: _say(_text("Select an offer to read it in full. Nothing is taken until you confirm it here.", "Выберите предложение, чтобы прочитать его целиком. Оно вступит в силу только после подтверждения здесь."), 14, ELExpeditionLook.MUTED)
 	if not run.pending_relic.is_empty():
-		var incoming := ELExpeditionContent.relic(profile, run.pending_relic, run.balanced(), run.building(), run.venomous())
+		var incoming := ELExpeditionContent.relic(profile, run.pending_relic, run.balanced(), run.building(), run.venomous(), run.fair())
 		_title(str(incoming.get("title", "")), Color("c9a2ea"), ELExpeditionLook.item_icon(run.pending_relic), _text("You will receive", "Вы получите"))
-		_say(str(incoming.get("description", "")), 15, ELExpeditionLook.INK, "IncomingRelic")
+		_say_item(str(incoming.get("description", "")), 15, ELExpeditionLook.INK, "IncomingRelic")
+		_say(_reach_line(run.pending_relic), 14, ELExpeditionLook.REACHED)
 		_say(run.relic_status(run.pending_relic), 14, ELExpeditionLook.GOLD)
 	if not foe.is_empty():
 		# The gate already shows its opponent in full.
@@ -2570,7 +2654,11 @@ func _info_choice(option: Dictionary) -> void:
 	if prefix == "elite":
 		var foe := run.elite_preview(run.current, id.get_slice(":", 1))
 		if not foe.is_empty(): _act(_text("Inspect this opponent", "Изучить этого противника"), "InspectElite_" + id.get_slice(":", 1), _show_opponent.bind(run.current, id.get_slice(":", 1)))
-	if recipe.is_empty(): _say(description, 15 if card.is_empty() else 14, ELExpeditionLook.INK if card.is_empty() else ELExpeditionLook.MUTED)
+	if option.has("relic") or option.has("keystone"):
+		_say_item(description)
+		_say(_reach_line(str(option.get("relic", ""))), 14, ELExpeditionLook.REACHED, "ReachLine")
+		_say_hint(description)
+	elif recipe.is_empty(): _say(description, 15 if card.is_empty() else 14, ELExpeditionLook.INK if card.is_empty() else ELExpeditionLook.MUTED)
 	if recipe.is_empty() or context != str(recipe.get("context", "")): _say(context.trim_prefix(str(recipe.get("context", ""))) if not recipe.is_empty() else context, 14, ELExpeditionLook.GOLD)
 	if not recipe.is_empty(): _say(_artifact_change(option, recipe), 15, ELExpeditionLook.GOLD, "ArtifactChangePreview")
 	if prefix == "opening_spell":
@@ -2630,7 +2718,8 @@ func _commit_text(option: Dictionary) -> String:
 		"keystone": return _text("Learn this power", "Изучить силу") if option.has("ability") else _text("Keep this legacy", "Взять наследие")
 		"elite", "challenge": return _text("Accept the duel", "Принять бой")
 		"enter_guardian": return _text("Begin the last duel", "Начать последний бой") if run.building() else _text("Face White Lord", "Бросить вызов Белому Лорду")
-		"fallen": return _text("Choose its place", "Выбрать место в колоде")
+		"fallen", "advice": return _text("Choose its place", "Выбрать место в колоде")
+		"advice_leave": return _text("Take the life and go", "Взять здоровье и идти")
 		"fallen_leave": return _text("Leave the deck", "Оставить колоду")
 		"shard": return _text("Take the shard", "Взять осколок")
 		"portal_enter": return _text("Step through", "Войти")
@@ -2665,7 +2754,7 @@ func _info_start() -> void:
 	else:
 		_title(str(preset.name), ELExpeditionLook.FACTION.get(str(preset.faction), ELExpeditionLook.TITLE), null, _text("%d life · level %d · %d spells", "%d здоровья · уровень %d · заклинаний: %d") % [ELExpeditionRun._life_cap(profile, preset, 1), preset.level, preset.cards.size()])
 		if _view != "daily" and not ELExpeditionBooks.is_open(preset): _say(ELExpeditionBooks.key_text(profile, preset), 16, ELExpeditionLook.WARN, "BookClosed")
-		if _hero_books.size() > 1: _say(ELExpeditionBooks.way(profile, str(preset.id)), 16, ELExpeditionLook.GOLD, "BookWay")
+		if _hero_books.size() > 1: _say(ELExpeditionDaily.deck_way(profile, preset), 16, ELExpeditionLook.GOLD, "BookWay")
 		_say(_starter_mix(preset), 14, ELExpeditionLook.MUTED)
 		if _view == "daily":
 			_say(_difficulty_name(str(_day.difficulty)), 16, ELExpeditionLook.GOLD)

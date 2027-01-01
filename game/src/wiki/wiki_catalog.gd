@@ -206,6 +206,13 @@ func _flag(edition: String, flag: String) -> String:
 	value = value.trim_suffix(".").trim_suffix(" ability")
 	return value + (" (%s)" % amount if not amount.is_empty() else "")
 
+## The flag's combat symbol, which each reader fills in (ELWikiHtml,
+## tools/build_wiki.py), and its name.
+func _signed(edition: String, flag: String) -> String:
+	var base := flag.get_slice("(", 0)
+	var has_symbol := ELEncyclopaedia.ABILITY_ICONS.any(func(entry: Array) -> bool: return entry[0] == base)
+	return ("<img data-sign=\"%s\"/>" % base if has_symbol else "") + _e(_flag(edition, flag))
+
 static func _flags(row: Dictionary) -> Array:
 	var value: Variant = row.get("Flags", [])
 	if value is String: return [] if str(value).is_empty() else [value]
@@ -363,8 +370,8 @@ func _card_facts(edition: String, record: Dictionary) -> Array:
 		facts.append([_l("power"), str(creature.get("Power", 0))])
 		facts.append([_l("toughness"), str(creature.get("Toughness", 0))])
 		var abilities: Array = []
-		for flag: String in _flags(creature): abilities.append(_flag(edition, flag))
-		facts.append([_l("abilities"), _e(", ".join(abilities)) if not abilities.is_empty() else "—"])
+		for flag: String in _flags(creature): abilities.append(_signed(edition, flag))
+		facts.append([_l("abilities"), ", ".join(abilities) if not abilities.is_empty() else "—"])
 	return facts
 
 func _card_page(code: String, records: Dictionary) -> Dictionary:
@@ -527,20 +534,22 @@ func _specializations(lists: Dictionary) -> void:
 
 ## A list cell: the value of both editions ("old → new", highlighted when
 ## Etherlords II changed it) or of the one that has the entry.
-func _cell(records: Dictionary, value: Callable) -> Variant:
+## `ready`: the value is HTML already.
+func _cell(records: Dictionary, value: Callable, ready := false) -> Variant:
+	var safe := func(text: String) -> String: return text if ready else _e(text)
 	var games := _games(records)
 	# Both editions are named in the newest one's words, so a value differs
 	# only when the game changed it (not its wording).
 	var latest: String = games.back()
-	if games.size() == 1: return _e(str(value.call(latest, records[latest])))
+	if games.size() == 1: return safe.call(str(value.call(latest, records[latest])))
 	var old := str(value.call(latest, records.el1))
 	var now := str(value.call(latest, records.el2))
-	if old == now: return _e(now)
-	return [_e("%s → %s" % [old if not old.is_empty() else "—", now if not now.is_empty() else "—"]), true]
+	if old == now: return safe.call(now)
+	return [safe.call("%s → %s" % [old if not old.is_empty() else "—", now if not now.is_empty() else "—"]), true]
 
 func _abilities(edition: String, record: Dictionary) -> String:
 	var names: Array = []
-	for flag: String in _flags(record.creature): names.append(_flag(edition, flag))
+	for flag: String in _flags(record.creature): names.append(_signed(edition, flag))
 	return ", ".join(names)
 
 func _colors(edition: String, record: Dictionary) -> String:
@@ -581,7 +590,7 @@ func _list_page(kind: String, entries: Array) -> Dictionary:
 						rows.append(_row([name_cell.call(entry), games_cell.call(entry), _cell(records, cost),
 							_cell(records, func(_ed, r): return str(r.creature.get("Power", 0))),
 							_cell(records, func(_ed, r): return str(r.creature.get("Toughness", 0))),
-							_cell(records, _abilities)]))
+							_cell(records, _abilities, true)]))
 					html += _table(rows, 6)
 				else:
 					rows.append(_row([_l("name"), _l("games"), _l("type"), _l("rarity"), _l("cost")], true))

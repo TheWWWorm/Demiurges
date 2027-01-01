@@ -218,11 +218,12 @@ func _recruit(line: int, rank: int, investment: int) -> Dictionary:
 	army.append(entry)
 	return entry
 
-## A free deployment point: ranged lines behind, melee lines in front.
+## A free deployment point: ranged lines behind, melee lines in front, walls
+## before them all.
 func recruit_point(line: int) -> Vector2:
 	if stage != "prepare" or deployed_count() >= capacity(): return Vector2.INF
 	var ranged := String(ELAutochessRules.family(line).get("role", "Melee")) == "Ranged"
-	for x: float in ([-11.0, -8.5, -6.0] if ranged else [-5.0, -7.5, -10.0]):
+	for x: float in ([-3.0, -5.0, -7.5] if ELAutochessRules.is_wall(line) else [-11.0, -8.5, -6.0] if ranged else [-5.0, -7.5, -10.0]):
 		for y: float in [0.0, -3.0, 3.0, -6.0, 6.0, -8.5, 8.5]:
 			var point := Vector2(x, y)
 			if spacing_error(-1, point).is_empty(): return point
@@ -529,16 +530,13 @@ func arrange() -> void:
 		var vb := ELAutochessRules.tier(int(b.family)) * 3 + int(b.rank) * 4
 		return va > vb if va != vb else int(a.uid) < int(b.uid))
 	for entry: Dictionary in army: entry.deployed = false
-	var front := 0
-	var back := 0
+	var rows := {}
 	for i in mini(capacity(), ordered.size()):
 		var entry: Dictionary = ordered[i]
-		var ranged := String(ELAutochessRules.family(int(entry.family)).get("role", "Melee")) == "Ranged"
-		var number := back if ranged else front
+		var row := ELAutochessRules.row_of(int(entry.family))
 		entry.deployed = true
-		entry.point = [(-10.5 if ranged else -5.0) - (2.5 if number >= 5 else 0.0), [0.0, -3.5, 3.5, -7.0, 7.0][number % 5]]
-		if ranged: back += 1
-		else: front += 1
+		entry.point = ELAutochessRules.place(int(entry.family), int(rows.get(row, 0)))
+		rows[row] = int(rows.get(row, 0)) + 1
 	_touch()
 
 func start_battle() -> void:

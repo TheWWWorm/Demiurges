@@ -23,7 +23,8 @@ extends SceneTree
 ##     --keep=<file>  saves each journey as it stands before the last guardian;
 ##     --replay=<file> --finales=0,1,2,3,4,keeper [--strength=<level>:<life>]  plays only what follows from there,
 ##     against each of ELExpeditionEncounters.FINALS or beyond the Portal
-##     [--shard=0/1] [--nodes=4000] [--version=19]
+##     --decks=all | <key> [--omens=might,...] plays the decks of daily roads, --days=<date> whole daily roads (ELExpeditionDaily)
+##     [--shard=0/1] [--nodes=4000] [--version=20]
 ##
 ## One line of JSON for each journey: how far it came, and with what.
 
@@ -84,16 +85,35 @@ func _run() -> void:
 	quit()
 
 func _journey(plan: String, trial: int, number: int) -> Dictionary:
+	if not (_arg("decks") + _arg("days")).is_empty(): return _day_journey(plan, number)
 	var heroes := _arg("heroes")
 	var starters := ELExpeditionRun.starters(profile).filter(func(row: Dictionary) -> bool: return heroes.is_empty() or str(row.faction) in heroes.split(","))
 	if not _arg("book").is_empty(): starters = ELExpeditionRun.books(profile).filter(func(row: Dictionary) -> bool: return str(row.id) == _arg("book"))
 	if starters.is_empty(): return {"error": "no such book"}
-	var version := int(_arg("version", "19"))
+	var version := int(_arg("version", "20"))
 	var difficulty: String = ELExpeditionTrials.LEVELS[trial] if version >= 17 else ["standard", "veteran"][trial]
 	var run := ELExpeditionRun.new()
 	if not run.create(profile, str(starters[number % starters.size()].id), 40009 + number * 7919, version, difficulty, {"nemesis": _returning}.merged(_waiting(trial, number))): return {"error": run.error}
 	_try_book(run)
 	return _travel(run, plan, trial, number)
+
+## --decks: the decks only daily roads deal take turns, or --decks=<key> one of
+## them, without the day's rules. --days=<date>: daily roads from that day on, as
+## they are. --omens=<rule,...> lays rules on the decks.
+func _day_journey(plan: String, number: int) -> Dictionary:
+	var run := ELExpeditionRun.new()
+	if not _arg("days").is_empty():
+		var date := Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(_arg("days") + "T00:00:00") + 86400 * number)
+		run = ELExpeditionDaily.create(profile, date)
+		if run == null: return {"error": "no road on " + date}
+	else:
+		var keys := ELExpeditionDayDecks.DECKS.keys()
+		var key := str(keys[number % keys.size()]) if _arg("decks") == "all" else _arg("decks")
+		var rules := Array(_arg("omens").split(",", false))
+		if not run.create(profile, str(ELExpeditionDayDecks.DECKS[key].hero), 40009 + number / keys.size() * 7919, ELExpeditionRun.SAVE_VERSION, "standard", {"daily": "2027-01-01", "twists": rules, "deck": key}): return {"error": key + ": " + run.error}
+	var result := _travel(run, plan, run.trial(), number)
+	result.merge({"deck": str(run.preset.get("day", run.preset.id)), "twists": run.twists}, true)
+	return result
 
 ## --waiting=<file of --gates>: heroes of other journeys may hold the gates.
 var _heroes: Array = []
@@ -184,7 +204,7 @@ func _witness(run: ELExpeditionRun) -> void:
 
 func _travel(run: ELExpeditionRun, plan: String, trial: int, number: int) -> Dictionary:
 	_told = []
-	var version := int(_arg("version", "19"))
+	var version := int(_arg("version", "20"))
 	var duels := 0
 	var met := run.phase == "haven"
 	for step in 400:
@@ -277,7 +297,7 @@ func _worth(run: ELExpeditionRun, plan: String, card: String) -> float:
 	if cost > 5: value -= 0.7
 	match plan:
 		"champion": value += 5.0 if run.champion.get("card", "") == card else 0.0
-		"spells": value += 1.5 if ELBattleBoons.can_raise(profile, card, run.venomous()) else 0.0
+		"spells": value += 1.5 if ELBattleBoons.can_raise(profile, card, run.venomous(), run.fair()) else 0.0
 		"venom": value += 4.0 if card in ELBattleBoons.GASES or card in ["HUNG", "RVHG", "CRHG"] else 0.0
 		"wide": value += (1.5 if ELExpeditionThemes.foreign(profile, card, str(run.preset.faction)) else 0.0) - 1.5 * (run.deck.count(card) - int(card in run.deck and run.pending_card != card))
 		"horde": value += (1.2 if creature else -0.5) + (1.0 if creature and str(profile.table("CombatCreatures")[card].get("Race", "")) == ELExpeditionBuilds.leading_race(profile, run.deck) else 0.0)

@@ -19,6 +19,9 @@ var history: Array[Dictionary] = []
 ## A lookahead copy: what happens is neither recorded nor announced, since
 ## nothing watches it and the search plays many thousands of commands.
 var searching := false
+## Only on a lookahead's copy: the channels each side gave up to bring its
+## creatures out of the plane (ELCombatSearch.smart_engine_gift).
+var channels_given: Array[int] = [0, 0]
 ## Viewer whose hidden information has already been sampled on this search line.
 var search_viewer := -1
 var phase := Phase.ATTACK
@@ -2204,6 +2207,9 @@ func abilities(id: int) -> Array[Dictionary]:
 			ability.enchantment = e.id
 			ability.enchantment_card = e.card
 			ability.used = e.get("used", false)
+			# Cast with spell potency (ELBattleBoons), each use does as much more.
+			ability.might = int(e.get("might", 0))
+			if ability.has("amount"): ability.amount = int(ability.amount) + int(ability.might)
 			result.append(ability)
 		for index in heroes[id].get("artifacts", []).size():
 			var item: Dictionary = heroes[id].artifacts[index]
@@ -2372,6 +2378,7 @@ func _pale_ability(id: int, d: Dictionary, target: int, choice: int) -> bool:
 		"fiendish":
 			plane_change(id, false)
 			_change_ether(side, 0, -1)
+			if searching: channels_given[side] += 1
 		"mystic":
 			_remove_enchantment(target, choice)
 			plane_change(id, false)
@@ -2636,7 +2643,7 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 		if definition.effect == "burnout":
 			if not creatures.has(target) or creatures[target].owner != side or not targetable(target): return _fail("Select one of your creatures to sacrifice.")
 			if enchantment_id == target or entity(enchantment_id).is_empty() or not targetable(enchantment_id): return _fail("Select another creature or a hero to burn.")
-			sacrificed = Vector2i(maxi(0, int(creatures[target].power)), 0)
+			sacrificed = Vector2i(maxi(0, int(creatures[target].power)) + int(definition.might), 0)
 		if definition.effect == "recycle":
 			var problem := recycle_error(side, target, enchantment_id, int(definition.cost))
 			if not problem.is_empty(): return _fail(problem)
@@ -2724,7 +2731,7 @@ func _use_ability(id: int, ability: String, target := -1, enchantment_id := -1, 
 				heroes[side].grave.remove_at(enchantment_id)
 				_give_card(side, repaired)
 				_emit({"kind": "return_card", "side": side, "card": hand_card(repaired)})
-				_damage(1 - side, 1)
+				_damage(1 - side, 1 + int(definition.might))
 		# Energy and repair masteries leave the hero ability unused this turn.
 		if (definition.effect == "energize" and ELSpecs.roll(self, side, "BENG") > 0) or (definition.effect == "repair" and ELSpecs.roll(self, side, "BRST") > 0):
 			for e: Dictionary in c.enchantments:
@@ -3016,7 +3023,7 @@ func _enchant(card: String, side: int, target: int, rule: Dictionary) -> void:
 	if rule.has("price"): e.price = int(rule.price)
 	if rule.get("fixed", false): e.fixed = true
 	if rule.get("lethal", false): e.lethal = true
-	# How much stronger than printed a gas or a toxin was cast (ELBattleBoons).
+	# How much stronger than printed a gas, a toxin or what is used each turn was cast (ELBattleBoons).
 	if int(rule.get("might", 0)) > 0: e.might = int(rule.might)
 	if card == "WRBN":
 		var exempt: Array[int] = []
@@ -5169,6 +5176,7 @@ func search_copy(expected_specs_on := false) -> ELDuel:
 	d.setup = setup
 	d.next_card = next_card
 	d.searching = true
+	d.channels_given = channels_given.duplicate()
 	d.search_viewer = search_viewer
 	d.expected_specs = expected_specs_on or self.expected_specs
 	d.spec_expect = spec_expect

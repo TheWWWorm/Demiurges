@@ -12,12 +12,14 @@ signal started(game: ELAutochessMatch, seat: int)
 signal closed(reason: String)
 
 const PORT := 27190
-const VERSION := 4
+const VERSION := 5
 const MAX_PACKET := 262144
 const MAX_GUESTS := ELAutochessRules.PLAYER_COUNT - 1
 const STATE_INTERVAL := 0.25
 const HEARTBEAT := 1.0
 const TOKEN_PATH := "user://autochess_token.txt"
+## The signature of a room for Four Thrones begins with this.
+const WAR := "thrones:"
 
 var profile: ELProfile
 var is_host := true
@@ -49,6 +51,8 @@ var _returning := {}
 var _signature := ""
 ## Rounds whose battles ended differently here than on the host (guests).
 var divergences := 0
+## What this room calls itself when it turns somebody away.
+var words := {"full": "The tournament is full.", "twice": "This player has already joined the tournament."}
 var _checked_round := 0
 ## Identifies this player to the host across a dropped connection or a
 ## restart, so a guest that drops can take its seat back.
@@ -143,14 +147,23 @@ static func parse_address(text: String) -> Array:
 		address = address.get_slice(":", 0)
 	return [address, port]
 
+## What another kind of room (ELThronesOnline) does its own way.
+func running() -> bool: return game != null
+
+func _most_guests() -> int: return MAX_GUESTS
+
+func _mark() -> String: return signature(profile)
+
+func _hero_for(wanted: String) -> String: return ELAutochessCharacters.valid(profile, wanted)
+
 func host(data: ELProfile, port: int, name: String, character: String) -> Error:
 	profile = data
 	is_host = true
 	seat = 0
 	lobby = [{"peer": 1, "name": name, "character": character}]
-	_signature = signature(profile)
+	_signature = _mark()
 	_open()
-	var result := (_peer as ELRelayPeer).host_room(relay_room, MAX_GUESTS) if _peer is ELRelayPeer else (_peer as ENetMultiplayerPeer).create_server(port, MAX_GUESTS)
+	var result := (_peer as ELRelayPeer).host_room(relay_room, _most_guests()) if _peer is ELRelayPeer else (_peer as ENetMultiplayerPeer).create_server(port, _most_guests())
 	if result != OK:
 		close()
 		return result
@@ -163,7 +176,7 @@ func join(data: ELProfile, address: String, port: int, name: String, character: 
 	lobby = [{"peer": 0, "name": name, "character": character}]
 	if relay_room.is_empty() and (address.is_empty() or address.length() > 253): return ERR_INVALID_PARAMETER
 	if not relay_room.is_empty() and ELRelayPeer.clean_code(relay_room) != relay_room: return ERR_INVALID_PARAMETER
-	_signature = signature(profile)
+	_signature = _mark()
 	_open()
 	var result := (_peer as ELRelayPeer).join_room(relay_room) if _peer is ELRelayPeer else (_peer as ENetMultiplayerPeer).create_client(address, port)
 	if result != OK:
@@ -210,13 +223,18 @@ func _disconnected(id: int) -> void:
 		# A departed guest's hero is played by the computer until it rejoins.
 		var lost := int(_seats[id])
 		_seats.erase(id)
-		if game != null:
-			game.controllers[lost] = "computer"
-			game.bot_plans[lost] = ELAutochessBot.new_plan(lost)
-			if not game.names[lost].ends_with(" (AI)"): game.names[lost] += " (AI)"
-			if not token.is_empty() and game.companies[lost].health > 0: _departed[token] = lost
-			_dirty = true
-	lobby_changed.emit()
+		_seat_lost(lost, token)
+	# The others still waiting for the start see who is left.
+	if running(): lobby_changed.emit()
+	else: _broadcast_lobby()
+
+func _seat_lost(lost: int, token: String) -> void:
+	if game == null: return
+	game.controllers[lost] = "computer"
+	game.bot_plans[lost] = ELAutochessBot.new_plan(lost)
+	if not game.names[lost].ends_with(" (AI)"): game.names[lost] += " (AI)"
+	if not token.is_empty() and game.companies[lost].health > 0: _departed[token] = lost
+	_dirty = true
 
 func _send(target: int, packet: Array) -> void:
 	if _peer == null: return
@@ -226,7 +244,10 @@ func _send(target: int, packet: Array) -> void:
 ## Network work for both sides; the host also runs the match here.
 func poll(delta: float) -> void:
 	if _peer == null: return
-	_peer.poll()
+	# A lost connection closes this side from inside the peer's own poll, and a
+	# peer freed there writes into memory that is no longer its own.
+	var held := _peer
+	held.poll()
 	if _peer == null: return
 	if _joining and not _hello_sent and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 		_hello_sent = true
@@ -250,33 +271,34 @@ func poll(delta: float) -> void:
 		if not value is Array or value.is_empty(): continue
 		if is_host: _host_receive(sender, value)
 		else: _guest_receive(value)
-	if is_host and game != null: _host_step(delta)
+	if is_host and running(): _host_step(delta)
 
 # --- Host -------------------------------------------------------------------
 
 func _host_receive(sender: int, packet: Array) -> void:
 	match String(packet[0]):
 		"hello":
-			if _signature.is_empty(): _signature = signature(profile)
+			if _signature.is_empty(): _signature = _mark()
 			if packet.size() < 6 or not (packet[1] is int or packet[1] is float) or int(packet[1]) != VERSION or String(packet[2]) != _signature:
-				_send(sender, ["refused", "The game differs from the host's. Use the same Etherlords II installation."])
+				var other := packet.size() > 2 and packet[2] is String and String(packet[2]).begins_with(WAR) != _signature.begins_with(WAR)
+				_send(sender, ["refused", "The game differs from the host's. Use the same Etherlords II installation." if not other else "This room plays Four Thrones. Choose it at the top first." if _signature.begins_with(WAR) else "This room plays the tournament. Choose it at the top first."])
 				return
 			var token := String(packet[5]).left(32)
 			# A repeated hello from a connection already in the lobby or seated changes nothing.
 			if _seats.has(sender) or _returning.has(sender): return
 			if lobby.any(func(row: Dictionary) -> bool: return int(row.peer) == sender): return
-			if game != null:
+			if running():
 				_rejoin(sender, token)
 				return
 			if not token.is_empty() and lobby.any(func(row: Dictionary) -> bool: return String(row.get("token", "")) == token):
-				_send(sender, ["refused", "This player has already joined the tournament."])
+				_send(sender, ["refused", words.twice])
 				return
-			if lobby.size() > MAX_GUESTS:
-				_send(sender, ["refused", "The tournament is full."])
+			if lobby.size() > _most_guests():
+				_send(sender, ["refused", words.full])
 				return
 			var name := String(packet[3]).strip_edges().left(24)
 			if name.is_empty(): name = "Player %d" % lobby.size()
-			lobby.append({"peer": sender, "name": name, "character": ELAutochessCharacters.valid(profile, String(packet[4])), "token": token})
+			lobby.append({"peer": sender, "name": name, "character": _hero_for(String(packet[4])), "token": token})
 			message.emit(ELAutochessText.t(profile, "Waiting for players… %d joined.") % (lobby.size() - 1))
 			_broadcast_lobby()
 		"cmd":

@@ -65,6 +65,13 @@ static func label(value: String, points: int, ink := INK, wrap := true) -> Label
 	result.add_theme_color_override("font_color", ink)
 	return result
 
+## The mark of a card that the item under the pointer works on.
+const REACHED := Color("7fe0ff")
+
+static func draw_reached(on: CanvasItem, area: Rect2) -> void:
+	on.draw_rect(area.grow(3.0), Color(REACHED, 0.22), false, 4.0)
+	on.draw_rect(area, REACHED, false, 2.5)
+
 static func heading(value: String, points: int, ink := TITLE, wrap := true) -> Label:
 	var result := label(value, points, ink, wrap)
 	result.add_theme_font_override("font", serif())

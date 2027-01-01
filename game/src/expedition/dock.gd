@@ -8,6 +8,8 @@ extends Control
 signal page_picked(index: int, card: String)
 signal reserve_picked(index: int, card: String)
 signal gear_picked(kind: String, id: String)
+## The pointer or the focus came to a relic or left it.
+signal gear_pointed(kind: String, id: String, here: bool)
 signal book_opened
 ## An offer was dropped on a socket: `area` is "page" or "reserve", `index` its
 ## page there, -1 for an empty socket.
@@ -102,6 +104,14 @@ func show_state(state: Dictionary) -> void:
 		add_child(words)
 	queue_redraw()
 
+## Marks the cards that `test` is true of and dims the others; an empty one ends it.
+func light(test: Callable) -> void:
+	for child: Node in get_children():
+		var page := child as Page
+		if page == null or page.card.is_empty(): continue
+		page.reached = int(bool(test.call(page.card))) if test.is_valid() else -1
+		page.queue_redraw()
+
 func _page(card: String, at: Vector2) -> Page:
 	var page := Page.new()
 	page.profile = profile
@@ -138,6 +148,8 @@ func _gear(rows: Array, heading: String, area: Rect2) -> void:
 		gear.tooltip_text = str(row.title)
 		gear.accessibility_name = str(row.title)
 		gear.pressed.connect(func(): gear_picked.emit(str(row.kind), str(row.id)))
+		for event: Signal in [gear.mouse_entered, gear.focus_entered]: event.connect(func(): gear_pointed.emit(str(row.kind), str(row.id), true))
+		for event: Signal in [gear.mouse_exited, gear.focus_exited]: event.connect(func(): gear_pointed.emit(str(row.kind), str(row.id), false))
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("0f0d0aeb"))
@@ -185,6 +197,8 @@ class Page extends Button:
 	var marks: Array = []
 	## How many copies one picture stands for.
 	var count := 1
+	## Whether the item under the pointer works on this card: 1, 0, or -1 for no item.
+	var reached := -1
 	## Takes an offer dropped here, where the book may take one.
 	var receive := Callable()
 
@@ -223,6 +237,8 @@ class Page extends Button:
 			var gem := Vector2(9 + index * 11, size.y - 9)
 			for part: Array in [[6.5, Color.BLACK], [4.5, marks[index]]]:
 				draw_colored_polygon(PackedVector2Array([gem - Vector2(0, part[0]), gem + Vector2(part[0], 0), gem + Vector2(0, part[0]), gem - Vector2(part[0], 0)]), part[1])
+		if reached == 0: draw_rect(frame.grow(-1), Color(0.03, 0.025, 0.02, 0.6))
+		elif reached == 1: ELExpeditionLook.draw_reached(self, frame)
 		if (is_hovered() or has_focus(true)) and not closed: draw_rect(frame.grow(1), Color("fff4d6"), false, 2.0)
 		if chosen: draw_rect(frame.grow(1), Color("ffcf6b"), false, 3.0)
 

@@ -7,7 +7,8 @@ extends RefCounted
 ## `figure data-object` with a figcaption) becomes RichTextLabel BBCode. An
 ## object becomes an `object:<game>/<id>` link that shows its model. Nothing is
 ## executed or fetched. Text brackets are escaped, so article text can never
-## open a BBCode tag. Internal links stay `wiki://<page>`; https:// links are
+## open a BBCode tag. An ability's symbol, `<img data-sign="<flag>"/>`, is a
+## picture of the installed game kept under sign_path(); without one it is left out. Internal links stay `wiki://<page>`; https:// links are
 ## kept for the reader to open in the system browser.
 
 const HEADING := "d6bb88"
@@ -52,6 +53,9 @@ static func to_bbcode(html: String, scale := 1.0) -> String:
 				"em", "i": out += "[i]"
 				"code": out += "[code]"
 				"br": out += "\n"
+				"img":
+					var sign_file := sign_path(parser.get_named_attribute_value_safe("data-sign"))
+					if not sign_file.is_empty() and ResourceLoader.has_cached(sign_file): out += "[img=%dx%d]%s[/img]\u00a0" % [roundi(22 * scale), roundi(22 * scale), sign_file]
 				"ul":
 					lists.append("ul")
 					out += "[ul]"
@@ -116,6 +120,10 @@ static func to_bbcode(html: String, scale := 1.0) -> String:
 		elif type == XMLParser.NODE_TEXT:
 			out += parser.get_node_data().replace("[", "[lb]")
 	return out.strip_edges()
+
+## Where the symbol of an ability flag is cached (ELWikiScreen), "" for no flag.
+static func sign_path(flag: String) -> String:
+	return "res://assets/wiki-sign-%s.tres" % flag if RegEx.create_from_string("^[A-Za-z]+$").search(flag) != null else ""
 
 ## The page name of an internal `wiki://<page>` link, or "" for anything else.
 static func key_from_url(url: String) -> String:

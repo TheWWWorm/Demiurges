@@ -16,7 +16,7 @@ extends RefCounted
 ##   dispel   damage an enemy and remove its bonuses
 ##   revive   return a fallen ally up to a maximum tier
 ## Passive "kind"s: aura (allied bonus at the bell), poison, venom, weaken, burn,
-## grow, silence_hit, corpse_eater, rise, death_aura, parasite, fatalist.
+## grow, silence_hit, corpse_eater, rise, death_aura, spores, parasite, fatalist.
 
 const RANGED := ["AVSC", "AVMK", "AVEL", "RVHL", "SEHL", "SWHL", "PTRS", "RFPT", "BEHD", "BHWR", "BHMO",
 	"GRDG", "BUDG", "RDDG", "BLDG", "CCLP", "KBSH", "LMWK"]
@@ -82,6 +82,9 @@ const ABILITIES := {
 	"SMVL": {"kind": "fatalist", "seconds": 6.0},
 	"BGVL": {"kind": "fatalist", "seconds": 8.0},
 	"WNHR": {"kind": "bolt", "scale": 1.3, "target": "toughest", "cooldown": 8.0, "start": 3.0},
+	"SPFG": {"kind": "spores", "scale": 1.2},
+	"GIFG": {"kind": "bolt", "scale": 0.9, "cooldown": 6.0, "start": 2.5},
+	"GRFG": {"kind": "bolt", "scale": 1.2, "cooldown": 6.0, "start": 2.5},
 	"EHUN": {"kind": "bolt", "scale": 1.6, "target": "toughest", "cooldown": 7.0, "start": 2.5},
 }
 
@@ -155,6 +158,7 @@ static func describe(code: String, power: float) -> String:
 		"corpse_eater": return "Corpse eater: heals %d%% when a creature dies nearby." % roundi(float(a.heal) * 100)
 		"rise": return "Rises from the dead once after %d creatures fall." % int(a.deaths)
 		"death_aura": return "Aura of death: %d damage to every creature when it enters and when it dies." % value
+		"spores": return "Burning spores: as it dies, it deals %d damage to the nearest enemy in reach." % value
 		"parasite": return "Parasite: loses health over time."
 		"fatalist": return "Fatalist: falls if no enemy wounds it for %d s." % roundi(float(a.seconds))
 	return ""

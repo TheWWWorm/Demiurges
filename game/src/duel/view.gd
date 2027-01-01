@@ -296,6 +296,7 @@ var _arena_save_error := ""
 var _autochess_layer: CanvasLayer
 var _autochess_lobby: ELAutochessLobby
 var _autochess_screen: ELAutochessScreen
+var _thrones_screen: ELThronesScreen
 ## The duel's own interface layers hidden while autochess is open (they draw
 ## over every 3D scene, autochess included).
 var _autochess_hidden: Array[CanvasLayer] = []
@@ -1608,6 +1609,7 @@ func _update_cursor() -> void:
 	if _autochess_layer != null and _autochess_layer.visible and profiles.el2 != null:
 		owner = profiles.el2
 		wanted = _autochess_screen.cursor_name if _autochess_screen != null and _autochess_screen.visible else "default"
+		if _thrones_screen != null and _thrones_screen.visible: wanted = _thrones_screen.cursor_name
 	cursor_name = wanted
 	ELCursorDriver.request(owner, wanted)
 
@@ -7181,12 +7183,12 @@ func card_tooltip(card: String, side := -1) -> String:
 ## A card's text as `side` would cast it from the hand now: the numbers its
 ## spell potency has raised stand between asterisks.
 func _hand_text(card: String, side: int) -> String:
-	return ELBattleBoons.told(profile, card, ELBattleBoons.potency(duel, side), ELBattleBoons.venom(duel, side))
+	return ELBattleBoons.told(profile, card, ELBattleBoons.potency(duel, side), ELBattleBoons.venom(duel, side), ELBattleBoons.reuse(duel, side))
 
 ## The text of an enchantment in play, by the strength it was cast with.
 func _worn_text(enchantment: Dictionary) -> String:
 	var more := ELBattleBoons.grown(duel, enchantment)
-	return ELBattleBoons.told(profile, String(enchantment.card) if more > 0 else _worn_version(enchantment), more, true)
+	return ELBattleBoons.told(profile, String(enchantment.card) if more > 0 else _worn_version(enchantment), more, true, true)
 
 ## A graveyard card's tooltip: as in the hand (type, name, strength and
 ## health, cost), with the cost as it would be paid now, so a warding's
@@ -7240,7 +7242,9 @@ func _hero_tip(side: int, control: Control = null) -> Dictionary:
 	var hero: Dictionary = duel.heroes[side]
 	var own := side == _displayed_side()
 	var role := ("CtrlDUMyHero" if own else "CtrlDUEnemyHero") if profile.id == "el1" else ("CtrlDuMyHero" if own else "CtrlDuEnemyHero")
-	var title := _original_text(role, _side_name(side)) if control != null else _side_name(side)
+	# On the Expedition's road the enemy is somebody: a guardian or another player's hero.
+	var known := not own and duel.setup.has("expedition_room")
+	var title := _original_text(role, _side_name(side)) if control != null and not known else _side_name(side)
 	var health := "%s: %d" % [_original_text("CtrlTTCombatTt1" if profile.id == "el2" else "CtrlTtCombatTt1", "Health"), shown_health(side)]
 	# A map battle names the hero's own level, not the one
 	# difficulty gave it for the battle (player report #110).
@@ -8747,7 +8751,8 @@ func _graphics_page(page: VBoxContainer) -> void:
 		settings.values.terrain_detail = enabled
 		if is_instance_valid(arena): arena.set_detail(enabled)
 		if campaign_view != null: campaign_view.apply_settings()
-		if is_instance_valid(_autochess_screen): _autochess_screen.apply_settings(settings.values))
+		if is_instance_valid(_autochess_screen): _autochess_screen.apply_settings(settings.values)
+		if is_instance_valid(_thrones_screen): _thrones_screen.apply_settings(settings.values))
 	_settings_row(scene, "Terrain detail", "Subtle surface detail on map terrain and battle ground. May reduce performance on slower devices.", terrain_detail)
 	var enhanced_water := CheckButton.new()
 	enhanced_water.name = "EnhancedWater"
@@ -8756,7 +8761,8 @@ func _graphics_page(page: VBoxContainer) -> void:
 		settings.values.enhanced_water = enabled
 		if is_instance_valid(arena): arena.set_water(enabled)
 		if campaign_view != null: campaign_view.apply_settings()
-		if is_instance_valid(_autochess_screen): _autochess_screen.apply_settings(settings.values))
+		if is_instance_valid(_autochess_screen): _autochess_screen.apply_settings(settings.values)
+		if is_instance_valid(_thrones_screen): _thrones_screen.apply_settings(settings.values))
 	_settings_row(scene, "Enhanced water", "Adds reflections, ripples, shoreline foam and rain rings to map water, and animated waves to the Ship arena.", enhanced_water)
 	# How effects look (ELEffectLook), in battles and on maps.
 	for row: Array in [
@@ -8936,6 +8942,7 @@ func _sound_page(page: VBoxContainer) -> void:
 			number.text = "%d%%" % value
 			if is_instance_valid(battle_audio): battle_audio.apply_volumes(settings.values)
 			if is_instance_valid(_autochess_screen): _autochess_screen.apply_volumes(settings.values)
+			if is_instance_valid(_thrones_screen): _thrones_screen.apply_volumes(settings.values)
 			if front_menu != null: front_menu.apply_volumes(settings.values))
 		_settings_row(volumes, captions[key][0], captions[key][1], slider, number)
 	var video := _settings_box(page, "Video")
@@ -9722,6 +9729,7 @@ func _apply_settings() -> void:
 	_preview_volumes(settings.values)
 	if campaign_view != null: campaign_view.apply_settings()
 	if is_instance_valid(_autochess_screen): _autochess_screen.apply_settings(settings.values)
+	if is_instance_valid(_thrones_screen): _thrones_screen.apply_settings(settings.values)
 	_refresh()
 
 ## What Discord shows: the game, the screen or mode, and what is happening in
@@ -9735,6 +9743,7 @@ func _preview_volumes(values: Dictionary) -> void:
 	if is_instance_valid(_expedition_screen): _expedition_screen.apply_volumes(values)
 	if is_instance_valid(battle_audio): battle_audio.apply_volumes(values)
 	if is_instance_valid(_autochess_screen): _autochess_screen.apply_volumes(values)
+	if is_instance_valid(_thrones_screen): _thrones_screen.apply_volumes(values)
 	if front_menu != null: front_menu.apply_volumes(values)
 	if campaign_view != null: campaign_view.preview_volumes(values)
 
@@ -12280,6 +12289,7 @@ func _open_autochess() -> void:
 		_autochess_lobby.build(profiles.el2)
 		_autochess_lobby.left.connect(_close_autochess)
 		_autochess_lobby.begin.connect(_begin_autochess)
+		_autochess_lobby.thrones.connect(_begin_thrones)
 		_autochess_lobby.hero_changed.connect(func(id: String):
 			if _autochess_screen != null and _autochess_lobby.visible: _autochess_screen.show_backdrop(id))
 	if stage != null: stage.hide()
@@ -12324,7 +12334,26 @@ func _begin_autochess(game: ELAutochessMatch, seat: int, online: ELAutochessOnli
 	_autochess_screen.apply_volumes(settings.values)
 	_autochess_screen.show_match(game, seat, online)
 
+## Four Thrones, autochess's other mode: its own screen over the same layer.
+func _begin_thrones(game: ELThronesGame) -> void:
+	if _thrones_screen == null:
+		_thrones_screen = ELThronesScreen.new()
+		_autochess_layer.add_child(_thrones_screen)
+		_autochess_layer.move_child(_thrones_screen, 0)
+		_thrones_screen.build(profiles.el2, settings.values)
+		_thrones_screen.options_requested.connect(_open_settings)
+		_thrones_screen.left.connect(func():
+			_autochess_screen.show()
+			_autochess_lobby.open()
+			_autochess_screen.show_backdrop(_autochess_lobby.hero))
+	_autochess_lobby.hide()
+	_autochess_screen.suspend()
+	_autochess_screen.hide()
+	_thrones_screen.apply_volumes(settings.values)
+	_thrones_screen.start(game)
+
 func _close_autochess(to_menu := true) -> void:
+	if _thrones_screen != null and _thrones_screen.visible: _thrones_screen.leave_quietly()
 	# The screen stays, with everything it loaded, for the next visit.
 	if _autochess_screen != null: _autochess_screen.suspend()
 	if _autochess_layer != null: _autochess_layer.hide()

@@ -236,6 +236,13 @@ static var smart_engine_draws := true
 ## hardly be the right one, and leaving it unread buys the depth to tell the
 ## rest apart. 0 reads every command.
 static var smart_engine_margin := 0.0
+## Remake option: what an ether channel given up to bring a creature out of the
+## plane (Fiendish Manifestation) costs beyond a channel's usual worth, at most
+## 10.23. The reading ends long before the channel is missed, so at its usual
+## worth the opponent gave one up at once, where such a creature could have
+## used its ability from the plane every turn. In 288 duels with these
+## creatures forced into both books 5 more won 56% against 0.
+static var smart_engine_gift := 5.0
 ## Remake option: each of the nine weights the opponent reckons a position
 ## by, when it is to be something other than the middle of the original's
 ## range. -999 leaves the weight as it was. They are tunable so that the
@@ -4739,6 +4746,7 @@ static func side_value(ctx: Context, s: ELDuel, side: int) -> float:
 	else:
 		value += channels * w[3]
 	value += _hero_enchantments(ctx, hero)
+	if ctx.smart: value -= smart_engine_gift * float(s.channels_given[side])
 	if s is ELAllodsDuel: value += s.delayed_worth(side)
 	if ctx.income > 0.0: value += ctx.income * _income(s, side, hero)
 	var top := 20000.0 if ctx.second else 2000.0
@@ -4769,8 +4777,8 @@ static func _income(s: ELDuel, side: int, hero: Dictionary) -> float:
 	return total
 
 ## What a hero's own enchantments are worth (for the compiled engine).
-## What each poison takes as printed; one cast stronger is worth as much more.
-const POISONS := {"WETX": 1, "STTX": 3, "ENVM": 2}
+## What each poison takes, and each use of what is used every turn does, as printed; one cast stronger is worth as much more.
+const POISONS := {"WETX": 1, "STTX": 3, "ENVM": 2, "LSHE": 2, "FRBL": 2, "RNST": 2}
 
 static func hero_enchantment_worth(ctx: Context, hero: Dictionary) -> float:
 	return _hero_enchantments(ctx, hero)

@@ -2,6 +2,35 @@
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) from 0.3.0 on.
 
+## 0.64.0
+
+### Etherlords I
+
+- The +1 on a researched spell no longer covers its rarity mark.
+
+### Etherlords II
+
+- **Four Thrones**, a second way to play Autochess, on desktop and Android. Four castles stand on one large forest island, one for each race, and you lead one of them. **Two, three or four people** can play one war online, and computers lead the other castles. You start with empty barracks and some gold, and the war begins once every person has pressed Ready. Buy creatures into a reserve, drag them into your three barracks and move them between barracks as you like. Three of a kind make the next form, as in a tournament. A wave leaves each of them every 45 seconds and fights its way down the road. Heroes can be hired, ride out on their mounts, leap down to fight with spells and grow with every battle. Click a building to raise it, or the castle to research better weapons, armour, heroes and more, which takes time. Conquer mines, watchtowers and portals along the roads. Choose two of six gifts at the start, call storms and be the last one standing, in about 25 minutes. Fights in view are loud, and others get quieter with distance. A war against three computers is saved when you leave.
+- **Autochess online:** when the host left, a guest's game could go wrong or crash. Fixed.
+- Autochess: a creature you cannot afford is no longer see-through in the shop.
+- Autochess opens in less than half the time.
+- **Autochess: walls.** Stone Walls, Magma Walls, Air Walls, Illusion Walls and Blade Walls join the roster. A wall has a lot of health, never moves and only strikes back at an enemy next to it who has hit it.
+- **Autochess: finguses.** The Spitting, Giant and Gargantuan Fingus are one more line. They walk and spit from afar, which gives the Vitals a cheap shooter.
+- **Autochess: big creatures** such as the mantis go round others instead of pushing against them, and smaller ones step aside. Fights also take far less computing, so large ones no longer stutter.
+- **Ether Expedition: inscriptions.** A spell can now hold one Cast and one Death inscription, where it could hold two of each. A few copies of one creature could defeat the last guardians in four or five rounds. Journeys already under way keep the old rules.
+- **Ether Expedition: Diamanda** is a little stronger. Journeys already under way keep the old duel.
+- **Ether Expedition: other players' heroes** are called by their player's name on the map and when you point at their portrait in the duel. Before, the name showed only after you had lost to them.
+- **Ether Expedition: an enemy who takes pity.** If the same returning enemy beats you three times, they meet you at the start of the next journey instead, with advice, one of their cards and 10 maximum life. You do not face them on that road.
+- **Ether Expedition: spell potency** now raises spells with Recycling too: Fireball, Rain of Stones, Burnout, Lesser Healing and Repair Station do more on every use. Journeys already under way keep the old rules.
+- **Ether Expedition: small decks.** The Heavy Clasp and the Restless Hourglass no longer let you cast each card more often. Their other bonuses stay.
+- **Ether Expedition: daily roads** differ much more. On two days of three everyone plays a deck made for that day, one of 24 new ones, such as Kobold Camp, Hoppers or Pale Visitors. Every day now has three rules instead of two, drawn from 22. New ones make all creatures fly, give you a champion from the start or let opponents always act first.
+- **Ether Expedition: what an item works on.** Point at a relic, yours or offered, and the cards in your deck that it affects light up. Terms with a meaning of their own are underlined in item texts. Hold Alt over one to read what it means.
+- The Smarter AI summons creatures of the Pale instead of keeping them in hand. Scourge, Reaper and Slayer devour from the plane first and no longer give up an ether channel at once.
+
+### Both games
+
+- The wiki shows the game's ability icons on creature pages, in the list of creatures and in the article on abilities, online and in the game.
+
 ## 0.63.0
 
 ### Etherlords I

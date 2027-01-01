@@ -11,7 +11,7 @@ const EffectTable := preload("res://src/duel/combat_sound_table.gd")
 const MOVE_RATE := 0.65
 const NUMBER_SECONDS := 1.1
 const ABILITY_EFFECTS := {
-	"bolt": "RedZap", "nova": "RedFireWave", "execute": "BlackDamage", "stun": "CantUntap", "silence": "NegEnchantment",
+	"bolt": "RedZap", "spores": "FingusSpit", "nova": "RedFireWave", "execute": "BlackDamage", "stun": "CantUntap", "silence": "NegEnchantment",
 	"rally": "PosSorcery", "drain": "DrainLife", "dispel": "NegEnchantment", "revive": "PosSorcery", "storm": "RedZap",
 	"rod": "RedDamage", "death_aura": "BlackDamage", "ward": "PosSorcery", "dust": "CantUntap",
 }
@@ -750,13 +750,13 @@ func _ability_effect(kind: String, source: ELModel, targets: Array, source_id: i
 	if not is_instance_valid(effects): return
 	var code := String(source.get_meta("code", "")) if source != null else ""
 	# The creature's own original ability effect (the duel's table).
-	if source != null and kind in ["bolt", "nova", "execute", "stun", "silence", "drain", "dispel", "revive", "rally"]:
+	if source != null and kind in ["bolt", "nova", "execute", "stun", "silence", "drain", "dispel", "revive", "rally", "spores"]:
 		var shown := false
 		for target: ELModel in (targets if not targets.is_empty() else [source]):
 			if _creature_effect(code, source, target): shown = true
 		if shown: return
 	# The creature's own original ability effect where it has one.
-	if source != null and kind in ["bolt", "nova", "execute", "stun", "silence", "drain", "dispel", "revive", "rally"] and not code.is_empty():
+	if source != null and kind in ["bolt", "nova", "execute", "stun", "silence", "drain", "dispel", "revive", "rally", "spores"] and not code.is_empty():
 		var started := 0
 		for target: ELModel in targets:
 			effects.trigger(code, {"Start": [source], "Finish": [target], "Target": [target]})

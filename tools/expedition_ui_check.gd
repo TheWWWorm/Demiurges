@@ -53,6 +53,7 @@ func _run() -> void:
 		await _keyboard_checks(screen, profile, language)
 		await _shape_checks(screen, profile, language)
 		await _wandering_checks(screen, profile, language)
+		await _reach_checks(screen, profile, language)
 		var legacy := ELExpeditionRun.new()
 		check(legacy.create(profile, "ExpeditionFixtureRed", 81, 7), language + ": legacy run creates")
 		await _show(screen, legacy)
@@ -1180,6 +1181,24 @@ func _wandering_checks(screen: ELExpeditionScreen, profile: ELProfile, language:
 	run.choose("fallen:" + card)
 	await _show(screen, run)
 	check(_named(screen, "Choice_add") != null, language + ": and then for its place")
+	# The same enemy, after winning too often, comes to help instead.
+	var often := ELExpeditionLegacy.nemesis(profile)
+	often.losses = ELExpeditionRun.ADVICE_AFTER
+	var helped := ELExpeditionRun.new()
+	check(helped.create(profile, "ExpeditionFixtureRed", 20261121, ELExpeditionRun.SAVE_VERSION, "standard", {"nemesis": often}), language + ": a journey with a helper begins")
+	while helped.phase in ["boon", "discipline", "folio"]: helped.choose(_first_enabled(helped).id)
+	check(helped.phase == "adviser", language + ": the helper waits at the start")
+	await _show(screen, helped)
+	check(_named(screen, "Adviser") != null and _named(screen, "AdviserStory") != null and _exit(screen) != null, language + ": the helper speaks")
+	if not helped.advice_cards().is_empty():
+		var gift := "advice:" + helped.advice_cards()[0]
+		await _take(screen, helped, _first(helped, gift), language + " Helper")
+		helped.choose(gift)
+		await _show(screen, helped)
+		check(_named(screen, "Choice_add") != null, language + ": the gift gets its place")
+		helped.choose("add")
+	else: helped.choose("advice_leave")
+	check(helped.phase == "map", language + ": and the journey begins")
 	var gate := _new(profile, 20261122, 17)
 	gate._reset(profile, gate.preset, gate.seed_value, 3)
 	gate.shards.assign(ELExpeditionRun.SHARDS)
@@ -1191,6 +1210,32 @@ func _wandering_checks(screen: ELExpeditionScreen, profile: ELProfile, language:
 	await _show(screen, gate)
 	check(gate.act == 4 and screen._road.visible, language + ": the road goes on beyond the Portal")
 	DirAccess.remove_absolute(ELExpeditionLegacy.path)
+
+## Pointing at a relic lights up the cards it works on, and its words answer.
+func _reach_checks(screen: ELExpeditionScreen, profile: ELProfile, language: String) -> void:
+	var run := _new(profile, 91, ELExpeditionRun.SAVE_VERSION)
+	while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
+	run.relics.append_array(["spiked_gauntlet", "duelists_crest"])
+	await _show(screen, run)
+	var pages := screen._dock.get_children().filter(func(node: Node) -> bool: return node is ELExpeditionDock.Page and not node.card.is_empty())
+	check(pages.all(func(page: Node) -> bool: return page.reached == -1), language + ": no card is marked at first")
+	screen._dock.gear_pointed.emit("relic", "spiked_gauntlet", true)
+	check(pages.all(func(page: Node) -> bool: return page.reached == int(ELExpeditionBuilds.is_creature(profile, page.card))), language + ": the gauntlet marks the creatures")
+	screen._dock.gear_pointed.emit("relic", "spiked_gauntlet", false)
+	check(pages.all(func(page: Node) -> bool: return page.reached == -1), language + ": and no longer once the pointer leaves")
+	screen._select({"kind": "gear", "gear": "relic", "id": "duelists_crest"})
+	await _frames(4)
+	var words := screen.find_child("Keywords", true, false) as ELExpeditionKeywords
+	var lines := get_nodes_in_group(ELExpeditionKeywords.GROUP).filter(func(node: Node) -> bool: return node is ELExpeditionKeywords.Words and not node._areas.is_empty())
+	check(not lines.is_empty(), language + ": its text has underlined words")
+	if not lines.is_empty():
+		words.forced = lines[0].get_global_transform() * (lines[0]._areas[0][0] as Rect2).get_center()
+		await _frames(3)
+		check(words._panel.visible and words._shown.size() == 1 and words._shown[0] == lines[0]._areas[0][1], language + ": the word under the pointer is explained")
+		check(Rect2(Vector2.ZERO, screen.size).encloses(words._panel.get_rect()), language + ": within the window")
+	words.forced = Vector2.INF
+	await _frames(2)
+	check(not words._panel.visible, language + ": and only while asked")
 
 func _option(run: ELExpeditionRun, id: String) -> Dictionary:
 	for option: Dictionary in run.choices():

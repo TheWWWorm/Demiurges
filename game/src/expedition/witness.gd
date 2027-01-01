@@ -8,7 +8,9 @@ extends RefCounted
 
 const LONGEST := 400
 const MAX_BYTES := 24 * 1024
-const KEYS: Array[String] = ["preset", "seed", "difficulty", "log", "nemesis"]
+const KEYS: Array[String] = ["preset", "seed", "difficulty", "log", "nemesis", "rules"]
+## The rules of an account that names none: those before 20 all offer the same.
+const UNTOLD_RULES := 19
 
 var run: ELExpeditionRun
 var _log: Array = []
@@ -19,25 +21,28 @@ var _broken := false
 static func account(of: ELExpeditionRun) -> Dictionary:
 	if of.journal.is_empty() or of.journal == [ELExpeditionRun.UNTOLD] or not of.daily.is_empty(): return {}
 	var result := {"preset": str(of.preset.id), "seed": of.seed_value, "difficulty": of.difficulty, "log": of.journal.duplicate()}
+	if of._version > UNTOLD_RULES: result.rules = of._version
 	# The fallen hero's book is part of what this one could take.
 	if of.nemesis_done or of.phase == "fallen": result.nemesis = of.nemesis.duplicate(true)
 	return result
 
-## Ready to walk the told road, or null when it cannot even begin.
-static func open(profile: ELProfile, told: Variant) -> ELExpeditionWitness:
+## Ready to walk the told road, or null when it cannot even begin. The server
+## keeps no rules in an account; whoever asked it knows them (`rules`).
+static func open(profile: ELProfile, told: Variant, rules := UNTOLD_RULES) -> ELExpeditionWitness:
 	if told is not Dictionary: return null
 	var raw: Dictionary = ELMatchSave._integers(told)
 	for key: Variant in raw:
 		if key not in KEYS: return null
 	if raw.get("preset") is not String or raw.get("difficulty") is not String or not ELLuaSave._integer(raw.get("seed"), 0, 0xffffffff): return null
 	if raw.get("log") is not Array or raw.log.is_empty() or raw.log.size() > LONGEST: return null
+	if not ELLuaSave._integer(raw.get("rules", rules), UNTOLD_RULES, ELExpeditionRun.SAVE_VERSION): return null
 	var extra := {}
 	if raw.has("nemesis"):
 		extra.nemesis = ELExpeditionLegacy.checked(profile, raw.nemesis)
 		if extra.nemesis.is_empty(): return null
 	var result := ELExpeditionWitness.new()
 	result.run = ELExpeditionRun.new()
-	if not result.run.create(profile, raw.preset, int(raw.seed), ELExpeditionRun.SAVE_VERSION, raw.difficulty, extra): return null
+	if not result.run.create(profile, raw.preset, int(raw.seed), int(raw.get("rules", rules)), raw.difficulty, extra): return null
 	result._log = raw.log
 	return result
 

@@ -19,6 +19,7 @@ extends SceneTree
 ## of their `!objects` lines (ELWikiPreview.stage_object) as
 ## <images>/<game>/object-<table>-<row>.webp (512 px). Without
 ## --wiki-output only the pictures are made and no export is written;
+## --wiki-signs-only saves just the ability symbols (sign-<flag>.png),
 ## --wiki-heroes-only skips the cards, --wiki-objects-only the cards and heroes.
 
 const MODEL_SIZE := 768
@@ -119,6 +120,18 @@ func _images(profile: ELProfile, catalog: ELWikiCatalog, folder: String) -> void
 		return
 	DirAccess.make_dir_recursive_absolute(folder)
 	var redo := _flag("wiki-images-all")
+	# The ability symbols, three times their 16 pixels.
+	for entry: Array in ELEncyclopaedia.ABILITY_ICONS:
+		var sign_path := folder.path_join("sign-%s.png" % str(entry[0]).to_lower())
+		var symbol := ELEncyclopaedia.ability_symbol(profile, entry[0])
+		if symbol == null or (not redo and FileAccess.file_exists(sign_path)): continue
+		var sheet := symbol.atlas.get_image()
+		if sheet.is_compressed(): sheet.decompress()
+		sheet.convert(Image.FORMAT_RGBA8)
+		var cell := sheet.get_region(Rect2i(symbol.region))
+		cell.resize(48, 48, Image.INTERPOLATE_LANCZOS)
+		cell.save_png(sign_path)
+	if _flag("wiki-signs-only"): return
 	var icons := 0
 	var models := 0
 	# --wiki-heroes-only renders just the story heroes.

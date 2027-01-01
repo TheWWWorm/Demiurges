@@ -20,7 +20,7 @@ ALLOWED = re.compile(
     r"assets/ui/(?:research-resource|astronomical-event)\.png(?:\.import)?|"
     r"assets/sky_masks/(?:mask_manifest\.json|masks/[a-z0-9_]+-sky-mask\.png\.import)|"
     r"assets/widescreen/etherlords(?:(?:-ii)?-main-menu-frame|-ii-(?:victory|defeat)|-(?:good|evil)-result)-overlay\.png(?:\.import)?|"
-    r"native/el_(?:lzma|discord|assets|lua|duel_brain|path_trace)\.gdextension|native/models/realesr-general-x4v3\.bin|puzzles/(?:el[12]|fr)\.json|"
+    r"native/el_(?:lzma|discord|assets|lua|duel_brain|battle|path_trace)\.gdextension|native/models/realesr-general-x4v3\.bin|puzzles/(?:el[12]|fr)\.json|"
     r"campaigns/allods/(?:(?:campaign|kit|hides|strings|lines|voices)\.json|maps/[a-z0-9_]+\.(?:json|scp)|voices/(?:en|ru)/[A-Z0-9_]+\.voice))$"
 )
 GAME_DATA = re.compile(r"\.(res|mmp|fig|mod|anm|bon|reg|cpg|sobj|bik|wav|ogg|mp3|exe|dll|etherpack|eipack|elpack)$", re.I)

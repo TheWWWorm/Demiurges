@@ -66,8 +66,12 @@ def categories():
 INLINE = re.compile(r'(`[^`]+`)|\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\(([^)\s]+)\)')
 
 
+ABILITY = re.compile(r'\{ability ([A-Za-z]+)\}')
+
+
 def inline(text, page, links):
-    """Escaped HTML for one line: **bold**, *italic*, `code`, [label](target)."""
+    """Escaped HTML for one line: **bold**, *italic*, `code`, [label](target),
+    {ability <flag>} (the symbol the games show for it)."""
     out, pos = [], 0
     for m in INLINE.finditer(text):
         out.append(html.escape(text[pos:m.start()], quote=False))
@@ -87,7 +91,7 @@ def inline(text, page, links):
             out.append(f'<a href="wiki://{target}">{inline(label, page, links)}</a>')
         pos = m.end()
     out.append(html.escape(text[pos:], quote=False))
-    return ''.join(out)
+    return ABILITY.sub(r'<img data-sign="\1"/>', ''.join(out))
 
 
 HERO = re.compile(r'(el1|el2)/([^=|]+?)\s*=\s*([^|]+)')
@@ -373,6 +377,20 @@ def load_catalog(known):
 GAME_NAMES = {'el1': 'Etherlords', 'el2': 'Etherlords II'}
 
 
+SIGN = re.compile(r'<img data-sign="([A-Za-z]+)"/>')
+
+
+def web_signs(page, images, used):
+    """Ability symbols as their exported pictures; one that was not exported goes."""
+    def sign(m):
+        name = f'el2/sign-{m[1].lower()}.png'
+        if name not in images:
+            return ''
+        used.add(name)
+        return f'<img class="sign" src="/wiki/images/{name}" width="24" height="24" alt="">&nbsp;'
+    return SIGN.sub(sign, page)
+
+
 def web_figures(html, images, used):
     """The website shows the exported creature pictures (one per edition that
     draws it differently, captioned), or the card icon of the newest edition."""
@@ -581,7 +599,7 @@ def write_public(output, cats, pages):
         entries = []
         for row in pages[lang]:
             page = {'key': row['key'], 'title': row['title'], 'category': row['category'],
-                    'html': web_heroes(web_objects(web_figures(web_texts(row['html']), images, used), images, used), row.get('heroes', []), images, used)}
+                    'html': web_heroes(web_objects(web_figures(web_signs(web_texts(row['html']), images, used), images, used), images, used), row.get('heroes', []), images, used)}
             if (lang, row['key']) in research:
                 page['research_tree'] = research[(lang, row['key'])]
             (folder / f'{row["key"]}.json').write_text(json.dumps(page, ensure_ascii=False, sort_keys=True) + '\n', encoding='utf-8', newline='\n')

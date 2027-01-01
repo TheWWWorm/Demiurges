@@ -423,6 +423,25 @@ func _run() -> void:
 			run.choose(_first_enabled(run).id)
 			_win(run)
 			screen.show_run(run),
+		"reach": func():
+			# A relic under the pointer: the cards it works on, and its words explained.
+			var run: ELExpeditionRun = null
+			for number in 60:
+				run = _new(profile, preset, SHOT_SEED + number)
+				run.relics.append_array(["inkwell", "elder_mask"])
+				if not _enter_kind(run, "elite"): continue
+				run.choose(_first_enabled(run).id)
+				if _win(run) and run.choices().any(func(option: Dictionary) -> bool: return str(option.id) == "relic:burning_lens"): break
+			screen.show_run(run)
+			for id: String in screen._offers:
+				if id.contains("burning_lens"): screen._draw_info({"kind": "choice", "id": id})
+			var words := screen.find_child("Keywords", true, false) as ELExpeditionKeywords
+			for i in 6: await process_frame
+			for id: String in screen._offers:
+				if id.contains("burning_lens"): words.forced = screen._offers[id].get_global_transform() * (screen._offers[id]._words[0][0] as Rect2).get_center(),
+		"reach-gear": func():
+			(screen.find_child("Keywords", true, false) as ELExpeditionKeywords).forced = Vector2.INF
+			screen._select({"kind": "gear", "gear": "relic", "id": "elder_mask"}),
 		"elite": func(): screen.show_run(_reach(profile, preset, "elite")),
 		"legacy": func():
 			var run := _reach(profile, preset, "boss")
@@ -507,6 +526,14 @@ func _run() -> void:
 			var run := _haunted(profile, preset, "fight")
 			screen.show_run(run)
 			screen._pick_room(run._returning_room()),
+		"adviser": func():
+			var before := _haunted(profile, preset, "fight")
+			before.nemesis.losses = ELExpeditionRun.ADVICE_AFTER
+			var run := ELExpeditionRun.new()
+			run.create(profile, preset, SHOT_SEED + 5, ELExpeditionRun.SAVE_VERSION, "standard", {"nemesis": before.nemesis})
+			while run.phase in ["boon", "discipline", "folio"]: run.choose(_first_enabled(run).id)
+			screen.show_run(run)
+			if _arg("idle", "").is_empty(): screen._pick_offer(str(run.choices()[0].id)),
 		"fallen": func():
 			var run := _haunted(profile, preset, "fight")
 			_enter_room(run, run._returning_room())

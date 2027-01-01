@@ -310,9 +310,17 @@ const ROAD_LIFE := {
 }
 
 ## Rules 18: spell potency reaches Hunger, the gases and the toxins too.
+## Rules 20 (ELExpeditionBuilds.extra_charges).
+const FAIR_BOOKS := {
+	"book_clasp": ["With 12 or fewer cards in your active deck, you draw one more card every second turn, your creatures arrive with +1/+1 and spell potency is +1. Instead of a spell reward you can cut out up to two copies of one spell.", "Если в боевой колоде не больше 12 карт, каждый второй ход вы берёте ещё одну карту, ваши создания получают +1/+1, а сила заклинаний выше на 1. Вместо заклинания в награду можно вырезать из колоды до двух копий одного заклинания."],
+	"restless_hourglass": ["Your active deck may shrink to 5 cards. With 8 or fewer, you draw one more card every second turn, your creatures arrive with +2/+2 and spell potency is +2. Instead of a spell reward you can cut out up to two copies of one spell.", "Боевую колоду можно сократить до 5 карт. Если их не больше 8, каждый второй ход вы берёте ещё одну карту, ваши создания получают +2/+2, а сила заклинаний выше на 2. Вместо заклинания в награду можно вырезать из колоды до двух копий одного заклинания."],
+}
 const VENOM_FORK := ["Spell potency +2: spells you cast from your hand deal and heal 2 more, enchantments on creatures give or take 2 more, and every kind of Hunger, gas and toxin takes 2 more.", "Сила заклинаний +2: заклинания из руки наносят и лечат на 2 больше, чары на созданиях дают или отнимают на 2 больше, а все виды Голода, газы и токсины отнимают на 2 больше."]
 
-static func relic(profile: ELProfile, id: String, balanced := false, full_life := false, venom := false) -> Dictionary:
+## Rules 20: and what is used again each turn.
+const REUSED_FORK := ["Spell potency +2: spells you cast from your hand deal and heal 2 more, those with Recycling on every use, enchantments on creatures give or take 2 more, and every kind of Hunger, gas and toxin takes 2 more.", "Сила заклинаний +2: заклинания из руки наносят и лечат на 2 больше, многократные — при каждом использовании, чары на созданиях дают или отнимают на 2 больше, а все виды Голода, газы и токсины отнимают на 2 больше."]
+
+static func relic(profile: ELProfile, id: String, balanced := false, full_life := false, venom := false, fair := false) -> Dictionary:
 	if not RELICS.has(id): return {}
 	var row: Array = RELICS[id]
 	var description := text(profile, row[2], row[3])
@@ -322,6 +330,8 @@ static func relic(profile: ELProfile, id: String, balanced := false, full_life :
 		description = text(profile, "Win a duel by the end of round 8 to earn 12 extra gold.", "Победа не позднее 8-го раунда приносит ещё 12 золотых.")
 	if full_life and ROAD_LIFE.has(id): description = text(profile, ROAD_LIFE[id][0], ROAD_LIFE[id][1])
 	if venom and id == "harmony_fork": description = text(profile, VENOM_FORK[0], VENOM_FORK[1])
+	if fair and id == "harmony_fork": description = text(profile, REUSED_FORK[0], REUSED_FORK[1])
+	if fair and FAIR_BOOKS.has(id): description = text(profile, FAIR_BOOKS[id][0], FAIR_BOOKS[id][1])
 	var lore: Array = RELIC_LORE[id]
 	description += "\n" + text(profile, lore[0], lore[1])
 	return {"id": id, "title": text(profile, row[0], row[1]), "description": description}
