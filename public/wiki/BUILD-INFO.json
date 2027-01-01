@@ -18,8 +18,8 @@
   "translation_keys": 17,
   "files": {
     "data/en/index.json": {
-      "bytes": 430658,
-      "sha256": "53b2528bddc841d8eba69c481c857c0dbbd3f49596514ba0fd86e3ada764fd9d"
+      "bytes": 430613,
+      "sha256": "9ef25ab8bfdccfd091b3ce3905b5b5df8eafcb380513c25a976d46d6de296532"
     },
     "data/en/pages/abilities.json": {
       "bytes": 2238,
@@ -1966,8 +1966,8 @@
       "sha256": "615f097c53ee4d165af4d76cf0a12352a2db900bfc3ed5fdf6dd51dae391f891"
     },
     "data/en/pages/troubleshooting.json": {
-      "bytes": 1660,
-      "sha256": "1b067870a7a8e91c2adbf015259678dbca8ab20167f1730e52cd34fee0d24934"
+      "bytes": 1607,
+      "sha256": "314e8a72ef856b99958ff26fd9677d6adbc6c979ca4b042a8f1dc6a8569d5219"
     },
     "data/en/pages/vitals.json": {
       "bytes": 4973,
@@ -1978,8 +1978,8 @@
       "sha256": "d18c0bf1a09af1788f0ca5427f86b6ecbb3cc60bc9a08d9da6d1b068de46ddaa"
     },
     "data/ru/index.json": {
-      "bytes": 760398,
-      "sha256": "483facf76c35045e3df888bbf548a83c47b49293dc3c95c77dfb56e7531c44a4"
+      "bytes": 760284,
+      "sha256": "0bbcedc5c7a98b890396527566ed533f42c19943edadc491de91113b01cdf705"
     },
     "data/ru/pages/abilities.json": {
       "bytes": 3685,
@@ -3926,8 +3926,8 @@
       "sha256": "db30a0e98073c9ce66d8e4246edb9490ed139c7c323f58fb5510b0da6013ee6b"
     },
     "data/ru/pages/troubleshooting.json": {
-      "bytes": 2804,
-      "sha256": "dae6ffef3387111f47b4fdabddcc176ed524bd3d0077911fffd52c8444c1e1a6"
+      "bytes": 2682,
+      "sha256": "9db69782a8496089b9f6ef57ec2419eba1be78d9526a5162f6d99006be06c065"
     },
     "data/ru/pages/vitals.json": {
       "bytes": 7575,
@@ -5882,8 +5882,8 @@
       "sha256": "ba75aa916e23886c35bd0d0d9403c08571c73281452883e57cbe69475a8238d8"
     },
     "en/troubleshooting.html": {
-      "bytes": 5182,
-      "sha256": "2520ef0cf1d1347c70936171c9b624a21e20e01c05ca2075dda1369f78c509f1"
+      "bytes": 5191,
+      "sha256": "f3207032d12a18a9feffd88a874fc555a9dc461bf8902fbd8885549032a2990e"
     },
     "en/vitals.html": {
       "bytes": 8617,
@@ -11078,8 +11078,8 @@
       "sha256": "cb5b8a043e0ed88f9a7792f2fc28cdc12c98cf33f31ff2d315e1ffbfa7b964c6"
     },
     "ru/troubleshooting.html": {
-      "bytes": 6842,
-      "sha256": "7c5153a61d44ae7753dfc26158cf858ead319d4454dbf4d84db9862df82373f4"
+      "bytes": 6868,
+      "sha256": "4eab2ae8e54654d2c9cd69b9cda8bc54fc1d94a85f44bd4d475261dd3669b068"
     },
     "ru/vitals.html": {
       "bytes": 11787,
@@ -11102,5 +11102,5 @@
       "sha256": "038da3986e27b397146e3de54852e5e45172e15666217b4f3b453f9e629572fd"
     }
   },
-  "bytes": 24072493
+  "bytes": 24072194
 }

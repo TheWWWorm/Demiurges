@@ -6,7 +6,7 @@ Play **Etherlords** («Демиурги», Nival, 2001) and **Etherlords II** (�
 
 **[Play in your browser](https://demiurges.wwworm.com/) · [Download](https://github.com/TheWWWorm/Demiurges/releases/latest) · [Wiki](https://demiurges.wwworm.com/wiki/en/) · [Вики](https://demiurges.wwworm.com/wiki/ru/)**
 
-Demiurges is a fan-made Godot engine for the two games. It loads their campaigns, maps, creatures, spells, art, music, and dialogue from your own game files. The GOG editions are tested. Install either game or both and switch between them from the main menu.
+Demiurges is a fan-made Godot engine for the two games. It loads their campaigns, maps, creatures, spells, art, music, and dialogue from your own game files. Players have already completed both Etherlords and Etherlords II in it from start to finish. The GOG editions are tested. Install either game or both and switch between them from the main menu.
 
 ## Screenshots
 
@@ -149,7 +149,6 @@ The engine is still in development. Things you may notice:
 - A few rare messages are still shown in English, mostly in the Duel editor and in error messages.
 - Computer opponents follow the original's approach but are not an exact copy of its decisions. As in the original, they never answer alliance or trade offers.
 - Etherlords II map particle effects use approximate sizes and blending.
-- The campaigns are tested screen by screen and system by system, not yet by playing every chapter from start to finish. Please report anything that blocks progress.
 - Saves and replays of the original games cannot be loaded; the engine keeps its own.
 - Touch controls have not yet been tried on real phones and tablets, only in testing. The interface keeps the original layout, so on a small phone screen text and buttons are small.
 
